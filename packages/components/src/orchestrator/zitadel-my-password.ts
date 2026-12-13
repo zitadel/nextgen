@@ -5,11 +5,14 @@ import { passwordSection } from "./account/password.js";
 import type { AccountSection } from "./account/section.js";
 
 /**
- * `<zitadel-my-password>`: the signed-in user's password, changed by giving the current one.
+ * `<zitadel-my-password>`: the signed-in user's password, changed by giving the current one, or set
+ * as a first one when the user has none.
  *
  * Standalone it draws the page shell and a card with the heading "Password". Embedded, it draws
- * only the form, as the password tab of `<zitadel-my-profile>` does. A user without a password is
- * told so, because a first password cannot be set here.
+ * only the form, as the password tab of `<zitadel-my-profile>` does. The form asks for the new
+ * password twice, and asks the visitor to confirm the change, since it signs out other devices and
+ * disconnects connected apps. When password sign-in is off for the user, the element says so and
+ * draws no form.
  *
  * @csspart heading - The section's title, standalone only.
  * @csspart element - The wrapper of an embedded section.

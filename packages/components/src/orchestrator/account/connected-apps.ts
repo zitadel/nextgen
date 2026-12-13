@@ -16,21 +16,35 @@ const ALL = "*";
 /**
  * Draws one connected app with the scopes it was granted and its Revoke button.
  *
- * The API names the app only by its client ID, which for some clients is a URL.
+ * The app is named by its client name when the API has one. Otherwise it is named by the host of
+ * its client ID when that is a URL, and by the client ID itself. The full client ID is the title.
+ * Each granted scope is one line of its wording: the app's `consent.scope.<scope>` when its locales
+ * supply one, otherwise the default `account.apps.scope.<scope>`, and a scope without either keeps
+ * its code.
  *
  * @param consent - What the user consented to.
  * @param context - The helpers for calling the API.
  * @returns The list entry.
+ * @throws Never; a client ID that is not a URL is shown as it is.
  */
 function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountSectionContext) {
-  const granted =
-    consent.scopes.length > 0
-      ? context.text("account.apps.granted", { scopes: consent.scopes.join(", ") })
-      : context.text("account.apps.nothing_granted");
+  const app =
+    consent.client_name ||
+    (URL.canParse(consent.client_id) ? new URL(consent.client_id).host : consent.client_id);
+  const lines = consent.scopes.map((scope) => {
+    const consentKey = `consent.scope.${scope}`;
+    const consentWording = context.text(consentKey);
+    if (consentWording !== consentKey) {
+      return consentWording;
+    }
+    const appsKey = `account.apps.scope.${scope}`;
+    const appsWording = context.text(appsKey);
+    return appsWording === appsKey ? scope : appsWording;
+  });
   return html`
     <li class="account-item" data-consent=${consent.id}>
       <div class="account-item-body">
-        <span>${breakableText(consent.client_id)}</span>
+        <span title=${consent.client_id}>${breakableText(app)}</span>
         ${
           consent.resource
             ? html`<span class="account-item-detail">
@@ -38,7 +52,15 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
               </span>`
             : ""
         }
-        <span class="account-item-detail">${granted}</span>
+        ${
+          lines.length > 0
+            ? html`<ul class="account-item-detail account-scopes">
+                ${lines.map((line) => {
+                  return html`<li>${line}</li>`;
+                })}
+              </ul>`
+            : html`<span class="account-item-detail">${context.text("account.apps.nothing_granted")}</span>`
+        }
         <span class="account-item-detail">
           ${context.text("account.apps.expires", { time: formatTimestamp(consent.expires_at) })}
         </span>
@@ -46,7 +68,7 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
       ${renderConfirmed(context, {
         key: consent.id,
         label: context.text("account.apps.revoke"),
-        question: context.text("account.apps.revoke_question"),
+        question: context.text("account.apps.revoke_question", { app }),
         run: () => {
           void context.write(
             (client, init) => {
@@ -77,6 +99,11 @@ export const connectedAppsSection: AccountSection<readonly ListMyConsents200Cons
     }
     .connected-apps > .account-list {
       align-self: stretch;
+    }
+    .account-scopes {
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
   `,
   load(context) {

@@ -1,3 +1,4 @@
+import { Task } from "@lit/task";
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 
@@ -6,6 +7,7 @@ import { t } from "../styles/index.js";
 import { accountBaseStyles, ZitadelMyBase } from "./account/base.js";
 import { ZitadelMyElement } from "./account/element.js";
 import { MY_TABS, type MyTab, type MyTabProps } from "./account/registry.js";
+import { apiRequestInit, readMyPasswordState } from "./api-client.js";
 
 import "../atoms/index.js";
 
@@ -62,8 +64,8 @@ function panelId(tab: MyTab): string {
  * and `zitadel-session-error` already bubble out of the page. It listens for a signed-out event
  * from its elements, to switch its own identity to the signed-out state.
  *
- * `lang`, `locales`, `variant`, `theme`, `suppress-header` and the project attributes behave as on
- * the other orchestrator elements.
+ * `lang`, `locales`, `variant`, `theme`, `suppress-header`, `sign-in-url` and the project attributes
+ * behave as on the other orchestrator elements.
  *
  * @csspart heading - The "Account" heading.
  * @csspart identity - The block naming the signed-in user.
@@ -154,6 +156,28 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   private readonly passedSettings = new WeakMap<ZitadelMyElement, HandedSettings>();
 
   /**
+   * Whether password sign-in is on for the signed-in user, read once they are known. It stays
+   * `undefined` while it is read, and when the read fails, which keeps the password tab.
+   */
+  private readonly passwordEnabled = new Task(this, {
+    args: () => {
+      return [this.session.userId] as const;
+    },
+    task: async ([userId]) => {
+      if (!userId) {
+        return undefined;
+      }
+      try {
+        const { project, client } = this.resolve();
+        const passwordState = await readMyPasswordState(client, project.projectId, apiRequestInit);
+        return passwordState.enabled;
+      } catch {
+        return undefined;
+      }
+    },
+  });
+
+  /**
    * Follows the URL hash when it changes, so a link to a tab, or a back or forward step, selects it.
    */
   private readonly onHashChange = (): void => {
@@ -161,16 +185,18 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   };
 
   /**
-   * The tabs this page offers: the nested sections in written order, else the registry. Overridden
-   * only by a subclass, which is how the page's own tests give it tabs.
+   * The tabs this page offers: the nested sections in written order, else the registry. The
+   * password tab is left out while password sign-in is off for the user. Overridden only by a
+   * subclass, which is how the page's own tests give it tabs.
    *
    * @returns The nested sections as tabs, or the registry, in navigation order.
    */
   protected get tabs(): readonly MyTab[] {
-    if (this.nested.length === 0) {
-      return MY_TABS;
-    }
-    return this.nested.map((child) => this.nestedTab(child));
+    const tabs =
+      this.nested.length === 0 ? MY_TABS : this.nested.map((child) => this.nestedTab(child));
+    return tabs.filter((tab) => {
+      return tab.id !== "password" || this.passwordEnabled.value !== false;
+    });
   }
 
   override connectedCallback(): void {
@@ -310,6 +336,9 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     if (unset(child.locales, passed.locales)) {
       patch.locales = props.locales;
     }
+    if (unset(child.signInUrl, passed.signInUrl)) {
+      patch.signInUrl = props.signInUrl;
+    }
     this.passedSettings.set(child, { ...passed, ...patch });
     Object.assign(child, { ...patch, embedded: true });
   }
@@ -419,6 +448,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       theme: this.theme,
       lang: this.lang,
       locales: this.locales,
+      signInUrl: this.signInUrl,
     };
   }
 

@@ -114,7 +114,13 @@ export const Accounts: Story = {
         http.get("*/users/me/identity_links", () => {
           return HttpResponse.json({
             identity_links: [
-              { id: "idl_1", connection_id: "google", created_at: "2026-10-12T14:05:00Z" },
+              {
+                id: "idl_1",
+                connection_id: "google",
+                connection_name: "Google",
+                email: "jane@example.com",
+                created_at: "2026-10-12T14:05:00Z",
+              },
             ],
           });
         }),
@@ -132,7 +138,10 @@ export const Password: Story = {
       handlers: [
         ...setupMockHandlers().handlers,
         http.get("*/users/me/password", () => {
-          return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
+          return HttpResponse.json({
+            set_at: "2026-11-01T08:00:00Z",
+            enabled: true,
+          });
         }),
       ],
     },
@@ -159,6 +168,16 @@ export const Apps: Story = {
                 updated_at: "2026-11-20T10:00:00Z",
                 expires_at: "2027-02-18T10:00:00Z",
               },
+              {
+                id: "consent_named",
+                client_id: "mail-app",
+                client_name: "Mail",
+                scopes: ["offline_access", "user.read"],
+                declined_scopes: [],
+                created_at: "2026-11-20T10:00:00Z",
+                updated_at: "2026-11-20T10:00:00Z",
+                expires_at: "2027-02-18T10:00:00Z",
+              },
             ],
           });
         }),
@@ -178,7 +197,12 @@ export const Passkeys: Story = {
         http.get("*/users/me/passkeys", () => {
           return HttpResponse.json({
             passkeys: [
-              { id: "upk_story", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" },
+              {
+                id: "upk_story",
+                name: "Work laptop",
+                created_at: "2026-10-12T14:05:00Z",
+                last_used_at: "2026-11-02T09:30:00Z",
+              },
             ],
           });
         }),

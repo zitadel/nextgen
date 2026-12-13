@@ -372,6 +372,7 @@ function myAttrs(entry: MyWidgetEntry, props: ZitadelMyConfig): Attrs {
     ...projectAttrs(props),
     ...Object.fromEntries(entry.attributes.map((name) => [name, props[name]])),
     "suppress-header": flag(props.suppressHeader),
+    "sign-in-url": props.signInUrl,
   };
 }
 
@@ -477,6 +478,7 @@ function bindMyConfig(
   }
   setProp(el, "locales", props.locales);
   setProp(el, "suppressHeader", props.suppressHeader === true);
+  setProp(el, "signInUrl", props.signInUrl);
 }
 
 /**

@@ -263,6 +263,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -325,6 +329,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -389,6 +397,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -451,6 +463,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -515,6 +531,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -578,6 +598,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -640,6 +664,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -1470,6 +1498,7 @@ function createMyWidget<
         {...projectAttributes(props)}
         {...values()}
         attr:suppress-header={flag(props.suppressHeader)}
+        attr:sign-in-url={props.signInUrl}
         {...listeners()}
       >
         {props.children}

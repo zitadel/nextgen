@@ -82,7 +82,10 @@ The element and the SDK props take the same settings. Set an attribute in markup
 | `variant` | `variant` | `widget` (the default) is sized to its content. `page` fills the viewport. |
 | `theme` | `theme` | `light`, `dark` or `auto`. Unset, it is `dark` for `variant="page"` and `auto` for `variant="widget"`. |
 | `suppress-header` | `suppressHeader` | Hides the "My profile" heading visually. It stays in the accessibility tree. |
+| `sign-in-url` | `signInUrl` | The sign-in page that the "Sign in again" link goes to when a change needs a recent sign-in, such as adding a passkey. Unset, the section shows the message without a link. |
 | none | `locales` | Custom texts keyed by language code. Set as a JavaScript property only. |
+
+The sign-in page comes from your page, not from the visitor, so point `sign-in-url` only at your own sign-in page. The link carries the visitor's current path, query and hash in the `next` parameter, and the login component returns only to a path on its own origin. An address that is not `http` or `https`, such as a `javascript:` address, never becomes a link.
 
 ## Events
 
@@ -118,7 +121,7 @@ Account sections are added to the page one at a time. Each section has its own `
 | --- | --- |
 | `<zitadel-my-details>` | Details, the signed-in user's own attributes |
 | `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
-| `<zitadel-my-password>` | Password, changed by giving the current one |
+| `<zitadel-my-password>` | Password, changed by giving the current one or set as a first one |
 | `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
 | `<zitadel-my-apps>` | Connected apps, the apps that act for the signed-in user |
 | `<zitadel-my-passkeys>` | Passkeys, the passkeys the user can sign in with |
@@ -138,13 +141,13 @@ A successful save fires `zitadel-profile-update` with `section` set to `details`
 
 ### Sessions
 
-`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry shows the browser's user agent, the IP address, when the session began and "Expired" for an expired session. The session of the current browser is marked "This device".
+`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry names the browser and operating system of the session, such as "Chrome on macOS", and shows the IP address, when the session began and "Expired" for an expired session. The entry keeps the raw user agent as a tooltip, and shows it unchanged when the browser or system is unknown. The session of the current browser is marked "This device".
 
-The visitor can sign out any listed session. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
+The visitor can sign out any listed session. Every sign-out asks the visitor to confirm first. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
 
-The section has no control that signs out every session at once.
+When another session is listed, the section shows "Sign out all other devices". It asks first, then signs out every other session and reads the list again. The current session is never signed out by this button. If one session cannot be signed out, the section shows an error and the list as it is now.
 
-Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
+Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out all other sessions fires it once with the same values, when every session was signed out. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
 ## Nest sections in the page
 
 Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown.
@@ -157,21 +160,25 @@ The framework SDKs pass the same children through, so `<ZitadelMyProfile project
 
 ### Password
 
-`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password and a new one, and both are required.
+`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password, then the new password twice. A repeat that does not match is marked on its field, and nothing is sent.
 
-The section cannot set a first password. A user with no password sees "You do not have a password. A first password cannot be set here." instead of the form.
+Before the change is sent, the visitor confirms it. The confirmation says that other devices will be signed out and all connected apps will be disconnected.
 
-A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long and a busy server each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently. The change keeps other browsers signed in, and disconnects every connected app.
+A user with no password sees a form that sets a first password. It asks for the new password twice, and no current password.
 
-A successful change clears both fields and shows "Your password was changed." The password values are not sent in any event.
+When password sign-in is off for the user, the section says "Password sign-in is turned off for your account." and shows no form. The page does not show the password tab in that case.
+
+A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long, a busy server and password sign-in that is off each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently.
+
+A successful change clears the fields and shows "Your password was changed." A first password shows "Your password was set." The password values are not sent in any event.
 
 A successful change fires `zitadel-profile-update` with `section` set to `password` and `action` set to `change`.
 
 ### Accounts
 
-`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry shows the ID of the identity provider connection and when the account was linked. The list names no provider by its display name.
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows the email the provider reported, when it sent one, and when the account was linked.
 
-The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
+The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation names the provider, says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
 
 The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
 
@@ -179,9 +186,11 @@ A successful unlink reads the list again. It fires `zitadel-profile-update` with
 
 ### Connected apps
 
-`<zitadel-my-apps>` lists the apps that act for the signed-in user. Each entry shows the app's client ID, the resource it was granted for when there is one, the scopes it was granted, and when the grant expires. An app with no scopes shows "Nothing granted". The client ID of some apps is a URL.
+`<zitadel-my-apps>` lists the apps that act for the signed-in user. Each entry names the app by its client name when the API has one. Otherwise it names the app by the host of its client ID when that is a URL, and by the client ID itself. The full client ID is the tooltip of the name. Each entry also shows the resource it was granted for when there is one, one line per granted scope, and when the grant expires. An app with no scopes shows "Nothing granted".
 
-The visitor can revoke one app, or every app with "Revoke all". Each one asks for confirmation first. The confirmation says that a revoked app has to ask the visitor again before it can reconnect.
+A scope is worded by its `consent.scope.<scope>` line, the same line the consent step of the sign-in shows, so a `locales` override of that key changes both. A scope with no line shows its code.
+
+The visitor can revoke one app, or every app with "Revoke all". Each one asks for confirmation first. The confirmation names the app and says that a revoked app has to ask the visitor again before it can reconnect.
 
 The section cannot change the scopes of an app. It has no control to edit a grant, only to revoke it.
 
@@ -189,15 +198,15 @@ A successful revoke reads the list again. Revoking one app and revoking all of t
 
 ### Passkeys
 
-`<zitadel-my-passkeys>` lists the passkeys the signed-in user can sign in with. Each entry shows the passkey's name, or "Passkey" when it has none, and when it was added.
+`<zitadel-my-passkeys>` lists the passkeys the signed-in user can sign in with. Each entry shows the passkey's name, or "Passkey" when it has none, when it was added, and when it was last used, or "Never used".
 
-The visitor can add a passkey with "Add passkey". The browser then asks for the passkey. The visitor can remove a passkey, and removing asks for confirmation first. The confirmation says that the visitor can no longer sign in with the passkey, and that personal access tokens stop working.
+The visitor can type an optional name before adding a passkey with "Add passkey". The browser then asks for the passkey, and the name is sent with it. The visitor can rename a passkey in its row with "Rename". The visitor can remove a passkey, and removing asks for confirmation first. The confirmation says that the visitor can no longer sign in with the passkey, and that personal access tokens stop working.
 
-The section cannot rename a passkey. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
+The server limits a name to 64 characters and shows its message when it refuses a name. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
 
-A change that needs a recent sign-in is refused with the text "sign out and sign in again" and a 15-minute limit. The visitor must sign in again before the change.
+A change that needs a recent sign-in, such as adding or removing a passkey, is refused with the text "sign out and sign in again" and a 15-minute limit. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page. The link returns the visitor to the page they were on. Without `sign-in-url`, the section shows the message alone.
 
-A successful add shows "Your passkey was added." Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Removing fires it with `action` set to `remove`.
+A successful add shows "Your passkey was added." A successful rename shows "Your passkey was renamed." Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Renaming fires it with `action` set to `rename`, and removing fires it with `action` set to `remove`.
 
 ### Delete account
 

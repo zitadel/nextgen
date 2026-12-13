@@ -124,6 +124,16 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
     | Readonly<Record<string, Partial<Locale>>>
     | undefined;
 
+  /**
+   * The sign-in page the "Sign in again" link goes to when a change needs a recent sign-in, such as
+   * adding or removing a passkey. The link carries the page the visitor is on in its `next`
+   * parameter, so the sign-in brings them back, and keeps the parameters the page already has.
+   *
+   * Leave it empty to show only the message. Only an `http:` or `https:` address is used: a
+   * `javascript:` or other value shows the message without a link.
+   */
+  @property({ attribute: "sign-in-url" }) accessor signInUrl = "";
+
   @state() protected accessor identitySettled = false;
 
   protected readonly session = new SessionController(

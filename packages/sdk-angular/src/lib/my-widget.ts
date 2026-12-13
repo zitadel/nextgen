@@ -41,6 +41,7 @@ export function myWidgetTemplate(
     [attr.url]="project()?.url ?? null"
     [attr.publishable-key]="project()?.publishableKey ?? null"
     [attr.lang]="lang() ?? null"
+    [attr.sign-in-url]="signInUrl() ?? null"
     [attr.variant]="variant() ?? null"
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
@@ -149,6 +150,18 @@ export abstract class ZitadelMyWidget<Element extends HTMLElement> {
    * ```
    */
   readonly lang = input<string>();
+  /**
+   * The sign-in page the widget links to when a change needs a recent sign-in, such as adding or
+   * removing a passkey. The link returns the visitor to the page they were on.
+   *
+   * Unset, the widget shows the message without a link.
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-my-passkeys sign-in-url="https://auth.example.com/ui/login" />
+   * ```
+   */
+  readonly signInUrl = input<string>();
   /**
    * Custom texts keyed by language code, merged over the built-in texts.
    *

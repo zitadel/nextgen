@@ -154,6 +154,7 @@ const MY_CONFIG_KEYS = {
   proxyPath: true,
   lang: true,
   locales: true,
+  signInUrl: true,
   variant: true,
   theme: true,
   suppressHeader: true,

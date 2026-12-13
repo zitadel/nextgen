@@ -1,14 +1,17 @@
 import type { ListMyPasskeys200PasskeysItem } from "@zitadel/api/generated/model";
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { html } from "lit";
+import { css, html } from "lit";
 
+import type { ZlField } from "../../atoms/zl-field.js";
 import { createPasskeyCredential, serializePasskeyCredential } from "../../internal/webauthn.js";
+import { t } from "../../styles/index.js";
 import {
   completePasskeyRegistration,
   createPasskeyRegistration,
   deletePasskey,
   listPasskeys,
+  renamePasskey,
 } from "../api-client.js";
 
 import { renderConfirmed } from "./confirm.js";
@@ -19,6 +22,31 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
  * This browser has no WebAuthn, so it cannot make a passkey.
  */
 class PasskeysUnsupportedError extends Error {}
+
+/**
+ * Turns a refusal of a passkey name into the server's own message, which says what it does not
+ * accept.
+ *
+ * @param error - What the request rejected with.
+ * @returns The server's message, or `undefined` for the general text.
+ */
+function nameRefusal(error: unknown): string | undefined {
+  const body = error instanceof ApiError ? (error.body as { message?: unknown } | null) : null;
+  return apiErrorCode(error) === "req.invalid" && typeof body?.message === "string"
+    ? body.message
+    : undefined;
+}
+
+/**
+ * Reads the name a passkey form holds, trimmed. It is read before the request starts, because the
+ * form is gone by the time the request runs.
+ *
+ * @param form - The form that holds the name field.
+ * @returns The name, or an empty string when the field is blank.
+ */
+function nameOf(form: HTMLFormElement): string {
+  return form.querySelector<ZlField>("[data-name]")?.value.trim() ?? "";
+}
 
 /**
  * Turns a failure to add a passkey into what the visitor is told.
@@ -40,7 +68,7 @@ function addRefusal(context: AccountSectionContext, error: unknown): string | un
   if (apiErrorCode(error) === "user.sign_in_required") {
     return context.text("account.passkeys.reauth_add");
   }
-  return undefined;
+  return nameRefusal(error);
 }
 
 /**
@@ -63,10 +91,11 @@ function removeRefusal(context: AccountSectionContext, error: unknown): string |
 
 /**
  * Registers a new passkey: asks the server for options, lets the browser prompt the visitor, and
- * sends the browser's answer back.
+ * sends the browser's answer back together with the name the visitor typed, if any.
  *
  * @param client - The element's API client.
  * @param projectId - The element's project, or an empty string when it names none.
+ * @param name - The name of the passkey, or an empty string so the server derives one.
  * @param init - The options each request is sent with, including the CSRF header.
  * @throws PasskeysUnsupportedError when the browser has no WebAuthn.
  * @throws DOMException when the visitor dismisses the prompt.
@@ -75,6 +104,7 @@ function removeRefusal(context: AccountSectionContext, error: unknown): string |
 async function register(
   client: ZitadelClient,
   projectId: string,
+  name: string,
   init: RequestInit,
 ): Promise<void> {
   if (!window.PublicKeyCredential) {
@@ -89,19 +119,80 @@ async function register(
     client,
     projectId,
     registration.registration_id,
-    { attestation: serializePasskeyCredential(credential) },
+    {
+      attestation: serializePasskeyCredential(credential),
+      ...(name ? { name } : {}),
+    },
     init,
   );
 }
 
 /**
- * Draws one passkey with its Remove button.
+ * Draws the inline form that renames one passkey in its row.
+ *
+ * @param passkey - The passkey.
+ * @param context - The helpers for calling the API.
+ * @returns The form.
+ */
+function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSectionContext) {
+  return html`
+    <form
+      class="passkey-form"
+      @submit=${(event: SubmitEvent) => {
+        event.preventDefault();
+        const name = nameOf(event.currentTarget as HTMLFormElement);
+        void context.write(
+          (client, init) => {
+            return renamePasskey(client, context.projectId, passkey.id, name, init);
+          },
+          {
+            errorMessage: nameRefusal,
+            successMessage: context.text("account.passkeys.renamed"),
+            action: "rename",
+          },
+        );
+      }}
+    >
+      <zl-field
+        name="name"
+        data-name
+        label=${context.text("account.passkeys.name")}
+        .value=${passkey.name}
+        .required=${true}
+      ></zl-field>
+      <zl-button
+        type="submit"
+        size="small"
+        label=${context.text("account.details.save")}
+        .disabled=${context.busy}
+      ></zl-button>
+      <zl-button
+        type="button"
+        size="small"
+        hierarchy="secondary"
+        data-rename-cancel
+        label=${context.text("account.confirm.cancel")}
+        @click=${() => {
+          context.confirm("");
+        }}
+      ></zl-button>
+    </form>
+  `;
+}
+
+/**
+ * Draws one passkey with its Remove button, and its Rename form while it is being renamed.
  *
  * @param passkey - The passkey.
  * @param context - The helpers for calling the API.
  * @returns The list entry.
  */
 function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountSectionContext) {
+  if (context.confirming === `rename:${passkey.id}`) {
+    return html`
+      <li class="account-item" data-passkey=${passkey.id}>${renderRename(passkey, context)}</li>
+    `;
+  }
   return html`
     <li class="account-item" data-passkey=${passkey.id}>
       <div class="account-item-body">
@@ -109,7 +200,26 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
         <span class="account-item-detail">
           ${context.text("account.passkeys.created", { time: formatTimestamp(passkey.created_at) })}
         </span>
+        <span class="account-item-detail">
+          ${
+            passkey.last_used_at
+              ? context.text("account.passkeys.last_used", {
+                  time: formatTimestamp(passkey.last_used_at),
+                })
+              : context.text("account.passkeys.never_used")
+          }
+        </span>
       </div>
+      <zl-button
+        data-rename=${passkey.id}
+        size="small"
+        hierarchy="secondary"
+        label=${context.text("account.passkeys.rename")}
+        .disabled=${context.busy}
+        @click=${() => {
+          context.confirm(`rename:${passkey.id}`);
+        }}
+      ></zl-button>
       ${renderConfirmed(context, {
         key: passkey.id,
         label: context.text("account.passkeys.remove"),
@@ -131,12 +241,20 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
 }
 
 /**
- * The passkeys the signed-in user can sign in with, with a way to add and remove them.
+ * The passkeys the signed-in user can sign in with, with a way to add, rename and remove them.
  */
 export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysItem[]> = {
   id: "passkeys",
   title: "account.passkeys.title",
-  styles: listStyles,
+  styles: css`
+    ${listStyles}
+    .passkey-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: ${t.spacing["2"]};
+    }
+  `,
   load(context) {
     return context.read((client, init) => {
       return listPasskeys(client, context.projectId, init);
@@ -153,26 +271,37 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
             })}
           </ul>`
       }
-      <div class="account-actions">
+      <form
+        class="passkey-form"
+        data-add-form
+        @submit=${(event: SubmitEvent) => {
+          event.preventDefault();
+          const name = nameOf(event.currentTarget as HTMLFormElement);
+          void context.write(
+            (client, init) => {
+              return register(client, context.projectId, name, init);
+            },
+            {
+              errorMessage: (error) => addRefusal(context, error),
+              successMessage: context.text("account.passkeys.saved"),
+              action: "add",
+            },
+          );
+        }}
+      >
+        <zl-field
+          name="name"
+          data-name
+          label=${context.text("account.passkeys.name_optional")}
+        ></zl-field>
         <zl-button
+          type="submit"
           data-add
           size="small"
           label=${context.text("account.passkeys.add")}
           .disabled=${context.busy}
-          @click=${() => {
-            void context.write(
-              (client, init) => {
-                return register(client, context.projectId, init);
-              },
-              {
-                errorMessage: (error) => addRefusal(context, error),
-                successMessage: context.text("account.passkeys.saved"),
-                action: "add",
-              },
-            );
-          }}
         ></zl-button>
-      </div>
+      </form>
     `;
   },
 };

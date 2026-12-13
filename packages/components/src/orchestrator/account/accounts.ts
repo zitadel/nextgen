@@ -25,25 +25,35 @@ function unlinkRefusal(context: AccountSectionContext, error: unknown): string |
 /**
  * Draws one linked account with its Unlink button.
  *
- * The API names the account only by the ID of its identity provider connection.
+ * The title is the display name of the identity provider connection, or its ID when the name is
+ * empty. The detail line adds the email the provider reported, when it sent one.
  *
  * @param link - The link.
  * @param context - The helpers for calling the API.
  * @returns The list entry.
  */
 function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: AccountSectionContext) {
+  const provider = link.connection_name || link.connection_id;
+  const time = formatTimestamp(link.created_at);
   return html`
     <li class="account-item" data-link=${link.id}>
       <div class="account-item-body">
-        <span>${link.connection_id}</span>
+        <span>${provider}</span>
         <span class="account-item-detail">
-          ${context.text("account.accounts.linked", { time: formatTimestamp(link.created_at) })}
+          ${
+            link.email
+              ? context.text("account.accounts.linked_email", {
+                  email: link.email,
+                  time,
+                })
+              : context.text("account.accounts.linked", { time })
+          }
         </span>
       </div>
       ${renderConfirmed(context, {
         key: link.id,
         label: context.text("account.accounts.unlink"),
-        question: context.text("account.accounts.unlink_question"),
+        question: context.text("account.accounts.unlink_question", { provider }),
         run: () => {
           void context.write(
             (client, init) => {
