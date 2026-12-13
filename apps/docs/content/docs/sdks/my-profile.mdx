@@ -116,11 +116,25 @@ Each account section also has its own tag, `<zitadel-my-*>`, which draws that se
 
 | Tag | Section |
 | --- | --- |
+| `<zitadel-my-details>` | Details, the signed-in user's own attributes |
+
+### Details
+
+`<zitadel-my-details>` shows the signed-in user's own attributes as a form. The form has one control for each attribute the user schema lists, such as a text field, a checkbox or a select.
+
+The visitor can edit each attribute that the schema allows, then select "Save changes." The section sends only the attributes that changed. Emptying a field removes its value. Saving with no change sends no request and fires no event.
+
+The visitor cannot edit an attribute that the schema marks read-only or fixes to one value. Those show as read-only, and so do attributes of a type with no input, such as a list. Attributes that the schema marks write-only do not appear.
+
+A saved change reads the section again and shows "Your profile was saved." A refused save marks the fields that the server names. A save that hits a concurrent change shows "Your profile changed while it was being saved."
+
+A successful save fires `zitadel-profile-update` with `section` set to `details` and `action` set to `update`.
 
 ## Check that it works
 
 1. Sign in as a test user, then open the page. The page shows the user's name, or the identifier when no name is set.
 2. Open the page in a private window. It shows "You are not signed in."
+3. Add the listener from [Events](#events), change a field in Details and select "Save changes". The listener logs an event with `section` set to `details`.
 
 ## See also
 
