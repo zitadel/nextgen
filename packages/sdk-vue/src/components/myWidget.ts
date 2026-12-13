@@ -2,6 +2,7 @@ import type { ZitadelProject } from "@zitadel/sdk-core/config";
 import type {
   ZitadelMyConfig,
   ZitadelMyEventMap,
+  ZitadelMyDetail,
   ZitadelMyHandlers,
 } from "@zitadel/sdk-core/types";
 
@@ -238,7 +239,8 @@ export function defineMyWidget(entry: MyWidgetEntry) {
                 return [
                   listenerName(name),
                   (event: Event) => {
-                    withDetail<never>(event, handlerFor<never>(key, props[key]));
+                    const declared: ((detail: ZitadelMyDetail) => unknown) | undefined = props[key];
+                    withDetail(event, handlerFor(key, declared));
                   },
                 ];
               }),

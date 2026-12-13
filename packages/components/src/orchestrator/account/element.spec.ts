@@ -129,6 +129,49 @@ describe("<zitadel-my-*> element", () => {
     expect(text(element, "h2")).toBe("Title of first");
   });
 
+  it("names an embedded section after its heading", async () => {
+    const element = mount('<test-my-element embedded=""></test-my-element>');
+
+    await shows(element, '[data-list="first"]', "a");
+
+    const region = element.shadowRoot?.querySelector("section");
+    expect(region?.getAttribute("aria-labelledby")).toBe(
+      element.shadowRoot?.querySelector("h2")?.id,
+    );
+  });
+
+  it.each([
+    ["alert", "Could not save your changes. Please try again.", true],
+    ["status", "Saved.", false],
+  ])("fills the %s region that was already on screen", async (role, expected, refuse) => {
+    server.use(csrfAnswers());
+    let context: AccountSectionContext | undefined;
+    section = listSection(
+      "first",
+      async () => ["a"],
+      (current) => {
+        context = current;
+      },
+    );
+    const element = mount();
+    await shows(element, '[data-list="first"]', "a");
+    const region = element.shadowRoot?.querySelector(`section [role="${role}"]`);
+    expect(region?.textContent).toBe("");
+
+    await context?.write(
+      async () => {
+        if (refuse) {
+          throw new Error("refused");
+        }
+      },
+      { successMessage: "Saved." },
+    );
+
+    await vi.waitFor(() => {
+      expect(region?.textContent?.trim()).toBe(expected);
+    });
+  });
+
   it("says that nobody is signed in", async () => {
     clearSession();
     const element = mount();

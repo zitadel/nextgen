@@ -27,6 +27,7 @@ import {
   ZITADEL_SESSION_EVENTS,
   type ZitadelWidgetTag,
   type ZitadelMyHandlers,
+  type ZitadelMyDetail,
   type ZitadelMyProfileProps as ZitadelMyProfileWidgetProps,
   type ZitadelLoginProps as ZitadelLoginWidgetProps,
   type ZitadelLogoutProps as ZitadelLogoutWidgetProps,
@@ -686,8 +687,8 @@ function renderMyWidget<Tag extends ZitadelWidgetTag>(
   const handlers: ZitadelMyHandlers = props;
   const listeners = entry.events.map((name) => {
     const key = ZITADEL_MY_EVENT_HANDLERS[name];
-    const handler = handlers[key];
-    return [key, handler && ((event: Event) => withDetail<never>(event, handler))];
+    const handler: ((detail: ZitadelMyDetail) => unknown) | undefined = handlers[key];
+    return [key, handler && ((event: Event) => withDetail(event, handler))];
   });
   return (
     <Element

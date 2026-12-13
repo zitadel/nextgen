@@ -1,7 +1,7 @@
 <script lang="ts">
   import '@zitadel/components';
   import { standardAttributes, withDetail, ZITADEL_MY_EVENT_HANDLERS } from '@zitadel/sdk-core/types';
-  import type { ZitadelMyHandlers } from '@zitadel/sdk-core/types';
+  import type { ZitadelMyDetail, ZitadelMyHandlers } from '@zitadel/sdk-core/types';
   import type { Snippet } from 'svelte';
 
   import type { MyWidgetEntry } from './my-widgets';
@@ -58,7 +58,9 @@
     const listeners = entry.events.map((name) => {
       const listener = (event: Event): void => {
         const handlers: ZitadelMyHandlers = { onSignout, onSessionError, onProfileUpdate };
-        withDetail<never>(event, handlers[ZITADEL_MY_EVENT_HANDLERS[name]]);
+        const handler: ((detail: ZitadelMyDetail) => unknown) | undefined =
+          handlers[ZITADEL_MY_EVENT_HANDLERS[name]];
+        withDetail(event, handler);
       };
       node.addEventListener(name, listener);
       return () => {

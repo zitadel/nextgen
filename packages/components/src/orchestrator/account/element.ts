@@ -1,4 +1,4 @@
-import { adoptStyles, css, html, nothing } from "lit";
+import { adoptStyles, css, html, nothing, type LitElement, type TemplateResult } from "lit";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
@@ -24,7 +24,7 @@ const WRITE_FAILED_KEY = "account.write.error";
  */
 interface SectionState {
   readonly status: "loading" | "ready" | "error";
-  readonly data?: unknown;
+  readonly data: object | null;
   readonly busy: boolean;
   readonly writeError: string;
   readonly writeNotice: string;
@@ -33,6 +33,7 @@ interface SectionState {
 
 const INITIAL_SECTION_STATE: SectionState = {
   status: "loading",
+  data: null,
   busy: false,
   writeError: "",
   writeNotice: "",
@@ -99,6 +100,10 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         flex-direction: column;
         gap: ${t.spacing["4"]};
         text-align: left;
+      }
+      .live {
+        position: absolute;
+        margin: 0;
       }
       .section-title {
         margin: 0;
@@ -206,12 +211,26 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
 
   private renderSection(section: AccountSection) {
     const current = this.stateOf(section);
+    const alert = [
+      current.writeError,
+      current.status === "error" ? this.text("account.section.error") : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const notice = [
+      current.writeNotice,
+      current.status === "loading" ? this.text("account.section.loading") : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     return html`
       <section
         part="section"
         class="section"
         data-section=${section.id}
         aria-label=${this.embedded ? nothing : this.text(section.title)}
+        aria-labelledby=${this.embedded ? "section-title" : nothing}
+        tabindex="-1"
         aria-busy=${current.status === "loading" || current.busy ? "true" : "false"}
       >
         ${
@@ -221,28 +240,22 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
               </h2>`
             : nothing
         }
-        ${
-          current.writeError
-            ? html`<p part="state" class="state" role="alert">${current.writeError}</p>`
-            : nothing
-        }
-        ${
-          current.writeNotice
-            ? html`<p part="state" class="state" role="status">${current.writeNotice}</p>`
-            : nothing
-        }
+        <p role="alert" part=${alert ? "state" : nothing} class=${alert ? "state" : "live"}>${alert}</p>
+        <p role="status" part=${notice ? "state" : nothing} class=${notice ? "state" : "live"}>${notice}</p>
         ${this.renderSectionContent(section, current)}
       </section>
     `;
   }
 
-  private renderSectionContent(section: AccountSection, current: SectionState) {
+  private renderSectionContent(
+    section: AccountSection,
+    current: SectionState,
+  ): TemplateResult | typeof nothing {
     if (current.status === "loading") {
-      return html`<p part="state" class="state" role="status">${this.text("account.section.loading")}</p>`;
+      return nothing;
     }
     if (current.status === "error") {
       return html`
-        <p part="state" class="state" role="alert">${this.text("account.section.error")}</p>
         <button
           type="button"
           part="retry"
@@ -277,6 +290,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
   private contextFor(section: AccountSection): AccountSectionContext {
     return {
       projectId: this.resolve().project.projectId,
+      language: this.resolveLanguage(),
       user: {
         userId: this.session.userId,
         display: this.session.display,
@@ -284,7 +298,11 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       },
       busy: this.stateOf(section).busy,
       confirming: this.stateOf(section).confirming,
-      confirm: (key) => this.patchState(section, { confirming: key }),
+      confirm: (key) => {
+        const asked = this.stateOf(section).confirming;
+        this.patchState(section, { confirming: key });
+        void this.moveFocus(key, asked);
+      },
       text: (key, values) => this.text(key, values),
       read: (request) => this.read(request),
       write: (request, options) => this.write(section, request, options),
@@ -328,14 +346,15 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     }
   }
 
-  private async write(
+  private async write<Result>(
     section: AccountSection,
-    request: AccountRequest<unknown>,
+    request: AccountRequest<Result>,
     options: AccountWriteOptions = {},
   ): Promise<boolean> {
     if (this.stateOf(section).busy) {
       return false;
     }
+    const asked = this.stateOf(section).confirming;
     this.patchState(section, { busy: true, writeError: "", writeNotice: "", confirming: "" });
     try {
       const { client, project } = this.resolve();
@@ -347,8 +366,14 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       }
       this.patchState(section, {
         busy: false,
-        writeError: options.errorMessage?.(error) ?? this.text(WRITE_FAILED_KEY),
+        writeError: options.errorMessage?.(error as Error) ?? this.text(WRITE_FAILED_KEY),
       });
+      if (options.reload === "always") {
+        await this.load(section);
+      }
+      if (asked) {
+        await this.moveFocus(this.stateOf(section).confirming, asked);
+      }
       return false;
     }
     this.patchState(section, { busy: false, writeNotice: options.successMessage ?? "" });
@@ -359,7 +384,35 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     if (options.reload !== false) {
       await this.load(section);
     }
+    if (asked) {
+      await this.moveFocus(this.stateOf(section).confirming, asked);
+    }
     return true;
+  }
+
+  /**
+   * Keeps the focus with the visitor when a question is asked or withdrawn, because the control
+   * they were on is replaced. An open question takes it on its `data-focus` control. A withdrawn
+   * one gives it back to the `data-ask` button that asked it, or to the section when that button
+   * is gone, as after removing its row.
+   *
+   * @param asking - The key of the question now open, or an empty string.
+   * @param asked - The key of the question that was open before.
+   * @returns Once the focus has moved.
+   */
+  private async moveFocus(asking: string, asked: string): Promise<void> {
+    await this.updateComplete;
+    const target = asking
+      ? this.renderRoot.querySelector<LitElement>("[data-focus]")
+      : [...this.renderRoot.querySelectorAll<LitElement>("[data-ask]")].find((control) => {
+          return control.dataset.ask === asked;
+        });
+    if (!target) {
+      this.renderRoot.querySelector<HTMLElement>("section")?.focus();
+      return;
+    }
+    await target.updateComplete;
+    target.focus();
   }
 
   private async signOut(section: AccountSection): Promise<void> {
