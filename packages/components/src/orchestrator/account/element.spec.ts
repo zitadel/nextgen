@@ -256,7 +256,7 @@ describe("<zitadel-my-*> element", () => {
     const element = mount();
     await shows(element, '[data-list="first"]', "a");
 
-    // The mock answers the CSRF read with the contract's 401.
+    clearSession();
     const succeeded = await context?.write(async () => undefined);
 
     expect(succeeded).toBe(false);

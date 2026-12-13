@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -226,6 +227,9 @@ func (s *stubQueryUsersService) SetPassword(context.Context, service.SetPassword
 func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
 	return nil, errors.New("unexpected GetPasswordSetAt")
 }
+func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return false, errors.New("unexpected PasswordSignInEnabled")
+}
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected GetMyUser")
 }
@@ -265,3 +269,24 @@ func (s *stubQueryUsersService) SearchUsersInProjects(context.Context, service.S
 }
 
 var _ service.UserService = (*stubQueryUsersService)(nil)
+
+// A password change refused because the release turns password sign-in off is
+// forbidden, not an internal error, and a wrong current password stays a bad
+// request.
+func TestUserErrorResponseStatus(t *testing.T) {
+	tests := []struct {
+		name   string
+		err    domain.Error
+		status int
+	}{
+		{"a disabled password is forbidden", domain.ErrUserPasswordDisabled(), http.StatusForbidden},
+		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := userErrorResponse(tt.err).StatusCode; got != tt.status {
+				t.Fatalf("userErrorResponse() status = %d, want %d", got, tt.status)
+			}
+		})
+	}
+}

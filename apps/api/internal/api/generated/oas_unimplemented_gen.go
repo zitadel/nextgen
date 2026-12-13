@@ -1133,7 +1133,9 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 // GetMyPasswordState implements getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether the user's schema in the
+// project's primary deployment turns password sign-in on; a UI hides its password section when it is
+// `false`. A project with no primary deployment reads it as `true`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -2654,20 +2656,26 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 
 // UpdateMyPassword implements updateMyPassword operation.
 //
-// Replaces the signed-in user's password. The request carries the current password, and a wrong one
-// answers `user.password_invalid` without changing anything.
+// Replaces the signed-in user's password. The request carries the current password when the user has
+// one, and a wrong one answers `user.password_invalid` without changing anything.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+// a first one without a current password, and no recent sign-in is required. Such a request needs no
+// `current_password`, and any value it carries is ignored.
 //
 // The new password goes through the same password policy as every other way of setting one, and
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.
 // A refusal answers `user.password_policy_violation`.
 //
-// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-// client grants, as `setUserPassword` does. The user's other sessions stay open.
+// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+// the request is refused with `user.password_disabled` before the current password is checked and
+// nothing changes.
 //
-// A user with no password, such as one who signs in with a passkey or an identity provider only, has
-// nothing to match: the request answers `user.password_invalid`, and such a user sets a first password
-// through an administrator or a reset. A wrong current password is not counted against any limit, as
-// at sign-in, so the session cookie is the only thing that guards it.
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
+// transaction: a browser that signed in before the change is signed out, and the session that made the
+// request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
+// so the session cookie is the only thing that guards it.
 //
 // A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 // `GET /sessions/me/csrf` returns.

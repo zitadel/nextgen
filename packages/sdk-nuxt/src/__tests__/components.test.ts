@@ -36,15 +36,15 @@ describe("@zitadel/sdk-nuxt/components", () => {
 
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
-      "ZitadelMyProfile",
-      "ZitadelMyPassword",
+      "ZitadelLogin",
+      "ZitadelLogout",
       "ZitadelMyAccounts",
       "ZitadelMyApps",
       "ZitadelMyPasskeys",
       "ZitadelMyDetails",
+      "ZitadelMyPassword",
+      "ZitadelMyProfile",
       "ZitadelMySessions",
-      "ZitadelLogin",
-      "ZitadelLogout",
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
