@@ -8117,7 +8117,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row."
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it."
             },
             {
               "kind": "method",
@@ -16048,7 +16048,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -17079,7 +17079,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -18086,7 +18086,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -19081,7 +19081,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -20112,7 +20112,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -21119,7 +21119,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -22935,7 +22935,7 @@
                   "description": "The key of the question that was open before."
                 }
               ],
-              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row.",
+              "description": "Keeps the focus with the visitor when a question is asked or withdrawn, because the control\nthey were on is replaced. An open question takes it on its `data-focus` control. A withdrawn\none gives it back to the `data-ask` button that asked it, or to the section when that button\nis gone, as after removing its row. A visitor whose focus has left the element meanwhile\nkeeps it where they put it.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"

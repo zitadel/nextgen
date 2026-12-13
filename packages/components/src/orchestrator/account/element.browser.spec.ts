@@ -159,10 +159,12 @@ describe("the focus of a confirmed action (chromium)", () => {
 
   it("leaves the focus where the visitor moved it while the request ran", async ({ worker }) => {
     serveSessions(worker);
-    const gate = Promise.withResolvers<void>();
+    const gate = new Promise((resolve) => {
+      window.addEventListener("release", resolve, { once: true });
+    });
     worker.use(
       http.delete("*/sessions/sess_there", async () => {
-        await gate.promise;
+        await gate;
         return HttpResponse.json(
           {
             code: "internal",
@@ -178,7 +180,7 @@ describe("the focus of a confirmed action (chromium)", () => {
     await press("[data-confirm]");
 
     elsewhere.focus();
-    gate.resolve();
+    window.dispatchEvent(new Event("release"));
     await expect.poll(() => node('[role="alert"]:not(.live)')).not.toBeNull();
 
     expect(document.activeElement).toBe(elsewhere);

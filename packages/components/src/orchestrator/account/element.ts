@@ -440,7 +440,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       if (options.reload === "always") {
         await this.load(section);
       }
-      if (asked && (this.matches(":focus-within") || document.activeElement === document.body)) {
+      if (asked) {
         await this.moveFocus(this.stateOf(section).confirming, asked);
       }
       return false;
@@ -457,7 +457,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     if (options.reload !== false) {
       await this.load(section);
     }
-    if (asked && (this.matches(":focus-within") || document.activeElement === document.body)) {
+    if (asked) {
       await this.moveFocus(this.stateOf(section).confirming, asked);
     }
     return true;
@@ -467,7 +467,8 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
    * Keeps the focus with the visitor when a question is asked or withdrawn, because the control
    * they were on is replaced. An open question takes it on its `data-focus` control. A withdrawn
    * one gives it back to the `data-ask` button that asked it, or to the section when that button
-   * is gone, as after removing its row.
+   * is gone, as after removing its row. A visitor whose focus has left the element meanwhile
+   * keeps it where they put it.
    *
    * @param asking - The key of the question now open, or an empty string.
    * @param asked - The key of the question that was open before.
@@ -475,6 +476,10 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
    */
   private async moveFocus(asking: string, asked: string): Promise<void> {
     await this.updateComplete;
+    const inside = this.shadowRoot?.activeElement || this.querySelector(":focus");
+    if (!inside && document.activeElement !== document.body) {
+      return;
+    }
     const target = asking
       ? this.renderRoot.querySelector<LitElement>("[data-focus]")
       : [...this.renderRoot.querySelectorAll<LitElement>("[data-ask]")].find((control) => {
