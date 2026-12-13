@@ -233,6 +233,9 @@ func userPasskeysResponse(passkeys []*domain.UserPasskey, nextPage string) api.L
 			Name:      key.Name,
 			CreatedAt: key.CreatedAt,
 		}
+		if key.LastUsedAt != nil {
+			res.Passkeys[i].LastUsedAt = api.NewOptDateTime(*key.LastUsedAt)
+		}
 	}
 	return res
 }
@@ -579,6 +582,24 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 		return nil, err
 	}
 	return &api.DeleteMyIdentityLinkNoContent{}, nil
+}
+
+// UpdateMyPasskey renames one of the signed-in user's own passkeys, held to
+// project_id when the caller names one (requireSelf).
+func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyRequest, params api.UpdateMyPasskeyParams) (api.UpdateMyPasskeyRes, error) {
+	self, err := requireSelf(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
+		Self:      self,
+		PasskeyID: params.PasskeyID,
+		Name:      req.Name,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.UpdateMyPasskeyNoContent{}, nil
 }
 
 // withPasswordStateRuntime puts the project's primary deployment on the context

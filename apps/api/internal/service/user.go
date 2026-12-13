@@ -124,6 +124,14 @@ type DeleteMyPasskeyInput struct {
 	PasskeyID string
 }
 
+// RenameMyPasskeyInput is a user renaming one of their own passkeys.
+type RenameMyPasskeyInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self      domain.Self
+	PasskeyID string
+	Name      string
+}
+
 // ChangeMyPasswordInput is a user changing their own password.
 type ChangeMyPasswordInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
@@ -262,6 +270,8 @@ type UserService interface {
 	// DeleteMyPasskey removes one of the caller's passkeys, unless it is the
 	// only way they can sign in. It needs a recent sign-in.
 	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
+	// RenameMyPasskey changes the name of one of the caller's own passkeys.
+	RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) error
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -1339,6 +1349,33 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 		domain.SchemaAuthMethodEnabled(schema.Schema, "password"),
 		domain.SchemaAuthMethodEnabled(schema.Schema, "passkey"),
 	))
+}
+
+// RenameMyPasskey renames the caller's passkey by its ID, in the caller's project
+// and user. A passkey they do not have answers user.passkey_not_found, as one that
+// does not exist does.
+//
+// @param input carries the caller and the passkey ID and the new name.
+// @returns an error when the passkey is not the caller's or the write fails.
+func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
+	defer end(&err)
+
+	err = s.v2Pool.Statements().UpdateUserPasskey(ctx,
+		database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), input.Self.ProjectID()),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), input.Self.UserID()),
+			database.Equal(database.Col(domain.UserPasskeyFieldID), input.PasskeyID),
+		),
+		&domain.UserPasskeyNameUpdate{Name: input.Name},
+	)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return domain.ErrUserPasskeyNotFound()
+	}
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to rename the user's passkey")
+	}
+	return nil
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
