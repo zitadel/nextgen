@@ -212,9 +212,9 @@ A successful add shows "Your passkey was added." A successful rename shows "Your
 
 `<zitadel-my-deletion>` deletes the signed-in user's account. The section has no data to read. Its note says that deleting removes the profile and every way to sign in to it.
 
-Pressing "Delete account" asks for confirmation first. The confirmation says that the deletion signs the visitor out everywhere and cannot be undone. The section cannot undo a deletion.
+Pressing "Delete account" asks for confirmation first. The confirmation says that the deletion signs the visitor out everywhere and cannot be undone. It also asks the visitor to type "Delete account" into a field, and the confirming button stays disabled until the text matches. The match ignores surrounding spaces and letter case. The section cannot undo a deletion.
 
-A deletion is refused when the account needs a recent sign-in, which the text says must happen within 15 minutes. It is also refused for the only owner of a project, and the text asks the visitor to make someone else an owner first.
+A deletion is refused when the account needs a recent sign-in, which the text says must happen within 15 minutes. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page, as the other sections do. It is also refused for the only owner of a project, and the text asks the visitor to make someone else an owner first.
 
 A successful deletion fires `zitadel-profile-update` with `section` set to `deletion` and `action` set to `delete`. It then fires `zitadel-signout`, and the element switches to its signed-out state. The section does not read its data again.
 
