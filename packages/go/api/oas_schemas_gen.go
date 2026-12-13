@@ -48481,9 +48481,10 @@ func (*GetTeamRoleForbidden) getTeamRoleRes() {}
 // GetTeamRoleNotFound represents sum type.
 type GetTeamRoleNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type             GetTeamRoleNotFoundType
-	TeamTeamNotFound TeamTeamNotFound
-	TeamRoleNotFound TeamRoleNotFound
+	Type               GetTeamRoleNotFoundType
+	TeamMemberNotFound TeamMemberNotFound
+	TeamTeamNotFound   TeamTeamNotFound
+	TeamRoleNotFound   TeamRoleNotFound
 }
 
 // GetTeamRoleNotFoundType is oneOf type of GetTeamRoleNotFound.
@@ -48491,9 +48492,15 @@ type GetTeamRoleNotFoundType string
 
 // Possible values for GetTeamRoleNotFoundType.
 const (
-	TeamTeamNotFoundGetTeamRoleNotFound GetTeamRoleNotFoundType = "team.team_not_found"
-	TeamRoleNotFoundGetTeamRoleNotFound GetTeamRoleNotFoundType = "team.role_not_found"
+	TeamMemberNotFoundGetTeamRoleNotFound GetTeamRoleNotFoundType = "team.member_not_found"
+	TeamTeamNotFoundGetTeamRoleNotFound   GetTeamRoleNotFoundType = "team.team_not_found"
+	TeamRoleNotFoundGetTeamRoleNotFound   GetTeamRoleNotFoundType = "team.role_not_found"
 )
+
+// IsTeamMemberNotFound reports whether GetTeamRoleNotFound is TeamMemberNotFound.
+func (s GetTeamRoleNotFound) IsTeamMemberNotFound() bool {
+	return s.Type == TeamMemberNotFoundGetTeamRoleNotFound
+}
 
 // IsTeamTeamNotFound reports whether GetTeamRoleNotFound is TeamTeamNotFound.
 func (s GetTeamRoleNotFound) IsTeamTeamNotFound() bool {
@@ -48503,6 +48510,27 @@ func (s GetTeamRoleNotFound) IsTeamTeamNotFound() bool {
 // IsTeamRoleNotFound reports whether GetTeamRoleNotFound is TeamRoleNotFound.
 func (s GetTeamRoleNotFound) IsTeamRoleNotFound() bool {
 	return s.Type == TeamRoleNotFoundGetTeamRoleNotFound
+}
+
+// SetTeamMemberNotFound sets GetTeamRoleNotFound to TeamMemberNotFound.
+func (s *GetTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
+	s.Type = TeamMemberNotFoundGetTeamRoleNotFound
+	s.TeamMemberNotFound = v
+}
+
+// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if GetTeamRoleNotFound is TeamMemberNotFound.
+func (s GetTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
+	if !s.IsTeamMemberNotFound() {
+		return v, false
+	}
+	return s.TeamMemberNotFound, true
+}
+
+// NewTeamMemberNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamMemberNotFound.
+func NewTeamMemberNotFoundGetTeamRoleNotFound(v TeamMemberNotFound) GetTeamRoleNotFound {
+	var s GetTeamRoleNotFound
+	s.SetTeamMemberNotFound(v)
+	return s
 }
 
 // SetTeamTeamNotFound sets GetTeamRoleNotFound to TeamTeamNotFound.

@@ -7,6 +7,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -39,16 +41,18 @@ func TestPlanDefaultProjectID(t *testing.T) {
 		planned     any
 		wantProject string
 		wantError   bool
+		legacy      bool // the state holds the resource with no project_id
 	}{
 		{name: "a new resource takes the provider's project", planned: tftypes.UnknownValue, wantProject: "proj_new"},
 		{name: "an existing resource in the provider's project", state: "proj_new", planned: "proj_new", wantProject: "proj_new"},
 		{name: "the provider's project changed", state: "proj_old", planned: "proj_old", wantError: true},
 		{name: "the resource's own project", configured: "proj_old", state: "proj_old", planned: "proj_old", wantProject: "proj_old"},
+		{name: "a state written before project_id", legacy: true, planned: tftypes.UnknownValue, wantProject: "proj_new"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			state := tftypes.NewValue(objectType, nil)
-			if tt.state != nil {
+			if tt.state != nil || tt.legacy {
 				state = assignment(tt.state)
 			}
 			req := resource.ModifyPlanRequest{
@@ -104,5 +108,27 @@ func TestStateProjectIDFillsAMissingProject(t *testing.T) {
 	(&providerData{}).stateProjectID(&empty, &none)
 	if !none.HasError() {
 		t.Fatal("stateProjectID without any project_id reported no error")
+	}
+}
+
+// A state written before the resource had project_id holds none: filling it
+// in must not replace the resource, while any other change does.
+func TestProjectIDReplacesOnlyAKnownProject(t *testing.T) {
+	for _, tt := range []struct {
+		state       types.String
+		wantReplace bool
+	}{
+		{state: types.StringNull(), wantReplace: false},
+		{state: types.StringValue(""), wantReplace: false},
+		{state: types.StringValue("proj_old"), wantReplace: true},
+	} {
+		resp := &stringplanmodifier.RequiresReplaceIfFuncResponse{}
+		replacesAKnownProject(context.Background(), planmodifier.StringRequest{
+			StateValue: tt.state,
+			PlanValue:  types.StringValue("proj_new"),
+		}, resp)
+		if resp.RequiresReplace != tt.wantReplace {
+			t.Errorf("state %s: RequiresReplace = %t, want %t", tt.state, resp.RequiresReplace, tt.wantReplace)
+		}
 	}
 }
