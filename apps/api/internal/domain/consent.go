@@ -48,6 +48,19 @@ type Consent struct {
 	// UpdatedAt is when the person last answered the step.
 	UpdatedAt time.Time
 	ExpiresAt time.Time
+	// ClientName is the name the client is shown under, filled in when a
+	// person's consents are listed and never stored with the consent. Empty
+	// when no application of the project stores the client's name.
+	ClientName string
+}
+
+// StoredClient is a client an application of a project stores, with the
+// document of that application's newest revision. ClientID and Slug locate
+// the client inside Document.
+type StoredClient struct {
+	ClientID string
+	Slug     string
+	Document []byte
 }
 
 // Live reports whether the consent still stands at now.

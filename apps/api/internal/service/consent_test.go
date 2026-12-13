@@ -34,8 +34,9 @@ func newConsentService(t *testing.T) (service.ConsentService, *servicemocks.Mock
 func TestConsentService_ListMinePages(t *testing.T) {
 	t.Parallel()
 	svc, stmts := newConsentService(t)
-	stored := []*domain.Consent{{ID: "consent_c"}, {ID: "consent_b"}, {ID: "consent_a"}}
+	stored := []*domain.Consent{{ID: "consent_c", ClientID: "client_c"}, {ID: "consent_b", ClientID: "client_b"}, {ID: "consent_a", ClientID: "client_a"}}
 	stmts.EXPECT().ListUserConsents(gomock.Any(), "proj_1", "user_1").Return(stored, nil).Times(3)
+	stmts.EXPECT().ListStoredClients(gomock.Any(), "proj_1", gomock.Any()).Return(nil, nil).Times(2)
 
 	first, next, err := svc.ListMine(t.Context(), service.ListMyConsentsInput{ProjectID: "proj_1", UserID: "user_1", Limit: 2})
 	require.NoError(t, err)
@@ -49,6 +50,61 @@ func TestConsentService_ListMinePages(t *testing.T) {
 
 	_, _, err = svc.ListMine(t.Context(), service.ListMyConsentsInput{ProjectID: "proj_1", UserID: "user_1", PageToken: "not-a-consent"})
 	assert.ErrorIs(t, err, domain.ErrRequestInvalid())
+}
+
+// A consent is named after the client its application stores: the client's
+// own name, else the application's. A client no application holds, and a URL
+// client, keep no name, and a URL client is never looked up.
+func TestConsentService_ListMineNamesTheClients(t *testing.T) {
+	t.Parallel()
+	document := []byte(`{"slug":"portal","name":"Portal","clients":[{"slug":"web","type":"web","client_id":"client_web","name":"Portal Web"},{"slug":"api","type":"web","client_id":"client_api"}]}`)
+	for _, tc := range []struct {
+		name     string
+		clientID string
+		stored   []*domain.StoredClient
+		lookup   []string
+		want     string
+	}{
+		{
+			name:     "declared_app_names_the_client",
+			clientID: "client_web",
+			stored:   []*domain.StoredClient{{ClientID: "client_web", Slug: "web", Document: document}},
+			lookup:   []string{"client_web"},
+			want:     "Portal Web",
+		},
+		{
+			name:     "client_without_a_name_takes_the_app_name",
+			clientID: "client_api",
+			stored:   []*domain.StoredClient{{ClientID: "client_api", Slug: "api", Document: document}},
+			lookup:   []string{"client_api"},
+			want:     "Portal",
+		},
+		{
+			name:     "unknown_client_keeps_no_name",
+			clientID: "client_unknown",
+			lookup:   []string{"client_unknown"},
+			want:     "",
+		},
+		{
+			name:     "url_client_is_never_looked_up",
+			clientID: "https://client.example.com/metadata.json",
+			want:     "",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			svc, stmts := newConsentService(t)
+			stmts.EXPECT().ListUserConsents(gomock.Any(), "proj_1", "user_1").Return([]*domain.Consent{{ID: "consent_1", ClientID: tc.clientID}}, nil)
+			if tc.lookup != nil {
+				stmts.EXPECT().ListStoredClients(gomock.Any(), "proj_1", tc.lookup).Return(tc.stored, nil)
+			}
+
+			page, _, err := svc.ListMine(t.Context(), service.ListMyConsentsInput{ProjectID: "proj_1", UserID: "user_1"})
+			require.NoError(t, err)
+			require.Len(t, page, 1)
+			assert.Equal(t, tc.want, page[0].ClientName)
+		})
+	}
 }
 
 func TestConsentService_RevokeMineOfAConsentThePersonDoesNotHave(t *testing.T) {

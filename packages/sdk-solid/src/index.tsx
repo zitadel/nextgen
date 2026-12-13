@@ -13,7 +13,7 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import type { JSX } from "solid-js";
+import type { JSX, ParentProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import {
@@ -1054,11 +1054,13 @@ interface MyWidgetEntry<Tag extends ZitadelWidgetTag = ZitadelWidgetTag> {
  */
 function createMyWidget<
   Tag extends ZitadelWidgetTag,
-  Props extends
+  Props extends (
     | ZitadelMyProfileProps
     | ZitadelMyDetailsProps
     | ZitadelMySessionsProps
-    | ZitadelMyPasswordProps,
+    | ZitadelMyPasswordProps
+  ) &
+    ParentProps,
 >(entry: MyWidgetEntry<Tag>): (props: Props) => JSX.Element {
   return function MyWidget(props: Props): JSX.Element {
     // The standard HTML attributes are the only extra props the element takes. Solid would assign
@@ -1085,7 +1087,9 @@ function createMyWidget<
         {...values()}
         attr:suppress-header={flag(props.suppressHeader)}
         {...listeners()}
-      />
+      >
+        {props.children}
+      </Dynamic>
     );
   };
 }

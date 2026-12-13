@@ -165,12 +165,12 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
 
   it("exports exactly the widget values the standard requires", () => {
     expect(Object.keys(tanstackReact).sort()).toEqual([
-      "ZitadelMyProfile",
-      "ZitadelMyDetails",
-      "ZitadelMyPassword",
-      "ZitadelMySessions",
       "ZitadelLogin",
       "ZitadelLogout",
+      "ZitadelMyDetails",
+      "ZitadelMyPassword",
+      "ZitadelMyProfile",
+      "ZitadelMySessions",
       "ZitadelSession",
       "businessLocales",
       "sessionStore",

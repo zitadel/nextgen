@@ -19,6 +19,15 @@ properties:
       The client the user consented to: a client ID of an application, or the
       URL of the client's metadata document.
     example: https://agent.example.com/oauth/client-metadata.json
+  client_name:
+    type: string
+    description: |
+      The name the client is shown under: the client's name in the application
+      it belongs to, or the application's name when the client has none. Absent
+      for a client whose name is not stored, such as a client that identifies
+      itself by the URL of its metadata document, and for a client no
+      application of the project holds.
+    example: Support assistant
   resource:
     type: string
     description: |
