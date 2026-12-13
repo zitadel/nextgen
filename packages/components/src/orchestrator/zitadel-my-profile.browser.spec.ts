@@ -143,9 +143,11 @@ describe("the styling hooks of the account page (chromium)", () => {
     profile.setAttribute("variant", "page");
     const card = () => profile.shadowRoot?.querySelector("zl-card");
 
-    await expect
-      .poll(() => card()?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY)
-      .toBeLessThan(100);
+    const shell = () => profile.shadowRoot?.querySelector("zl-page-shell");
+    await expect.poll(() => shell()?.getBoundingClientRect().height ?? 0).toBeGreaterThan(900);
+    await expect.poll(() => card()?.getBoundingClientRect().height ?? 0).toBeGreaterThan(100);
+
+    expect(card()?.getBoundingClientRect().top).toBeLessThan(100);
     await page.viewport(414, 896);
   });
 });
