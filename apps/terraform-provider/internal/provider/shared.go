@@ -89,7 +89,9 @@ func (d *providerData) stateProjectID(value *types.String, diags *diag.Diagnosti
 	if legacyProjectID(*value) && d.projectID == "" {
 		diags.AddAttributeError(path.Root("project_id"), "Missing project_id",
 			"This resource was written to the state before it recorded its project, and the provider sets no "+
-				"project_id. Set project_id on the resource, or on the provider, to the project it was created in.")
+				"project_id. Set project_id on the provider, or ZITADEL_PROJECT_ID, to the project it was created "+
+				"in. Its own project_id does not help here: reading and deleting it see only the state. Or remove "+
+				"it from the state with `terraform state rm` and import it again with its project.")
 		return ""
 	}
 	projectID := d.projectIDOrDefault(*value, diags)
@@ -97,6 +99,19 @@ func (d *providerData) stateProjectID(value *types.String, diags *diag.Diagnosti
 		*value = types.StringValue(projectID)
 	}
 	return projectID
+}
+
+// recordPlannedProjectID is the Update of a resource whose every attribute
+// but project_id requires replacement. The one change planned in place is a
+// state written before the resource had project_id gaining its project, so
+// Update records the planned project_id and keeps the rest of the state.
+func recordPlannedProjectID(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var projectID types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("project_id"), &projectID)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("project_id"), projectID)...)
 }
 
 // rfc3339Value is a time of the API as the provider writes it into state.
@@ -150,8 +165,9 @@ func (d *providerData) objectGone(ctx context.Context, projectID string, err err
 // so the provider keeps it in the state rather than create it again.
 func notInAssumedProject(err error, projectID string) error {
 	return fmt.Errorf("%w; the state records no project for it and the provider's project %s does not hold it. "+
-		"If it was created in another project, set project_id on the resource to that project; if it is gone, "+
-		"remove it from the state with `terraform state rm`", err, projectID)
+		"If it is gone, remove it from the state with `terraform state rm`. If it was created in another project, "+
+		"remove it from the state and import it again with that project (`terraform import`), or point the "+
+		"provider's project_id at that project", err, projectID)
 }
 
 // planDefaultProjectID plans the provider's project_id for a resource whose
