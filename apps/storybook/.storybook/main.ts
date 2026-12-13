@@ -105,10 +105,6 @@ const config: StorybookConfig = {
         replacement: resolve(componentsSrc, "atoms/index.ts"),
       },
       {
-        find: /^@zitadel\/components\/manifests$/,
-        replacement: resolve(componentsSrc, "manifests.ts"),
-      },
-      {
         find: /^@zitadel\/components\/tokens$/,
         replacement: resolve(componentsSrc, "tokens/index.ts"),
       },
