@@ -239,4 +239,17 @@ describe("the styling hooks of a section (chromium)", () => {
       .poll(() => (node('slot[name="heading"]') as HTMLSlotElement).assignedElements().length)
       .toBe(1);
   });
+
+  it("draws no divider under the last row when nothing follows the list", async ({ worker }) => {
+    serveSessions(worker);
+    const rows = () => [
+      ...(document
+        .querySelector("zitadel-my-sessions")
+        ?.shadowRoot?.querySelectorAll<HTMLElement>(".account-item") ?? []),
+    ];
+
+    await expect.poll(() => rows().length).toBe(2);
+
+    expect(rows().map((row) => getComputedStyle(row).borderBottomWidth)).toEqual(["1px", "0px"]);
+  });
 });

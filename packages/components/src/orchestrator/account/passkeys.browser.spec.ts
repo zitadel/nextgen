@@ -140,7 +140,9 @@ describe("the passkeys section (chromium)", () => {
     await expect.poll(() => focused()?.getAttribute("data-rename")).toBe("upk_1");
   });
 
-  it("lets the name field fill its row and keeps the row's actions together", async ({ worker }) => {
+  it("lets the name field fill its row and keeps the row's actions together", async ({
+    worker,
+  }) => {
     servePasskeys(worker);
     await expect.poll(() => node("[data-add-form] [data-name]")).not.toBeNull();
     const field = node("[data-add-form] [data-name]") as HTMLElement;

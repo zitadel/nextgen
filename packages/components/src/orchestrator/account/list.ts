@@ -26,6 +26,11 @@ export const listStyles = css`
     border-bottom: 1px solid ${t.theme.border};
     padding-bottom: ${t.spacing["4"]};
   }
+  /* A divider separates a row from what follows it, so the last row of the section has none. */
+  .account-list:nth-last-child(1 of :not(slot)) .account-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
   .account-item-body {
     display: flex;
     flex: 1 1 12rem;
