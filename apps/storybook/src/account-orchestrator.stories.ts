@@ -105,6 +105,35 @@ const accountHandlers = [
       ],
     });
   }),
+  http.patch("*/users/me", () => {
+    return HttpResponse.json({
+      id: "user_story",
+      schema: "sch_story",
+      attributes: {},
+      metadata: {},
+    });
+  }),
+  http.put("*/users/me/password", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("*/sessions/sess_phone", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("*/users/me/identity_links/:id", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("*/users/me/consents", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("*/users/me/consents/:id", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("*/users/me/passkeys/:id", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("*/users/me", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
 ];
 
 /**
