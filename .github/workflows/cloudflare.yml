@@ -23,7 +23,7 @@ jobs:
     if: >-
       github.repository == 'zitadel/nextgen' && (
         (github.event_name == 'pull_request' && github.event.action != 'closed' &&
-         vars.CF_PREVIEWS_ENABLED == 'true' &&
+         (vars.CF_PREVIEWS_ENABLED == 'true' || vars.CF_PREVIEWS_ENABLED == 'validate') &&
          github.event.pull_request.head.repo.full_name == github.repository &&
          contains(fromJSON('["MEMBER","OWNER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
          github.actor != 'dependabot[bot]' && github.event.pull_request.user.type == 'User' &&
@@ -113,7 +113,17 @@ jobs:
             production) actual=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$VERSION" --jq .sha) ;;
           esac
           test "$actual" = "$EXPECTED" || { echo "::error::Deployment superseded"; exit 1; }
+      - name: Check preview credentials without provisioning
+        if: env.TARGET == 'preview' && vars.CF_PREVIEWS_ENABLED == 'validate'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CLOUD_PREVIEW_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+        run: node tools/cf-deploy/validate.mjs
       - name: Prepare database, deploy and verify the selected release
+        if: env.TARGET != 'preview' || vars.CF_PREVIEWS_ENABLED == 'true'
         id: deploy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

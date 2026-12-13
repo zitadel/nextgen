@@ -27,7 +27,8 @@ or zero-downtime guarantee.
    test the introducing PR before merge, set the preview environment
    variable `CF_PREVIEW_BOOTSTRAP_SHA` to a reviewed full commit SHA.
    It applies only when the default branch lacks the controller. Remove it
-   after merge. The scheduled sweep runs only from the default branch. The PR supplies the console and Go binary. A same-repo
+   after merge. The scheduled sweep runs only from the default branch.
+   The PR supplies the console and Go binary. A same-repo
    PR by a member, owner or collaborator runs trusted code, including
    migrations. Never run unreviewed outside contributions by copying them
    to a trusted branch. Forks, bots, release automation and merge queue
@@ -38,7 +39,8 @@ or zero-downtime guarantee.
    for the preview hostnames, including ordinary deployments. These are
    full Worker deployments. On a shared account target only
    `nextgen-cf-pr-*.<CF_SUBDOMAIN>.workers.dev` and verify enforcement
-   on a test host before connecting the database. Restrict people to the team and give the CI
+   on a test host before connecting the database. Restrict people to the
+   team and give the CI
    service token a Service Auth policy. An account-wide change affects
    every Worker there. Avoid applying it to an unrelated shared account.
 3. Create the GitHub environment. Set the variables and secrets below
@@ -47,7 +49,11 @@ or zero-downtime guarantee.
    Durable Object, Container and registry deployment and cleanup rights.
    Use a PlanetScale token limited to listing, creating and deleting roles
    for the preview database. Record its expiry and rotate it before then.
-4. Enable `CF_PREVIEWS_ENABLED` at repository level. Open a trusted PR.
+4. For initial setup, set the repository variable `CF_PREVIEWS_ENABLED`
+   to `validate` for a build and read-only checks on trusted PRs. A test
+   Worker on the PR hostname serving `/console/` allows the job to check
+   Access. Validation skips deployment and cleanup. Set the variable to
+   `true` and open or update a trusted PR to start deploying.
    Check the run summary, sign in, push again and confirm the same URL and
    data. Close the PR and check the cleanup job. Test a second PR to
    verify isolation. The action requires Linux amd64, Docker, the PostgreSQL
