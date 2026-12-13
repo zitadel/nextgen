@@ -88,19 +88,20 @@ type AuthzRefusalDetails struct {
 // The reasons of [AuthzRefusalDetails].
 const (
 	// AuthzRefusalTargetHoldsMore: the target holds a role, or
-	// platform#operator, the caller does not.
+	// platform#admin, the caller does not.
 	AuthzRefusalTargetHoldsMore = "target_holds_more"
 	// AuthzRefusalPlatformAdminsOnly: another user of the platform project is a
 	// customer account, whose credentials, identifiers and deletion are
-	// operators' only.
+	// platform admins' only.
 	AuthzRefusalPlatformAdminsOnly = "platform_admins_only"
 	// AuthzRefusalTeamAdminsOnly: the team of the platform project holds a
 	// project, so only its admins or a platform admin change its members
 	// (ADR 099 §2).
 	AuthzRefusalTeamAdminsOnly = "team_admins_only"
-	// AuthzRefusalPersonalTeam: on the platform project nobody but an
-	// operator takes a user out of the personal team sign-in made for them,
-	// adds anyone else to it or deactivates it.
+	// AuthzRefusalPersonalTeam: on the platform project nobody but a
+	// platform admin takes a user out of the personal team sign-in made for
+	// them, takes admin from them on it, adds anyone else to it or
+	// deactivates it.
 	AuthzRefusalPersonalTeam = "personal_team"
 	// AuthzRefusalTeamLimit: a person who holds no role in the platform
 	// project creates no team there once they are a member of

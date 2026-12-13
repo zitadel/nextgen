@@ -67,7 +67,8 @@ func (h *Handler) orPlatformTeamMember(ctx context.Context, teamID string, gateE
 }
 
 // personalTeamGuarded reports whether the personal-team rules hold for the
-// caller on projectID: on the platform project, for anyone but an operator.
+// caller on projectID: on the platform project, for anyone but a platform
+// admin.
 func (h *Handler) personalTeamGuarded(ctx context.Context, projectID string) (bool, error) {
 	if !h.platformHomed(projectID) || h.pool == nil {
 		return false, nil
@@ -76,11 +77,11 @@ func (h *Handler) personalTeamGuarded(ctx context.Context, projectID string) (bo
 	if !ok {
 		return true, nil
 	}
-	operator, err := h.platformAdminWith(ctx, resolver.New(), scope)
+	platformAdmin, err := h.platformAdminWith(ctx, resolver.New(), scope)
 	if err != nil {
 		return false, err
 	}
-	return !operator, nil
+	return !platformAdmin, nil
 }
 
 // refuseLeavingPersonalTeam refuses taking userID out of the team that is
