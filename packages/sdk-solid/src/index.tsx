@@ -48,6 +48,7 @@ import type {
   ZitadelWidgetTag,
   ZitadelMyDetailsProps as CoreMyDetailsProps,
   ZitadelMySessionsProps as CoreMySessionsProps,
+  ZitadelMyDetail,
   ZitadelMyProfileProps as CoreMyProfileProps,
   ZitadelSessionProps as CoreSessionProps,
 } from "@zitadel/sdk-core/types";
@@ -971,7 +972,9 @@ function createMyWidget<
         entry.events.map((name) => [
           `on:${name}`,
           (event: Event) => {
-            withDetail<never>(event, props[ZITADEL_MY_EVENT_HANDLERS[name]]);
+            const handler: ((detail: ZitadelMyDetail) => unknown) | undefined =
+              props[ZITADEL_MY_EVENT_HANDLERS[name]];
+            withDetail(event, handler);
           },
         ]),
       );
