@@ -36325,6 +36325,10 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 // request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_admin`: the caller's platform admin role, which administers every project.
+	//
+	// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
+	// of the platform project added a member to a team that owned a project and had no active member. No
+	// request is authorized this way any more.
 	Path EventMetadataAuthorizationPath `json:"path"`
 	// The project the actor's user belongs to.
 	ActorHomeProjectID OptString `json:"actor_home_project_id"`
@@ -36351,16 +36355,22 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 }
 
 // `platform_admin`: the caller's platform admin role, which administers every project.
+//
+// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
+// of the platform project added a member to a team that owned a project and had no active member. No
+// request is authorized this way any more.
 type EventMetadataAuthorizationPath string
 
 const (
-	EventMetadataAuthorizationPathPlatformAdmin EventMetadataAuthorizationPath = "platform_admin"
+	EventMetadataAuthorizationPathPlatformAdmin      EventMetadataAuthorizationPath = "platform_admin"
+	EventMetadataAuthorizationPathOwningTeamRecovery EventMetadataAuthorizationPath = "owning_team_recovery"
 )
 
 // AllValues returns all EventMetadataAuthorizationPath values.
 func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPath {
 	return []EventMetadataAuthorizationPath{
 		EventMetadataAuthorizationPathPlatformAdmin,
+		EventMetadataAuthorizationPathOwningTeamRecovery,
 	}
 }
 
@@ -36368,6 +36378,8 @@ func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPa
 func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 	switch s {
 	case EventMetadataAuthorizationPathPlatformAdmin:
+		return []byte(s), nil
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36379,6 +36391,9 @@ func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 	switch EventMetadataAuthorizationPath(data) {
 	case EventMetadataAuthorizationPathPlatformAdmin:
 		*s = EventMetadataAuthorizationPathPlatformAdmin
+		return nil
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
+		*s = EventMetadataAuthorizationPathOwningTeamRecovery
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109503,6 +109518,10 @@ type RoleAssignmentPayload struct {
 	PrincipalType OptString `json:"principal_type"`
 	PrincipalID   OptString `json:"principal_id"`
 	Role          OptString `json:"role"`
+	// What the role is on: `project`, `team` or `platform`. Absent on events recorded before it was added.
+	Resource OptString `json:"resource"`
+	// The team a role on a team is on.
+	TeamID OptString `json:"team_id"`
 }
 
 // GetPrincipalType returns the value of PrincipalType.
@@ -109520,6 +109539,16 @@ func (s *RoleAssignmentPayload) GetRole() OptString {
 	return s.Role
 }
 
+// GetResource returns the value of Resource.
+func (s *RoleAssignmentPayload) GetResource() OptString {
+	return s.Resource
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentPayload) GetTeamID() OptString {
+	return s.TeamID
+}
+
 // SetPrincipalType sets the value of PrincipalType.
 func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
 	s.PrincipalType = val
@@ -109533,6 +109562,16 @@ func (s *RoleAssignmentPayload) SetPrincipalID(val OptString) {
 // SetRole sets the value of Role.
 func (s *RoleAssignmentPayload) SetRole(val OptString) {
 	s.Role = val
+}
+
+// SetResource sets the value of Resource.
+func (s *RoleAssignmentPayload) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentPayload) SetTeamID(val OptString) {
+	s.TeamID = val
 }
 
 // Merged schema.

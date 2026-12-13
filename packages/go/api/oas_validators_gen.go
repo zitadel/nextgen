@@ -9235,6 +9235,8 @@ func (s EventMetadataAuthorizationPath) Validate() error {
 	switch s {
 	case "platform_admin":
 		return nil
+	case "owning_team_recovery":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

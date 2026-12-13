@@ -168,11 +168,7 @@ func importFile(
 				EntityType: "authz_assignment",
 				EntityID:   admin.ID,
 				UserID:     admin.PrincipalUserID(),
-				Payload: domain.RoleAssignmentCreatedPayload{
-					PrincipalType: admin.PrincipalType.String(),
-					PrincipalID:   admin.PrincipalID,
-					Role:          admin.Relation,
-				},
+				Payload:    domain.NewRoleAssignmentCreatedPayload(admin),
 			}); err != nil {
 				return err
 			}

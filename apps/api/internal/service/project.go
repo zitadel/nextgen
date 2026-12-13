@@ -356,11 +356,7 @@ func emitRoleAssignmentCreated(ctx context.Context, stmts EventStatements, a *do
 		UserID:     a.PrincipalUserID(),
 		ActorID:    actorID,
 		ActorType:  actorType,
-		Payload: domain.RoleAssignmentCreatedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		},
+		Payload:    domain.NewRoleAssignmentCreatedPayload(a),
 	})
 }
 

@@ -460,16 +460,50 @@ type VariableRemovedPayload struct {
 	Kind string `json:"kind"`
 }
 
+// RoleAssignmentCreatedPayload is the payload of role_assignment.created.
+// Resource says what the role is on, project, team or platform, so that a
+// team's admin and the project's admin read apart; TeamID names the team of a
+// role on a team.
 type RoleAssignmentCreatedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
 	Role          string `json:"role,omitempty"`
+	Resource      string `json:"resource,omitempty"`
+	TeamID        string `json:"team_id,omitempty"`
 }
 
+// RoleAssignmentDeletedPayload is the payload of role_assignment.deleted,
+// with the fields of [RoleAssignmentCreatedPayload].
 type RoleAssignmentDeletedPayload struct {
 	PrincipalType string `json:"principal_type,omitempty"`
 	PrincipalID   string `json:"principal_id,omitempty"`
 	Role          string `json:"role,omitempty"`
+	Resource      string `json:"resource,omitempty"`
+	TeamID        string `json:"team_id,omitempty"`
+}
+
+// NewRoleAssignmentCreatedPayload is the role_assignment.created payload of a.
+func NewRoleAssignmentCreatedPayload(a *AuthzAssignment) RoleAssignmentCreatedPayload {
+	resource, teamID := roleAssignmentTarget(a)
+	return RoleAssignmentCreatedPayload{
+		PrincipalType: a.PrincipalType.String(),
+		PrincipalID:   a.PrincipalID,
+		Role:          a.Relation,
+		Resource:      resource,
+		TeamID:        teamID,
+	}
+}
+
+// NewRoleAssignmentDeletedPayload is the role_assignment.deleted payload of a.
+func NewRoleAssignmentDeletedPayload(a *AuthzAssignment) RoleAssignmentDeletedPayload {
+	return RoleAssignmentDeletedPayload(NewRoleAssignmentCreatedPayload(a))
+}
+
+func roleAssignmentTarget(a *AuthzAssignment) (resource, teamID string) {
+	if a.ScopeKind == AuthzScopeKindTeam && a.ScopeTeamID != nil {
+		teamID = *a.ScopeTeamID
+	}
+	return string(a.ObjectType), teamID
 }
 
 // InvitationProjectMemberPayload is the project_member object of an
