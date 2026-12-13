@@ -34,7 +34,7 @@ function unlinkRefusal(context: AccountSectionContext, error: unknown): string |
  */
 function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: AccountSectionContext) {
   const provider = link.connection_name || link.connection_id;
-  const time = formatTimestamp(link.created_at);
+  const time = formatTimestamp(link.created_at, context.language);
   return html`
     <li class="account-item" data-link=${link.id}>
       <div class="account-item-body">
