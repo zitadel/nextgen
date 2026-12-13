@@ -57,7 +57,7 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
   protected async execute({ args, flags }: Admitted<typeof TeamRoleGet>): Promise<CommandResult> {
     const teamService = await this.service(TeamService);
     const team = await teamService.get(args.team);
-    const user = await (await this.service(UserService)).get(args.user);
+    const user = await (await this.service(UserService)).member(args.user);
     const held = await teamService.getRole(team.id, user.id);
 
     const record = {

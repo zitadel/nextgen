@@ -109,6 +109,14 @@ describe("zitadel api without an operation, at a terminal", () => {
     );
   });
 
+  it("names the project the call's path names, not the folder's", async ({ dir }) => {
+    const { talk } = await asking(dir, [false], "revokeSession", "proj_other", "sess_1");
+
+    expect(talk.asked().at(-1)).toBe(
+      "Call revokeSession in project proj_other on localhost:8080? Revoke a session.",
+    );
+  });
+
   it("offers only what the CLI can call", async ({ dir }) => {
     const { talk } = await asking(dir, choosingRevokeSession, "--dry-run");
 

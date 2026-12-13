@@ -194,6 +194,50 @@ describe("platform team role get", () => {
     ]);
   });
 
+  it("sets a role as a team admin who may not read the platform's users", async ({
+    server,
+    dir,
+  }) => {
+    await signInAt(dir, "team_admin");
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(`${SERVER}/api/v1/platform/teams/team_1`, () => {
+        return HttpResponse.json({ id: "team_1", name: "Support", status: "active" });
+      }),
+      http.get(`${SERVER}/api/v1/platform/users/user_1`, () => {
+        return HttpResponse.json({ code: "authz.denied", message: "not allowed" }, { status: 403 });
+      }),
+      http.put(
+        `${SERVER}/api/v1/platform/teams/team_1/memberships/user_1/role`,
+        async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({
+            team_id: "team_1",
+            user_id: "user_1",
+            role: "editor",
+            role_assignment_id: "asgn_1",
+            created_at: "2026-12-12T00:00:00.000Z",
+          });
+        },
+      ),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "set",
+      "team_1",
+      "user_1",
+      "editor",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode, res.stdout).toBe(0);
+    expect(bodies).toEqual([{ role: "editor" }]);
+  });
+
   it("takes no --project, since the platform is no project", async ({ dir }) => {
     await signInAt(dir, "person_signed_in");
 

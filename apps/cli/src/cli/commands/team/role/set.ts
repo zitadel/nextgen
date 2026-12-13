@@ -105,7 +105,7 @@ export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) 
   protected async apply({ args }: Admitted<typeof TeamRoleSet>): Promise<CommandResult> {
     const teamService = await this.service(TeamService);
     const team = await teamService.get(args.team);
-    const user = await (await this.service(UserService)).get(args.user);
+    const user = await (await this.service(UserService)).member(args.user);
     const outcome = await teamService
       .setRole(team.id, user.id, args.role)
       .catch((error: unknown) => {

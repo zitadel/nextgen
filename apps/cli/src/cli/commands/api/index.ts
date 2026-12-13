@@ -191,6 +191,24 @@ async function requestOf(
 }
 
 /**
+ * What a person is asked before a destructive call: the operation, the
+ * project it acts on and the server.
+ *
+ * @param operation - The operation.
+ * @param projectId - The project the call's path names, or the CLI's own.
+ * @param server - The server it goes to.
+ * @returns The question.
+ */
+function questionOf(operation: Operation, projectId: string | undefined, server: string): string {
+  return [
+    `Call ${operation.id}${
+      projectId === undefined ? "" : ` in project ${projectId}`
+    } on ${server.replace(/^https?:\/\//, "")}?`,
+    ...(operation.summary === "" ? [] : [`${operation.summary}.`]),
+  ].join(" ");
+}
+
+/**
  * Refuses a destructive call nobody can be asked about. An operation that
  * deletes, revokes or rolls back asks first; with a body it cannot name a
  * retry, since a body can hold a secret or have come from a pipe a rerun of
@@ -411,19 +429,22 @@ export default class Api extends Telemetered(
    * @returns The result of the call.
    */
   protected async apply({ args, argv, flags }: Admitted<typeof Api>): Promise<CommandResult> {
-    const { server, projectId, client, target, built, question, asYou } = await this.prepared({
+    const { server, projectId, client, target, built, asYou } = await this.prepared({
       args,
       flags,
     });
     const { operation } = target;
-    refuseUnforced(built, this.meta, question);
-    const request = ApiCall.to(target).fill(
+    // The project the call acts on is the one its path names, which an
+    // argument or the path itself may set apart from the CLI's own.
+    const words = pathValuesFromWords(target, argv, args.operation !== undefined, projectId);
+    refuseUnforced(
       built,
-      await this.pathValues(
-        target,
-        pathValuesFromWords(target, argv, args.operation !== undefined, projectId),
-      ),
+      this.meta,
+      questionOf(operation, words.values.project_id ?? projectId, server),
     );
+    const values = await this.pathValues(target, words);
+    const question = questionOf(operation, values.project_id ?? projectId, server);
+    const request = ApiCall.to(target).fill(built, values);
     const url = operation.urlOn(server, request);
 
     this.info(`${operation.method} ${escapeControlCharacters(String(url))}`);
@@ -526,20 +547,13 @@ export default class Api extends Telemetered(
         without: ["field"],
       }),
     );
-    const question = [
-      `Call ${operation.id}${
-        projectId === undefined ? "" : ` in project ${projectId}`
-      } on ${server.replace(/^https?:\/\//, "")}?`,
-      ...(operation.summary === "" ? [] : [`${operation.summary}.`]),
-    ].join(" ");
-
     return {
       server,
       projectId,
       client,
       target,
       built,
-      question,
+      question: questionOf(operation, projectId, server),
       asYou,
     };
   }

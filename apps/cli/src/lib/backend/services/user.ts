@@ -3,7 +3,7 @@ import { Paging } from "@zitadel/api/runtime/paging";
 
 import { ApiService, type Page, type PageOptions } from "@/lib/backend/api-service";
 import { pagedFunctions, type ZitadelClient } from "@/lib/backend/client";
-import { ConflictError, InvalidError, NotFoundError } from "@/lib/backend/errors";
+import { ConflictError, ForbiddenError, InvalidError, NotFoundError } from "@/lib/backend/errors";
 
 /** What narrows a query of the project's users: its filters, sorts and page size. */
 export type UserQuery = Readonly<QueryUsersBody>;
@@ -66,6 +66,33 @@ export class UserService extends ApiService {
       items: collected.items,
       next: collected.next,
     };
+  }
+
+  /**
+   * The user a team command names, by their identifier or their id. Someone
+   * who may manage a team need not read its project's users: a team admin on
+   * the platform reads none but their teams'. An id they cannot read is taken
+   * as it is, and the team's own operation then says whether it is a member.
+   *
+   * @param reference - The user's identifier or id.
+   * @returns The user's id, and their identifier when it could be read.
+   */
+  async member(reference: string): Promise<Pick<QueriedUser, "id" | "identifier">> {
+    try {
+      return await this.get(reference);
+    } catch (error) {
+      if (error instanceof ForbiddenError && /^user_[a-zA-Z0-9_-]+$/.test(reference)) {
+        return { id: reference, identifier: undefined };
+      }
+      if (error instanceof ForbiddenError) {
+        throw new InvalidError(`You may not look up "${reference}" by identifier`, {
+          hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
+          details: { reference },
+          cause: error,
+        });
+      }
+      throw error;
+    }
   }
 
   /**

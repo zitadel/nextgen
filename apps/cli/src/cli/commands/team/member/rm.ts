@@ -100,7 +100,7 @@ export default class TeamMemberRm extends Telemetered(
       },
       prepare: async () => {
         const team = await (await this.service(TeamService)).get(args.team);
-        const user = await (await this.service(UserService)).get(args.user);
+        const user = await (await this.service(UserService)).member(args.user);
 
         return { team, user };
       },
