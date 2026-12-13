@@ -140,6 +140,23 @@ describe("the sessions section", () => {
     await shows(element, ".state", "You are not signed in.");
   });
 
+  accountTest("words Cancel in the element's language", async ({ api, mount }) => {
+    api.use(
+      ...sessionReads(() => {
+        return BOTH;
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+    element.lang = "de";
+
+    (await found(element, '[data-session="sess_there"] [data-ask]')).click();
+
+    const cancel = await found(element, "[data-cancel]");
+    await vi.waitFor(() => {
+      expect(cancel.getAttribute("label")).toBe("Abbrechen");
+    });
+  });
+
   accountTest("says when signing this browser out fails", async ({ api, mount }) => {
     api.use(
       ...sessionReads(() => {

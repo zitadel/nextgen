@@ -55,7 +55,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
           data-focus
           hierarchy="outline"
           size="small"
-          label="Cancel"
+          label=${context.text("action.cancel")}
           @click=${() => {
             context.confirm("");
           }}
