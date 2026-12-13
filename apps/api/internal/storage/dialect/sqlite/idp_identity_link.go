@@ -13,7 +13,7 @@ import (
 
 const (
 	createIDPIdentityLinkStmt = `INSERT INTO idp_identity_links ` +
-		`(project_id, id, connection_id, subject, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)`
+		`(project_id, id, connection_id, subject, user_id, created_at, email) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''))`
 
 	deleteIDPIdentityLinkStmt = `DELETE FROM idp_identity_links WHERE project_id = ? AND user_id = ? AND id = ?`
 
@@ -22,7 +22,7 @@ const (
 	// connection's revisions through the unique index on (project_id,
 	// connection_id, created_at), so the name costs no extra query.
 	idpIdentityLinkQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,` +
-		` COALESCE(json_extract(r.document, '$.display_name'), '')
+		` COALESCE(json_extract(r.document, '$.display_name'), ''), COALESCE(l.email, '')
 FROM idp_identity_links l
 JOIN idp_connection_revisions r
   ON r.project_id = l.project_id AND r.connection_id = l.connection_id AND ` + newestIDPRevision
@@ -47,6 +47,7 @@ func (s idpIdentityLinkStatements) CreateIDPIdentityLink(ctx context.Context, li
 		link.Subject,
 		link.UserID,
 		now,
+		link.Email,
 	); err != nil {
 		return wrapError(err)
 	}
@@ -131,6 +132,7 @@ func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 		&link.UserID,
 		&createdNano,
 		&link.ConnectionName,
+		&link.Email,
 	); err != nil {
 		return nil, err
 	}

@@ -120914,6 +120914,9 @@ type UserIdentityLink struct {
 	// The display name of the identity provider connection, such as `Google`, from its current
 	// configuration. Use it instead of `connection_id` to tell the link apart.
 	ConnectionName string `json:"connection_name"`
+	// The email the provider reported for the account when the link was created. Absent when the provider
+	// sent none, and for links created before it was recorded.
+	Email OptString `json:"email"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -120931,6 +120934,11 @@ func (s *UserIdentityLink) GetConnectionID() string {
 // GetConnectionName returns the value of ConnectionName.
 func (s *UserIdentityLink) GetConnectionName() string {
 	return s.ConnectionName
+}
+
+// GetEmail returns the value of Email.
+func (s *UserIdentityLink) GetEmail() OptString {
+	return s.Email
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -120951,6 +120959,11 @@ func (s *UserIdentityLink) SetConnectionID(val string) {
 // SetConnectionName sets the value of ConnectionName.
 func (s *UserIdentityLink) SetConnectionName(val string) {
 	s.ConnectionName = val
+}
+
+// SetEmail sets the value of Email.
+func (s *UserIdentityLink) SetEmail(val OptString) {
+	s.Email = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
