@@ -510,14 +510,23 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 	if err != nil {
 		return nil, err
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-	})
+	ctx, err = h.withPasswordStateRuntime(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	res := userPasswordState(setAt)
+	input := service.GetPasswordInput{
+		ProjectID: projectID,
+		UserID:    string(params.UserID),
+	}
+	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	res := userPasswordState(setAt, enabled)
 	return &res, nil
 }
 
@@ -529,21 +538,50 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
+	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
+	input := service.GetPasswordInput{
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),
-	})
+	}
+	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
 	if err != nil {
 		return nil, err
 	}
 	return &api.UserPasswordStateHeaders{
 		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     userPasswordState(setAt),
+		Response:     userPasswordState(setAt, enabled),
 	}, nil
 }
 
-func userPasswordState(setAt *time.Time) api.UserPasswordState {
-	res := api.UserPasswordState{}
+// withPasswordStateRuntime puts the project's primary deployment on the context
+// for a password state read. A project with no primary deployment has no release
+// that turns password sign-in off, so the read goes on without one and reports it
+// on.
+//
+// @param ctx the request context.
+// @param projectID the project whose state is read.
+// @returns the context to read with.
+// @throws the resolution error, except domain.ErrReleaseNoDefault.
+func (h *Handler) withPasswordStateRuntime(ctx context.Context, projectID string) (context.Context, error) {
+	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
+	if err == nil {
+		return resolved, nil
+	}
+	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrReleaseNoDefault().Code {
+		return ctx, nil
+	}
+	return nil, err
+}
+
+func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {
+	res := api.UserPasswordState{Enabled: enabled}
 	if setAt != nil {
 		res.SetAt = api.NewOptDateTime(*setAt)
 	}
@@ -698,6 +736,8 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrUserPasswordTooLong().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
+	case domain.ErrUserPasswordDisabled().Code:
+		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:
 		// Outside the /users endpoints (which answer req.invalid, see
 		// userAttributesRequestInvalid) no request body carries attributes

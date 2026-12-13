@@ -219,6 +219,9 @@ type UserService interface {
 	// GetPasswordSetAt reports when the user's current password was set, or
 	// nil when the user has none.
 	GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (*time.Time, error)
+	// PasswordSignInEnabled reports whether the user's schema, in the release
+	// that serves the request, turns password sign-in on.
+	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
@@ -1186,13 +1189,21 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // @param ctx the request context.
 // @param input the caller and the passwords; CurrentPassword is ignored when the
 // user has no password yet.
-// @returns domain.ErrUserPasswordInvalid when the current password is wrong, a
-// policy error when the new one is refused, or an internal error.
+// @returns domain.ErrUserPasswordDisabled when the user's schema turns password
+// sign-in off, domain.ErrUserPasswordInvalid when the current password is wrong,
+// a policy error when the new one is refused, or an internal error.
 func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
 	defer end(&err)
 
 	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
+	enabled, err := s.PasswordSignInEnabled(ctx, GetPasswordInput{ProjectID: projectID, UserID: userID})
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return domain.ErrUserPasswordDisabled()
+	}
 	current, err := s.v2Pool.Statements().GetUserPassword(ctx, database.And(
 		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
 		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
@@ -1256,6 +1267,48 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		return nil, domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
 	return &password.CreatedAt, nil
+}
+
+// PasswordSignInEnabled reads the user's schema as the release that serves the
+// request pins it, the way the sign-in flow does, and reads whether that schema
+// turns password sign-in on. A request with no release, or a release that pins
+// no revision of the schema, turns nothing off, so the answer is true.
+//
+// @param ctx the request context, which carries the release that serves it.
+// @param input the project and the user.
+// @returns whether password sign-in is enabled for the user.
+// @throws domain.ErrUserNotFound when the user does not exist, or an internal error when the schema cannot be read.
+func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
+	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
+	defer end(&err)
+
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Release == nil {
+		return true, nil
+	}
+	stmts := s.v2Pool.Statements()
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), input.UserID),
+	), UserQueryOptions{})
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return false, domain.ErrUserNotFound()
+		}
+		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+	}
+	document, err := pinnedUserSchemaDocument(ctx, stmts, input.ProjectID, user.SchemaURL, resolution.Release.Pins(domain.ReleasePointerKindSchema))
+	if err != nil {
+		return false, err
+	}
+	if document == nil {
+		return true, nil
+	}
+	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	return authMethods.IsEnabled("password"), nil
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {

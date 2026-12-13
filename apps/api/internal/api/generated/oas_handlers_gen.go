@@ -9316,7 +9316,9 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 // handleGetMyPasswordStateRequest handles getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether the user's schema in the
+// project's primary deployment turns password sign-in on; a UI hides its password section when it is
+// `false`. A project with no primary deployment reads it as `true`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -25616,6 +25618,10 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 // The new password goes through the same password policy as every other way of setting one, and
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.
 // A refusal answers `user.password_policy_violation`.
+//
+// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+// the request is refused with `user.password_disabled` before the current password is checked and
+// nothing changes.
 //
 // Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
 // client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
