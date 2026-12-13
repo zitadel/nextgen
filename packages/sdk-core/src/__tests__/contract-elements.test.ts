@@ -207,7 +207,7 @@ describe("config types ↔ element properties", () => {
   describe.each([
     [widgetTags.login, ZitadelLogin, LOGIN_CONFIG_KEYS, LOGIN_ELEMENT_ONLY],
     [widgetTags.session, ZitadelSession, SESSION_CONFIG_KEYS, SESSION_ELEMENT_ONLY],
-    [widgetTags.myPassword, ZitadelMyPassword, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.myPassword, ZitadelMyPassword, MY_CONFIG_KEYS, MY_SECTION_ONLY],
     [widgetTags.logout, ZitadelLogout, LOGOUT_CONFIG_KEYS, LOGOUT_ELEMENT_ONLY],
     [widgetTags.myProfile, ZitadelMyProfile, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
     [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_SECTION_ONLY],
