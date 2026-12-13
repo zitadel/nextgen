@@ -1,4 +1,4 @@
-import { adoptStyles, css, html, nothing } from "lit";
+import { adoptStyles, css, html, nothing, type TemplateResult } from "lit";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
@@ -24,7 +24,7 @@ const WRITE_FAILED_KEY = "account.write.error";
  */
 interface SectionState {
   readonly status: "loading" | "ready" | "error";
-  readonly data?: unknown;
+  readonly data: object | null;
   readonly busy: boolean;
   readonly writeError: string;
   readonly writeNotice: string;
@@ -33,6 +33,7 @@ interface SectionState {
 
 const INITIAL_SECTION_STATE: SectionState = {
   status: "loading",
+  data: null,
   busy: false,
   writeError: "",
   writeNotice: "",
@@ -99,6 +100,10 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         flex-direction: column;
         gap: ${t.spacing["4"]};
         text-align: left;
+      }
+      .live {
+        position: absolute;
+        margin: 0;
       }
       .section-title {
         margin: 0;
@@ -206,12 +211,25 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
 
   private renderSection(section: AccountSection) {
     const current = this.stateOf(section);
+    const alert = [
+      current.writeError,
+      current.status === "error" ? this.text("account.section.error") : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const notice = [
+      current.writeNotice,
+      current.status === "loading" ? this.text("account.section.loading") : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     return html`
       <section
         part="section"
         class="section"
         data-section=${section.id}
         aria-label=${this.embedded ? nothing : this.text(section.title)}
+        aria-labelledby=${this.embedded ? "section-title" : nothing}
         aria-busy=${current.status === "loading" || current.busy ? "true" : "false"}
       >
         ${
@@ -221,28 +239,22 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
               </h2>`
             : nothing
         }
-        ${
-          current.writeError
-            ? html`<p part="state" class="state" role="alert">${current.writeError}</p>`
-            : nothing
-        }
-        ${
-          current.writeNotice
-            ? html`<p part="state" class="state" role="status">${current.writeNotice}</p>`
-            : nothing
-        }
+        <p role="alert" part=${alert ? "state" : nothing} class=${alert ? "state" : "live"}>${alert}</p>
+        <p role="status" part=${notice ? "state" : nothing} class=${notice ? "state" : "live"}>${notice}</p>
         ${this.renderSectionContent(section, current)}
       </section>
     `;
   }
 
-  private renderSectionContent(section: AccountSection, current: SectionState) {
+  private renderSectionContent(
+    section: AccountSection,
+    current: SectionState,
+  ): TemplateResult | typeof nothing {
     if (current.status === "loading") {
-      return html`<p part="state" class="state" role="status">${this.text("account.section.loading")}</p>`;
+      return nothing;
     }
     if (current.status === "error") {
       return html`
-        <p part="state" class="state" role="alert">${this.text("account.section.error")}</p>
         <button
           type="button"
           part="retry"
@@ -328,9 +340,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     }
   }
 
-  private async write(
+  private async write<Result>(
     section: AccountSection,
-    request: AccountRequest<unknown>,
+    request: AccountRequest<Result>,
     options: AccountWriteOptions = {},
   ): Promise<boolean> {
     if (this.stateOf(section).busy) {
@@ -347,7 +359,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       }
       this.patchState(section, {
         busy: false,
-        writeError: options.errorMessage?.(error) ?? this.text(WRITE_FAILED_KEY),
+        writeError: options.errorMessage?.(error as Error) ?? this.text(WRITE_FAILED_KEY),
       });
       return false;
     }
