@@ -17,8 +17,15 @@ const (
 
 	deleteIDPIdentityLinkStmt = `DELETE FROM idp_identity_links WHERE project_id = ? AND user_id = ? AND id = ?`
 
-	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
-FROM idp_identity_links`
+	// One row per link, joined to the newest revision of its connection, whose
+	// document carries the display name. The join and the newest check read the
+	// connection's revisions through the unique index on (project_id,
+	// connection_id, created_at), so the name costs no extra query.
+	idpIdentityLinkQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,` +
+		` COALESCE(json_extract(r.document, '$.display_name'), '')
+FROM idp_identity_links l
+JOIN idp_connection_revisions r
+  ON r.project_id = l.project_id AND r.connection_id = l.connection_id AND ` + newestIDPRevision
 )
 
 type idpIdentityLinkStatements struct{ statement }
@@ -123,6 +130,7 @@ func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 		&link.Subject,
 		&link.UserID,
 		&createdNano,
+		&link.ConnectionName,
 	); err != nil {
 		return nil, err
 	}

@@ -16798,6 +16798,7 @@
         "required": [
           "id",
           "connection_id",
+          "connection_name",
           "created_at"
         ],
         "properties": {
@@ -16810,6 +16811,11 @@
             "type": "string",
             "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it.\n",
             "example": "idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+          },
+          "connection_name": {
+            "type": "string",
+            "description": "The display name of the identity provider connection, such as `Google`,\nfrom its current configuration. Use it instead of `connection_id` to tell\nthe link apart.\n",
+            "example": "Google"
           },
           "created_at": {
             "type": "string",

@@ -19,8 +19,15 @@ const (
 	deleteIDPIdentityLinkStmt = `DELETE FROM zitadel_nextgen.idp_identity_links ` +
 		`WHERE project_id = $1 AND user_id = $2 AND id = $3`
 
-	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
-FROM zitadel_nextgen.idp_identity_links`
+	// One row per link, joined to the newest revision of its connection, whose
+	// document carries the display name. The join and the newest check read the
+	// connection's revisions through the unique index on (project_id,
+	// connection_id, created_at), so the name costs no extra query.
+	idpIdentityLinkQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,` +
+		` COALESCE(r.document->>'display_name', '')
+FROM zitadel_nextgen.idp_identity_links l
+JOIN zitadel_nextgen.idp_connection_revisions r
+  ON r.project_id = l.project_id AND r.connection_id = l.connection_id AND ` + newestIDPRevision
 )
 
 type idpIdentityLinkStatements struct{ statement }
@@ -119,6 +126,7 @@ func scanIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error
 		&link.Subject,
 		&link.UserID,
 		&link.CreatedAt,
+		&link.ConnectionName,
 	); err != nil {
 		return nil, err
 	}

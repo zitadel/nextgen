@@ -121029,6 +121029,9 @@ type UserIdentityLink struct {
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
 	// (`GET /idps/{idp_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
+	// The display name of the identity provider connection, such as `Google`, from its current
+	// configuration. Use it instead of `connection_id` to tell the link apart.
+	ConnectionName string `json:"connection_name"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -121041,6 +121044,11 @@ func (s *UserIdentityLink) GetID() string {
 // GetConnectionID returns the value of ConnectionID.
 func (s *UserIdentityLink) GetConnectionID() string {
 	return s.ConnectionID
+}
+
+// GetConnectionName returns the value of ConnectionName.
+func (s *UserIdentityLink) GetConnectionName() string {
+	return s.ConnectionName
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -121056,6 +121064,11 @@ func (s *UserIdentityLink) SetID(val string) {
 // SetConnectionID sets the value of ConnectionID.
 func (s *UserIdentityLink) SetConnectionID(val string) {
 	s.ConnectionID = val
+}
+
+// SetConnectionName sets the value of ConnectionName.
+func (s *UserIdentityLink) SetConnectionName(val string) {
+	s.ConnectionName = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.

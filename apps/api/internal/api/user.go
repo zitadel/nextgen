@@ -288,9 +288,10 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 	}
 	for i, link := range links {
 		res.IdentityLinks[i] = api.UserIdentityLink{
-			ID:           link.ID,
-			ConnectionID: link.ConnectionID,
-			CreatedAt:    link.CreatedAt,
+			ID:             link.ID,
+			ConnectionID:   link.ConnectionID,
+			ConnectionName: link.ConnectionName,
+			CreatedAt:      link.CreatedAt,
 		}
 	}
 	return res
