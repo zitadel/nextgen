@@ -177,7 +177,10 @@ export const passwordSection: AccountSection<PasswordData> = {
     const state = await context.read((client, init) => {
       return readMyPasswordState(client, context.projectId, init);
     });
-    return { hasPassword: Boolean(state.set_at), enabled: state.enabled };
+    return {
+      hasPassword: Boolean(state.set_at),
+      enabled: state.enabled,
+    };
   },
   render(data, context) {
     if (!data.enabled) {

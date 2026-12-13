@@ -112,7 +112,10 @@ export const Password: Story = {
       handlers: [
         ...setupMockHandlers().handlers,
         http.get("*/users/me/password", () => {
-          return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
+          return HttpResponse.json({
+            set_at: "2026-11-01T08:00:00Z",
+            enabled: true,
+          });
         }),
       ],
     },

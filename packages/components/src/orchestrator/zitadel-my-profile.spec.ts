@@ -16,7 +16,15 @@ import { ZitadelMyProfile } from "./zitadel-my-profile.js";
  */
 const API_BASE = "https://account.test.invalid";
 
-const server = setupServer(...setupMockHandlers().handlers);
+const server = setupServer(
+  http.get("*/users/me/password", () => {
+    return HttpResponse.json({
+      set_at: "2026-11-01T08:00:00Z",
+      enabled: true,
+    });
+  }),
+  ...setupMockHandlers().handlers,
+);
 
 let tabs: readonly MyTab[] = [];
 
@@ -191,7 +199,10 @@ describe("<zitadel-my-profile>", () => {
   it("hides the password tab while password sign-in is off", async () => {
     server.use(
       http.get("*/users/me/password", () => {
-        return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z", enabled: false });
+        return HttpResponse.json({
+          set_at: "2026-11-01T08:00:00Z",
+          enabled: false,
+        });
       }),
     );
     const element = mount("<zitadel-my-profile></zitadel-my-profile>");

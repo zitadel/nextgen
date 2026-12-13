@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { ZlField } from "../../atoms/zl-field.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
@@ -7,14 +7,10 @@ import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 /** A user who has a password, and password sign-in on. */
 function hasPassword() {
   return http.get("*/users/me/password", () => {
-    return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z", enabled: true });
-  });
-}
-
-/** A user with no password yet, and password sign-in on. */
-function hasNoPassword() {
-  return http.get("*/users/me/password", () => {
-    return HttpResponse.json({ enabled: true });
+    return HttpResponse.json({
+      set_at: "2026-11-01T08:00:00Z",
+      enabled: true,
+    });
   });
 }
 
@@ -76,7 +72,14 @@ describe("the password section", () => {
   );
 
   accountTest("sets a first password without asking for a current one", async ({ api, mount }) => {
-    api.use(hasNoPassword(), accepts());
+    api.use(
+      http.get("*/users/me/password", () => {
+        return HttpResponse.json({
+          enabled: true,
+        });
+      }),
+      accepts(),
+    );
     const element = mount("zitadel-my-password");
 
     await found<ZlField>(element, '[name="new_password"]');
@@ -91,7 +94,10 @@ describe("the password section", () => {
   accountTest("says that password sign-in is off, and draws no form", async ({ api, mount }) => {
     api.use(
       http.get("*/users/me/password", () => {
-        return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z", enabled: false });
+        return HttpResponse.json({
+          set_at: "2026-11-01T08:00:00Z",
+          enabled: false,
+        });
       }),
     );
 
@@ -136,15 +142,29 @@ describe("the password section", () => {
     },
   );
 
-  accountTest("offers Cancel, which sends nothing", async ({ api, mount }) => {
+  accountTest("offers Cancel in the visitor's language", async ({ api, mount }) => {
+    api.use(hasPassword());
+    const element = mount("zitadel-my-password");
+    element.lang = "de";
+
+    await submit(element, "new secret", "new secret", "old secret");
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector("[data-cancel]")?.getAttribute("label")).toBe(
+        "Abbrechen",
+      );
+    });
+  });
+
+  accountTest("returns to the form when Cancel is pressed", async ({ api, mount }) => {
     api.use(hasPassword());
     const element = mount("zitadel-my-password");
 
     await submit(element, "new secret", "new secret", "old secret");
+    (await found<HTMLElement>(element, "[data-cancel]")).click();
 
-    expect((await found<HTMLElement>(element, "[data-cancel]")).getAttribute("label")).toBe(
-      "Cancel",
-    );
+    await found<HTMLElement>(element, 'zl-button[type="submit"]');
+    expect(element.shadowRoot?.querySelector("[data-confirm]")).toBeNull();
   });
 
   accountTest("changes the password and empties the inputs", async ({ api, mount }) => {
