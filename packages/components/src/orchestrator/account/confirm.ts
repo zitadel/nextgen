@@ -85,6 +85,11 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
               @zl-input=${(event: CustomEvent<ZlFieldInputDetail>) => {
                 context.type(event.detail.value);
               }}
+              @keydown=${(event: KeyboardEvent) => {
+                if (event.key === "Enter" && !event.isComposing && ready) {
+                  action.run(event);
+                }
+              }}
             ></zl-field>`
           : nothing
       }

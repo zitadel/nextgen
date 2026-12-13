@@ -158,6 +158,23 @@ describe("the deletion section", () => {
     });
   });
 
+  accountTest("deletes on Return in the typed field", async ({ api, mount }) => {
+    api.use(accepted());
+    const element = mount("zitadel-my-deletion");
+    await press(element, '[data-ask="deletion"]');
+    await typePhrase(element, "Delete account");
+    await enabled(element);
+    const field = await found<ZlField>(element, "[data-phrase]");
+
+    field.shadowRoot
+      ?.querySelector("input")
+      ?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+      );
+
+    await shows(element, '[part="state"]', "You are not signed in.");
+  });
+
   accountTest("says why the only owner of a project stays", async ({ api, mount }) => {
     api.use(refused("proj.last_owner", 409));
     const element = mount("zitadel-my-deletion");
