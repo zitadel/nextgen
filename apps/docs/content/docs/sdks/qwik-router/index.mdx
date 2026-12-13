@@ -123,6 +123,31 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyTeams`](/docs/sdks/qwik-router/hooks/use-my-teams) reads the teams the signed-in user belongs to.
 - [`useMyProjects`](/docs/sdks/qwik-router/hooks/use-my-projects) reads the projects the signed-in user can act on.
 
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, the framework rejects the proxy path `/__nextgen`, because it lies outside the base. Serve the proxy under the base instead: set `proxyPath` to `/base/__nextgen` in the request handler and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `postSignInUrl` and `postSignOutUrl`. The two `proxyPath` values must match.
+
+Without a base path:
+
+```ts
+createZitadelOnRequest({
+  protectedRoutes: ["/admin"],
+  loginPath: "/login",
+});
+```
+
+Under `/base`:
+
+```ts
+createZitadelOnRequest({
+  proxyPath: "/base/__nextgen",
+  protectedRoutes: ["/base/admin"],
+  loginPath: "/base/login",
+});
+
+configureZitadel({ projectId: "<project id>", proxyPath: "/base/__nextgen" });
+```
+
 The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
 
 ## Check that sign-in works
