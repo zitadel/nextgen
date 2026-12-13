@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { ZitadelMyProfile as ZitadelMyProfileElement } from '@zitadel/components';
+  import type { Snippet } from 'svelte';
 
   import MyWidget from './MyWidget.svelte';
   import { MY_PROFILE } from './my-widgets';
   import type { ZitadelMyProfileProps } from './types';
 
-  let props: ZitadelMyProfileProps = $props();
+  let props: ZitadelMyProfileProps & { children?: Snippet } = $props();
 
   let widget: ReturnType<typeof MyWidget> | undefined = $state();
 

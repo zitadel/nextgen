@@ -1294,8 +1294,9 @@ func TestRevokeSessionWithOwnCookie(t *testing.T) {
 		anonymous, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		res, err := anonymous.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(otherDevice.ID)})
-		require.Error(t, err)
-		assert.Nil(t, res)
+		require.NoError(t, err)
+		require.IsType(t, &api.UnauthorizedResponse{}, res, helpers.MustMarshal(t, res))
+		assertAuthzError(t, res, "auth.unauthorized")
 		assert.Equal(t, http.StatusOK, listStatus(otherDeviceCookie), "the session stays")
 	})
 

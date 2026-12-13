@@ -23,6 +23,12 @@ const (
 		` RETURNING id, created_at, updated_at`
 	listUserConsentsStmt = `SELECT ` + consentColumns + ` FROM zitadel_nextgen.consents` +
 		` WHERE project_id = $1 AND user_id = $2 ORDER BY updated_at DESC, id`
+	// listStoredClientsStmt reads the clients by the unique (project_id, client_id)
+	// index, then the newest revision of each one's application.
+	listStoredClientsStmt = `SELECT c.client_id, c.slug, r.document` +
+		` FROM zitadel_nextgen.application_clients AS c` +
+		` JOIN zitadel_nextgen.application_revisions AS r ON r.project_id = c.project_id AND r.application_id = c.application_id` +
+		` WHERE c.project_id = $1 AND c.client_id = ANY($2) AND ` + newestApplicationRevision
 	revokeConsentStmt = `DELETE FROM zitadel_nextgen.consents WHERE project_id = $1 AND user_id = $2 AND id = $3 RETURNING ` + consentColumns
 	// A code the client has not redeemed would buy a token after the revoke.
 	deleteUnredeemedCodesByClientStmt = `DELETE FROM zitadel_nextgen.auth_requests` +
@@ -91,6 +97,20 @@ func (s consentStatements) ListUserConsents(ctx context.Context, projectID, user
 		return nil, wrapError(err)
 	}
 	return consents, nil
+}
+
+// ListStoredClients implements [service.ConsentStatements], in one statement
+// for every client ID of the page.
+func (s consentStatements) ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error) {
+	rows, err := s.client.Query(ctx, listStoredClientsStmt, projectID, clientIDs)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	clients, err := pgx.CollectRows(rows, scanStoredClient)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return clients, nil
 }
 
 // RevokeConsent implements [service.ConsentStatements]. The client's codes
@@ -167,6 +187,14 @@ func scanConsent(row pgx.CollectableRow) (*domain.Consent, error) {
 		return nil, err
 	}
 	return &consent, nil
+}
+
+func scanStoredClient(row pgx.CollectableRow) (*domain.StoredClient, error) {
+	var client domain.StoredClient
+	if err := row.Scan(&client.ClientID, &client.Slug, &client.Document); err != nil {
+		return nil, err
+	}
+	return &client, nil
 }
 
 var _ service.ConsentStatements = (*consentStatements)(nil)

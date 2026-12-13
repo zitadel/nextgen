@@ -131,6 +131,18 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
   protected abstract get definition(): AccountSection;
 
   /**
+   * The section this element draws, read by the page that nests it. The page names the tab after
+   * the section's id and titles it with the section's title, so it needs the section without the
+   * `protected` access of {@link ZitadelMyElement.definition}.
+   *
+   * @internal
+   * @returns The section this element draws.
+   */
+  get section(): AccountSection {
+    return this.definition;
+  }
+
+  /**
    * Adds the styles of the element's section to its shadow root, which `static styles` cannot
    * name because each tag has its own section.
    *
