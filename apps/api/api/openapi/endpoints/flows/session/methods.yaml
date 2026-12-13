@@ -59,6 +59,7 @@ get:
         - proj.last_owner
         - rel.not_deployed
         - rel.revoked
+        - team.last_admin
         - user.already_exists
         - user.conflict
       x-zitadel-status-override: true

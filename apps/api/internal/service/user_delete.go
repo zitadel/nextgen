@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -54,6 +55,9 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
 			return err
 		}
+		if err := ensureTeamsKeepAnAdmin(ctx, stmts, o.ProjectID, o.UserID); err != nil {
+			return err
+		}
 		if access, err = endUserAccess(ctx, stmts, o.ProjectID, o.UserID, o.tokenProjectID); err != nil {
 			return err
 		}
@@ -93,6 +97,37 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		EntityID:   o.UserID,
 		UserID:     o.UserID,
 	})
+}
+
+// ensureTeamsKeepAnAdmin refuses, with team.last_admin, to delete the only
+// active admin of a team that other active members stay on, as removing them
+// from it would. It locks each such team's admins in team id order, after the
+// projects [ensureProjectOwnerRemains] locked and before [endUserAccess] locks
+// the user's own memberships, the order removing a member takes. A team whose
+// only member is this user is left to go with them.
+func ensureTeamsKeepAnAdmin(ctx context.Context, stmts AllStatements, projectID, userID string) error {
+	held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to check team admins")
+	}
+	var teams []string
+	for _, a := range held {
+		if a.ScopeKind == domain.AuthzScopeKindTeam && a.ScopeTeamID != nil && a.Relation == domain.ProjectRoleAdmin {
+			teams = append(teams, *a.ScopeTeamID)
+		}
+	}
+	slices.Sort(teams)
+	teams = slices.Compact(teams)
+	for _, teamID := range teams {
+		admins, members, err := stmts.LockActiveTeamAdmins(ctx, projectID, teamID)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check team admins")
+		}
+		if isLastTeamAdmin(admins, userID) && members > 1 {
+			return domain.ErrTeamLastAdmin().WithMessage("This user is the last active admin of team " + teamID + ". Make another member the team's admin, then try again.")
+		}
+	}
+	return nil
 }
 
 // endUserAccess ends what a deleted user could still sign in or act with

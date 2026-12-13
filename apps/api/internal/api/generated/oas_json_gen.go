@@ -49865,6 +49865,22 @@ func (s DeleteUserConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TeamLastAdminDeleteUserConflict:
+		e.FieldStart("code")
+		e.Str("team.last_admin")
+		{
+			s := s.TeamLastAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -49894,6 +49910,9 @@ func (s *DeleteUserConflict) Decode(d *jx.Decoder) error {
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerDeleteUserConflict
 					found = true
+				case "team.last_admin":
+					s.Type = TeamLastAdminDeleteUserConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -49910,6 +49929,10 @@ func (s *DeleteUserConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case ProjLastOwnerDeleteUserConflict:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
+			return err
+		}
+	case TeamLastAdminDeleteUserConflict:
+		if err := s.TeamLastAdmin.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -181670,6 +181693,22 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TeamLastAdminSubmitFlowStepConflict:
+		e.FieldStart("code")
+		e.Str("team.last_admin")
+		{
+			s := s.TeamLastAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserAlreadyExistsSubmitFlowStepConflict:
 		e.FieldStart("code")
 		e.Str("user.already_exists")
@@ -181758,6 +181797,9 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "rel.revoked":
 					s.Type = RelRevokedSubmitFlowStepConflict
 					found = true
+				case "team.last_admin":
+					s.Type = TeamLastAdminSubmitFlowStepConflict
+					found = true
 				case "user.already_exists":
 					s.Type = UserAlreadyExistsSubmitFlowStepConflict
 					found = true
@@ -181816,6 +181858,10 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		}
 	case RelRevokedSubmitFlowStepConflict:
 		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	case TeamLastAdminSubmitFlowStepConflict:
+		if err := s.TeamLastAdmin.Decode(d); err != nil {
 			return err
 		}
 	case UserAlreadyExistsSubmitFlowStepConflict:

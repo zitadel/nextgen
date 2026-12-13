@@ -283,4 +283,63 @@ func TestTeamRoleGuards(t *testing.T) {
 		}
 		assert.Len(t, rolesOn(t, team.ID, memberID), 1)
 	})
+
+	t.Run("the only member keeps admin on the team", func(t *testing.T) {
+		t.Parallel()
+		team, adminID, admin := newTeam(t)
+
+		taken, err := admin.DeleteTeamRole(t.Context(), api.DeleteTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
+		require.NoError(t, err)
+		assert.Contains(t, string(helpers.MustMarshal(t, taken)), "team.last_admin")
+		assert.Equal(t, []string{domain.ProjectRoleAdmin}, rolesOn(t, team.ID, adminID))
+	})
+
+	t.Run("two admins removing each other leave one", func(t *testing.T) {
+		t.Parallel()
+		team, adminID, admin := newTeam(t)
+		otherID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, otherID)
+		_, ok := set(t, admin, team.ID, otherID, api.TeamRoleNameAdmin).(*api.TeamRole)
+		require.True(t, ok)
+		stayID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, stayID)
+		other := sessionClient(t, otherID)
+
+		answers := make([]api.DeleteTeamMembershipRes, 2)
+		var wg sync.WaitGroup
+		remove := func(i int, client *helpers.ApiClient, userID string) {
+			resp, err := client.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+			assert.NoError(t, err)
+			answers[i] = resp
+		}
+		wg.Go(func() { remove(0, admin, otherID) })
+		wg.Go(func() { remove(1, other, adminID) })
+		wg.Wait()
+
+		admins := 0
+		for _, userID := range []string{adminID, otherID} {
+			if slices.Contains(rolesOn(t, team.ID, userID), domain.ProjectRoleAdmin) {
+				admins++
+			}
+		}
+		assert.Equal(t, 1, admins, "%s / %s", helpers.MustMarshal(t, answers[0]), helpers.MustMarshal(t, answers[1]))
+	})
+
+	t.Run("deleting the last admin is refused while members stay", func(t *testing.T) {
+		t.Parallel()
+		team, adminID, admin := newTeam(t)
+		memberID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(f.platform.ID), UserID: api.UserID(adminID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeleteUserConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.last_admin")
+		assert.Equal(t, []string{domain.ProjectRoleAdmin}, rolesOn(t, team.ID, adminID))
+
+		removeTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+		resp, err = f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(f.platform.ID), UserID: api.UserID(adminID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
+	})
 }
