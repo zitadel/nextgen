@@ -4,11 +4,14 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -108,4 +111,40 @@ func releasePointers(pointers []domain.ReleasePointer) []service.CreateReleasePo
 		out[i] = service.CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID}
 	}
 	return out
+}
+
+// deployPasswordless publishes two revisions of the default human-user schema
+// and deploys the one with password sign-in off. It returns the revision with
+// password sign-in on, which the test creates its user under.
+func deployPasswordless(t *testing.T, project *domain.Project) string {
+	t.Helper()
+	revision := func(id string, password bool) string {
+		var doc map[string]any
+		require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
+		authMethods, ok := doc["x-auth-methods"].(map[string]any)
+		require.True(t, ok, "the default human-user schema has no x-auth-methods object")
+		authMethods["password"] = map[string]any{"enabled": password}
+		doc["$id"] = helpers.BuiltinSchemaBaseURL + "/" + id + ".json"
+		raw, err := json.Marshal(doc)
+		require.NoError(t, err)
+		return harness.CreateUserSchema(t, project, string(raw))
+	}
+	createdUnder := revision("with-password", true)
+	pinned := revision("without-password", false)
+
+	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary})
+	require.NoError(t, err)
+	release, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{
+		ProjectID: project.ID,
+		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindSchema, RevisionID: pinned}},
+	})
+	require.NoError(t, err)
+	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
+		ProjectID: project.ID,
+		ReleaseID: release.Release.ID,
+		To:        domain.DeployToPrimary(),
+		Reason:    domain.DeploymentReasonDeploy,
+	})
+	require.NoError(t, err)
+	return createdUnder
 }

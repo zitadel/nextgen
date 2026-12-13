@@ -167,6 +167,32 @@ describe("the accounts section", () => {
     await found(element, '[data-link="idl_1"]');
   });
 
+  accountTest("asks to sign in again when the sign-in is old", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+      http.delete("*/users/me/identity_links/idl_1", () => {
+        return HttpResponse.json(
+          { code: "user.sign_in_required", message: "no" },
+          { status: 403 },
+        );
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+    element.setAttribute("sign-in-url", "https://auth.example.com/ui/login");
+
+    await press(element, '[data-ask="idl_1"]');
+    await press(element, "[data-confirm]");
+
+    await shows(
+      element,
+      'section [role="alert"]',
+      "For your security, sign out and sign in again, then unlink the account within 15 minutes.",
+    );
+    await found(element, "section a.sign-in");
+  });
+
   accountTest("drops a link that was already removed", async ({ api, mount }) => {
     let list = [LINK];
     api.use(

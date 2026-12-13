@@ -383,6 +383,8 @@ export const de: Locale = {
     "{provider} trennen? Sie können sich mit diesem Konto nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
   "account.accounts.last_method":
     "Dieses Konto ist Ihre einzige Anmeldemöglichkeit, daher kann die Verknüpfung nicht gelöst werden.",
+  "account.accounts.reauth":
+    "Aus Sicherheitsgründen melde dich ab und wieder an und löse die Verknüpfung dann innerhalb von 15 Minuten.",
   "account.apps.title": "Verbundene Apps",
   "account.apps.empty": "Keine App ist verbunden.",
   "account.apps.nothing_granted": "Nichts erteilt",
