@@ -379,6 +379,8 @@ export const it: Locale = {
   "account.details.invalid": "Controlla questi campi: {fields}.",
   "account.details.field_taken": "Questo valore è già in uso.",
   "account.details.field_invalid": "Questo valore non è valido.",
+  "account.details.refused": "Alcuni valori non sono validi.",
+  "account.details.value_taken": "Uno dei valori è già in uso.",
   "account.details.yes": "Sì",
   "account.details.no": "No",
 };
