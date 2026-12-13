@@ -1,11 +1,11 @@
-import { Task } from "@lit/task";
 import { css, type CSSResult } from "lit";
 import { state } from "lit/decorators.js";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
 import { baseHostStyles, focusVisibleStyles, t } from "../../styles/index.js";
-import { type Locale, Translations } from "../locales/index.js";
+import { LocaleController } from "../locale-controller.js";
+import type { Locale } from "../locales/index.js";
 import { resolveApi } from "../resolve-api.js";
 import { SessionController } from "../session-controller.js";
 import { ZitadelSurface } from "../surface.js";
@@ -145,9 +145,14 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
     },
   );
 
-  private readonly dictionary = new Task(this, {
-    args: () => [this.resolveLanguage(), this.locales] as const,
-    task: ([language, locales]) => Translations.load(language, locales),
+  /**
+   * The dictionary and the language of the element.
+   */
+  protected readonly translations = new LocaleController(this, () => {
+    return {
+      lang: this.lang,
+      locales: this.locales,
+    };
   });
 
   /**
@@ -168,16 +173,7 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
    * @returns The text, or the key itself when no dictionary has it.
    */
   protected text(key: string, values?: Readonly<Record<string, string>>): string {
-    const texts =
-      this.dictionary.value?.texts ??
-      Translations.english(this.resolveLanguage(), this.locales).texts;
-    const template = texts[key] ?? key;
-    if (values === undefined) {
-      return template;
-    }
-    return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
-      return values[name] ?? placeholder;
-    });
+    return this.translations.text(key, values);
   }
 
   /**
@@ -207,18 +203,5 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
     const detail = { display: this.session.display, identifier: this.session.identifier };
     this.sessionEnded();
     await emit(this, "zitadel-signout", detail, { waitForListeners: true });
-  }
-
-  /**
-   * The language tag the element renders in: `lang`, else the browser's language, else the page's.
-   *
-   * @returns The BCP 47 tag, or an empty string when none is known.
-   */
-  protected resolveLanguage(): string {
-    return (
-      this.lang ||
-      (typeof navigator !== "undefined" ? navigator.language : "") ||
-      (typeof document !== "undefined" ? document.documentElement.lang : "")
-    );
   }
 }

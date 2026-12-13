@@ -307,7 +307,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
   private contextFor(section: AccountSection): AccountSectionContext {
     return {
       projectId: this.resolve().project.projectId,
-      language: this.resolveLanguage(),
+      language: this.translations.language,
       user: {
         userId: this.session.userId,
         display: this.session.display,

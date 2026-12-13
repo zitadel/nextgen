@@ -51,17 +51,32 @@ export class LocaleController {
   }
 
   /**
+   * The language tag the element renders in.
+   *
+   * @returns The BCP 47 tag, or an empty string when none is known.
+   */
+  get language(): string {
+    return resolveLanguage(this.settings().lang);
+  }
+
+  /**
    * The text of a locale key in the language of the element.
    *
    * @param key - The key, such as `logout.profile`.
+   * @param values - The values of the `{name}` placeholders of the text.
    * @returns The text, or the key itself when no dictionary has it.
    */
-  text(key: string): string {
-    const current = this.settings();
+  text(key: string, values?: Readonly<Record<string, string>>): string {
     const texts =
       this.dictionary.value?.texts ??
-      Translations.english(resolveLanguage(current.lang), current.locales).texts;
-    return texts[key] ?? key;
+      Translations.english(this.language, this.settings().locales).texts;
+    const template = texts[key] ?? key;
+    if (values === undefined) {
+      return template;
+    }
+    return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
+      return values[name] ?? placeholder;
+    });
   }
 }
 
