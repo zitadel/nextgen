@@ -60,8 +60,8 @@ export const deletionSection: AccountSection<null> = {
   render(_data, context) {
     const phrase = context.text("account.deletion.delete");
     return html`
-      <p class="account-note">${context.text("account.deletion.note")}</p>
-      <div class="account-actions">
+      <p part="note" class="account-note">${context.text("account.deletion.note")}</p>
+      <div part="actions" class="account-actions">
         ${renderConfirmed(context, {
           key: "deletion",
           label: phrase,

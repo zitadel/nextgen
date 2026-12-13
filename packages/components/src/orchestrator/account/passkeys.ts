@@ -136,7 +136,8 @@ async function register(
 function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSectionContext) {
   return html`
     <form
-      class="passkey-form"
+      part="form"
+        class="passkey-form"
       @submit=${(event: SubmitEvent) => {
         event.preventDefault();
         const name = nameOf(event.currentTarget as HTMLFormElement);
@@ -154,6 +155,7 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
       }}
     >
       <zl-field
+        part="control"
         name="name"
         data-name
         data-focus
@@ -162,12 +164,14 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
         .required=${true}
       ></zl-field>
       <zl-button
+        part="action"
         type="submit"
         size="small"
         label=${context.text("account.passkeys.save")}
         .disabled=${context.busy}
       ></zl-button>
       <zl-button
+        part="action"
         type="button"
         size="small"
         hierarchy="secondary"
@@ -191,17 +195,17 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
 function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountSectionContext) {
   if (context.confirming === `rename:${passkey.id}`) {
     return html`
-      <li class="account-item" data-passkey=${passkey.id}>${renderRename(passkey, context)}</li>
+      <li part="item" class="account-item" data-passkey=${passkey.id}>${renderRename(passkey, context)}</li>
     `;
   }
   return html`
-    <li class="account-item" data-passkey=${passkey.id}>
-      <div class="account-item-body">
-        <span>${passkey.name || context.text("account.passkeys.default_name")}</span>
-        <span class="account-item-detail">
+    <li part="item" class="account-item" data-passkey=${passkey.id}>
+      <div part="item-body" class="account-item-body">
+        <span part="item-title">${passkey.name || context.text("account.passkeys.default_name")}</span>
+        <span part="item-detail" class="account-item-detail">
           ${context.text("account.passkeys.created", { time: formatTimestamp(passkey.created_at, context.language) })}
         </span>
-        <span class="account-item-detail">
+        <span part="item-detail" class="account-item-detail">
           ${
             passkey.last_used_at
               ? context.text("account.passkeys.last_used", {
@@ -212,6 +216,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
         </span>
       </div>
       <zl-button
+        part="action"
         data-rename=${passkey.id}
         data-ask=${`rename:${passkey.id}`}
         size="small"
@@ -266,14 +271,15 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
     return html`
       ${
         passkeys.length === 0
-          ? html`<p class="account-note">${context.text("account.passkeys.empty")}</p>`
-          : html`<ul class="account-list">
+          ? html`<slot name="empty" data-empty><p part="note" class="account-note">${context.text("account.passkeys.empty")}</p></slot>`
+          : html`<ul part="list" class="account-list">
             ${passkeys.map((passkey) => {
               return renderPasskey(passkey, context);
             })}
           </ul>`
       }
       <form
+        part="form"
         class="passkey-form"
         data-add-form
         @submit=${(event: SubmitEvent) => {
@@ -299,11 +305,13 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
         }}
       >
         <zl-field
+          part="control"
           name="name"
           data-name
           label=${context.text("account.passkeys.name_optional")}
         ></zl-field>
         <zl-button
+          part="action"
           type="submit"
           data-add
           size="small"

@@ -932,6 +932,12 @@ export type ZitadelLogoutProps = CoreLogoutProps &
      * ```
      */
     ref?: ZitadelLogoutElement | ((el: ZitadelLogoutElement) => void);
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: JSX.Element;
   };
 
 /**
@@ -965,6 +971,12 @@ export type ZitadelSessionProps = CoreSessionProps &
      * ```
      */
     ref?: ZitadelSessionElement | ((el: ZitadelSessionElement) => void);
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: JSX.Element;
   };
 
 /**
@@ -1391,7 +1403,9 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
       theme={props.theme}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
-    />
+    >
+      {props.children}
+    </Dynamic>
   );
 }
 
@@ -1444,7 +1458,9 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       attr:suppress-header={flag(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
-    />
+    >
+      {props.children}
+    </Dynamic>
   );
 }
 

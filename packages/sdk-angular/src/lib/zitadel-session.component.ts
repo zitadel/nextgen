@@ -60,7 +60,7 @@ import "@zitadel/components";
     [attr.suppress-header]="suppressHeader() ? '' : null"
     (zitadel-signout)="forwardSignout($event)"
     (zitadel-session-error)="forwardSessionError($event)"
-  ></zitadel-session>`,
+  ><ng-content></ng-content></zitadel-session>`,
 })
 export class ZitadelSession {
   /**

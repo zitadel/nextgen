@@ -42,26 +42,26 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
     return appsWording === appsKey ? scope : appsWording;
   });
   return html`
-    <li class="account-item" data-consent=${consent.id}>
-      <div class="account-item-body">
-        <span title=${consent.client_id}>${breakableText(app)}</span>
+    <li part="item" class="account-item" data-consent=${consent.id}>
+      <div part="item-body" class="account-item-body">
+        <span part="item-title" title=${consent.client_id}>${breakableText(app)}</span>
         ${
           consent.resource
-            ? html`<span class="account-item-detail">
+            ? html`<span part="item-detail" class="account-item-detail">
                 ${context.text("account.apps.resource", { resource: consent.resource })}
               </span>`
             : nothing
         }
         ${
           lines.length > 0
-            ? html`<ul class="account-item-detail account-scopes">
+            ? html`<ul part="item-detail scopes" class="account-item-detail account-scopes">
                 ${lines.map((line) => {
-                  return html`<li>${line}</li>`;
+                  return html`<li part="scope">${line}</li>`;
                 })}
               </ul>`
-            : html`<span class="account-item-detail">${context.text("account.apps.nothing_granted")}</span>`
+            : html`<span part="item-detail" class="account-item-detail">${context.text("account.apps.nothing_granted")}</span>`
         }
-        <span class="account-item-detail">
+        <span part="item-detail" class="account-item-detail">
           ${context.text("account.apps.expires", { time: formatTimestamp(consent.expires_at, context.language) })}
         </span>
       </div>
@@ -116,8 +116,8 @@ export const connectedAppsSection: AccountSection<readonly ListMyConsents200Cons
   },
   render(consents, context) {
     return html`
-      <div class="connected-apps">
-        <ul class="account-list">
+      <div part="group" class="connected-apps">
+        <ul part="list" class="account-list">
           ${consents.map((consent) => {
             return renderConsent(consent, context);
           })}

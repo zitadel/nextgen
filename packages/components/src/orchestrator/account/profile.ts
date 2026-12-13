@@ -418,6 +418,7 @@ function renderField(field: ProfileField, context: AccountSectionContext) {
   if (field.readOnly) {
     const yesOrNo = context.text(field.value ? "account.details.yes" : "account.details.no");
     return html`<zl-field
+      part="control"
       name=${field.path}
       data-path=${field.path}
       label=${field.label}
@@ -428,6 +429,7 @@ function renderField(field: ProfileField, context: AccountSectionContext) {
   }
   if (field.control === "checkbox") {
     return html`<zl-checkbox
+      part="control"
       name=${field.path}
       data-path=${field.path}
       label=${field.label}
@@ -438,6 +440,7 @@ function renderField(field: ProfileField, context: AccountSectionContext) {
   }
   if (field.control === "select") {
     return html`<zl-select
+      part="control"
       name=${field.path}
       data-path=${field.path}
       label=${field.label}
@@ -450,6 +453,7 @@ function renderField(field: ProfileField, context: AccountSectionContext) {
     ></zl-select>`;
   }
   return html`<zl-field
+    part="control"
     name=${field.path}
     data-path=${field.path}
     label=${field.label}
@@ -492,6 +496,7 @@ export const profileSection: AccountSection<ProfileData> = {
   render(data, context) {
     return html`
       <form
+        part="form"
         class="profile"
         novalidate
         @submit=${(event: SubmitEvent) => {
@@ -503,6 +508,7 @@ export const profileSection: AccountSection<ProfileData> = {
         ${
           data.fields.some((field) => !field.readOnly)
             ? html`<zl-button
+                part="action"
                 type="submit"
                 label=${context.text("account.details.save")}
                 .loading=${context.busy}

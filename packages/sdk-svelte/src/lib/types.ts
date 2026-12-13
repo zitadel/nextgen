@@ -5,6 +5,7 @@ import type {
   ZitadelLogoutProps as ZitadelLogoutWidgetProps,
   ZitadelSessionProps as ZitadelSessionWidgetProps,
 } from "@zitadel/sdk-core/types";
+import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
 
 /**
@@ -58,7 +59,15 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps & ZitadelWidgetAttribute
  * Every widget prop is optional; one that is unset keeps the widget's own
  * default.
  */
-export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelLogoutProps = ZitadelLogoutWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelSession}: the widget's own props and event callback
@@ -67,7 +76,15 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  * Every widget prop is optional; one that is unset keeps the widget's own
  * default.
  */
-export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelSessionProps = ZitadelSessionWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyProfile}: the widget's own props and event callbacks

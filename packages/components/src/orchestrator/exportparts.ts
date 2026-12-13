@@ -28,6 +28,15 @@ const exportpartsByTag: ReadonlyMap<string, string> = new Map(
     }),
 );
 
+/**
+ * Every name under which a widget's shadow root forwards the parts of its atoms, such as
+ * `button-root`. A widget nested in another re-exports these names unchanged.
+ */
+export const atomPartNames: readonly string[] = manifestRegistry.flatMap((manifest) => {
+  const short = manifest.tag.replace(/^zl-/, "");
+  return manifest.parts.map((part) => `${short}-${part}`);
+});
+
 /** The `exportparts` value an atom tag gets, or `undefined` for part-less atoms. */
 export function exportpartsFor(tag: string): string | undefined {
   return exportpartsByTag.get(tag);

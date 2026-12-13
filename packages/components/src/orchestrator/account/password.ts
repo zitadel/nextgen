@@ -193,6 +193,7 @@ export const passwordSection: AccountSection<PasswordData> = {
       : context.text("account.password.set");
     return html`
       <form
+        part="form"
         class="password"
         novalidate
         @submit=${(event: SubmitEvent) => {
@@ -206,6 +207,7 @@ export const passwordSection: AccountSection<PasswordData> = {
         ${
           data.hasPassword
             ? html`<zl-field
+              part="control"
               name="current_password"
               type="password"
               label=${context.text("account.password.current")}
@@ -216,6 +218,7 @@ export const passwordSection: AccountSection<PasswordData> = {
             : nothing
         }
         <zl-field
+          part="control"
           name="new_password"
           type="password"
           label=${context.text("account.password.new")}
@@ -224,6 +227,7 @@ export const passwordSection: AccountSection<PasswordData> = {
           .passwordToggle=${true}
         ></zl-field>
         <zl-field
+          part="control"
           name="repeat_password"
           type="password"
           label=${context.text("account.password.repeat")}
@@ -245,6 +249,7 @@ export const passwordSection: AccountSection<PasswordData> = {
                 },
               })
             : html`<zl-button
+                part="action"
                 type="submit"
                 data-ask="change"
                 label=${label}

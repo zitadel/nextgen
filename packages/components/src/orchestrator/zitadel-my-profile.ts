@@ -2,12 +2,14 @@ import { Task } from "@lit/task";
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 
+import { syncStates } from "../internal/states.js";
 import { t } from "../styles/index.js";
 
 import { accountBaseStyles, ZitadelMyBase } from "./account/base.js";
 import { ZitadelMyElement } from "./account/element.js";
 import { MY_TABS, type MyTab, type MyTabProps } from "./account/registry.js";
 import { apiRequestInit, readMyPasswordState } from "./api-client.js";
+import { stampExportparts } from "./exportparts.js";
 
 import "../atoms/index.js";
 
@@ -57,7 +59,8 @@ function panelId(tab: MyTab): string {
  * with its own section title. With none nested they are the entries of `MY_TABS`
  * (`account/registry.ts`). Each tab draws a `<zitadel-my-*>` element, which reads its own data and
  * sends its own writes. A nested section that sets no project settings of its own takes the page's
- * project, locales, language and theme, and is embedded. Other children are ignored.
+ * project, locales, language and theme, and is embedded. Other children are ignored, unless they
+ * name one of the page's slots.
  *
  * The page does not re-dispatch what its elements fire: `zitadel-signout`, `zitadel-profile-update`
  * and `zitadel-session-error` already bubble out of the page. It listens for a signed-out event
@@ -74,7 +77,18 @@ function panelId(tab: MyTab): string {
  * @csspart nav-item - A tab of the navigation.
  * @csspart panel - The panel of the selected tab.
  * @csspart state - A loading, signed-out or error message.
- * @slot - The `<zitadel-my-*>` sections, each a tab of the page; other children are not shown.
+ * @csspart nav-list - The row of tabs inside the navigation.
+ * @csspart nav-item-current - The tab of the selected section, also a `nav-item`.
+ * @csspart tab-content - The `<zitadel-my-*>` element of a registry tab. The parts of the sections
+ *   are re-exported under their own names, such as `zitadel-my-profile::part(item)`.
+ * @slot heading - Replaces the text of the "Account" heading.
+ * @slot signed-out - Replaces the message shown when nobody is signed in.
+ * @slot actions - Extra controls after the selected tab.
+ * @cssstate loading - The identity is being read.
+ * @cssstate error - Loading the session failed.
+ * @cssstate signed-out - Nobody is signed in.
+ * @slot - The `<zitadel-my-*>` sections, each a tab of the page. Other children are not
+ *   shown, unless they name one of the slots below.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 @customElement("zitadel-my-profile")
@@ -148,6 +162,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     `,
   ];
 
+  private readonly internals = this.attachInternals();
+
   @state() private accessor selected = "";
 
   @state() private accessor nested: readonly ZitadelMyElement[] = [];
@@ -218,6 +234,13 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     for (const child of this.nested) {
       this.passSettings(child);
     }
+    stampExportparts(this.renderRoot);
+    const signedOut = !this.session.userId;
+    syncStates(this.internals.states, {
+      loading: signedOut && !this.identitySettled,
+      error: signedOut && this.session.errorMessage !== "",
+      "signed-out": signedOut && this.identitySettled && this.session.errorMessage === "",
+    });
   }
 
   override render() {
@@ -226,7 +249,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
         ${this.renderSlots()}
         <zl-card ?data-suppress-header=${this.suppressHeader}>
           <h1 slot="header" part="heading" class="title ${this.suppressHeader ? "sr-only" : ""}">
-            ${this.text("account.title")}
+            <slot name="heading">${this.text("account.title")}</slot>
           </h1>
           ${this.renderBody()}
         </zl-card>
@@ -331,9 +354,9 @@ export class ZitadelMyProfile extends ZitadelMyBase {
           ${this.text("account.session.error")}
         </p>`;
       }
-      return html`<p part="state" class="state" role="status">
-        ${this.text("account.signed_out")}
-      </p>`;
+      return html`<slot name="signed-out">
+        <p part="state" class="state" role="status">${this.text("account.signed_out")}</p>
+      </slot>`;
     }
 
     return html`
@@ -348,6 +371,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
         }
       </div>
       ${this.renderNavigation()} ${this.renderPanel()}
+      <slot name="actions"></slot>
     `;
   }
 
@@ -359,7 +383,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     const current = this.currentTab;
     return html`
       <nav part="nav" class="nav" aria-label=${this.text("account.nav.label")}>
-        <div class="tabs" role="tablist" @keydown=${this.onTabKeydown}>
+        <div part="nav-list" class="tabs" role="tablist" @keydown=${this.onTabKeydown}>
           ${tabs.map((tab) => {
             const isCurrent = tab === current;
             return html`
@@ -371,7 +395,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
                 aria-selected=${isCurrent ? "true" : "false"}
                 aria-current=${isCurrent ? "true" : "false"}
                 tabindex=${isCurrent ? "0" : "-1"}
-                part="nav-item"
+                part=${isCurrent ? "nav-item nav-item-current" : "nav-item"}
                 class="nav-item"
                 data-tab=${tab.id}
                 @click=${() => {

@@ -19,6 +19,7 @@
     theme,
     onSignout,
     onSessionError,
+    children,
     ...rest
   }: ZitadelLogoutProps = $props();
 
@@ -77,7 +78,7 @@
   lang={lang}
   locales={onClient(locales)}
   {...serverOnly({ theme })}
-></zitadel-logout>
+>{@render children?.()}</zitadel-logout>
 
 <!--
   @component

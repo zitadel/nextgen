@@ -22,6 +22,7 @@
     locales,
     onSignout,
     onSessionError,
+    children,
     ...rest
   }: ZitadelSessionProps = $props();
 
@@ -85,7 +86,7 @@
     theme,
     'suppress-header': flag(suppressHeader)
   })}
-></zitadel-session>
+>{@render children?.()}</zitadel-session>
 
 <!--
   @component

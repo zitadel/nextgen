@@ -199,6 +199,7 @@ describe("server-rendered widget config, framework specifics", () => {
       attrs: {},
       emit: () => {},
       expose: () => {},
+      slots: {},
     });
     const keys = Object.keys(renderFn().props);
 

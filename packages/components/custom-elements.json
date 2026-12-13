@@ -6840,6 +6840,48 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/internal/states.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "syncStates",
+          "return": {
+            "type": {
+              "text": "void"
+            }
+          },
+          "parameters": [
+            {
+              "name": "set",
+              "type": {
+                "text": "CustomStateSet | undefined"
+              },
+              "description": "The custom states of the element, `undefined` where the platform has none."
+            },
+            {
+              "name": "states",
+              "type": {
+                "text": "Readonly<Record<string, boolean>>"
+              },
+              "description": "Each state name, with whether the element is in it."
+            }
+          ],
+          "description": "Sets the custom states of an element, which a page matches with `:state(name)`.\n\nA browser without custom states, or with the early form that takes only `--` names, gets no\nstates and the element works as before."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "syncStates",
+          "declaration": {
+            "name": "syncStates",
+            "module": "src/internal/states.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/internal/unique-id.ts",
       "declarations": [
         {
@@ -7252,7 +7294,7 @@
           "type": {
             "text": "AccountSection<readonly ListMyIdentityLinks200IdentityLinksItem[]>"
           },
-          "default": "{ id: \"accounts\", title: \"account.accounts.title\", emptyMessage: \"account.accounts.empty\", styles: listStyles, load(context) { return context.read((client, init) => { return listIdentityLinks(client, context.projectId, init); }); }, isEmpty(links) { return links.length === 0; }, render(links, context) { return html` <ul class=\"account-list\"> ${links.map((link) => { return renderLink(link, context); })} </ul> `; }, }",
+          "default": "{ id: \"accounts\", title: \"account.accounts.title\", emptyMessage: \"account.accounts.empty\", styles: listStyles, load(context) { return context.read((client, init) => { return listIdentityLinks(client, context.projectId, init); }); }, isEmpty(links) { return links.length === 0; }, render(links, context) { return html` <ul part=\"list\" class=\"account-list\"> ${links.map((link) => { return renderLink(link, context); })} </ul> `; }, }",
           "description": "The identity provider accounts the signed-in user can sign in with."
         }
       ],
@@ -7766,7 +7808,7 @@
           "type": {
             "text": "AccountSection<readonly ListMyConsents200ConsentsItem[]>"
           },
-          "default": "{ id: \"apps\", title: \"account.apps.title\", emptyMessage: \"account.apps.empty\", styles: css` ${listStyles} .connected-apps { display: flex; flex-direction: column; align-items: flex-start; gap: ${t.spacing[\"4\"]}; } .connected-apps > .account-list { align-self: stretch; } .account-scopes { margin: 0; padding: 0; list-style: none; } `, load(context) { return context.read((client, init) => { return listConsents(client, context.projectId, init); }); }, isEmpty(consents) { return consents.length === 0; }, render(consents, context) { return html` <div class=\"connected-apps\"> <ul class=\"account-list\"> ${consents.map((consent) => { return renderConsent(consent, context); })} </ul> ${renderConfirmed(context, { key: ALL, label: context.text(\"account.apps.revoke_all\"), question: context.text(\"account.apps.revoke_all_question\"), run: () => { void context.write( (client, init) => { return revokeAllConsents(client, context.projectId, init); }, { action: \"revoke\" }, ); }, })} </div> `; }, }",
+          "default": "{ id: \"apps\", title: \"account.apps.title\", emptyMessage: \"account.apps.empty\", styles: css` ${listStyles} .connected-apps { display: flex; flex-direction: column; align-items: flex-start; gap: ${t.spacing[\"4\"]}; } .connected-apps > .account-list { align-self: stretch; } .account-scopes { margin: 0; padding: 0; list-style: none; } `, load(context) { return context.read((client, init) => { return listConsents(client, context.projectId, init); }); }, isEmpty(consents) { return consents.length === 0; }, render(consents, context) { return html` <div part=\"group\" class=\"connected-apps\"> <ul part=\"list\" class=\"account-list\"> ${consents.map((consent) => { return renderConsent(consent, context); })} </ul> ${renderConfirmed(context, { key: ALL, label: context.text(\"account.apps.revoke_all\"), question: context.text(\"account.apps.revoke_all_question\"), run: () => { void context.write( (client, init) => { return revokeAllConsents(client, context.projectId, init); }, { action: \"revoke\" }, ); }, })} </div> `; }, }",
           "description": "The apps the signed-in user let act for them."
         }
       ],
@@ -7791,7 +7833,7 @@
           "type": {
             "text": "AccountSection<null>"
           },
-          "default": "{ id: \"deletion\", title: \"account.deletion.title\", styles: listStyles, load() { return Promise.resolve(null); }, render(_data, context) { const phrase = context.text(\"account.deletion.delete\"); return html` <p class=\"account-note\">${context.text(\"account.deletion.note\")}</p> <div class=\"account-actions\"> ${renderConfirmed(context, { key: \"deletion\", label: phrase, question: context.text(\"account.deletion.question\"), typed: { phrase, label: context.text(\"account.deletion.confirm_phrase\", { phrase }), }, run: () => { void remove(context); }, })} </div> `; }, }",
+          "default": "{ id: \"deletion\", title: \"account.deletion.title\", styles: listStyles, load() { return Promise.resolve(null); }, render(_data, context) { const phrase = context.text(\"account.deletion.delete\"); return html` <p part=\"note\" class=\"account-note\">${context.text(\"account.deletion.note\")}</p> <div part=\"actions\" class=\"account-actions\"> ${renderConfirmed(context, { key: \"deletion\", label: phrase, question: context.text(\"account.deletion.question\"), typed: { phrase, label: context.text(\"account.deletion.confirm_phrase\", { phrase }), }, run: () => { void remove(context); }, })} </div> `; }, }",
           "description": "The way for the signed-in user to delete their account. It has nothing to read."
         }
       ],
@@ -7838,6 +7880,28 @@
             {
               "description": "The button that reads a failed section again.",
               "name": "retry"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in"
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the section's heading.",
+              "name": "heading"
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty"
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out"
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions"
             }
           ],
           "members": [
@@ -7851,6 +7915,12 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -8571,6 +8641,28 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading"
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error"
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty"
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out"
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming"
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyBase",
             "module": "/src/orchestrator/account/base.js"
@@ -8708,6 +8800,47 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/account/parts.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "SECTION_PARTS",
+          "type": {
+            "text": "readonly string[]"
+          },
+          "default": "[ \"element\", \"section\", \"section-title\", \"state\", \"retry\", \"sign-in\", \"form\", \"control\", \"action\", \"actions\", \"confirm\", \"confirm-question\", \"note\", \"list\", \"item\", \"item-body\", \"item-title\", \"item-detail\", \"badge\", \"group\", \"scopes\", \"scope\", ]",
+          "description": "The part names an embedded `<zitadel-my-*>` element stamps itself. A section that adds a\nstructural node adds its part name here, so that `<zitadel-my-profile>` re-exports it."
+        },
+        {
+          "kind": "variable",
+          "name": "TAB_EXPORTPARTS",
+          "type": {
+            "text": "string"
+          },
+          "description": "The `exportparts` value of an element nested in `<zitadel-my-profile>`: every section part and\nevery atom part, under the names they have on the element itself."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SECTION_PARTS",
+          "declaration": {
+            "name": "SECTION_PARTS",
+            "module": "src/orchestrator/account/parts.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "TAB_EXPORTPARTS",
+          "declaration": {
+            "name": "TAB_EXPORTPARTS",
+            "module": "src/orchestrator/account/parts.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/account/passkeys.ts",
       "declarations": [
         {
@@ -8716,7 +8849,7 @@
           "type": {
             "text": "AccountSection<readonly ListMyPasskeys200PasskeysItem[]>"
           },
-          "default": "{ id: \"passkeys\", title: \"account.passkeys.title\", styles: css` ${listStyles} .passkey-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: ${t.spacing[\"2\"]}; } `, load(context) { return context.read((client, init) => { return listPasskeys(client, context.projectId, init); }); }, render(passkeys, context) { return html` ${ passkeys.length === 0 ? html`<p class=\"account-note\">${context.text(\"account.passkeys.empty\")}</p>` : html`<ul class=\"account-list\"> ${passkeys.map((passkey) => { return renderPasskey(passkey, context); })} </ul>` } <form class=\"passkey-form\" data-add-form @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const name = nameOf(form); void context .write( (client, init) => { return register(client, context.projectId, name, init); }, { errorMessage: (error) => addRefusal(context, error), successMessage: context.text(\"account.passkeys.saved\"), action: \"add\", }, ) .then((added) => { if (added) { form.reset(); } }); }} > <zl-field name=\"name\" data-name label=${context.text(\"account.passkeys.name_optional\")} ></zl-field> <zl-button type=\"submit\" data-add size=\"small\" label=${context.text(\"account.passkeys.add\")} .disabled=${context.busy} ></zl-button> </form> `; }, }",
+          "default": "{ id: \"passkeys\", title: \"account.passkeys.title\", styles: css` ${listStyles} .passkey-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: ${t.spacing[\"2\"]}; } `, load(context) { return context.read((client, init) => { return listPasskeys(client, context.projectId, init); }); }, render(passkeys, context) { return html` ${ passkeys.length === 0 ? html`<slot name=\"empty\" data-empty><p part=\"note\" class=\"account-note\">${context.text(\"account.passkeys.empty\")}</p></slot>` : html`<ul part=\"list\" class=\"account-list\"> ${passkeys.map((passkey) => { return renderPasskey(passkey, context); })} </ul>` } <form part=\"form\" class=\"passkey-form\" data-add-form @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const name = nameOf(form); void context .write( (client, init) => { return register(client, context.projectId, name, init); }, { errorMessage: (error) => addRefusal(context, error), successMessage: context.text(\"account.passkeys.saved\"), action: \"add\", }, ) .then((added) => { if (added) { form.reset(); } }); }} > <zl-field part=\"control\" name=\"name\" data-name label=${context.text(\"account.passkeys.name_optional\")} ></zl-field> <zl-button part=\"action\" type=\"submit\" data-add size=\"small\" label=${context.text(\"account.passkeys.add\")} .disabled=${context.busy} ></zl-button> </form> `; }, }",
           "description": "The passkeys the signed-in user can sign in with, with a way to add, rename and remove them."
         }
       ],
@@ -8741,7 +8874,7 @@
           "type": {
             "text": "AccountSection<PasswordData>"
           },
-          "default": "{ id: \"password\", title: \"account.password.title\", styles: css` ${listStyles} .password { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const state = await context.read((client, init) => { return readMyPasswordState(client, context.projectId, init); }); return { hasPassword: Boolean(state.set_at), enabled: state.enabled, }; }, render(data, context) { if (!data.enabled) { return html`<p part=\"state\" class=\"state\"> ${context.text(\"account.password.disabled\")} </p>`; } const label = data.hasPassword ? context.text(\"account.password.change\") : context.text(\"account.password.set\"); return html` <form class=\"password\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; if (fieldsValid(context, form)) { context.confirm(\"change\"); } }} > ${ data.hasPassword ? html`<zl-field name=\"current_password\" type=\"password\" label=${context.text(\"account.password.current\")} autocomplete=\"current-password\" required .passwordToggle=${true} ></zl-field>` : nothing } <zl-field name=\"new_password\" type=\"password\" label=${context.text(\"account.password.new\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> <zl-field name=\"repeat_password\" type=\"password\" label=${context.text(\"account.password.repeat\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> ${ context.confirming === \"change\" ? renderConfirmed(context, { key: \"change\", label, question: context.text(\"account.password.change_question\"), run: (event: Event) => { const form = (event.currentTarget as HTMLElement).closest(\"form\"); if (form) { void change(context, form); } }, }) : html`<zl-button type=\"submit\" data-ask=\"change\" label=${label} .loading=${context.busy} ></zl-button>` } </form> `; }, }",
+          "default": "{ id: \"password\", title: \"account.password.title\", styles: css` ${listStyles} .password { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const state = await context.read((client, init) => { return readMyPasswordState(client, context.projectId, init); }); return { hasPassword: Boolean(state.set_at), enabled: state.enabled, }; }, render(data, context) { if (!data.enabled) { return html`<p part=\"state\" class=\"state\"> ${context.text(\"account.password.disabled\")} </p>`; } const label = data.hasPassword ? context.text(\"account.password.change\") : context.text(\"account.password.set\"); return html` <form part=\"form\" class=\"password\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; if (fieldsValid(context, form)) { context.confirm(\"change\"); } }} > ${ data.hasPassword ? html`<zl-field part=\"control\" name=\"current_password\" type=\"password\" label=${context.text(\"account.password.current\")} autocomplete=\"current-password\" required .passwordToggle=${true} ></zl-field>` : nothing } <zl-field part=\"control\" name=\"new_password\" type=\"password\" label=${context.text(\"account.password.new\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> <zl-field part=\"control\" name=\"repeat_password\" type=\"password\" label=${context.text(\"account.password.repeat\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> ${ context.confirming === \"change\" ? renderConfirmed(context, { key: \"change\", label, question: context.text(\"account.password.change_question\"), run: (event: Event) => { const form = (event.currentTarget as HTMLElement).closest(\"form\"); if (form) { void change(context, form); } }, }) : html`<zl-button part=\"action\" type=\"submit\" data-ask=\"change\" label=${label} .loading=${context.busy} ></zl-button>` } </form> `; }, }",
           "description": "Changing the password of the signed-in user, or setting the first one."
         }
       ],
@@ -8828,7 +8961,7 @@
           "type": {
             "text": "AccountSection<ProfileData>"
           },
-          "default": "{ id: \"details\", title: \"account.details.title\", emptyMessage: \"account.details.empty\", styles: css` .profile { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const [user, schema] = await Promise.all([ context.read((client, init) => { return readMyUser(client, context.projectId, init); }), context.read((client, init) => { return readMyUserSchema(client, context.projectId, init); }), ]); const attributes: GetMyUser200Attributes = user.attributes; return { fields: profileFields(schema.schema, attributes) }; }, isEmpty(data) { return data.fields.length === 0; }, render(data, context) { return html` <form class=\"profile\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); void save(data, context, event.currentTarget as HTMLFormElement); }} > ${data.fields.map((field) => renderField(field, context))} ${ data.fields.some((field) => !field.readOnly) ? html`<zl-button type=\"submit\" label=${context.text(\"account.details.save\")} .loading=${context.busy} ></zl-button>` : nothing } </form> `; }, }",
+          "default": "{ id: \"details\", title: \"account.details.title\", emptyMessage: \"account.details.empty\", styles: css` .profile { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const [user, schema] = await Promise.all([ context.read((client, init) => { return readMyUser(client, context.projectId, init); }), context.read((client, init) => { return readMyUserSchema(client, context.projectId, init); }), ]); const attributes: GetMyUser200Attributes = user.attributes; return { fields: profileFields(schema.schema, attributes) }; }, isEmpty(data) { return data.fields.length === 0; }, render(data, context) { return html` <form part=\"form\" class=\"profile\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); void save(data, context, event.currentTarget as HTMLFormElement); }} > ${data.fields.map((field) => renderField(field, context))} ${ data.fields.some((field) => !field.readOnly) ? html`<zl-button part=\"action\" type=\"submit\" label=${context.text(\"account.details.save\")} .loading=${context.busy} ></zl-button>` : nothing } </form> `; }, }",
           "description": "The signed-in user's own attributes, editable as far as their user schema allows."
         }
       ],
@@ -8900,7 +9033,7 @@
           "type": {
             "text": "AccountSection<SessionsData>"
           },
-          "default": "{ id: \"sessions\", title: \"account.sessions.title\", emptyMessage: \"account.sessions.empty\", styles: listStyles, async load(context) { const [sessions, current, { default: Bowser }] = await Promise.all([ context.read((client, init) => { return listSessions(client, context.projectId, init); }), context.read((client) => { return getSession(client, context.projectId); }), import(\"bowser\"), ]); const devices = Object.fromEntries( sessions.map((session) => { const userAgent = typeof session.user_agent?.user_agent === \"string\" ? session.user_agent.user_agent : \"\"; const parsed = userAgent ? Bowser.parse(userAgent) : undefined; return [session.session_id, { browser: parsed?.browser.name, system: parsed?.os.name }]; }), ); return { currentSessionId: current?.session_id ?? \"\", sessions, devices }; }, isEmpty(data) { return data.sessions.length === 0; }, render(data, context) { const others = data.sessions.filter((session) => { return session.session_id !== data.currentSessionId; }); const signOutOthers = others.length > 0 ? html`<div class=\"account-actions\"> ${renderConfirmed(context, { key: \"others\", label: context.text(\"account.sessions.sign_out_others\"), question: context.text(\"account.sessions.sign_out_others_question\"), run: () => { void context.write( async (client, init) => { const results = await Promise.allSettled( others.map((session) => { return revokeOtherSession(client, session.session_id, init); }), ); const failed = results.find((result) => { return result.status === \"rejected\"; }); if (failed) { throw failed.reason; } }, { action: \"revoke\", reload: \"always\", errorMessage: () => { return context.text(\"account.sessions.sign_out_others_error\"); }, }, ); }, })} </div>` : nothing; return html` ${signOutOthers} <ul class=\"account-list\"> ${data.sessions.map((session) => { return renderSession( session, session.session_id === data.currentSessionId, data.devices[session.session_id] ?? {}, context, ); })} </ul> `; }, }",
+          "default": "{ id: \"sessions\", title: \"account.sessions.title\", emptyMessage: \"account.sessions.empty\", styles: listStyles, async load(context) { const [sessions, current, { default: Bowser }] = await Promise.all([ context.read((client, init) => { return listSessions(client, context.projectId, init); }), context.read((client) => { return getSession(client, context.projectId); }), import(\"bowser\"), ]); const devices = Object.fromEntries( sessions.map((session) => { const userAgent = typeof session.user_agent?.user_agent === \"string\" ? session.user_agent.user_agent : \"\"; const parsed = userAgent ? Bowser.parse(userAgent) : undefined; return [session.session_id, { browser: parsed?.browser.name, system: parsed?.os.name }]; }), ); return { currentSessionId: current?.session_id ?? \"\", sessions, devices }; }, isEmpty(data) { return data.sessions.length === 0; }, render(data, context) { const others = data.sessions.filter((session) => { return session.session_id !== data.currentSessionId; }); const signOutOthers = others.length > 0 ? html`<div part=\"actions\" class=\"account-actions\"> ${renderConfirmed(context, { key: \"others\", label: context.text(\"account.sessions.sign_out_others\"), question: context.text(\"account.sessions.sign_out_others_question\"), run: () => { void context.write( async (client, init) => { const results = await Promise.allSettled( others.map((session) => { return revokeOtherSession(client, session.session_id, init); }), ); const failed = results.find((result) => { return result.status === \"rejected\"; }); if (failed) { throw failed.reason; } }, { action: \"revoke\", reload: \"always\", errorMessage: () => { return context.text(\"account.sessions.sign_out_others_error\"); }, }, ); }, })} </div>` : nothing; return html` ${signOutOthers} <ul part=\"list\" class=\"account-list\"> ${data.sessions.map((session) => { return renderSession( session, session.session_id === data.currentSessionId, data.devices[session.session_id] ?? {}, context, ); })} </ul> `; }, }",
           "description": "Where the signed-in user is signed in, with a way to sign each of those sessions out."
         }
       ],
@@ -10377,6 +10510,14 @@
       "path": "src/orchestrator/exportparts.ts",
       "declarations": [
         {
+          "kind": "variable",
+          "name": "atomPartNames",
+          "type": {
+            "text": "readonly string[]"
+          },
+          "description": "Every name under which a widget's shadow root forwards the parts of its atoms, such as\n`button-root`. A widget nested in another re-exports these names unchanged."
+        },
+        {
           "kind": "function",
           "name": "exportpartsFor",
           "return": {
@@ -10414,6 +10555,14 @@
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "atomPartNames",
+          "declaration": {
+            "name": "atomPartNames",
+            "module": "src/orchestrator/exportparts.ts"
+          }
+        },
         {
           "kind": "js",
           "name": "exportpartsFor",
@@ -14985,6 +15134,58 @@
           "kind": "class",
           "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
+          "cssParts": [
+            {
+              "description": "The avatar button that opens the menu.",
+              "name": "trigger"
+            },
+            {
+              "description": "The menu.",
+              "name": "menu"
+            },
+            {
+              "description": "The block naming the signed-in user at the top of the menu.",
+              "name": "preview"
+            },
+            {
+              "description": "The avatar of that block.",
+              "name": "preview-avatar"
+            },
+            {
+              "description": "The user's name, else identifier, else id.",
+              "name": "identity-name"
+            },
+            {
+              "description": "The identifier, shown under a name.",
+              "name": "identity-identifier"
+            },
+            {
+              "description": "The list of actions of the menu.",
+              "name": "actions"
+            },
+            {
+              "description": "The link to the account page.",
+              "name": "profile-link"
+            },
+            {
+              "description": "The sign-out button.",
+              "name": "sign-out"
+            },
+            {
+              "description": "The error message.",
+              "name": "state"
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the block naming the signed-in user.",
+              "name": "heading"
+            },
+            {
+              "description": "Extra menu entries, before the sign-out button.",
+              "name": "actions"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -15045,6 +15246,21 @@
             },
             {
               "kind": "field",
+              "name": "identitySettled",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "templateMode",
               "type": {
                 "text": "boolean"
@@ -15082,7 +15298,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), (key) => this.i18n.text(key), () => this.projectTemplate(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), (key) => this.i18n.text(key), () => { this.identitySettled = true; this.projectTemplate(); }, )"
             },
             {
               "kind": "field",
@@ -15377,6 +15593,24 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity is being read, or the sign-out is in flight.",
+              "name": "loading"
+            },
+            {
+              "description": "Loading the session or signing out failed.",
+              "name": "error"
+            },
+            {
+              "description": "Nobody is signed in, so nothing is shown.",
+              "name": "signed-out"
+            },
+            {
+              "description": "The menu is open.",
+              "name": "open"
+            }
+          ],
           "superclass": {
             "name": "ZitadelConfigured",
             "module": "/src/orchestrator/surface.js"
@@ -15460,6 +15694,84 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "The list.",
+              "name": "list"
+            },
+            {
+              "description": "One entry of the list.",
+              "name": "item"
+            },
+            {
+              "description": "The text of an entry.",
+              "name": "item-body"
+            },
+            {
+              "description": "The name of an entry.",
+              "name": "item-title"
+            },
+            {
+              "description": "A secondary line of an entry.",
+              "name": "item-detail"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "A row of buttons.",
+              "name": "actions"
+            },
+            {
+              "description": "A question before an action runs.",
+              "name": "confirm"
+            },
+            {
+              "description": "The text of that question.",
+              "name": "confirm-question"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -15492,6 +15804,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -16134,6 +16456,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -16349,6 +16713,96 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "The list and the button under it.",
+              "name": "group"
+            },
+            {
+              "description": "The list.",
+              "name": "list"
+            },
+            {
+              "description": "One entry of the list.",
+              "name": "item"
+            },
+            {
+              "description": "The text of an entry.",
+              "name": "item-body"
+            },
+            {
+              "description": "The name of an entry.",
+              "name": "item-title"
+            },
+            {
+              "description": "A secondary line of an entry.",
+              "name": "item-detail"
+            },
+            {
+              "description": "The granted scopes of an app.",
+              "name": "scopes"
+            },
+            {
+              "description": "One granted scope.",
+              "name": "scope"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "A row of buttons.",
+              "name": "actions"
+            },
+            {
+              "description": "A question before an action runs.",
+              "name": "confirm"
+            },
+            {
+              "description": "The text of that question.",
+              "name": "confirm-question"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -16381,6 +16835,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -17023,6 +17487,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -17238,6 +17744,72 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "An explaining or empty text.",
+              "name": "note"
+            },
+            {
+              "description": "The inputs.",
+              "name": "control"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "A row of buttons.",
+              "name": "actions"
+            },
+            {
+              "description": "A question before an action runs.",
+              "name": "confirm"
+            },
+            {
+              "description": "The text of that question.",
+              "name": "confirm-question"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -17270,6 +17842,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -17912,6 +18494,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -18127,6 +18751,60 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "The form.",
+              "name": "form"
+            },
+            {
+              "description": "The inputs.",
+              "name": "control"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -18159,6 +18837,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -18801,6 +19489,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -19016,6 +19746,96 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "The list.",
+              "name": "list"
+            },
+            {
+              "description": "One entry of the list.",
+              "name": "item"
+            },
+            {
+              "description": "The text of an entry.",
+              "name": "item-body"
+            },
+            {
+              "description": "The name of an entry.",
+              "name": "item-title"
+            },
+            {
+              "description": "A secondary line of an entry.",
+              "name": "item-detail"
+            },
+            {
+              "description": "An explaining or empty text.",
+              "name": "note"
+            },
+            {
+              "description": "The form.",
+              "name": "form"
+            },
+            {
+              "description": "The inputs.",
+              "name": "control"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "A row of buttons.",
+              "name": "actions"
+            },
+            {
+              "description": "A question before an action runs.",
+              "name": "confirm"
+            },
+            {
+              "description": "The text of that question.",
+              "name": "confirm-question"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -19048,6 +19868,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -19690,6 +20520,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -19905,6 +20777,72 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "The form.",
+              "name": "form"
+            },
+            {
+              "description": "The inputs.",
+              "name": "control"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "A row of buttons.",
+              "name": "actions"
+            },
+            {
+              "description": "A question before an action runs.",
+              "name": "confirm"
+            },
+            {
+              "description": "The text of that question.",
+              "name": "confirm-question"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -19937,6 +20875,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -20579,6 +21527,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -20744,7 +21734,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-my-profile>`: the signed-in user's account page.\n\nIt shows who is signed in, a navigation over the account tabs, and the element of the selected\ntab, drawn embedded. With no tab it shows the identity alone; with nobody signed in it says so.\nThe tabs are the `<zitadel-my-*>` sections nested inside the page, in written order, each titled\nwith its own section title. With none nested they are the entries of `MY_TABS`\n(`account/registry.ts`). Each tab draws a `<zitadel-my-*>` element, which reads its own data and\nsends its own writes. A nested section that sets no project settings of its own takes the page's\nproject, locales, language and theme, and is embedded. Other children are ignored.\n\nThe page does not re-dispatch what its elements fire: `zitadel-signout`, `zitadel-profile-update`\nand `zitadel-session-error` already bubble out of the page. It listens for a signed-out event\nfrom its elements, to switch its own identity to the signed-out state.\n\n`lang`, `locales`, `variant`, `theme`, `suppress-header`, `sign-in-url` and the project attributes\nbehave as on the other orchestrator elements.",
+          "description": "`<zitadel-my-profile>`: the signed-in user's account page.\n\nIt shows who is signed in, a navigation over the account tabs, and the element of the selected\ntab, drawn embedded. With no tab it shows the identity alone; with nobody signed in it says so.\nThe tabs are the `<zitadel-my-*>` sections nested inside the page, in written order, each titled\nwith its own section title. With none nested they are the entries of `MY_TABS`\n(`account/registry.ts`). Each tab draws a `<zitadel-my-*>` element, which reads its own data and\nsends its own writes. A nested section that sets no project settings of its own takes the page's\nproject, locales, language and theme, and is embedded. Other children are ignored, unless they\nname one of the page's slots.\n\nThe page does not re-dispatch what its elements fire: `zitadel-signout`, `zitadel-profile-update`\nand `zitadel-session-error` already bubble out of the page. It listens for a signed-out event\nfrom its elements, to switch its own identity to the signed-out state.\n\n`lang`, `locales`, `variant`, `theme`, `suppress-header`, `sign-in-url` and the project attributes\nbehave as on the other orchestrator elements.",
           "name": "ZitadelMyProfile",
           "cssParts": [
             {
@@ -20778,15 +21768,45 @@
             {
               "description": "A loading, signed-out or error message.",
               "name": "state"
+            },
+            {
+              "description": "The row of tabs inside the navigation.",
+              "name": "nav-list"
+            },
+            {
+              "description": "The tab of the selected section, also a `nav-item`.",
+              "name": "nav-item-current"
+            },
+            {
+              "description": "The `<zitadel-my-*>` element of a registry tab. The parts of the sections are re-exported under their own names, such as `zitadel-my-profile::part(item)`.",
+              "name": "tab-content"
             }
           ],
           "slots": [
             {
-              "description": "The `<zitadel-my-*>` sections, each a tab of the page; other children are not shown.",
+              "description": "Replaces the text of the \"Account\" heading.",
+              "name": "heading"
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out"
+            },
+            {
+              "description": "Extra controls after the selected tab.",
+              "name": "actions"
+            },
+            {
+              "description": "The `<zitadel-my-*>` sections, each a tab of the page. Other children are not shown, unless they name one of the slots below.",
               "name": ""
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "selected",
@@ -21341,6 +22361,20 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity is being read.",
+              "name": "loading"
+            },
+            {
+              "description": "Loading the session failed.",
+              "name": "error"
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out"
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyBase",
             "module": "/src/orchestrator/account/base.js"
@@ -21543,6 +22577,88 @@
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
               }
+            },
+            {
+              "description": "The list.",
+              "name": "list"
+            },
+            {
+              "description": "One entry of the list.",
+              "name": "item"
+            },
+            {
+              "description": "The text of an entry.",
+              "name": "item-body"
+            },
+            {
+              "description": "The name of an entry.",
+              "name": "item-title"
+            },
+            {
+              "description": "A secondary line of an entry.",
+              "name": "item-detail"
+            },
+            {
+              "description": "The \"This device\" pill.",
+              "name": "badge"
+            },
+            {
+              "description": "The buttons.",
+              "name": "action"
+            },
+            {
+              "description": "A row of buttons.",
+              "name": "actions"
+            },
+            {
+              "description": "A question before an action runs.",
+              "name": "confirm"
+            },
+            {
+              "description": "The text of that question.",
+              "name": "confirm-question"
+            },
+            {
+              "description": "The \"Sign in again\" link.",
+              "name": "sign-in",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message of an empty section.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Replaces the message shown when nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Extra controls after the section, once its data is shown.",
+              "name": "actions",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
             }
           ],
           "members": [
@@ -21575,6 +22691,16 @@
               "description": "Draws only the section, without the page shell and the card, and transparent so that it sits\ninside the page that embeds it. The heading becomes the section's own `h2`.",
               "attribute": "embedded",
               "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -22217,6 +23343,48 @@
               }
             }
           ],
+          "cssStates": [
+            {
+              "description": "The identity or the section's data is being read.",
+              "name": "loading",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Loading or a write failed.",
+              "name": "error",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "The section has nothing to show.",
+              "name": "empty",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "description": "A question or an inline edit is open.",
+              "name": "confirming",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            }
+          ],
           "superclass": {
             "name": "ZitadelMyElement",
             "module": "/src/orchestrator/account/element.js"
@@ -22384,6 +23552,34 @@
           "kind": "class",
           "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.",
           "name": "ZitadelSession",
+          "cssParts": [
+            {
+              "description": "The heading.",
+              "name": "heading"
+            },
+            {
+              "description": "The line naming the signed-in user.",
+              "name": "identity"
+            },
+            {
+              "description": "The sign-out button.",
+              "name": "action"
+            },
+            {
+              "description": "The error message.",
+              "name": "state"
+            }
+          ],
+          "slots": [
+            {
+              "description": "Replaces the text of the heading.",
+              "name": "heading"
+            },
+            {
+              "description": "Extra controls after the sign-out button.",
+              "name": "actions"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -22435,10 +23631,25 @@
             },
             {
               "kind": "field",
+              "name": "internals",
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "identitySettled",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), (key) => this.i18n.text(key), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), (key) => this.i18n.text(key), () => { this.identitySettled = true; }, )"
             },
             {
               "kind": "field",
@@ -22800,6 +24011,20 @@
                 "name": "ZitadelConfigured",
                 "module": "src/orchestrator/surface.ts"
               }
+            }
+          ],
+          "cssStates": [
+            {
+              "description": "The identity is being read, or the sign-out is in flight.",
+              "name": "loading"
+            },
+            {
+              "description": "Loading the session or signing out failed.",
+              "name": "error"
+            },
+            {
+              "description": "Nobody is signed in.",
+              "name": "signed-out"
             }
           ],
           "superclass": {

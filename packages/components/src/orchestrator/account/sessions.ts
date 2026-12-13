@@ -69,11 +69,11 @@ function renderSession(
     session.state === "expired" ? context.text("account.sessions.expired") : undefined,
   ].filter(Boolean);
   return html`
-    <li class="account-item" data-session=${session.session_id}>
-      <div class="account-item-body">
-        <span title=${userAgent}>${breakableText(device)}</span>
-        <span class="account-item-detail">${details.join(" · ")}</span>
-        ${current ? html`<zl-pill>${context.text("account.sessions.this_device")}</zl-pill>` : nothing}
+    <li part="item" class="account-item" data-session=${session.session_id}>
+      <div part="item-body" class="account-item-body">
+        <span part="item-title" title=${userAgent}>${breakableText(device)}</span>
+        <span part="item-detail" class="account-item-detail">${details.join(" · ")}</span>
+        ${current ? html`<zl-pill part="badge">${context.text("account.sessions.this_device")}</zl-pill>` : nothing}
       </div>
       ${renderConfirmed(context, {
         key: session.session_id,
@@ -133,7 +133,7 @@ export const sessionsSection: AccountSection<SessionsData> = {
     });
     const signOutOthers =
       others.length > 0
-        ? html`<div class="account-actions">
+        ? html`<div part="actions" class="account-actions">
             ${renderConfirmed(context, {
               key: "others",
               label: context.text("account.sessions.sign_out_others"),
@@ -167,7 +167,7 @@ export const sessionsSection: AccountSection<SessionsData> = {
         : nothing;
     return html`
       ${signOutOthers}
-      <ul class="account-list">
+      <ul part="list" class="account-list">
         ${data.sessions.map((session) => {
           return renderSession(
             session,

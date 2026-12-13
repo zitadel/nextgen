@@ -10,8 +10,9 @@ import "bowser";
 import "../zitadel-my-sessions.js";
 
 /**
- * Real-browser checks of where the focus goes when an account section asks a question. They need a
- * real browser because the atoms delegate the focus into their shadow roots.
+ * Real-browser checks of where the focus goes when an account section asks a question, and of the
+ * hooks an app styles and fills a section with. They need a real browser because the atoms delegate
+ * the focus into their shadow roots, and jsdom has neither `::part()` nor `:state()`.
  */
 const PROJECT_ID = "proj_demo";
 
@@ -79,7 +80,31 @@ beforeEach(() => {
 
 afterEach(() => {
   document.querySelector("zitadel-my-sessions")?.remove();
+  document.querySelector("style[data-test]")?.remove();
 });
+
+/**
+ * Adds a stylesheet of the embedding page.
+ *
+ * @param css - The rules.
+ */
+function style(css: string): void {
+  const sheet = document.createElement("style");
+  sheet.dataset.test = "";
+  sheet.textContent = css;
+  document.head.appendChild(sheet);
+}
+
+/**
+ * The computed value of a property of a node.
+ *
+ * @param target - The node.
+ * @param property - The CSS property.
+ * @returns The value, or an empty string while the node is not drawn.
+ */
+function computed(target: Element | null | undefined, property: string): string {
+  return target ? getComputedStyle(target).getPropertyValue(property) : "";
+}
 
 /**
  * A node in the shadow root of the element under test.
@@ -130,5 +155,67 @@ describe("the focus of a confirmed action (chromium)", () => {
 
     await expect.poll(() => node('[data-session="sess_there"]')).toBeNull();
     await expect.poll(focused).toBe(node("section"));
+  });
+});
+
+describe("the styling hooks of a section (chromium)", () => {
+  it("styles a structural part and an atom part from the page", async ({ worker }) => {
+    serveSessions(worker);
+    style(`
+      zitadel-my-sessions::part(item) { letter-spacing: 3px; }
+      zitadel-my-sessions::part(button-root) { text-transform: uppercase; }
+    `);
+
+    await expect
+      .poll(() => computed(node('[data-session="sess_there"]'), "letter-spacing"))
+      .toBe("3px");
+    await expect
+      .poll(() => {
+        const button = node('[data-session="sess_there"] zl-button');
+        return computed(button?.shadowRoot?.querySelector('[part="root"]'), "text-transform");
+      })
+      .toBe("uppercase");
+  });
+
+  it("matches the confirming state while a question is open", async ({ worker }) => {
+    serveSessions(worker);
+    const element = document.querySelector("zitadel-my-sessions");
+
+    await press('[data-session="sess_there"] [data-ask]');
+
+    await expect.poll(() => element?.matches(":state(confirming)")).toBe(true);
+    await press("[data-cancel]");
+    await expect.poll(() => element?.matches(":state(confirming)")).toBe(false);
+    expect(element?.matches(":state(loading)")).toBe(false);
+  });
+
+  it("matches the empty state and shows the slotted content", async ({ worker }) => {
+    serveSessions(worker);
+    worker.use(
+      http.get("*/users/me/sessions", () => {
+        return HttpResponse.json({ sessions: [] });
+      }),
+    );
+    const element = document.querySelector("zitadel-my-sessions");
+    element?.insertAdjacentHTML(
+      "beforeend",
+      `<p slot="empty">No devices yet</p><a slot="actions" href="/help">Help</a>`,
+    );
+
+    await expect.poll(() => element?.matches(":state(empty)")).toBe(true);
+    const slot = node('slot[name="empty"]') as HTMLSlotElement;
+    expect(slot.assignedElements()).toHaveLength(1);
+    expect((node('slot[name="actions"]') as HTMLSlotElement).assignedElements()).toHaveLength(1);
+  });
+
+  it("replaces the heading text through the slot", async ({ worker }) => {
+    serveSessions(worker);
+    const element = document.querySelector("zitadel-my-sessions");
+
+    element?.insertAdjacentHTML("beforeend", `<span slot="heading">Your devices</span>`);
+
+    await expect
+      .poll(() => (node('slot[name="heading"]') as HTMLSlotElement).assignedElements().length)
+      .toBe(1);
   });
 });
