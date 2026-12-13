@@ -26,12 +26,14 @@ const LAST_OWNER_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * `zitadel team member rm <team> <user>` — remove a user from a team, so
- * they no longer hold the team's roles. The user keeps their sessions and
- * tokens, and the grants limited to the team are revoked.
+ * `zitadel team member rm <team> <user>` — remove a user from a team. The
+ * user keeps their sessions and tokens, and their role assignments limited to
+ * the team, their role on it included, are revoked.
  *
- * The last active member of a team that owns a project cannot be removed; add
- * another member first. Removing a user who is not a member changes nothing.
+ * A team's last active admin cannot be removed while other members stay; make
+ * another member its admin first. The owner of a personal team stays in it
+ * unless a platform admin removes them. Removing a user who is not a member
+ * changes nothing.
  */
 export default class TeamMemberRm extends Telemetered(
   OnAProject(
