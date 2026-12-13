@@ -64,6 +64,9 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps &
     /**
      * Content for the named slots of the element, such as a link with `slot="actions"`.
      *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
      * @defaultValue Unset: the element shows only its own content.
      */
     children?: Snippet;
@@ -80,6 +83,9 @@ export type ZitadelSessionProps = ZitadelSessionWidgetProps &
   ZitadelWidgetAttributes & {
     /**
      * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
      *
      * @defaultValue Unset: the element shows only its own content.
      */

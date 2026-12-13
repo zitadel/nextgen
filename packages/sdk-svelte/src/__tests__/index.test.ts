@@ -16,11 +16,12 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { createRawSnippet, hydrate, unmount } from "svelte";
+import { hydrate, unmount } from "svelte";
 import { commands } from "vitest/browser";
 import { describe, expect, expectTypeOf } from "vitest";
 
 import { businessLocales, configureZitadel } from "../lib/index";
+import SlotHarness from "./lib/SlotHarness.svelte";
 import type {
   ZitadelMyProfileProps,
   ZitadelMyPasswordProps,
@@ -261,13 +262,7 @@ describe("ZitadelLogin", () => {
 
 describe("ZitadelLogout", () => {
   it("passes its children to the slots of the element", () => {
-    const children = createRawSnippet(() => {
-      return {
-        render: () => '<a slot="actions" href="/help">Help</a>',
-      };
-    });
-
-    const { container } = render(ZitadelLogout, { props: { project, children } });
+    const { container } = render(SlotHarness, { props: { project } });
 
     expect(container.querySelector(`${widgetTags.logout} > [slot="actions"]`)).not.toBeNull();
   });
@@ -346,13 +341,7 @@ describe("ZitadelLogout", () => {
 
 describe("ZitadelSession", () => {
   it("passes its children to the slots of the element", () => {
-    const children = createRawSnippet(() => {
-      return {
-        render: () => '<a slot="actions" href="/help">Help</a>',
-      };
-    });
-
-    const { container } = render(ZitadelSession, { props: { project, children } });
+    const { container } = render(SlotHarness, { props: { project } });
 
     expect(container.querySelector(`${widgetTags.session} > [slot="actions"]`)).not.toBeNull();
   });
