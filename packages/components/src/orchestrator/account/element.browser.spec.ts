@@ -157,6 +157,34 @@ describe("the focus of a confirmed action (chromium)", () => {
     await expect.poll(focused).toBe(node("section"));
   });
 
+  it("leaves the focus where the visitor moved it while the request ran", async ({ worker }) => {
+    serveSessions(worker);
+    const gate = Promise.withResolvers<void>();
+    worker.use(
+      http.delete("*/sessions/sess_there", async () => {
+        await gate.promise;
+        return HttpResponse.json(
+          {
+            code: "internal",
+            message: "no",
+          },
+          { status: 500 },
+        );
+      }),
+    );
+    const elsewhere = document.createElement("input");
+    document.body.appendChild(elsewhere);
+    await press('[data-session="sess_there"] [data-ask]');
+    await press("[data-confirm]");
+
+    elsewhere.focus();
+    gate.resolve();
+    await expect.poll(() => node('[role="alert"]:not(.live)')).not.toBeNull();
+
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
   it("keeps the focus ring of the section clear of its text", async ({ worker }) => {
     serveSessions(worker);
     await press('[data-session="sess_there"] [data-ask]');

@@ -438,7 +438,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       if (options.reload === "always") {
         await this.load(section);
       }
-      if (asked) {
+      if (asked && (this.matches(":focus-within") || document.activeElement === document.body)) {
         await this.moveFocus(this.stateOf(section).confirming, asked);
       }
       return false;
@@ -455,7 +455,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     if (options.reload !== false) {
       await this.load(section);
     }
-    if (asked) {
+    if (asked && (this.matches(":focus-within") || document.activeElement === document.body)) {
       await this.moveFocus(this.stateOf(section).confirming, asked);
     }
     return true;
