@@ -390,8 +390,8 @@ func TestCompleteClaimNoPersonalTeam(t *testing.T) {
 	assert.Equal(t, "claim.no_personal_team", body.GetCode())
 }
 
-// TestCompleteClaimPersonalTeamNotActive: the session user's only team was
-// deactivated, which cascades their membership to removed. The resolver refuses
+// TestCompleteClaimPersonalTeamNotActive: the session user's personal team,
+// the only team they admin, was deactivated, which cascades their membership to removed. The resolver refuses
 // the claim exactly as it does for a user with no team at all, but the code
 // must differ: no sign-in will provision around this one, so the client has to
 // be told an administrator is needed. Proves the second 403 variant survives
@@ -425,6 +425,9 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 		InitialMembershipTeamID: &team.ID,
 		Attributes:              domain.CreateAttributes{*emailAttr},
 	}))
+	// Sign-up makes the user their personal team's admin (ADR 099 §2); a team
+	// they were only added to would not be their personal team at all.
+	harness.SeedTeamRole(t, platformID, team.ID, userID, domain.ProjectRoleAdmin)
 
 	// Deactivating the team cascades every membership it owns to removed, which
 	// is how this state arises in practice.

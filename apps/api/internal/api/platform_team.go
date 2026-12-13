@@ -125,9 +125,10 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 }
 
 // personalTeamOf reports whether teamID is the personal team sign-up gave
-// userID: their earliest team, of which they are the admin, as
-// EnsurePersonalTeam makes them (domain.NewPersonalTeamOwnerAssignment). A
-// team a user merely joined first, without that role, is not.
+// userID: their earliest team of which they are the admin, as
+// EnsurePersonalTeam makes them (domain.NewPersonalTeamOwnerAssignment).
+// GetEarliestTeamMembership already skips teams they do not admin; the role
+// is checked again here because a team a user merely joined is not theirs.
 func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID, teamID, userID string) (bool, error) {
 	earliest, err := stmts.GetEarliestTeamMembership(ctx, projectID, userID)
 	if errors.Is(err, new(database.NoRowFoundError)) {
