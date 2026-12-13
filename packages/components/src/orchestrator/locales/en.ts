@@ -351,7 +351,7 @@ export const en: Record<string, string> = {
   "error.more_info": "More information",
 
   // --- Account area (`<zitadel-my-profile>`) ---
-  "account.title": "Account",
+  "account.title": "My profile",
   "account.nav.label": "Account sections",
   "account.identity.loading": "Loading your account…",
   "account.signed_out": "You are not signed in.",
