@@ -69,7 +69,7 @@ export default class TeamMemberAdd extends Telemetered(OnAProject(ChangeCommand)
     const teamService = await this.service(TeamService);
     const userService = await this.service(UserService);
     const team = await teamService.get(args.team);
-    const user = await userService.get(args.user);
+    const user = await userService.member(args.user);
     const membership = await teamService.addMember(team.id, user.id);
 
     const title = `Added ${escapeControlCharacters(user.identifier ?? user.id)} to team ${escapeControlCharacters(team.name)}`;

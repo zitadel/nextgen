@@ -71,22 +71,36 @@ export class UserService extends ApiService {
   /**
    * The user a team command names, by their identifier or their id. Someone
    * who may manage a team need not read its project's users: a team admin on
-   * the platform reads none but their teams'. An id they cannot read is taken
-   * as it is, and the team's own operation then says whether it is a member.
+   * the platform reads none but their teams'. The server answers a user they
+   * may not read as no user at all (`404` on the id, an empty search on the
+   * identifier) and an older one with `403`, so an id that reads as neither is
+   * taken as it is, and the team's own operation then says whether it is a
+   * user and a member.
    *
    * @param reference - The user's identifier or id.
    * @returns The user's id, and their identifier when it could be read.
+   * @throws NotFoundError when an identifier names no user the caller may read.
+   * @throws InvalidError when the caller may not look users up by identifier.
    */
   async member(reference: string): Promise<Pick<QueriedUser, "id" | "identifier">> {
+    const byId = /^user_[a-zA-Z0-9_-]+$/.test(reference);
     try {
       return await this.get(reference);
     } catch (error) {
-      if (error instanceof ForbiddenError && /^user_[a-zA-Z0-9_-]+$/.test(reference)) {
+      if (byId && (error instanceof NotFoundError || error instanceof ForbiddenError)) {
         return { id: reference, identifier: undefined };
       }
       if (error instanceof ForbiddenError) {
         throw new InvalidError(`You may not look up "${reference}" by identifier`, {
           hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
+          details: { reference },
+          cause: error,
+        });
+      }
+      if (error instanceof NotFoundError) {
+        throw new NotFoundError(`No user named "${reference}" that you may read`, {
+          hint: "Name the user by their id instead: a team admin acts on an id without reading other users. Run `user list` to see the users you may read.",
+          status: error.status,
           details: { reference },
           cause: error,
         });
