@@ -173,10 +173,7 @@ describe("the accounts section", () => {
         return [LINK];
       }),
       http.delete("*/users/me/identity_links/idl_1", () => {
-        return HttpResponse.json(
-          { code: "user.sign_in_required", message: "no" },
-          { status: 403 },
-        );
+        return HttpResponse.json({ code: "user.sign_in_required", message: "no" }, { status: 403 });
       }),
     );
     const element = mount("zitadel-my-accounts");

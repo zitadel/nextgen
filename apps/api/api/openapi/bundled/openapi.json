@@ -18058,26 +18058,6 @@
           }
         ]
       },
-      "user-sign_in_required": {
-        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.sign_in_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "user-identity_link_not_found": {
         "description": "The user has no such linked account.\n\nError code: user.identity_link_not_found\n",
         "allOf": [
