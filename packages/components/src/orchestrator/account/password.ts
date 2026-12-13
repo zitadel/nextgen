@@ -27,27 +27,21 @@ export interface PasswordData {
 }
 
 /**
- * The rules of the password policy that a refused password broke, each with the setting it reads.
- */
-type PasswordViolations = Partial<Record<"min_length" | "max_length" | "history_depth", number>>;
-
-/**
  * The rules of the password policy the new password broke, as one sentence each.
  *
  * @param context - The helpers that translate the sentences.
- * @param rules - The failed rules by name.
+ * @param rules - The failed rules by name, each with the setting it reads.
  * @returns The sentences, empty when the server named no rule known here.
  */
-function brokenRules(context: AccountSectionContext, rules: PasswordViolations): string[] {
-  const { min_length: minimum, max_length: maximum, history_depth: history } = rules;
+function brokenRules(context: AccountSectionContext, rules: object): string[] {
   return [
-    minimum === undefined
-      ? ""
-      : context.text("account.password.min_length", { count: String(minimum) }),
-    maximum === undefined
-      ? ""
-      : context.text("account.password.max_length", { count: String(maximum) }),
-    history === undefined ? "" : context.text("account.password.history"),
+    "min_length" in rules
+      ? context.text("account.password.min_length", { count: String(rules.min_length) })
+      : "",
+    "max_length" in rules
+      ? context.text("account.password.max_length", { count: String(rules.max_length) })
+      : "",
+    "history_depth" in rules ? context.text("account.password.history") : "",
   ].filter(Boolean);
 }
 
@@ -63,8 +57,11 @@ function passwordRefusal(context: AccountSectionContext, error: unknown): string
     case "user.password_invalid":
       return context.text("account.password.invalid");
     case "user.password_policy_violation": {
-      const violations = (errorDetails(error).violations ?? {}) as PasswordViolations;
-      const rules = brokenRules(context, violations);
+      const { violations } = errorDetails(error);
+      const rules = brokenRules(
+        context,
+        typeof violations === "object" && violations !== null ? violations : {},
+      );
       return [context.text("account.password.policy"), ...rules].join(" ");
     }
     case "user.password_too_long":

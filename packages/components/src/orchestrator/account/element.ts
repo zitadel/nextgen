@@ -432,7 +432,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       }
       this.patchState(section, {
         busy: false,
-        writeError: options.errorMessage?.(error as Error) ?? this.text(WRITE_FAILED_KEY),
+        writeError:
+          (error instanceof Error ? options.errorMessage?.(error) : undefined) ??
+          this.text(WRITE_FAILED_KEY),
         signIn: apiErrorCode(error) === "user.sign_in_required",
       });
       if (options.reload === "always") {
