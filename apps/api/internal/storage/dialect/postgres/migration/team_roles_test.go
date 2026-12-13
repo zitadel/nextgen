@@ -27,8 +27,15 @@ func TestTeamRolesMigration(t *testing.T) {
 		_, err := db.ExecContext(ctx, query, args...)
 		require.NoError(t, err)
 	}
-	exec(`INSERT INTO zitadel_nextgen.projects (id, name) VALUES ('plat', 'plat'), ('cust', 'cust')`)
-	exec(`INSERT INTO zitadel_nextgen.json_schemas (project_id, url, kind, payload) VALUES ('plat', 'https://example.com/schema.json', 'user-schema', '{}'::json)`)
+	exec(`INSERT INTO zitadel_nextgen.projects (id, name) VALUES ('plat', 'plat'), ('cust', 'cust'), ('proj_platform', 'Platform')`)
+	exec(`INSERT INTO zitadel_nextgen.json_schemas (project_id, url, kind, payload) VALUES
+		('plat', 'https://example.com/schema.json', 'user-schema', '{}'::json),
+		('proj_platform', 'https://example.com/schema.json', 'user-schema', '{}'::json)`)
+	// A team the bootstrap made in the platform project: its admin is only a
+	// member, with no stand-in row, and must still end up its team admin.
+	exec(`INSERT INTO zitadel_nextgen.users (project_id, id, schema_url) VALUES ('proj_platform', 'bootadmin', 'https://example.com/schema.json')`)
+	exec(`INSERT INTO zitadel_nextgen.teams (project_id, id, name) VALUES ('proj_platform', 'boot', 'Local')`)
+	exec(`INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status) VALUES ('proj_platform', 'boot', 'bootadmin', 'active')`)
 	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op"} {
 		exec(`INSERT INTO zitadel_nextgen.users (project_id, id, schema_url) VALUES ('plat', $1, 'https://example.com/schema.json')`, u)
 	}
@@ -65,6 +72,7 @@ func TestTeamRolesMigration(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	assert.Equal(t, []string{
+		"bootadmin team.admin boot",
 		"colleague team.admin holding",
 		"creator team.admin created",
 		"op platform.admin ",
