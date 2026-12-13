@@ -1,5 +1,5 @@
 import type { ListMyConsents200ConsentsItem } from "@zitadel/api/generated/model";
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 
 import { t } from "../../styles/index.js";
 import { listConsents, revokeAllConsents, revokeConsent } from "../api-client.js";
@@ -50,7 +50,7 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
             ? html`<span class="account-item-detail">
                 ${context.text("account.apps.resource", { resource: consent.resource })}
               </span>`
-            : ""
+            : nothing
         }
         ${
           lines.length > 0
@@ -62,7 +62,7 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
             : html`<span class="account-item-detail">${context.text("account.apps.nothing_granted")}</span>`
         }
         <span class="account-item-detail">
-          ${context.text("account.apps.expires", { time: formatTimestamp(consent.expires_at) })}
+          ${context.text("account.apps.expires", { time: formatTimestamp(consent.expires_at, context.language) })}
         </span>
       </div>
       ${renderConfirmed(context, {
