@@ -9,6 +9,7 @@ import {
   submitStep,
   getCurrentStep,
   revokeSession,
+  revokeOtherSession,
 } from "./api-client.js";
 import { resolveApi } from "./resolve-api.js";
 
@@ -85,5 +86,29 @@ describe("revokeSession", () => {
       { method: "GET", credentials: "include", projectId: PROJECT_ID },
       { method: "DELETE", credentials: "include", projectId: PROJECT_ID },
     ]);
+  });
+});
+
+describe("revokeOtherSession", () => {
+  it("ends a session with the cookie when the project has a publishable key", async () => {
+    server.use(
+      http.delete(`${API_BASE}/api/v1/sessions/sess_other`, ({ request }) => {
+        if (request.headers.has("authorization")) {
+          return HttpResponse.json({ code: "sess.permission_denied" }, { status: 403 });
+        }
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { client } = resolveApi(
+      configureZitadel({
+        proxyPath: API_BASE,
+        projectId: PROJECT_ID,
+        publishableKey: "pk_test",
+      }),
+      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
+      "test",
+    );
+
+    await expect(revokeOtherSession(client, "sess_other", {})).resolves.toBeUndefined();
   });
 });

@@ -346,6 +346,9 @@ export async function listSessions(
  * A session that is already gone resolves: the server answers `404 sess.not_found`, which must
  * not be read as the end of the session making the request.
  *
+ * The request goes without the project's publishable key: the operation also takes a bearer, and
+ * the server then judges the key instead of the session cookie and refuses it.
+ *
  * @param client - The element's API client.
  * @param sessionId - The session to end.
  * @param init - The options the request is sent with, including the CSRF header.
@@ -357,7 +360,7 @@ export async function revokeOtherSession(
   init: RequestInit,
 ): Promise<void> {
   try {
-    await revokeSessionById(client, sessionId, init);
+    await revokeSessionById(client.with({ token: undefined }), sessionId, init);
   } catch (error) {
     if (apiErrorCode(error) !== "sess.not_found") {
       throw error;
