@@ -345,8 +345,14 @@ export const de: Locale = {
   "account.sessions.this_device": "Dieses Gerät",
   "account.sessions.sign_out": "Abmelden",
   "account.password.title": "Passwort",
-  "account.password.none":
-    "Du hast noch kein Passwort. Ein erstes Passwort kann hier nicht festgelegt werden.",
+  "account.password.disabled": "Die Anmeldung mit Passwort ist für dein Konto ausgeschaltet.",
+  "account.password.repeat": "Neues Passwort wiederholen",
+  "account.password.enter_repeat": "Gib das neue Passwort noch einmal ein.",
+  "account.password.mismatch": "Die beiden neuen Passwörter stimmen nicht überein.",
+  "account.password.set": "Passwort festlegen",
+  "account.password.set_done": "Dein Passwort wurde festgelegt.",
+  "account.password.change_question":
+    "Andere Geräte werden abgemeldet und alle verbundenen Apps getrennt.",
   "account.password.current": "Aktuelles Passwort",
   "account.password.new": "Neues Passwort",
   "account.password.change": "Passwort ändern",
@@ -364,9 +370,10 @@ export const de: Locale = {
   "account.accounts.title": "Konten",
   "account.accounts.empty": "Es sind keine Konten verknüpft.",
   "account.accounts.linked": "Verknüpft am {time}",
+  "account.accounts.linked_email": "{email}, verknüpft am {time}",
   "account.accounts.unlink": "Verknüpfung lösen",
   "account.accounts.unlink_question":
-    "Dieses Konto trennen? Sie können sich damit nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
+    "{provider} trennen? Sie können sich mit diesem Konto nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
   "account.accounts.last_method":
     "Dieses Konto ist Ihre einzige Anmeldemöglichkeit, daher kann die Verknüpfung nicht gelöst werden.",
   "account.apps.title": "Verbundene Apps",
@@ -380,7 +387,13 @@ export const de: Locale = {
     "Den Zugriff dieser App widerrufen? Sie muss dich danach erneut um Erlaubnis bitten, bevor sie sich wieder verbinden kann.",
   "account.apps.revoke_all": "Alle widerrufen",
   "account.apps.revoke_all_question": "Alle Apps trennen? Jede muss dich danach erneut anmelden.",
-  "account.confirm.cancel": "Abbrechen",
+  "account.sessions.sign_out_question": "{device} abmelden?",
+  "account.sessions.sign_out_others": "Alle anderen Geräte abmelden",
+  "account.sessions.sign_out_others_question":
+    "Alle anderen Geräte abmelden? Dort muss man sich erneut anmelden, um dieses Konto zu nutzen.",
+  "account.sessions.sign_out_others_error":
+    "Einige Geräte konnten nicht abgemeldet werden. Bitte versuche es erneut.",
+  "account.sessions.device": "{browser} auf {os}",
   "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",

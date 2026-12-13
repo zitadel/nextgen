@@ -15,4 +15,4 @@
 "@zitadel/sdk-tanstack-start": minor
 ---
 
-The new `<zitadel-my-sessions>` element, exported as `ZitadelMySessions` by every UI and framework SDK, lists the places the user is signed in and signs them out. It is the sessions tab of `<zitadel-my-profile>`. Signing out this browser fires `zitadel-signout`; signing out another session fires `zitadel-profile-update` with the section `sessions` and the action `revoke`.
+The new `<zitadel-my-sessions>` element, exported as `ZitadelMySessions` by every UI and framework SDK, lists the places the user is signed in and signs them out. It is the sessions tab of `<zitadel-my-profile>`. Each session shows its browser and system, such as "Chrome on macOS", every sign-out asks the user first, and a button signs out all other sessions at once. Signing out this browser fires `zitadel-signout`; signing out another session, or all other sessions, fires `zitadel-profile-update` with the section `sessions` and the action `revoke`.

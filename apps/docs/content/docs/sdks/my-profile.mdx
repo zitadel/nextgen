@@ -118,7 +118,7 @@ Account sections are added to the page one at a time. Each section has its own `
 | --- | --- |
 | `<zitadel-my-details>` | Details, the signed-in user's own attributes |
 | `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
-| `<zitadel-my-password>` | Password, changed by giving the current one |
+| `<zitadel-my-password>` | Password, changed by giving the current one or set as a first one |
 | `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
 | `<zitadel-my-apps>` | Connected apps, the apps that act for the signed-in user |
 
@@ -136,13 +136,13 @@ A successful save fires `zitadel-profile-update` with `section` set to `details`
 
 ### Sessions
 
-`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry shows the browser's user agent, the IP address, when the session began and "Expired" for an expired session. The session of the current browser is marked "This device".
+`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry names the browser and operating system of the session, such as "Chrome on macOS", and shows the IP address, when the session began and "Expired" for an expired session. The entry keeps the raw user agent as a tooltip, and shows it unchanged when the browser or system is unknown. The session of the current browser is marked "This device".
 
-The visitor can sign out any listed session. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
+The visitor can sign out any listed session. Every sign-out asks the visitor to confirm first. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
 
-The section has no control that signs out every session at once.
+When another session is listed, the section shows "Sign out all other devices". It asks first, then signs out every other session and reads the list again. The current session is never signed out by this button. If one session cannot be signed out, the section shows an error and the list as it is now.
 
-Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
+Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out all other sessions fires it once with the same values, when every session was signed out. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
 ## Nest sections in the page
 
 Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown.
@@ -155,21 +155,25 @@ The framework SDKs pass the same children through, so `<ZitadelMyProfile project
 
 ### Password
 
-`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password and a new one, and both are required.
+`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password, then the new password twice. A repeat that does not match is marked on its field, and nothing is sent.
 
-The section cannot set a first password. A user with no password sees "You do not have a password. A first password cannot be set here." instead of the form.
+Before the change is sent, the visitor confirms it. The confirmation says that other devices will be signed out and all connected apps will be disconnected.
 
-A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long and a busy server each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently. The change keeps other browsers signed in, and disconnects every connected app.
+A user with no password sees a form that sets a first password. It asks for the new password twice, and no current password.
 
-A successful change clears both fields and shows "Your password was changed." The password values are not sent in any event.
+When password sign-in is off for the user, the section says "Password sign-in is turned off for your account." and shows no form. The page does not show the password tab in that case.
+
+A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long, a busy server and password sign-in that is off each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently.
+
+A successful change clears the fields and shows "Your password was changed." A first password shows "Your password was set." The password values are not sent in any event.
 
 A successful change fires `zitadel-profile-update` with `section` set to `password` and `action` set to `change`.
 
 ### Accounts
 
-`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry shows the ID of the identity provider connection and when the account was linked. The list names no provider by its display name.
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows the email the provider reported, when it sent one, and when the account was linked.
 
-The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
+The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation names the provider, says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
 
 The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
 

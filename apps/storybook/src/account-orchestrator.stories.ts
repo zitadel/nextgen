@@ -114,7 +114,13 @@ export const Accounts: Story = {
         http.get("*/users/me/identity_links", () => {
           return HttpResponse.json({
             identity_links: [
-              { id: "idl_1", connection_id: "google", created_at: "2026-10-12T14:05:00Z" },
+              {
+                id: "idl_1",
+                connection_id: "google",
+                connection_name: "Google",
+                email: "jane@example.com",
+                created_at: "2026-10-12T14:05:00Z",
+              },
             ],
           });
         }),
@@ -132,7 +138,10 @@ export const Password: Story = {
       handlers: [
         ...setupMockHandlers().handlers,
         http.get("*/users/me/password", () => {
-          return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
+          return HttpResponse.json({
+            set_at: "2026-11-01T08:00:00Z",
+            enabled: true,
+          });
         }),
       ],
     },

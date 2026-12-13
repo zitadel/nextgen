@@ -333,7 +333,14 @@ export const it: Locale = {
   "account.sessions.this_device": "Questo dispositivo",
   "account.sessions.sign_out": "Esci",
   "account.password.title": "Password",
-  "account.password.none": "Non hai una password. Una prima password non può essere impostata qui.",
+  "account.password.disabled": "L'accesso con password è disattivato per il tuo account.",
+  "account.password.repeat": "Ripeti la nuova password",
+  "account.password.enter_repeat": "Inserisci di nuovo la nuova password.",
+  "account.password.mismatch": "Le due nuove password non coincidono.",
+  "account.password.set": "Imposta password",
+  "account.password.set_done": "La tua password è stata impostata.",
+  "account.password.change_question":
+    "Gli altri dispositivi verranno disconnessi e tutte le app collegate verranno scollegate.",
   "account.password.current": "Password attuale",
   "account.password.new": "Nuova password",
   "account.password.change": "Cambia password",
@@ -350,9 +357,10 @@ export const it: Locale = {
   "account.accounts.title": "Account",
   "account.accounts.empty": "Nessun account è collegato.",
   "account.accounts.linked": "Collegato il {time}",
+  "account.accounts.linked_email": "{email}, collegato il {time}",
   "account.accounts.unlink": "Scollega",
   "account.accounts.unlink_question":
-    "Scollegare questo account? Non potrai più accedere con esso e i tuoi token di accesso personali smetteranno di funzionare.",
+    "Scollegare {provider}? Non potrai più accedere con questo account, e i tuoi token di accesso personali smetteranno di funzionare.",
   "account.accounts.last_method":
     "Questo account è il tuo unico modo per accedere, quindi non può essere scollegato.",
   "account.apps.title": "App collegate",
@@ -367,7 +375,13 @@ export const it: Locale = {
   "account.apps.revoke_all": "Revoca tutte",
   "account.apps.revoke_all_question":
     "Scollegare tutte le app? Ognuna dovrà farti accedere di nuovo.",
-  "account.confirm.cancel": "Annulla",
+  "account.sessions.sign_out_question": "Uscire da {device}?",
+  "account.sessions.sign_out_others": "Esci da tutti gli altri dispositivi",
+  "account.sessions.sign_out_others_question":
+    "Uscire da tutti gli altri dispositivi? Dovranno accedere di nuovo per usare questo account.",
+  "account.sessions.sign_out_others_error":
+    "Non è stato possibile uscire da alcuni dispositivi. Riprova.",
+  "account.sessions.device": "{browser} su {os}",
   "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",
