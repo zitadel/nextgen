@@ -186,3 +186,33 @@ func isUserSchemaID(ref string) bool {
 	u, err := url.Parse(ref)
 	return err == nil && u.IsAbs()
 }
+
+// pinnedSignInMethods reads whether the user's schema, as the release that
+// serves the request pins it, turns password and passkey sign-in on. A request
+// with no release, or a release that pins no revision of the schema, turns
+// nothing off.
+//
+// @param ctx the request context, which carries the release that serves it.
+// @param stmts reads the schema revisions.
+// @param projectID the project the user lives in.
+// @param schemaURL the schema the user record names.
+// @returns whether password and passkey sign-in are enabled.
+// @throws domain.ErrJSONSchemaNotFound when the schema is unknown, or an internal error when the pinned revision cannot be read.
+func pinnedSignInMethods(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string) (password, passkey bool, err error) {
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Release == nil {
+		return true, true, nil
+	}
+	document, err := pinnedUserSchemaDocument(ctx, stmts, projectID, schemaURL, resolution.Release.Pins(domain.ReleasePointerKindSchema))
+	if err != nil {
+		return false, false, err
+	}
+	if document == nil {
+		return true, true, nil
+	}
+	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return false, false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	return authMethods.IsEnabled("password"), authMethods.IsEnabled("passkey"), nil
+}
