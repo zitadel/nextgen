@@ -106,11 +106,7 @@ func grantOperator(ctx context.Context, pool service.StatementPool, platformProj
 		if err := tx.Statements().CreateAuthzAssignment(ctx, a); err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentCreated, a, domain.RoleAssignmentCreatedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		})
+		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentCreated, a, domain.NewRoleAssignmentCreatedPayload(a))
 	})
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
 		return nil
@@ -128,22 +124,14 @@ func takeOverOperator(ctx context.Context, pool service.StatementPool, a *domain
 			// Revoked meanwhile: the grant below still makes them one.
 		} else if err != nil {
 			return err
-		} else if err := emitOperatorEvent(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, a, domain.RoleAssignmentDeletedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		}); err != nil {
+		} else if err := emitOperatorEvent(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, a, domain.NewRoleAssignmentDeletedPayload(a)); err != nil {
 			return err
 		}
 		configured := domain.NewPlatformAdminAssignment(a.ProjectID, a.PrincipalID)
 		if err := stmts.CreateAuthzAssignment(ctx, configured); err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, stmts, domain.EventTypeRoleAssignmentCreated, configured, domain.RoleAssignmentCreatedPayload{
-			PrincipalType: configured.PrincipalType.String(),
-			PrincipalID:   configured.PrincipalID,
-			Role:          configured.Relation,
-		})
+		return emitOperatorEvent(ctx, stmts, domain.EventTypeRoleAssignmentCreated, configured, domain.NewRoleAssignmentCreatedPayload(configured))
 	})
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
 		// Another replica took it over first.
@@ -161,11 +149,7 @@ func revokeOperator(ctx context.Context, pool service.StatementPool, a *domain.A
 		if err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, a, domain.RoleAssignmentDeletedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		})
+		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, a, domain.NewRoleAssignmentDeletedPayload(a))
 	})
 }
 

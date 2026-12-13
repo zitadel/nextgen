@@ -127,11 +127,7 @@ func (s *PlatformAdminService) Create(ctx context.Context, userID string) (_ *do
 		}
 		admin = s.platformAdmin(a)
 		created = true
-		return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, a, domain.RoleAssignmentCreatedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		})
+		return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, a, domain.NewRoleAssignmentCreatedPayload(a))
 	})
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
 		// Another request granted it first.

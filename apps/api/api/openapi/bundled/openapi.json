@@ -42841,6 +42841,14 @@
           },
           "role": {
             "type": "string"
+          },
+          "resource": {
+            "type": "string",
+            "description": "What the role is on: `project`, `team` or `platform`. Absent on events\nrecorded before it was added.\n"
+          },
+          "team_id": {
+            "type": "string",
+            "description": "The team a role on a team is on."
           }
         }
       },

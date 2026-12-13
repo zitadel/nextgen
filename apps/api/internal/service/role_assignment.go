@@ -183,11 +183,7 @@ func (s *RoleAssignmentService) writeRoleAssignment(ctx context.Context, stmts A
 	if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 		return nil, err
 	}
-	if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, asgn, domain.RoleAssignmentCreatedPayload{
-		PrincipalType: asgn.PrincipalType.String(),
-		PrincipalID:   asgn.PrincipalID,
-		Role:          asgn.Relation,
-	}); err != nil {
+	if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, asgn, domain.NewRoleAssignmentCreatedPayload(asgn)); err != nil {
 		return nil, err
 	}
 	return asgn, nil
@@ -301,11 +297,7 @@ func (s *RoleAssignmentService) Revoke(ctx context.Context, projectID, id string
 			}
 			return err
 		}
-		return emitManagedGrant(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, asgn, domain.RoleAssignmentDeletedPayload{
-			PrincipalType: asgn.PrincipalType.String(),
-			PrincipalID:   asgn.PrincipalID,
-			Role:          asgn.Relation,
-		})
+		return emitManagedGrant(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, asgn, domain.NewRoleAssignmentDeletedPayload(asgn))
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -482,11 +474,7 @@ func revokeManagedGrant(ctx context.Context, stmts AllStatements, projectID stri
 		}
 		return err
 	}
-	return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, asgn, domain.RoleAssignmentDeletedPayload{
-		PrincipalType: asgn.PrincipalType.String(),
-		PrincipalID:   asgn.PrincipalID,
-		Role:          asgn.Relation,
-	})
+	return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, asgn, domain.NewRoleAssignmentDeletedPayload(asgn))
 }
 
 // emitManagedGrant writes a role assignment event on the assignment's project, for the

@@ -109726,6 +109726,10 @@ type RoleAssignmentPayload struct {
 	PrincipalType OptString `json:"principal_type"`
 	PrincipalID   OptString `json:"principal_id"`
 	Role          OptString `json:"role"`
+	// What the role is on: `project`, `team` or `platform`. Absent on events recorded before it was added.
+	Resource OptString `json:"resource"`
+	// The team a role on a team is on.
+	TeamID OptString `json:"team_id"`
 }
 
 // GetPrincipalType returns the value of PrincipalType.
@@ -109743,6 +109747,16 @@ func (s *RoleAssignmentPayload) GetRole() OptString {
 	return s.Role
 }
 
+// GetResource returns the value of Resource.
+func (s *RoleAssignmentPayload) GetResource() OptString {
+	return s.Resource
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentPayload) GetTeamID() OptString {
+	return s.TeamID
+}
+
 // SetPrincipalType sets the value of PrincipalType.
 func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
 	s.PrincipalType = val
@@ -109756,6 +109770,16 @@ func (s *RoleAssignmentPayload) SetPrincipalID(val OptString) {
 // SetRole sets the value of Role.
 func (s *RoleAssignmentPayload) SetRole(val OptString) {
 	s.Role = val
+}
+
+// SetResource sets the value of Resource.
+func (s *RoleAssignmentPayload) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentPayload) SetTeamID(val OptString) {
+	s.TeamID = val
 }
 
 // Merged schema.
