@@ -547,6 +547,15 @@ type TeamMembershipStatements interface {
 	// read. Returns [database.NoRowFoundError] when the user is no active
 	// member of the team.
 	LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error
+	// LockActiveTeamAdmins returns, in user id order, the active users who
+	// hold an unexpired team.admin on the team through an active membership,
+	// and how many active memberships the team has. Postgres locks those
+	// admins' memberships FOR UPDATE in that order, then reads the list again,
+	// so two changes that could each take the team's last other admin take
+	// turns and the second sees what the first did; callers take it before
+	// [TeamMembershipStatements.LockActiveTeamMembership]. SQLite holds the
+	// write lock from BEGIN IMMEDIATE, so its statements are plain reads.
+	LockActiveTeamAdmins(ctx context.Context, projectID, teamID string) (adminIDs []string, activeMembers int, err error)
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
 	// UpdateTeamMembershipStatus sets the membership's status. changed is false
