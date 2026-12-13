@@ -398,6 +398,7 @@ export const en: Record<string, string> = {
   "account.password.history": "Choose a password you have not used recently.",
   "account.password.too_long": "The new password is too long.",
   "account.password.busy": "The server is busy. Please try again in a moment.",
+  "account.password.conflict": "Your password changed while it was being saved. Please try again.",
   "account.accounts.title": "Accounts",
   "account.accounts.empty": "No accounts are linked.",
   "account.accounts.linked": "Linked {time}",

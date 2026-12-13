@@ -73,6 +73,8 @@ function passwordRefusal(context: AccountSectionContext, error: unknown): string
       return context.text("account.password.busy");
     case "user.password_disabled":
       return context.text("account.password.disabled");
+    case "user.conflict":
+      return context.text("account.password.conflict");
     default:
       return undefined;
   }
@@ -148,6 +150,7 @@ async function change(context: AccountSectionContext, form: HTMLFormElement): Pr
         ? context.text("account.password.changed")
         : context.text("account.password.set_done"),
       action: "change",
+      reload: "always",
     },
   );
   if (changed) {

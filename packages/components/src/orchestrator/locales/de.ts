@@ -374,6 +374,8 @@ export const de: Locale = {
   "account.password.too_long": "Das neue Passwort ist zu lang.",
   "account.password.busy":
     "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
+  "account.password.conflict":
+    "Dein Passwort wurde während des Speicherns geändert. Bitte versuche es erneut.",
   "account.accounts.title": "Konten",
   "account.accounts.empty": "Es sind keine Konten verknüpft.",
   "account.accounts.linked": "Verknüpft am {time}",

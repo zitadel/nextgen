@@ -207,6 +207,7 @@ describe("the password section", () => {
     [400, "user.password_too_long", {}, "The new password is too long."],
     [429, "user.password_hashing_busy", {}, "The server is busy. Please try again in a moment."],
     [403, "user.password_disabled", {}, "Password sign-in is turned off for your account."],
+    [409, "user.conflict", {}, "Your password changed while it was being saved. Please try again."],
   ] as const)(
     "explains a %s %s refusal",
     async ([status, code, details, expected], { api, mount }) => {
@@ -224,4 +225,34 @@ describe("the password section", () => {
       await shows(element, 'section [role="alert"]', expected);
     },
   );
+
+  accountTest("reads the password state again after a conflict", async ({ api, mount }) => {
+    api.use(
+      hasPassword(),
+      http.put("*/users/me/password", () => {
+        api.use(
+          http.get("*/users/me/password", () => {
+            return HttpResponse.json({
+              enabled: true,
+            });
+          }),
+        );
+        return HttpResponse.json(
+          {
+            code: "user.conflict",
+            message: "no",
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    const element = mount("zitadel-my-password");
+
+    await submit(element, "new secret", "new secret", "old secret");
+    await confirm(element);
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector('[name="current_password"]')).toBeNull();
+    });
+  });
 });

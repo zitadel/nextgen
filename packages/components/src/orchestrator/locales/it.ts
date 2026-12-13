@@ -361,6 +361,7 @@ export const it: Locale = {
   "account.password.history": "Scegli una password che non hai usato di recente.",
   "account.password.too_long": "La nuova password è troppo lunga.",
   "account.password.busy": "Il server è occupato. Riprova tra poco.",
+  "account.password.conflict": "La tua password è stata modificata durante il salvataggio. Riprova.",
   "account.accounts.title": "Account",
   "account.accounts.empty": "Nessun account è collegato.",
   "account.accounts.linked": "Collegato il {time}",
