@@ -92,11 +92,12 @@ export interface AccountWriteOptions {
   readonly action?: string;
   /**
    * Whether the section reads its data again after the write succeeds. Pass `false` when there is
-   * nothing left to read, as after deleting the account.
+   * nothing left to read, as after deleting the account. Pass `"always"` to read again after a
+   * refusal too, for a write that may have changed part of what it asked for.
    *
    * @defaultValue true
    */
-  readonly reload?: boolean;
+  readonly reload?: boolean | "always";
 }
 
 /**
@@ -108,6 +109,11 @@ export interface AccountSectionContext {
    * `project_id`. An empty string when the configuration names none.
    */
   readonly projectId: string;
+  /**
+   * The BCP 47 tag the element renders in, for formatting dates, or an empty string when none is
+   * known.
+   */
+  readonly language: string;
   /**
    * Who is signed in. A section is only ever drawn for a signed-in user.
    */

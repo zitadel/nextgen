@@ -52,6 +52,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
         <zl-button data-confirm size="small" label=${action.label} @click=${action.run}></zl-button>
         <zl-button
           data-cancel
+          data-focus
           hierarchy="outline"
           size="small"
           label="Cancel"
