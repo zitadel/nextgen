@@ -1386,6 +1386,7 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
       post-sign-out-url={props.postSignOutUrl || undefined}
       profile-url={props.profileUrl || undefined}
       prop:locales={props.locales}
+      lang={props.lang}
       theme={props.theme}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
@@ -1438,6 +1439,7 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       variant={props.variant}
       theme={props.theme}
       prop:locales={props.locales}
+      lang={props.lang}
       attr:suppress-header={flag(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
