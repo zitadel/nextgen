@@ -122,6 +122,7 @@ Each account section also has its own tag, `<zitadel-my-*>`, which draws that se
 | `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
 | `<zitadel-my-apps>` | Connected apps, the apps that act for the signed-in user |
 | `<zitadel-my-passkeys>` | Passkeys, the passkeys the user can sign in with |
+| `<zitadel-my-deletion>` | Delete account |
 
 ### Details
 
@@ -188,6 +189,16 @@ The section cannot rename a passkey. A browser without WebAuthn shows "This brow
 A change that needs a recent sign-in is refused with the text "sign out and sign in again" and a 15-minute limit. The visitor must sign in again before the change.
 
 A successful add shows "Your passkey was added." Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Removing fires it with `action` set to `remove`.
+
+### Delete account
+
+`<zitadel-my-deletion>` deletes the signed-in user's account. The section has no data to read. Its note says that deleting removes the profile and every way to sign in to it.
+
+Pressing "Delete account" asks for confirmation first. The confirmation says that the deletion signs the visitor out everywhere and cannot be undone. The section cannot undo a deletion.
+
+A deletion is refused when the account needs a recent sign-in, which the text says must happen within 15 minutes. It is also refused for the only owner of a project, and the text asks the visitor to make someone else an owner first.
+
+A successful deletion fires `zitadel-profile-update` with `section` set to `deletion` and `action` set to `delete`. It then fires `zitadel-signout`, and the element switches to its signed-out state. The section does not read its data again.
 
 ## Check that it works
 
