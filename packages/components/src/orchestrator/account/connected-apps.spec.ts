@@ -98,7 +98,7 @@ describe("the connected apps section", () => {
     },
   );
 
-  accountTest("keeps the code of a scope that has no wording", async ({ api, mount }) => {
+  accountTest("words a scope of the API from the component's defaults", async ({ api, mount }) => {
     api.use(
       consents(() => {
         return [{ ...NOTES, scopes: ["user.read"] }];
@@ -108,7 +108,36 @@ describe("the connected apps section", () => {
     const element = mount("zitadel-my-apps");
 
     const row = await found(element, '[data-consent="consent_notes"]');
-    expect(row.querySelector(".account-scopes")?.textContent).toContain("user.read");
+    expect(row.querySelector(".account-scopes")?.textContent).toContain("View users");
+  });
+
+  accountTest("prefers the app's wording of a scope over the default", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, scopes: ["user.read"] }];
+      }),
+    );
+
+    const element = mount("zitadel-my-apps") as ZitadelMyApps;
+    element.locales = { en: { "consent.scope.user.read": "Read users" } };
+
+    await vi.waitFor(() => {
+      const row = element.shadowRoot?.querySelector('[data-consent="consent_notes"]');
+      expect(row?.textContent).toContain("Read users");
+    });
+  });
+
+  accountTest("keeps the code of a scope that has no wording", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, scopes: ["custom.scope"] }];
+      }),
+    );
+
+    const element = mount("zitadel-my-apps");
+
+    const row = await found(element, '[data-consent="consent_notes"]');
+    expect(row.querySelector(".account-scopes")?.textContent).toContain("custom.scope");
   });
 
   accountTest("names the app in the revoke question", async ({ api, mount }) => {

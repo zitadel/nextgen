@@ -18,8 +18,9 @@ const ALL = "*";
  *
  * The app is named by its client name when the API has one. Otherwise it is named by the host of
  * its client ID when that is a URL, and by the client ID itself. The full client ID is the title.
- * Each granted scope is one line of its wording, `consent.scope.<scope>`, which the locales of the
- * element supply, and a scope without wording keeps its code.
+ * Each granted scope is one line of its wording: the app's `consent.scope.<scope>` when its locales
+ * supply one, otherwise the default `account.apps.scope.<scope>`, and a scope without either keeps
+ * its code.
  *
  * @param consent - What the user consented to.
  * @param context - The helpers for calling the API.
@@ -31,9 +32,14 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
     consent.client_name ||
     (URL.canParse(consent.client_id) ? new URL(consent.client_id).host : consent.client_id);
   const lines = consent.scopes.map((scope) => {
-    const key = `consent.scope.${scope}`;
-    const wording = context.text(key);
-    return wording === key ? scope : wording;
+    const consentKey = `consent.scope.${scope}`;
+    const consentWording = context.text(consentKey);
+    if (consentWording !== consentKey) {
+      return consentWording;
+    }
+    const appsKey = `account.apps.scope.${scope}`;
+    const appsWording = context.text(appsKey);
+    return appsWording === appsKey ? scope : appsWording;
   });
   return html`
     <li class="account-item" data-consent=${consent.id}>
