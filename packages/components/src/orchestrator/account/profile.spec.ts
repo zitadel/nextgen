@@ -185,6 +185,30 @@ describe("the profile section", () => {
     },
   );
 
+  accountTest.for([
+    [400, "req.invalid", "Some values are not valid."],
+    [422, "user.attributes_invalid", "Some values are not valid."],
+    [409, "user.already_exists", "One of the values is already in use."],
+  ] as const)(
+    "words a %s %s refusal that names no field itself",
+    async ([status, code, summary], { api, mount }) => {
+      api.use(
+        ...profileReads(() => {
+          return ATTRIBUTES;
+        }),
+        http.patch("*/users/me", () => {
+          return HttpResponse.json({ code, message: "server words" }, { status });
+        }),
+      );
+      const element = mount("zitadel-my-details");
+      (await found<ZlField>(element, '[data-path="givenName"]')).value = "x";
+
+      (await found<HTMLFormElement>(element, "form")).requestSubmit();
+
+      await shows(element, 'section [role="alert"]', summary);
+    },
+  );
+
   accountTest("offers to try again when the profile cannot be read", async ({ api, mount }) => {
     // The first handler that matches answers, so the failure goes before the working reads.
     api.use(

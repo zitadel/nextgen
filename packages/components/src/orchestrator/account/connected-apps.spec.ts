@@ -169,6 +169,22 @@ describe("the connected apps section", () => {
     await shows(element, "section .state", "No apps are connected.");
   });
 
+  accountTest("writes the dates in the element's language", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [NOTES];
+      }),
+    );
+    const element = mount("zitadel-my-apps");
+
+    element.lang = "de";
+
+    const row = await found(element, '[data-consent="consent_notes"]');
+    await vi.waitFor(() => {
+      expect(row.textContent).toContain(".02.2027");
+    });
+  });
+
   accountTest("revokes one app once confirmed", async ({ api, mount }) => {
     let list = [NOTES, MAIL];
     api.use(

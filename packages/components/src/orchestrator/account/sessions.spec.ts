@@ -59,6 +59,22 @@ describe("the sessions section", () => {
     expect(other.textContent).toContain("Safari");
   });
 
+  accountTest("writes the dates in the element's language", async ({ api, mount }) => {
+    api.use(
+      ...sessionReads(() => {
+        return BOTH;
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+
+    element.lang = "de";
+
+    const row = await found(element, '[data-session="sess_there"]');
+    await vi.waitFor(() => {
+      expect(row.textContent).toContain("01.12.2026");
+    });
+  });
+
   accountTest("signs another session out and reads the list again", async ({ api, mount }) => {
     let sessions = BOTH;
     api.use(
