@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	createTeamStmt = `INSERT INTO teams (project_id, id, name, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?) RETURNING project_id, id, name, status, created_at, updated_at`
+	createTeamStmt = `INSERT INTO teams (project_id, id, name, created_at, updated_at, personal_owner_user_id)
+VALUES (?, ?, ?, ?, ?, NULLIF(?, '')) RETURNING project_id, id, name, status, created_at, updated_at`
 
 	updateTeamStmt = `UPDATE teams SET name = ?, updated_at = ?
 WHERE project_id = ? AND id = ? AND status = ?
@@ -66,7 +66,7 @@ func (ts teamStatements) CreateTeam(ctx context.Context, team *domain.Team) erro
 	}
 	now := nowUnixNano()
 	return withTransaction(ctx, ts.client, func(ctx context.Context, tx queryExecutor) error {
-		row := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name, now, now)
+		row := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name, now, now, team.PersonalOwnerUserID)
 		if err := scanTeamRow(row, team); err != nil {
 			return wrapError(err)
 		}

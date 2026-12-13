@@ -82,6 +82,20 @@ func TestTeamRolesMigration(t *testing.T) {
 		"solo team.admin renamed",
 	}, got, "the removed member gets nothing; the stand-in rows are replaced")
 
+	// The personal teams are the teams of the owner rows, renamed or not; a
+	// team that holds a project or that its creator made is no one's.
+	owners, err := db.QueryContext(ctx, `
+		SELECT id, coalesce(personal_owner_user_id, '') FROM teams ORDER BY id`)
+	require.NoError(t, err)
+	var personal []string
+	for owners.Next() {
+		var team, owner string
+		require.NoError(t, owners.Scan(&team, &owner))
+		personal = append(personal, team+" "+owner)
+	}
+	require.NoError(t, owners.Err())
+	assert.Equal(t, []string{"boot ", "created ", "holding owner", "renamed solo"}, personal)
+
 	_, err = p.DownTo(ctx, 63)
 	require.NoError(t, err)
 	var operators, teamRows int

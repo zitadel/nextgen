@@ -4212,45 +4212,6 @@ func (c *MockAllStatementsGetDeploymentsByIDsCall) DoAndReturn(f func(context.Co
 	return c
 }
 
-// GetEarliestTeamMembership mocks base method.
-func (m *MockAllStatements) GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetEarliestTeamMembership", ctx, projectID, userID)
-	ret0, _ := ret[0].(*domain.TeamMembership)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetEarliestTeamMembership indicates an expected call of GetEarliestTeamMembership.
-func (mr *MockAllStatementsMockRecorder) GetEarliestTeamMembership(ctx, projectID, userID any) *MockAllStatementsGetEarliestTeamMembershipCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEarliestTeamMembership", reflect.TypeOf((*MockAllStatements)(nil).GetEarliestTeamMembership), ctx, projectID, userID)
-	return &MockAllStatementsGetEarliestTeamMembershipCall{Call: call}
-}
-
-// MockAllStatementsGetEarliestTeamMembershipCall wrap *gomock.Call
-type MockAllStatementsGetEarliestTeamMembershipCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsGetEarliestTeamMembershipCall) Return(arg0 *domain.TeamMembership, arg1 error) *MockAllStatementsGetEarliestTeamMembershipCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetEarliestTeamMembershipCall) Do(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockAllStatementsGetEarliestTeamMembershipCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetEarliestTeamMembershipCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockAllStatementsGetEarliestTeamMembershipCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // GetEncryptionKey mocks base method.
 func (m *MockAllStatements) GetEncryptionKey(ctx context.Context, filter database.Filter[domain.EncryptionKeyField]) (*domain.EncryptionKey, error) {
 	m.ctrl.T.Helper()
@@ -4832,6 +4793,45 @@ func (c *MockAllStatementsGetPersonalTeamForUserCall) Do(f func(context.Context,
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetPersonalTeamForUserCall) DoAndReturn(f func(context.Context, string, string) (*domain.Team, error)) *MockAllStatementsGetPersonalTeamForUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetPersonalTeamMembership mocks base method.
+func (m *MockAllStatements) GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPersonalTeamMembership", ctx, projectID, userID)
+	ret0, _ := ret[0].(*domain.TeamMembership)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPersonalTeamMembership indicates an expected call of GetPersonalTeamMembership.
+func (mr *MockAllStatementsMockRecorder) GetPersonalTeamMembership(ctx, projectID, userID any) *MockAllStatementsGetPersonalTeamMembershipCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPersonalTeamMembership", reflect.TypeOf((*MockAllStatements)(nil).GetPersonalTeamMembership), ctx, projectID, userID)
+	return &MockAllStatementsGetPersonalTeamMembershipCall{Call: call}
+}
+
+// MockAllStatementsGetPersonalTeamMembershipCall wrap *gomock.Call
+type MockAllStatementsGetPersonalTeamMembershipCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetPersonalTeamMembershipCall) Return(arg0 *domain.TeamMembership, arg1 error) *MockAllStatementsGetPersonalTeamMembershipCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetPersonalTeamMembershipCall) Do(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockAllStatementsGetPersonalTeamMembershipCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetPersonalTeamMembershipCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockAllStatementsGetPersonalTeamMembershipCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -15794,45 +15794,6 @@ func (c *MockClaimStatementsGetChallengeByIDCall) DoAndReturn(f func(context.Con
 	return c
 }
 
-// GetEarliestTeamMembership mocks base method.
-func (m *MockClaimStatements) GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetEarliestTeamMembership", ctx, projectID, userID)
-	ret0, _ := ret[0].(*domain.TeamMembership)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetEarliestTeamMembership indicates an expected call of GetEarliestTeamMembership.
-func (mr *MockClaimStatementsMockRecorder) GetEarliestTeamMembership(ctx, projectID, userID any) *MockClaimStatementsGetEarliestTeamMembershipCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEarliestTeamMembership", reflect.TypeOf((*MockClaimStatements)(nil).GetEarliestTeamMembership), ctx, projectID, userID)
-	return &MockClaimStatementsGetEarliestTeamMembershipCall{Call: call}
-}
-
-// MockClaimStatementsGetEarliestTeamMembershipCall wrap *gomock.Call
-type MockClaimStatementsGetEarliestTeamMembershipCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockClaimStatementsGetEarliestTeamMembershipCall) Return(arg0 *domain.TeamMembership, arg1 error) *MockClaimStatementsGetEarliestTeamMembershipCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockClaimStatementsGetEarliestTeamMembershipCall) Do(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockClaimStatementsGetEarliestTeamMembershipCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimStatementsGetEarliestTeamMembershipCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockClaimStatementsGetEarliestTeamMembershipCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // GetPersonalTeamForUser mocks base method.
 func (m *MockClaimStatements) GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error) {
 	m.ctrl.T.Helper()
@@ -15868,6 +15829,45 @@ func (c *MockClaimStatementsGetPersonalTeamForUserCall) Do(f func(context.Contex
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockClaimStatementsGetPersonalTeamForUserCall) DoAndReturn(f func(context.Context, string, string) (*domain.Team, error)) *MockClaimStatementsGetPersonalTeamForUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetPersonalTeamMembership mocks base method.
+func (m *MockClaimStatements) GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPersonalTeamMembership", ctx, projectID, userID)
+	ret0, _ := ret[0].(*domain.TeamMembership)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPersonalTeamMembership indicates an expected call of GetPersonalTeamMembership.
+func (mr *MockClaimStatementsMockRecorder) GetPersonalTeamMembership(ctx, projectID, userID any) *MockClaimStatementsGetPersonalTeamMembershipCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPersonalTeamMembership", reflect.TypeOf((*MockClaimStatements)(nil).GetPersonalTeamMembership), ctx, projectID, userID)
+	return &MockClaimStatementsGetPersonalTeamMembershipCall{Call: call}
+}
+
+// MockClaimStatementsGetPersonalTeamMembershipCall wrap *gomock.Call
+type MockClaimStatementsGetPersonalTeamMembershipCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockClaimStatementsGetPersonalTeamMembershipCall) Return(arg0 *domain.TeamMembership, arg1 error) *MockClaimStatementsGetPersonalTeamMembershipCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockClaimStatementsGetPersonalTeamMembershipCall) Do(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockClaimStatementsGetPersonalTeamMembershipCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockClaimStatementsGetPersonalTeamMembershipCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockClaimStatementsGetPersonalTeamMembershipCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

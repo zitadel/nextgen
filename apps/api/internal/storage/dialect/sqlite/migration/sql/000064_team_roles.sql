@@ -154,6 +154,42 @@ WHERE m.status = 'active'
   );
 -- +goose StatementEnd
 
+-- A personal team is the team sign-in made for its user, and the team says
+-- so itself: roles on it may change, whose it is may not. One per user and
+-- project. Existing personal teams are found by their owner row (editor on
+-- the project, scoped to the team, with no grantor), the earliest per user,
+-- before the step below replaces those rows.
+-- +goose StatementBegin
+ALTER TABLE teams ADD COLUMN personal_owner_user_id TEXT CHECK (personal_owner_user_id <> '');
+-- +goose StatementEnd
+-- +goose StatementBegin
+CREATE UNIQUE INDEX uq_teams_personal_owner
+    ON teams (project_id, personal_owner_user_id)
+    WHERE personal_owner_user_id IS NOT NULL;
+-- +goose StatementEnd
+-- +goose StatementBegin
+WITH o AS (
+    SELECT a.project_id, a.principal_id, a.scope_team_id,
+           ROW_NUMBER() OVER (
+               PARTITION BY a.project_id, a.principal_id ORDER BY a.created_at, a.scope_team_id
+           ) AS rn
+    FROM authz_assignments a
+    WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
+      AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
+      AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
+)
+UPDATE teams
+SET personal_owner_user_id = (
+    SELECT o.principal_id FROM o
+    WHERE o.rn = 1 AND o.project_id = teams.project_id AND o.scope_team_id = teams.id
+    ORDER BY o.principal_id LIMIT 1
+)
+WHERE personal_owner_user_id IS NULL
+  AND EXISTS (
+      SELECT 1 FROM o WHERE o.rn = 1 AND o.project_id = teams.project_id AND o.scope_team_id = teams.id
+  );
+-- +goose StatementEnd
+
 -- The team-scoped rows that stood in for team.admin become it: a personal
 -- team's owner row (editor, whatever the team is now called) and a platform
 -- team creator's row (admin). Only those two writers made team-scoped user
@@ -203,6 +239,12 @@ WHERE m.status = 'active' AND m.project_id = 'proj_platform'
 -- +goose StatementEnd
 
 -- +goose Down
+-- +goose StatementBegin
+DROP INDEX uq_teams_personal_owner;
+-- +goose StatementEnd
+-- +goose StatementBegin
+ALTER TABLE teams DROP COLUMN personal_owner_user_id;
+-- +goose StatementEnd
 -- Team role rows go (membership gives admin again through the old edge), and
 -- platform.admin turns back into platform.operator. Personal teams' owner rows
 -- are not restored: their owners stay project admins through the old edge.

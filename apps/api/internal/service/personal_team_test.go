@@ -78,7 +78,7 @@ func TestEnsurePersonalTeam_NoOpWhenMembershipExists(t *testing.T) {
 	// Idempotency: any earliest active membership IS the personal team —
 	// seeded, migrated, or a previous ensure. No transaction is opened.
 	f := newEnsureFixture(t)
-	f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+	f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 		Return(membership(domain.MembershipStatusActive), nil)
 
 	require.NoError(t, f.ensurer.EnsurePersonalTeam(t.Context(), ensureTestPlatform, "user_1"))
@@ -98,7 +98,7 @@ func TestEnsurePersonalTeam_ReportsAnInactiveEarliestMembership(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			f := newEnsureFixture(t)
-			f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+			f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 				Return(membership(status), nil)
 
 			err := f.ensurer.EnsurePersonalTeam(t.Context(), ensureTestPlatform, "user_1")
@@ -115,7 +115,7 @@ func TestEnsurePersonalTeam_ReportsAnInactiveEarliestMembership(t *testing.T) {
 
 func TestEnsurePersonalTeam_ProvisionsTeamAndMembershipTogether(t *testing.T) {
 	f := newEnsureFixture(t)
-	f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+	f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 		Return(nil, database.NewNoRowFoundError(nil))
 
 	var team *domain.Team
@@ -155,6 +155,7 @@ func TestEnsurePersonalTeam_ProvisionsTeamAndMembershipTogether(t *testing.T) {
 	assert.NotEmpty(t, team.Name)
 	assert.NotContains(t, team.Name, "user_1", "the raw id must not reach the name")
 	assert.Less(t, utf8.RuneCountInString(team.Name), domain.TeamNameMaxLength)
+	assert.Equal(t, "user_1", team.PersonalOwnerUserID, "the team names the user it was made for")
 	require.NotNil(t, membership)
 	assert.Equal(t, "team_minted", membership.TeamID, "membership must join the team minted in the same transaction")
 	assert.Equal(t, "user_1", membership.UserID)
@@ -198,7 +199,7 @@ func TestEnsurePersonalTeam_TheNameIsAPureFunctionOfTheUserID(t *testing.T) {
 	names := map[string]string{}
 	for _, userID := range []string{"user_1", "user_1", "user_2", "USER_2", longID} {
 		f := newEnsureFixture(t)
-		f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, userID).
+		f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, userID).
 			Return(nil, database.NewNoRowFoundError(nil))
 		f.stmts.EXPECT().CreateTeam(gomock.Any(), gomock.Any()).DoAndReturn(
 			func(_ context.Context, tm *domain.Team) error {
@@ -231,11 +232,11 @@ func TestEnsurePersonalTeam_LostRaceConvergesOnTheWinner(t *testing.T) {
 	// convergence — one team, not two.
 	f := newEnsureFixture(t)
 	gomock.InOrder(
-		f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+		f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 			Return(nil, database.NewNoRowFoundError(nil)),
 		f.stmts.EXPECT().CreateTeam(gomock.Any(), gomock.Any()).
 			Return(database.NewUniqueError("teams", "uq_teams_project_name", nil)),
-		f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+		f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 			Return(membership(domain.MembershipStatusActive), nil),
 	)
 	expectEnsureTx(f)
@@ -251,11 +252,11 @@ func TestEnsurePersonalTeam_LostRaceBeforeTheWinnerCommitsReportsRatherThanRetry
 	// holding the name.
 	f := newEnsureFixture(t)
 	gomock.InOrder(
-		f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+		f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 			Return(nil, database.NewNoRowFoundError(nil)),
 		f.stmts.EXPECT().CreateTeam(gomock.Any(), gomock.Any()).
 			Return(database.NewUniqueError("teams", "uq_teams_project_name", nil)),
-		f.stmts.EXPECT().GetEarliestTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
+		f.stmts.EXPECT().GetPersonalTeamMembership(gomock.Any(), ensureTestPlatform, "user_1").
 			Return(nil, database.NewNoRowFoundError(nil)),
 	)
 	expectEnsureTx(f)
