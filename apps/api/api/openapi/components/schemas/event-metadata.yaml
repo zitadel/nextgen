@@ -22,8 +22,14 @@ properties:
         description: |
           `platform_operator`: the deployment's platform operator relation,
           which administers every project.
+
+          `owning_team_recovery`: only on events recorded before teams had
+          roles of their own, when an admin of the platform project added a
+          member to a team that owned a project and had no active member.
+          No request is authorized this way any more.
         enum:
           - platform_operator
+          - owning_team_recovery
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.
