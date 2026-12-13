@@ -1,7 +1,10 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
+import type { ZlButton } from "../../atoms/zl-button.js";
+import type { ZlField } from "../../atoms/zl-field.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
+import type { ZitadelMyElement } from "./element.js";
 
 /**
  * A deletion the server refuses with an error code.
@@ -17,6 +20,17 @@ function refused(code: string, status: number) {
 }
 
 /**
+ * A deletion the server accepts.
+ *
+ * @returns The mock handler.
+ */
+function accepted() {
+  return http.delete("*/users/me", () => {
+    return new HttpResponse(null, { status: 204 });
+  });
+}
+
+/**
  * Presses a button once it is on screen.
  *
  * @param element - The mounted element.
@@ -26,8 +40,49 @@ async function press(element: Element, selector: string): Promise<void> {
   (await found(element, selector)).click();
 }
 
+/**
+ * Types into the confirmation field the way the visitor does, through its native input.
+ *
+ * @param element - The mounted element.
+ * @param text - The text the visitor types.
+ */
+async function typePhrase(element: Element, text: string): Promise<void> {
+  const field = await found<ZlField>(element, "[data-phrase]");
+  const input = field.shadowRoot?.querySelector("input");
+  if (!input) {
+    throw new Error("The confirmation field has no input.");
+  }
+  input.value = text;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+}
+
+/**
+ * Waits until the confirming button accepts a press.
+ *
+ * @param element - The mounted element.
+ */
+async function enabled(element: Element): Promise<void> {
+  const button = await found<ZlButton>(element, "[data-confirm]");
+  await vi.waitFor(() => {
+    expect(button.disabled).toBe(false);
+  });
+}
+
+/**
+ * Asks to delete the account, types the phrase and presses the confirming button.
+ *
+ * @param element - The mounted element.
+ */
+async function confirmDeletion(element: Element): Promise<void> {
+  await press(element, '[data-ask="deletion"]');
+  await typePhrase(element, "Delete account");
+  await enabled(element);
+  await press(element, "[data-confirm]");
+}
+
 describe("the deletion section", () => {
   accountTest("asks before deleting, and can be cancelled", async ({ api, mount }) => {
+    api.use(accepted());
     const element = mount("zitadel-my-deletion");
 
     await press(element, '[data-ask="deletion"]');
@@ -37,20 +92,65 @@ describe("the deletion section", () => {
     expect(element.shadowRoot?.querySelector("[data-confirm]")).toBeNull();
   });
 
+  accountTest(
+    "keeps the delete button disabled until the phrase is typed",
+    async ({ api, mount }) => {
+      api.use(accepted());
+      const element = mount("zitadel-my-deletion");
+
+      await press(element, '[data-ask="deletion"]');
+      const button = await found<ZlButton>(element, "[data-confirm]");
+      expect(button.disabled).toBe(true);
+      await typePhrase(element, "Delete account");
+
+      await enabled(element);
+    },
+  );
+
+  accountTest("keeps the delete button disabled for a different phrase", async ({ api, mount }) => {
+    api.use(accepted());
+    const element = mount("zitadel-my-deletion");
+
+    await press(element, '[data-ask="deletion"]');
+    await typePhrase(element, "Delete account");
+    await enabled(element);
+    await typePhrase(element, "Delete");
+
+    await vi.waitFor(async () => {
+      expect((await found<ZlButton>(element, "[data-confirm]")).disabled).toBe(true);
+    });
+  });
+
+  accountTest("accepts the phrase trimmed and in any letter case", async ({ api, mount }) => {
+    api.use(accepted());
+    const element = mount("zitadel-my-deletion");
+
+    await press(element, '[data-ask="deletion"]');
+    await typePhrase(element, "  dELETE aCCOUNT ");
+
+    await enabled(element);
+  });
+
+  accountTest("does not delete while the phrase is missing", async ({ api, mount }) => {
+    api.use(accepted());
+    const element = mount("zitadel-my-deletion");
+
+    await press(element, '[data-ask="deletion"]');
+    await press(element, "[data-confirm]");
+    await (element as ZitadelMyElement).updateComplete;
+
+    expect(element.shadowRoot?.querySelector("[data-phrase]")).not.toBeNull();
+  });
+
   accountTest("signs out once the account is deleted", async ({ api, mount }) => {
-    api.use(
-      http.delete("*/users/me", () => {
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
+    api.use(accepted());
     const element = mount("zitadel-my-deletion");
     const signedOut: unknown[] = [];
     element.addEventListener("zitadel-signout", (event) => {
       signedOut.push((event as CustomEvent).detail);
     });
 
-    await press(element, '[data-ask="deletion"]');
-    await press(element, "[data-confirm]");
+    await confirmDeletion(element);
 
     await shows(element, '[part="state"]', "You are not signed in.");
     await vi.waitFor(() => {
@@ -62,8 +162,7 @@ describe("the deletion section", () => {
     api.use(refused("proj.last_owner", 409));
     const element = mount("zitadel-my-deletion");
 
-    await press(element, '[data-ask="deletion"]');
-    await press(element, "[data-confirm]");
+    await confirmDeletion(element);
 
     await shows(
       element,
@@ -76,13 +175,39 @@ describe("the deletion section", () => {
     api.use(refused("user.sign_in_required", 403));
     const element = mount("zitadel-my-deletion");
 
-    await press(element, '[data-ask="deletion"]');
-    await press(element, "[data-confirm]");
+    await confirmDeletion(element);
 
     await shows(
       element,
       'section [role="alert"]',
       "For your security, sign out and sign in again, then delete your account within 15 minutes.",
     );
+  });
+
+  accountTest("links to the sign-in page when the sign-in is old", async ({ api, mount }) => {
+    api.use(refused("user.sign_in_required", 403));
+    const element = mount("zitadel-my-deletion");
+    element.setAttribute("sign-in-url", "https://auth.example.com/ui/login");
+
+    await confirmDeletion(element);
+
+    const link = await found<HTMLAnchorElement>(element, "section a.sign-in");
+    expect(new URL(link.href).searchParams.get("next")).toBe(
+      `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    );
+  });
+
+  accountTest("offers no link without a sign-in address", async ({ api, mount }) => {
+    api.use(refused("user.sign_in_required", 403));
+    const element = mount("zitadel-my-deletion");
+
+    await confirmDeletion(element);
+
+    await shows(
+      element,
+      'section [role="alert"]',
+      "For your security, sign out and sign in again, then delete your account within 15 minutes.",
+    );
+    expect(element.shadowRoot?.querySelector("a.sign-in")).toBeNull();
   });
 });

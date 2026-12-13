@@ -410,6 +410,7 @@ export const de: Locale = {
   "account.deletion.note":
     "Wenn du dein Konto löschst, werden dein Profil und alle Möglichkeiten, dich anzumelden, entfernt.",
   "account.deletion.delete": "Konto löschen",
+  "account.deletion.confirm_phrase": "Gib „{phrase}“ ein, um die Löschung zu bestätigen.",
   "account.deletion.question":
     "Dein Konto löschen? Du wirst überall abgemeldet, und das kann nicht rückgängig gemacht werden.",
   "account.deletion.reauth":

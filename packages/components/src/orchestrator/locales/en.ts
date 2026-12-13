@@ -433,6 +433,7 @@ export const en: Record<string, string> = {
   "account.deletion.note":
     "Deleting your account removes your profile and every way to sign in to it.",
   "account.deletion.delete": "Delete account",
+  "account.deletion.confirm_phrase": 'Type "{phrase}" to confirm.',
   "account.deletion.question":
     "Delete your account? This signs you out everywhere and cannot be undone.",
   "account.deletion.reauth":

@@ -398,6 +398,7 @@ export const it: Locale = {
   "account.deletion.note":
     "Eliminando il tuo account rimuovi il tuo profilo e ogni modo per accedervi.",
   "account.deletion.delete": "Elimina account",
+  "account.deletion.confirm_phrase": 'Scrivi "{phrase}" per confermare.',
   "account.deletion.question":
     "Eliminare il tuo account? Verrai disconnesso ovunque e l'operazione non può essere annullata.",
   "account.deletion.reauth":

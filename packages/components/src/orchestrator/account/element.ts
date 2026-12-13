@@ -31,6 +31,7 @@ interface SectionState {
   readonly writeError: string;
   readonly writeNotice: string;
   readonly confirming: string;
+  readonly typed: string;
   readonly signIn: boolean;
 }
 
@@ -40,6 +41,7 @@ const INITIAL_SECTION_STATE: SectionState = {
   writeError: "",
   writeNotice: "",
   confirming: "",
+  typed: "",
   signIn: false,
 };
 
@@ -308,7 +310,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       },
       busy: this.stateOf(section).busy,
       confirming: this.stateOf(section).confirming,
-      confirm: (key) => this.patchState(section, { confirming: key }),
+      confirm: (key) => this.patchState(section, { confirming: key, typed: "" }),
+      typed: this.stateOf(section).typed,
+      type: (value) => this.patchState(section, { typed: value }),
       text: (key, values) => this.text(key, values),
       read: (request) => this.read(request),
       write: (request, options) => this.write(section, request, options),
@@ -365,6 +369,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       writeError: "",
       writeNotice: "",
       confirming: "",
+      typed: "",
       signIn: false,
     });
     try {

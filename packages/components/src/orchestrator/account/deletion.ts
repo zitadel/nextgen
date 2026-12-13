@@ -58,13 +58,18 @@ export const deletionSection: AccountSection<null> = {
     return Promise.resolve(null);
   },
   render(_data, context) {
+    const phrase = context.text("account.deletion.delete");
     return html`
       <p class="account-note">${context.text("account.deletion.note")}</p>
       <div class="account-actions">
         ${renderConfirmed(context, {
           key: "deletion",
-          label: context.text("account.deletion.delete"),
+          label: phrase,
           question: context.text("account.deletion.question"),
+          typed: {
+            phrase,
+            label: context.text("account.deletion.confirm_phrase", { phrase }),
+          },
           run: () => {
             void remove(context);
           },

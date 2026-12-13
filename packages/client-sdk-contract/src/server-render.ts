@@ -540,6 +540,13 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     absent: [],
   },
   {
+    title: "puts the sign-in address into the myDeletion markup",
+    widget: "myDeletion",
+    props: { projectId: "p1", signInUrl: "https://app.example.com/sign-in" },
+    present: { "sign-in-url": "https://app.example.com/sign-in" },
+    absent: [],
+  },
+  {
     title: "leaves an unset sign-in address out of the myProfile markup",
     widget: "myProfile",
     props: { projectId: "p1" },

@@ -193,6 +193,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-deletion>`,
   },
