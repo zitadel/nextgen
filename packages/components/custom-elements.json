@@ -7327,7 +7327,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )"
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )"
             },
             {
               "kind": "field",
@@ -8142,7 +8142,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -12382,10 +12382,11 @@
             },
             {
               "kind": "field",
-              "name": "errorMessage",
+              "name": "errorKey",
               "type": {
                 "text": "string"
               },
+              "privacy": "private",
               "default": "\"\""
             },
             {
@@ -12411,6 +12412,10 @@
                   "name": "resolve"
                 },
                 {
+                  "description": "The text of a locale key in the language of the host.",
+                  "name": "text"
+                },
+                {
                   "description": "Runs after the identity fetch resolves or fails.",
                   "name": "onIdentitySettled"
                 }
@@ -12426,6 +12431,16 @@
               "privacy": "private",
               "readonly": true,
               "default": "resolve"
+            },
+            {
+              "kind": "field",
+              "name": "text",
+              "type": {
+                "text": "(key: string) => string"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "text"
             },
             {
               "kind": "field",
@@ -12463,6 +12478,39 @@
               },
               "description": "Single identity line: human-readable name, then identifier, then user id.",
               "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text of the last failure in the language the host has now, or an empty string.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "fail",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "key",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The locale key of the failure."
+                }
+              ],
+              "description": "Shows the text of a locale key as the failure."
             },
             {
               "kind": "method",
@@ -14997,7 +15045,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), (key) => this.i18n.text(key), () => this.projectTemplate(), )"
             },
             {
               "kind": "field",
@@ -15730,7 +15778,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -16597,7 +16645,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -17464,7 +17512,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -18331,7 +18379,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -19198,7 +19246,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -20065,7 +20113,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -20837,7 +20885,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -21695,7 +21743,7 @@
               "name": "session",
               "privacy": "protected",
               "readonly": true,
-              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )",
+              "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), () => { this.identitySettled = true; }, )",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -22213,7 +22261,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController(this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-session>\"), (key) => this.i18n.text(key), )"
             },
             {
               "kind": "field",

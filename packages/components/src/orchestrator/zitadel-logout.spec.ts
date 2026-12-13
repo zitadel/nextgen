@@ -159,6 +159,38 @@ describe("<zitadel-logout>", () => {
     expect(element.shadowRoot?.querySelector(".profile-link")).toBeNull();
   });
 
+  it("shows no profile link without a profile-url", async () => {
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    expect(element.shadowRoot?.querySelector(".profile-link")).toBeNull();
+  });
+
+  it("shows the sign-out failure in the language of lang, and follows a change", async () => {
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
+    mock.refuseNextSignOut(500, { code: "unavailable", message: "The store is down." });
+    const element = mount('<zitadel-logout lang="de"></zitadel-logout>');
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".error-bar").textContent?.trim()).toBe(
+        "Abmelden fehlgeschlagen. Bitte versuche es erneut.",
+      );
+    });
+    element.lang = "en";
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".error-bar").textContent?.trim()).toBe(
+        "Sign-out failed. Please try again.",
+      );
+    });
+  });
+
   it("shows the menu texts in the language of lang", async () => {
     signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
     const element = mount('<zitadel-logout lang="de"></zitadel-logout>');

@@ -248,6 +248,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
+    (key) => this.i18n.text(key),
     () => this.projectTemplate(),
   );
 
@@ -402,7 +403,7 @@ export class ZitadelLogout extends ZitadelConfigured {
       allowed = false;
     }
     if (!allowed) {
-      this.session.errorMessage = this.i18n.text("signed-in.refused");
+      this.session.fail("signed-in.refused");
       this.open = true;
       this.requestUpdate();
       return false;
@@ -427,7 +428,9 @@ export class ZitadelLogout extends ZitadelConfigured {
       return nothing;
     }
 
-    const profile = webAddress(this.profileUrl, document.baseURI)?.href;
+    const profile = this.profileUrl
+      ? webAddress(this.profileUrl, document.baseURI)?.href
+      : undefined;
     return html`
       <button
         class="trigger"

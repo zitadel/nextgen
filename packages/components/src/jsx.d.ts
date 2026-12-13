@@ -83,6 +83,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyProfile["lang"];
           locales?: ZitadelMyProfile["locales"];
+          signInUrl?: ZitadelMyProfile["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -98,6 +100,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyDetails["lang"];
           locales?: ZitadelMyDetails["locales"];
+          signInUrl?: ZitadelMyDetails["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -113,6 +117,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyAccounts["lang"];
           locales?: ZitadelMyAccounts["locales"];
+          signInUrl?: ZitadelMyAccounts["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -128,6 +134,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyApps["lang"];
           locales?: ZitadelMyApps["locales"];
+          signInUrl?: ZitadelMyApps["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -143,6 +151,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyPasskeys["lang"];
           locales?: ZitadelMyPasskeys["locales"];
+          signInUrl?: ZitadelMyPasskeys["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -158,6 +168,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyDeletion["lang"];
           locales?: ZitadelMyDeletion["locales"];
+          signInUrl?: ZitadelMyDeletion["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -173,6 +185,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyPassword["lang"];
           locales?: ZitadelMyPassword["locales"];
+          signInUrl?: ZitadelMyPassword["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -188,6 +202,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMySessions["lang"];
           locales?: ZitadelMySessions["locales"];
+          signInUrl?: ZitadelMySessions["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;

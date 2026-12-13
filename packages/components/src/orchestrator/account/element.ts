@@ -368,7 +368,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       busy: true,
       writeError: "",
       writeNotice: "",
-      confirming: "",
+      confirming: options.keepOpenOnRefusal ? this.stateOf(section).confirming : "",
       typed: "",
       signIn: false,
     });
@@ -387,7 +387,11 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       });
       return false;
     }
-    this.patchState(section, { busy: false, writeNotice: options.successMessage ?? "" });
+    this.patchState(section, {
+      busy: false,
+      writeNotice: options.successMessage ?? "",
+      confirming: "",
+    });
     void emit(this, "zitadel-profile-update", {
       section: section.id,
       action: options.action ?? "update",
