@@ -230,8 +230,8 @@ type UserService interface {
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
-	// ChangeMyPassword sets the caller's own password after checking the one
-	// they have now.
+	// ChangeMyPassword sets the caller's own password, after checking the one
+	// they have now when they have one, and ends the user's other sessions.
 	ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) error
 	// UnlinkMyIdentity removes one provider account from the caller's user,
 	// unless it is the only way they can sign in.
@@ -1189,9 +1189,16 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 }
 
 // ChangeMyPassword is SetPassword for the user's own password: the same gate
-// and hashing, with the history check on (SelfService) and the current
-// password verified first, so a session left open on a shared screen cannot
-// change it.
+// and hashing, with the history check on (SelfService). A user who has a
+// password gives it first, so a session left open on a shared screen cannot
+// change it; a user with none sets a first one without it. The change ends the
+// user's other sessions in the same transaction and keeps the caller's own.
+//
+// @param ctx the request context.
+// @param input the caller and the passwords; CurrentPassword is ignored when the
+// user has no password yet.
+// @returns domain.ErrUserPasswordInvalid when the current password is wrong, a
+// policy error when the new one is refused, or an internal error.
 func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
 	defer end(&err)
@@ -1201,34 +1208,47 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
 		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
 	))
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			// No password to match: the user signs in another way, and sets
-			// one through the administrator's route or a reset.
-			return domain.ErrUserPasswordInvalid()
+	if err == nil {
+		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
+			return err
 		}
+	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
+
+	return s.ApplyActions(ctx,
+		NewSetUserPasswordAction(SetPasswordInput{
+			ProjectID:   projectID,
+			UserID:      userID,
+			Password:    input.NewPassword,
+			SelfService: true,
+		}, s.hashers, s.passwords),
+		&endUserGrantsAction{ProjectID: projectID, UserID: userID},
+		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()},
+	)
+}
+
+// verifyCurrentPassword checks the password the user has now against the one
+// given, with the project's hasher, so a wrong one changes nothing.
+//
+// @param ctx the request context.
+// @param projectID the project the user lives in, which picks the hasher.
+// @param current the password the user has now.
+// @param password the password the caller gave.
+// @returns domain.ErrUserPasswordInvalid when it does not match, or the error of
+// the hasher or the verification.
+func (s *userService) verifyCurrentPassword(ctx context.Context, projectID string, current *domain.UserPassword, password string) error {
 	hasher, err := s.hashers.HasherForProject(ctx, projectID)
 	if err != nil {
 		return err
 	}
 	verifyCtx, endVerify := startSpan(ctx, "password.Verify")
-	_, verifyErr := current.Verify(verifyCtx, input.CurrentPassword, hasher)
+	_, verifyErr := current.Verify(verifyCtx, password, hasher)
 	if errors.Is(verifyErr, crypto.ErrRehashFailed) {
 		verifyErr = nil // the password matched; the new one replaces it anyway
 	}
 	endVerify(&verifyErr)
-	if verifyErr != nil {
-		return verifyErr
-	}
-
-	return s.SetPassword(ctx, SetPasswordInput{
-		ProjectID:   projectID,
-		UserID:      userID,
-		Password:    input.NewPassword,
-		SelfService: true,
-	})
+	return verifyErr
 }
 
 // UnlinkMyIdentity removes a provider account from the caller's user. The

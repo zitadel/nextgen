@@ -20917,6 +20917,11 @@ type Consent struct {
 	// The client the user consented to: a client ID of an application, or the URL of the client's metadata
 	// document.
 	ClientID string `json:"client_id"`
+	// The name the client is shown under: the client's name in the application it belongs to, or the
+	// application's name when the client has none. Absent for a client whose name is not stored, such as a
+	// client that identifies itself by the URL of its metadata document, and for a client no application
+	// of the project holds.
+	ClientName OptString `json:"client_name"`
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
 	Resource OptString `json:"resource"`
@@ -20942,6 +20947,11 @@ func (s *Consent) GetID() ConsentID {
 // GetClientID returns the value of ClientID.
 func (s *Consent) GetClientID() string {
 	return s.ClientID
+}
+
+// GetClientName returns the value of ClientName.
+func (s *Consent) GetClientName() OptString {
+	return s.ClientName
 }
 
 // GetResource returns the value of Resource.
@@ -20982,6 +20992,11 @@ func (s *Consent) SetID(val ConsentID) {
 // SetClientID sets the value of ClientID.
 func (s *Consent) SetClientID(val string) {
 	s.ClientID = val
+}
+
+// SetClientName sets the value of ClientName.
+func (s *Consent) SetClientName(val OptString) {
+	s.ClientName = val
 }
 
 // SetResource sets the value of Resource.
@@ -116862,15 +116877,17 @@ func (*UpdateMyPasswordNotFound) updateMyPasswordRes() {}
 // The request body for changing the signed-in user's own password.
 // Ref: #
 type UpdateMyPasswordRequest struct {
-	// The password the user has now. It proves the person at the keyboard knows it.
-	CurrentPassword string `json:"current_password"`
+	// The password the user has now. Required when the user has a password: a wrong one answers
+	// `user.password_invalid`. A user with no password sets their first one without it, and the value is
+	// ignored.
+	CurrentPassword OptString `json:"current_password"`
 	// The password to set. It must meet the project's password policy, which also refuses a recently used
 	// one.
 	NewPassword string `json:"new_password"`
 }
 
 // GetCurrentPassword returns the value of CurrentPassword.
-func (s *UpdateMyPasswordRequest) GetCurrentPassword() string {
+func (s *UpdateMyPasswordRequest) GetCurrentPassword() OptString {
 	return s.CurrentPassword
 }
 
@@ -116880,7 +116897,7 @@ func (s *UpdateMyPasswordRequest) GetNewPassword() string {
 }
 
 // SetCurrentPassword sets the value of CurrentPassword.
-func (s *UpdateMyPasswordRequest) SetCurrentPassword(val string) {
+func (s *UpdateMyPasswordRequest) SetCurrentPassword(val OptString) {
 	s.CurrentPassword = val
 }
 
@@ -121027,6 +121044,12 @@ type UserIdentityLink struct {
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
 	// (`GET /idps/{idp_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
+	// The display name of the identity provider connection, such as `Google`, from its current
+	// configuration. Use it instead of `connection_id` to tell the link apart.
+	ConnectionName string `json:"connection_name"`
+	// The email the provider reported for the account when the link was created. Absent when the provider
+	// sent none, and for links created before it was recorded.
+	Email OptString `json:"email"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -121039,6 +121062,16 @@ func (s *UserIdentityLink) GetID() string {
 // GetConnectionID returns the value of ConnectionID.
 func (s *UserIdentityLink) GetConnectionID() string {
 	return s.ConnectionID
+}
+
+// GetConnectionName returns the value of ConnectionName.
+func (s *UserIdentityLink) GetConnectionName() string {
+	return s.ConnectionName
+}
+
+// GetEmail returns the value of Email.
+func (s *UserIdentityLink) GetEmail() OptString {
+	return s.Email
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -121054,6 +121087,16 @@ func (s *UserIdentityLink) SetID(val string) {
 // SetConnectionID sets the value of ConnectionID.
 func (s *UserIdentityLink) SetConnectionID(val string) {
 	s.ConnectionID = val
+}
+
+// SetConnectionName sets the value of ConnectionName.
+func (s *UserIdentityLink) SetConnectionName(val string) {
+	s.ConnectionName = val
+}
+
+// SetEmail sets the value of Email.
+func (s *UserIdentityLink) SetEmail(val OptString) {
+	s.Email = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.

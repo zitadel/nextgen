@@ -288,9 +288,13 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 	}
 	for i, link := range links {
 		res.IdentityLinks[i] = api.UserIdentityLink{
-			ID:           link.ID,
-			ConnectionID: link.ConnectionID,
-			CreatedAt:    link.CreatedAt,
+			ID:             link.ID,
+			ConnectionID:   link.ConnectionID,
+			ConnectionName: link.ConnectionName,
+			CreatedAt:      link.CreatedAt,
+		}
+		if link.Email != "" {
+			res.IdentityLinks[i].Email = api.NewOptString(link.Email)
 		}
 	}
 	return res
@@ -496,7 +500,7 @@ func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswor
 	}
 	err = h.userService.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
 		Self:            self,
-		CurrentPassword: req.CurrentPassword,
+		CurrentPassword: req.CurrentPassword.Or(""),
 		NewPassword:     req.NewPassword,
 	})
 	if err != nil {

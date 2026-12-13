@@ -7834,6 +7834,45 @@ func (c *MockAllStatementsListSigningKeysCall) DoAndReturn(f func(context.Contex
 	return c
 }
 
+// ListStoredClients mocks base method.
+func (m *MockAllStatements) ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListStoredClients", ctx, projectID, clientIDs)
+	ret0, _ := ret[0].([]*domain.StoredClient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListStoredClients indicates an expected call of ListStoredClients.
+func (mr *MockAllStatementsMockRecorder) ListStoredClients(ctx, projectID, clientIDs any) *MockAllStatementsListStoredClientsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListStoredClients", reflect.TypeOf((*MockAllStatements)(nil).ListStoredClients), ctx, projectID, clientIDs)
+	return &MockAllStatementsListStoredClientsCall{Call: call}
+}
+
+// MockAllStatementsListStoredClientsCall wrap *gomock.Call
+type MockAllStatementsListStoredClientsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListStoredClientsCall) Return(arg0 []*domain.StoredClient, arg1 error) *MockAllStatementsListStoredClientsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListStoredClientsCall) Do(f func(context.Context, string, []string) ([]*domain.StoredClient, error)) *MockAllStatementsListStoredClientsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListStoredClientsCall) DoAndReturn(f func(context.Context, string, []string) ([]*domain.StoredClient, error)) *MockAllStatementsListStoredClientsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListTeamMemberships mocks base method.
 func (m *MockAllStatements) ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error) {
 	m.ctrl.T.Helper()
