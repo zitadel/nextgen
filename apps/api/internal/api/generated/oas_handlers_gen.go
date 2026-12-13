@@ -20218,7 +20218,8 @@ func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, 
 // handleGetPlatformTeamRoleRequest handles getPlatformTeamRole operation.
 //
 // Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2).
+// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+// `404 team.member_not_found`.
 //
 // The caller needs to read the team.
 //
@@ -23290,7 +23291,8 @@ func (s *Server) handleGetTeamRequest(args [2]string, argsEscaped bool, w http.R
 // handleGetTeamRoleRequest handles getTeamRole operation.
 //
 // Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2).
+// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+// `404 team.member_not_found`.
 //
 // The caller needs to read the team.
 //

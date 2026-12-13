@@ -70,6 +70,9 @@ func TestTeamRole(t *testing.T) {
 	t.Run("a user who is not a member is given no role", func(t *testing.T) {
 		resp := set(t, admin, memberID, api.TeamRoleNameViewer)
 		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.member_not_found")
+		assert.Contains(t, string(helpers.MustMarshal(t, get(t, admin, memberID))), "team.member_not_found",
+			"no member reads apart from a member who holds no role")
+		assert.Contains(t, string(helpers.MustMarshal(t, get(t, admin, "user_"+helpers.RandString(8)))), "team.member_not_found")
 	})
 
 	addTeamMember(t, admin, f.platform.ID, team.ID, memberID)

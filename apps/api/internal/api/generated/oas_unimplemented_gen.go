@@ -2265,7 +2265,8 @@ func (UnimplementedHandler) GetPlatformTeam(ctx context.Context, params GetPlatf
 // GetPlatformTeamRole implements getPlatformTeamRole operation.
 //
 // Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2).
+// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+// `404 team.member_not_found`.
 //
 // The caller needs to read the team.
 //
@@ -2520,7 +2521,8 @@ func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (
 // GetTeamRole implements getTeamRole operation.
 //
 // Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2).
+// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+// `404 team.member_not_found`.
 //
 // The caller needs to read the team.
 //
