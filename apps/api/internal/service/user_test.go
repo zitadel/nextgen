@@ -1719,3 +1719,55 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
 	})
 }
+
+// The last way in is judged by the schema revision the release pins, not by
+// the revision the user was created under.
+func TestUserService_UnlinkMyIdentity(t *testing.T) {
+	t.Parallel()
+
+	const (
+		created = "https://example.test/schema.json"
+		pinned  = "sch_pinned"
+	)
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, tx func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return tx(ctx, statementer)
+		},
+	)
+	statementer.EXPECT().Statements().Return(stmts)
+	objectType := "human-user"
+	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
+		ProjectID: "proj_1",
+		ID:        "user_1",
+		SchemaURL: created,
+	}, nil)
+	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", created).Return(&domain.JSONSchema{
+		ObjectType: &objectType,
+		Schema:     []byte(`{"x-auth-methods":{"password":{"enabled":true}}}`),
+	}, nil)
+	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", pinned).Return(&domain.JSONSchema{
+		ObjectType: &objectType,
+		Schema:     []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":{"password":{"enabled":false}}}`),
+	}, nil)
+	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").Return(nil)
+	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+
+	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
+	self, err := domain.SelfFromSession(&domain.Token{ProjectID: "proj_1", UserID: "user_1"}, time.Now())
+	require.NoError(t, err)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: []domain.ReleasePointer{{
+		Kind:       domain.ReleasePointerKindSchema,
+		Handle:     objectType,
+		RevisionID: pinned,
+	}}}})
+
+	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, LinkID: "idplink_1"})
+
+	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
+}

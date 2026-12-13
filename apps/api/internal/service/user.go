@@ -308,9 +308,6 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 		if ender, ok := action.(interface{ EndPersonalAccessTokensIn(string) }); ok {
 			ender.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
-		if deleteUser, ok := action.(*DeleteUserAction); ok {
-			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
-		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -1268,8 +1265,8 @@ func (s *userService) verifyCurrentPassword(ctx context.Context, projectID strin
 }
 
 // UnlinkMyIdentity removes a provider account from the caller's user. The
-// schema is read before the transaction, as a patch reads it: it decides
-// whether a password counts as a way to sign in.
+// schema the release pins is read before the transaction: it decides whether a
+// password and a passkey count as a way to sign in.
 func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdentityInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.UnlinkMyIdentity")
 	defer end(&err)
@@ -1278,16 +1275,16 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 	if err != nil {
 		return err
 	}
-	schema, err := s.schemaStore.GetJSONSchemaByID(ctx, input.Self.ProjectID(), user.SchemaURL)
+	passwordSignIn, passkeySignIn, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
 	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to read the user's schema")
+		return err
 	}
 	return s.ApplyActions(ctx, NewUnlinkIdentityUserAction(
 		input.Self.ProjectID(),
 		input.Self.UserID(),
 		input.LinkID,
-		domain.SchemaAuthMethodEnabled(schema.Schema, "password"),
-		domain.SchemaAuthMethodEnabled(schema.Schema, "passkey"),
+		passwordSignIn,
+		passkeySignIn,
 	))
 }
 
@@ -1337,18 +1334,8 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 		}
 		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
 	}
-	document, err := pinnedUserSchemaDocument(ctx, stmts, input.ProjectID, user.SchemaURL, resolution.Release.Pins(domain.ReleasePointerKindSchema))
-	if err != nil {
-		return false, err
-	}
-	if document == nil {
-		return true, nil
-	}
-	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
-	}
-	return authMethods.IsEnabled("password"), nil
+	enabled, _, err := pinnedSignInMethods(ctx, stmts, input.ProjectID, user.SchemaURL)
+	return enabled, err
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {
