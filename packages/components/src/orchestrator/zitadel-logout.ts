@@ -208,7 +208,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
-    () => this.projectTemplate(),
+    { onIdentitySettled: () => this.projectTemplate() },
   );
 
   override connectedCallback(): void {

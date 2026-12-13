@@ -135,6 +135,7 @@ catalog:
   nuxt: ^4.7.0
   oauth4webapi: ^3.8.9
   oclif: ^4.24.0
+  normalize-url: ^10.0.0
   open: ^11.0.4
   orval: ^8.48.0
   p-map: ^7.1.1
