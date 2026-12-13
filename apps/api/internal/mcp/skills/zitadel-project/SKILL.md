@@ -45,11 +45,15 @@ it answers the same request over HTTP.
 
 ## Find out where you are
 
-1. Call `getProject` without `project_id`. It answers the project's name, its
-   origins (the addresses its apps run at) and the team that owns it.
-2. If you hold a person's token and `getMyUser` and `listMyProjects` are in
-   your list, they say who signed in and which projects that person can act
-   on. Pass a project's ID as `project_id` to work in it.
+1. Signed in as a person, call `getMyPlatformUser`, which says who signed
+   in, then `listMyProjects`, the projects they can act on. Pass a project's
+   ID as `project_id` on every call to a project's tool: a person's call
+   without one is refused. `getMyUser` reads a user of a project's own
+   sign-in, not you.
+2. Call `getProject`, with the project's ID as `project_id`, or without one
+   when you hold a project secret, which acts on its own project. It answers
+   the project's name, its origins (the addresses its apps run at) and the
+   team that owns it.
 3. `search` finds a user, team, schema, login flow or identity provider by
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it
@@ -62,18 +66,18 @@ it answers the same request over HTTP.
 
 A Claude Team or Enterprise organization can sign its people in to this
 server without a sign-in page, read-only, as their own platform users, once
-the platform project has an identity provider connection with an `id_jag` block that
+the platform has an identity provider connection with an `id_jag` block that
 trusts the organization's issuer.
 
 1. Ask the user for the issuer, from Claude's admin settings, such as
    `https://identity.anthropic.com/issuers/<id>`, and the email domains of
    the people it may act for, such as `example.com`.
-2. Confirm both with the user, then `publishIdp` in the platform project
-   (the home project of a console account) with
+2. Confirm both with the user, then `publishPlatformIdp` (listed where the
+   connection's URL names the `platform` set) with
    `{"idp": {"slug": "claude", "display_name": "Claude",
    "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
    `protocol`, because nobody signs in with it. It lets
-   people in, so only an operator of the platform may call it: anyone else
+   people in, so only a platform admin may call it: anyone else
    gets `403`. Its `id` is what Claude's settings take as the tenant, if they
    ask.
 3. Each person needs a platform user whose `email` is the address they use in
