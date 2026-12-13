@@ -50,6 +50,7 @@ declare module "react" {
           "post-sign-in-url"?: string;
           forcePostSignInUrl?: ZitadelLogin["forcePostSignInUrl"];
           "force-post-sign-in-url"?: boolean;
+          "login-hint"?: string;
           "resume-flow-id"?: string;
           "preview-state"?: ZitadelLogin["previewState"];
           "preview-success-step"?: string;

@@ -95,6 +95,7 @@ const loginKeys: KeysOf<ZitadelLoginProps> = {
   flowName: true,
   postSignInUrl: true,
   forcePostSignInUrl: true,
+  loginHint: true,
   resumeFlowId: true,
   locales: true,
   lang: true,

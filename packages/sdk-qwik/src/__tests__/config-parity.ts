@@ -30,6 +30,7 @@ export const loginConfig: Required<ZitadelLoginConfig> = {
   postSignInUrl: "/parity-after-login",
   forcePostSignInUrl: true,
   resumeFlowId: "flow_parity",
+  loginHint: "bob@parity.test",
   locales: { en: { "identifier.title": "Parity" } },
   lang: "de",
 };

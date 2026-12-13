@@ -223,6 +223,7 @@ function loginAttrs(props: ZitadelLoginProps): Attrs {
     purpose: props.purpose ?? "login",
     "flow-name": props.flowName,
     "post-sign-in-url": props.postSignInUrl || undefined,
+    "login-hint": props.loginHint || undefined,
     "force-post-sign-in-url": flag(props.forcePostSignInUrl),
     // Without it a resumed widget would boot with no handle and start a new flow.
     "resume-flow-id": props.resumeFlowId || undefined,

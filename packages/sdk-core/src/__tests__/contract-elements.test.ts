@@ -124,6 +124,7 @@ const LOGIN_CONFIG_KEYS = {
   postSignInUrl: true,
   forcePostSignInUrl: true,
   resumeFlowId: true,
+  loginHint: true,
   locales: true,
   lang: true,
 } satisfies Record<keyof ZitadelLoginConfig, true>;

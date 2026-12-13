@@ -664,6 +664,17 @@ export interface ZitadelLoginConfig {
    */
   readonly forcePostSignInUrl?: boolean;
   /**
+   * The login name the identifier field starts with on the first step, such as the address the
+   * visitor signed in with before.
+   *
+   * It fills the field the server marks as the identifier and never replaces what the visitor has
+   * typed. A `login_hint` query parameter of the page wins over it. Nothing is submitted: the
+   * visitor still continues the step.
+   *
+   * @example "alice@acme.com"
+   */
+  readonly loginHint?: string;
+  /**
    * The id of an existing flow to resume instead of starting a new one.
    *
    * Use it to continue a flow that was kept across a reload. When unset or `null`, the widget

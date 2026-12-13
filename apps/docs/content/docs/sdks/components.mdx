@@ -57,6 +57,8 @@ Install the components with `@zitadel/api`, which provides `configureZitadel`:
 - `<zitadel-my-profile>`, the signed-in user's [account page](/docs/sdks/my-profile)
 - atoms such as fields, buttons, alerts, icons, pills, and page shells
 
+`<zitadel-logout>` shows a "Manage account" link in its menu when `profile-url` is set to the account page. `<zitadel-session>` takes its heading and sign-out label from `lang` and `locales`, and an explicit `heading` or `logout-label` still wins. `<zitadel-login>` takes `login-hint` to pre-fill the identifier field on the first step, and it never submits by itself. The URL parameter `login_hint` wins over the attribute.
+
 ### The login
 
 The example runs `<zitadel-login>` against a mock of the flow API in your browser, so nothing you type leaves the page. Sign in with any email address and password, or switch `purpose` to sign up. `previewState`, the `preview-state` attribute, holds the step in one state and submits nothing, as the console's branding screen does.

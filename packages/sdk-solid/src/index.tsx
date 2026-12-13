@@ -127,6 +127,10 @@ declare module "solid-js" {
          */
         "post-sign-in-url"?: string;
         /**
+         * The login name the identifier field starts with on the first step.
+         */
+        "login-hint"?: string;
+        /**
          * Whether the post sign-in URL wins over a return target, as a boolean attribute.
          */
         "attr:force-post-sign-in-url"?: string;
@@ -1325,6 +1329,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
       post-sign-in-url={props.postSignInUrl || undefined}
+      login-hint={props.loginHint || undefined}
       attr:force-post-sign-in-url={flag(props.forcePostSignInUrl)}
       resume-flow-id={props.resumeFlowId || undefined}
       variant={props.variant}

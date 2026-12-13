@@ -463,6 +463,7 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         {...projectAttributes(props)}
         resume-flow-id={resumeFlowId || undefined}
         post-sign-in-url={postSignInUrl || undefined}
+        login-hint={props.loginHint || undefined}
         onZitadelFlowStep={onFlowStep && ((event) => withDetail(event, onFlowStep))}
         onZitadelFlowInput={onFlowInput && ((event) => withDetail(event, onFlowInput))}
         onZitadelFlowComplete={onFlowComplete && ((event) => withDetail(event, onFlowComplete))}

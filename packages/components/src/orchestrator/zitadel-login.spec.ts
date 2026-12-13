@@ -304,6 +304,75 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(submitted?.body.fields).toEqual({ email: "alice@acme.com" });
   });
 
+  it("pre-fills the identifier field from login-hint and submits it only on continue", async () => {
+    const element = attachLogin(host);
+    element.loginHint = "bob@acme.com";
+    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+    expect(mock.getCaptured().find((request) => request.kind === "submitFlowStep")).toBeUndefined();
+    submit(element);
+    const submitted = await waitFor(() =>
+      mock
+        .getCaptured()
+        .find(
+          (request): request is CapturedRequest & { kind: "submitFlowStep" } =>
+            request.kind === "submitFlowStep",
+        ),
+    );
+    expect(submitted.body.fields).toEqual({ email: "bob@acme.com" });
+  });
+
+  it("replaces the login-hint with what the visitor types", async () => {
+    const element = attachLogin(host);
+    element.loginHint = "bob@acme.com";
+    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+    type(element, "email", "carol@acme.com");
+    submit(element);
+    const submitted = await waitFor(() =>
+      mock
+        .getCaptured()
+        .find(
+          (request): request is CapturedRequest & { kind: "submitFlowStep" } =>
+            request.kind === "submitFlowStep",
+        ),
+    );
+    expect(submitted.body.fields).toEqual({ email: "carol@acme.com" });
+  });
+
+  it("reads the login_hint query parameter", async () => {
+    window.history.replaceState({}, "", "/?login_hint=dana%40acme.com");
+    const element = attachLogin(host);
+    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+    submit(element);
+    const submitted = await waitFor(() =>
+      mock
+        .getCaptured()
+        .find(
+          (request): request is CapturedRequest & { kind: "submitFlowStep" } =>
+            request.kind === "submitFlowStep",
+        ),
+    );
+    window.history.replaceState({}, "", "/");
+    expect(submitted.body.fields).toEqual({ email: "dana@acme.com" });
+  });
+
+  it("prefers the login_hint query parameter over the login-hint attribute", async () => {
+    window.history.replaceState({}, "", "/?login_hint=dana%40acme.com");
+    const element = attachLogin(host);
+    element.loginHint = "bob@acme.com";
+    await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
+    submit(element);
+    const submitted = await waitFor(() =>
+      mock
+        .getCaptured()
+        .find(
+          (request): request is CapturedRequest & { kind: "submitFlowStep" } =>
+            request.kind === "submitFlowStep",
+        ),
+    );
+    window.history.replaceState({}, "", "/");
+    expect(submitted.body.fields).toEqual({ email: "dana@acme.com" });
+  });
+
   it("offers the password show/hide toggle by default", async () => {
     const element = await mount(host);
     type(element, "email", "alice@acme.com");
