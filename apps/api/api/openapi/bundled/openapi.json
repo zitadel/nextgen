@@ -39933,9 +39933,10 @@
             "properties": {
               "path": {
                 "type": "string",
-                "description": "`platform_admin`: the caller's platform admin role,\nwhich administers every project.\n",
+                "description": "`platform_admin`: the caller's platform admin role,\nwhich administers every project.\n\n`owning_team_recovery`: only on events recorded before teams had\nroles of their own, when an admin of the platform project added a\nmember to a team that owned a project and had no active member.\nNo request is authorized this way any more.\n",
                 "enum": [
-                  "platform_admin"
+                  "platform_admin",
+                  "owning_team_recovery"
                 ]
               },
               "actor_home_project_id": {
