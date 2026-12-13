@@ -428,7 +428,9 @@ export class ZitadelLogout extends ZitadelConfigured {
       return nothing;
     }
 
-    const profile = webAddress(this.profileUrl, document.baseURI)?.href;
+    const profile = this.profileUrl
+      ? webAddress(this.profileUrl, document.baseURI)?.href
+      : undefined;
     return html`
       <button
         class="trigger"
