@@ -35336,6 +35336,10 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 // request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_operator`: the deployment's platform operator relation, which administers every project.
+	//
+	// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
+	// of the platform project added a member to a team that owned a project and had no active member. No
+	// request is authorized this way any more.
 	Path EventMetadataAuthorizationPath `json:"path"`
 	// The project the actor's user belongs to.
 	ActorHomeProjectID OptString `json:"actor_home_project_id"`
@@ -35362,16 +35366,22 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 }
 
 // `platform_operator`: the deployment's platform operator relation, which administers every project.
+//
+// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
+// of the platform project added a member to a team that owned a project and had no active member. No
+// request is authorized this way any more.
 type EventMetadataAuthorizationPath string
 
 const (
-	EventMetadataAuthorizationPathPlatformOperator EventMetadataAuthorizationPath = "platform_operator"
+	EventMetadataAuthorizationPathPlatformOperator   EventMetadataAuthorizationPath = "platform_operator"
+	EventMetadataAuthorizationPathOwningTeamRecovery EventMetadataAuthorizationPath = "owning_team_recovery"
 )
 
 // AllValues returns all EventMetadataAuthorizationPath values.
 func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPath {
 	return []EventMetadataAuthorizationPath{
 		EventMetadataAuthorizationPathPlatformOperator,
+		EventMetadataAuthorizationPathOwningTeamRecovery,
 	}
 }
 
@@ -35379,6 +35389,8 @@ func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPa
 func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 	switch s {
 	case EventMetadataAuthorizationPathPlatformOperator:
+		return []byte(s), nil
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -35390,6 +35402,9 @@ func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 	switch EventMetadataAuthorizationPath(data) {
 	case EventMetadataAuthorizationPathPlatformOperator:
 		*s = EventMetadataAuthorizationPathPlatformOperator
+		return nil
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
+		*s = EventMetadataAuthorizationPathOwningTeamRecovery
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
