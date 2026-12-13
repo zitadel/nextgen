@@ -737,6 +737,10 @@ type TeamUpdatedRes interface {
 	teamUpdatedRes()
 }
 
+type UpdateMyPasskeyRes interface {
+	updateMyPasskeyRes()
+}
+
 type UpdateMyPasswordRes interface {
 	updateMyPasswordRes()
 }

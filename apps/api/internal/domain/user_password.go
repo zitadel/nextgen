@@ -34,8 +34,8 @@ func ErrUserLastSignInMethod() Error {
 	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Set a password or add a passkey first.", nil, nil)
 }
 
-// ErrUserPasskeyNotFound answers a removal of a passkey the user does not
-// have, whether it never existed or belongs to someone else.
+// ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
+// not have, whether it never existed or belongs to someone else.
 func ErrUserPasskeyNotFound() Error {
 	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
 }

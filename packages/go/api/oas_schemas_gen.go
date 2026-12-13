@@ -15456,6 +15456,7 @@ func (*BadRequestResponse) queryDelegationsRes()           {}
 func (*BadRequestResponse) queryIdpsRes()                  {}
 func (*BadRequestResponse) queryTeamsRes()                 {}
 func (*BadRequestResponse) queryUsersRes()                 {}
+func (*BadRequestResponse) updateMyPasskeyRes()            {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -54171,6 +54172,7 @@ func (*InternalServerErrorResponse) revokeUserConsentsRes()              {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()   {}
 func (*InternalServerErrorResponse) searchRes()                          {}
 func (*InternalServerErrorResponse) setUserPasswordRes()                 {}
+func (*InternalServerErrorResponse) updateMyPasskeyRes()                 {}
 func (*InternalServerErrorResponse) updateMyPasswordRes()                {}
 func (*InternalServerErrorResponse) updateMyUserRes()                    {}
 func (*InternalServerErrorResponse) updateProjectRes()                   {}
@@ -62847,6 +62849,8 @@ type ListUserPasskeysResponsePasskeysItem struct {
 	Name string `json:"name"`
 	// The timestamp when the passkey was created.
 	CreatedAt time.Time `json:"created_at"`
+	// The timestamp when the passkey last signed the user in. Absent when it has never been used.
+	LastUsedAt OptDateTime `json:"last_used_at"`
 }
 
 // GetID returns the value of ID.
@@ -62864,6 +62868,11 @@ func (s *ListUserPasskeysResponsePasskeysItem) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetLastUsedAt returns the value of LastUsedAt.
+func (s *ListUserPasskeysResponsePasskeysItem) GetLastUsedAt() OptDateTime {
+	return s.LastUsedAt
+}
+
 // SetID sets the value of ID.
 func (s *ListUserPasskeysResponsePasskeysItem) SetID(val string) {
 	s.ID = val
@@ -62877,6 +62886,11 @@ func (s *ListUserPasskeysResponsePasskeysItem) SetName(val string) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *ListUserPasskeysResponsePasskeysItem) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetLastUsedAt sets the value of LastUsedAt.
+func (s *ListUserPasskeysResponsePasskeysItem) SetLastUsedAt(val OptDateTime) {
+	s.LastUsedAt = val
 }
 
 // ListUserTeamsForbidden represents sum type.
@@ -63629,6 +63643,7 @@ func (*NotImplementedResponse) searchRes()                          {}
 func (*NotImplementedResponse) setUserPasswordRes()                 {}
 func (*NotImplementedResponse) setVariablesRes()                    {}
 func (*NotImplementedResponse) submitFlowStepRes()                  {}
+func (*NotImplementedResponse) updateMyPasskeyRes()                 {}
 func (*NotImplementedResponse) updateMyPasswordRes()                {}
 func (*NotImplementedResponse) updateMyUserRes()                    {}
 func (*NotImplementedResponse) updateProjectRes()                   {}
@@ -110201,6 +110216,7 @@ func (*ServiceUnavailableResponse) searchRes()                          {}
 func (*ServiceUnavailableResponse) setUserPasswordRes()                 {}
 func (*ServiceUnavailableResponse) setVariablesRes()                    {}
 func (*ServiceUnavailableResponse) submitFlowStepRes()                  {}
+func (*ServiceUnavailableResponse) updateMyPasskeyRes()                 {}
 func (*ServiceUnavailableResponse) updateMyPasswordRes()                {}
 func (*ServiceUnavailableResponse) updateMyUserRes()                    {}
 func (*ServiceUnavailableResponse) updateProjectRes()                   {}
@@ -118763,6 +118779,7 @@ func (*UnauthorizedResponse) rollbackDeploymentRes()              {}
 func (*UnauthorizedResponse) rotateApplicationClientSecretRes()   {}
 func (*UnauthorizedResponse) setUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setVariablesRes()                    {}
+func (*UnauthorizedResponse) updateMyPasskeyRes()                 {}
 func (*UnauthorizedResponse) updateMyPasswordRes()                {}
 func (*UnauthorizedResponse) updateMyUserRes()                    {}
 func (*UnauthorizedResponse) updateProjectRes()                   {}
@@ -118821,6 +118838,142 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 		*s = m
 	}
 	return m
+}
+
+// UpdateMyPasskeyForbidden represents sum type.
+type UpdateMyPasskeyForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                UpdateMyPasskeyForbiddenType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	SessProjectMismatch SessProjectMismatch
+}
+
+// UpdateMyPasskeyForbiddenType is oneOf type of UpdateMyPasskeyForbidden.
+type UpdateMyPasskeyForbiddenType string
+
+// Possible values for UpdateMyPasskeyForbiddenType.
+const (
+	AuthCsrfInvalidUpdateMyPasskeyForbidden     UpdateMyPasskeyForbiddenType = "auth.csrf_invalid"
+	SessProjectMismatchUpdateMyPasskeyForbidden UpdateMyPasskeyForbiddenType = "sess.project_mismatch"
+)
+
+// IsAuthCsrfInvalid reports whether UpdateMyPasskeyForbidden is AuthCsrfInvalid.
+func (s UpdateMyPasskeyForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidUpdateMyPasskeyForbidden
+}
+
+// IsSessProjectMismatch reports whether UpdateMyPasskeyForbidden is SessProjectMismatch.
+func (s UpdateMyPasskeyForbidden) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchUpdateMyPasskeyForbidden
+}
+
+// SetAuthCsrfInvalid sets UpdateMyPasskeyForbidden to AuthCsrfInvalid.
+func (s *UpdateMyPasskeyForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidUpdateMyPasskeyForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if UpdateMyPasskeyForbidden is AuthCsrfInvalid.
+func (s UpdateMyPasskeyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidUpdateMyPasskeyForbidden returns new UpdateMyPasskeyForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidUpdateMyPasskeyForbidden(v AuthCsrfInvalid) UpdateMyPasskeyForbidden {
+	var s UpdateMyPasskeyForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets UpdateMyPasskeyForbidden to SessProjectMismatch.
+func (s *UpdateMyPasskeyForbidden) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchUpdateMyPasskeyForbidden
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if UpdateMyPasskeyForbidden is SessProjectMismatch.
+func (s UpdateMyPasskeyForbidden) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchUpdateMyPasskeyForbidden returns new UpdateMyPasskeyForbidden from SessProjectMismatch.
+func NewSessProjectMismatchUpdateMyPasskeyForbidden(v SessProjectMismatch) UpdateMyPasskeyForbidden {
+	var s UpdateMyPasskeyForbidden
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+func (*UpdateMyPasskeyForbidden) updateMyPasskeyRes() {}
+
+// UpdateMyPasskeyNoContent is response for UpdateMyPasskey operation.
+type UpdateMyPasskeyNoContent struct{}
+
+func (*UpdateMyPasskeyNoContent) updateMyPasskeyRes() {}
+
+// UpdateMyPasskeyNotFound represents sum type.
+type UpdateMyPasskeyNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                UpdateMyPasskeyNotFoundType
+	UserPasskeyNotFound UserPasskeyNotFound
+}
+
+// UpdateMyPasskeyNotFoundType is oneOf type of UpdateMyPasskeyNotFound.
+type UpdateMyPasskeyNotFoundType string
+
+// Possible values for UpdateMyPasskeyNotFoundType.
+const (
+	UserPasskeyNotFoundUpdateMyPasskeyNotFound UpdateMyPasskeyNotFoundType = "user.passkey_not_found"
+)
+
+// IsUserPasskeyNotFound reports whether UpdateMyPasskeyNotFound is UserPasskeyNotFound.
+func (s UpdateMyPasskeyNotFound) IsUserPasskeyNotFound() bool {
+	return s.Type == UserPasskeyNotFoundUpdateMyPasskeyNotFound
+}
+
+// SetUserPasskeyNotFound sets UpdateMyPasskeyNotFound to UserPasskeyNotFound.
+func (s *UpdateMyPasskeyNotFound) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
+	s.Type = UserPasskeyNotFoundUpdateMyPasskeyNotFound
+	s.UserPasskeyNotFound = v
+}
+
+// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if UpdateMyPasskeyNotFound is UserPasskeyNotFound.
+func (s UpdateMyPasskeyNotFound) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
+	if !s.IsUserPasskeyNotFound() {
+		return v, false
+	}
+	return s.UserPasskeyNotFound, true
+}
+
+// NewUserPasskeyNotFoundUpdateMyPasskeyNotFound returns new UpdateMyPasskeyNotFound from UserPasskeyNotFound.
+func NewUserPasskeyNotFoundUpdateMyPasskeyNotFound(v UserPasskeyNotFound) UpdateMyPasskeyNotFound {
+	var s UpdateMyPasskeyNotFound
+	s.SetUserPasskeyNotFound(v)
+	return s
+}
+
+func (*UpdateMyPasskeyNotFound) updateMyPasskeyRes() {}
+
+// The request body for renaming one of the signed-in user's passkeys.
+// Ref: #
+type UpdateMyPasskeyRequest struct {
+	// The new label for the passkey in passkey management surfaces.
+	Name string `json:"name"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateMyPasskeyRequest) GetName() string {
+	return s.Name
+}
+
+// SetName sets the value of Name.
+func (s *UpdateMyPasskeyRequest) SetName(val string) {
+	s.Name = val
 }
 
 // UpdateMyPasswordBadRequest represents sum type.

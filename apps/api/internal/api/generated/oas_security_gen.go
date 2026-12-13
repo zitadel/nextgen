@@ -494,6 +494,7 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeSessionOperation:                 []string{},
 	RollbackDeploymentOperation:            []string{},
 	SearchOperation:                        []string{},
+	UpdateMyPasskeyOperation:               []string{},
 	UpdateMyPasswordOperation:              []string{},
 	UpdateMyUserOperation:                  []string{},
 	UpdateProjectOperation:                 []string{},

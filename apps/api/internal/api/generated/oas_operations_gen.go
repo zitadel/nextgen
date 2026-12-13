@@ -128,6 +128,7 @@ const (
 	SetUserPasswordOperation                 OperationName = "SetUserPassword"
 	SetVariablesOperation                    OperationName = "SetVariables"
 	SubmitFlowStepOperation                  OperationName = "SubmitFlowStep"
+	UpdateMyPasskeyOperation                 OperationName = "UpdateMyPasskey"
 	UpdateMyPasswordOperation                OperationName = "UpdateMyPassword"
 	UpdateMyUserOperation                    OperationName = "UpdateMyUser"
 	UpdateProjectOperation                   OperationName = "UpdateProject"

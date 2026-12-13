@@ -2182,6 +2182,75 @@
             }
           }
         }
+      },
+      "patch": {
+        "operationId": "updateMyPasskey",
+        "x-zitadel-self": true,
+        "summary": "Rename one of my passkeys",
+        "description": "Changes the name of one of the signed-in user's own passkeys. The `passkey_id`\nis the one `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name\nchanges: the credential, its transports and its last-used time stay as they are.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found` and changes nothing. No recent sign-in is required.\n\nWith `project_id`, the passkey is renamed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-passkey-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was renamed."
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPasskey-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/users/me/password": {
@@ -17161,6 +17230,11 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "The timestamp when the passkey was created."
+                },
+                "last_used_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "The timestamp when the passkey last signed the user in. Absent when\nit has never been used.\n"
                 }
               }
             }
@@ -17976,6 +18050,23 @@
             ]
           }
         ]
+      },
+      "update-my-passkey-request": {
+        "type": "object",
+        "description": "The request body for renaming one of the signed-in user's passkeys.",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The new label for the passkey in passkey management surfaces.",
+            "example": "Work laptop"
+          }
+        }
       },
       "update-my-password-request": {
         "type": "object",
@@ -36669,6 +36760,63 @@
             "examples": {
               "user.last_sign_in_method": {
                 "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
               }
             }
           }

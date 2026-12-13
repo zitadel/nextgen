@@ -259,6 +259,9 @@ var (
 	rn10AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
+	rn47AllowedHeaders = map[string]string{
+		"PATCH": "Content-Type",
+	}
 	rn81AllowedHeaders = map[string]string{
 		"GET": "Authorization",
 		"PUT": "Content-Type,Origin",
@@ -3253,12 +3256,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 													s.handleDeleteMyPasskeyRequest([1]string{
 														args[0],
 													}, elemIsEscaped, w, r)
+												case "PATCH":
+													s.handleUpdateMyPasskeyRequest([1]string{
+														args[0],
+													}, elemIsEscaped, w, r)
 												default:
 													s.notAllowed(w, r, notAllowedParams{
-														allowedMethods: "DELETE",
-														allowedHeaders: nil,
+														allowedMethods: "DELETE,PATCH",
+														allowedHeaders: rn47AllowedHeaders,
 														acceptPost:     "",
-														acceptPatch:    "",
+														acceptPatch:    "application/json",
 													})
 												}
 
@@ -6834,6 +6841,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													r.name = DeleteMyPasskeyOperation
 													r.summary = "Remove one of my passkeys"
 													r.operationID = "deleteMyPasskey"
+													r.operationGroup = ""
+													r.pathPattern = "/users/me/passkeys/{passkey_id}"
+													r.args = args
+													r.count = 1
+													return r, true
+												case "PATCH":
+													r.name = UpdateMyPasskeyOperation
+													r.summary = "Rename one of my passkeys"
+													r.operationID = "updateMyPasskey"
 													r.operationGroup = ""
 													r.pathPattern = "/users/me/passkeys/{passkey_id}"
 													r.args = args

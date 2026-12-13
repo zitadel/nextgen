@@ -59,9 +59,3 @@ const (
 	UserPasskeyFieldCreatedAt
 	UserPasskeyFieldUpdatedAt
 )
-
-// ErrUserPasskeyNotFound answers a rename of a passkey the user does not have,
-// whether it never existed or belongs to someone else.
-func ErrUserPasskeyNotFound() Error {
-	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
-}
