@@ -15,7 +15,7 @@ function engineWithAtomTag(): Liquid {
   return engine;
 }
 
-// A login step with nothing on it but what a test sets.
+/** A login step with nothing on it but what a test sets. */
 function contextOf(overrides: Partial<LiquidContext>): LiquidContext {
   return {
     step: {} as LiquidContext["step"],
@@ -37,8 +37,7 @@ function contextOf(overrides: Partial<LiquidContext>): LiquidContext {
   } as LiquidContext;
 }
 
-// The step that draws each atom, and the prepared value the template passes
-// to it. An atom without one is drawn with no `from:`.
+/** The step that draws each atom, and the prepared value the template passes to it. An atom without one is drawn with no `from:`. */
 const sources: Record<
   string,
   {

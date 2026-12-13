@@ -9,7 +9,7 @@ import type {
   AtomTagOptions,
 } from "./types.js";
 
-// The tag's own keys. They are never written as attributes.
+/** The tag's own keys. They are never written as attributes. */
 const RESERVED_KEYS = ["tag", "from"];
 
 function isGlobalAttribute(name: string): boolean {
@@ -21,7 +21,7 @@ function isGlobalAttribute(name: string): boolean {
 
 type FilterHandler = (this: unknown, ...args: unknown[]) => unknown;
 
-// LiquidJS keeps a filter either as a function or as { handler }.
+/** LiquidJS keeps a filter either as a function or as `{ handler }`. */
 function filterHandler(engine: Liquid, name: string): FilterHandler | undefined {
   const filter = engine.filters[name];
   if (typeof filter === "function") {
@@ -30,12 +30,12 @@ function filterHandler(engine: Liquid, name: string): FilterHandler | undefined 
   return filter?.handler as FilterHandler | undefined;
 }
 
-// A quoted string, or a number, keyword or variable path such as `a.b[0]`.
+/** A quoted string, or a number, keyword or variable path such as `a.b[0]`. */
 const VALUE = `(?:"[^"]*"|'[^']*'|[\\w.-]+(?:\\[[^\\]]*\\][\\w.-]*)*)`;
 const PAIR = `[\\w-]+\\s*:\\s*${VALUE}`;
 const ARGUMENTS = new RegExp(`^\\s*(?:${PAIR}(?:\\s*,\\s*${PAIR})*\\s*,?)?\\s*$`);
 
-// What a binder can read while the tag renders.
+/** What a binder can read while the tag renders. */
 function createScope(
   engine: Liquid,
   context: {
@@ -57,8 +57,10 @@ function createScope(
   };
 }
 
-// Without a binder: the keys of `from:` the element accepts, or that
-// allowAttribute accepts, plus the inner text and slots.
+/**
+ * Without a binder: the keys of `from:` the element accepts, or that `allowAttribute` accepts, plus
+ * the inner text and slots.
+ */
 function defaultBinding(
   source: unknown,
   accepted: ReadonlySet<string>,
@@ -76,7 +78,7 @@ function defaultBinding(
   };
 }
 
-// The attributes of the binder, then the ones the template wrote over them.
+/** The attributes of the binder, then the ones the template wrote over them. */
 function collectAttributes(
   binding: {
     attributes: AtomAttributes;
@@ -88,7 +90,6 @@ function collectAttributes(
   };
   for (const [name, value] of Object.entries(templateKeys)) {
     const written = literal(value);
-    // An unset variable keeps the prepared value. Only nil and false remove it.
     if (!RESERVED_KEYS.includes(name) && written !== undefined) {
       attributes[name] = written;
     }
@@ -109,7 +110,6 @@ export function registerAtomTag<Scope extends AtomScope = AtomScope>(
   const name = options.name ?? "atom";
 
   engine.registerTag(name, {
-    // LiquidJS skips what it cannot read here, a filter included, without a word.
     parse(token) {
       if (!ARGUMENTS.test(token.args)) {
         throw new Error(

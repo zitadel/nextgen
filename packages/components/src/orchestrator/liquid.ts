@@ -267,8 +267,6 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     },
   });
 
-  // `{% atom %}` — draws one `<zl-*>` atom from a step's data. Its name is
-  // owned by @zitadel/config next to `mandatory_gates`, for the same reason.
   registerZitadelAtomTag(engine);
 
   return engine;

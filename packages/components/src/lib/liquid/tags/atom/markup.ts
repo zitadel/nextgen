@@ -1,7 +1,5 @@
 import type { AtomAttributes, AtomValue } from "./types.js";
 
-// Strings stay as they are, numbers and booleans are written out,
-// everything else becomes "".
 export function text(value: unknown): string {
   if (typeof value === "string") {
     return value;
@@ -12,7 +10,6 @@ export function text(value: unknown): string {
   return "";
 }
 
-// A blank string counts as no value.
 export function nonBlank(value: string | undefined): string | undefined {
   if (value === undefined || value.trim() === "") {
     return undefined;
@@ -32,10 +29,11 @@ export function escapeText(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-// LiquidJS hands `nil`, `blank` and `empty` over as placeholder objects.
-// Their valueOf() gives the null or "" they stand for. A variable that is
-// not set arrives as undefined and stays undefined, so its attribute is left
-// off instead of being written empty (which HTML reads as "on").
+/**
+ * LiquidJS hands `nil`, `blank` and `empty` over as placeholder objects. Their valueOf() gives the
+ * null or "" they stand for. A variable that is not set arrives as undefined and stays undefined, so
+ * its attribute is left off instead of being written empty (which HTML reads as "on").
+ */
 export function literal(value: unknown): AtomValue {
   let plain = value;
   if (typeof value === "object" && value !== null) {
@@ -53,11 +51,9 @@ export function literal(value: unknown): AtomValue {
   return text(plain);
 }
 
-// A name that cannot break out of the tag: no spaces, quotes, "=" or ">".
+/** A name that cannot break out of the tag: no spaces, quotes, "=" or ">". */
 const ATTRIBUTE_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/;
 
-// One attribute as markup, or "" when the value leaves it off or the name
-// is not a plain attribute name.
 export function writeAttribute(name: string, value: AtomValue): string {
   if (!ATTRIBUTE_NAME.test(name)) {
     return "";
@@ -71,11 +67,10 @@ export function writeAttribute(name: string, value: AtomValue): string {
   return `${name}="${escapeAttribute(value)}"`;
 }
 
-// Copies the keys of `source` that `allowed` accepts. A key written
-// as snake_case is read as kebab-case, and only strings, numbers and
-// booleans are copied. A `text` string becomes the inner text, and a
-// `slot_<name>` string becomes a span in that slot. Neither is written
-// as an attribute.
+/**
+ * Copies the keys of `source` that `allowed` accepts. A `text` string becomes the inner text and a
+ * `slot_<name>` string becomes a span in that slot; neither is written as an attribute.
+ */
 export function forward(
   source: unknown,
   allowed: (name: string) => boolean,

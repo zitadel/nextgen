@@ -7,12 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { DISPATCHED_EVENTS } from "./events.js";
 
-// Resolved from the package cwd, not `import.meta.url`: vite rewrites module
-// URLs under jsdom (same convention as events.spec.ts). `cem analyze` reads the
-// element sources and the committed outputs are its results, so regenerating
-// here and diffing proves the checked-in files are current. It fails the moment
-// an element gains a property, a part, a slot or an event without `pnpm cem`
-// being rerun.
+/** The package cwd, not `import.meta.url`: vite rewrites module URLs under jsdom. */
 const root = process.cwd();
 const cem = createRequire(join(root, "noop.js")).resolve(
   "@custom-elements-manifest/analyzer/cem.js",
@@ -42,9 +37,6 @@ interface Regenerated {
 }
 
 function regenerate(): Regenerated {
-  // `ZITADEL_CEM_OUTDIR` moves both outputs into a temp tree that mirrors the
-  // repository: the manifest under `components/`, the atom data beside it under
-  // `config/`, so the committed files are never touched.
   const out = mkdtempSync(join(root, ".cem-"));
   try {
     execFileSync(process.execPath, [cem, "analyze"], {

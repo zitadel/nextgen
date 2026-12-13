@@ -77,7 +77,7 @@ const context = {
   challenge: null,
 };
 
-// The context as the engine prepares it before a render: the props of each atom.
+/** The context as the engine prepares it before a render: the props of each atom. */
 function prepared(
   engine: Liquid,
   ctx: Record<string, unknown>,
@@ -261,6 +261,28 @@ describe("branding design catalog", () => {
     expect(fields.find((f) => f.includes('name="email"'))).toMatch(/\sreadonly[\s>=]/);
     expect(fields.find((f) => f.includes('name="given_name"'))).not.toMatch(/\sreadonly[\s>=]/);
   });
+
+  it.each([...BRANDING_DESIGNS])(
+    "%s draws the secondary passkey button at size medium",
+    async (design) => {
+      const engine = await createLiquidEngine({ locale });
+      const rendered = engine.parseAndRenderSync(
+        templateFor(design),
+        prepared(engine, {
+          ...context,
+          actions: [
+            ...step.actions,
+            { name: "passkey", kind: "navigate", text_key: "submit.continue", primary: false },
+          ],
+        }),
+      );
+      const button = sanitiser
+        .sanitise(rendered)
+        .match(/<zl-button\b[^>]*zitadel-action-passkey[^>]*>/);
+
+      expect(button?.[0]).toContain('size="medium"');
+    },
+  );
 
   describe.each([...BRANDING_DESIGNS])("%s with identity providers", (design) => {
     /** The step as the engine renders it once a connection is enabled. */

@@ -10,7 +10,7 @@ import { en, type Locale } from "./locales/en.js";
 import { prepareContext, type PreparedContext } from "./prepare-context.js";
 import type { LiquidContext } from "./template-context.js";
 
-// A login step with nothing on it but what a test sets.
+/** A login step with nothing on it but what a test sets. */
 function contextOf(overrides: Partial<LiquidContext>): LiquidContext {
   return {
     step: {} as LiquidContext["step"],
@@ -50,7 +50,7 @@ function actionOf(overrides: Partial<CreateFlow201StepActionsItem>): CreateFlow2
   } as CreateFlow201StepActionsItem;
 }
 
-// Prepares a context with a real engine that reads `locale`.
+/** Prepares a context with a real engine that reads `locale`. */
 async function prepare(context: LiquidContext, locale: Locale = en): Promise<PreparedContext> {
   const { createLiquidEngine } = await import("./liquid.js");
   const engine = await createLiquidEngine({

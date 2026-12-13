@@ -24,7 +24,7 @@
     {% assign password_field = fields | where: "type", "password" | first %}
     {% comment %}
       The account the step signs in to, when the visitor named it earlier
-      (`identifier`, which the engine sends on a password step). The engine
+      (`identifier`, which the engine sends on a password step). `prepareContext`
       decides what `<zl-account>` shows on each step:
       - action: the step's `back`, which returns to the step that collected the
         identifier. A step with its own way out to sign-in (the SSO conflict
@@ -81,10 +81,10 @@
       {% for err in errors %}
         {% if err | formLevelError %}
           <zl-alert data-zl-step-error{% if err.props.heading %} heading="{{ err.props.heading }}"{% endif %}>{{ err.props.text }}
+            {% comment %} A provider error carries its own words and a link; show both when present. {% endcomment %}
             {%- if err.detail %}<span slot="detail">{{ err.detail }}</span>{% endif -%}
             {%- if err.uri %}<a slot="link" href="{{ err.uri }}" target="_blank" rel="noopener noreferrer">{{ "error.more_info" | t }}</a>{% endif -%}
           </zl-alert>
-
         {% endif %}
       {% endfor %}
     {% endif %}
@@ -127,7 +127,7 @@
     {% assign passkey = actions | where: "name", "passkey" | first %}
     {% if passkey %}
       {% unless passkey.primary %}
-        {% atom tag: "zl-button", from: passkey.props, type: nil, size: nil %}
+        {% atom tag: "zl-button", from: passkey.props, type: nil %}
       {% endunless %}
     {% endif %}
 

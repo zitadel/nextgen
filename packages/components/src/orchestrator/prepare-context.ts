@@ -1,7 +1,3 @@
-// Computes the props of every atom the login draws, once, before the template
-// renders. A template writes `{% atom tag: "zl-field", from: f.props %}` and the
-// tag writes what the props hold. The props are plain strings and booleans:
-// the library escapes them, so nothing here does.
 import type { Liquid } from "liquidjs";
 
 import type {
@@ -17,10 +13,10 @@ import { consentChoiceAttributes } from "./consent-choices.js";
 import type { Locale } from "./locales/en.js";
 import type { FlowError, FlowMessage, LiquidContext } from "./template-context.js";
 
-// One atom's props. A key is the attribute name with `_` for `-`.
+/** One atom's props. A key is the attribute name with `_` for `-`. */
 type Props = Record<string, string | boolean | undefined>;
 
-// A value of the context with the props of the atom that draws it.
+/** A value of the context with the props of the atom that draws it. */
 type WithProps<T> = T & {
   props: Props;
 };
@@ -47,9 +43,11 @@ type Env = {
 
 type FilterHandler = (this: unknown, ...args: unknown[]) => unknown;
 
-// Runs a filter of the engine as a render does, with the context as the
-// template's variables. The `t` filter reads `client` through `getSync`, so a
-// path reads the same value it would at render time.
+/**
+ * Runs a filter of the engine as a render does, with the context as the
+ * template's variables. The `t` filter reads `client` through `getSync`, so a
+ * path reads the same value it would at render time.
+ */
 function runFilter(
   engine: Liquid,
   context: LiquidContext,
@@ -82,12 +80,12 @@ function filterText(env: Env, name: string, ...args: unknown[]): string {
   return text(runFilter(env.engine, env.context, name, ...args));
 }
 
-// Translates a text key, like `{{ key | t }}`.
+/** Translates a text key, like `{{ key | t }}`. */
 function translate(env: Env, key: unknown): string {
   return filterText(env, "t", key);
 }
 
-// The value with the props of its atom, or null when there is no value.
+/** The value with the props of its atom, or null when there is no value. */
 function withProps<T extends object>(
   value: T | null,
   build: (value: T) => Props,
@@ -101,7 +99,7 @@ function withProps<T extends object>(
   };
 }
 
-// What every field atom has: its name, test hook, label and inline error.
+/** What every field atom has: its name, test hook, label and inline error. */
 function fieldAttributes(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const name = text(field.name);
   const error = filterText(env, "fieldError", name, env.context.errors);
@@ -115,7 +113,7 @@ function fieldAttributes(field: CreateFlow201StepFieldsItem, env: Env): Props {
   };
 }
 
-// The hint under a field: its help text, or a hint from its rules.
+/** The hint under a field: its help text, or a hint from its rules. */
 function fieldHelp(field: CreateFlow201StepFieldsItem, env: Env): string | undefined {
   const help = filterText(env, "fieldHelp", field.text_key);
   const hint = filterText(env, "fieldRuleHint", help, field);
@@ -125,7 +123,7 @@ function fieldHelp(field: CreateFlow201StepFieldsItem, env: Env): string | undef
   return hint;
 }
 
-// The "forgot password" link of a password field, when the step offers recovery.
+/** The "forgot password" link of a password field, when the step offers recovery. */
 function forgotPassword(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const recover = env.context.actions.find((action) => action.name === "recover");
   if (!recover || field.type !== "password") {
@@ -138,7 +136,7 @@ function forgotPassword(field: CreateFlow201StepFieldsItem, env: Env): Props {
   };
 }
 
-// A text box: any field that is not a checkbox or a select.
+/** A text box: any field that is not a checkbox or a select. */
 function textFieldProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const placeholder = filterText(env, "fieldPlaceholder", field.text_key);
   const props: Props = {
@@ -158,7 +156,7 @@ function textFieldProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   return props;
 }
 
-// A checkbox. It is required when the only valid value is true.
+/** A checkbox. It is required when the only valid value is true. */
 function checkboxProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   return {
     ...fieldAttributes(field, env),
@@ -168,7 +166,7 @@ function checkboxProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   };
 }
 
-// A select: a field with a closed set of values.
+/** A select: a field with a closed set of values. */
 function selectProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   const placeholder = filterText(env, "fieldPlaceholder", field.text_key);
   const options = runFilter(env.engine, env.context, "selectOptions", field.validation?.enum);
@@ -192,8 +190,10 @@ function fieldProps(field: CreateFlow201StepFieldsItem, env: Env): Props {
   return textFieldProps(field, env);
 }
 
-// Only the control that started a submit shows progress. While a primary
-// action is submitting without a name, the primary button shows it.
+/**
+ * Only the control that started a submit shows progress. While a primary
+ * action is submitting without a name, the primary button shows it.
+ */
 function isLoading(action: CreateFlow201StepActionsItem, env: Env): boolean {
   if (!env.context.loading) {
     return false;
@@ -205,8 +205,10 @@ function isLoading(action: CreateFlow201StepActionsItem, env: Env): boolean {
   return pending === action.name;
 }
 
-// A button, from an action. The primary action submits, any other one is a
-// plain button.
+/**
+ * A button, from an action. The primary action submits, any other one is a
+ * plain button.
+ */
 function buttonProps(action: CreateFlow201StepActionsItem, env: Env): Props {
   const name = text(action.name);
 
@@ -229,11 +231,13 @@ function buttonProps(action: CreateFlow201StepActionsItem, env: Env): Props {
   };
 }
 
-// The chip for the account the step signs in to, from the identifier.
-//
-// The step's `back` action returns to the step that collected the identifier,
-// unless the step has its own way out to sign-in. The avatar is left off where
-// the password field asks for a new password, because no account exists yet.
+/**
+ * The chip for the account the step signs in to, from the identifier.
+ *
+ * The step's `back` action returns to the step that collected the identifier,
+ * unless the step has its own way out to sign-in. The avatar is left off where
+ * the password field asks for a new password, because no account exists yet.
+ */
 function identifierProps(identifier: CreateFlow201StepIdentifier, env: Env): Props {
   const actions: readonly CreateFlow201StepActionsItem[] = env.context.actions;
   const back = actions.find((action) => action.kind === "back");
@@ -254,7 +258,7 @@ function identifierProps(identifier: CreateFlow201StepIdentifier, env: Env): Pro
   return props;
 }
 
-// The consent props that are words, and the text key each one reads.
+/** The consent props that are words, and the text key each one reads. */
 const CONSENT_CHOICE_WORDS = {
   view_label: "consent.access.read",
   edit_label: "consent.access.change",
@@ -265,7 +269,7 @@ const CONSENT_CHOICE_WORDS = {
   required_label: "consent.required",
 };
 
-// The summary of what an OAuth client asks for, from the step's consent.
+/** The summary of what an OAuth client asks for, from the step's consent. */
 function consentProps(consent: CreateFlow201StepConsent, env: Env): Props {
   const client = consent.client;
 
@@ -288,7 +292,6 @@ function consentProps(consent: CreateFlow201StepConsent, env: Env): Props {
   for (const [name, value] of Object.entries(consentChoiceAttributes(consent.scopes, env.locale))) {
     props[name.replaceAll("-", "_")] = value;
   }
-  // The words go through `t`, so a placeholder such as {client} is filled in.
   for (const [name, key] of Object.entries(CONSENT_CHOICE_WORDS)) {
     if (env.locale[key] !== undefined) {
       props[name] = translate(env, key);
@@ -297,8 +300,10 @@ function consentProps(consent: CreateFlow201StepConsent, env: Env): Props {
   return props;
 }
 
-// The passkey ceremony, from the step's challenge. It registers a passkey
-// when the challenge says so, or when its options name a user.
+/**
+ * The passkey ceremony, from the step's challenge. It registers a passkey
+ * when the challenge says so, or when its options name a user.
+ */
 function passkeyProps(challenge: CreateFlow201StepChallenge, env: Env): Props {
   let ceremony = "authenticate";
   let method = challenge.method;
@@ -317,7 +322,7 @@ function passkeyProps(challenge: CreateFlow201StepChallenge, env: Env): Props {
   };
 }
 
-// The identity providers the step offers.
+/** The identity providers the step offers. */
 function ssoProps(env: Env): Props {
   return {
     data_testid: "zitadel-sso-providers",
@@ -327,7 +332,7 @@ function ssoProps(env: Env): Props {
   };
 }
 
-// The words of an error: its own body text, else its key, else its message.
+/** The words of an error: the body text of its text key, else the key itself, else its message. */
 function errorWords(notice: FlowError, env: Env): string {
   const body = filterText(env, "alertBody", notice.text_key);
   if (body !== "") {
@@ -339,8 +344,10 @@ function errorWords(notice: FlowError, env: Env): string {
   return text(notice.message);
 }
 
-// The heading and text of an error. The heading is left off when the error
-// has no title.
+/**
+ * The heading and text of an error. The heading is left off when the error
+ * has no title.
+ */
 function errorProps(notice: FlowError, env: Env): Props {
   const props: Props = {
     data_zl_step_error: true,
@@ -353,7 +360,7 @@ function errorProps(notice: FlowError, env: Env): Props {
   return props;
 }
 
-// A message the step shows above its form, such as "you moved to sign-up".
+/** A message the step shows above its form, such as "you moved to sign-up". */
 function messageProps(notice: FlowMessage, env: Env): Props {
   return {
     severity: notice.level,
@@ -362,8 +369,11 @@ function messageProps(notice: FlowMessage, env: Env): Props {
   };
 }
 
-// Computes the props of every atom the login draws. The context is not
-// changed: each object that gains props is copied.
+/**
+ * Computes the props of the atoms drawn from step data: the fields, actions, identifier, consent,
+ * challenge, messages and errors. The context is not changed: each object that gains props is
+ * copied.
+ */
 export function prepareContext(
   engine: Liquid,
   context: LiquidContext,

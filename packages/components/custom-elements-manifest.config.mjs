@@ -114,7 +114,6 @@ function templatePartsPlugin() {
           }
         }
       }
-      // `exportparts="inner: outer"` makes the outer name a part of this atom too.
       for (const match of markup.matchAll(/\sexportparts="([^"]*)"/g)) {
         for (const entry of match[1].split(",")) {
           const exported = entry.includes(":") ? entry.split(":")[1] : entry;
@@ -177,8 +176,6 @@ function atomsDataPlugin() {
           if (!declaration.tagName?.startsWith("zl-")) {
             continue;
           }
-          // Native `change` and `input` are re-dispatched by the atoms too, but
-          // they are not the atom's contract, so only `zl-*` events are kept.
           atoms[declaration.tagName] = {
             attributes: sortedNames(declaration.attributes),
             parts: sortedNames(declaration.cssParts),
@@ -208,7 +205,7 @@ function sortModulesPlugin() {
 
 export default {
   globs: ["src/**/*.ts"],
-  // src/lib holds code that is not an element (the {% atom %} Liquid tag).
+  /** src/lib holds code that is not an element (the {% atom %} Liquid tag). */
   exclude: ["src/**/*.spec.ts", "src/**/*.d.ts", "src/lib/**"],
   outdir,
   // The `"customElements"` field is committed to package.json by hand; keep the

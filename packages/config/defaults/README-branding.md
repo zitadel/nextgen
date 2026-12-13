@@ -31,7 +31,7 @@ release rather than publishing another. Roll back a deployment with
   instead of every attribute by hand; add an attribute after `from:` to
   override it (`nil` removes it).
   The engine prepares `props` for each field, action, identifier, consent,
-  challenge and message, so the template reads those. Identity providers use
+  challenge, message and error, so the template reads those. Identity providers use
   `from: sso_props`. Name an override like the HTML attribute, with dashes
   (`data-testid`). A filter does not work there: `{% assign %}` the value
   first.

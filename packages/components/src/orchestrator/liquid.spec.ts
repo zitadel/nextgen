@@ -18,8 +18,10 @@ function toArray<T extends object>(entries: Record<string, T>): ({ name: string 
   return Object.entries(entries).map(([name, body]) => ({ name, ...body }));
 }
 
-// The context as the orchestrator prepares it before a render: the props of each
-// atom. The steps here show no consent, so the full dictionary is enough.
+/**
+ * The context as the orchestrator prepares it before a render: the props of each atom. The steps
+ * here show no consent, so the full dictionary is enough.
+ */
 function prepared(engine: Liquid, context: object): PreparedContext {
   return prepareContext(engine, context as LiquidContext, fullLocale);
 }
@@ -1057,8 +1059,11 @@ describe("stepTexts", () => {
 });
 
 describe("provider names are server data", () => {
-  // The provider list rides in an attribute, and a connection may legitimately
-  // be named `O'Reilly`. The attribute must parse to the list the server sent.
+  // The provider list rides in a single-quoted attribute, and a connection
+  // may legitimately be named `O'Reilly`. The JSON filter does not escape
+  // apostrophes, so what keeps the attribute intact is the engine's
+  // `outputEscape: "escape"` — a single global option. This pins it: flip it
+  // off and the attribute closes early and the list is corrupt.
   it("escapes an apostrophe in a provider name rather than closing the attribute", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
