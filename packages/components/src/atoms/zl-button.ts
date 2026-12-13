@@ -96,9 +96,9 @@ export class ZlButton extends LitElement {
     const hierarchy = this.stringOption("hierarchy", this.hierarchy, "primary");
     const size = this.stringOption("size", this.size, "medium");
     const type = this.buttonType();
-    const loading = this.booleanOption("loading", this.loading);
-    const disabled = this.booleanOption("disabled", this.disabled);
-    const block = this.booleanOption("block", this.block);
+    const loading = this.loading;
+    const disabled = this.disabled;
+    const block = this.block;
     const label = this.stringOption("label", this.label);
     const blocked = disabled || loading;
     // If `label` is provided, render the text directly and treat the default
@@ -163,10 +163,7 @@ export class ZlButton extends LitElement {
   private activate(event: MouseEvent): void {
     const type = this.buttonType();
     const action = this.buttonAction();
-    if (
-      this.booleanOption("disabled", this.disabled) ||
-      this.booleanOption("loading", this.loading)
-    ) {
+    if (this.disabled || this.loading) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -206,10 +203,6 @@ export class ZlButton extends LitElement {
       return attr;
     }
     return fallback;
-  }
-
-  private booleanOption(attribute: string, value: boolean): boolean {
-    return value === true || this.hasAttribute(attribute);
   }
 }
 
