@@ -1091,6 +1091,10 @@ type ClaimStatements interface {
 	// team made before teams recorded their owner. It returns
 	// NoRowFoundError when there is no such team.
 	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
+	// ReleasePersonalTeam clears userID as the owner of their personal team,
+	// when they have one: the team becomes an ordinary one. Deleting a user
+	// calls it, so no team stays guarded for an owner who is gone.
+	ReleasePersonalTeam(ctx context.Context, projectID, userID string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).

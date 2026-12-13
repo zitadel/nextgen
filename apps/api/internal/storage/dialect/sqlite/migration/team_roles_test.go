@@ -40,7 +40,7 @@ func TestTeamRolesMigration(t *testing.T) {
 	exec(`INSERT INTO users (project_id, id, schema_url, created_at, updated_at) VALUES ('proj_platform', 'bootadmin', 'https://example.com/schema.json', 1, 1)`)
 	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES ('proj_platform', 'boot', 'Local', 1, 1)`)
 	exec(`INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at) VALUES ('proj_platform', 'boot', 'bootadmin', 'active', 1, 1)`)
-	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op", "leaver"} {
+	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op", "leaver", "mover"} {
 		exec(`INSERT INTO users (project_id, id, schema_url, created_at, updated_at) VALUES ('plat', ?, 'https://example.com/schema.json', 1, 1)`, u)
 	}
 	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES
@@ -64,6 +64,16 @@ func TestTeamRolesMigration(t *testing.T) {
 		(id, project_id, catalog_id, principal_type, principal_id, object_type, relation, scope_kind, scope_team_id, revoked_at, created_at, updated_at) VALUES
 		('a_leaver', 'plat', 'cat_sys_1', 'user', 'leaver', 'project', 'editor', 'team', 'left', 2, 1, 1)`)
 
+	// moved: an older personal team whose owner row was revoked, and a later
+	// one with a live owner row. The live one is theirs.
+	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES ('plat', 'moved-old', 'Old', 1, 1), ('plat', 'moved-new', 'New', 1, 1)`)
+	exec(`INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at) VALUES
+		('plat', 'moved-old', 'mover', 'removed', 1, 1), ('plat', 'moved-new', 'mover', 'active', 1, 1)`)
+	exec(`INSERT INTO authz_assignments
+		(id, project_id, catalog_id, principal_type, principal_id, object_type, relation, scope_kind, scope_team_id, revoked_at, created_at, updated_at) VALUES
+		('a_mover_old', 'plat', 'cat_sys_1', 'user', 'mover', 'project', 'editor', 'team', 'moved-old', 2, 1, 1),
+		('a_mover_new', 'plat', 'cat_sys_1', 'user', 'mover', 'project', 'editor', 'team', 'moved-new', NULL, 3, 3)`)
+
 	_, err = p.UpTo(ctx, 64)
 	require.NoError(t, err)
 
@@ -84,6 +94,7 @@ func TestTeamRolesMigration(t *testing.T) {
 		"bootadmin team.admin boot",
 		"colleague team.admin holding",
 		"creator team.admin created",
+		"mover team.admin moved-new",
 		"op platform.admin ",
 		"owner team.admin holding", // once, though membership and the owner row both give it
 		"solo team.admin renamed",
@@ -101,7 +112,7 @@ func TestTeamRolesMigration(t *testing.T) {
 		personal = append(personal, team+" "+owner)
 	}
 	require.NoError(t, owners.Err())
-	assert.Equal(t, []string{"boot ", "created ", "holding owner", "left leaver", "renamed solo"}, personal)
+	assert.Equal(t, []string{"boot ", "created ", "holding owner", "left leaver", "moved-new mover", "moved-old ", "renamed solo"}, personal)
 
 	_, err = p.DownTo(ctx, 63)
 	require.NoError(t, err)

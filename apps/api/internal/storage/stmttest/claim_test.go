@@ -3,6 +3,7 @@
 package stmttest
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -505,5 +506,43 @@ func TestClaimStatements_AdoptPersonalTeam(t *testing.T) {
 
 			assert.ErrorIs(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name), new(database.NoRowFoundError))
 		})
+
+		t.Run("the name is matched as team names are unique, whatever its case", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-adopt-case-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Case")))
+			team := newTestTeam(projectID, "team-adopt-case-"+uniqueSuffix(t))
+			team.Name = "PERSONAL " + strings.ToUpper(uniqueSuffix(t))
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+				ProjectID: projectID, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusActive,
+			}))
+
+			require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, strings.ToLower(team.Name)))
+		})
+	})
+}
+
+func TestClaimStatements_ReleasePersonalTeam(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		userID := "usr-release-" + uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Gone")))
+		team := newTestTeam(projectID, "team-release-"+uniqueSuffix(t))
+		team.Name = "Personal " + uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+		require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: projectID, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusActive,
+		}))
+		require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name))
+
+		require.NoError(t, d.stmts.ReleasePersonalTeam(t.Context(), projectID, userID))
+		_, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "the user has no personal team any more")
+		got, err := d.stmts.GetTeamByID(t.Context(), projectID, team.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got.PersonalOwnerUserID, "the team is an ordinary one")
+
+		require.NoError(t, d.stmts.ReleasePersonalTeam(t.Context(), projectID, userID), "a user with no personal team releases nothing")
 	})
 }
