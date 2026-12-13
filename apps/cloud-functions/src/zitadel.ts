@@ -24,7 +24,7 @@ export function passProtection(headers: Headers): Headers {
   return headers;
 }
 
-/** `GET /users/me`, as far as the functions read it. */
+/** `GET /platform/users/me`, as far as the functions read it. */
 interface MyUser {
   id: string;
   attributes?: Record<string, unknown>;
@@ -32,7 +32,7 @@ interface MyUser {
   display?: string;
 }
 
-/** One page of `GET /users/me/teams`. */
+/** One page of `GET /platform/users/me/teams`. */
 interface MyTeams {
   teams: { id: string; name: string; membership_status: string; created_at: string }[];
   next_page_token?: string | null;
@@ -57,7 +57,7 @@ export function liveDirectory(server: string): Directory {
 
   return {
     async caller(cookie) {
-      const user = await read<MyUser>(cookie, "/users/me");
+      const user = await read<MyUser>(cookie, "/platform/users/me");
       if (!user) return undefined;
       const email = user.attributes?.email;
       return {
@@ -75,7 +75,7 @@ export function liveDirectory(server: string): Directory {
           limit: "100",
           ...(pageToken ? { page_token: pageToken } : {}),
         });
-        const page = await read<MyTeams>(cookie, `/users/me/teams?${query}`);
+        const page = await read<MyTeams>(cookie, `/platform/users/me/teams?${query}`);
         if (!page) return [];
         memberships.push(...page.teams);
         pageToken = page.next_page_token ?? undefined;
