@@ -9,7 +9,8 @@ import type { AccountSection } from "./account/section.js";
  *
  * Standalone it draws the page shell and a card with the heading "Delete account". Embedded, it
  * draws only the note and the button, as the deletion tab of `<zitadel-my-profile>` does. Deleting
- * asks first, then reports the change and signs the element out, with `zitadel-signout` fired once.
+ * asks first and requires the visitor to type "Delete account", then reports the change and signs
+ * the element out, with `zitadel-signout` fired once.
  *
  * @csspart heading - The section's title, standalone only.
  * @csspart element - The wrapper of an embedded section.

@@ -141,6 +141,12 @@ const FLOW_QUERY_PARAM = "flow";
 const AUTH_REQUEST_QUERY_PARAM = "auth_request";
 
 /**
+ * The query parameter a link pre-fills the identifier field with: the login name the visitor
+ * signed in with before.
+ */
+const LOGIN_HINT_QUERY_PARAM = "login_hint";
+
+/**
  * The handle of the authorization request this page was opened for, or `""`.
  * Read from the URL each time it is needed rather than kept from mount: a
  * restarted flow and a provider's callback both come back to the same URL,
@@ -361,6 +367,14 @@ export class ZitadelLogin extends ZitadelSurface {
    */
   @property({ type: Boolean, attribute: "force-post-sign-in-url" })
   accessor forcePostSignInUrl = false;
+
+  /**
+   * The login name the identifier field starts with on the first step, such as the address the
+   * visitor signed in with before. It fills the field the server marks as the identifier, and it
+   * never replaces what the visitor has typed. A `login_hint` query parameter of the page wins over
+   * it, and nothing is submitted: the visitor still continues the step.
+   */
+  @property({ type: String, attribute: "login-hint" }) accessor loginHint = "";
 
   /**
    * Existing flow handle to resume rather than start a new flow. When set,
@@ -1226,8 +1240,17 @@ export class ZitadelLogin extends ZitadelSurface {
       console.warn("[zitadel-login] branding payload has issues:", issues);
     }
     // Defaults seed every declared field; existing entries (typed input,
-    // carry-over from prior steps) win on conflict.
-    this.formValues = { ...collectInitialValues(wire.step), ...this.formValues };
+    // carry-over from prior steps) win on conflict. The login hint seeds the
+    // identifier field of the first step only, between the two.
+    const identifier = (wire.step.fields ?? []).find((field) =>
+      (field.autocomplete ?? "").toLowerCase().split(/\s+/).includes("username"),
+    );
+    const hint =
+      leaving === undefined
+        ? new URLSearchParams(window.location.search).get(LOGIN_HINT_QUERY_PARAM) || this.loginHint
+        : "";
+    const hinted = identifier !== undefined && hint !== "" ? { [identifier.name]: hint } : {};
+    this.formValues = { ...collectInitialValues(wire.step), ...hinted, ...this.formValues };
 
     // A preview never leaves the step it shows: it takes no history entry,
     // makes no trip to a provider, exchanges no handoff and tells no host the

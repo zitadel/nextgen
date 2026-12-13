@@ -22,6 +22,7 @@
  * - `GET    /users/me/passkeys` — `listMyPasskeys`
  * - `POST   /users/me/passkeys/registrations` — `createMyPasskeyRegistration`
  * - `POST   /users/me/passkeys/registrations/{id}` — `completeMyPasskeyRegistration`
+ * - `PATCH  /users/me/passkeys/{id}` — `updateMyPasskey`
  * - `DELETE /users/me/passkeys/{id}` — `deleteMyPasskey`
  * - `GET    /users/me/consents`      — `listMyConsents`
  * - `DELETE /users/me/consents`      — `revokeMyConsents`
@@ -66,6 +67,7 @@ import {
   revokeSession as revokeSessionById,
   submitFlowStep,
   updateMyPassword,
+  updateMyPasskey,
   updateMyUser,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
@@ -567,6 +569,26 @@ export async function completePasskeyRegistration(
   init: RequestInit,
 ): Promise<void> {
   await completeMyPasskeyRegistration(client, registrationId, body, projectParams(projectId), init);
+}
+
+/**
+ * Renames one passkey of the signed-in user (`PATCH /users/me/passkeys/{passkey_id}`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param passkeyId - The passkey to rename.
+ * @param name - The new name, at most 64 characters.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses, such as for a name it does not accept.
+ */
+export async function renamePasskey(
+  client: ZitadelClient,
+  projectId: string,
+  passkeyId: string,
+  name: string,
+  init: RequestInit,
+): Promise<void> {
+  await updateMyPasskey(client, passkeyId, { name }, projectParams(projectId), init);
 }
 
 /**

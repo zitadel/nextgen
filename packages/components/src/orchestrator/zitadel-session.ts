@@ -2,6 +2,8 @@ import { css, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
+import { LocaleController } from "./locale-controller.js";
+import type { Locale } from "./locales/index.js";
 import { resolveApi } from "./resolve-api.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelSurface } from "./surface.js";
@@ -104,15 +106,40 @@ export class ZitadelSession extends ZitadelSurface {
   /** URL to navigate to after a successful sign-out. */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 
-  /** Heading text. Defaults to the English label. */
-  @property({ type: String }) accessor heading = "Signed in as";
+  /**
+   * Heading text. Unset, the card shows the heading of its language, which is "Signed in as" in
+   * English. An explicit value always wins over the translation.
+   */
+  @property({ type: String }) accessor heading = "";
 
-  /** Sign-out action label. */
-  @property({ type: String, attribute: "logout-label" }) accessor logoutLabel = "Sign out";
+  /**
+   * Sign-out action label. Unset, the card shows the sign-out label of its language, which is
+   * "Sign out" in English. An explicit value always wins over the translation.
+   */
+  @property({ type: String, attribute: "logout-label" }) accessor logoutLabel = "";
+
+  /**
+   * BCP 47 language tag (for example `"de"` or `"en-US"`) the card texts are shown in. It falls back
+   * to `navigator.language`, then to `document.documentElement.lang`.
+   */
+  @property({ type: String }) override accessor lang = "";
+
+  /**
+   * Custom texts keyed by language code, merged over the built-in dictionary of each language. The
+   * same precedence applies as on `<zitadel-login>`.
+   */
+  @property({ attribute: false }) accessor locales:
+    | Readonly<Record<string, Partial<Locale>>>
+    | undefined;
 
   private readonly session = new SessionController(this, () =>
     resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
   );
+
+  private readonly i18n = new LocaleController(this, () => ({
+    lang: this.lang,
+    locales: this.locales,
+  }));
 
   override willUpdate(): void {
     // No tenant branding payload on this surface (yet) — the theme resolves
@@ -145,7 +172,7 @@ export class ZitadelSession extends ZitadelSurface {
       allowed = false;
     }
     if (!allowed) {
-      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.session.errorMessage = this.i18n.text("signed-in.refused");
       this.requestUpdate();
       return;
     }
@@ -165,7 +192,7 @@ export class ZitadelSession extends ZitadelSurface {
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
           <h1 slot="header" class="title ${this.suppressHeader ? "sr-only" : ""}">
-            ${this.heading}
+            ${this.heading || this.i18n.text("signed-in.heading")}
           </h1>
           ${
             this.session.label
@@ -181,7 +208,7 @@ export class ZitadelSession extends ZitadelSurface {
             block
             ?loading=${this.session.loading}
             data-testid="zitadel-session-logout"
-            label=${this.logoutLabel}
+            label=${this.logoutLabel || this.i18n.text("signed-in.logout")}
             @zl-submit=${this.handleLogout}
           ></zl-button>
 

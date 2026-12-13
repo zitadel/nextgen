@@ -17,6 +17,7 @@
     proxyPath,
     locales,
     lang,
+    signInUrl,
     variant,
     theme,
     suppressHeader,
@@ -46,6 +47,7 @@
       assignGiven(el, {
         ...Object.fromEntries(entry.attributes.map((name) => [name, values[name]])),
         suppressHeader,
+        signInUrl,
       });
     }
   });
@@ -93,6 +95,7 @@
   publishable-key={project?.publishableKey}
   {...serverOnly({
     ...serverAttributes(),
-    'suppress-header': flag(suppressHeader)
+    'suppress-header': flag(suppressHeader),
+    'sign-in-url': signInUrl
   })}
 >{@render children?.()}</svelte:element>

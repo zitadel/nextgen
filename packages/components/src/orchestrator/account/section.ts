@@ -132,6 +132,17 @@ export interface AccountSectionContext {
    */
   confirm(key: string): void;
   /**
+   * The text the visitor has typed into the confirmation field of the action being asked, or an
+   * empty string. A question that is asked, or withdrawn, starts with an empty text.
+   */
+  readonly typed: string;
+  /**
+   * Keeps the text the visitor typed into the confirmation field.
+   *
+   * @param value - The text in the field.
+   */
+  type(value: string): void;
+  /**
    * The text of a locale key in the language of the element, with its `{name}` placeholders
    * filled from `values`. A key with no text shows the key.
    *

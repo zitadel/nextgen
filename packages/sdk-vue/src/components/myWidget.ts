@@ -154,6 +154,13 @@ export function defineMyWidget(entry: MyWidgetEntry) {
        */
       lang: { type: String, default: undefined },
       /**
+       * The sign-in page the widget links to when a change needs a recent sign-in, such as adding or
+       * removing a passkey. The link returns the visitor to the page they were on.
+       *
+       * The component binds it as the `sign-in-url` attribute, so an unset prop removes the attribute.
+       */
+      signInUrl: { type: String, default: undefined },
+      /**
        * Custom texts keyed by language code, merged over the built-in texts.
        *
        * The component binds them as a DOM property, raw and not as Vue's reactive proxy.
@@ -224,6 +231,7 @@ export function defineMyWidget(entry: MyWidgetEntry) {
             "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
             url: props.project?.url,
             "publishable-key": props.project?.publishableKey,
+            "sign-in-url": props.signInUrl,
             projectId: props.project?.projectId ?? props.projectId,
             proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
             // A string prop with a default is bound as an attribute (see `forceAttr`), so an unset

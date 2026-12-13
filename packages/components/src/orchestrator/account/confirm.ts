@@ -1,4 +1,6 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
+
+import type { ZlFieldInputDetail } from "../../atoms/zl-field.js";
 
 import type { AccountSectionContext } from "./section.js";
 
@@ -19,9 +21,29 @@ export interface ConfirmedAction {
    */
   readonly question: string;
   /**
-   * Runs the action once the visitor confirmed it.
+   * The text the visitor must type before the button runs the action, such as the name of the
+   * action. Leave it out for an action that needs only the button.
    */
-  readonly run: () => void;
+  readonly typed?: TypedConfirmation;
+  /**
+   * Runs the action once the visitor confirmed it. It receives the click of the confirming button,
+   * so an action can find the form it sits in.
+   */
+  readonly run: (event: Event) => void;
+}
+
+/**
+ * The text an action asks the visitor to type, and the label of the field that asks for it.
+ */
+export interface TypedConfirmation {
+  /**
+   * The text to type, compared trimmed and case-insensitively.
+   */
+  readonly phrase: string;
+  /**
+   * The label of the field the text is typed into.
+   */
+  readonly label: string;
 }
 
 /**
@@ -45,16 +67,41 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
       }}
     ></zl-button>`;
   }
+  const typed = action.typed;
+  const ready =
+    typed === undefined || context.typed.trim().toLowerCase() === typed.phrase.toLowerCase();
   return html`
     <div class="account-confirm" role="group" aria-label=${action.question}>
       <span>${action.question}</span>
+      ${
+        typed
+          ? html`<zl-field
+              name="phrase"
+              data-phrase
+              label=${typed.label}
+              @zl-input=${(event: CustomEvent<ZlFieldInputDetail>) => {
+                context.type(event.detail.value);
+              }}
+            ></zl-field>`
+          : nothing
+      }
       <div class="account-actions">
-        <zl-button data-confirm size="small" label=${action.label} @click=${action.run}></zl-button>
+        <zl-button
+          data-confirm
+          size="small"
+          label=${action.label}
+          .disabled=${!ready}
+          @click=${(event: Event) => {
+            if (ready) {
+              action.run(event);
+            }
+          }}
+        ></zl-button>
         <zl-button
           data-cancel
           hierarchy="outline"
           size="small"
-          label=${context.text("account.confirm.cancel")}
+          label=${context.text("action.cancel")}
           @click=${() => {
             context.confirm("");
           }}

@@ -223,6 +223,7 @@ function loginAttrs(props: ZitadelLoginProps): Attrs {
     purpose: props.purpose ?? "login",
     "flow-name": props.flowName,
     "post-sign-in-url": props.postSignInUrl || undefined,
+    "login-hint": props.loginHint || undefined,
     "force-post-sign-in-url": flag(props.forcePostSignInUrl),
     // Without it a resumed widget would boot with no handle and start a new flow.
     "resume-flow-id": props.resumeFlowId || undefined,
@@ -244,6 +245,8 @@ function logoutAttrs(props: ZitadelLogoutProps): Attrs {
   return {
     ...projectAttrs(props),
     "post-sign-out-url": props.postSignOutUrl || undefined,
+    "profile-url": props.profileUrl || undefined,
+    lang: props.lang,
     theme: props.theme,
   };
 }
@@ -258,6 +261,7 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
   return {
     ...projectAttrs(props),
     "post-sign-out-url": props.postSignOutUrl || undefined,
+    lang: props.lang,
     heading: props.heading,
     "logout-label": props.logoutLabel,
     variant: props.variant,
@@ -372,6 +376,7 @@ function myAttrs(entry: MyWidgetEntry, props: ZitadelMyConfig): Attrs {
     ...projectAttrs(props),
     ...Object.fromEntries(entry.attributes.map((name) => [name, props[name]])),
     "suppress-header": flag(props.suppressHeader),
+    "sign-in-url": props.signInUrl,
   };
 }
 
@@ -424,6 +429,8 @@ function bindLogoutConfig(el: ZitadelLogoutElement, props: ZitadelLogoutProps): 
   setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "postSignOutUrl", props.postSignOutUrl);
   setProp(el, "theme", props.theme);
+  setProp(el, "locales", props.locales);
+  setProp(el, "lang", props.lang);
 }
 
 /**
@@ -444,6 +451,8 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
   setProp(el, "variant", props.variant);
   setProp(el, "theme", props.theme);
   setProp(el, "suppressHeader", props.suppressHeader === true);
+  setProp(el, "locales", props.locales);
+  setProp(el, "lang", props.lang);
 }
 
 /**
@@ -477,6 +486,7 @@ function bindMyConfig(
   }
   setProp(el, "locales", props.locales);
   setProp(el, "suppressHeader", props.suppressHeader === true);
+  setProp(el, "signInUrl", props.signInUrl);
 }
 
 /**

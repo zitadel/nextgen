@@ -71,6 +71,27 @@ const Base = defineComponent({
      */
     postSignOutUrl: { type: String, default: undefined },
     /**
+     * The BCP-47 language tag that overrides the language of the card texts.
+     *
+     * Unset, the widget uses the browser language.
+     */
+    lang: { type: String, default: undefined },
+    /**
+     * The copy overrides that the widget merges over its built-in dictionaries.
+     *
+     * The component hands the widget the raw object and not Vue's reactive proxy, and binds it as a
+     * DOM property.
+     *
+     * @example
+     * ```html
+     * <ZitadelSession :project="project" :locales="{ en: { 'signed-in.logout': 'Leave' } }" />
+     * ```
+     */
+    locales: {
+      type: Object as PropType<Record<string, Partial<Record<string, string>>>>,
+      default: undefined,
+    },
+    /**
      * The text of the heading of the card.
      *
      * Unset, the widget keeps its own text, "Signed in as". The component binds it as an
@@ -169,6 +190,8 @@ const Base = defineComponent({
         projectId: props.project?.projectId ?? props.projectId,
         proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         "post-sign-out-url": props.postSignOutUrl || undefined,
+        [`${attr}lang`]: props.lang,
+        locales: props.locales === undefined ? undefined : toRaw(props.locales),
         // A string prop with a default is bound as an attribute (the "^" prefix on
         // the client, see `forceAttr`): Vue assigns an unset property as "", which
         // the element cannot tell from an intended empty string, while an unset

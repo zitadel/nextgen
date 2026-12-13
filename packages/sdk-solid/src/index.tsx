@@ -127,6 +127,10 @@ declare module "solid-js" {
          */
         "post-sign-in-url"?: string;
         /**
+         * The login name the identifier field starts with on the first step.
+         */
+        "login-hint"?: string;
+        /**
          * Whether the post sign-in URL wins over a return target, as a boolean attribute.
          */
         "attr:force-post-sign-in-url"?: string;
@@ -201,6 +205,14 @@ declare module "solid-js" {
          */
         "post-sign-out-url"?: string;
         /**
+         * The account page the menu links to as "Manage account".
+         */
+        "profile-url"?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
          * The color scheme attribute.
          */
         theme?: "light" | "dark" | "auto";
@@ -262,6 +274,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -326,6 +342,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -388,6 +408,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -452,6 +476,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -514,6 +542,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -578,6 +610,10 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
+        /**
          * Called when the session ends.
          */
         "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
@@ -640,6 +676,10 @@ declare module "solid-js" {
          * Whether to hide the widget heading, as a boolean attribute.
          */
         "attr:suppress-header"?: string;
+        /**
+         * The sign-in page the widget links to when a change needs a recent sign-in.
+         */
+        "attr:sign-in-url"?: string;
         /**
          * Called when the session ends.
          */
@@ -750,6 +790,10 @@ declare module "solid-js" {
          * The attribute that names where to go after sign-out.
          */
         "post-sign-out-url"?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
         /**
          * The heading text attribute of the card.
          */
@@ -1285,6 +1329,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
       post-sign-in-url={props.postSignInUrl || undefined}
+      login-hint={props.loginHint || undefined}
       attr:force-post-sign-in-url={flag(props.forcePostSignInUrl)}
       resume-flow-id={props.resumeFlowId || undefined}
       variant={props.variant}
@@ -1339,6 +1384,8 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
       prop:project={props.project}
       {...projectAttributes(props)}
       post-sign-out-url={props.postSignOutUrl || undefined}
+      profile-url={props.profileUrl || undefined}
+      prop:locales={props.locales}
       theme={props.theme}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
@@ -1390,6 +1437,7 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       logout-label={props.logoutLabel}
       variant={props.variant}
       theme={props.theme}
+      prop:locales={props.locales}
       attr:suppress-header={flag(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
@@ -1470,6 +1518,7 @@ function createMyWidget<
         {...projectAttributes(props)}
         {...values()}
         attr:suppress-header={flag(props.suppressHeader)}
+        attr:sign-in-url={props.signInUrl}
         {...listeners()}
       >
         {props.children}

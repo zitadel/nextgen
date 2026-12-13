@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { returnPathFromLocation, safeReturnPath } from "./return-path.js";
+import {
+  returnPathFromLocation,
+  safeReturnPath,
+  signInAgainHref,
+  webAddress,
+} from "./return-path.js";
 
 const PAGE = "https://app.example.com/login?next=%2Fdashboard";
 
@@ -64,4 +69,62 @@ describe("returnPathFromLocation", () => {
 
     expect(returnPathFromLocation()).toBeUndefined();
   });
+});
+
+describe("webAddress", () => {
+  const BASE = "https://app.example.com/account/";
+
+  it("keeps an absolute https address", () => {
+    expect(webAddress("https://id.example.com/profile", BASE)?.href).toBe(
+      "https://id.example.com/profile",
+    );
+  });
+
+  it("resolves a relative address against the base", () => {
+    expect(webAddress("profile", BASE)?.href).toBe("https://app.example.com/account/profile");
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,hello", "ftp://files.example.com/profile"])(
+    "is undefined for %j",
+    (value) => {
+      expect(webAddress(value, BASE)).toBeUndefined();
+    },
+  );
+
+  it("is undefined when the value does not parse against the base", () => {
+    expect(webAddress("http://[", BASE)).toBeUndefined();
+  });
+});
+
+describe("signInAgainHref", () => {
+  const HERE = "https://app.example.com/account/passkeys?tab=security#top";
+
+  it("sends the visitor to the sign-in page with the page they are on as next", () => {
+    const href = signInAgainHref("https://auth.example.com/ui/login", HERE);
+
+    expect(new URL(href as string).searchParams.get("next")).toBe(
+      "/account/passkeys?tab=security#top",
+    );
+  });
+
+  it("keeps the parameters the sign-in page already has", () => {
+    const href = signInAgainHref("https://auth.example.com/ui/login?client=app", HERE);
+
+    expect(new URL(href as string).searchParams.get("client")).toBe("app");
+  });
+
+  it("resolves a relative sign-in page against the page", () => {
+    const href = signInAgainHref("/login", HERE);
+
+    expect(href).toBe(
+      "https://app.example.com/login?next=%2Faccount%2Fpasskeys%3Ftab%3Dsecurity%23top",
+    );
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,hello", "ftp://files.example.com/login", ""])(
+    "is undefined for %j",
+    (signInUrl) => {
+      expect(signInAgainHref(signInUrl, HERE)).toBeUndefined();
+    },
+  );
 });

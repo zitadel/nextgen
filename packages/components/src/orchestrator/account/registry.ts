@@ -52,6 +52,10 @@ export interface MyTabProps {
    * The locale dictionaries of the page.
    */
   readonly locales: AppLocales | undefined;
+  /**
+   * The sign-in page the sections link to when a change needs a recent sign-in, or `""` for none.
+   */
+  readonly signInUrl: string;
 }
 
 /**
@@ -93,6 +97,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-details>`,
   },
@@ -108,6 +113,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-sessions>`,
   },
@@ -123,6 +129,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-password>`,
   },
@@ -138,6 +145,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-passkeys>`,
   },
@@ -153,6 +161,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-accounts>`,
   },
@@ -168,6 +177,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-apps>`,
   },
@@ -183,6 +193,7 @@ export const MY_TABS: readonly MyTab[] = [
       publishable-key=${props.publishableKey}
       theme=${props.theme}
       lang=${props.lang}
+      sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></zitadel-my-deletion>`,
   },

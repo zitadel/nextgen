@@ -664,6 +664,17 @@ export interface ZitadelLoginConfig {
    */
   readonly forcePostSignInUrl?: boolean;
   /**
+   * The login name the identifier field starts with on the first step, such as the address the
+   * visitor signed in with before.
+   *
+   * It fills the field the server marks as the identifier and never replaces what the visitor has
+   * typed. A `login_hint` query parameter of the page wins over it. Nothing is submitted: the
+   * visitor still continues the step.
+   *
+   * @example "alice@acme.com"
+   */
+  readonly loginHint?: string;
+  /**
    * The id of an existing flow to resume instead of starting a new one.
    *
    * Use it to continue a flow that was kept across a reload. When unset or `null`, the widget
@@ -749,6 +760,25 @@ export interface ZitadelLogoutConfig {
    */
   readonly postSignOutUrl?: string;
   /**
+   * The account page the menu links to as "Manage account".
+   *
+   * When unset, the menu shows no link. Only an `http:` or `https:` address is used: any other
+   * value shows no link.
+   *
+   * @example "/account"
+   */
+  readonly profileUrl?: string;
+  /**
+   * The language the menu texts are shown in, as a BCP 47 tag such as `"de"`. Unset, the widget
+   * uses the browser's language, then the page's.
+   */
+  readonly lang?: string;
+  /**
+   * Custom texts keyed by language code, merged over the built-in dictionary of each language. The
+   * same precedence applies as on `<zitadel-login>`.
+   */
+  readonly locales?: Record<string, Partial<Record<string, string>>>;
+  /**
    * The color mode of the widget.
    *
    * When unset, the mode is `auto`, which follows `prefers-color-scheme`, because the control
@@ -820,6 +850,16 @@ export interface ZitadelSessionConfig {
    * It replaces the builtin label.
    */
   readonly logoutLabel?: string;
+  /**
+   * The language the card texts are shown in, as a BCP 47 tag such as `"de"`. Unset, the widget
+   * uses the browser's language, then the page's.
+   */
+  readonly lang?: string;
+  /**
+   * Custom texts keyed by language code, merged over the built-in dictionary of each language. The
+   * same precedence applies as on `<zitadel-login>`.
+   */
+  readonly locales?: Record<string, Partial<Record<string, string>>>;
   /**
    * The sizing and chrome mode of the widget.
    *
@@ -896,6 +936,15 @@ export interface ZitadelMyConfig {
    * same precedence applies as on `<zitadel-login>`.
    */
   readonly locales?: Record<string, Partial<Record<string, string>>>;
+  /**
+   * The sign-in page the account widget links to when a change needs a recent sign-in, such as
+   * adding or removing a passkey. The link returns the visitor to the page they were on, in its
+   * `next` parameter, and keeps the parameters the sign-in page already has. Unset, the widget
+   * shows the message without a link, and so does an address that is not `http` or `https`.
+   *
+   * @example "https://auth.example.com/ui/login"
+   */
+  readonly signInUrl?: string;
   /**
    * The sizing and chrome mode of the widget.
    *

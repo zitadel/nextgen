@@ -124,6 +124,7 @@ const LOGIN_CONFIG_KEYS = {
   postSignInUrl: true,
   forcePostSignInUrl: true,
   resumeFlowId: true,
+  loginHint: true,
   locales: true,
   lang: true,
 } satisfies Record<keyof ZitadelLoginConfig, true>;
@@ -138,6 +139,8 @@ const SESSION_CONFIG_KEYS = {
   variant: true,
   theme: true,
   suppressHeader: true,
+  lang: true,
+  locales: true,
 } satisfies Record<keyof ZitadelSessionConfig, true>;
 
 const LOGOUT_CONFIG_KEYS = {
@@ -146,6 +149,9 @@ const LOGOUT_CONFIG_KEYS = {
   proxyPath: true,
   postSignOutUrl: true,
   theme: true,
+  profileUrl: true,
+  lang: true,
+  locales: true,
 } satisfies Record<keyof ZitadelLogoutConfig, true>;
 
 const MY_CONFIG_KEYS = {
@@ -154,6 +160,7 @@ const MY_CONFIG_KEYS = {
   proxyPath: true,
   lang: true,
   locales: true,
+  signInUrl: true,
   variant: true,
   theme: true,
   suppressHeader: true,

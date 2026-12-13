@@ -50,6 +50,7 @@ declare module "react" {
           "post-sign-in-url"?: string;
           forcePostSignInUrl?: ZitadelLogin["forcePostSignInUrl"];
           "force-post-sign-in-url"?: boolean;
+          "login-hint"?: string;
           "resume-flow-id"?: string;
           "preview-state"?: ZitadelLogin["previewState"];
           "preview-success-step"?: string;
@@ -70,6 +71,8 @@ declare module "react" {
           "post-sign-out-url"?: string;
           heading?: string;
           "logout-label"?: string;
+          lang?: ZitadelSession["lang"];
+          locales?: ZitadelSession["locales"];
         };
       "zitadel-my-profile": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelMyProfile> & {
@@ -199,6 +202,9 @@ declare module "react" {
           "publishable-key"?: string;
           url?: string;
           "post-sign-out-url"?: string;
+          "profile-url"?: string;
+          lang?: ZitadelLogout["lang"];
+          locales?: ZitadelLogout["locales"];
         };
     }
   }

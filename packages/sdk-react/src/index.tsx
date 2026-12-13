@@ -463,6 +463,7 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         {...projectAttributes(props)}
         resume-flow-id={resumeFlowId || undefined}
         post-sign-in-url={postSignInUrl || undefined}
+        login-hint={props.loginHint || undefined}
         onZitadelFlowStep={onFlowStep && ((event) => withDetail(event, onFlowStep))}
         onZitadelFlowInput={onFlowInput && ((event) => withDetail(event, onFlowInput))}
         onZitadelFlowComplete={onFlowComplete && ((event) => withDetail(event, onFlowComplete))}
@@ -522,6 +523,9 @@ export const ZitadelLogout = React.forwardRef<ZitadelLogoutElement, ZitadelLogou
         projectId={props.project?.projectId ?? props.projectId}
         proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         theme={props.theme}
+        lang={props.lang}
+        locales={props.locales}
+        profile-url={props.profileUrl || undefined}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}
@@ -586,6 +590,8 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
         variant={props.variant}
         theme={props.theme}
         suppress-header={flag(props.suppressHeader)}
+        lang={props.lang}
+        locales={props.locales}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}
@@ -702,6 +708,7 @@ function renderMyWidget<Tag extends ZitadelWidgetTag>(
       proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
       locales={props.locales}
       lang={props.lang}
+      sign-in-url={props.signInUrl}
       variant={props.variant}
       theme={props.theme}
       suppress-header={flag(props.suppressHeader)}

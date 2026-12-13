@@ -1,9 +1,18 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
+import type { ZlField } from "../../atoms/zl-field.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
+import type { ZitadelProfileUpdateDetail } from "./element.js";
 
-const PASSKEY = { id: "upk_1", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" };
+interface Passkey {
+  readonly id: string;
+  readonly name: string;
+  readonly created_at: string;
+  readonly last_used_at?: string;
+}
+
+const PASSKEY: Passkey = { id: "upk_1", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" };
 
 /**
  * The list of passkeys.
@@ -11,7 +20,7 @@ const PASSKEY = { id: "upk_1", name: "Work laptop", created_at: "2026-10-12T14:0
  * @param list - Reads the passkeys the mock holds at the time of the request.
  * @returns The mock handler.
  */
-function passkeys(list: () => readonly (typeof PASSKEY)[]) {
+function passkeys(list: () => readonly Passkey[]) {
   return http.get("*/users/me/passkeys", () => {
     return HttpResponse.json({ passkeys: list() });
   });
@@ -62,7 +71,7 @@ describe("the passkeys section", () => {
     );
     const element = mount("zitadel-my-passkeys");
 
-    await press(element, "[data-add]");
+    (await found<HTMLFormElement>(element, "[data-add-form]")).requestSubmit();
 
     await shows(element, 'section [role="alert"]', "This browser does not support passkeys.");
   });
@@ -163,4 +172,146 @@ describe("the passkeys section", () => {
       expect(element.shadowRoot?.querySelector("[data-passkey]")).toBeNull();
     });
   });
+
+  accountTest("shows when each passkey was last used", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [
+          { ...PASSKEY, last_used_at: "2026-11-02T09:30:00Z" },
+          { ...PASSKEY, id: "upk_2", name: "Phone" },
+        ];
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    expect((await found(element, '[data-passkey="upk_1"]')).textContent).toContain("Last used");
+    expect((await found(element, '[data-passkey="upk_2"]')).textContent).toContain("Never used");
+  });
+
+  accountTest("renames a passkey in its row", async ({ api, mount }) => {
+    let list: readonly Passkey[] = [PASSKEY];
+    api.use(
+      passkeys(() => {
+        return list;
+      }),
+      http.patch("*/users/me/passkeys/upk_1", async ({ request }) => {
+        const body = (await request.json()) as { name: string };
+        list = [{ ...PASSKEY, name: body.name }];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-rename="upk_1"]');
+    (await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value = "Phone";
+    const reported: ZitadelProfileUpdateDetail[] = [];
+    element.addEventListener("zitadel-profile-update", (event) => {
+      reported.push((event as CustomEvent<ZitadelProfileUpdateDetail>).detail);
+    });
+    (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
+
+    await shows(element, '[data-passkey="upk_1"] .account-item-body > span', "Phone");
+    await shows(element, '[role="status"]', "Your passkey was renamed.");
+    expect(reported).toEqual([{ section: "passkeys", action: "rename" }]);
+  });
+
+  accountTest("shows the server's message when it refuses a name", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+      http.patch("*/users/me/passkeys/upk_1", () => {
+        return HttpResponse.json(
+          { code: "req.invalid", message: "name is too long" },
+          { status: 400 },
+        );
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-rename="upk_1"]');
+    (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
+
+    await shows(element, 'section [role="alert"]', "name is too long");
+  });
+
+  accountTest("links to the sign-in page with the page to return to", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+      refusedRemoval("user.sign_in_required", 403),
+    );
+    const element = mount("zitadel-my-passkeys");
+    element.setAttribute("sign-in-url", "https://auth.example.com/ui/login");
+
+    await press(element, '[data-ask="upk_1"]');
+    await press(element, "[data-confirm]");
+
+    const link = await found<HTMLAnchorElement>(element, "section a.sign-in");
+    expect(new URL(link.href).searchParams.get("next")).toBe(
+      `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    );
+  });
+
+  accountTest("keeps the parameters the sign-in page already has", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+      refusedRemoval("user.sign_in_required", 403),
+    );
+    const element = mount("zitadel-my-passkeys");
+    element.setAttribute("sign-in-url", "https://auth.example.com/ui/login?client=app");
+
+    await press(element, '[data-ask="upk_1"]');
+    await press(element, "[data-confirm]");
+
+    const link = await found<HTMLAnchorElement>(element, "section a.sign-in");
+    expect(new URL(link.href).searchParams.get("client")).toBe("app");
+  });
+
+  accountTest("offers no link without a sign-in address", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+      refusedRemoval("user.sign_in_required", 403),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-ask="upk_1"]');
+    await press(element, "[data-confirm]");
+
+    await shows(
+      element,
+      'section [role="alert"]',
+      "For your security, sign out and sign in again, then remove the passkey within 15 minutes.",
+    );
+    expect(element.shadowRoot?.querySelector("a.sign-in")).toBeNull();
+  });
+
+  accountTest(
+    "offers no link to a sign-in address that is not a web address",
+    async ({ api, mount }) => {
+      api.use(
+        passkeys(() => {
+          return [PASSKEY];
+        }),
+        refusedRemoval("user.sign_in_required", 403),
+      );
+      const element = mount("zitadel-my-passkeys");
+      element.setAttribute("sign-in-url", "javascript:alert(1)");
+
+      await press(element, '[data-ask="upk_1"]');
+      await press(element, "[data-confirm]");
+
+      await shows(
+        element,
+        'section [role="alert"]',
+        "For your security, sign out and sign in again, then remove the passkey within 15 minutes.",
+      );
+      expect(element.shadowRoot?.querySelector("a.sign-in")).toBeNull();
+    },
+  );
 });

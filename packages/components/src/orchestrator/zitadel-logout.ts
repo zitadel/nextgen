@@ -3,7 +3,10 @@ import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
+import { LocaleController } from "./locale-controller.js";
+import type { Locale } from "./locales/index.js";
 import { resolveApi } from "./resolve-api.js";
+import { webAddress } from "./return-path.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
@@ -151,6 +154,24 @@ export class ZitadelLogout extends ZitadelConfigured {
         font-weight: ${t.font.weight.medium};
         box-sizing: border-box;
       }
+      .profile-link {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        box-sizing: border-box;
+        padding: ${t.spacing["2"]} ${t.spacing["4"]};
+        border-radius: ${t.radius.md};
+        color: ${t.theme.foreground};
+        font-size: ${t.text.sm.size};
+        font-weight: ${t.font.weight.medium};
+        text-decoration: none;
+      }
+      .profile-link:hover {
+        background: color-mix(in srgb, ${t.theme.foreground} 8%, transparent);
+      }
+      .profile-link:focus-visible {
+        ${focusVisibleStyles};
+      }
       .signout-btn:hover:not([disabled]) {
         background: color-mix(in srgb, ${t.theme.destructive} 12%, transparent);
       }
@@ -177,6 +198,26 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   /** URL to navigate to after a successful sign-out. */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
+
+  /**
+   * Address of the account page the "Manage account" link in the menu goes to. Leave it empty for no
+   * link. Only an `http:` or `https:` address is used: a `javascript:` or other value shows no link.
+   */
+  @property({ type: String, attribute: "profile-url" }) accessor profileUrl = "";
+
+  /**
+   * BCP 47 language tag (for example `"de"` or `"en-US"`) the menu texts are shown in. It falls back
+   * to `navigator.language`, then to `document.documentElement.lang`.
+   */
+  @property({ type: String }) override accessor lang = "";
+
+  /**
+   * Custom locale dictionaries keyed by language code. Each entry is merged over the built-in
+   * dictionary of its language, and the `en` entries fill the gaps of any other language.
+   */
+  @property({ attribute: false }) accessor locales:
+    | Readonly<Record<string, Partial<Locale>>>
+    | undefined;
 
   /**
    * Colour mode: `light`, `dark`, or `auto` (follow `prefers-color-scheme`).
@@ -209,6 +250,11 @@ export class ZitadelLogout extends ZitadelConfigured {
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
     () => this.projectTemplate(),
   );
+
+  private readonly i18n = new LocaleController(this, () => ({
+    lang: this.lang,
+    locales: this.locales,
+  }));
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -356,7 +402,7 @@ export class ZitadelLogout extends ZitadelConfigured {
       allowed = false;
     }
     if (!allowed) {
-      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.session.errorMessage = this.i18n.text("signed-in.refused");
       this.open = true;
       this.requestUpdate();
       return false;
@@ -381,11 +427,12 @@ export class ZitadelLogout extends ZitadelConfigured {
       return nothing;
     }
 
+    const profile = webAddress(this.profileUrl, document.baseURI)?.href;
     return html`
       <button
         class="trigger"
         type="button"
-        aria-label=${this.open ? "Close user menu" : "Open user menu"}
+        aria-label=${this.open ? this.i18n.text("logout.trigger.close") : this.i18n.text("logout.trigger.open")}
         aria-expanded=${this.open ? "true" : "false"}
         aria-haspopup="dialog"
         @click=${this.toggleOpen}
@@ -396,7 +443,7 @@ export class ZitadelLogout extends ZitadelConfigured {
       ${
         this.open
           ? html`
-            <div class="dropdown" role="dialog" aria-label="User menu">
+            <div class="dropdown" role="dialog" aria-label=${this.i18n.text("logout.menu")}>
               <div class="preview">
                 <div class="preview-avatar" aria-hidden="true">${this.initial}</div>
                 <div class="preview-info">
@@ -410,6 +457,16 @@ export class ZitadelLogout extends ZitadelConfigured {
               </div>
 
               <div class="actions">
+                ${
+                  profile
+                    ? html`<a
+                        class="profile-link"
+                        href=${profile}
+                        data-testid="zitadel-logout-profile"
+                        >${this.i18n.text("logout.profile")}</a
+                      >`
+                    : nothing
+                }
                 <button
                   class="signout-btn"
                   type="button"
@@ -437,7 +494,13 @@ export class ZitadelLogout extends ZitadelConfigured {
                         </svg>
                       `
                   }
-                  <span>${this.session.loading ? "Signing out…" : "Sign out"}</span>
+                  <span
+                    >${
+                      this.session.loading
+                        ? this.i18n.text("logout.signing_out")
+                        : this.i18n.text("signed-in.logout")
+                    }</span
+                  >
                 </button>
               </div>
 

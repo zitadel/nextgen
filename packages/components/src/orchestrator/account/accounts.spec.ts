@@ -3,7 +3,17 @@ import { describe, expect, vi } from "vitest";
 
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 
-const LINK = { id: "idl_1", connection_id: "google", created_at: "2026-10-12T14:05:00Z" };
+const LINK = {
+  id: "idl_1",
+  connection_id: "google",
+  connection_name: "Google",
+  created_at: "2026-10-12T14:05:00Z",
+};
+
+const LINK_WITH_EMAIL = {
+  ...LINK,
+  email: "jane@example.com",
+};
 
 /** The list of linked accounts. */
 function links(list: () => readonly (typeof LINK)[]) {
@@ -62,6 +72,74 @@ describe("the accounts section", () => {
     await press(element, "[data-confirm]");
 
     await shows(element, "section .state", "No accounts are linked.");
+  });
+
+  accountTest("titles the account with its provider name", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    await shows(element, '[data-link="idl_1"] .account-item-body > span:first-child', "Google");
+  });
+
+  accountTest("titles the account with its ID when the name is empty", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [
+          {
+            ...LINK,
+            connection_name: "",
+          },
+        ];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    await shows(element, '[data-link="idl_1"] .account-item-body > span:first-child', "google");
+  });
+
+  accountTest("shows the email the provider reported", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK_WITH_EMAIL];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    const detail = await found(element, '[data-link="idl_1"] .account-item-detail');
+    expect(detail.textContent).toContain("jane@example.com");
+  });
+
+  accountTest("leaves the email out when none was recorded", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    const detail = await found(element, '[data-link="idl_1"] .account-item-detail');
+    expect(detail.textContent).not.toContain("@");
+  });
+
+  accountTest("names the provider in the unlink question", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    await press(element, '[data-ask="idl_1"]');
+
+    await shows(
+      element,
+      '[data-link="idl_1"] .account-confirm > span',
+      "Unlink Google? You can no longer sign in with this account, and your personal access tokens stop working.",
+    );
   });
 
   accountTest("says why the only way to sign in stays", async ({ api, mount }) => {
