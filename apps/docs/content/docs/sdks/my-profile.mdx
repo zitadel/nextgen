@@ -133,13 +133,13 @@ A successful save fires `zitadel-profile-update` with `section` set to `details`
 
 ### Sessions
 
-`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry shows the browser's user agent, the IP address, when the session began and "Expired" for an expired session. The session of the current browser is marked "This device".
+`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry names the browser and operating system of the session, such as "Chrome on macOS", and shows the IP address, when the session began and "Expired" for an expired session. The entry keeps the raw user agent as a tooltip, and shows it unchanged when the browser or system is unknown. The session of the current browser is marked "This device".
 
-The visitor can sign out any listed session. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
+The visitor can sign out any listed session. Every sign-out asks the visitor to confirm first. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
 
-The section has no control that signs out every session at once.
+When another session is listed, the section shows "Sign out all other devices". It asks first, then signs out every other session and reads the list again. The current session is never signed out by this button. If one session cannot be signed out, the section shows an error and the list as it is now.
 
-Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
+Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out all other sessions fires it once with the same values, when every session was signed out. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
 ## Nest sections in the page
 
 Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown.

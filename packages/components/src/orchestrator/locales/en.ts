@@ -369,6 +369,13 @@ export const en: Record<string, string> = {
   "account.sessions.expired": "Expired",
   "account.sessions.this_device": "This device",
   "account.sessions.sign_out": "Sign out",
+  "account.sessions.sign_out_question": "Sign out {device}?",
+  "account.sessions.sign_out_others": "Sign out all other devices",
+  "account.sessions.sign_out_others_question":
+    "Sign out all other devices? They must sign in again to use this account.",
+  "account.sessions.sign_out_others_error":
+    "Some devices could not be signed out. Please try again.",
+  "account.sessions.device": "{browser} on {os}",
   "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",

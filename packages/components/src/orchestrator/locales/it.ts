@@ -332,6 +332,13 @@ export const it: Locale = {
   "account.sessions.expired": "Scaduta",
   "account.sessions.this_device": "Questo dispositivo",
   "account.sessions.sign_out": "Esci",
+  "account.sessions.sign_out_question": "Uscire da {device}?",
+  "account.sessions.sign_out_others": "Esci da tutti gli altri dispositivi",
+  "account.sessions.sign_out_others_question":
+    "Uscire da tutti gli altri dispositivi? Dovranno accedere di nuovo per usare questo account.",
+  "account.sessions.sign_out_others_error":
+    "Non è stato possibile uscire da alcuni dispositivi. Riprova.",
+  "account.sessions.device": "{browser} su {os}",
   "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",
