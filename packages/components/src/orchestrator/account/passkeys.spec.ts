@@ -3,6 +3,7 @@ import { describe, expect, vi } from "vitest";
 
 import type { ZlField } from "../../atoms/zl-field.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
+import type { ZitadelProfileUpdateDetail } from "./element.js";
 
 interface Passkey {
   readonly id: string;
@@ -203,9 +204,15 @@ describe("the passkeys section", () => {
 
     await press(element, '[data-rename="upk_1"]');
     (await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value = "Phone";
+    const reported: ZitadelProfileUpdateDetail[] = [];
+    element.addEventListener("zitadel-profile-update", (event) => {
+      reported.push((event as CustomEvent<ZitadelProfileUpdateDetail>).detail);
+    });
     (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
 
     await shows(element, '[data-passkey="upk_1"] .account-item-body > span', "Phone");
+    await shows(element, '[role="status"]', "Your passkey was renamed.");
+    expect(reported).toEqual([{ section: "passkeys", action: "rename" }]);
   });
 
   accountTest("shows the server's message when it refuses a name", async ({ api, mount }) => {
