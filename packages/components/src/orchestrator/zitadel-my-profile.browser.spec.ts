@@ -4,6 +4,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { HttpResponse, http } from "msw";
 import type { SetupWorker } from "msw/browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
+import { page } from "vitest/browser";
 
 import "bowser";
 
@@ -118,5 +119,19 @@ describe("the styling hooks of the account page (chromium)", () => {
     await expect.poll(() => assigned(profile.shadowRoot, "heading")).toBe(1);
     await expect.poll(() => assigned(section?.shadowRoot, "empty")).toBe(1);
     await expect.poll(() => assigned(section?.shadowRoot, "actions")).toBe(1);
+  });
+
+  it("shows every tab on a wide screen, without a sideways scroll", async ({ worker }) => {
+    serveSessions(worker, []);
+    await page.viewport(1024, 768);
+
+    const profile = mount("");
+    profile.style.width = "20rem";
+    const strip = () => profile.shadowRoot?.querySelector('[role="tablist"]');
+
+    await expect
+      .poll(() => (strip() ? strip()!.scrollWidth <= strip()!.clientWidth : false))
+      .toBe(true);
+    await page.viewport(414, 896);
   });
 });

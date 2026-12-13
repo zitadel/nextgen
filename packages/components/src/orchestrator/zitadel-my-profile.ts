@@ -118,6 +118,12 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       .tabs[data-overflow] {
         mask-image: linear-gradient(to right, currentColor calc(100% - 2.5rem), transparent);
       }
+      /* A wide screen shows every tab, so none is hidden behind the scroll. */
+      @media (min-width: 40rem) {
+        .tabs {
+          flex-wrap: wrap;
+        }
+      }
       .nav-item {
         all: unset;
         box-sizing: border-box;
