@@ -453,6 +453,16 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		if !exists {
 			return domain.ErrUserNotFound()
 		}
+		// The team first, held active, as SetRole and deleting the team take
+		// it: the admins locked below are then never taken in the opposite
+		// order by a deletion's update of every membership. A team that is
+		// gone already ended the membership.
+		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
+		}
 		membership, err := stmts.GetTeamMembership(ctx, projectID, teamID, userID)
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -867,10 +877,16 @@ func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID 
 		if !exists {
 			return domain.ErrUserNotFound()
 		}
-		// The order SetRole and removing a member lock in: the projects the
-		// team owns, then the membership, so a role change for the same
+		// The order SetRole and removing a member lock in: the team, the
+		// projects the team owns, the team's admins, then the membership, so a role change for the same
 		// member waits for this one. A user who is no active member of the
 		// team holds no role on it: removing the membership revoked them.
+		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
+		}
 		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
 			return err
 		}
