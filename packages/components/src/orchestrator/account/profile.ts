@@ -2,7 +2,7 @@ import type {
   GetMyUser200Attributes,
   UpdateMyUserBodyAttributes,
 } from "@zitadel/api/generated/model";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { apiErrorCode } from "@zitadel/api/runtime/fetch";
 import { css, html, nothing } from "lit";
 
 import { localDateTimeToRfc3339, rfc3339ToLocalDateTime } from "../../internal/date-time.js";
@@ -224,6 +224,26 @@ function attributeValue(field: ProfileField, text: string): unknown {
 }
 
 /**
+ * A copy of an attribute tree with one value set at a path, creating the objects on the way.
+ *
+ * @param target - The tree to copy.
+ * @param path - The names that lead to the attribute, outermost first.
+ * @param value - The value of the attribute.
+ * @returns The new tree.
+ */
+function withValue(
+  target: UpdateMyUserBodyAttributes,
+  [name = "", ...rest]: readonly string[],
+  value: UpdateMyUserBodyAttributes[string],
+): UpdateMyUserBodyAttributes {
+  const inner = (target[name] ?? {}) as UpdateMyUserBodyAttributes;
+  return {
+    ...target,
+    [name]: rest.length === 0 ? value : withValue(inner, rest, value),
+  };
+}
+
+/**
  * Builds the patch of a submitted form: only the attributes whose input changed, nested as the
  * schema nests them.
  *
@@ -235,22 +255,15 @@ export function profileChanges(
   fields: readonly ProfileField[],
   inputs: ReadonlyMap<string, string>,
 ): UpdateMyUserBodyAttributes {
-  const changes: Record<string, unknown> = {};
-  for (const field of fields) {
-    const text = inputs.get(field.path);
-    if (field.readOnly || text === undefined || text === field.value) {
-      continue;
-    }
-    const names = field.path.split(".");
-    const leaf = names.pop() as string;
-    let target = changes;
-    for (const name of names) {
-      target[name] ??= {};
-      target = target[name] as Record<string, unknown>;
-    }
-    target[leaf] = attributeValue(field, text);
-  }
-  return changes;
+  return fields
+    .filter((field) => {
+      const input = inputs.get(field.path);
+      return !field.readOnly && input !== undefined && input !== field.value;
+    })
+    .reduce<UpdateMyUserBodyAttributes>((changes, field) => {
+      const value = attributeValue(field, inputs.get(field.path) as string);
+      return withValue(changes, field.path.split("."), value);
+    }, {});
 }
 
 /**
@@ -304,10 +317,15 @@ function profileRefusal(
       fields: new Map(refused.map((field) => [field.path, fieldMessage])),
     };
   }
-  const body = error instanceof ApiError ? (error.body as { message?: unknown } | null) : null;
-  const explained = taken || code === "req.invalid" || code === "user.attributes_invalid";
+  if (taken) {
+    return {
+      message: text("account.details.value_taken"),
+      fields: new Map(),
+    };
+  }
+  const invalid = code === "req.invalid" || code === "user.attributes_invalid";
   return {
-    message: explained && typeof body?.message === "string" ? body.message : undefined,
+    message: invalid ? text("account.details.refused") : undefined,
     fields: new Map(),
   };
 }
@@ -351,7 +369,6 @@ async function save(
   if (Object.keys(changes).length === 0) {
     return;
   }
-  let refused: ReadonlyMap<string, string> = new Map();
   await context.write(
     (client, init) => {
       return patchMyUser(client, context.projectId, changes, init);
@@ -360,14 +377,13 @@ async function save(
       successMessage: context.text("account.details.saved"),
       errorMessage: (error) => {
         const refusal = profileRefusal(error, data.fields, context.text);
-        refused = refusal.fields;
+        for (const control of controls) {
+          control.error = refusal.fields.get(control.dataset.path as string) ?? "";
+        }
         return refusal.message;
       },
     },
   );
-  for (const control of controls) {
-    control.error = refused.get(control.dataset.path as string) ?? "";
-  }
 }
 
 /**

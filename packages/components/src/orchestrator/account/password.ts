@@ -27,29 +27,28 @@ export interface PasswordData {
 }
 
 /**
+ * The rules of the password policy that a refused password broke, each with the setting it reads.
+ */
+type PasswordViolations = Partial<Record<"min_length" | "max_length" | "history_depth", number>>;
+
+/**
  * The rules of the password policy the new password broke, as one sentence each.
  *
  * @param context - The helpers that translate the sentences.
- * @param violations - The failed rules by name, each with the setting it reads.
+ * @param rules - The failed rules by name.
  * @returns The sentences, empty when the server named no rule known here.
  */
-function brokenRules(context: AccountSectionContext, violations: unknown): string[] {
-  const rules = (violations ?? {}) as Record<string, unknown>;
-  const sentences = [];
-  if (rules.min_length !== undefined) {
-    sentences.push(
-      context.text("account.password.min_length", { count: String(rules.min_length) }),
-    );
-  }
-  if (rules.max_length !== undefined) {
-    sentences.push(
-      context.text("account.password.max_length", { count: String(rules.max_length) }),
-    );
-  }
-  if (rules.history_depth !== undefined) {
-    sentences.push(context.text("account.password.history"));
-  }
-  return sentences;
+function brokenRules(context: AccountSectionContext, rules: PasswordViolations): string[] {
+  const { min_length: minimum, max_length: maximum, history_depth: history } = rules;
+  return [
+    minimum === undefined
+      ? ""
+      : context.text("account.password.min_length", { count: String(minimum) }),
+    maximum === undefined
+      ? ""
+      : context.text("account.password.max_length", { count: String(maximum) }),
+    history === undefined ? "" : context.text("account.password.history"),
+  ].filter(Boolean);
 }
 
 /**
@@ -64,7 +63,8 @@ function passwordRefusal(context: AccountSectionContext, error: unknown): string
     case "user.password_invalid":
       return context.text("account.password.invalid");
     case "user.password_policy_violation": {
-      const rules = brokenRules(context, errorDetails(error).violations);
+      const violations = (errorDetails(error).violations ?? {}) as PasswordViolations;
+      const rules = brokenRules(context, violations);
       return [context.text("account.password.policy"), ...rules].join(" ");
     }
     case "user.password_too_long":
@@ -244,7 +244,12 @@ export const passwordSection: AccountSection<PasswordData> = {
                   }
                 },
               })
-            : html`<zl-button type="submit" label=${label} .loading=${context.busy}></zl-button>`
+            : html`<zl-button
+                type="submit"
+                data-ask="change"
+                label=${label}
+                .loading=${context.busy}
+              ></zl-button>`
         }
       </form>
     `;

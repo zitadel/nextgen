@@ -499,6 +499,8 @@ export const en: Record<string, string> = {
   "account.details.invalid": "Check these fields: {fields}.",
   "account.details.field_taken": "This value is already in use.",
   "account.details.field_invalid": "This value is not valid.",
+  "account.details.refused": "Some values are not valid.",
+  "account.details.value_taken": "One of the values is already in use.",
   "account.details.yes": "Yes",
   "account.details.no": "No",
 };

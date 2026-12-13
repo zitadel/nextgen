@@ -98,15 +98,21 @@ export function breakableText(value: string) {
  * A timestamp of the API as the visitor's locale writes it.
  *
  * @param timestamp - An RFC 3339 timestamp.
+ * @param language - The BCP 47 tag of the element, or an empty string for the browser's own.
  * @returns The date and time, or the input when it is no timestamp.
  */
-export function formatTimestamp(timestamp: string): string {
+export function formatTimestamp(timestamp: string, language: string): string {
   const parsed = new Date(timestamp);
   if (Number.isNaN(parsed.getTime())) {
     return timestamp;
   }
-  return new Intl.DateTimeFormat(undefined, {
+  const options: Intl.DateTimeFormatOptions = {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(parsed);
+  };
+  try {
+    return new Intl.DateTimeFormat(language || undefined, options).format(parsed);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, options).format(parsed);
+  }
 }
