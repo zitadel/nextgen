@@ -142,10 +142,11 @@ describe("toMemberRows", () => {
       NOW,
     );
     expect(rows[0]).toMatchObject({
-      roles: ["admin"],
+      roles: [],
       expiry: { kind: "never" },
-      action: { kind: "remove-role", roleAssignmentIds: ["g"], role: "viewer", keeps: "admin" },
+      action: { kind: "remove-role", roleAssignmentIds: ["g"], role: "viewer" },
     });
+    expect(rows[0]?.action).not.toHaveProperty("keeps");
   });
 
   it("puts a person whose access expired after those who hold a role", () => {
@@ -255,7 +256,7 @@ describe("toMemberRows", () => {
     expect(rows[0]).toMatchObject({ kind: "team", members: [] });
   });
 
-  it("lists the owning team as admin, with nothing to revoke", () => {
+  it("lists the owning team with no role of its own and nothing to revoke", () => {
     const rows = toMemberRows(
       [member("ada", [{ type: "owning_team", team: OWNERS }])],
       [],
@@ -265,7 +266,7 @@ describe("toMemberRows", () => {
     expect(rows[0]).toMatchObject({
       kind: "team",
       name: "Founders",
-      roles: ["admin"],
+      roles: [],
       expiry: { kind: "never" },
       action: undefined,
     });

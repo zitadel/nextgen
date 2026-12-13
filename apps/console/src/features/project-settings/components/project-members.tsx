@@ -139,7 +139,9 @@ export function ProjectMembers({
                       )}
                     </TableCell>
                     <TableCell className={`${RESOURCE_CELL} ${NAME}`}>
-                      {row.roles.map(titleCase).join(", ")}
+                      {row.kind === "team" && row.owning && row.roles.length === 0
+                        ? "By team role"
+                        : row.roles.map(titleCase).join(", ")}
                     </TableCell>
                     <TableCell className={`${RESOURCE_CELL} text-foreground text-sm`}>
                       <ExpiryCell expiry={row.expiry} />
