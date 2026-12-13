@@ -35652,6 +35652,26 @@
           }
         ]
       },
+      "team-last_admin": {
+        "description": "This user is the team's last active admin. Make another member the team's admin, then try again.\n\nError code: team.last_admin\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.last_admin"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "team-role-name": {
         "title": "TeamRoleName",
         "type": "string",
@@ -45510,6 +45530,13 @@
           "message": "The user is not active, so they cannot be added to the team."
         }
       },
+      "team-last_admin": {
+        "summary": "team.last_admin",
+        "value": {
+          "code": "team.last_admin",
+          "message": "This user is the team's last active admin. Make another member the team's admin, then try again."
+        }
+      },
       "team-role_not_found": {
         "summary": "team.role_not_found",
         "value": {
@@ -53895,18 +53922,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/team-last_admin"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.last_admin": "#/components/schemas/team-last_admin"
                 }
               }
             },
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               }
             }
           }
@@ -54110,6 +54144,9 @@
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
+                  "$ref": "#/components/schemas/team-last_admin"
+                },
+                {
                   "$ref": "#/components/schemas/team-user_not_active"
                 }
               ],
@@ -54117,6 +54154,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.last_admin": "#/components/schemas/team-last_admin",
                   "team.user_not_active": "#/components/schemas/team-user_not_active"
                 }
               }
@@ -54124,6 +54162,9 @@
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               },
               "team.user_not_active": {
                 "$ref": "#/components/examples/team-user_not_active"
@@ -54250,18 +54291,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/team-last_admin"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.last_admin": "#/components/schemas/team-last_admin"
                 }
               }
             },
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               }
             }
           }

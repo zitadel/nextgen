@@ -30708,6 +30708,7 @@ type DeleteTeamMembershipConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type          DeleteTeamMembershipConflictType
 	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
 }
 
 // DeleteTeamMembershipConflictType is oneOf type of DeleteTeamMembershipConflict.
@@ -30716,11 +30717,17 @@ type DeleteTeamMembershipConflictType string
 // Possible values for DeleteTeamMembershipConflictType.
 const (
 	ProjLastOwnerDeleteTeamMembershipConflict DeleteTeamMembershipConflictType = "proj.last_owner"
+	TeamLastAdminDeleteTeamMembershipConflict DeleteTeamMembershipConflictType = "team.last_admin"
 )
 
 // IsProjLastOwner reports whether DeleteTeamMembershipConflict is ProjLastOwner.
 func (s DeleteTeamMembershipConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerDeleteTeamMembershipConflict
+}
+
+// IsTeamLastAdmin reports whether DeleteTeamMembershipConflict is TeamLastAdmin.
+func (s DeleteTeamMembershipConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeleteTeamMembershipConflict
 }
 
 // SetProjLastOwner sets DeleteTeamMembershipConflict to ProjLastOwner.
@@ -30741,6 +30748,27 @@ func (s DeleteTeamMembershipConflict) GetProjLastOwner() (v ProjLastOwner, ok bo
 func NewProjLastOwnerDeleteTeamMembershipConflict(v ProjLastOwner) DeleteTeamMembershipConflict {
 	var s DeleteTeamMembershipConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeleteTeamMembershipConflict to TeamLastAdmin.
+func (s *DeleteTeamMembershipConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeleteTeamMembershipConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteTeamMembershipConflict is TeamLastAdmin.
+func (s DeleteTeamMembershipConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeleteTeamMembershipConflict returns new DeleteTeamMembershipConflict from TeamLastAdmin.
+func NewTeamLastAdminDeleteTeamMembershipConflict(v TeamLastAdmin) DeleteTeamMembershipConflict {
+	var s DeleteTeamMembershipConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 
@@ -31029,6 +31057,7 @@ type DeleteTeamRoleConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type          DeleteTeamRoleConflictType
 	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
 }
 
 // DeleteTeamRoleConflictType is oneOf type of DeleteTeamRoleConflict.
@@ -31037,11 +31066,17 @@ type DeleteTeamRoleConflictType string
 // Possible values for DeleteTeamRoleConflictType.
 const (
 	ProjLastOwnerDeleteTeamRoleConflict DeleteTeamRoleConflictType = "proj.last_owner"
+	TeamLastAdminDeleteTeamRoleConflict DeleteTeamRoleConflictType = "team.last_admin"
 )
 
 // IsProjLastOwner reports whether DeleteTeamRoleConflict is ProjLastOwner.
 func (s DeleteTeamRoleConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerDeleteTeamRoleConflict
+}
+
+// IsTeamLastAdmin reports whether DeleteTeamRoleConflict is TeamLastAdmin.
+func (s DeleteTeamRoleConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeleteTeamRoleConflict
 }
 
 // SetProjLastOwner sets DeleteTeamRoleConflict to ProjLastOwner.
@@ -31062,6 +31097,27 @@ func (s DeleteTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 func NewProjLastOwnerDeleteTeamRoleConflict(v ProjLastOwner) DeleteTeamRoleConflict {
 	var s DeleteTeamRoleConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeleteTeamRoleConflict to TeamLastAdmin.
+func (s *DeleteTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeleteTeamRoleConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteTeamRoleConflict is TeamLastAdmin.
+func (s DeleteTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeleteTeamRoleConflict returns new DeleteTeamRoleConflict from TeamLastAdmin.
+func NewTeamLastAdminDeleteTeamRoleConflict(v TeamLastAdmin) DeleteTeamRoleConflict {
+	var s DeleteTeamRoleConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 
@@ -85628,6 +85684,52 @@ func (o OptTeamID) Or(d TeamID) TeamID {
 	return d
 }
 
+// NewOptTeamLastAdminDetails returns new OptTeamLastAdminDetails with value set to v.
+func NewOptTeamLastAdminDetails(v TeamLastAdminDetails) OptTeamLastAdminDetails {
+	return OptTeamLastAdminDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamLastAdminDetails is optional TeamLastAdminDetails.
+type OptTeamLastAdminDetails struct {
+	Value TeamLastAdminDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamLastAdminDetails was set.
+func (o OptTeamLastAdminDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamLastAdminDetails) Reset() {
+	var v TeamLastAdminDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamLastAdminDetails) SetTo(v TeamLastAdminDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamLastAdminDetails) Get() (v TeamLastAdminDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamLastAdminDetails) Or(d TeamLastAdminDetails) TeamLastAdminDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptTeamLocator returns new OptTeamLocator with value set to v.
 func NewOptTeamLocator(v TeamLocator) OptTeamLocator {
 	return OptTeamLocator{
@@ -115857,6 +115959,7 @@ type SetTeamRoleConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type              SetTeamRoleConflictType
 	ProjLastOwner     ProjLastOwner
+	TeamLastAdmin     TeamLastAdmin
 	TeamUserNotActive TeamUserNotActive
 }
 
@@ -115866,12 +115969,18 @@ type SetTeamRoleConflictType string
 // Possible values for SetTeamRoleConflictType.
 const (
 	ProjLastOwnerSetTeamRoleConflict     SetTeamRoleConflictType = "proj.last_owner"
+	TeamLastAdminSetTeamRoleConflict     SetTeamRoleConflictType = "team.last_admin"
 	TeamUserNotActiveSetTeamRoleConflict SetTeamRoleConflictType = "team.user_not_active"
 )
 
 // IsProjLastOwner reports whether SetTeamRoleConflict is ProjLastOwner.
 func (s SetTeamRoleConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerSetTeamRoleConflict
+}
+
+// IsTeamLastAdmin reports whether SetTeamRoleConflict is TeamLastAdmin.
+func (s SetTeamRoleConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminSetTeamRoleConflict
 }
 
 // IsTeamUserNotActive reports whether SetTeamRoleConflict is TeamUserNotActive.
@@ -115897,6 +116006,27 @@ func (s SetTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 func NewProjLastOwnerSetTeamRoleConflict(v ProjLastOwner) SetTeamRoleConflict {
 	var s SetTeamRoleConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets SetTeamRoleConflict to TeamLastAdmin.
+func (s *SetTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminSetTeamRoleConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SetTeamRoleConflict is TeamLastAdmin.
+func (s SetTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminSetTeamRoleConflict returns new SetTeamRoleConflict from TeamLastAdmin.
+func NewTeamLastAdminSetTeamRoleConflict(v TeamLastAdmin) SetTeamRoleConflict {
+	var s SetTeamRoleConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 
@@ -120069,6 +120199,59 @@ func (s *TeamFilterField) UnmarshalText(data []byte) error {
 }
 
 type TeamID string
+
+// Merged schema.
+// Ref: #
+type TeamLastAdmin struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamLastAdminDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamLastAdmin) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamLastAdmin) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamLastAdmin) GetDetails() OptTeamLastAdminDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamLastAdmin) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamLastAdmin) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamLastAdmin) SetDetails(val OptTeamLastAdminDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamLastAdminDetails map[string]jx.Raw
+
+func (s *TeamLastAdminDetails) init() TeamLastAdminDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // Names a team with exactly one of `team_id` or `name`. Sending both or neither is
 // `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.

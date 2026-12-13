@@ -1090,8 +1090,18 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		gomock.InOrder(
 			expectRead(s, testMembership(domain.MembershipStatusActive, created), nil),
 			s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return(nil, nil),
+			s.EXPECT().LockActiveTeamAdmins(gomock.Any(), "proj_1", "team_1").Return([]string{"user_2"}, 2, nil),
 			update,
 		)
+	}
+	// expectAdmins pins the last-admin check after the last-owner check.
+	expectAdmins := func(s *servicemocks.MockAllStatements, admins []string, members int, then ...any) {
+		calls := []any{
+			expectRead(s, testMembership(domain.MembershipStatusActive, created), nil),
+			s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return(nil, nil),
+			s.EXPECT().LockActiveTeamAdmins(gomock.Any(), "proj_1", "team_1").Return(admins, members, nil),
+		}
+		gomock.InOrder(append(calls, then...)...)
 	}
 	removeStatus := func(s *servicemocks.MockAllStatements) *servicemocks.MockAllStatementsUpdateTeamMembershipStatusCall {
 		return s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusRemoved)
@@ -1119,6 +1129,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 					s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return([]string{"proj_c"}, nil),
 					s.EXPECT().LockProject(gomock.Any(), "proj_c").Return(nil),
 					s.EXPECT().ListProjectsLosingLastOwner(gomock.Any(), "user_1", "team_1").Return(nil, nil),
+					s.EXPECT().LockActiveTeamAdmins(gomock.Any(), "proj_1", "team_1").Return([]string{"user_1", "user_2"}, 2, nil),
 					removeStatus(s).Return(true, nil),
 				)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
@@ -1174,6 +1185,29 @@ func TestTeamService_RemoveMember(t *testing.T) {
 				)
 			},
 			wantErr: domain.ErrProjectLastOwner(nil),
+		},
+		{
+			name: "the last active admin is refused while other members stay",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				expectAdmins(s, []string{"user_1"}, 2)
+			},
+			wantErr: domain.ErrTeamLastAdmin(),
+		},
+		{
+			name: "the last active admin may leave as the last member",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				expectAdmins(s, []string{"user_1"}, 1, removeStatus(s).Return(true, nil))
+				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
+			},
+			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
+		},
+		{
+			name: "a team with no admin left lets a member go",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				expectAdmins(s, nil, 3, removeStatus(s).Return(true, nil))
+				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
+			},
+			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
 		},
 		{
 			name: "a storage failure is internal",
