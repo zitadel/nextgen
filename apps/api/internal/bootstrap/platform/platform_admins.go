@@ -42,6 +42,16 @@ func ReconcilePlatformAdmins(ctx context.Context, pool service.StatementPool, pl
 	held := make(map[string]bool, len(current))
 	for _, a := range current {
 		held[a.PrincipalID] = true
+		if listed[a.PrincipalID] && !grantedByConfig(a) {
+			// The API granted it before configuration listed the user:
+			// configuration takes the row over, so the API, which only
+			// removes rows it granted, cannot remove a listed admin.
+			if err := takeOverOperator(ctx, pool, a); err != nil {
+				return fmt.Errorf("take over platform admin %q: %w", a.PrincipalID, err)
+			}
+			slog.Info("platform admins: now configured", slog.String("user_id", a.PrincipalID))
+			continue
+		}
 		if listed[a.PrincipalID] || !grantedByConfig(a) {
 			continue
 		}
@@ -96,13 +106,35 @@ func grantOperator(ctx context.Context, pool service.StatementPool, platformProj
 		if err := tx.Statements().CreateAuthzAssignment(ctx, a); err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentCreated, a, domain.RoleAssignmentCreatedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		})
+		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentCreated, a, domain.NewRoleAssignmentCreatedPayload(a))
 	})
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
+		return nil
+	}
+	return err
+}
+
+// takeOverOperator replaces a platform admin row the API granted with the
+// one configuration writes, in one transaction, with both events.
+func takeOverOperator(ctx context.Context, pool service.StatementPool, a *domain.AuthzAssignment) error {
+	err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		stmts := tx.Statements()
+		err := stmts.RevokeAuthzAssignment(ctx, a.ProjectID, a.ID)
+		if errors.Is(err, new(database.NoRowFoundError)) {
+			// Revoked meanwhile: the grant below still makes them one.
+		} else if err != nil {
+			return err
+		} else if err := emitOperatorEvent(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, a, domain.NewRoleAssignmentDeletedPayload(a)); err != nil {
+			return err
+		}
+		configured := domain.NewPlatformAdminAssignment(a.ProjectID, a.PrincipalID)
+		if err := stmts.CreateAuthzAssignment(ctx, configured); err != nil {
+			return err
+		}
+		return emitOperatorEvent(ctx, stmts, domain.EventTypeRoleAssignmentCreated, configured, domain.NewRoleAssignmentCreatedPayload(configured))
+	})
+	if _, ok := errors.AsType[*database.UniqueError](err); ok {
+		// Another replica took it over first.
 		return nil
 	}
 	return err
@@ -117,11 +149,7 @@ func revokeOperator(ctx context.Context, pool service.StatementPool, a *domain.A
 		if err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, a, domain.RoleAssignmentDeletedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		})
+		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, a, domain.NewRoleAssignmentDeletedPayload(a))
 	})
 }
 

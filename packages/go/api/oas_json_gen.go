@@ -66980,6 +66980,8 @@ func (s *EventMetadataAuthorizationPath) Decode(d *jx.Decoder) error {
 	switch EventMetadataAuthorizationPath(v) {
 	case EventMetadataAuthorizationPathPlatformAdmin:
 		*s = EventMetadataAuthorizationPathPlatformAdmin
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
+		*s = EventMetadataAuthorizationPathOwningTeamRecovery
 	default:
 		*s = EventMetadataAuthorizationPath(v)
 	}
@@ -169590,12 +169592,26 @@ func (s *RoleAssignmentPayload) encodeFields(e *jx.Encoder) {
 			s.Role.Encode(e)
 		}
 	}
+	{
+		if s.Resource.Set {
+			e.FieldStart("resource")
+			s.Resource.Encode(e)
+		}
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfRoleAssignmentPayload = [3]string{
+var jsonFieldsNameOfRoleAssignmentPayload = [5]string{
 	0: "principal_type",
 	1: "principal_id",
 	2: "role",
+	3: "resource",
+	4: "team_id",
 }
 
 // Decode decodes RoleAssignmentPayload from json.
@@ -169635,6 +169651,26 @@ func (s *RoleAssignmentPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"role\"")
+			}
+		case "resource":
+			if err := func() error {
+				s.Resource.Reset()
+				if err := s.Resource.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resource\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
 			}
 		default:
 			return d.Skip()
