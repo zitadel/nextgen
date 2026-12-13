@@ -201,7 +201,7 @@ A successful revoke reads the list again. Revoking one app and revoking all of t
 
 The visitor can type an optional name before adding a passkey with "Add passkey". The browser then asks for the passkey, and the name is sent with it. The visitor can rename a passkey in its row with "Rename". The visitor can remove a passkey, and removing asks for confirmation first. The confirmation says that the visitor can no longer sign in with the passkey, and that personal access tokens stop working.
 
-The server limits a name to 64 characters and shows its message when it refuses a name. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
+The server limits a name to 64 characters, and the section says when a name is refused. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
 
 A change that needs a recent sign-in, such as unlinking an account or adding or removing a passkey, is refused with the text "sign out and sign in again" and a 15-minute limit. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page. The link returns the visitor to the page they were on. Without `sign-in-url`, the section shows the message alone.
 
