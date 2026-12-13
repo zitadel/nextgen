@@ -140,6 +140,18 @@ describe("<zitadel-my-*> element", () => {
     );
   });
 
+  it("names a standalone section after the heading it shows", async () => {
+    const element = mount("<test-my-element></test-my-element>");
+
+    await shows(element, '[data-list="first"]', "a");
+
+    const region = element.shadowRoot?.querySelector("section");
+    expect(region?.getAttribute("aria-labelledby")).toBe(
+      element.shadowRoot?.querySelector("h1")?.id,
+    );
+    expect(element.shadowRoot?.querySelector("h1")?.id).toBeTruthy();
+  });
+
   it.each([
     ["alert", "Could not save your changes. Please try again.", true],
     ["status", "Saved.", false],

@@ -308,6 +308,16 @@ Plain text goes through the `heading` attribute of `<zitadel-session>` or throug
 
 A tab that the page draws itself takes no content from your page. Nest the section to fill its slots. The framework SDKs pass the same children through.
 
+In Svelte, pass content with a `slot` attribute inside a `children` snippet. Svelte takes a `slot` attribute on a direct child of a component as its own named slot, so the element never receives it:
+
+```svelte
+<ZitadelLogout {project}>
+  {#snippet children()}
+    <a slot="actions" href="/billing">Billing</a>
+  {/snippet}
+</ZitadelLogout>
+```
+
 ### Templates
 
 The account elements take no template. The login component's template is a server-side branding template, sanitised to static markup, and these sections need live forms and buttons. `<zitadel-logout>` keeps its `<template>` child, which replaces the whole menu.

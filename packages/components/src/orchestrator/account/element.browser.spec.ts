@@ -189,6 +189,18 @@ describe("the styling hooks of a section (chromium)", () => {
     expect(element?.matches(":state(loading)")).toBe(false);
   });
 
+  it("matches the error state when the sessions cannot be read", async ({ worker }) => {
+    serveSessions(worker);
+    worker.use(
+      http.get("*/users/me/sessions", () => {
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const element = document.querySelector("zitadel-my-sessions");
+
+    await expect.poll(() => element?.matches(":state(error)")).toBe(true);
+  });
+
   it("matches the empty state and shows the slotted content", async ({ worker }) => {
     serveSessions(worker);
     worker.use(
