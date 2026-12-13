@@ -1,5 +1,5 @@
 import type { ListMyPasskeys200PasskeysItem } from "@zitadel/api/generated/model";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { apiErrorCode } from "@zitadel/api/runtime/fetch";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
 import { css, html } from "lit";
 
@@ -24,16 +24,15 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
 class PasskeysUnsupportedError extends Error {}
 
 /**
- * Turns a refusal of a passkey name into the server's own message, which says what it does not
- * accept.
+ * Turns a refusal of a passkey name into what the visitor is told.
  *
+ * @param context - The helpers that translate the text.
  * @param error - What the request rejected with.
- * @returns The server's message, or `undefined` for the general text.
+ * @returns The text, or `undefined` for the general one.
  */
-function nameRefusal(error: unknown): string | undefined {
-  const body = error instanceof ApiError ? (error.body as { message?: unknown } | null) : null;
-  return apiErrorCode(error) === "req.invalid" && typeof body?.message === "string"
-    ? body.message
+function nameRefusal(context: AccountSectionContext, error: Error): string | undefined {
+  return apiErrorCode(error) === "req.invalid"
+    ? context.text("account.passkeys.name_invalid")
     : undefined;
 }
 
@@ -55,7 +54,7 @@ function nameOf(form: HTMLFormElement): string {
  * @param error - What the request or the browser's prompt rejected with.
  * @returns The text, or `undefined` for the general one.
  */
-function addRefusal(context: AccountSectionContext, error: unknown): string | undefined {
+function addRefusal(context: AccountSectionContext, error: Error): string | undefined {
   if (error instanceof PasskeysUnsupportedError) {
     return context.text("account.passkeys.unsupported");
   }
@@ -68,7 +67,7 @@ function addRefusal(context: AccountSectionContext, error: unknown): string | un
   if (apiErrorCode(error) === "user.sign_in_required") {
     return context.text("account.passkeys.reauth_add");
   }
-  return nameRefusal(error);
+  return nameRefusal(context, error);
 }
 
 /**
@@ -146,7 +145,7 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
             return renamePasskey(client, context.projectId, passkey.id, name, init);
           },
           {
-            errorMessage: nameRefusal,
+            errorMessage: (error) => nameRefusal(context, error),
             successMessage: context.text("account.passkeys.renamed"),
             action: "rename",
             keepOpenOnRefusal: true,
@@ -157,6 +156,7 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
       <zl-field
         name="name"
         data-name
+        data-focus
         label=${context.text("account.passkeys.name")}
         .value=${passkey.name}
         .required=${true}
@@ -164,7 +164,7 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
       <zl-button
         type="submit"
         size="small"
-        label=${context.text("account.details.save")}
+        label=${context.text("account.passkeys.save")}
         .disabled=${context.busy}
       ></zl-button>
       <zl-button
@@ -172,7 +172,7 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
         size="small"
         hierarchy="secondary"
         data-rename-cancel
-        label=${context.text("account.confirm.cancel")}
+        label=${context.text("action.cancel")}
         @click=${() => {
           context.confirm("");
         }}
@@ -199,13 +199,13 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
       <div class="account-item-body">
         <span>${passkey.name || context.text("account.passkeys.default_name")}</span>
         <span class="account-item-detail">
-          ${context.text("account.passkeys.created", { time: formatTimestamp(passkey.created_at) })}
+          ${context.text("account.passkeys.created", { time: formatTimestamp(passkey.created_at, context.language) })}
         </span>
         <span class="account-item-detail">
           ${
             passkey.last_used_at
               ? context.text("account.passkeys.last_used", {
-                  time: formatTimestamp(passkey.last_used_at),
+                  time: formatTimestamp(passkey.last_used_at, context.language),
                 })
               : context.text("account.passkeys.never_used")
           }
@@ -213,6 +213,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
       </div>
       <zl-button
         data-rename=${passkey.id}
+        data-ask=${`rename:${passkey.id}`}
         size="small"
         hierarchy="secondary"
         label=${context.text("account.passkeys.rename")}
@@ -277,17 +278,24 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
         data-add-form
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
-          const name = nameOf(event.currentTarget as HTMLFormElement);
-          void context.write(
-            (client, init) => {
-              return register(client, context.projectId, name, init);
-            },
-            {
-              errorMessage: (error) => addRefusal(context, error),
-              successMessage: context.text("account.passkeys.saved"),
-              action: "add",
-            },
-          );
+          const form = event.currentTarget as HTMLFormElement;
+          const name = nameOf(form);
+          void context
+            .write(
+              (client, init) => {
+                return register(client, context.projectId, name, init);
+              },
+              {
+                errorMessage: (error) => addRefusal(context, error),
+                successMessage: context.text("account.passkeys.saved"),
+                action: "add",
+              },
+            )
+            .then((added) => {
+              if (added) {
+                form.reset();
+              }
+            });
         }}
       >
         <zl-field

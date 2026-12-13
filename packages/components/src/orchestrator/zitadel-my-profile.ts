@@ -19,15 +19,14 @@ import "../atoms/index.js";
  * @param passed - The value the page handed over last time, `undefined` when none.
  * @returns `true` when the page may hand over its value.
  */
-function unset(value: unknown, passed: unknown): boolean {
+function unset<Value>(value: Value, passed: Value | undefined): boolean {
   return value === undefined || value === "" || value === passed;
 }
 
 /**
- * The project settings the page hands a nested section, with each one writable, as the section's
- * own properties are.
+ * The project settings the page handed a nested section.
  */
-type HandedSettings = { -readonly [Key in keyof MyTabProps]?: MyTabProps[Key] };
+type HandedSettings = Partial<MyTabProps>;
 
 /**
  * The DOM id of a tab's button, which its panel names as its label.
@@ -310,35 +309,12 @@ export class ZitadelMyProfile extends ZitadelMyBase {
    */
   private passSettings(child: ZitadelMyElement): void {
     const passed = this.passedSettings.get(child) ?? {};
-    const props = this.tabProps();
-    const patch: HandedSettings = {};
-    if (unset(child.project, passed.project)) {
-      patch.project = props.project;
-    }
-    if (unset(child.projectId, passed.projectId)) {
-      patch.projectId = props.projectId;
-    }
-    if (unset(child.proxyPath, passed.proxyPath)) {
-      patch.proxyPath = props.proxyPath;
-    }
-    if (unset(child.url, passed.url)) {
-      patch.url = props.url;
-    }
-    if (unset(child.publishableKey, passed.publishableKey)) {
-      patch.publishableKey = props.publishableKey;
-    }
-    if (unset(child.theme, passed.theme)) {
-      patch.theme = props.theme;
-    }
-    if (unset(child.lang, passed.lang)) {
-      patch.lang = props.lang;
-    }
-    if (unset(child.locales, passed.locales)) {
-      patch.locales = props.locales;
-    }
-    if (unset(child.signInUrl, passed.signInUrl)) {
-      patch.signInUrl = props.signInUrl;
-    }
+    const patch = Object.fromEntries(
+      Object.entries(this.tabProps()).filter(([name]) => {
+        const key = name as keyof MyTabProps;
+        return unset(child[key], passed[key]);
+      }),
+    ) as HandedSettings;
     this.passedSettings.set(child, { ...passed, ...patch });
     Object.assign(child, { ...patch, embedded: true });
   }

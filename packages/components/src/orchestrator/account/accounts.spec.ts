@@ -55,6 +55,22 @@ describe("the accounts section", () => {
     expect(element.shadowRoot?.querySelector("[data-confirm]")).toBeNull();
   });
 
+  accountTest("writes the dates in the element's language", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    element.lang = "de";
+
+    const row = await found(element, '[data-link="idl_1"]');
+    await vi.waitFor(() => {
+      expect(row.textContent).toContain(".10.2026");
+    });
+  });
+
   accountTest("unlinks once confirmed", async ({ api, mount }) => {
     let list = [LINK];
     api.use(

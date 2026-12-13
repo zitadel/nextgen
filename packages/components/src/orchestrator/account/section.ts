@@ -1,5 +1,5 @@
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import type { CSSResult } from "lit";
+import type { CSSResult, TemplateResult } from "lit";
 
 /**
  * The content of one account element, such as the profile or the signed-in devices.
@@ -14,7 +14,7 @@ import type { CSSResult } from "lit";
  *
  * @typeParam Data - What {@link AccountSection.load} resolves to.
  */
-export interface AccountSection<Data = unknown> {
+export interface AccountSection<Data extends object | null = object | null> {
   /**
    * A short kebab-case word that names the section in the DOM, such as `details` or `sessions`.
    */
@@ -59,7 +59,7 @@ export interface AccountSection<Data = unknown> {
    * @param context - The signed-in user and the helpers for calling the API.
    * @returns A Lit template.
    */
-  render(data: Data, context: AccountSectionContext): unknown;
+  render(data: Data, context: AccountSectionContext): TemplateResult;
 }
 
 /**
@@ -78,7 +78,7 @@ export interface AccountWriteOptions {
    * Turns a refusal into the text shown to the visitor, such as "The current password is wrong."
    * Returning `undefined` shows the general text.
    */
-  readonly errorMessage?: (error: unknown) => string | undefined;
+  readonly errorMessage?: (error: Error) => string | undefined;
   /**
    * The text shown above the section once the write succeeded, such as "Your profile was saved."
    * It stays until the next write of the section. Leave it out when the change is visible by
@@ -92,11 +92,12 @@ export interface AccountWriteOptions {
   readonly action?: string;
   /**
    * Whether the section reads its data again after the write succeeds. Pass `false` when there is
-   * nothing left to read, as after deleting the account.
+   * nothing left to read, as after deleting the account. Pass `"always"` to read again after a
+   * refusal too, for a write that may have changed part of what it asked for.
    *
    * @defaultValue true
    */
-  readonly reload?: boolean;
+  readonly reload?: boolean | "always";
   /**
    * Whether the question or form the visitor has open stays open, with what they typed, when the
    * server refuses the write. Pass `true` for a form whose text the visitor would lose. It closes
@@ -116,6 +117,11 @@ export interface AccountSectionContext {
    * `project_id`. An empty string when the configuration names none.
    */
   readonly projectId: string;
+  /**
+   * The BCP 47 tag the element renders in, for formatting dates, or an empty string when none is
+   * known.
+   */
+  readonly language: string;
   /**
    * Who is signed in. A section is only ever drawn for a signed-in user.
    */
@@ -177,7 +183,7 @@ export interface AccountSectionContext {
    * @param options - The text of a refusal or a success, and whether to read again.
    * @returns Whether the call succeeded.
    */
-  write(request: AccountRequest<unknown>, options?: AccountWriteOptions): Promise<boolean>;
+  write<Result>(request: AccountRequest<Result>, options?: AccountWriteOptions): Promise<boolean>;
   /**
    * Reads the section's data again, keeping what is on screen until the answer arrives.
    */

@@ -188,6 +188,22 @@ describe("the passkeys section", () => {
     expect((await found(element, '[data-passkey="upk_2"]')).textContent).toContain("Never used");
   });
 
+  accountTest("writes the dates in the element's language", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    element.lang = "de";
+
+    const row = await found(element, '[data-passkey="upk_1"]');
+    await vi.waitFor(() => {
+      expect(row.textContent).toContain(".10.2026");
+    });
+  });
+
   accountTest("renames a passkey in its row", async ({ api, mount }) => {
     let list: readonly Passkey[] = [PASSKEY];
     api.use(
@@ -203,6 +219,8 @@ describe("the passkeys section", () => {
     const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-rename="upk_1"]');
+    const save = await found(element, '[data-passkey="upk_1"] zl-button[type="submit"]');
+    expect(save.getAttribute("label")).toBe("Save");
     (await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value = "Phone";
     const reported: ZitadelProfileUpdateDetail[] = [];
     element.addEventListener("zitadel-profile-update", (event) => {
@@ -215,7 +233,7 @@ describe("the passkeys section", () => {
     expect(reported).toEqual([{ section: "passkeys", action: "rename" }]);
   });
 
-  accountTest("shows the server's message when it refuses a name", async ({ api, mount }) => {
+  accountTest("words a refused name itself", async ({ api, mount }) => {
     api.use(
       passkeys(() => {
         return [PASSKEY];
@@ -233,7 +251,7 @@ describe("the passkeys section", () => {
     (await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value = "Too long";
     (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
 
-    await shows(element, 'section [role="alert"]', "name is too long");
+    await shows(element, 'section [role="alert"]', "That name cannot be used. Try a shorter one.");
     expect((await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value).toBe(
       "Too long",
     );

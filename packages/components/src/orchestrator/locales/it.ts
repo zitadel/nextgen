@@ -376,7 +376,6 @@ export const it: Locale = {
   "account.apps.revoke_all": "Revoca tutte",
   "account.apps.revoke_all_question":
     "Scollegare tutte le app? Ognuna dovrà farti accedere di nuovo.",
-  "account.confirm.cancel": "Annulla",
   "account.passkeys.title": "Passkey",
   "account.passkeys.empty": "Non hai passkey.",
   "account.passkeys.default_name": "Passkey",
@@ -409,6 +408,8 @@ export const it: Locale = {
     "Sei l'unico proprietario di un progetto. Rendi proprietario un'altra persona, poi elimina il tuo account.",
   "account.passkeys.name": "Nome",
   "account.passkeys.name_optional": "Nome (facoltativo)",
+  "account.passkeys.name_invalid": "Questo nome non può essere usato. Provane uno più breve.",
+  "account.passkeys.save": "Salva",
   "account.passkeys.rename": "Rinomina",
   "account.passkeys.renamed": "La tua passkey è stata rinominata.",
   "account.passkeys.last_used": "Usata l'ultima volta {time}",
@@ -475,6 +476,8 @@ export const it: Locale = {
   "account.details.invalid": "Controlla questi campi: {fields}.",
   "account.details.field_taken": "Questo valore è già in uso.",
   "account.details.field_invalid": "Questo valore non è valido.",
+  "account.details.refused": "Alcuni valori non sono validi.",
+  "account.details.value_taken": "Uno dei valori è già in uso.",
   "account.details.yes": "Sì",
   "account.details.no": "No",
 };
