@@ -168,6 +168,12 @@ const LOGOUT_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE
 
 const MY_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE_REASONS };
 
+const MY_SECTION_ONLY: Record<string, string> = {
+  ...MY_ELEMENT_ONLY,
+  embedded:
+    "set by <zitadel-my-profile> on the sections it draws as tabs; a wrapper renders each widget on its own",
+};
+
 type Declaration = { state?: boolean };
 type ElementCtor = (
   | typeof ZitadelMyProfile
@@ -197,7 +203,7 @@ describe("config types ↔ element properties", () => {
     [widgetTags.session, ZitadelSession, SESSION_CONFIG_KEYS, SESSION_ELEMENT_ONLY],
     [widgetTags.logout, ZitadelLogout, LOGOUT_CONFIG_KEYS, LOGOUT_ELEMENT_ONLY],
     [widgetTags.myProfile, ZitadelMyProfile, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
-    [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_SECTION_ONLY],
   ] as const)("<%s>", (tag, ctor, configKeys, elementOnly) => {
     const properties = publicProperties(ctor as ElementCtor, tag);
 
