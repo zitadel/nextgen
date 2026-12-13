@@ -97,6 +97,14 @@ export interface AccountWriteOptions {
    * @defaultValue true
    */
   readonly reload?: boolean;
+  /**
+   * Whether the question or form the visitor has open stays open, with what they typed, when the
+   * server refuses the write. Pass `true` for a form whose text the visitor would lose. It closes
+   * once the write succeeds.
+   *
+   * @defaultValue false
+   */
+  readonly keepOpenOnRefusal?: boolean;
 }
 
 /**
@@ -122,7 +130,7 @@ export interface AccountSectionContext {
   readonly busy: boolean;
   /**
    * The key of the action the visitor is being asked to confirm, or an empty string. A write of
-   * the section withdraws the question.
+   * the section withdraws the question, unless it keeps it open on a refusal.
    */
   readonly confirming: string;
   /**

@@ -149,6 +149,7 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
             errorMessage: nameRefusal,
             successMessage: context.text("account.passkeys.renamed"),
             action: "rename",
+            keepOpenOnRefusal: true,
           },
         );
       }}
