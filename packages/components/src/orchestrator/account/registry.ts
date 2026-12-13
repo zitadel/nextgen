@@ -1,5 +1,5 @@
 import type { TemplateResult } from "lit";
-import { html } from "lit";
+import { html, literal, type StaticValue } from "lit/static-html.js";
 
 import type { ZitadelProject } from "@zitadel/api/config";
 
@@ -80,121 +80,43 @@ export interface MyTab {
 }
 
 /**
+ * The tab of one `<zitadel-my-*>` element, which it draws embedded from the page's configuration.
+ *
+ * @param id - The id of the tab.
+ * @param titleKey - The locale key of the tab label.
+ * @param tag - The tag of the element.
+ * @returns The tab.
+ */
+function sectionTab(id: string, titleKey: string, tag: StaticValue): MyTab {
+  return {
+    id,
+    titleKey,
+    render: (props) => html`<${tag}
+      embedded
+      .project=${props.project}
+      project-id=${props.projectId}
+      proxy-path=${props.proxyPath}
+      url=${props.url}
+      publishable-key=${props.publishableKey}
+      theme=${props.theme}
+      lang=${props.lang}
+      sign-in-url=${props.signInUrl}
+      .locales=${props.locales}
+    ></${tag}>`,
+  };
+}
+
+/**
  * The tabs of `<zitadel-my-profile>`, in the order the navigation lists them. A section adds its
  * tab here, in the order the page should show it. With none, the page shows who is signed in and
  * nothing else.
  */
 export const MY_TABS: readonly MyTab[] = [
-  {
-    id: "details",
-    titleKey: "account.details.title",
-    render: (props) => html`<zitadel-my-details
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-details>`,
-  },
-  {
-    id: "sessions",
-    titleKey: "account.sessions.title",
-    render: (props) => html`<zitadel-my-sessions
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-sessions>`,
-  },
-  {
-    id: "password",
-    titleKey: "account.password.title",
-    render: (props) => html`<zitadel-my-password
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-password>`,
-  },
-  {
-    id: "passkeys",
-    titleKey: "account.passkeys.title",
-    render: (props) => html`<zitadel-my-passkeys
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-passkeys>`,
-  },
-  {
-    id: "accounts",
-    titleKey: "account.accounts.title",
-    render: (props) => html`<zitadel-my-accounts
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-accounts>`,
-  },
-  {
-    id: "apps",
-    titleKey: "account.apps.title",
-    render: (props) => html`<zitadel-my-apps
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-apps>`,
-  },
-  {
-    id: "deletion",
-    titleKey: "account.deletion.title",
-    render: (props) => html`<zitadel-my-deletion
-      embedded
-      .project=${props.project}
-      project-id=${props.projectId}
-      proxy-path=${props.proxyPath}
-      url=${props.url}
-      publishable-key=${props.publishableKey}
-      theme=${props.theme}
-      lang=${props.lang}
-      sign-in-url=${props.signInUrl}
-      .locales=${props.locales}
-    ></zitadel-my-deletion>`,
-  },
+  sectionTab("details", "account.details.title", literal`zitadel-my-details`),
+  sectionTab("sessions", "account.sessions.title", literal`zitadel-my-sessions`),
+  sectionTab("password", "account.password.title", literal`zitadel-my-password`),
+  sectionTab("passkeys", "account.passkeys.title", literal`zitadel-my-passkeys`),
+  sectionTab("accounts", "account.accounts.title", literal`zitadel-my-accounts`),
+  sectionTab("apps", "account.apps.title", literal`zitadel-my-apps`),
+  sectionTab("deletion", "account.deletion.title", literal`zitadel-my-deletion`),
 ];
