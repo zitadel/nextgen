@@ -23,21 +23,22 @@ class PasskeysUnsupportedError extends Error {}
 /**
  * Turns a failure to add a passkey into what the visitor is told.
  *
+ * @param context - The helpers that translate the text.
  * @param error - What the request or the browser's prompt rejected with.
  * @returns The text, or `undefined` for the general one.
  */
-function addRefusal(error: unknown): string | undefined {
+function addRefusal(context: AccountSectionContext, error: unknown): string | undefined {
   if (error instanceof PasskeysUnsupportedError) {
-    return "This browser does not support passkeys.";
+    return context.text("account.passkeys.unsupported");
   }
   if (error instanceof DOMException) {
     if (error.name === "InvalidStateError") {
-      return "This device already has a passkey for your account.";
+      return context.text("account.passkeys.duplicate");
     }
-    return "No passkey was added: the request was cancelled or timed out.";
+    return context.text("account.passkeys.cancelled");
   }
   if (apiErrorCode(error) === "user.sign_in_required") {
-    return "For your security, sign out and sign in again, then add the passkey within 15 minutes.";
+    return context.text("account.passkeys.reauth_add");
   }
   return undefined;
 }
@@ -45,15 +46,16 @@ function addRefusal(error: unknown): string | undefined {
 /**
  * Turns the server's refusal of a removal into what the visitor is told.
  *
+ * @param context - The helpers that translate the text.
  * @param error - What the request rejected with.
  * @returns The text, or `undefined` for the general one.
  */
-function removeRefusal(error: unknown): string | undefined {
+function removeRefusal(context: AccountSectionContext, error: unknown): string | undefined {
   switch (apiErrorCode(error)) {
     case "user.sign_in_required":
-      return "For your security, sign out and sign in again, then remove the passkey within 15 minutes.";
+      return context.text("account.passkeys.reauth_remove");
     case "user.last_sign_in_method":
-      return "This passkey is your only way to sign in, so it cannot be removed.";
+      return context.text("account.passkeys.last_method");
     default:
       return undefined;
   }
@@ -103,20 +105,24 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
   return html`
     <li class="account-item" data-passkey=${passkey.id}>
       <div class="account-item-body">
-        <span>${passkey.name || "Passkey"}</span>
-        <span class="account-item-detail">Added ${formatTimestamp(passkey.created_at)}</span>
+        <span>${passkey.name || context.text("account.passkeys.default_name")}</span>
+        <span class="account-item-detail">
+          ${context.text("account.passkeys.created", { time: formatTimestamp(passkey.created_at) })}
+        </span>
       </div>
       ${renderConfirmed(context, {
         key: passkey.id,
-        label: "Remove",
-        question:
-          "Remove this passkey? You can no longer sign in with it, and your personal access tokens stop working.",
+        label: context.text("account.passkeys.remove"),
+        question: context.text("account.passkeys.remove_question"),
         run: () => {
           void context.write(
             (client, init) => {
               return deletePasskey(client, context.projectId, passkey.id, init);
             },
-            { errorMessage: removeRefusal },
+            {
+              errorMessage: (error) => removeRefusal(context, error),
+              action: "remove",
+            },
           );
         },
       })}
@@ -129,7 +135,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
  */
 export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysItem[]> = {
   id: "passkeys",
-  title: "Passkeys",
+  title: "account.passkeys.title",
   styles: listStyles,
   load(context) {
     return context.read((client, init) => {
@@ -140,7 +146,7 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
     return html`
       ${
         passkeys.length === 0
-          ? html`<p class="account-note">You have no passkeys.</p>`
+          ? html`<p class="account-note">${context.text("account.passkeys.empty")}</p>`
           : html`<ul class="account-list">
             ${passkeys.map((passkey) => {
               return renderPasskey(passkey, context);
@@ -151,14 +157,18 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
         <zl-button
           data-add
           size="small"
-          label="Add passkey"
+          label=${context.text("account.passkeys.add")}
           .disabled=${context.busy}
           @click=${() => {
             void context.write(
               (client, init) => {
                 return register(client, context.projectId, init);
               },
-              { errorMessage: addRefusal, successMessage: "Your passkey was added." },
+              {
+                errorMessage: (error) => addRefusal(context, error),
+                successMessage: context.text("account.passkeys.saved"),
+                action: "add",
+              },
             );
           }}
         ></zl-button>

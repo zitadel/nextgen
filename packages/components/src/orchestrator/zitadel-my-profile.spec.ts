@@ -1,0 +1,180 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { html } from "lit";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
+
+import type { MyTab } from "./account/registry.js";
+import { ZitadelMyProfile } from "./zitadel-my-profile.js";
+
+/**
+ * jsdom-friendly behaviour of `<zitadel-my-profile>`: who it says is signed in, and how its tabs
+ * are listed and selected. No tab ships on this branch, so these tests give the page its own tabs
+ * through a subclass.
+ */
+const API_BASE = "https://account.test.invalid";
+
+const server = setupServer(...setupMockHandlers().handlers);
+
+let tabs: readonly MyTab[] = [];
+
+class TestProfile extends ZitadelMyProfile {
+  protected override get tabs(): readonly MyTab[] {
+    return tabs;
+  }
+}
+
+customElements.define("test-my-profile", TestProfile);
+
+/** A tab whose body is a paragraph naming the tab. */
+function tab(id: string): MyTab {
+  return {
+    id,
+    titleKey: `Title of ${id}`,
+    render: () => html`<p data-body=${id}>Body of ${id}</p>`,
+  };
+}
+
+function signIn(): void {
+  applySession({
+    project_id: "test",
+    user_id: "user_test",
+    user: {
+      user_id: "user_test",
+      identifier: "alice@acme.com",
+      identifier_property: "email",
+    },
+  });
+}
+
+function text(element: Element, selector: string): string | undefined {
+  return element.shadowRoot?.querySelector(selector)?.textContent?.trim();
+}
+
+describe("<zitadel-my-profile>", () => {
+  let host: HTMLDivElement;
+
+  beforeAll(() => {
+    server.listen({ onUnhandledRequest: "error" });
+  });
+
+  beforeEach(() => {
+    _resetConfigForTesting();
+    configureZitadel({ proxyPath: API_BASE, projectId: "test" });
+    tabs = [];
+    signIn();
+    host = document.createElement("div");
+    document.body.appendChild(host);
+  });
+
+  afterEach(() => {
+    host.remove();
+    clearSession();
+    server.resetHandlers();
+  });
+
+  afterAll(() => {
+    server.close();
+  });
+
+  function mount(markup = "<test-my-profile></test-my-profile>"): ZitadelMyProfile {
+    host.innerHTML = markup;
+    return host.firstElementChild as ZitadelMyProfile;
+  }
+
+  /** Waits until the element shows `expected` in the node `selector` finds. */
+  async function shows(element: Element, selector: string, expected: string): Promise<void> {
+    await vi.waitFor(() => {
+      expect(text(element, selector)).toBe(expected);
+    });
+  }
+
+  it("shows who is signed in and nothing else when there are no tabs", async () => {
+    const element = mount("<zitadel-my-profile></zitadel-my-profile>");
+
+    await shows(element, ".identity-name", "alice@acme.com");
+
+    expect(element.shadowRoot?.querySelector("nav")).toBeNull();
+    expect(element.shadowRoot?.querySelector(".panel")).toBeNull();
+  });
+
+  it("says that nobody is signed in", async () => {
+    clearSession();
+    const element = mount();
+
+    await shows(element, ".state", "You are not signed in.");
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("shows the error when the session cannot be read", async () => {
+    server.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 500 })));
+    const element = mount();
+
+    await shows(element, '[role="alert"]', "Could not load the session. Please try again.");
+  });
+
+  it("lists the tabs as a tab list and draws the first tab's element", async () => {
+    tabs = [tab("first"), tab("second")];
+    const element = mount();
+
+    await shows(element, "[data-body]", "Body of first");
+
+    const buttons = [...(element.shadowRoot?.querySelectorAll('[role="tab"]') ?? [])];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      "Title of first",
+      "Title of second",
+    ]);
+    expect(buttons.map((button) => button.getAttribute("aria-selected"))).toEqual([
+      "true",
+      "false",
+    ]);
+  });
+
+  it("draws the tab picked in the navigation, and only that one", async () => {
+    tabs = [tab("first"), tab("second")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+
+    element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+
+    await shows(element, "[data-body]", "Body of second");
+    expect(element.shadowRoot?.querySelectorAll("[data-body]")).toHaveLength(1);
+  });
+
+  it("moves the selection and the focus with the arrow keys", async () => {
+    tabs = [tab("first"), tab("second"), tab("third")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    const list = element.shadowRoot?.querySelector<HTMLElement>('[role="tablist"]');
+
+    list?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+
+    await shows(element, "[data-body]", "Body of second");
+    expect(element.shadowRoot?.activeElement?.getAttribute("data-tab")).toBe("second");
+  });
+
+  it("wraps from the last tab to the first with the arrow keys", async () => {
+    tabs = [tab("first"), tab("second")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    const list = element.shadowRoot?.querySelector<HTMLElement>('[role="tablist"]');
+
+    list?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+
+    await shows(element, "[data-body]", "Body of second");
+  });
+
+  it("answers a child's signed-out event by switching to the signed-out state", async () => {
+    tabs = [tab("first")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    const panel = element.shadowRoot?.querySelector<HTMLElement>(".panel");
+
+    panel?.dispatchEvent(new CustomEvent("zl-session-ended", { bubbles: false }));
+
+    await shows(element, ".state", "You are not signed in.");
+  });
+});

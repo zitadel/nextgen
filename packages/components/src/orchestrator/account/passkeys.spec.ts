@@ -48,7 +48,7 @@ describe("the passkeys section", () => {
       }),
     );
 
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await shows(element, "section .account-note", "You have no passkeys.");
     await found(element, "[data-add]");
@@ -60,7 +60,7 @@ describe("the passkeys section", () => {
         return [];
       }),
     );
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await press(element, "[data-add]");
 
@@ -73,7 +73,7 @@ describe("the passkeys section", () => {
         return [PASSKEY];
       }),
     );
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-ask="upk_1"]');
     await press(element, "[data-cancel]");
@@ -93,7 +93,7 @@ describe("the passkeys section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-ask="upk_1"]');
     await press(element, "[data-confirm]");
@@ -108,7 +108,7 @@ describe("the passkeys section", () => {
       }),
       refusedRemoval("user.last_sign_in_method", 409),
     );
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-ask="upk_1"]');
     await press(element, "[data-confirm]");
@@ -128,7 +128,7 @@ describe("the passkeys section", () => {
       }),
       refusedRemoval("user.sign_in_required", 403),
     );
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-ask="upk_1"]');
     await press(element, "[data-confirm]");
@@ -154,7 +154,7 @@ describe("the passkeys section", () => {
         );
       }),
     );
-    const element = mount("passkeys");
+    const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-ask="upk_1"]');
     await press(element, "[data-confirm]");

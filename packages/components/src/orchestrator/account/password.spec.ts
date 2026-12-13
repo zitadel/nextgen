@@ -25,7 +25,7 @@ describe("the password section", () => {
   accountTest("asks for both passwords, for password managers", async ({ api, mount }) => {
     api.use(hasPassword());
 
-    const element = mount("password");
+    const element = mount("zitadel-my-password");
 
     expect((await found<ZlField>(element, '[name="current_password"]')).autocomplete).toBe(
       "current-password",
@@ -42,7 +42,7 @@ describe("the password section", () => {
       }),
     );
 
-    const element = mount("password");
+    const element = mount("zitadel-my-password");
 
     await shows(
       element,
@@ -59,7 +59,7 @@ describe("the password section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("password");
+    const element = mount("zitadel-my-password");
 
     const { currentField, nextField } = await submit(element, "old secret", "new secret");
 
@@ -70,7 +70,7 @@ describe("the password section", () => {
 
   accountTest("marks an empty input", async ({ api, mount }) => {
     api.use(hasPassword());
-    const element = mount("password");
+    const element = mount("zitadel-my-password");
 
     const { currentField, nextField } = await submit(element, "", "new secret");
 
@@ -97,7 +97,7 @@ describe("the password section", () => {
           return HttpResponse.json({ code, message: "no", details: { details } }, { status });
         }),
       );
-      const element = mount("password");
+      const element = mount("zitadel-my-password");
 
       await submit(element, "old secret", "new secret");
 

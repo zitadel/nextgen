@@ -17,7 +17,7 @@ async function press(element: Element, selector: string): Promise<void> {
   (await found(element, selector)).click();
 }
 
-describe("the linked accounts section", () => {
+describe("the accounts section", () => {
   accountTest("says when no account is linked", async ({ api, mount }) => {
     api.use(
       links(() => {
@@ -25,7 +25,7 @@ describe("the linked accounts section", () => {
       }),
     );
 
-    const element = mount("linked-accounts");
+    const element = mount("zitadel-my-accounts");
 
     await shows(element, "section .state", "No accounts are linked.");
   });
@@ -36,7 +36,7 @@ describe("the linked accounts section", () => {
         return [LINK];
       }),
     );
-    const element = mount("linked-accounts");
+    const element = mount("zitadel-my-accounts");
 
     await press(element, '[data-ask="idl_1"]');
     await press(element, "[data-cancel]");
@@ -56,7 +56,7 @@ describe("the linked accounts section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("linked-accounts");
+    const element = mount("zitadel-my-accounts");
 
     await press(element, '[data-ask="idl_1"]');
     await press(element, "[data-confirm]");
@@ -76,7 +76,7 @@ describe("the linked accounts section", () => {
         );
       }),
     );
-    const element = mount("linked-accounts");
+    const element = mount("zitadel-my-accounts");
 
     await press(element, '[data-ask="idl_1"]');
     await press(element, "[data-confirm]");
@@ -103,7 +103,7 @@ describe("the linked accounts section", () => {
         );
       }),
     );
-    const element = mount("linked-accounts");
+    const element = mount("zitadel-my-accounts");
 
     await press(element, '[data-ask="idl_1"]');
     await press(element, "[data-confirm]");

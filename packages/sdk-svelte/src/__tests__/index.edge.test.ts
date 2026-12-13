@@ -3,7 +3,13 @@ import type { Component } from "svelte";
 import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contract/client-edge";
 
 import {
-  ZitadelAccount,
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPasskeys,
+  ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -19,7 +25,13 @@ const render = async <Props extends object>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
-  account: ZitadelAccount,
+  myProfile: ZitadelMyProfile,
+  myPassword: ZitadelMyPassword,
+  myAccounts: ZitadelMyAccounts,
+  myApps: ZitadelMyApps,
+  myPasskeys: ZitadelMyPasskeys,
+  myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

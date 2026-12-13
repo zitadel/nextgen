@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _resetConfigForTesting } from "@zitadel/api/config";
 
-import "./zitadel-account.js";
 import "./zitadel-login.js";
 import "./zitadel-logout.js";
+import "./zitadel-my-profile.js";
 import "./zitadel-session.js";
-import { ZitadelAccount } from "./zitadel-account.js";
 import { ZitadelLogin } from "./zitadel-login.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
+import { ZitadelMyProfile } from "./zitadel-my-profile.js";
 import { ZitadelSession } from "./zitadel-session.js";
 
 /**
  * jsdom-friendly conformance checks for the shared orchestrator surface
  * contract (`surface.ts`): `<zitadel-login>`, `<zitadel-session>` and
- * `<zitadel-account>` expose the same `variant`/`theme` pair with the same defaults, and every
+ * `<zitadel-my-profile>` expose the same `variant`/`theme` pair with the same defaults, and every
  * orchestrator element (logout included) resolves an explicit `theme` to the
  * `data-theme` host stamp the token sheets key off. Explicit modes bypass
  * `matchMedia`, so these assertions don't depend on jsdom's media-query
@@ -56,7 +56,7 @@ describe("orchestrator surface contract", () => {
   describe.each([
     ["zitadel-login", ZitadelLogin],
     ["zitadel-session", ZitadelSession],
-    ["zitadel-account", ZitadelAccount],
+    ["zitadel-my-profile", ZitadelMyProfile],
   ] as const)("<%s>", (tag, ctor) => {
     it("declares variant and theme as public reactive properties", () => {
       // Force Lit finalization so `elementProperties` is fully populated
@@ -71,7 +71,7 @@ describe("orchestrator surface contract", () => {
     });
 
     it("defaults to the content-sized widget with no stated theme", async () => {
-      const element = await mount<ZitadelLogin | ZitadelSession | ZitadelAccount>(tag);
+      const element = await mount<ZitadelLogin | ZitadelSession | ZitadelMyProfile>(tag);
       expect(element.variant).toBe("widget");
       expect(element.theme).toBe("");
       // `variant` reflects so host pages can select on it.
@@ -79,7 +79,7 @@ describe("orchestrator surface contract", () => {
     });
 
     it("stamps an explicit theme onto the host", async () => {
-      const element = await mount<ZitadelLogin | ZitadelSession | ZitadelAccount>(tag, (el) => {
+      const element = await mount<ZitadelLogin | ZitadelSession | ZitadelMyProfile>(tag, (el) => {
         el.theme = "light";
       });
       expect(element.dataset.theme).toBe("light");
@@ -92,7 +92,7 @@ describe("orchestrator surface contract", () => {
     });
 
     it("page variant defaults to the dark design-system surface", async () => {
-      const element = await mount<ZitadelLogin | ZitadelSession | ZitadelAccount>(tag, (el) => {
+      const element = await mount<ZitadelLogin | ZitadelSession | ZitadelMyProfile>(tag, (el) => {
         el.variant = "page";
       });
       expect(element.dataset.theme).toBe("dark");

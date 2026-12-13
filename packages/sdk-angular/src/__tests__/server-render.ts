@@ -6,7 +6,13 @@ import { BindHarness, UserBindHarness } from "./lib/hooks/bind-harness.component
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
-import { ZitadelAccount } from "../lib/zitadel-account.component";
+import { ZitadelMyProfile } from "../lib/zitadel-my-profile.component";
+import { ZitadelMyDetails } from "../lib/zitadel-my-details.component";
+import { ZitadelMyPassword } from "../lib/zitadel-my-password.component";
+import { ZitadelMyAccounts } from "../lib/zitadel-my-accounts.component";
+import { ZitadelMyApps } from "../lib/zitadel-my-apps.component";
+import { ZitadelMyPasskeys } from "../lib/zitadel-my-passkeys.component";
+import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
 
 /**
  * Renders `template` to a document string with the real Angular server renderer.
@@ -29,7 +35,13 @@ export async function renderServer(
     imports: [
       BindHarness,
       UserBindHarness,
-      ZitadelAccount,
+      ZitadelMyProfile,
+      ZitadelMyPassword,
+      ZitadelMyAccounts,
+      ZitadelMyApps,
+      ZitadelMyPasskeys,
+      ZitadelMyDetails,
+      ZitadelMySessions,
       ZitadelLogin,
       ZitadelLogout,
       ZitadelSession,

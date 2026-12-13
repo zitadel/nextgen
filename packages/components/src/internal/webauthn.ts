@@ -1,6 +1,6 @@
 /**
  * The two WebAuthn ceremonies and the wire shape of their results, shared by `<zl-passkey>` and
- * the passkeys section of `<zitadel-account>`. The server sends options with base64url strings
+ * the passkeys element `<zitadel-my-passkeys>`. The server sends options with base64url strings
  * where the browser wants `ArrayBuffer`s, and takes the credential back the same way.
  */
 import type { ZlPasskeyResultDetail } from "../atoms/zl-passkey.js";

@@ -6,28 +6,28 @@ import { html } from "lit";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
 
-import type { AccountSection, AccountSectionContext } from "./account/section.js";
-import { ZitadelAccount } from "./zitadel-account.js";
+import type { AccountSection, AccountSectionContext } from "./section.js";
+import { ZitadelMyElement, type ZitadelProfileUpdateDetail } from "./element.js";
 
 /**
- * jsdom-friendly behaviour for `<zitadel-account>`: who it says is signed in, and what it does for
- * the sections it is given. These tests give it their own sections through a subclass; each
- * shipped section has its own spec beside it in `account/`.
+ * jsdom-friendly behaviour of the `<zitadel-my-*>` element base: who it says is signed in, and what
+ * it does for the section its tag gives it. No tag ships on this branch, so these tests give the
+ * base its own section through a subclass.
  */
 const API_BASE = "https://account.test.invalid";
 const CSRF_TOKEN = "csrf_test";
 
 const server = setupServer(...setupMockHandlers().handlers);
 
-let sections: readonly AccountSection[] = [];
+let section: AccountSection = listSection("first", async () => []);
 
-class SectionedAccount extends ZitadelAccount {
-  protected override get availableSections(): readonly AccountSection[] {
-    return sections;
+class TestAccountElement extends ZitadelMyElement {
+  protected override get definition(): AccountSection {
+    return section;
   }
 }
 
-customElements.define("test-zitadel-account", SectionedAccount);
+customElements.define("test-my-element", TestAccountElement);
 
 /** A section that lists strings, and counts how often it was read. */
 function listSection(
@@ -73,7 +73,7 @@ function text(element: Element, selector: string): string | undefined {
   return element.shadowRoot?.querySelector(selector)?.textContent?.trim();
 }
 
-describe("<zitadel-account>", () => {
+describe("<zitadel-my-*> element", () => {
   let host: HTMLDivElement;
 
   beforeAll(() => {
@@ -83,7 +83,7 @@ describe("<zitadel-account>", () => {
   beforeEach(() => {
     _resetConfigForTesting();
     configureZitadel({ proxyPath: API_BASE, projectId: "test" });
-    sections = [];
+    section = listSection("first", async () => ["a"]);
     signIn();
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -99,9 +99,9 @@ describe("<zitadel-account>", () => {
     server.close();
   });
 
-  function mount(markup = "<test-zitadel-account></test-zitadel-account>"): ZitadelAccount {
+  function mount(markup = "<test-my-element></test-my-element>"): TestAccountElement {
     host.innerHTML = markup;
-    return host.firstElementChild as ZitadelAccount;
+    return host.firstElementChild as TestAccountElement;
   }
 
   /** Waits until the element shows `expected` in the node `selector` finds. */
@@ -111,13 +111,22 @@ describe("<zitadel-account>", () => {
     });
   }
 
-  it("shows who is signed in and nothing else when there are no sections", async () => {
+  it("draws the section in a card, under its title as the heading", async () => {
     const element = mount();
 
-    await shows(element, ".identity-name", "alice@acme.com");
+    await shows(element, '[data-list="first"]', "a");
 
-    expect(element.shadowRoot?.querySelector("nav")).toBeNull();
-    expect(element.shadowRoot?.querySelector("section")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-card")).not.toBeNull();
+    expect(text(element, '[part="heading"]')).toBe("Title of first");
+  });
+
+  it("draws only the section when embedded, under an h2 of its own", async () => {
+    const element = mount('<test-my-element embedded=""></test-my-element>');
+
+    await shows(element, '[data-list="first"]', "a");
+
+    expect(element.shadowRoot?.querySelector("zl-card")).toBeNull();
+    expect(text(element, "h2")).toBe("Title of first");
   });
 
   it("says that nobody is signed in", async () => {
@@ -126,7 +135,7 @@ describe("<zitadel-account>", () => {
 
     await shows(element, ".state", "You are not signed in.");
 
-    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+    expect(element.shadowRoot?.querySelector('[data-section="first"]')).toBeNull();
   });
 
   it("shows the error when the session cannot be read", async () => {
@@ -136,51 +145,8 @@ describe("<zitadel-account>", () => {
     await shows(element, '[role="alert"]', "Could not load the session. Please try again.");
   });
 
-  it("lists the sections and shows the first one", async () => {
-    sections = [listSection("first", async () => ["a"]), listSection("second", async () => ["b"])];
-    const element = mount();
-
-    await shows(element, '[data-list="first"]', "a");
-
-    const buttons = [...(element.shadowRoot?.querySelectorAll("nav button") ?? [])];
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
-      "Title of first",
-      "Title of second",
-    ]);
-    expect(buttons.map((button) => button.getAttribute("aria-current"))).toEqual(["true", "false"]);
-  });
-
-  it("shows the section picked in the navigation", async () => {
-    sections = [listSection("first", async () => ["a"]), listSection("second", async () => ["b"])];
-    const element = mount();
-    await shows(element, '[data-list="first"]', "a");
-
-    element.shadowRoot?.querySelector<HTMLButtonElement>('nav [data-section="second"]')?.click();
-
-    await shows(element, '[data-list="second"]', "b");
-    expect(element.shadowRoot?.querySelector('[data-list="first"]')).toBeNull();
-  });
-
-  it("shows only the section the attribute names, without the navigation", async () => {
-    const first = listSection("first", async () => ["a"]);
-    sections = [first, listSection("second", async () => ["b"])];
-    const element = mount('<test-zitadel-account section="second"></test-zitadel-account>');
-
-    await shows(element, '[data-list="second"]', "b");
-
-    expect(element.shadowRoot?.querySelector("nav")).toBeNull();
-    expect(first.reads()).toBe(0);
-  });
-
-  it("says when the section the attribute names does not exist", async () => {
-    sections = [listSection("first", async () => ["a"])];
-    const element = mount('<test-zitadel-account section="nope"></test-zitadel-account>');
-
-    await shows(element, ".state", "This section is not available.");
-  });
-
   it("shows the section's empty message", async () => {
-    sections = [listSection("first", async () => [])];
+    section = listSection("first", async () => []);
     const element = mount();
 
     await shows(element, "section .state", "No first yet.");
@@ -188,15 +154,13 @@ describe("<zitadel-account>", () => {
 
   it("offers to read a failed section again", async () => {
     let failures = 1;
-    sections = [
-      listSection("first", async () => {
-        if (failures > 0) {
-          failures -= 1;
-          throw new Error("unavailable");
-        }
-        return ["a"];
-      }),
-    ];
+    section = listSection("first", async () => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error("unavailable");
+      }
+      return ["a"];
+    });
     const element = mount();
     await shows(element, 'section [role="alert"]', "Could not load this section.");
 
@@ -208,14 +172,14 @@ describe("<zitadel-account>", () => {
   it("sends a write with the session cookie and the CSRF token, then reads again", async () => {
     server.use(csrfAnswers());
     let context: AccountSectionContext | undefined;
-    const section = listSection(
+    const given = listSection(
       "first",
       async () => ["a"],
-      (given) => {
-        context = given;
+      (current) => {
+        context = current;
       },
     );
-    sections = [section];
+    section = given;
     const element = mount();
     await shows(element, '[data-list="first"]', "a");
 
@@ -227,7 +191,29 @@ describe("<zitadel-account>", () => {
     expect(succeeded).toBe(true);
     expect(sent?.credentials).toBe("include");
     expect(new Headers(sent?.headers).get("x-zitadel-csrf")).toBe(CSRF_TOKEN);
-    expect(section.reads()).toBe(2);
+    expect(given.reads()).toBe(2);
+  });
+
+  it("reports a successful write to the app with its section and action", async () => {
+    server.use(csrfAnswers());
+    let context: AccountSectionContext | undefined;
+    section = listSection(
+      "first",
+      async () => ["a"],
+      (current) => {
+        context = current;
+      },
+    );
+    const element = mount();
+    await shows(element, '[data-list="first"]', "a");
+    const reported: ZitadelProfileUpdateDetail[] = [];
+    element.addEventListener("zitadel-profile-update", (event) => {
+      reported.push((event as CustomEvent<ZitadelProfileUpdateDetail>).detail);
+    });
+
+    await context?.write(async () => undefined, { action: "change" });
+
+    expect(reported).toEqual([{ section: "first", action: "change" }]);
   });
 
   it.each([
@@ -236,15 +222,13 @@ describe("<zitadel-account>", () => {
   ])("shows %s when a write is refused", async (_label, errorMessage, expected) => {
     server.use(csrfAnswers());
     let context: AccountSectionContext | undefined;
-    sections = [
-      listSection(
-        "first",
-        async () => ["a"],
-        (given) => {
-          context = given;
-        },
-      ),
-    ];
+    section = listSection(
+      "first",
+      async () => ["a"],
+      (current) => {
+        context = current;
+      },
+    );
     const element = mount();
     await shows(element, '[data-list="first"]', "a");
 
@@ -262,15 +246,13 @@ describe("<zitadel-account>", () => {
 
   it("switches to signed out when a write finds the session gone", async () => {
     let context: AccountSectionContext | undefined;
-    sections = [
-      listSection(
-        "first",
-        async () => ["a"],
-        (given) => {
-          context = given;
-        },
-      ),
-    ];
+    section = listSection(
+      "first",
+      async () => ["a"],
+      (current) => {
+        context = current;
+      },
+    );
     const element = mount();
     await shows(element, '[data-list="first"]', "a");
 

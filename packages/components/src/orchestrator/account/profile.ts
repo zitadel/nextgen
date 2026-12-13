@@ -276,11 +276,15 @@ interface ProfileRefusal {
  * @param fields - The fields of the form, for their labels.
  * @returns The texts to show.
  */
-function profileRefusal(error: unknown, fields: readonly ProfileField[]): ProfileRefusal {
+function profileRefusal(
+  error: unknown,
+  fields: readonly ProfileField[],
+  text: AccountSectionContext["text"],
+): ProfileRefusal {
   const code = apiErrorCode(error);
   if (code === "user.conflict") {
     return {
-      message: "Your profile changed while it was being saved. Please try again.",
+      message: text("account.details.conflict"),
       fields: new Map(),
     };
   }
@@ -290,9 +294,13 @@ function profileRefusal(error: unknown, fields: readonly ProfileField[]): Profil
   const taken = code === "user.already_exists";
   if (refused.length > 0) {
     const labels = refused.map((field) => field.label).join(", ");
-    const fieldMessage = taken ? "This value is already in use." : "This value is not valid.";
+    const fieldMessage = text(
+      taken ? "account.details.field_taken" : "account.details.field_invalid",
+    );
     return {
-      message: taken ? `Already in use: ${labels}.` : `Check these fields: ${labels}.`,
+      message: text(taken ? "account.details.taken" : "account.details.invalid", {
+        fields: labels,
+      }),
       fields: new Map(refused.map((field) => [field.path, fieldMessage])),
     };
   }
@@ -317,7 +325,7 @@ type ProfileInput = HTMLElement & {
  * Saves what changed in the submitted form, and marks the fields the server refuses.
  *
  * @param data - What the form was drawn from.
- * @param context - The helpers for calling the API.
+ * @param context - The helpers for calling the API and the texts.
  * @param form - The submitted form.
  */
 async function save(
@@ -349,9 +357,9 @@ async function save(
       return patchMyUser(client, context.projectId, changes, init);
     },
     {
-      successMessage: "Your profile was saved.",
+      successMessage: context.text("account.details.saved"),
       errorMessage: (error) => {
-        const refusal = profileRefusal(error, data.fields);
+        const refusal = profileRefusal(error, data.fields, context.text);
         refused = refusal.fields;
         return refusal.message;
       },
@@ -363,18 +371,41 @@ async function save(
 }
 
 /**
+ * The autocomplete token of the profile attributes whose meaning a browser knows.
+ */
+const AUTOCOMPLETE_BY_PATH: Readonly<Record<string, string>> = {
+  email: "email",
+  givenName: "given-name",
+  familyName: "family-name",
+  phoneNumber: "tel",
+};
+
+/**
+ * The autocomplete token of one field: the attribute's own token where the browser knows it, and
+ * `off` for the rest, so no browser guesses a value for a field it cannot identify.
+ *
+ * @param field - The field.
+ * @returns The token.
+ */
+function autocompleteOf(field: ProfileField): string {
+  return AUTOCOMPLETE_BY_PATH[field.path] ?? "off";
+}
+
+/**
  * Draws one field of the form.
  *
  * @param field - The field.
+ * @param context - The helpers for the texts of the section.
  * @returns The atom that shows it.
  */
-function renderField(field: ProfileField) {
+function renderField(field: ProfileField, context: AccountSectionContext) {
   if (field.readOnly) {
-    const yesOrNo = field.value ? "Yes" : "No";
+    const yesOrNo = context.text(field.value ? "account.details.yes" : "account.details.no");
     return html`<zl-field
       name=${field.path}
       data-path=${field.path}
       label=${field.label}
+      autocomplete=${autocompleteOf(field)}
       .value=${field.control === "checkbox" ? yesOrNo : field.value}
       readonly
     ></zl-field>`;
@@ -384,6 +415,7 @@ function renderField(field: ProfileField) {
       name=${field.path}
       data-path=${field.path}
       label=${field.label}
+      autocomplete=${autocompleteOf(field)}
       value="true"
       .checked=${field.value === "true"}
     ></zl-checkbox>`;
@@ -393,6 +425,7 @@ function renderField(field: ProfileField) {
       name=${field.path}
       data-path=${field.path}
       label=${field.label}
+      autocomplete=${autocompleteOf(field)}
       .options=${field.options.map((option) => {
         return { value: String(option), label: String(option) };
       })}
@@ -404,6 +437,7 @@ function renderField(field: ProfileField) {
     name=${field.path}
     data-path=${field.path}
     label=${field.label}
+    autocomplete=${autocompleteOf(field)}
     type=${field.control}
     .value=${field.value}
     .required=${field.required}
@@ -414,9 +448,9 @@ function renderField(field: ProfileField) {
  * The signed-in user's own attributes, editable as far as their user schema allows.
  */
 export const profileSection: AccountSection<ProfileData> = {
-  id: "profile",
-  title: "Profile",
-  emptyMessage: "Your profile has no fields.",
+  id: "details",
+  title: "account.details.title",
+  emptyMessage: "account.details.empty",
   styles: css`
     .profile {
       display: flex;
@@ -449,10 +483,14 @@ export const profileSection: AccountSection<ProfileData> = {
           void save(data, context, event.currentTarget as HTMLFormElement);
         }}
       >
-        ${data.fields.map(renderField)}
+        ${data.fields.map((field) => renderField(field, context))}
         ${
           data.fields.some((field) => !field.readOnly)
-            ? html`<zl-button type="submit" label="Save changes" .loading=${context.busy}></zl-button>`
+            ? html`<zl-button
+                type="submit"
+                label=${context.text("account.details.save")}
+                .loading=${context.busy}
+              ></zl-button>`
             : nothing
         }
       </form>

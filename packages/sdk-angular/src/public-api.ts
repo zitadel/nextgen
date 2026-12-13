@@ -4,9 +4,15 @@
  */
 import "@zitadel/components";
 
-export { ZitadelAccount } from "./lib/zitadel-account.component.js";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
+export { ZitadelMyDetails } from "./lib/zitadel-my-details.component.js";
+export { ZitadelMyPassword } from "./lib/zitadel-my-password.component.js";
+export { ZitadelMyAccounts } from "./lib/zitadel-my-accounts.component.js";
+export { ZitadelMyApps } from "./lib/zitadel-my-apps.component.js";
+export { ZitadelMyPasskeys } from "./lib/zitadel-my-passkeys.component.js";
+export { ZitadelMySessions } from "./lib/zitadel-my-sessions.component.js";
+export { ZitadelMyProfile } from "./lib/zitadel-my-profile.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
@@ -40,9 +46,15 @@ export type {
   ZitadelUserStore,
 } from "@zitadel/sdk-core/session";
 export type {
-  ZitadelAccountProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
+  ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
+  ZitadelMyProfileProps,
   ZitadelSessionProps,
 } from "./lib/types.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
@@ -61,6 +73,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 /*
