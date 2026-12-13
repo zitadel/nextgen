@@ -118,6 +118,24 @@ func TestMyPasskeys(t *testing.T) {
 		return resp
 	}
 
+	listed := func(t *testing.T, client *helpers.ApiClient) map[string]api.ListUserPasskeysResponsePasskeysItem {
+		t.Helper()
+		resp, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListUserPasskeysResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+		byID := make(map[string]api.ListUserPasskeysResponsePasskeysItem)
+		for _, item := range resp.(*api.ListUserPasskeysResponseHeaders).Response.Passkeys {
+			byID[item.ID] = item
+		}
+		return byID
+	}
+	rename := func(t *testing.T, client *helpers.ApiClient, id, name string) api.UpdateMyPasskeyRes {
+		t.Helper()
+		resp, err := client.UpdateMyPasskey(t.Context(), &api.UpdateMyPasskeyRequest{Name: name}, api.UpdateMyPasskeyParams{PasskeyID: id})
+		require.NoError(t, err)
+		return resp
+	}
+
 	t.Run("a person adds passkeys and removes all but the last", func(t *testing.T) {
 		t.Parallel()
 		client := signedIn(t, newUser(t))
@@ -181,5 +199,68 @@ func TestMyPasskeys(t *testing.T) {
 
 		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
+	})
+
+	t.Run("a person renames their own passkey, and the list shows the new name", func(t *testing.T) {
+		t.Parallel()
+		client := signedIn(t, newUser(t))
+		id := register(t, client)
+
+		resp := rename(t, client, id, "Work laptop")
+
+		require.IsType(t, &api.UpdateMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, "Work laptop", listed(t, client)[id].Name)
+	})
+
+	t.Run("a session that signed in long ago can still rename one", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		mine := register(t, signedIn(t, userID))
+
+		resp := rename(t, signedInLongAgo(t, userID), mine, "Work laptop")
+
+		require.IsType(t, &api.UpdateMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+	})
+
+	t.Run("a passkey that has never signed the user in has no last-used time", func(t *testing.T) {
+		t.Parallel()
+		client := signedIn(t, newUser(t))
+		id := register(t, client)
+
+		assert.False(t, listed(t, client)[id].LastUsedAt.IsSet())
+	})
+
+	t.Run("another person's passkey is not found on rename", func(t *testing.T) {
+		t.Parallel()
+		theirs := register(t, signedIn(t, newUser(t)))
+
+		resp := rename(t, signedIn(t, newUser(t)), theirs, "Stolen")
+
+		require.IsType(t, &api.UpdateMyPasskeyNotFound{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyNotFound().Code), api.ErrorCode(resp.(*api.UpdateMyPasskeyNotFound).Type))
+	})
+
+	t.Run("an empty name is refused and nothing changes", func(t *testing.T) {
+		t.Parallel()
+		client := signedIn(t, newUser(t))
+		id := register(t, client)
+		before := listed(t, client)[id].Name
+
+		resp := rename(t, client, id, "")
+
+		require.IsType(t, &api.UpdateMyPasskeyBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, before, listed(t, client)[id].Name)
+	})
+
+	t.Run("a rename without the CSRF header is refused", func(t *testing.T) {
+		t.Parallel()
+		client := signedIn(t, newUser(t))
+		id := register(t, client)
+		client.SetOmitCSRF(true)
+
+		resp := rename(t, client, id, "Work laptop")
+
+		require.IsType(t, &api.UpdateMyPasskeyForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.UpdateMyPasskeyForbidden).Type))
 	})
 }

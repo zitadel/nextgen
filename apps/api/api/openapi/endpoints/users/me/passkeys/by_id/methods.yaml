@@ -65,3 +65,55 @@ delete:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
+patch:
+  operationId: updateMyPasskey
+  x-zitadel-self: true
+  summary: Rename one of my passkeys
+  description: |
+    Changes the name of one of the signed-in user's own passkeys. The `passkey_id`
+    is the one `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name
+    changes: the credential, its transports and its last-used time stay as they are.
+
+    A passkey that does not exist, or belongs to another user, answers `404`
+    `user.passkey_not_found` and changes nothing. No recent sign-in is required.
+
+    With `project_id`, the passkey is renamed only when the session belongs to
+    that project. The request carries the `X-Zitadel-CSRF` header that
+    `GET /sessions/me/csrf` returns.
+  tags:
+    - Users
+  parameters:
+    - $ref: ../../../../../components/parameters/passkey-id.yaml
+    - $ref: ../../../../../components/parameters/session-project-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: update-my-passkey-request.yaml
+  security:
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The passkey was renamed.
+    '400':
+      $ref: errors/updateMyPasskey-bad-request.yaml
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid session.
+    '403':
+      $ref: errors/updateMyPasskey-forbidden.yaml
+    '404':
+      $ref: errors/updateMyPasskey-not-found.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

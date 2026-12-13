@@ -2246,6 +2246,75 @@
             }
           }
         }
+      },
+      "patch": {
+        "operationId": "updateMyPasskey",
+        "x-zitadel-self": true,
+        "summary": "Rename one of my passkeys",
+        "description": "Changes the name of one of the signed-in user's own passkeys. The `passkey_id`\nis the one `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name\nchanges: the credential, its transports and its last-used time stay as they are.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found` and changes nothing. No recent sign-in is required.\n\nWith `project_id`, the passkey is renamed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-passkey-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was renamed."
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPasskey-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/users/me/password": {
@@ -14612,6 +14681,35 @@
         }
       }
     },
+    "auth.factor.passkey.renamed": {
+      "post": {
+        "operationId": "authFactorPasskeyRenamed",
+        "summary": "auth.factor.passkey.renamed",
+        "description": "A passkey was renamed by its user.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.password.set": {
       "post": {
         "operationId": "authFactorPasswordSet",
@@ -17225,6 +17323,11 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "The timestamp when the passkey was created."
+                },
+                "last_used_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "The timestamp when the passkey last signed the user in. Absent when\nit has never been used.\n"
                 }
               }
             }
@@ -18040,6 +18143,23 @@
             ]
           }
         ]
+      },
+      "update-my-passkey-request": {
+        "type": "object",
+        "description": "The request body for renaming one of the signed-in user's passkeys.",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The new label for the passkey in passkey management surfaces.",
+            "example": "Work laptop"
+          }
+        }
       },
       "update-my-password-request": {
         "type": "object",
@@ -29105,6 +29225,31 @@
           }
         ]
       },
+      "auth-factor-passkey-renamed-event": {
+        "title": "AuthFactorPasskeyRenamedEvent",
+        "description": "An event of type auth.factor.passkey.renamed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.renamed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-password-set-event": {
         "title": "AuthFactorPasswordSetEvent",
         "description": "An event of type auth.factor.password.set, with the shared event fields and its own payload.\n",
@@ -31655,6 +31800,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
           },
           {
@@ -31845,6 +31993,7 @@
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
+            "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
@@ -36829,6 +36978,95 @@
             "examples": {
               "user.last_sign_in_method": {
                 "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
               }
             }
           }

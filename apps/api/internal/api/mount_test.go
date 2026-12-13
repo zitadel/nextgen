@@ -207,7 +207,7 @@ func TestMountAPIAnswersAPreflightOnBothSpellings(t *testing.T) {
 		r.Header.Set("Access-Control-Request-Method", http.MethodPatch)
 		rec := m.serve(r)
 		assert.Equal(t, http.StatusNoContent, rec.Code, path)
-		assert.Equal(t, "GET,PATCH", rec.Header().Get("Access-Control-Allow-Methods"), path)
+		assert.Equal(t, "DELETE,GET,PATCH", rec.Header().Get("Access-Control-Allow-Methods"), path)
 		assert.Empty(t, rec.Header().Get("Deprecation"), path)
 	}
 }

@@ -90,6 +90,7 @@ var selfServiceOperations = []string{
 	"CompleteMyPasskeyRegistration",
 	"DeleteMyPasskey",
 	"DeleteMyUser",
+	"UpdateMyPasskey",
 	"ListMyIdentityLinks",
 	"ListMyPasskeys",
 	"ListMyConsents",
