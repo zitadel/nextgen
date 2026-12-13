@@ -395,7 +395,6 @@ export const de: Locale = {
     "Den Zugriff von {app} widerrufen? Die App muss dich danach erneut um Erlaubnis bitten, bevor sie sich wieder verbinden kann.",
   "account.apps.revoke_all": "Alle widerrufen",
   "account.apps.revoke_all_question": "Alle Apps trennen? Jede muss dich danach erneut anmelden.",
-  "account.confirm.cancel": "Abbrechen",
   "account.passkeys.title": "Passkeys",
   "account.passkeys.empty": "Du hast keine Passkeys.",
   "account.passkeys.default_name": "Passkey",
@@ -428,6 +427,9 @@ export const de: Locale = {
     "Du bist der einzige Eigentümer eines Projekts. Mache zuerst jemand anderen zum Eigentümer und lösche dann dein Konto.",
   "account.passkeys.name": "Name",
   "account.passkeys.name_optional": "Name (optional)",
+  "account.passkeys.name_invalid":
+    "Dieser Name kann nicht verwendet werden. Versuche einen kürzeren.",
+  "account.passkeys.save": "Speichern",
   "account.passkeys.rename": "Umbenennen",
   "account.passkeys.renamed": "Dein Passkey wurde umbenannt.",
   "account.passkeys.last_used": "Zuletzt verwendet {time}",
@@ -496,6 +498,8 @@ export const de: Locale = {
   "account.details.invalid": "Prüfe diese Felder: {fields}.",
   "account.details.field_taken": "Dieser Wert wird bereits verwendet.",
   "account.details.field_invalid": "Dieser Wert ist ungültig.",
+  "account.details.refused": "Einige Werte sind ungültig.",
+  "account.details.value_taken": "Einer der Werte wird bereits verwendet.",
   "account.details.yes": "Ja",
   "account.details.no": "Nein",
 };

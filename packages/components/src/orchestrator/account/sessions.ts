@@ -63,7 +63,9 @@ function renderSession(
       : userAgent || context.text("account.sessions.unknown_device");
   const details = [
     session.user_agent?.ip,
-    context.text("account.sessions.signed_in", { time: formatTimestamp(session.created_at) }),
+    context.text("account.sessions.signed_in", {
+      time: formatTimestamp(session.created_at, context.language),
+    }),
     session.state === "expired" ? context.text("account.sessions.expired") : undefined,
   ].filter(Boolean);
   return html`
@@ -137,32 +139,28 @@ export const sessionsSection: AccountSection<SessionsData> = {
               label: context.text("account.sessions.sign_out_others"),
               question: context.text("account.sessions.sign_out_others_question"),
               run: () => {
-                void context
-                  .write(
-                    async (client, init) => {
-                      const results = await Promise.allSettled(
-                        others.map((session) => {
-                          return revokeOtherSession(client, session.session_id, init);
-                        }),
-                      );
-                      const failed = results.find((result) => {
-                        return result.status === "rejected";
-                      });
-                      if (failed) {
-                        throw failed.reason;
-                      }
+                void context.write(
+                  async (client, init) => {
+                    const results = await Promise.allSettled(
+                      others.map((session) => {
+                        return revokeOtherSession(client, session.session_id, init);
+                      }),
+                    );
+                    const failed = results.find((result) => {
+                      return result.status === "rejected";
+                    });
+                    if (failed) {
+                      throw failed.reason;
+                    }
+                  },
+                  {
+                    action: "revoke",
+                    reload: "always",
+                    errorMessage: () => {
+                      return context.text("account.sessions.sign_out_others_error");
                     },
-                    {
-                      action: "revoke",
-                      reload: false,
-                      errorMessage: () => {
-                        return context.text("account.sessions.sign_out_others_error");
-                      },
-                    },
-                  )
-                  .then(() => {
-                    return context.reload();
-                  });
+                  },
+                );
               },
             })}
           </div>`

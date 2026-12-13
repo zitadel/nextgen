@@ -31,6 +31,7 @@ import {
   ZITADEL_SESSION_EVENTS,
   type ZitadelWidgetTag,
   type ZitadelMyHandlers,
+  type ZitadelMyDetail,
   type ZitadelMyProfileProps as ZitadelMyProfileWidgetProps,
   type ZitadelLoginProps as ZitadelLoginWidgetProps,
   type ZitadelLogoutProps as ZitadelLogoutWidgetProps,
@@ -42,7 +43,7 @@ import {
 } from "@zitadel/sdk-core/types";
 import * as React from "react";
 /*
- * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
+ * Registers the Zitadel custom elements in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
@@ -696,8 +697,8 @@ function renderMyWidget<Tag extends ZitadelWidgetTag>(
   const handlers: ZitadelMyHandlers = props;
   const listeners = entry.events.map((name) => {
     const key = ZITADEL_MY_EVENT_HANDLERS[name];
-    const handler = handlers[key];
-    return [key, handler && ((event: Event) => withDetail<never>(event, handler))];
+    const handler: ((detail: ZitadelMyDetail) => unknown) | undefined = handlers[key];
+    return [key, handler && ((event: Event) => withDetail(event, handler))];
   });
   return (
     <Element
