@@ -11,8 +11,8 @@ import { ZitadelMyProfile } from "./zitadel-my-profile.js";
 
 /**
  * jsdom-friendly behaviour of `<zitadel-my-profile>`: who it says is signed in, and how its tabs
- * are listed and selected. No tab ships on this branch, so these tests give the page its own tabs
- * through a subclass.
+ * are listed and selected. These tests give the page its own tabs through a subclass, so they never
+ * depend on the registry of account sections.
  */
 const API_BASE = "https://account.test.invalid";
 
@@ -93,7 +93,7 @@ describe("<zitadel-my-profile>", () => {
   }
 
   it("shows who is signed in and nothing else when there are no tabs", async () => {
-    const element = mount("<zitadel-my-profile></zitadel-my-profile>");
+    const element = mount();
 
     await shows(element, ".identity-name", "alice@acme.com");
 
