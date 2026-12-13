@@ -19,7 +19,11 @@ export type RowAction =
       kind: "remove-role";
       roleAssignmentIds: string[];
       role: Relation;
-      keeps: Relation;
+      /**
+       * The role the row keeps. Absent for the team that owns the project,
+       * which keeps the project: its members keep the roles they hold on it.
+       */
+      keeps?: Relation;
       /** When the kept role ends, where it does. */
       keepsUntil?: string;
     };
@@ -188,8 +192,10 @@ function toPerson(user: { user_id: string; display?: string; identifier?: string
  * than one: removing a role revokes the weakest, and the row keeps the
  * strongest for as long as that one lasts.
  *
- * The team that owns the project holds admin without a role assignment, so any role assignment it
- * also has is a role to remove, never its access.
+ * The team that owns the project holds it without a role assignment: each of
+ * its members holds the role they hold on the team (ADR 099), which no row
+ * here shows. Any role assignment the team also has is a role to remove,
+ * never its access.
  */
 function holding(
   roleAssignments: RoleAssignment[],
@@ -203,14 +209,13 @@ function holding(
     );
     const weakest = granted.at(-1);
     return {
-      roles: sortRoles(["admin", ...live.map((roleAssignment) => roleAssignment.role)]),
+      roles: sortRoles(live.map((roleAssignment) => roleAssignment.role)),
       action: weakest && {
         kind: "remove-role",
         roleAssignmentIds: roleAssignments
           .filter((roleAssignment) => roleAssignment.role === weakest)
           .map((roleAssignment) => roleAssignment.id),
         role: weakest,
-        keeps: "admin",
       },
     };
   }

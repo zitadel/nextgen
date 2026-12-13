@@ -67208,6 +67208,8 @@ func (s *EventMetadataAuthorizationPath) Decode(d *jx.Decoder) error {
 	switch EventMetadataAuthorizationPath(v) {
 	case EventMetadataAuthorizationPathPlatformAdmin:
 		*s = EventMetadataAuthorizationPathPlatformAdmin
+	case EventMetadataAuthorizationPathOwningTeamRecovery:
+		*s = EventMetadataAuthorizationPathOwningTeamRecovery
 	default:
 		*s = EventMetadataAuthorizationPath(v)
 	}

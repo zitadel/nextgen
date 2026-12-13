@@ -22,8 +22,14 @@ properties:
         description: |
           `platform_admin`: the caller's platform admin role,
           which administers every project.
+
+          `owning_team_recovery`: only on events recorded before teams had
+          roles of their own, when an admin of the platform project added a
+          member to a team that owned a project and had no active member.
+          No request is authorized this way any more.
         enum:
           - platform_admin
+          - owning_team_recovery
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.
