@@ -347,6 +347,8 @@ export const de: Locale = {
   "account.details.invalid": "Prüfe diese Felder: {fields}.",
   "account.details.field_taken": "Dieser Wert wird bereits verwendet.",
   "account.details.field_invalid": "Dieser Wert ist ungültig.",
+  "account.details.refused": "Einige Werte sind ungültig.",
+  "account.details.value_taken": "Einer der Werte wird bereits verwendet.",
   "account.details.yes": "Ja",
   "account.details.no": "Nein",
 };
