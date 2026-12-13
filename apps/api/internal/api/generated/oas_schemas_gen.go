@@ -109767,9 +109767,11 @@ type RoleAssignmentPayload struct {
 	PrincipalType OptString `json:"principal_type"`
 	PrincipalID   OptString `json:"principal_id"`
 	Role          OptString `json:"role"`
-	// What the role is on: `project`, `team` or `platform`. Absent on events recorded before it was added.
+	// The type of object the role is on, such as `project`, `team` or `platform` for the built-in roles,
+	// or an object type of the project's own role catalog. Absent on events recorded before it was added.
 	Resource OptString `json:"resource"`
-	// The team a role on a team is on.
+	// The team the role is limited to: a role on a team, or a project role held through that team. Absent
+	// when the role is not limited to a team.
 	TeamID OptString `json:"team_id"`
 }
 
