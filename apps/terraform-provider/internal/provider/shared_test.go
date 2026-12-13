@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -72,5 +73,36 @@ func TestPlanDefaultProjectID(t *testing.T) {
 				t.Errorf("RequiresReplace = %v, want none", resp.RequiresReplace)
 			}
 		})
+	}
+}
+
+// A team_membership or role_assignment in state from before it had project_id
+// reads as one in the provider's project, and the value is filled in so the
+// next plan keeps it.
+func TestStateProjectIDFillsAMissingProject(t *testing.T) {
+	d := &providerData{projectID: "proj_provider"}
+
+	for _, missing := range []types.String{types.StringNull(), types.StringValue("")} {
+		var diags diag.Diagnostics
+		value := missing
+		if got := d.stateProjectID(&value, &diags); got != "proj_provider" {
+			t.Fatalf("stateProjectID = %q, want proj_provider", got)
+		}
+		if diags.HasError() || value.ValueString() != "proj_provider" {
+			t.Fatalf("state project_id = %q (diags %v), want proj_provider", value.ValueString(), diags)
+		}
+	}
+
+	var diags diag.Diagnostics
+	own := types.StringValue("proj_own")
+	if got := d.stateProjectID(&own, &diags); got != "proj_own" || own.ValueString() != "proj_own" {
+		t.Fatalf("stateProjectID kept %q, want proj_own", got)
+	}
+
+	var none diag.Diagnostics
+	empty := types.StringNull()
+	(&providerData{}).stateProjectID(&empty, &none)
+	if !none.HasError() {
+		t.Fatal("stateProjectID without any project_id reported no error")
 	}
 }
