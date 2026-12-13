@@ -83960,6 +83960,143 @@ func (s *GetInvitationNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetMyPasswordStateConflict as json.
+func (s GetMyPasswordStateConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetMyPasswordStateConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case RelNoDefaultGetMyPasswordStateConflict:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedGetMyPasswordStateConflict:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedGetMyPasswordStateConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetMyPasswordStateConflict from json.
+func (s *GetMyPasswordStateConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetMyPasswordStateConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "rel.no_default":
+					s.Type = RelNoDefaultGetMyPasswordStateConflict
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedGetMyPasswordStateConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedGetMyPasswordStateConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case RelNoDefaultGetMyPasswordStateConflict:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedGetMyPasswordStateConflict:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedGetMyPasswordStateConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetMyPasswordStateConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetMyPasswordStateConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetMyPasswordStateForbidden as json.
 func (s GetMyPasswordStateForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -83974,6 +84111,38 @@ func (s GetMyPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjOriginNotAllowedGetMyPasswordStateForbidden:
+		e.FieldStart("code")
+		e.Str("proj.origin_not_allowed")
+		{
+			s := s.ProjOriginNotAllowed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPreviewNotLiveGetMyPasswordStateForbidden:
+		e.FieldStart("code")
+		e.Str("proj.preview_not_live")
+		{
+			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -84030,6 +84199,12 @@ func (s *GetMyPasswordStateForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetMyPasswordStateForbidden
 					found = true
+				case "proj.origin_not_allowed":
+					s.Type = ProjOriginNotAllowedGetMyPasswordStateForbidden
+					found = true
+				case "proj.preview_not_live":
+					s.Type = ProjPreviewNotLiveGetMyPasswordStateForbidden
+					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchGetMyPasswordStateForbidden
 					found = true
@@ -84049,6 +84224,14 @@ func (s *GetMyPasswordStateForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthScopeInsufficientGetMyPasswordStateForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case ProjOriginNotAllowedGetMyPasswordStateForbidden:
+		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case ProjPreviewNotLiveGetMyPasswordStateForbidden:
+		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchGetMyPasswordStateForbidden:
@@ -84083,6 +84266,38 @@ func (s GetMyPasswordStateNotFound) Encode(e *jx.Encoder) {
 
 func (s GetMyPasswordStateNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundGetMyPasswordStateNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundGetMyPasswordStateNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundGetMyPasswordStateNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -84125,6 +84340,12 @@ func (s *GetMyPasswordStateNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundGetMyPasswordStateNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundGetMyPasswordStateNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundGetMyPasswordStateNotFound
 					found = true
@@ -84142,6 +84363,14 @@ func (s *GetMyPasswordStateNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundGetMyPasswordStateNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundGetMyPasswordStateNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundGetMyPasswordStateNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -86648,6 +86877,143 @@ func (s *GetUserNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetUserPasswordStateConflict as json.
+func (s GetUserPasswordStateConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetUserPasswordStateConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case RelNoDefaultGetUserPasswordStateConflict:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedGetUserPasswordStateConflict:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedGetUserPasswordStateConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetUserPasswordStateConflict from json.
+func (s *GetUserPasswordStateConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetUserPasswordStateConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "rel.no_default":
+					s.Type = RelNoDefaultGetUserPasswordStateConflict
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedGetUserPasswordStateConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedGetUserPasswordStateConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case RelNoDefaultGetUserPasswordStateConflict:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedGetUserPasswordStateConflict:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedGetUserPasswordStateConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetUserPasswordStateConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetUserPasswordStateConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetUserPasswordStateForbidden as json.
 func (s GetUserPasswordStateForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -86662,6 +87028,38 @@ func (s GetUserPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjOriginNotAllowedGetUserPasswordStateForbidden:
+		e.FieldStart("code")
+		e.Str("proj.origin_not_allowed")
+		{
+			s := s.ProjOriginNotAllowed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPreviewNotLiveGetUserPasswordStateForbidden:
+		e.FieldStart("code")
+		e.Str("proj.preview_not_live")
+		{
+			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -86718,6 +87116,12 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetUserPasswordStateForbidden
 					found = true
+				case "proj.origin_not_allowed":
+					s.Type = ProjOriginNotAllowedGetUserPasswordStateForbidden
+					found = true
+				case "proj.preview_not_live":
+					s.Type = ProjPreviewNotLiveGetUserPasswordStateForbidden
+					found = true
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedGetUserPasswordStateForbidden
 					found = true
@@ -86737,6 +87141,14 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthScopeInsufficientGetUserPasswordStateForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case ProjOriginNotAllowedGetUserPasswordStateForbidden:
+		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case ProjPreviewNotLiveGetUserPasswordStateForbidden:
+		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case UserPermissionDeniedGetUserPasswordStateForbidden:
@@ -86771,6 +87183,38 @@ func (s GetUserPasswordStateNotFound) Encode(e *jx.Encoder) {
 
 func (s GetUserPasswordStateNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundGetUserPasswordStateNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundGetUserPasswordStateNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundGetUserPasswordStateNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -86813,6 +87257,12 @@ func (s *GetUserPasswordStateNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundGetUserPasswordStateNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundGetUserPasswordStateNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundGetUserPasswordStateNotFound
 					found = true
@@ -86830,6 +87280,14 @@ func (s *GetUserPasswordStateNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundGetUserPasswordStateNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundGetUserPasswordStateNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundGetUserPasswordStateNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -129866,6 +130324,40 @@ func (s OptUserNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptUserNotFoundDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UserPasswordDisabledDetails as json.
+func (o OptUserPasswordDisabledDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes UserPasswordDisabledDetails from json.
+func (o *OptUserPasswordDisabledDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptUserPasswordDisabledDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(UserPasswordDisabledDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptUserPasswordDisabledDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptUserPasswordDisabledDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -186077,6 +186569,22 @@ func (s UpdateMyPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserPasswordDisabledUpdateMyPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("user.password_disabled")
+		{
+			s := s.UserPasswordDisabled
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -186115,6 +186623,9 @@ func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchUpdateMyPasswordForbidden
 					found = true
+				case "user.password_disabled":
+					s.Type = UserPasswordDisabledUpdateMyPasswordForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -186143,6 +186654,10 @@ func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchUpdateMyPasswordForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordDisabledUpdateMyPasswordForbidden:
+		if err := s.UserPasswordDisabled.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -193938,6 +194453,194 @@ func (s *UserNotFoundDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *UserPasswordDisabled) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UserPasswordDisabled) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("user.password_disabled")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfUserPasswordDisabled = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes UserPasswordDisabled from json.
+func (s *UserPasswordDisabled) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UserPasswordDisabled to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UserPasswordDisabled")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUserPasswordDisabled) {
+					name = jsonFieldsNameOfUserPasswordDisabled[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UserPasswordDisabled) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UserPasswordDisabled) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s UserPasswordDisabledDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s UserPasswordDisabledDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes UserPasswordDisabledDetails from json.
+func (s *UserPasswordDisabledDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UserPasswordDisabledDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UserPasswordDisabledDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UserPasswordDisabledDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UserPasswordDisabledDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *UserPasswordEmpty) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -194704,10 +195407,15 @@ func (s *UserPasswordState) encodeFields(e *jx.Encoder) {
 			s.SetAt.Encode(e, json.EncodeDateTime)
 		}
 	}
+	{
+		e.FieldStart("enabled")
+		e.Bool(s.Enabled)
+	}
 }
 
-var jsonFieldsNameOfUserPasswordState = [1]string{
+var jsonFieldsNameOfUserPasswordState = [2]string{
 	0: "set_at",
+	1: "enabled",
 }
 
 // Decode decodes UserPasswordState from json.
@@ -194715,6 +195423,7 @@ func (s *UserPasswordState) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode UserPasswordState to nil")
 	}
+	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -194728,12 +195437,56 @@ func (s *UserPasswordState) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"set_at\"")
 			}
+		case "enabled":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Enabled = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"enabled\"")
+			}
 		default:
 			return d.Skip()
 		}
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode UserPasswordState")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000010,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUserPasswordState) {
+					name = jsonFieldsNameOfUserPasswordState[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
