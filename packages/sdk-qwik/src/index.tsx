@@ -23,7 +23,7 @@ import type {
 } from "@zitadel/sdk-core/types";
 
 /*
- * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
+ * Registers the Zitadel custom elements in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";

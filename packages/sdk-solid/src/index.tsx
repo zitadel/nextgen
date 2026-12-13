@@ -13,7 +13,7 @@ import type {
 } from "@zitadel/components";
 
 /*
- * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
+ * Registers the Zitadel custom elements in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
@@ -64,8 +64,8 @@ import type {
 } from "@zitadel/sdk-core/types";
 
 /**
- * Adds the widget tags to Solid's JSX typing, so `<zitadel-login>`, `<zitadel-logout>`,
- * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>` type-check as intrinsic elements.
+ * Adds the widget tags to Solid's JSX typing, so every `<zitadel-*>` tag type-checks as an intrinsic
+ * element.
  *
  * The components in this package render these tags through `Dynamic`, which does not need the
  * typing, but an app that writes a widget tag by hand in JSX does. Properties that carry objects
