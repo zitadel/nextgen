@@ -10,7 +10,10 @@ const LINK = {
   created_at: "2026-10-12T14:05:00Z",
 };
 
-const LINK_WITH_EMAIL = { ...LINK, email: "jane@example.com" };
+const LINK_WITH_EMAIL = {
+  ...LINK,
+  email: "jane@example.com",
+};
 
 /** The list of linked accounts. */
 function links(list: () => readonly (typeof LINK)[]) {
@@ -85,7 +88,12 @@ describe("the accounts section", () => {
   accountTest("titles the account with its ID when the name is empty", async ({ api, mount }) => {
     api.use(
       links(() => {
-        return [{ ...LINK, connection_name: "" }];
+        return [
+          {
+            ...LINK,
+            connection_name: "",
+          },
+        ];
       }),
     );
     const element = mount("zitadel-my-accounts");

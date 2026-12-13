@@ -42,7 +42,10 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
         <span class="account-item-detail">
           ${
             link.email
-              ? context.text("account.accounts.linked_email", { email: link.email, time })
+              ? context.text("account.accounts.linked_email", {
+                  email: link.email,
+                  time,
+                })
               : context.text("account.accounts.linked", { time })
           }
         </span>
