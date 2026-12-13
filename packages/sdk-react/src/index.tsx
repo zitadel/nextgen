@@ -1148,7 +1148,7 @@ export const ZitadelMyApps = React.forwardRef<ZitadelMyAppsElement, ZitadelMyApp
 );
 
 /**
- * Renders the passkeys the signed-in user let act for them as a React component that wraps the
+ * Renders the passkeys of the signed-in user as a React component that wraps the
  * `<zitadel-my-passkeys>` element.
  *
  * The element lists the passkeys of the signed-in user and adds or removes them. Use

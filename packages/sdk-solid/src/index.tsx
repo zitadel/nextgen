@@ -1671,7 +1671,7 @@ export const ZitadelMyDetails: (props: ZitadelMyDetailsProps) => JSX.Element = c
 /**
  * Renders the `<zitadel-my-sessions>` element of the signed-in user.
  *
- * The element shows a form with the user's attributes, as far as the user schema lets them be edited.
+ * The element lists each session of the signed-in user and lets the visitor sign each one out.
  * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
  * project coordinates as attributes (so they are in server markup), and forwards the widget's
  * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional

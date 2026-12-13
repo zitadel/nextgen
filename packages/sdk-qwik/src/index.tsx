@@ -1150,9 +1150,9 @@ export const ZitadelMyDetails = component$<ZitadelMyDetailsProps>((props) => {
 });
 
 /**
- * Renders the signed-in user's own details as the `<zitadel-my-sessions>` element.
+ * Renders the places the signed-in user is signed in as the `<zitadel-my-sessions>` element.
  *
- * The element shows a form with the user's attributes, as far as the user schema lets them be edited.
+ * The element lists each session of the signed-in user and lets the visitor sign each one out.
  * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
  * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
  *
@@ -1294,7 +1294,7 @@ export const ZitadelMyApps = component$<ZitadelMyAppsProps>((props) => {
 });
 
 /**
- * Renders the passkeys the signed-in user let act for them as the `<zitadel-my-passkeys>` element.
+ * Renders the passkeys of the signed-in user as the `<zitadel-my-passkeys>` element.
  *
  * The element lists the passkeys of the signed-in user and adds or removes them.
  * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach

@@ -62,9 +62,11 @@ The signed-in session card is `<zitadel-auth-session>` (exported as `ZitadelSess
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
+| `loginHint` | `string` | unset | Login | The login name the identifier field starts with on the first step, such as the address the visitor signed in with before. A `login_hint` query parameter of the page wins over it, and nothing is submitted until the visitor continues. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
+| `profileUrl` | `string` | unset | Logout | The account page the user menu links to as "Manage account". Only an `http:` or `https:` address is used; any other value shows no link. |
 | `resumeFlowId` | `string` or `null` | unset | Login | An existing flow's id to resume instead of starting a new flow; unset, `null` or `""` falls back to the `flow` query parameter, and an id that no longer resolves starts a new flow. |
 | `variant` | `"widget"` or `"page"` | `"widget"` | Login, Session | `widget` is content-sized and paints no page chrome; `page` claims the viewport, paints the surface background and loads the brand font, and on Login focuses the first field. |
 | `theme` | `"light"`, `"dark"` or `"auto"` | unset | Login, Logout, Session | Colour mode. Unset follows the tenant's branding theme on Login, then the variant default (`dark` for `page`, `auto` for `widget`); Logout defaults to `auto`. `auto` follows `prefers-color-scheme`. |
@@ -159,9 +161,13 @@ export class Greeting {
 }
 ```
 
+## Account components
+
+`ZitadelMyProfile` renders the account page of the signed-in user, with the selector `zitadel-auth-my-profile`. Its tabs are the seven section components, `ZitadelMyDetails`, `ZitadelMySessions`, `ZitadelMyPassword`, `ZitadelMyAccounts`, `ZitadelMyApps`, `ZitadelMyPasskeys` and `ZitadelMyDeletion` (selectors `zitadel-auth-my-details`, `zitadel-auth-my-sessions` and so on), and each of them also renders on its own. Nest the sections inside the page to choose its tabs and their order; with no nested section the page shows the registry's tabs. Every one takes the project handle as `project`, or `projectId` and `proxyPath`, plus `lang`, `locales`, `signInUrl`, `variant`, `theme` and `suppressHeader`. They fire `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update`, which reach `onSignout`, `onSessionError` and `onProfileUpdate`. The profile-update detail is `{ section, action }`, the `ZitadelProfileUpdateDetail` type.
+
 ## Standard HTML attributes
 
-The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes: put `class`, `style`, `id`, `data-*` or `aria-*` on it and Angular applies them to the tag, the host element, not to the widget inside it. A host `id` or `class` therefore never reaches the `<zitadel-login>`, `<zitadel-logout>` or `<zitadel-session>` element.
+The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout`, `zitadel-auth-session` and the `zitadel-auth-my-*` tags), and a tag already carries the standard HTML attributes: put `class`, `style`, `id`, `data-*` or `aria-*` on it and Angular applies them to the tag, the host element, not to the widget inside it. A host `id` or `class` therefore never reaches the `<zitadel-login>`, `<zitadel-logout>` or `<zitadel-session>` element.
 
 ```html
 <zitadel-auth-login [project]="project" class="login" data-testid="login" aria-label="Sign in" />

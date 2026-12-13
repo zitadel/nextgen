@@ -9,4 +9,4 @@
 "@zitadel/sdk-angular": minor
 ---
 
-The new `login-hint` attribute of <zitadel-login> pre-fills the identifier field on the first step with a login name, such as the address the visitor signed in with before. It never replaces what the visitor has typed, and nothing is submitted until the visitor continues. A `login_hint` query parameter of the page wins over the attribute.
+The new `login-hint` attribute of `<zitadel-login>` pre-fills the identifier field on the first step with a login name, such as the address the visitor signed in with before. It never replaces what the visitor has typed, and nothing is submitted until the visitor continues. A `login_hint` query parameter of the page wins over the attribute. See https://preview.zitadel.com/docs/sdks/components.

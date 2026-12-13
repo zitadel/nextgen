@@ -16,11 +16,10 @@ const Base = defineMyWidget({
 });
 
 /**
- * Renders the signed-in user's own details, the `<zitadel-my-sessions>` web component, inside a Vue
- * template.
+ * Renders the places the signed-in user is signed in, the `<zitadel-my-sessions>` web component,
+ * inside a Vue template.
  *
- * The element shows a form with the user's attributes, as far as the user schema lets them be
- * edited. It renders the same way as {@link ZitadelLogin}: a render function creates the element by its string
+ * The element lists each session of the signed-in user and lets the visitor sign each one out. It renders the same way as {@link ZitadelLogin}: a render function creates the element by its string
  * tag, and the server markup carries the `project-id` and `proxy-path` attributes with nothing
  * inside until hydration.
  *

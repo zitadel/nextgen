@@ -364,7 +364,7 @@ export const ZitadelMyApps: typeof ReactZitadelMyApps = clientOnly(
 );
 
 /**
- * Renders the passkeys the signed-in user let act for them, mounted on the client only.
+ * Renders the passkeys of the signed-in user, mounted on the client only.
  *
  * It is the `ZitadelMyPasskeys` component of `@zitadel/sdk-react` with the same props, events and
  * ref, wrapped so that it renders nothing on the server and during hydration, for the same reason

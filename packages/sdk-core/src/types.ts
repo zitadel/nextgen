@@ -1035,16 +1035,19 @@ export type ZitadelSessionHandlers = {
 };
 
 /**
- * The callback prop for the `<zitadel-my-profile>` event.
+ * The callback props for the events of the `<zitadel-my-*>` elements.
  *
- * The prop is `onSessionError`, which receives a {@link ZitadelSessionErrorDetail}. It is derived
- * from the event list of the widget in the same way as the callback props of
- * {@link ZitadelLoginProps}.
+ * The props are `onSignout`, which receives a {@link ZitadelSignoutDetail}, `onSessionError`, which
+ * receives a {@link ZitadelSessionErrorDetail}, and `onProfileUpdate`, which receives a
+ * {@link ZitadelProfileUpdateDetail}. They are derived from the event map of the account elements in
+ * the same way as the callback props of {@link ZitadelLoginProps}.
  *
  * @example
  * ```tsx
  * const handlers: ZitadelMyHandlers = {
+ *   onSignout: ({ identifier }) => track("signout", identifier),
  *   onSessionError: ({ message }) => console.error(message),
+ *   onProfileUpdate: ({ section, action }) => track(section, action),
  * };
  * ```
  */
@@ -1098,13 +1101,6 @@ export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
  * element fires as the profile page does.
  */
 export type ZitadelMyDetailsProps = ZitadelMyConfig & ZitadelMyHandlers;
-
-/**
- * The full prop set of a `ZitadelMySessions` wrapper.
- *
- * It combines the configuration props with the account element callbacks, which the sessions
- * element fires as the profile page does.
- */
 
 /**
  * The full prop set of a `ZitadelMySessions` wrapper.

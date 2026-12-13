@@ -103,20 +103,91 @@ export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetA
 
 /**
  * Props of {@link ZitadelMyDetails}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMyDetails project={project} variant="widget" class="details" />
+ * ```
+ */
+export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
  * Props of {@link ZitadelMySessions}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMySessions project={project} variant="widget" class="sessions" />
+ * ```
+ */
+export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
  * Props of {@link ZitadelMyPassword}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMyPassword project={project} variant="widget" class="password" />
+ * ```
+ */
+export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
  * Props of {@link ZitadelMyAccounts}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMyAccounts project={project} variant="widget" class="accounts" />
+ * ```
+ */
+export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
  * Props of {@link ZitadelMyApps}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMyApps project={project} variant="widget" class="apps" />
+ * ```
+ */
+export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
  * Props of {@link ZitadelMyPasskeys}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMyPasskeys project={project} variant="widget" class="passkeys" />
+ * ```
+ */
+export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
  * Props of {@link ZitadelMyDeletion}: the widget's own props and event callbacks plus the standard
  * HTML attributes.
  *
  * Every widget prop is optional; one that is unset keeps the widget's own default.
+ *
+ * @example
+ * ```svelte
+ * <ZitadelMyDeletion project={project} variant="widget" class="deletion" />
+ * ```
  */
-export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
-export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
-export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
-export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
-export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
 export type ZitadelMyDeletionProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
-export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;

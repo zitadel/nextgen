@@ -109,7 +109,7 @@ The page emits these events. They bubble out of the page, so listen on the eleme
 | --- | --- | --- | --- |
 | `zitadel-profile-update` | `{ section, action }` | A write in a section succeeded. | `onProfileUpdate` (Qwik: `onProfileUpdate$`) |
 | `zitadel-signout` | `{ display, identifier }` | The visitor signed out, or deleted the account. | `onSignout` |
-| `zitadel-session-error` | `{ status, code, message }` | Loading the session or signing out failed. | `onSessionError` |
+| `zitadel-session-error` | `{ status, code, message, phase }` | Loading the session or signing out failed. | `onSessionError` |
 
 `section` is the id of the section that changed, and `action` says what changed. A write that names no action reports `update`.
 

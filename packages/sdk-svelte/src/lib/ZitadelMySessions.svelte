@@ -23,10 +23,9 @@
 
 <!--
   @component
-  Renders the signed-in user's own details as a `<zitadel-my-sessions>` custom element.
+  Renders the places the signed-in user is signed in as a `<zitadel-my-sessions>` custom element.
 
-  The element shows a form with the user's attributes, as far as the user schema lets them be
-  edited. Optional props such as `variant`, `theme`, `lang` and `suppressHeader` are assigned only
+  The element lists each session of the signed-in user and lets the visitor sign each one out. Optional props such as `variant`, `theme`, `lang` and `suppressHeader` are assigned only
   when set, so an unset prop keeps the element's own default. `projectId` and `proxyPath` are
   written as the `project-id` and `proxy-path` attributes so server-rendered markup carries them;
   the project handle and `locales` are assigned as properties in the browser. On the server the

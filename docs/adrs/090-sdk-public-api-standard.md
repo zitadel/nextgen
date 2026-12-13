@@ -34,8 +34,8 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelMyProfile`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelMyProfileProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
-| `widgets` | the components, the four props types, the six detail types and the three flow types of `ui` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelMyProfile`, `ZitadelMyDetails`, `ZitadelMySessions`, `ZitadelMyPassword`, `ZitadelMyAccounts`, `ZitadelMyApps`, `ZitadelMyPasskeys`, `ZitadelMyDeletion`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelMyProfileProps`, `ZitadelMyDetailsProps`, `ZitadelMySessionsProps`, `ZitadelMyPasswordProps`, `ZitadelMyAccountsProps`, `ZitadelMyAppsProps`, `ZitadelMyPasskeysProps`, `ZitadelMyDeletionProps`, `ZitadelProfileUpdateDetail`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `widgets` | the components, every `*Props` type, the detail types and the flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
 | `other` | nothing is required |
@@ -95,8 +95,10 @@ from a `./components` entry:
 
 `sdk-tanstack-start` is the one SDK whose `./components` entry does not re-export
 the components as they are: TanStack Start renders on the server and then
-hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` and
-`ZitadelMyProfile` in a client-only wrapper, and re-exports only the types and `businessLocales` by name.
+hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
+`ZitadelMyProfile` and the seven section components (`ZitadelMyDetails`,
+`ZitadelMySessions`, `ZitadelMyPassword`, `ZitadelMyAccounts`, `ZitadelMyApps`,
+`ZitadelMyPasskeys`, `ZitadelMyDeletion`) in a client-only wrapper, and re-exports only the types and `businessLocales` by name.
 Its `configureZitadel` is in `./client`.
 
 The reasons, so that nobody removes the re-export as redundant:
