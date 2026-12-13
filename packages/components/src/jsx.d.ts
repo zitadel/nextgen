@@ -70,6 +70,8 @@ declare module "react" {
           "post-sign-out-url"?: string;
           heading?: string;
           "logout-label"?: string;
+          lang?: ZitadelSession["lang"];
+          locales?: ZitadelSession["locales"];
         };
       "zitadel-my-profile": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelMyProfile> & {

@@ -128,6 +128,8 @@ const sessionKeys: KeysOf<ZitadelSessionProps> = {
   variant: true,
   theme: true,
   suppressHeader: true,
+  lang: true,
+  locales: true,
   onSignout: true,
   onSessionError: true,
 };

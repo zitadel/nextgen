@@ -260,6 +260,7 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
   return {
     ...projectAttrs(props),
     "post-sign-out-url": props.postSignOutUrl || undefined,
+    lang: props.lang,
     heading: props.heading,
     "logout-label": props.logoutLabel,
     variant: props.variant,
@@ -449,6 +450,8 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
   setProp(el, "variant", props.variant);
   setProp(el, "theme", props.theme);
   setProp(el, "suppressHeader", props.suppressHeader === true);
+  setProp(el, "locales", props.locales);
+  setProp(el, "lang", props.lang);
 }
 
 /**

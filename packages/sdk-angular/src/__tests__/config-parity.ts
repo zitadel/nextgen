@@ -47,6 +47,8 @@ export const sessionConfig: Required<ZitadelSessionConfig> = {
   variant: "page",
   theme: "dark",
   suppressHeader: true,
+  lang: "de",
+  locales: { en: { "signed-in.logout": "Parity leave" } },
 };
 
 /**

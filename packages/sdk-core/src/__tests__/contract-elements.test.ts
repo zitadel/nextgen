@@ -138,6 +138,8 @@ const SESSION_CONFIG_KEYS = {
   variant: true,
   theme: true,
   suppressHeader: true,
+  lang: true,
+  locales: true,
 } satisfies Record<keyof ZitadelSessionConfig, true>;
 
 const LOGOUT_CONFIG_KEYS = {

@@ -840,6 +840,16 @@ export interface ZitadelSessionConfig {
    */
   readonly logoutLabel?: string;
   /**
+   * The language the card texts are shown in, as a BCP 47 tag such as `"de"`. Unset, the widget
+   * uses the browser's language, then the page's.
+   */
+  readonly lang?: string;
+  /**
+   * Custom texts keyed by language code, merged over the built-in dictionary of each language. The
+   * same precedence applies as on `<zitadel-login>`.
+   */
+  readonly locales?: Record<string, Partial<Record<string, string>>>;
+  /**
    * The sizing and chrome mode of the widget.
    *
    * The `widget` mode is sized to its content and paints no page chrome, which suits embedding the

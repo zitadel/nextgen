@@ -18,6 +18,8 @@
     variant,
     theme,
     suppressHeader,
+    lang,
+    locales,
     onSignout,
     onSessionError,
     ...rest
@@ -74,6 +76,8 @@
   url={project?.url}
   publishable-key={project?.publishableKey}
   post-sign-out-url={postSignOutUrl || undefined}
+  lang={lang}
+  locales={onClient(locales)}
   {...serverOnly({
     heading,
     'logout-label': logoutLabel,

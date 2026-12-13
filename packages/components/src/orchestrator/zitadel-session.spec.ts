@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -237,6 +237,40 @@ describe("<zitadel-session>", () => {
     expect(element.suppressHeader).toBe(false);
     expect(shadowQuery<HTMLElement>(element, ".title").classList.contains("sr-only")).toBe(false);
     expect(shadowQuery<HTMLElement>(element, ".identity").getAttribute("slot")).toBe("header");
+  });
+
+  it("shows the heading and the sign-out label in the language of lang", async () => {
+    const element = mount('<zitadel-session lang="de"></zitadel-session>');
+    await flush(element);
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".title").textContent?.trim()).toBe(
+        "Angemeldet als",
+      );
+    });
+    const out = shadowQuery<HTMLElement>(
+      element,
+      'zl-button[data-testid="zitadel-session-logout"]',
+    );
+    expect(out.getAttribute("label")).toBe("Abmelden");
+  });
+
+  it("keeps an explicit heading over the translation", async () => {
+    const element = mount('<zitadel-session lang="de" heading="Willkommen"></zitadel-session>');
+    await flush(element);
+    expect(shadowQuery<HTMLElement>(element, ".title").textContent?.trim()).toBe("Willkommen");
+  });
+
+  it("takes the sign-out label from locales", async () => {
+    const element = mount();
+    element.locales = { en: { "signed-in.logout": "Leave" } };
+    await flush(element);
+    await vi.waitFor(() => {
+      const out = shadowQuery<HTMLElement>(
+        element,
+        'zl-button[data-testid="zitadel-session-logout"]',
+      );
+      expect(out.getAttribute("label")).toBe("Leave");
+    });
   });
 
   it("renders a single primary Sign out action", async () => {

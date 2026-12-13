@@ -589,6 +589,8 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
         variant={props.variant}
         theme={props.theme}
         suppress-header={flag(props.suppressHeader)}
+        lang={props.lang}
+        locales={props.locales}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}

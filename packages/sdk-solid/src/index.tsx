@@ -787,6 +787,10 @@ declare module "solid-js" {
          */
         "post-sign-out-url"?: string;
         /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
          * The heading text attribute of the card.
          */
         heading?: string;
@@ -1428,6 +1432,7 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       logout-label={props.logoutLabel}
       variant={props.variant}
       theme={props.theme}
+      prop:locales={props.locales}
       attr:suppress-header={flag(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
