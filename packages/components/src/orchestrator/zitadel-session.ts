@@ -246,21 +246,22 @@ export class ZitadelSession extends ZitadelSurface {
     // Static template, so widget polarity is a plain binding — unlike
     // `<zitadel-login>`, whose `zl-page-shell` lives in unsafeHTML-parsed
     // markup and needs the imperative re-stamp loop.
-    const signedOut =
-      this.identitySettled && !this.session.userId && this.session.errorMessage === "";
+    const signedIn = Boolean(this.session.userId);
+    const ended = this.identitySettled && !signedIn && this.session.errorMessage === "";
+    const loading = this.identitySettled ? "" : this.i18n.text("account.identity.loading");
     return html`
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
           ${
-            signedOut
-              ? nothing
-              : html`<h1
+            signedIn
+              ? html`<h1
                 slot="header"
                 part="heading"
                 class="title ${this.suppressHeader ? "sr-only" : ""}"
               >
                 <slot name="heading">${this.heading || this.i18n.text("signed-in.heading")}</slot>
               </h1>`
+              : nothing
           }
           ${
             this.session.label
@@ -271,9 +272,8 @@ export class ZitadelSession extends ZitadelSurface {
           }
 
           ${
-            signedOut
-              ? nothing
-              : html`<zl-button
+            signedIn
+              ? html`<zl-button
                   part="action"
                   hierarchy="primary"
                   size="medium"
@@ -284,11 +284,10 @@ export class ZitadelSession extends ZitadelSurface {
                   @zl-submit=${this.handleLogout}
                 ></zl-button>
                 <slot name="actions"></slot>`
+              : nothing
           }
 
-          <slot name=${signedOut ? "signed-out" : "pending"}>
-            <p role="status" part=${signedOut ? "state" : nothing} class=${signedOut ? "state" : "live"}>${signedOut ? this.i18n.text("account.signed_out") : ""}</p>
-          </slot>
+          <div role="status" part=${loading || ended ? "state" : nothing} class=${loading || ended ? "state" : "live"}>${ended ? html`<slot name="signed-out">${this.i18n.text("account.signed_out")}</slot>` : loading}</div>
 
           ${
             this.session.errorMessage

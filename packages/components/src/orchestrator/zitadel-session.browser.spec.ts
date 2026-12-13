@@ -80,4 +80,19 @@ describe("the styling hooks of the session card (chromium)", () => {
     await expect.poll(() => element?.matches(":state(signed-out)")).toBe(true);
     expect(element?.shadowRoot?.querySelector("zl-button")).toBeNull();
   });
+
+  it("keeps content for the signed-out slot inside the status region", async () => {
+    const element = document.querySelector("zitadel-session");
+    const message = document.createElement("span");
+    message.slot = "signed-out";
+    message.textContent = "See you soon.";
+    element?.appendChild(message);
+    await expect.poll(() => element?.shadowRoot?.querySelector('[part="identity"]')).toBeTruthy();
+    const status = element?.shadowRoot?.querySelector('[role="status"]');
+
+    element?.shadowRoot?.querySelector("zl-button")?.shadowRoot?.querySelector("button")?.click();
+
+    await expect.poll(() => message.assignedSlot).toBeTruthy();
+    expect(status?.contains(message.assignedSlot)).toBe(true);
+  });
 });

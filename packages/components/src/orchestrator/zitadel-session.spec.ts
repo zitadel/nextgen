@@ -170,6 +170,13 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("offers no Sign out before the session is read", async () => {
+    const element = mount();
+    await element.updateComplete;
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+    expect(element.shadowRoot?.querySelector(".title")).toBeNull();
+  });
+
   it("falls back to user_id when the session ref carries no identifier", async () => {
     currentEmail = "";
     currentUserId = "user_01ABC";
@@ -192,6 +199,7 @@ describe("<zitadel-session>", () => {
     expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
       "Could not load the session. Please try again.",
     );
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
   });
 
   it("asks for the session in its own project", async () => {
@@ -222,14 +230,14 @@ describe("<zitadel-session>", () => {
     const element = mount();
     await flush(element);
     const status = shadowQuery<HTMLElement>(element, '[role="status"]');
-    expect(status.textContent).toBe("");
+    expect(status.textContent?.trim()).toBe("");
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
     await new Promise((resolve) => setTimeout(resolve, 32));
     await element.updateComplete;
 
     expect(status.isConnected).toBe(true);
-    expect(status.textContent).toBe("You are not signed in.");
+    expect(status.textContent?.trim()).toBe("You are not signed in.");
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
     expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
   });

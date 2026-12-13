@@ -238,16 +238,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     const signedOut = !this.session.userId;
     const failed = signedOut && this.identitySettled && this.session.errorMessage !== "";
     const ended = signedOut && this.identitySettled && !failed;
-    let status = "";
-    if (ended) {
-      status = this.text("account.signed_out");
-    } else if (signedOut && !this.identitySettled) {
-      status = this.text("account.identity.loading");
-    }
+    const loading = signedOut && !this.identitySettled ? this.text("account.identity.loading") : "";
     return html`
-      <slot name=${ended ? "signed-out" : "pending"}>
-        <p role="status" part=${status ? "state" : nothing} class=${status ? "state" : "live"}>${status}</p>
-      </slot>
+      <div role="status" part=${loading || ended ? "state" : nothing} class=${loading || ended ? "state" : "live"}>${ended ? html`<slot name="signed-out">${this.text("account.signed_out")}</slot>` : loading}</div>
       ${
         failed
           ? html`<p part="state" class="state" role="alert">
