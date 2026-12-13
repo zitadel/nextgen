@@ -1221,6 +1221,17 @@ describe("localiseFlowErrorKeys", () => {
     ).toEqual([{ message: "Password must be at least 2 characters." }]);
   });
 
+  it("falls back to the host's rules for a malformed language tag instead of throwing", () => {
+    const validations = { "x-auth-methods#password": { min_length: 1 } };
+    expect(
+      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+        ...ctx,
+        language: "en_US",
+        validations,
+      }),
+    ).toEqual([{ message: "Password must be at least 1 character." }]);
+  });
+
   it("upper-cases the sentence's first letter in the language's rules", () => {
     expect(localiseFlowErrorKeys("error.isim_required", { ...ctx, language: "tr" })).toEqual([
       { message: "İsim is required." },

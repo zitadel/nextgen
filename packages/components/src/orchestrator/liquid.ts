@@ -531,7 +531,9 @@ const FLOW_ERROR_CATCH_ALL_KEY = "error.field_invalid";
 export function localiseFlowErrorKeys(raw: string, ctx: FlowErrorKeyContext): FlowError[] | null {
   const segments = raw.split("; ");
   if (!segments.every((segment) => segment.startsWith("error."))) return null;
-  return segments.map((key) => localiseFlowErrorKey(key, ctx));
+  // A malformed tag makes `Intl` throw, so the tag is checked once here.
+  const scope = { ...ctx, language: usableLanguage(ctx.language) };
+  return segments.map((key) => localiseFlowErrorKey(key, scope));
 }
 
 function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError {
