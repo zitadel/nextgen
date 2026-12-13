@@ -1077,11 +1077,15 @@ func TestTeamService_RemoveMember(t *testing.T) {
 	}
 	projectScoped := &domain.AuthzAssignment{ID: "asgn_project", ProjectID: "proj_1", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1", Relation: domain.ProjectRoleAdmin}
 	projectScoped.ApplyScope(domain.NewProjectAssignmentScope())
-	// expectRead expects the user and then the membership, and returns the
+	// expectRead expects the user, the team's lock and then the membership, and returns the
 	// membership read for the calls that must follow it.
 	expectRead := func(s *servicemocks.MockAllStatements, membership *domain.TeamMembership, err error) any {
 		read := s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(membership, err)
-		gomock.InOrder(s.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil), read)
+		gomock.InOrder(
+			s.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil),
+			s.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil),
+			read,
+		)
 		return read
 	}
 	// expectRemoval pins the last-owner check between the membership read and
