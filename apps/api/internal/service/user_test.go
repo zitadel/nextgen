@@ -1275,6 +1275,7 @@ func TestDeleteUserAction_KeepsAnAdminOnEveryTeam(t *testing.T) {
 					stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{}, nil),
 					stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1"),
 					stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1"),
+					stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_1", "user_1"),
 					stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1"),
 				)
 			}
