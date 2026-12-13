@@ -362,3 +362,23 @@ func TestPlatformTeamPersonalTeamStaysWithoutItsOwner(t *testing.T) {
 	assert.Equal(t, "team.permission_denied", code)
 	assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
 }
+
+// Deleting the owner of a personal team makes it an ordinary team: nothing
+// stays guarded for a person who is gone.
+func TestPlatformTeamPersonalTeamOfADeletedUserIsOrdinary(t *testing.T) {
+	t.Parallel()
+
+	platform := harness.EnsurePlatformProject(t)
+	ownerID := platformUser(t)
+	team := harness.CreatePersonalTeam(t, platform.ID, ownerID)
+	cleanupPlatformTeam(t, platform.ID, team.ID)
+	platformAdminID := platformMember(t, platform.ID)
+	grantPlatformAdmin(t, platformAdminID)
+
+	status, body := consoleCall(t, platformSessionCookie(t, platformAdminID), http.MethodDelete, "/platform/users/"+ownerID, "")
+	require.Equal(t, http.StatusNoContent, status, body)
+
+	got, err := harness.EnsureServiceDB(t).Statements().GetTeamByID(t.Context(), platform.ID, team.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.PersonalOwnerUserID)
+}

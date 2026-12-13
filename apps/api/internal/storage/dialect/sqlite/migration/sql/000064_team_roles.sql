@@ -157,12 +157,14 @@ WHERE m.status = 'active'
 -- A personal team is the team sign-in made for its user, and the team says
 -- so itself: roles on it may change, whose it is may not. One per user and
 -- project. Existing personal teams are found by their owner row (editor on
--- the project, scoped to the team, with no grantor), the earliest per user,
--- before the step below replaces those rows. A revoked owner row counts too:
--- the team stays theirs, and sign-in reports it as not active rather than
--- making a second one. Personal teams made before owner rows existed are
--- adopted by their reserved name on the owner's next sign-in. The column has
--- no foreign key: a deleted owner leaves a team only a platform admin adds to.
+-- the project, scoped to the team, with no grantor), the earliest live one
+-- per user, before the step below replaces those rows. A revoked owner row
+-- counts when the user has no live one: the team stays theirs, and sign-in
+-- reports it as not active rather than making a second one. Personal teams
+-- made before owner rows existed are adopted by their reserved name on the
+-- owner's next sign-in; one of those renamed since stays an ordinary team,
+-- and its owner gets a new personal team. The column has no foreign key:
+-- deleting a user clears it, and the team becomes an ordinary one.
 -- +goose StatementBegin
 ALTER TABLE teams ADD COLUMN personal_owner_user_id TEXT CHECK (personal_owner_user_id <> '');
 -- +goose StatementEnd
@@ -175,7 +177,8 @@ CREATE UNIQUE INDEX uq_teams_personal_owner
 WITH o AS (
     SELECT a.project_id, a.principal_id, a.scope_team_id,
            ROW_NUMBER() OVER (
-               PARTITION BY a.project_id, a.principal_id ORDER BY a.created_at, a.scope_team_id
+               PARTITION BY a.project_id, a.principal_id
+               ORDER BY (a.revoked_at IS NOT NULL), a.created_at, a.scope_team_id
            ) AS rn
     FROM authz_assignments a
     WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'

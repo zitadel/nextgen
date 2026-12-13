@@ -33,9 +33,14 @@ const (
 	// teams recorded it, found by its reserved name and the owner's
 	// membership. Customers cannot take that name (refuseReservedTeamName).
 	adoptPersonalTeamStmt = `UPDATE zitadel_nextgen.teams t SET personal_owner_user_id = $2, updated_at = now()` +
-		` WHERE t.project_id = $1 AND t.name = $3 AND t.personal_owner_user_id IS NULL` +
+		` WHERE t.project_id = $1 AND lower(t.name) = lower($3) AND t.personal_owner_user_id IS NULL` +
 		` AND EXISTS (SELECT 1 FROM zitadel_nextgen.team_memberships m` +
 		` WHERE m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = $2)`
+
+	// releasePersonalTeamStmt makes the personal team of a deleted user an
+	// ordinary team.
+	releasePersonalTeamStmt = `UPDATE zitadel_nextgen.teams SET personal_owner_user_id = NULL, updated_at = now()` +
+		` WHERE project_id = $1 AND personal_owner_user_id = $2`
 
 	// personalTeamMembershipStmt is the other half of personalTeamForUserStmt:
 	// the user's membership of the team sign-in made for them, whatever its
@@ -134,6 +139,12 @@ func (s claimStatements) AdoptPersonalTeam(ctx context.Context, projectID, userI
 		return database.NewNoRowFoundError(nil)
 	}
 	return nil
+}
+
+// ReleasePersonalTeam implements [service.ClaimStatements].
+func (s claimStatements) ReleasePersonalTeam(ctx context.Context, projectID, userID string) error {
+	_, err := s.client.Exec(ctx, releasePersonalTeamStmt, projectID, userID)
+	return wrapError(err)
 }
 
 func scanClaimChallenge(row pgx.CollectableRow) (*domain.ClaimChallenge, error) {

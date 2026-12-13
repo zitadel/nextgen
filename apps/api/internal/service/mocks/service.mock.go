@@ -8953,6 +8953,44 @@ func (c *MockAllStatementsRedeemAuthRequestCodeCall) DoAndReturn(f func(context.
 	return c
 }
 
+// ReleasePersonalTeam mocks base method.
+func (m *MockAllStatements) ReleasePersonalTeam(ctx context.Context, projectID, userID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleasePersonalTeam", ctx, projectID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReleasePersonalTeam indicates an expected call of ReleasePersonalTeam.
+func (mr *MockAllStatementsMockRecorder) ReleasePersonalTeam(ctx, projectID, userID any) *MockAllStatementsReleasePersonalTeamCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleasePersonalTeam", reflect.TypeOf((*MockAllStatements)(nil).ReleasePersonalTeam), ctx, projectID, userID)
+	return &MockAllStatementsReleasePersonalTeamCall{Call: call}
+}
+
+// MockAllStatementsReleasePersonalTeamCall wrap *gomock.Call
+type MockAllStatementsReleasePersonalTeamCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsReleasePersonalTeamCall) Return(arg0 error) *MockAllStatementsReleasePersonalTeamCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsReleasePersonalTeamCall) Do(f func(context.Context, string, string) error) *MockAllStatementsReleasePersonalTeamCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsReleasePersonalTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsReleasePersonalTeamCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ReviseApplication mocks base method.
 func (m *MockAllStatements) ReviseApplication(ctx context.Context, application *domain.Application, clients []*domain.ApplicationClient) error {
 	m.ctrl.T.Helper()
@@ -16174,6 +16212,44 @@ func (c *MockClaimStatementsMarkChallengeCompletedCall) Do(f func(context.Contex
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockClaimStatementsMarkChallengeCompletedCall) DoAndReturn(f func(context.Context, string, string) error) *MockClaimStatementsMarkChallengeCompletedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ReleasePersonalTeam mocks base method.
+func (m *MockClaimStatements) ReleasePersonalTeam(ctx context.Context, projectID, userID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleasePersonalTeam", ctx, projectID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReleasePersonalTeam indicates an expected call of ReleasePersonalTeam.
+func (mr *MockClaimStatementsMockRecorder) ReleasePersonalTeam(ctx, projectID, userID any) *MockClaimStatementsReleasePersonalTeamCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleasePersonalTeam", reflect.TypeOf((*MockClaimStatements)(nil).ReleasePersonalTeam), ctx, projectID, userID)
+	return &MockClaimStatementsReleasePersonalTeamCall{Call: call}
+}
+
+// MockClaimStatementsReleasePersonalTeamCall wrap *gomock.Call
+type MockClaimStatementsReleasePersonalTeamCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockClaimStatementsReleasePersonalTeamCall) Return(arg0 error) *MockClaimStatementsReleasePersonalTeamCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockClaimStatementsReleasePersonalTeamCall) Do(f func(context.Context, string, string) error) *MockClaimStatementsReleasePersonalTeamCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockClaimStatementsReleasePersonalTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockClaimStatementsReleasePersonalTeamCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
