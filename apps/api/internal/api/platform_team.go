@@ -145,33 +145,19 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 	return nil
 }
 
-// personalTeamOf reports whether teamID is the personal team sign-up gave
-// userID: their earliest team of which they are the admin, as
-// EnsurePersonalTeam makes them (domain.NewPersonalTeamOwnerAssignment).
-// GetEarliestTeamMembership already skips teams they do not admin; the role
-// is checked again here because a team a user merely joined is not theirs.
+// personalTeamOf reports whether teamID is the personal team sign-in made
+// for userID ([domain.Team.PersonalOwnerUserID]). Roles do not decide it, so
+// the guards that keep a user in their personal team hold whatever anyone
+// grants or takes on it.
 func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID, teamID, userID string) (bool, error) {
-	earliest, err := stmts.GetEarliestTeamMembership(ctx, projectID, userID)
+	personal, err := stmts.GetPersonalTeamMembership(ctx, projectID, userID)
 	if errors.Is(err, new(database.NoRowFoundError)) {
 		return false, nil
 	}
 	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to read the user's team memberships")
+		return false, domain.ErrInternal(err).WithMessage("failed to read the user's personal team")
 	}
-	if earliest.TeamID != teamID {
-		return false, nil
-	}
-	assignments, err := stmts.ListActiveAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, userID)
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to list the user's role assignments")
-	}
-	for _, a := range assignments {
-		if a.ProjectID == projectID && a.ScopeKind == domain.AuthzScopeKindTeam && a.ScopeTeamID != nil &&
-			*a.ScopeTeamID == teamID && a.ObjectType == domain.AuthzObjectTypeTeam && a.Relation == domain.ProjectRoleAdmin {
-			return true, nil
-		}
-	}
-	return false, nil
+	return personal.TeamID == teamID, nil
 }
 
 // activeTeamMembers lists the team's active memberships.

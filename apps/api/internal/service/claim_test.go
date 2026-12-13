@@ -557,7 +557,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-				s.EXPECT().GetEarliestTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
 			wantErr: domain.ErrClaimNoPersonalTeam(),
 		},
@@ -570,7 +570,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-				s.EXPECT().GetEarliestTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
+				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
 					Return(&domain.TeamMembership{
 						ProjectID: claimPlatformProjID,
 						TeamID:    "team_gone",
@@ -591,7 +591,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-				s.EXPECT().GetEarliestTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
+				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
 					Return(&domain.TeamMembership{
 						ProjectID: claimPlatformProjID,
 						TeamID:    "team_fresh",
