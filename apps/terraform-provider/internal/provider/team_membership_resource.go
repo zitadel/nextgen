@@ -98,13 +98,17 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
-	projectID := api.ProjectID(state.ProjectID.ValueString())
+	projectID := api.ProjectID(r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics))
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	_, err := successResponse[*api.User](r.data.client.GetUser(ctx, api.GetUserParams{
 		ProjectID: projectID,
 		UserID:    api.UserID(state.UserID.ValueString()),
 		TeamID:    api.NewOptTeamID(api.TeamID(state.TeamID.ValueString())),
 	}))
 	if err == nil {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 		return
 	}
 	// The API also answers not found when the credential cannot see the
@@ -132,9 +136,13 @@ func (r *teamMembershipResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
+	projectID := r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	_, err := successResponse[*api.DeleteTeamMembershipNoContent](r.data.client.DeleteTeamMembership(ctx,
 		api.DeleteTeamMembershipParams{
-			ProjectID: api.ProjectID(state.ProjectID.ValueString()),
+			ProjectID: api.ProjectID(projectID),
 			TeamID:    api.TeamID(state.TeamID.ValueString()),
 			UserID:    api.UserID(state.UserID.ValueString()),
 		}))
