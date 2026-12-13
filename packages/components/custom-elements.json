@@ -7684,6 +7684,11 @@
               "kind": "method",
               "name": "renderSectionContent",
               "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "TemplateResult | typeof nothing"
+                }
+              },
               "parameters": [
                 {
                   "name": "section",
@@ -7814,7 +7819,7 @@
                 {
                   "name": "request",
                   "type": {
-                    "text": "AccountRequest<unknown>"
+                    "text": "AccountRequest<Result>"
                   }
                 },
                 {
