@@ -2300,6 +2300,20 @@ type Handler interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UpdateMyPasskey implements updateMyPasskey operation.
+	//
+	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+	// transports and its last-used time stay as they are.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+	// and changes nothing. No recent sign-in is required.
+	//
+	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// PATCH /users/me/passkeys/{passkey_id}
+	UpdateMyPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error)
 	// UpdateMyPassword implements updateMyPassword operation.
 	//
 	// Replaces the signed-in user's password. The request carries the current password when the user has

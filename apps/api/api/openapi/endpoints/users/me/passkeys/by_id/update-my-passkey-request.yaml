@@ -1,0 +1,12 @@
+type: object
+description: The request body for renaming one of the signed-in user's passkeys.
+required:
+  - name
+additionalProperties: false
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The new label for the passkey in passkey management surfaces.
+    example: Work laptop

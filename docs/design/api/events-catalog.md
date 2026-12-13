@@ -168,7 +168,8 @@ event's payload equals its `correlation_id`.
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
-  `idp.identity_link.created`, `idp.identity_link.deleted`.
+  `auth.factor.passkey.renamed`, `idp.identity_link.created`,
+  `idp.identity_link.deleted`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
@@ -311,6 +312,7 @@ tracked below.
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = credential id) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user renames their own passkey (`RenameUserPasskeyAction`; `entity_id` / `factor_id` = credential id, the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019
