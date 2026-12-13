@@ -10,7 +10,7 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import type { JSX } from "solid-js";
+import type { JSX, ParentProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import {
@@ -765,8 +765,10 @@ interface MyWidgetEntry {
  * const Widget = createMyWidget(MY_PROFILE);
  * ```
  */
-function createMyWidget(entry: MyWidgetEntry): (props: ZitadelMyProfileProps) => JSX.Element {
-  return function MyWidget(props: ZitadelMyProfileProps): JSX.Element {
+function createMyWidget(
+  entry: MyWidgetEntry,
+): (props: ZitadelMyProfileProps & ParentProps) => JSX.Element {
+  return function MyWidget(props: ZitadelMyProfileProps & ParentProps): JSX.Element {
     // The standard HTML attributes are the only extra props the element takes. Solid would assign
     // them to a custom element as properties, so they take its `attr:` prefix.
     const attributes = () => standardAttributes(props, "attr:");
@@ -791,7 +793,9 @@ function createMyWidget(entry: MyWidgetEntry): (props: ZitadelMyProfileProps) =>
         {...values()}
         attr:suppress-header={flag(props.suppressHeader)}
         {...listeners()}
-      />
+      >
+        {props.children}
+      </Dynamic>
     );
   };
 }

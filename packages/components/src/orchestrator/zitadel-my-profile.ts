@@ -4,9 +4,28 @@ import { customElement, state } from "lit/decorators.js";
 import { t } from "../styles/index.js";
 
 import { accountBaseStyles, ZitadelMyBase } from "./account/base.js";
+import { ZitadelMyElement } from "./account/element.js";
 import { MY_TABS, type MyTab, type MyTabProps } from "./account/registry.js";
 
 import "../atoms/index.js";
+
+/**
+ * Whether a section's own project setting is unset, so the page may hand it its own. A value the
+ * page handed over earlier counts as unset too, so a change of the page's value reaches the section.
+ *
+ * @param value - The section's current value of the setting.
+ * @param passed - The value the page handed over last time, `undefined` when none.
+ * @returns `true` when the page may hand over its value.
+ */
+function unset(value: unknown, passed: unknown): boolean {
+  return value === undefined || value === "" || value === passed;
+}
+
+/**
+ * The project settings the page hands a nested section, with each one writable, as the section's
+ * own properties are.
+ */
+type HandedSettings = { -readonly [Key in keyof MyTabProps]?: MyTabProps[Key] };
 
 /**
  * The DOM id of a tab's button, which its panel names as its label.
@@ -33,8 +52,11 @@ function panelId(tab: MyTab): string {
  *
  * It shows who is signed in, a navigation over the account tabs, and the element of the selected
  * tab, drawn embedded. With no tab it shows the identity alone; with nobody signed in it says so.
- * The tabs are the entries of `MY_TABS` (`account/registry.ts`). Each tab draws a
- * `<zitadel-my-*>` element, which reads its own data and sends its own writes.
+ * The tabs are the `<zitadel-my-*>` sections nested inside the page, in written order, each titled
+ * with its own section title. With none nested they are the entries of `MY_TABS`
+ * (`account/registry.ts`). Each tab draws a `<zitadel-my-*>` element, which reads its own data and
+ * sends its own writes. A nested section that sets no project settings of its own takes the page's
+ * project, locales, language and theme, and is embedded. Other children are ignored.
  *
  * The page does not re-dispatch what its elements fire: `zitadel-signout`, `zitadel-profile-update`
  * and `zitadel-session-error` already bubble out of the page. It listens for a signed-out event
@@ -51,6 +73,7 @@ function panelId(tab: MyTab): string {
  * @csspart nav-item - A tab of the navigation.
  * @csspart panel - The panel of the selected tab.
  * @csspart state - A loading, signed-out or error message.
+ * @slot - The `<zitadel-my-*>` sections, each a tab of the page; other children are not shown.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 @customElement("zitadel-my-profile")
@@ -126,6 +149,10 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   @state() private accessor selected = "";
 
+  @state() private accessor nested: readonly ZitadelMyElement[] = [];
+
+  private readonly passedSettings = new WeakMap<ZitadelMyElement, HandedSettings>();
+
   /**
    * Follows the URL hash when it changes, so a link to a tab, or a back or forward step, selects it.
    */
@@ -134,13 +161,16 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   };
 
   /**
-   * The tabs this page offers. Overridden only by a subclass, which is how the page's own tests
-   * give it tabs.
+   * The tabs this page offers: the nested sections in written order, else the registry. Overridden
+   * only by a subclass, which is how the page's own tests give it tabs.
    *
-   * @returns The registry, in navigation order.
+   * @returns The nested sections as tabs, or the registry, in navigation order.
    */
   protected get tabs(): readonly MyTab[] {
-    return MY_TABS;
+    if (this.nested.length === 0) {
+      return MY_TABS;
+    }
+    return this.nested.map((child) => this.nestedTab(child));
   }
 
   override connectedCallback(): void {
@@ -160,11 +190,15 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override updated(): void {
     this.revealSelectedTab();
+    for (const child of this.nested) {
+      this.passSettings(child);
+    }
   }
 
   override render() {
     return html`
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
+        ${this.renderSlots()}
         <zl-card ?data-suppress-header=${this.suppressHeader}>
           <h1 slot="header" part="heading" class="title ${this.suppressHeader ? "sr-only" : ""}">
             ${this.text("account.title")}
@@ -173,6 +207,111 @@ export class ZitadelMyProfile extends ZitadelMyBase {
         </zl-card>
       </zl-page-shell>
     `;
+  }
+
+  /**
+   * The slots that take the children. The unnamed slot takes every child until the page names
+   * the nested sections, so a change to the children fires `slotchange`. Each nested section not
+   * on screen keeps its named slot in a hidden container, so its removal fires `slotchange` too.
+   * The section on screen has its slot in the panel, which its tab draws.
+   *
+   * @returns The hidden container of the slots.
+   */
+  private renderSlots() {
+    const shown = this.session.userId ? this.currentTab?.id : undefined;
+    const hidden = this.nested.filter((child) => child.section.id !== shown);
+    return html`<div hidden>
+      <slot @slotchange=${this.onSlotChange}></slot>
+      ${hidden.map(
+        (child) => html`<slot name=${child.section.id} @slotchange=${this.onSlotChange}></slot>`,
+      )}
+    </div>`;
+  }
+
+  /**
+   * The tab a nested section takes: its own section id, its own title, and a slot that shows the
+   * section in the panel when the tab is selected.
+   *
+   * @param child - The nested section.
+   * @returns The tab.
+   */
+  private nestedTab(child: ZitadelMyElement): MyTab {
+    const { id, title } = child.section;
+    return {
+      id,
+      titleKey: title,
+      render: () => html`<slot name=${id} @slotchange=${this.onSlotChange}></slot>`,
+    };
+  }
+
+  /**
+   * Reads the nested sections from the children, in written order, and names each one's slot after
+   * its id, so the section takes its tab's slot. Children that are not sections are left alone, and
+   * a second section with an id already taken is not shown.
+   */
+  private readonly onSlotChange = (): void => {
+    const seen = new Set<string>();
+    const nested: ZitadelMyElement[] = [];
+    for (const child of Array.from(this.children)) {
+      if (!(child instanceof ZitadelMyElement)) {
+        continue;
+      }
+      const { id } = child.section;
+      if (seen.has(id)) {
+        continue;
+      }
+      seen.add(id);
+      nested.push(child);
+      if (child.getAttribute("slot") !== id) {
+        child.setAttribute("slot", id);
+      }
+    }
+    if (
+      nested.length !== this.nested.length ||
+      nested.some((child, index) => child !== this.nested[index])
+    ) {
+      this.nested = nested;
+    }
+    this.selectFromHash();
+  };
+
+  /**
+   * Embeds a nested section and hands it the page's project settings, for each one the section
+   * does not set itself. A value the page handed over earlier is replaced when the page's value
+   * changes, so a section keeps following the page.
+   *
+   * @param child - The nested section.
+   */
+  private passSettings(child: ZitadelMyElement): void {
+    const passed = this.passedSettings.get(child) ?? {};
+    const props = this.tabProps();
+    const patch: HandedSettings = {};
+    if (unset(child.project, passed.project)) {
+      patch.project = props.project;
+    }
+    if (unset(child.projectId, passed.projectId)) {
+      patch.projectId = props.projectId;
+    }
+    if (unset(child.proxyPath, passed.proxyPath)) {
+      patch.proxyPath = props.proxyPath;
+    }
+    if (unset(child.url, passed.url)) {
+      patch.url = props.url;
+    }
+    if (unset(child.publishableKey, passed.publishableKey)) {
+      patch.publishableKey = props.publishableKey;
+    }
+    if (unset(child.theme, passed.theme)) {
+      patch.theme = props.theme;
+    }
+    if (unset(child.lang, passed.lang)) {
+      patch.lang = props.lang;
+    }
+    if (unset(child.locales, passed.locales)) {
+      patch.locales = props.locales;
+    }
+    this.passedSettings.set(child, { ...passed, ...patch });
+    Object.assign(child, { ...patch, embedded: true });
   }
 
   private renderBody() {
