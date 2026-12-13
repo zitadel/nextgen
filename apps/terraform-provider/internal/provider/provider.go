@@ -69,7 +69,9 @@ type providerData struct {
 // platform (/platform/users/me) answers a person's token with the person, or
 // with 403 when the token lacks user.read, and a project secret with 403
 // auth.project_mismatch, since the platform is not its project (or 401, as a
-// request with no credential).
+// request with no credential). A server with no platform project answers the
+// platform's path 404 req.not_found: no person can sign in there, so the
+// token is a project secret.
 // A person's token that expired or was revoked is answered 401 too. It is not
 // taken for a secret when it has a person's shape (personShaped): the
 // provider fails, rather than going on with the secrets in the state as
@@ -94,6 +96,15 @@ func (d *providerData) tokenIsPersonal(ctx context.Context) (bool, error) {
 		// A project secret on the platform's path: the platform is another
 		// project than its own.
 		d.personal = res.Type != api.AuthProjectMismatchGetMyUserForbidden
+	case *api.UserNotFound:
+		if res.Code != "req.not_found" {
+			return false, fmt.Errorf("cannot tell whether the provider's token belongs to a person: %w", responseError(res))
+		}
+		if d.personShaped {
+			return false, fmt.Errorf("the server has no platform project, so the provider's token, which has the " +
+				"shape of a personal access token or a person's access token, belongs to nobody there: use the project's secret")
+		}
+		d.personal = false
 	case *api.UnauthorizedResponse:
 		if d.personShaped {
 			return false, fmt.Errorf("the API refused the provider's token (%w): it has the shape of a personal "+
