@@ -117,6 +117,7 @@ Each account section also has its own tag, `<zitadel-my-*>`, which draws that se
 | Tag | Section |
 | --- | --- |
 | `<zitadel-my-details>` | Details, the signed-in user's own attributes |
+| `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
 
 ### Details
 
@@ -129,6 +130,16 @@ The visitor cannot edit an attribute that the schema marks read-only or fixes to
 A saved change reads the section again and shows "Your profile was saved." A refused save marks the fields that the server names. A save that hits a concurrent change shows "Your profile changed while it was being saved."
 
 A successful save fires `zitadel-profile-update` with `section` set to `details` and `action` set to `update`.
+
+### Sessions
+
+`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry shows the browser's user agent, the IP address, when the session began and "Expired" for an expired session. The session of the current browser is marked "This device".
+
+The visitor can sign out any listed session. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
+
+The section has no control that signs out every session at once.
+
+Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
 
 ## Check that it works
 
