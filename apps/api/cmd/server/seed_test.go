@@ -176,3 +176,42 @@ func sqliteCount(t *testing.T, dbPath, query string, args ...any) int {
 	require.NoError(t, db.QueryRow(query, args...).Scan(&count))
 	return count
 }
+
+// A bootstrap user of the platform project, such as the local admin `zitadel
+// start` writes, gets the personal team sign-in would give them, beside the
+// team their file names, so they create and claim projects before their first
+// sign-in.
+func TestSeedCommandGivesPlatformBootstrapUsersAPersonalTeam(t *testing.T) {
+	dataDir, configPath := tempServerConfig(t)
+	t.Setenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "true")
+	serversMasterKey(t, configPath)
+
+	migrate := NewCommand()
+	migrate.SetArgs([]string{"migrate", "--config", configPath})
+	require.NoError(t, migrate.Execute())
+	seed := NewCommand()
+	seed.SetArgs([]string{"seed", "--config", configPath})
+	require.NoError(t, seed.Execute())
+
+	dbPath := defaultSQLitePath(dataDir)
+	db, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	var schemaURL string
+	require.NoError(t, db.QueryRow(`SELECT url FROM json_schemas WHERE project_id = ? AND kind = 'user-schema' ORDER BY url LIMIT 1`, domain.PlatformProjectID).Scan(&schemaURL))
+	require.NoError(t, db.Close())
+
+	userFile := filepath.Join(t.TempDir(), "admin.json")
+	require.NoError(t, os.WriteFile(userFile, []byte(`{
+  "header": {"project_id": "`+domain.PlatformProjectID+`", "team_id": "team_localadmin", "schema_url": "`+schemaURL+`", "id": "user_localadmin"},
+  "attributes": {"username": "admin@local.test", "email": "admin@local.test", "zitadel.source": "cli", "zitadel.default_user": true},
+  "authenticators": {"password": {"encoded_hash": "$2a$10$n0iK.MdnhoKlMKk.sFZofeQSTKxcGnsssJD9WvPiXHvo.X/.P/t6m", "change_required": false}}
+}`), 0o600))
+	for range 2 {
+		cmd := NewCommand()
+		cmd.SetArgs([]string{"seed", "--config", configPath, "--user-file", userFile})
+		require.NoError(t, cmd.Execute())
+	}
+
+	assert.Equal(t, 1, sqliteCount(t, dbPath, `SELECT count(*) FROM teams WHERE project_id = ? AND personal_owner_user_id = 'user_localadmin' AND id <> 'team_localadmin'`, domain.PlatformProjectID),
+		"one personal team, not the team the file names, made once")
+}

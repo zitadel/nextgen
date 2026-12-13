@@ -40,7 +40,7 @@ func TestTeamRolesMigration(t *testing.T) {
 	exec(`INSERT INTO users (project_id, id, schema_url, created_at, updated_at) VALUES ('proj_platform', 'bootadmin', 'https://example.com/schema.json', 1, 1)`)
 	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES ('proj_platform', 'boot', 'Local', 1, 1)`)
 	exec(`INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at) VALUES ('proj_platform', 'boot', 'bootadmin', 'active', 1, 1)`)
-	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op"} {
+	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op", "leaver"} {
 		exec(`INSERT INTO users (project_id, id, schema_url, created_at, updated_at) VALUES ('plat', ?, 'https://example.com/schema.json', 1, 1)`, u)
 	}
 	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES
@@ -56,6 +56,13 @@ func TestTeamRolesMigration(t *testing.T) {
 		('a_solo', 'plat', 'cat_sys_1', 'user', 'solo', 'project', 'editor', 'team', 'renamed', 1, 1),
 		('a_creator', 'plat', 'cat_sys_1', 'user', 'creator', 'project', 'admin', 'team', 'created', 1, 1),
 		('a_op', 'plat', 'cat_sys_1', 'user', 'op', 'platform', 'operator', 'project', NULL, 1, 1)`)
+	// left: a personal team its owner was taken out of, whose owner row was
+	// revoked with the membership. It stays theirs.
+	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES ('plat', 'left', 'Left', 1, 1)`)
+	exec(`INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at) VALUES ('plat', 'left', 'leaver', 'removed', 1, 1)`)
+	exec(`INSERT INTO authz_assignments
+		(id, project_id, catalog_id, principal_type, principal_id, object_type, relation, scope_kind, scope_team_id, revoked_at, created_at, updated_at) VALUES
+		('a_leaver', 'plat', 'cat_sys_1', 'user', 'leaver', 'project', 'editor', 'team', 'left', 2, 1, 1)`)
 
 	_, err = p.UpTo(ctx, 64)
 	require.NoError(t, err)
@@ -94,7 +101,7 @@ func TestTeamRolesMigration(t *testing.T) {
 		personal = append(personal, team+" "+owner)
 	}
 	require.NoError(t, owners.Err())
-	assert.Equal(t, []string{"boot ", "created ", "holding owner", "renamed solo"}, personal)
+	assert.Equal(t, []string{"boot ", "created ", "holding owner", "left leaver", "renamed solo"}, personal)
 
 	_, err = p.DownTo(ctx, 63)
 	require.NoError(t, err)

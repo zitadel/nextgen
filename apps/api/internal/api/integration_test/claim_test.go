@@ -134,21 +134,18 @@ func TestClaimHappyPath(t *testing.T) {
 	platform := harness.EnsurePlatformProject(t)
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	userID := "user_" + helpers.RandString(8)
-	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	userEmail := helpers.RandString(8) + "@example.com"
 	const userPass = "correct-horse-battery-staple"
 
 	emailAttr, err := domain.NewCreateAttribute("email", userEmail, domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platform.ID,
-		SchemaURL:               schemaURL,
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  platform.ID,
+		SchemaURL:  schemaURL,
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
-	// Sign-up makes them their personal team's admin (ADR 099 §2).
-	harness.SeedTeamRole(t, platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
+	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	encodedHash, err := harness.EnsureHasher(t).Hash(t.Context(), userPass)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
@@ -405,19 +402,15 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 
 	platformID := harness.EnsurePlatformProject(t).ID
 	userID := "user_" + helpers.RandString(8)
-	team := harness.CreatePersonalTeam(t, platformID, userID)
 	emailAttr, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platformID,
-		SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  platformID,
+		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
-	// Sign-up makes the user their personal team's admin (ADR 099 §2); a team
-	// they were only added to would not be their personal team at all.
-	harness.SeedTeamRole(t, platformID, team.ID, userID, domain.ProjectRoleAdmin)
+	team := harness.CreatePersonalTeam(t, platformID, userID)
 
 	// Deactivating the team cascades every membership it owns to removed, which
 	// is how this state arises in practice.

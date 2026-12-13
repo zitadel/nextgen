@@ -28,26 +28,23 @@ type createdProject struct {
 	TeamID        *string `json:"team_id"`
 }
 
-// personWithPersonalTeam is a person of the platform project whose earliest
-// active membership, their personal team, is teamID: the team a claim of
+// personWithPersonalTeam is a person of the platform project whose personal
+// team, the one sign-in makes for them, is teamID: the team a claim of
 // theirs, and a project they create, lands on. Both are removed when the
 // test ends.
 func personWithPersonalTeam(t *testing.T) (session *domain.Session, teamID string) {
 	t.Helper()
 	platform := harness.EnsurePlatformProject(t)
 	userID := "user_" + helpers.RandString(8)
-	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platform.ID,
-		SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*email},
+		ProjectID:  platform.ID,
+		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*email},
 	}))
-	// Sign-up makes the user their personal team's admin (ADR 099 §2).
-	harness.SeedTeamRole(t, platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
+	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	cleanupPlatformUserAndTeam(t, userID)
 	return harness.CreateActiveSession(t, platform.ID, userID), team.ID
 }

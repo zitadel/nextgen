@@ -36,7 +36,7 @@ func TestTeamRolesMigration(t *testing.T) {
 	exec(`INSERT INTO zitadel_nextgen.users (project_id, id, schema_url) VALUES ('proj_platform', 'bootadmin', 'https://example.com/schema.json')`)
 	exec(`INSERT INTO zitadel_nextgen.teams (project_id, id, name) VALUES ('proj_platform', 'boot', 'Local')`)
 	exec(`INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status) VALUES ('proj_platform', 'boot', 'bootadmin', 'active')`)
-	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op"} {
+	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op", "leaver"} {
 		exec(`INSERT INTO zitadel_nextgen.users (project_id, id, schema_url) VALUES ('plat', $1, 'https://example.com/schema.json')`, u)
 	}
 	// holding: holds cust; renamed: a personal team its owner renamed;
@@ -54,6 +54,13 @@ func TestTeamRolesMigration(t *testing.T) {
 		('a_solo', 'plat', 'cat_sys_1', 'user', 'solo', 'project', 'editor', 'team', 'renamed'),
 		('a_creator', 'plat', 'cat_sys_1', 'user', 'creator', 'project', 'admin', 'team', 'created'),
 		('a_op', 'plat', 'cat_sys_1', 'user', 'op', 'platform', 'operator', 'project', NULL)`)
+	// left: a personal team its owner was taken out of, whose owner row was
+	// revoked with the membership. It stays theirs.
+	exec(`INSERT INTO zitadel_nextgen.teams (project_id, id, name) VALUES ('plat', 'left', 'Left')`)
+	exec(`INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status) VALUES ('plat', 'left', 'leaver', 'removed')`)
+	exec(`INSERT INTO zitadel_nextgen.authz_assignments
+		(id, project_id, catalog_id, principal_type, principal_id, object_type, relation, scope_kind, scope_team_id, revoked_at) VALUES
+		('a_leaver', 'plat', 'cat_sys_1', 'user', 'leaver', 'project', 'editor', 'team', 'left', now())`)
 
 	_, err = p.UpTo(ctx, 77)
 	require.NoError(t, err)
@@ -92,7 +99,7 @@ func TestTeamRolesMigration(t *testing.T) {
 		personal = append(personal, team+" "+owner)
 	}
 	require.NoError(t, owners.Err())
-	assert.Equal(t, []string{"boot ", "created ", "holding owner", "renamed solo"}, personal)
+	assert.Equal(t, []string{"boot ", "created ", "holding owner", "left leaver", "renamed solo"}, personal)
 
 	_, err = p.DownTo(ctx, 76)
 	require.NoError(t, err)

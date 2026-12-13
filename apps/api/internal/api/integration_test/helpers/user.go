@@ -60,34 +60,43 @@ func (h *Harness) CreateUserOwnedByTeam(t testing.TB, projectID string) (userID,
 func (h *Harness) createUserInTeam(t testing.TB, projectID string, owned bool) (userID, teamID string) {
 	t.Helper()
 
+	_, onPlatform := platformProjects.Load(projectID)
 	userID = "user_" + RandString(8)
-	team, err := domain.NewTeam(projectID, TeamName())
-	require.NoError(t, err)
-	// In the platform project the team is the user's personal team, the one
-	// sign-in makes: it names them its owner.
-	if projectID == h.platformProjectID(t) {
-		team.PersonalOwnerUserID = userID
-	}
-	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateTeam(t.Context(), team))
-
 	emailAttr, err := domain.NewCreateAttribute("email", RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	user := &domain.CreateUser{
-		ProjectID:               projectID,
-		SchemaURL:               apischemas.DefaultHumanUserSchemaURL(BuiltinSchemaBaseURL),
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  projectID,
+		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(BuiltinSchemaBaseURL),
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}
+
+	if onPlatform && !owned {
+		// A person of the platform project as sign-in leaves them: their
+		// personal team, made by the product's own ensure, which names them
+		// its owner and admin.
+		require.NoError(t, h.EnsureUserFixture(t).Create(t.Context(), user))
+		require.NoError(t, service.NewPersonalTeamService(h.EnsureServiceDB(t), projectID).
+			EnsurePersonalTeam(t.Context(), projectID, userID))
+		membership, err := h.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), projectID, userID)
+		require.NoError(t, err)
+		return userID, membership.TeamID
+	}
+
+	team, err := h.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+		ProjectID: projectID,
+		Name:      TeamName(),
+	})
+	require.NoError(t, err)
+	user.InitialMembershipTeamID = &team.ID
 	if owned {
 		user.LifecycleOwnerTeamID = &team.ID
 	}
 	require.NoError(t, h.EnsureUserFixture(t).Create(t.Context(), user))
-	// In the platform project the user is the team's admin, as a personal
-	// team's owner and a team's creator are (ADR 099 §2): membership alone
-	// gives nothing on the projects the team holds. A team of any other
-	// project gives its members no role.
-	if projectID == h.platformProjectID(t) {
+	// In the platform project the user is the team's admin, as a team's
+	// creator is (ADR 099 §2): membership alone gives nothing on the projects
+	// the team holds. A team of any other project gives its members no role.
+	if onPlatform {
 		require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(),
 			domain.NewTeamAdminAssignment(projectID, team.ID, userID)))
 	}
@@ -211,14 +220,14 @@ func CreateSessionUsingPassword(t testing.TB,
 	return session, nil
 }
 
-// CreatePersonalTeam creates the team sign-in makes for userID in projectID,
-// their personal team, which names them its owner. The user and their
-// membership are the caller's to create.
+// CreatePersonalTeam gives userID, who must exist, the personal team sign-in
+// makes for them in projectID through the product's own ensure: the team
+// names them its owner, and they are its active member and admin.
 func (h *Harness) CreatePersonalTeam(t testing.TB, projectID, userID string) *domain.Team {
 	t.Helper()
-	team, err := domain.NewTeam(projectID, TeamName())
+	require.NoError(t, service.NewPersonalTeamService(h.EnsureServiceDB(t), projectID).
+		EnsurePersonalTeam(t.Context(), projectID, userID))
+	team, err := h.EnsureServiceDB(t).Statements().GetPersonalTeamForUser(t.Context(), projectID, userID)
 	require.NoError(t, err)
-	team.PersonalOwnerUserID = userID
-	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateTeam(t.Context(), team))
 	return team
 }
