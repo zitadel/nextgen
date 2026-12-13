@@ -23,9 +23,9 @@ it answers the same request over HTTP.
 - **You are shown what your credential allows.** A tool missing from your list
   is one the credential's scopes do not cover. Tell the user which operation
   you need; do not look for a way around it.
-- **A `project_id` you leave out is the credential's own project**: the
-  project a project secret belongs to, or the home project of the person
-  signed in, which holds their account and not necessarily their work.
+- **Name the project on every call.** A project secret acts on its own
+  project when you leave `project_id` out; a person's call without one is
+  refused, so pass the ID of one of the projects `listMyProjects` answers.
 - **Keep answers small.** A tool that returns a resource or a page of them
   takes `fields`, dot-paths each resource is cut to, such as
   `["id", "event_type", "occurred_at", "correlation_id"]`. Name them before

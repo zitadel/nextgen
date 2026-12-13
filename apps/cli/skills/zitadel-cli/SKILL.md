@@ -175,10 +175,8 @@ connected to it always reads the ones that match the server.
   in it).
 - **Acting as the person signed in.** Every resource command, `api` and the
   `team` commands take `--project <id>`. They send the folder's
-  `ZITADEL_PROJECT_SECRET` only to the folder's own project. A
-  `zsk_<project>.…` secret is never sent to another project than the one it
-  names, by any command: the run fails with `E_CREDENTIAL_MISSING` naming
-  both projects. Anywhere else they act as the
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else
+  they act as the
   person: with `ZITADEL_TOKEN` (a personal access token) when it is set, else
   with the sign-in `zitadel login` kept for that server. `ZITADEL_TOKEN` goes
   only to a server `--server`, the process environment or `zitadel project

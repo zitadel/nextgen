@@ -11,14 +11,13 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import type { TeamFamily } from "@/cli/commands/team/family";
 
 /**
- * How removing the last active member of a team that owns a project is
- * refused: the project would be left without an owner, so another member
- * joins the team first.
+ * How removing a team's last active admin while other members stay is
+ * refused: every team keeps an admin, so another member becomes one first.
  */
-const LAST_OWNER_REFUSAL = {
+const LAST_ADMIN_REFUSAL = {
   code: "E_CONFLICT",
-  message: "{user} is the last member of team {team}, which owns a project",
-  hint: "Add another member to the team first, then remove {user}.",
+  message: "{user} is the last admin of team {team}",
+  hint: "Make another member the team's admin first, then remove {user}.",
   next: ["{next}"],
   details: {
     team_id: "{teamId}",
@@ -31,8 +30,8 @@ const LAST_OWNER_REFUSAL = {
  * they no longer hold the team's roles. The user keeps their sessions and
  * tokens, and the grants limited to the team are revoked.
  *
- * The last active member of a team that owns a project cannot be removed; add
- * another member first. Removing a user who is not a member changes nothing.
+ * A team's last active admin cannot be removed while other members stay; make
+ * another member its admin first. Removing a user who is not a member changes nothing.
  */
 export default class TeamMemberRm extends Telemetered(
   OnAProject(
@@ -106,9 +105,9 @@ export default class TeamMemberRm extends Telemetered(
       },
       apply: async (_consent, { team, user }) => {
         const removal = await (await this.service(TeamService)).removeMember(team.id, user.id);
-        if (removal.outcome === "last-owner") {
+        if (removal.outcome === "last-admin") {
           throw refusalError(
-            LAST_OWNER_REFUSAL,
+            LAST_ADMIN_REFUSAL,
             {
               user: user.identifier ?? user.id,
               team: team.name,
@@ -118,8 +117,14 @@ export default class TeamMemberRm extends Telemetered(
             {
               next:
                 this.family === "team"
-                  ? { id: "team:member:add", args: { team: team.name, user: "<user>" } }
-                  : { id: "platform:team:member:add", args: { team: team.name, user: "<user>" } },
+                  ? {
+                      id: "team:role:set",
+                      args: { team: team.name, user: "<user>", role: "admin" },
+                    }
+                  : {
+                      id: "platform:team:role:set",
+                      args: { team: team.name, user: "<user>", role: "admin" },
+                    },
             },
           );
         }

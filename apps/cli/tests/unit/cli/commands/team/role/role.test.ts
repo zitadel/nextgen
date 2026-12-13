@@ -84,23 +84,22 @@ describe("team role set", () => {
     expect(result.exitCode).not.toBe(0);
   });
 
-  it("refuses taking admin from the last admin of a team that holds a project", async () => {
+  it.each([
+    ["proj.last_owner", "the team would hold a project without an admin"],
+    ["team.last_admin", "the team would be left without an admin"],
+  ])("refuses taking admin from the team's last admin (%s)", async (code, message) => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-role-set-last-", { owning: false });
-    server.use(
-      http.put(ROLE_PATH, () =>
-        HttpResponse.json(
-          { code: "proj.last_owner", message: "the team would hold a project without an admin" },
-          { status: 409 },
-        ),
-      ),
-    );
+    server.use(http.put(ROLE_PATH, () => HttpResponse.json({ code, message }, { status: 409 })));
 
     const result = await runCliForTest(
       roleArgumentsIn(cwd, "set", TEAM_NAME, MEMBER_IDENTIFIER, "viewer"),
     );
 
     expect(result).toFailWith("E_CONFLICT");
-    expect(result.stdout).toContain(`is the last admin of team ${TEAM_NAME}`);
+    expect(result).toExplainExactly(`${MEMBER_IDENTIFIER} is the last admin of team ${TEAM_NAME}`);
+    expect(result).toSuggestOnly(
+      `team role set ${TEAM_NAME} '<user>' admin --server ${PLATFORM_URL} --cwd ${cwd}`,
+    );
   });
 });
 

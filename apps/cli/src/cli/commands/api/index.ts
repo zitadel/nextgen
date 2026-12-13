@@ -200,10 +200,9 @@ async function requestOf(
  * @returns The question.
  */
 function questionOf(operation: Operation, projectId: string | undefined, server: string): string {
+  const where = projectId === undefined ? "" : ` in project ${projectId}`;
   return [
-    `Call ${operation.id}${
-      projectId === undefined ? "" : ` in project ${projectId}`
-    } on ${server.replace(/^https?:\/\//, "")}?`,
+    `Call ${operation.id}${where} on ${server.replace(/^https?:\/\//, "")}?`,
     ...(operation.summary === "" ? [] : [`${operation.summary}.`]),
   ].join(" ");
 }
@@ -240,7 +239,7 @@ export function refuseUnforced(
 
 /** A shell word, single-quoted. */
 function quote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
+  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 /**
@@ -518,13 +517,13 @@ export default class Api extends Telemetered(
 
   /**
    * Everything a call needs before it is made or only described: the operation
-   * chosen, the server and project it is about, the request as asked for, and the
-   * question a person would be asked. A body is not repeated in a suggestion,
+   * chosen, the server and project it is about, and the request as asked for.
+   * A body is not repeated in a suggestion,
    * since it can hold a secret, or have come from a pipe a rerun of the
    * command alone would not have.
    *
    * @param input - The flags and arguments the command accepts.
-   * @returns The operation, where it goes, the request as asked for, and what a person would be asked.
+   * @returns The operation, where it goes, and the request as asked for.
    */
   private async prepared({ args, flags }: Pick<Admitted<typeof Api>, "args" | "flags">) {
     const named = readOperation(args.operation, flags.method);
@@ -553,7 +552,6 @@ export default class Api extends Telemetered(
       client,
       target,
       built,
-      question: questionOf(operation, projectId, server),
       asYou,
     };
   }

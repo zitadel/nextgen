@@ -27,7 +27,7 @@ export const TEAM_ROLE_NAMES: readonly TeamRoleName[] = ["admin", "editor", "vie
 /**
  * What setting a member's role came to: `set` with the role they now hold, or
  * `last-admin` when the server refused to take `admin` from the last active
- * admin of a team that holds a project.
+ * admin of a team.
  */
 export type RoleSetOutcome = Readonly<
   | {
@@ -53,16 +53,16 @@ export type RoleRemoveOutcome = Readonly<
 >;
 
 /**
- * What removing a member came to: `removed`, or `last-owner` when the user is
- * the last active member of a team that owns a project, which the server
- * refuses so the project keeps an owner.
+ * What removing a member came to: `removed`, or `last-admin` when the user is
+ * the team's last active admin and other members stay, which the server
+ * refuses so every team, and every project a team holds, keeps an admin.
  */
 export type RemoveMemberOutcome = Readonly<
   | {
       outcome: "removed";
     }
   | {
-      outcome: "last-owner";
+      outcome: "last-admin";
     }
 >;
 
@@ -153,8 +153,8 @@ export class TeamService extends ApiService {
    *
    * @param teamId - The team.
    * @param userId - The user to remove.
-   * @returns `removed`, or `last-owner` when the server refused to remove the
-   * last active member of a team that owns a project.
+   * @returns `removed`, or `last-admin` when the server refused to remove the
+   * team's last active admin while other members stay.
    * @throws ConflictError for any other conflict, and any other failure as the
    * client raised it.
    */
@@ -163,8 +163,8 @@ export class TeamService extends ApiService {
       await this.client.deleteTeamMembership(this.projectId, teamId, userId);
       return { outcome: "removed" };
     } catch (error) {
-      if (error instanceof ConflictError && error.serverCode === "proj.last_owner") {
-        return { outcome: "last-owner" };
+      if (lastAdmin(error)) {
+        return { outcome: "last-admin" };
       }
       throw error;
     }
@@ -199,7 +199,7 @@ export class TeamService extends ApiService {
    * @param userId - The member.
    * @param role - `admin`, `editor` or `viewer`.
    * @returns The role they now hold, or `last-admin` when taking `admin` from
-   * the last admin of a team that holds a project was refused.
+   * the team's last active admin was refused.
    * @throws NotFoundError when the user is not an active member, and any other
    * failure as the client raised it.
    */
@@ -221,8 +221,8 @@ export class TeamService extends ApiService {
    *
    * @param teamId - The team.
    * @param userId - The member.
-   * @returns `removed`, or `last-admin` when taking `admin` from the last
-   * admin of a team that holds a project was refused.
+   * @returns `removed`, or `last-admin` when taking `admin` from the team's
+   * last active admin was refused.
    */
   async removeRole(teamId: string, userId: string): Promise<RoleRemoveOutcome> {
     try {
@@ -238,12 +238,16 @@ export class TeamService extends ApiService {
 }
 
 /**
- * Whether a failure is the server refusing to leave a team that holds a
- * project without an active admin.
+ * Whether a failure is the server refusing to leave a team without an active
+ * admin: `team.last_admin`, or `proj.last_owner` for a team that holds a
+ * project.
  *
  * @param error - The failure.
- * @returns Whether it is `409 proj.last_owner`.
+ * @returns Whether it is one of those two `409`s.
  */
 function lastAdmin(error: unknown): boolean {
-  return error instanceof ConflictError && error.serverCode === "proj.last_owner";
+  return (
+    error instanceof ConflictError &&
+    (error.serverCode === "team.last_admin" || error.serverCode === "proj.last_owner")
+  );
 }

@@ -13,13 +13,13 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import type { TeamFamily } from "@/cli/commands/team/family";
 
 /**
- * How taking `admin` from the last admin of a team that holds a project is
- * refused, by `team role set` and `team role rm` alike: the team's projects
- * would be left without an admin, so another member becomes one first.
+ * How taking `admin` from a team's last active admin is refused, by `team role
+ * set` and `team role rm` alike: every team keeps an admin, so another member
+ * becomes one first.
  */
 export const LAST_ADMIN_REFUSAL = {
   code: "E_CONFLICT",
-  message: "{user} is the last admin of team {team}, which holds a project",
+  message: "{user} is the last admin of team {team}",
   hint: "Make another member the team's admin first, then change {user}'s role.",
   next: ["{next}"],
   details: {
