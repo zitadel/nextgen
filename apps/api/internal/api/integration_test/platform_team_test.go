@@ -239,7 +239,15 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 	cleanupPlatformTeam(t, platform.ID, personal.TeamID)
 	teamPath := "/platform/teams/" + personal.TeamID
 
+	// Only a platform admin adds members to a personal team; a project admin
+	// does not.
 	status, body := consoleCall(t, platformAdmin, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
+	code, reason := coverRefusal(t, status, body)
+	require.Equal(t, "team.permission_denied", code)
+	require.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+	operatorID := platformMember(t, platform.ID)
+	grantPlatformAdmin(t, operatorID)
+	status, body = consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
 	require.Equal(t, http.StatusCreated, status, body)
 
 	t.Run("its owner is not removed", func(t *testing.T) {
@@ -247,6 +255,17 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "team.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+	})
+
+	t.Run("its owner adds nobody to it", func(t *testing.T) {
+		owner := platformSessionCookie(t, ownerID)
+		status, body := consoleCall(t, owner, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+platformMember(t, platform.ID)+`"}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+
+		status, body = consoleCall(t, owner, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+ownerID+`"}`)
+		assert.Equal(t, http.StatusCreated, status, body)
 	})
 
 	t.Run("it is not deactivated", func(t *testing.T) {
