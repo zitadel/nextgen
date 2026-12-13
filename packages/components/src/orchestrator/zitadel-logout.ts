@@ -1,6 +1,7 @@
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
+import { initialOf, pageLanguage } from "../internal/text-case.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { LocaleController } from "./locale-controller.js";
@@ -337,7 +338,7 @@ export class ZitadelLogout extends ZitadelConfigured {
    * @returns The initial shown on the avatar and in the `{{initial}}` token.
    */
   private get initial(): string {
-    return this.session.label.charAt(0).toUpperCase();
+    return initialOf(this.session.label, pageLanguage());
   }
 
   /**

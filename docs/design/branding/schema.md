@@ -10,9 +10,9 @@ The same object is:
 
 - the request body of `POST /branding`, which publishes it as a new immutable revision ([`api/openapi/endpoints/branding/`](../../../apps/api/api/openapi/endpoints/branding/));
 - a read-only projection on flow responses, carrying the revision the request's release pins and falling back to the maintained defaults;
-- the local `.zitadel/branding/` descriptor that `zitadel apply` publishes ([`templates.md`](templates.md) § Authoring workflow).
+- the local `.zitadel/branding/` descriptor that `zitadel deploy` publishes ([`templates.md`](templates.md) § Authoring workflow).
 
-It is written through the Branding API or `zitadel apply`, never through the Flow API. Audience overrides on the app → team → project ladder are a later resolution-rule evolution ([ADR 040](../../adrs/040-tenant-login-templates-editable-config.md)).
+It is written through the Branding API or `zitadel deploy`, never through the Flow API. Audience overrides on the app → team → project ladder are a later resolution-rule evolution ([ADR 040](../../adrs/040-tenant-login-templates-editable-config.md)).
 
 Every field is optional. An omitted key takes the maintained default, so a revision carrying one colour is as valid as one carrying the whole object. [`branding.example.json`](branding.example.json) shows a full one.
 
@@ -44,7 +44,7 @@ A logo is pixels and is never recoloured, so each side carries its own `logo_url
 
 Asset URLs are HTTPS. `logo_url`, `hero_url`, and the per-side `logo_url` may use canonical loopback HTTP (`localhost`, dotted-decimal `127.0.0.0/8`, or `[::1]`) for local development; the component keeps those URLs only while its embedding document also runs on loopback HTTP. `typography.font_url` is HTTPS-only.
 
-Shape validation cannot tell a live asset from a dead one, and a well-formed URL that serves nothing renders as a 0×0 `<img>`. Two layers cover that, neither of them a gate: `zitadel plan` / `apply` probe the top-level `logo_url` and `hero_url` and warn (`apps/cli/src/lib/sync/asset-probe.ts`; the per-side marks and `typography.font_url` are not probed), and the component hides an asset whose load fails, restoring either the split designs' decorative placeholder or a shipped design's authored no-asset content (`packages/components/src/orchestrator/asset-fallback.ts`). Templates cannot do the latter themselves: the sanitiser strips inline `onerror` along with every other event handler, so the listener is orchestrator-side. The CLI probe only contacts public HTTPS destinations and validates every redirect; loopback, private, and internal targets stay inconclusive so repo config cannot make the planning host scan its own network.
+Shape validation cannot tell a live asset from a dead one, and a well-formed URL that serves nothing renders as a 0×0 `<img>`. Two layers cover that, neither of them a gate: `zitadel deploy` (and `deploy --dry-run`) probe `logo_url`, `hero_url` and each side's `logo_url` and warn (`apps/cli/src/lib/publish/steps/asset-probe.ts`; `typography.font_url` is a stylesheet and is not probed), and the component hides an asset whose load fails, restoring either the split designs' decorative placeholder or a shipped design's authored no-asset content (`packages/components/src/orchestrator/asset-fallback.ts`). Templates cannot do the latter themselves: the sanitiser strips inline `onerror` along with every other event handler, so the listener is orchestrator-side. The CLI probe only contacts public HTTPS destinations and validates every redirect; loopback, private, and internal targets stay inconclusive so repo config cannot make the host running the CLI scan its own network.
 
 `typography.font_url` loads only when the element runs as `variant="page"`. The component must inject a font stylesheet at document level (a shadow-scoped `@font-face` never registers faces), so in the default `variant="widget"` it injects nothing, applies `font_family`, and leaves loading to the embedding page. The gate is the variant, not who hosts the document. The sign-in pages `zitadel setup` generates use `variant="page"`, so an app built from them gets the stylesheet `<link>` added to its document head, which a content security policy on that site has to allow. See [ADR 025](../../adrs/025-default-brand-font-loading.md).
 
@@ -66,7 +66,7 @@ A failing field is dropped and reported as a console warning, and the widget ren
 | Check | Runs in |
 | --- | --- |
 | Field types, colour and font grammar, template size and banned patterns ([`../flowengine/template-security.md`](../flowengine/template-security.md)) | The server, on publish |
-| The same template size and banned patterns, plus two the server cannot run: the template parses as LiquidJS and carries `{% mandatory_gates %}` (`@zitadel/config/template`) | The CLI, on `zitadel plan` / `apply` |
+| The same template size and banned patterns, plus two the server cannot run: the template parses as LiquidJS and carries `{% mandatory_gates %}` (`@zitadel/config/template`) | The CLI, on `zitadel deploy` |
 | URL and `layout` checks, as above | The component, per flow response |
 | Output sanitising (`setHTML()`, DOMPurify where missing) | The component, per render |
 

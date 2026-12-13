@@ -224,6 +224,14 @@ describe("<zitadel-logout>", () => {
     expect(trigger.textContent?.trim()).toBe("U");
   });
 
+  it("shows an initial made of a whole emoji, not half of one", async () => {
+    signIn({ userId: "user_01ABC", display: "🦊 Fox" });
+    const element = mount();
+    await flush(element);
+    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
+    expect(trigger.textContent?.trim()).toBe("🦊");
+  });
+
   it("renders nothing when there is no active session", async () => {
     clearSession();
     const element = mount();

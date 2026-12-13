@@ -339,13 +339,16 @@ export const en: Record<string, string> = {
   "error.field_min_length": "{0} is too short.",
   "error.field_max_length": "{0} is too long.",
   "error.field_min_length_value": "{0} must be at least {1} characters.",
+  "error.field_min_length_value.one": "{0} must be at least {1} character.",
   "error.field_max_length_value": "{0} must be at most {1} characters.",
+  "error.field_max_length_value.one": "{0} must be at most {1} character.",
   "error.field_invalid": "Please check {0}.",
 
   // --- Field hints from validation rules ({0} = the rule's bound) ---
   // Shown under a field before anything is typed, by `fieldRuleHint`
   // (liquid.ts), when the field has no `.help` text of its own.
   "hint.field_min_length": "At least {0} characters.",
+  "hint.field_min_length.one": "At least {0} character.",
 
   // --- Sign-in form-level alert ---
   "error.sign_in_server.title": "We couldn't complete your sign in.",
