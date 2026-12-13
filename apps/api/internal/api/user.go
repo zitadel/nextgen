@@ -496,7 +496,7 @@ func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswor
 	}
 	err = h.userService.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
 		Self:            self,
-		CurrentPassword: req.CurrentPassword,
+		CurrentPassword: req.CurrentPassword.Or(""),
 		NewPassword:     req.NewPassword,
 	})
 	if err != nil {
