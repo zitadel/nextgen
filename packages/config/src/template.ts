@@ -101,21 +101,23 @@ export const BANNED_TEMPLATE_PATTERNS: readonly BannedPattern[] = [
 // the validator from the renderer contract.
 const MANDATORY_GATES_PATTERN = new RegExp(`\\{%-?\\s*${MANDATORY_GATES_TAG}\\s*-?%\\}`);
 
-// The arguments `{% atom %}` reads, as the renderer checks them.
 const VALUE = `(?:"[^"]*"|'[^']*'|[\\w.-]+(?:\\[[^\\]]*\\][\\w.-]*)*)`;
 const PAIR = `[\\w-]+\\s*:\\s*${VALUE}`;
+/** The arguments `{% atom %}` reads, as the renderer checks them. */
 const ATOM_ARGUMENTS = new RegExp(`^\\s*(?:${PAIR}(?:\\s*,\\s*${PAIR})*\\s*,?)?\\s*$`);
-// Each "name: value" pair of an argument list that ATOM_ARGUMENTS has accepted.
+/** Each "name: value" pair of an argument list that ATOM_ARGUMENTS has accepted. */
 const ATOM_PAIR = new RegExp(`(?:^|,)\\s*([\\w-]+)\\s*:\\s*(${VALUE})`, "g");
-// The keys that name the atom and its data, not an attribute of the atom.
+/** The keys that name the atom and its data, not an attribute of the atom. */
 const ATOM_RESERVED_KEYS: readonly string[] = ["tag", "from"];
 
 function isAtomName(name: string): name is AtomName {
   return Object.hasOwn(ATOMS, name);
 }
 
-// An attribute the atom takes, or one the sanitiser keeps on any element. The
-// runtime drops anything else, so the validator rejects it here too.
+/**
+ * An attribute the atom takes, or one the sanitiser keeps on any element. The runtime drops anything
+ * else, so the validator rejects it here too.
+ */
 function takesAttribute(atom: AtomName, name: string): boolean {
   const own: readonly string[] = ATOMS[atom].attributes;
   return (
@@ -133,7 +135,7 @@ function checkAtomArguments(args: string): void {
     );
   }
   const pairs = [...args.matchAll(ATOM_PAIR)];
-  const tagPair = pairs.find((pair) => pair[1] === "tag");
+  const tagPair = pairs.filter((pair) => pair[1] === "tag").at(-1);
   const quoted = /^(?:"([^"]*)"|'([^']*)')$/.exec(tagPair?.[2] ?? "");
   const name = quoted?.[1] ?? quoted?.[2];
   if (name === undefined) {

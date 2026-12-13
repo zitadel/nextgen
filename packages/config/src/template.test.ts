@@ -47,6 +47,10 @@ describe("validateLoginTemplate", () => {
     expect(issues[0]?.message).toContain(`"zl-button" does not take "lable"`);
   });
 
+  it("reads the last of a repeated tag key, as the renderer does", () => {
+    expect(rules(`{% atom tag: "zl-buton", tag: "zl-button" %}{% mandatory_gates %}`)).toEqual([]);
+  });
+
   it("accepts the attributes an atom takes and the ones any element may take", () => {
     expect(
       rules(
