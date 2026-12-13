@@ -314,7 +314,7 @@ export const it: Locale = {
   "error.more_info": "Maggiori informazioni",
 
   // --- Account area (`<zitadel-my-profile>`) ---
-  "account.title": "Account",
+  "account.title": "Il mio profilo",
   "account.nav.label": "Sezioni dell'account",
   "account.identity.loading": "Caricamento del tuo account…",
   "account.signed_out": "Non hai effettuato l'accesso.",
