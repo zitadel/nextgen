@@ -1006,6 +1006,14 @@ export type ZitadelMyHandlers = {
 };
 
 /**
+ * A detail that every `<zitadel-my-*>` handler accepts. A wrapper that picks a handler by event
+ * name types it with this, because the compiler cannot tell which event's handler it picked.
+ */
+export type ZitadelMyDetail = ZitadelSignoutDetail &
+  ZitadelSessionErrorDetail &
+  ZitadelProfileUpdateDetail;
+
+/**
  * The full prop set of a `ZitadelLogin` wrapper.
  *
  * It combines the configuration props with the event callback props, so a wrapper forwards
