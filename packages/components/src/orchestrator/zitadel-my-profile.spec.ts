@@ -64,6 +64,7 @@ describe("<zitadel-my-profile>", () => {
     _resetConfigForTesting();
     configureZitadel({ proxyPath: API_BASE, projectId: "test" });
     tabs = [];
+    window.history.replaceState(window.history.state, "", window.location.pathname);
     signIn();
     host = document.createElement("div");
     document.body.appendChild(host);

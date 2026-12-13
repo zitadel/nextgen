@@ -112,7 +112,7 @@ The page shows no identity and no sections to a visitor who is not signed in. It
 
 ## Show one section
 
-Each account section also has its own tag, `<zitadel-my-*>`, which draws that section alone. The table lists the tags, and each section describes what the visitor can do in it.
+Account sections are added to the page one at a time. Each section has its own `<zitadel-my-*>` tag, which draws that section alone.
 
 | Tag | Section |
 | --- | --- |
@@ -145,6 +145,15 @@ The visitor can sign out any listed session. Signing out another session removes
 The section has no control that signs out every session at once.
 
 Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
+## Nest sections in the page
+
+Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown.
+
+```html
+<zitadel-my-profile project-id="296547382910273" variant="page"></zitadel-my-profile>
+```
+
+The framework SDKs pass the same children through, so `<ZitadelMyProfile projectId="296547382910273" variant="page">` in React takes the sections as its children.
 
 ### Password
 

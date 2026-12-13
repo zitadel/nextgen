@@ -1604,7 +1604,7 @@ func TestChangeMyPassword(t *testing.T) {
 
 	change := func(current, next string) api.UpdateMyPasswordRes {
 		resp, err := client.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: current, NewPassword: next},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString(current), NewPassword: next},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
@@ -1667,7 +1667,7 @@ func TestChangeMyPassword(t *testing.T) {
 		noCSRF.SetSessionToken(sessionToken)
 		noCSRF.SetOmitCSRF(true)
 		resp, err := noCSRF.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: "the-second-password", NewPassword: "the-fourth-password"},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString("the-second-password"), NewPassword: "the-fourth-password"},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
@@ -1676,7 +1676,7 @@ func TestChangeMyPassword(t *testing.T) {
 		assert.NoError(t, signIn("the-second-password"))
 	})
 
-	t.Run("a user with no password has nothing to match", func(t *testing.T) {
+	t.Run("a user with no password sets a first one without current_password", func(t *testing.T) {
 		passwordless, err := userService.CreateUser(t.Context(), service.CreateUserInput{
 			ProjectID:  project.ID,
 			SchemaURL:  test_data.UserSchemaURL,
@@ -1687,12 +1687,29 @@ func TestChangeMyPassword(t *testing.T) {
 		require.NoError(t, err)
 		other.SetSessionToken(sessionCookieIn(t, project, passwordless.ID).Value)
 		resp, err := other.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: "anything", NewPassword: "the-first-password"},
+			&api.UpdateMyPasswordRequest{NewPassword: "the-first-password"},
+			api.UpdateMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
+	})
+
+	t.Run("a user with a password must give it", func(t *testing.T) {
+		resp, err := client.UpdateMyPassword(t.Context(),
+			&api.UpdateMyPasswordRequest{NewPassword: "the-third-password"},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordBadRequest).Type)))
+		assert.NoError(t, signIn("the-second-password"))
+	})
+
+	t.Run("the state says password sign-in is on", func(t *testing.T) {
+		state, err := client.GetMyPasswordState(t.Context(), api.GetMyPasswordStateParams{})
+		require.NoError(t, err)
+		require.IsType(t, &api.UserPasswordStateHeaders{}, state, helpers.MustMarshal(t, state))
+		assert.True(t, state.(*api.UserPasswordStateHeaders).Response.Enabled)
 	})
 
 	t.Run("a password used before is refused by the history", func(t *testing.T) {
@@ -1707,12 +1724,91 @@ func TestChangeMyPassword(t *testing.T) {
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 		require.NoError(t, err)
 		resp, err := client.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: "the-second-password", NewPassword: "the-third-password"},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString("the-second-password"), NewPassword: "the-third-password"},
 			api.UpdateMyPasswordParams{ProjectID: api.NewOptProjectID(api.ProjectID(other.ID))},
 		)
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
 	})
+
+	t.Run("the change ends the other sessions and keeps the caller's", func(t *testing.T) {
+		const third = "the-third-password"
+		otherSession, err := helpers.CreateSessionUsingPassword(t,
+			harness.EnsureAuthAttemptService(t),
+			harness.EnsureSessionService(t),
+			project.ID,
+			user.StringAttribute("email"),
+			"the-second-password",
+		)
+		require.NoError(t, err)
+		otherToken, err := otherSession.Token(tokenCrypter)
+		require.NoError(t, err)
+		otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		otherClient.SetSessionToken(otherToken)
+
+		resp := change("the-second-password", third)
+		require.IsType(t, &api.UpdateMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
+
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/users/me", nil)
+		require.NoError(t, err)
+		req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: otherToken})
+		endedResp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer endedResp.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, endedResp.StatusCode)
+		kept, err := client.GetMyUser(t.Context(), api.GetMyUserParams{})
+		require.NoError(t, err)
+		assert.IsType(t, &api.User{}, kept, helpers.MustMarshal(t, kept))
+	})
+}
+
+func TestChangeMyPasswordWhenPasswordSignInIsDisabled(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	const passwordlessSchemaURL = helpers.BuiltinSchemaBaseURL + "/passwordless-human-user.json"
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
+	authMethods, ok := doc["x-auth-methods"].(map[string]any)
+	require.True(t, ok, "the default human-user schema has no x-auth-methods object")
+	authMethods["password"] = map[string]any{"enabled": false}
+	doc["$id"] = passwordlessSchemaURL
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+	schemaID := harness.CreateUserSchema(t, project, string(raw))
+	objectType, err := domain.SchemaDocumentObjectType(raw)
+	require.NoError(t, err)
+
+	user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+		ProjectID:  project.ID,
+		SchemaURL:  passwordlessSchemaURL,
+		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testdisabledpassword@example.com"),
+	})
+	require.NoError(t, err)
+	self, err := domain.SelfFromSession(&domain.Token{ProjectID: project.ID, UserID: user.ID}, time.Now())
+	require.NoError(t, err)
+
+	// The release that serves the request pins the schema with password sign-in
+	// off. The project is not deployed: a deployment would also validate the seeded
+	// default-login flow, which offers a password step that this schema refuses.
+	release := &domain.Release{Pointers: []domain.ReleasePointer{{
+		Kind:       domain.ReleasePointerKindSchema,
+		Handle:     objectType,
+		RevisionID: schemaID,
+	}}}
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: release})
+	userService := harness.EnsureUserService(t)
+
+	enabled, err := userService.PasswordSignInEnabled(ctx, service.GetPasswordInput{ProjectID: project.ID, UserID: user.ID})
+	require.NoError(t, err)
+	assert.False(t, enabled)
+
+	err = userService.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{Self: self, NewPassword: "the-first-password"})
+	var refused domain.Error
+	require.ErrorAs(t, err, &refused)
+	assert.Equal(t, domain.ErrUserPasswordDisabled().Code, refused.Code)
 }
 
 func TestListPasskeys(t *testing.T) {
@@ -1937,6 +2033,32 @@ func TestListUserIdentityLinks(t *testing.T) {
 		assert.Equal(t, github.ID, links[1].ConnectionID)
 		assert.False(t, links[0].CreatedAt.IsZero())
 		assert.NotContains(t, helpers.MustMarshal(t, resp), "google-subject")
+	})
+
+	t.Run("names each connection and reports the email only when the provider sent one", func(t *testing.T) {
+		t.Parallel()
+
+		fixture, user := dependencies(t)
+		google := fixture.create(t, helpers.OIDCConnection("google"))
+		github := fixture.create(t, helpers.OIDCConnection("github"))
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), &domain.IDPIdentityLink{
+			ProjectID:    fixture.project.ID,
+			ConnectionID: google.ID,
+			Subject:      "google-subject",
+			Email:        "alice@example.com",
+			UserID:       user.ID,
+		}))
+		link(t, fixture.project.ID, github.ID, "github-subject", user.ID)
+
+		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(user.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListUserIdentityLinksResponse{}, resp, helpers.MustMarshal(t, resp))
+		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks
+		require.Len(t, links, 2)
+		assert.Equal(t, "Google", links[0].ConnectionName)
+		assert.Equal(t, api.OptString{Value: "alice@example.com", Set: true}, links[0].Email)
+		assert.Equal(t, "Google", links[1].ConnectionName)
+		assert.False(t, links[1].Email.Set, "a provider that sent no email leaves the field absent")
 	})
 
 	t.Run("pages", func(t *testing.T) {
