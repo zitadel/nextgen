@@ -353,23 +353,30 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   }
 
   private renderBody() {
-    if (!this.session.userId) {
-      if (!this.identitySettled) {
-        return html`<p part="state" class="state" role="status">
-          ${this.text("account.identity.loading")}
-        </p>`;
-      }
-      if (this.session.errorMessage) {
-        return html`<p part="state" class="state" role="alert">
-          ${this.text("account.session.error")}
-        </p>`;
-      }
-      return html`<slot name="signed-out">
-        <p part="state" class="state" role="status">${this.text("account.signed_out")}</p>
-      </slot>`;
+    const signedOut = !this.session.userId;
+    const failed = signedOut && this.identitySettled && this.session.errorMessage !== "";
+    const ended = signedOut && this.identitySettled && !failed;
+    let status = "";
+    if (ended) {
+      status = this.text("account.signed_out");
+    } else if (signedOut && !this.identitySettled) {
+      status = this.text("account.identity.loading");
     }
-
     return html`
+      <slot name=${ended ? "signed-out" : "pending"}>
+        <p role="status" part=${status ? "state" : nothing} class=${status ? "state" : "live"}>${status}</p>
+      </slot>
+      ${
+        failed
+          ? html`<p part="state" class="state" role="alert">
+            ${this.text("account.session.error")}
+          </p>`
+          : nothing
+      }
+      ${
+        signedOut
+          ? nothing
+          : html`
       <div part="identity" class="identity">
         <span part="identity-name" class="identity-name">${this.session.label}</span>
         ${
@@ -382,6 +389,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       </div>
       ${this.renderNavigation()} ${this.renderPanel()}
       <slot name="actions"></slot>
+    `
+      }
     `;
   }
 

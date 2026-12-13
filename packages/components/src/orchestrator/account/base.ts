@@ -50,6 +50,10 @@ export const accountBaseStyles: CSSResult[] = [
       color: ${t.theme.foreground};
     }
     .identity-identifier,
+    .live {
+      position: absolute;
+      margin: 0;
+    }
     .state {
       margin: 0;
       font-family: ${t.font.family.sans};

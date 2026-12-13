@@ -229,7 +229,7 @@ describe("the passkeys section", () => {
     (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
 
     await shows(element, '[data-passkey="upk_1"] .account-item-body > span', "Phone");
-    await shows(element, '[role="status"]', "Your passkey was renamed.");
+    await shows(element, 'section [role="status"]', "Your passkey was renamed.");
     expect(reported).toEqual([{ section: "passkeys", action: "rename" }]);
   });
 

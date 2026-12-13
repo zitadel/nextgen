@@ -181,10 +181,12 @@ describe("<zitadel-my-profile>", () => {
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
     const panel = element.shadowRoot?.querySelector<HTMLElement>(".panel");
+    const status = element.shadowRoot?.querySelector('[role="status"]');
 
     panel?.dispatchEvent(new CustomEvent("zl-session-ended", { bubbles: false }));
 
     await shows(element, ".state", "You are not signed in.");
+    expect(element.shadowRoot?.querySelector('[role="status"]')).toBe(status);
   });
 
   it("keeps the password tab while password sign-in is on", async () => {

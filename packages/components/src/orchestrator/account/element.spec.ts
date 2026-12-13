@@ -193,6 +193,17 @@ describe("<zitadel-my-*> element", () => {
     expect(element.shadowRoot?.querySelector('[data-section="first"]')).toBeNull();
   });
 
+  it("puts the signed-out message in a status region that is already on screen", async () => {
+    clearSession();
+    const element = mount();
+    await element.updateComplete;
+    const status = element.shadowRoot?.querySelector('[role="status"]');
+
+    await shows(element, ".state", "You are not signed in.");
+
+    expect(element.shadowRoot?.querySelector('[role="status"]')).toBe(status);
+  });
+
   it("shows the error when the session cannot be read", async () => {
     server.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 500 })));
     const element = mount();
