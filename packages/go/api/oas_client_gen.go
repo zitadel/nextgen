@@ -1201,7 +1201,8 @@ type Invoker interface {
 	// GetTeamRole invokes getTeamRole operation.
 	//
 	// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-	// membership alone gives nothing ([ADR 099] §2).
+	// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+	// `404 team.member_not_found`.
 	//
 	// The caller needs to read the team.
 	//
@@ -12895,7 +12896,8 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 // GetTeamRole invokes getTeamRole operation.
 //
 // Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2).
+// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+// `404 team.member_not_found`.
 //
 // The caller needs to read the team.
 //

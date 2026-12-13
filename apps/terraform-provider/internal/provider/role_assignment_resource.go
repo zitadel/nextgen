@@ -140,6 +140,7 @@ func (r *roleAssignmentResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
 	projectID := r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -148,6 +149,10 @@ func (r *roleAssignmentResource) Read(ctx context.Context, req resource.ReadRequ
 		ProjectID:        api.ProjectID(projectID),
 		RoleAssignmentID: state.ID.ValueString(),
 	}))
+	if legacy && isNotFound(err) {
+		resp.Diagnostics.AddError("Cannot read the role assignment", notInAssumedProject(err, projectID).Error())
+		return
+	}
 	if gone, err := r.data.objectGone(ctx, projectID, err); gone {
 		resp.State.RemoveResource(ctx)
 		return
