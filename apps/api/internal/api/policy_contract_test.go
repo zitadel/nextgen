@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
+	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
 )
 
@@ -151,4 +153,67 @@ func TestPolicySpec_SolvedChallengesMatchTheTemplate(t *testing.T) {
 
 	input := readPolicySpec[policyConfig](t, "evaluate/user-create-evaluate-input.yaml")
 	assert.Equal(t, template.Config["challenge"].Enum, input.Properties["solved_challenge"].Enum)
+}
+
+// An authentication dry run names its operation, which can only be one the
+// template lists: the gate refuses any other as a server fault.
+func TestPolicySpec_AuthenticationOperationsMatchTheTemplate(t *testing.T) {
+	engine, err := policy.New()
+	require.NoError(t, err)
+	template, err := engine.Template("authentication")
+	require.NoError(t, err)
+
+	operation := readPolicySpec[struct {
+		Enum []string `yaml:"enum"`
+	}](t, "evaluate/authentication-evaluate-operation.yaml")
+	assert.ElementsMatch(t, slices.Collect(maps.Keys(template.Operations)), operation.Enum)
+}
+
+func TestFromAPICompletedFactors(t *testing.T) {
+	passkey := func(userVerified bool) api.CompletedFactor {
+		return api.CompletedFactor{Method: api.FactorMethodPasskey, Payload: api.NewOptCompletedFactorPayload(api.CompletedFactorPayload{
+			Type:                 api.PasskeyFactorPayloadCompletedFactorPayload,
+			PasskeyFactorPayload: api.PasskeyFactorPayload{UserVerified: userVerified},
+		})}
+	}
+	checks, err := fromAPICompletedFactors([]api.CompletedFactor{
+		{Method: api.FactorMethodIdentifier},
+		{Method: api.FactorMethodPassword},
+		{Method: api.FactorMethodSSO},
+		passkey(true),
+		passkey(false),
+		// With the payloads an attempt renders.
+		{Method: api.FactorMethodIdentifier, Payload: api.NewOptCompletedFactorPayload(api.CompletedFactorPayload{Type: api.IdentifierFactorPayloadCompletedFactorPayload})},
+		{Method: api.FactorMethodPassword, Payload: api.NewOptCompletedFactorPayload(api.CompletedFactorPayload{Type: api.PasswordFactorPayloadCompletedFactorPayload})},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []domain.AuthCheck{
+		&domain.AuthFactorUser{},
+		&domain.AuthFactorPassword{},
+		&domain.AuthFactorSSO{},
+		&domain.AuthFactorPasskey{UserVerified: true},
+		&domain.AuthFactorPasskey{},
+		&domain.AuthFactorUser{},
+		&domain.AuthFactorPassword{},
+	}, checks)
+
+	for name, tc := range map[string]struct {
+		factor  api.CompletedFactor
+		message string
+	}{
+		"a passkey without a payload": {
+			factor:  api.CompletedFactor{Method: api.FactorMethodPasskey},
+			message: "facts.completed_factors[0]: a passkey check needs a payload",
+		},
+		"a payload of another method": {
+			factor:  api.CompletedFactor{Method: api.FactorMethodPassword, Payload: passkey(true).Payload},
+			message: `facts.completed_factors[0]: payload.method "passkey" differs from method "password"`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := fromAPICompletedFactors([]api.CompletedFactor{tc.factor})
+			require.ErrorIs(t, err, domain.ErrRequestInvalid())
+			assert.ErrorContains(t, err, tc.message)
+		})
+	}
 }

@@ -326,10 +326,7 @@ describe("status", () => {
               message: "The nope environment names no project.",
             },
             next_actions: [],
-            next_commands: [
-              expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`env add nope --cwd ${app.path}`),
-            ],
+            next_commands: [expectedPublicCliCommand(`start --cwd ${app.path}`)],
           },
           warnings: [],
         });
@@ -361,7 +358,6 @@ describe("status", () => {
             next_actions: [],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --force --cwd ${app.path}`),
               expectedPublicCliCommand(
                 `doctor --fix --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
               ),
@@ -393,7 +389,6 @@ describe("status", () => {
             next_actions: [],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --force --cwd ${app.path}`),
               expectedPublicCliCommand(
                 `doctor --fix --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
               ),

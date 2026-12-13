@@ -22,6 +22,7 @@ import { asTerminal } from "@tests/fixtures/terminal";
 
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { aServerOf } from "@tests/helpers/local-server";
+import { Folder } from "@/lib/folder";
 
 /**
  * `zitadel claim` against the api-mock, which is the only working claim
@@ -36,7 +37,7 @@ type Project = { id: string; project_secret: string };
 
 /**
  * Seeds a project through the mock's own create endpoint (msw intercepts the
- * fetch), then lays down the `.zitadel/secret` a real `setup` would have
+ * fetch), then lays down the `.zitadel/secret` a real `project create` would have
  * written. Going through the API rather than poking the store keeps the
  * project secret and the store in agreement, which `claim/init` checks.
  */
@@ -62,7 +63,7 @@ async function createProjectOnMock(): Promise<Project> {
 
 /**
  * Makes a directory a project of the mock's: creates the project there and writes the secret a
- * `setup` would have.
+ * `project create` would have.
  *
  * @param cwd - The directory.
  * @param overrides - Fields of the secret to set, or to replace.
@@ -784,7 +785,7 @@ describe("claim", () => {
     }) => {
       await makeProject(cwd);
       await LocalRuntime.write(
-        cwd,
+        Folder.of(cwd),
         runtimeFor(cwd, "http://localhost:9", (await aServerOf(daemon, cwd)).pid),
       );
 
@@ -799,7 +800,10 @@ describe("claim", () => {
     it("claims against the resolved local server", async ({ serve, daemon, dir: cwd }) => {
       await makeProject(cwd);
       const serverUrl = await startClaimServer(serve);
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest([
         "claim",
@@ -831,7 +835,10 @@ describe("claim", () => {
         serve,
         "https://preview.zitadel.com/ui/console/claim?challenge_id=ch_localstub",
       );
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest(["claim", "--cwd", cwd, "--server", "local", "--no-open"]);
 
@@ -849,7 +856,10 @@ describe("claim", () => {
         serve,
         "http://localhost/claim/ch_localstub\u001b[2Jwiped",
       );
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest(["claim", "--cwd", cwd, "--server", "local", "--no-open"]);
 
@@ -865,7 +875,10 @@ describe("claim", () => {
     }) => {
       await makeProject(cwd);
       const serverUrl = await startClaimServer(serve);
-      await LocalRuntime.write(cwd, runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid));
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        runtimeFor(cwd, serverUrl, (await aServerOf(daemon, cwd)).pid),
+      );
 
       const res = await runCliForTest(["claim", "--cwd", cwd, "--server", "local", "--no-open"]);
 

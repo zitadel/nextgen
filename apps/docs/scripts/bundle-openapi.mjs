@@ -1,11 +1,11 @@
 /**
  * Builds the docs OpenAPI modules from the committed server embed
- * (apps/api/api/openapi/bundled/openapi.json) plus the MIT OpenAPI error YAML.
+ * (apps/api/api/openapi/bundled/openapi.json) plus the MIT OpenAPI error schemas.
  * One Redocly bundle (written by server generate) is the source for both the
  * served and the published document.
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseYaml } from "@redocly/openapi-core";
@@ -41,11 +41,11 @@ async function main() {
     ].join("\n"),
   );
 
-  await writeErrorCatalog();
+  await writeErrorCatalog(document);
   console.log(`wrote ${DOCS_OUT}/openapi.mjs and errors.mjs`);
 }
 
-async function writeErrorCatalog() {
+async function writeErrorCatalog(document) {
   const schemasDir = join(SPEC_ROOT, "components/schemas/errors");
   const codeBySchema = new Map();
   for (const name of (await readdir(schemasDir)).filter((file) => file.endsWith(".yaml")).sort()) {
@@ -61,20 +61,10 @@ async function writeErrorCatalog() {
     codeBySchema.set(name, { code, description });
   }
 
-  const errorSetSuffix = "-error-response.yaml";
-  const errorSets = {};
-  const endpoints = (await readdir(join(SPEC_ROOT, "endpoints"), { recursive: true }))
-    .filter((file) => file.endsWith(errorSetSuffix))
-    .sort();
-  for (const file of endpoints) {
-    const response = parseYaml(await readFile(join(SPEC_ROOT, "endpoints", file), "utf8"));
-    const refs = response.content?.["application/json"]?.schema?.oneOf ?? [];
-    errorSets[basename(file, errorSetSuffix)] = refs.map(({ $ref }) => {
-      const known = codeBySchema.get(basename(String($ref)));
-      if (!known) throw new Error(`${file} references ${$ref}, which is no error schema`);
-      return known.code;
-    });
-  }
+  const errorSets = operationErrorSets(
+    document,
+    new Set([...codeBySchema.values()].map(({ code }) => code)),
+  );
 
   await writeFile(
     resolve(DOCS_OUT, "errors.mjs"),
@@ -90,6 +80,68 @@ async function writeErrorCatalog() {
       "",
     ].join("\n"),
   );
+}
+
+/** The error codes each operation's error responses list, by operation ID. */
+function operationErrorSets(document, knownCodes) {
+  const errorSets = {};
+  for (const path of Object.values(document.paths ?? {})) {
+    for (const operation of Object.values(path)) {
+      if (!operation?.operationId) {
+        continue;
+      }
+      const codes = new Set();
+      for (const [status, response] of Object.entries(operation.responses ?? {})) {
+        if (Number(status) < 400) {
+          continue;
+        }
+        const resolved = resolveRef(document, response);
+        collectCodes(document, resolved.content?.["application/json"]?.schema, codes);
+        // A hand-written response names here the codes its schema leaves open.
+        for (const code of resolved["x-zitadel-error-codes"] ?? []) {
+          codes.add(code);
+        }
+      }
+      const listed = [...codes].filter((code) => knownCodes.has(code)).sort();
+      if (listed.length > 0) {
+        errorSets[operation.operationId] = listed;
+      }
+    }
+  }
+  if (Object.keys(errorSets).length === 0) {
+    throw new Error(`${API_BUNDLE} lists no error code for any operation`);
+  }
+  return errorSets;
+}
+
+/** Adds every error code the schema fixes, following references and unions. */
+function collectCodes(document, schema, codes) {
+  if (!schema) {
+    return;
+  }
+  const resolved = resolveRef(document, schema);
+  const code = resolved.properties?.code?.const;
+  if (code) {
+    codes.add(code);
+  }
+  for (const member of [...(resolved.oneOf ?? []), ...(resolved.allOf ?? [])]) {
+    collectCodes(document, member, codes);
+  }
+}
+
+/** The component a `$ref` names, or the node itself when it is no reference. */
+function resolveRef(document, node) {
+  if (!node.$ref) {
+    return node;
+  }
+  const target = node.$ref
+    .slice("#/".length)
+    .split("/")
+    .reduce((parent, key) => parent?.[key], document);
+  if (!target) {
+    throw new Error(`${API_BUNDLE} has no ${node.$ref}`);
+  }
+  return resolveRef(document, target);
 }
 
 try {

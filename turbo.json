@@ -21,7 +21,7 @@
   //
   // The two experimental flags make the modules in go.work packages (named
   // after the module path's last element, a major-version suffix keeping the
-  // element before it: `nextgen`, `zitadel/v5`, `bench`, `oidc-mock`,
+  // element before it: `nextgen`, `zitadel/v5`, `bench`, `oidc-mock`, `terraform-provider`,
   // `defaults`, `design-tokens`) and let a task run a `command` instead of a
   // script. Each module's `go-sources` depends on its module dependencies'
   // (`^go-sources`), so a task that reads one module
@@ -31,8 +31,28 @@
   "futureFlags": {
     "affectedUsingTaskInputs": true,
     "experimentalGoWorkspaces": true,
+    "experimentalObservability": true,
     "experimentalTaskCommand": true,
     "watchUsingTaskInputs": true
+  },
+  // Run and per-task metrics (duration, cache hits, failures) over OTLP to
+  // Axiom's `ci-turbo-metrics` dataset (docs/design/build/turborepo.md,
+  // "Metrics"). Off here, so a checkout sends nothing: CI turns it on with
+  // TURBO_EXPERIMENTAL_OTEL_ENABLED=1 and passes the token and the dataset in
+  // TURBO_EXPERIMENTAL_OTEL_HEADERS. That variable replaces the whole
+  // `headers` map, so none is set here. Task ids are a few hundred series;
+  // run ids, revisions and hashes stay off.
+  "experimentalObservability": {
+    "otel": {
+      "enabled": false,
+      "protocol": "http/protobuf",
+      "endpoint": "https://eu-central-1.aws.edge.axiom.co/v1/metrics",
+      "metrics": {
+        "runSummary": true,
+        "taskDetails": true,
+        "taskAttributes": { "id": true }
+      }
+    }
   },
   // Tasks see only the variables listed on them, turbo's built-in list (PATH,
   // HOME, SHELL, CI, TERM, GITHUB_ACTIONS, ...) and what framework inference
@@ -401,6 +421,8 @@
         "scripts/artifacts-failure-issue.test.mjs",
         "scripts/codecov-upload.mjs",
         "scripts/codecov-upload.test.mjs",
+        "scripts/ci-host-metrics.mjs",
+        "scripts/ci-host-metrics.test.mjs",
         "apps/api/api/openapi/endpoints/schemas/*.json",
         // The built-in schemas' renderer matches the server's default
         // namespace.

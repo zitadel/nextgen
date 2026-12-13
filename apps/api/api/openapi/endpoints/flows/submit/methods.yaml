@@ -112,6 +112,18 @@ post:
           schema:
             $ref: ../../../components/flows/flow-response.yaml
     '400':
+      x-zitadel-error-codes:
+        - att.invalid_request
+        - evt.invalid
+        - flow.auth_request_invalid
+        - flow.consent_scopes_invalid
+        - flow.invalid_action
+        - flow.unsupported
+        - req.invalid
+        - user.invalid
+        - user.password_empty
+        - user.password_policy_violation
+        - user.password_too_long
       description: |
         The submission was refused, in one of two shapes:
 
@@ -141,6 +153,7 @@ post:
               - $ref: ../../../components/flows/flow-response.yaml
               - $ref: ../../../components/error-details.yaml
     '409':
+      $ref: errors/submitFlowStep-conflict.yaml
       description: |
         Conflict. The flow session moved on under another request
         (`flow.session_conflict`), the flow's authentication attempt expired or
@@ -150,17 +163,9 @@ post:
         fix, or the sealed release was revoked (`rel.revoked`). A submission
         racing the request that hands the attempt off can still fail with
         `att.already_handed_off`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-          examples:
-            revoked:
-              summary: The sealed release was revoked
-              value:
-                code: rel.revoked
-                message: 'the release this attempt runs on was revoked'
     '429':
+      x-zitadel-error-codes:
+        - flow.rate_limited
       description: |
         The server is hashing or checking as many passwords as it allows right
         now and could not take on another within its wait. Nothing was changed;
@@ -172,5 +177,21 @@ post:
         application/json:
           schema:
             $ref: ../../../components/schemas/too-many-requests.yaml
+    '401':
+      $ref: errors/submitFlowStep-unauthorized.yaml
+    '403':
+      $ref: errors/submitFlowStep-forbidden.yaml
+    '404':
+      $ref: errors/submitFlowStep-not-found.yaml
+    '500':
+      $ref: errors/submitFlowStep-internal-server-error.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: submitFlowStep-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

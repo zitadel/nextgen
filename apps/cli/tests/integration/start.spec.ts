@@ -115,11 +115,15 @@ describe("start", () => {
               console: `http://127.0.0.1:${port}/ui/console/`,
             },
             next_actions: [
-              "Create an app with authentication. Run setup in this directory or a subdirectory.",
-              "Setup asks for a framework and sign-in method, creates or updates your app, and installs its dependencies.",
+              "Add sign-in to an app: in its directory, or one below this one, create a project with the URL the app is served from, then deploy its configuration.",
+              "An agent connected to Zitadel does it with the zitadel-add-login skill, and wires the app with its framework's SDK skill.",
               `When a sign-in or a request fails, the server's log says why: run ${expectedPublicCliCommand(`logs --follow --cwd ${app.path}`)} in another terminal to watch it.`,
             ],
-            next_commands: [expectedPublicCliCommand(`setup --server local --cwd ${app.path}`)],
+            next_commands: [
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
+            ],
           },
           warnings: [],
         });
@@ -153,11 +157,15 @@ describe("start", () => {
               console: `http://127.0.0.1:${app.localPortOf(first)}/ui/console/`,
             },
             next_actions: [
-              "Create an app with authentication. Run setup in this directory or a subdirectory.",
-              "Setup asks for a framework and sign-in method, creates or updates your app, and installs its dependencies.",
+              "Add sign-in to an app: in its directory, or one below this one, create a project with the URL the app is served from, then deploy its configuration.",
+              "An agent connected to Zitadel does it with the zitadel-add-login skill, and wires the app with its framework's SDK skill.",
               `When a sign-in or a request fails, the server's log says why: run ${expectedPublicCliCommand(`logs --follow --cwd ${app.path}`)} in another terminal to watch it.`,
             ],
-            next_commands: [expectedPublicCliCommand(`setup --server local --cwd ${app.path}`)],
+            next_commands: [
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
+            ],
           },
           warnings: [],
         });
@@ -244,11 +252,15 @@ describe("start", () => {
               console: `http://127.0.0.1:${app.localPortOf(first)}/ui/console/`,
             },
             next_actions: [
-              "Create an app with authentication. Run setup in this directory or a subdirectory.",
-              "Setup asks for a framework and sign-in method, creates or updates your app, and installs its dependencies.",
+              "Add sign-in to an app: in its directory, or one below this one, create a project with the URL the app is served from, then deploy its configuration.",
+              "An agent connected to Zitadel does it with the zitadel-add-login skill, and wires the app with its framework's SDK skill.",
               `When a sign-in or a request fails, the server's log says why: run ${expectedPublicCliCommand(`logs --follow --cwd ${app.path}`)} in another terminal to watch it.`,
             ],
-            next_commands: [expectedPublicCliCommand(`setup --server local --cwd ${app.path}`)],
+            next_commands: [
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
+            ],
           },
           warnings: [],
         });
@@ -285,11 +297,15 @@ describe("start", () => {
               console: `http://127.0.0.1:${app.localPortOf(again)}/ui/console/`,
             },
             next_actions: [
-              "Create an app with authentication. Run setup in this directory or a subdirectory.",
-              "Setup asks for a framework and sign-in method, creates or updates your app, and installs its dependencies.",
+              "Add sign-in to an app: in its directory, or one below this one, create a project with the URL the app is served from, then deploy its configuration.",
+              "An agent connected to Zitadel does it with the zitadel-add-login skill, and wires the app with its framework's SDK skill.",
               `When a sign-in or a request fails, the server's log says why: run ${expectedPublicCliCommand(`logs --follow --cwd ${app.path}`)} in another terminal to watch it.`,
             ],
-            next_commands: [expectedPublicCliCommand(`setup --server local --cwd ${app.path}`)],
+            next_commands: [
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
+            ],
           },
           warnings: [],
         });

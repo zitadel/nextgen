@@ -520,7 +520,10 @@ export class ZitadelLogin extends ZitadelSurface {
       const [loaded, sanitiser, engine] = await Promise.all([
         translations,
         createSanitiser(),
-        createLiquidEngine({ locale: translations.then(({ texts }) => texts) }),
+        createLiquidEngine({
+          locale: translations.then(({ texts }) => texts),
+          language,
+        }),
       ]);
       return { translations: loaded, engine, sanitiser };
     },
@@ -1453,6 +1456,7 @@ export class ZitadelLogin extends ZitadelSurface {
     const rawErrors: FlowError[] = step.error
       ? (localiseFlowErrorKeys(step.error, {
           locale: this.resolveLocale(),
+          language: this.resolveLanguage(),
           stepName: step.name ?? "",
           // Inline-routed keys downgrade to a banner message when the
           // step doesn't render their field — the inline outlet is the

@@ -220,11 +220,14 @@ Querying functions:
 - `GetVariables`: Fetches variables by name, from the database, but does not
   decrypt them if they are secret. These are the variables as stored in the
   database.
-- `GetDecryptedVariables`: Fetches variables by name, from the database and
-  decrypts them so that they can be used to for example authenticate against
-  an external IDP.
-- `ReplaceVariables`: Takes a `map[string]any` document in which it replaces
-  all values according to the rules described in the [format section](#format).
+- `GetDeploymentVariables`: Fetches the set a deployment froze, secrets still
+  encrypted.
+- `DecryptVariableSetSecrets`: Decrypts the named secrets of a frozen set so
+  that they can be used to for example authenticate against an external IDP.
+
+`domain.ReplaceVariables` replaces the references in a `map[string]any`
+document according to the rules described in the [format section](#format).
+No served document renders through it yet.
 
 Which function is a case needs, is up to the developer. However, none of the
 outputs of these functions should blindly be returned to the user. All of the

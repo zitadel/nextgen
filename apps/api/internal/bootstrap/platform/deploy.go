@@ -222,7 +222,7 @@ func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput,
 	return bundle, nil
 }
 
-// platformPolicies are the policies `zitadel setup` writes for a new project:
+// platformPolicies are the policies `zitadel project create` writes for a new project:
 // the recommended password policy, and the free sign-up protection, which
 // restates the guard (ADR 088 §5).
 func platformPolicies() ([]service.BuildPolicy, error) {

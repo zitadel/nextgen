@@ -149,6 +149,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_OAUTH_ENABLED",
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT",
 		"NEXTGEN_PLATFORM_OPERATORS",
+		"NEXTGEN_PLATFORM_ROOT_USER_ID",
 		"NEXTGEN_SERVER_ADDRESS",
 		"NEXTGEN_SERVER_CONSOLE_ENABLED",
 		"NEXTGEN_SERVER_CONSOLE_ORIGINS",
@@ -169,6 +170,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_ENV",
 		"VERCEL_GIT_COMMIT_REF",
 		"VERCEL_PROJECT_PRODUCTION_URL",
+		"VERCEL_REGION",
 		"VERCEL_URL",
 	} {
 		// Unset, not empty: an empty NEXTGEN_INSTRUMENTATION_METRIC_DROP is
@@ -610,7 +612,8 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // The cron job is the only caller of the audit event purge in the cloud, so
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
-// another service would answer 404.
+// another service would answer 404. The database metrics cron is the cloud
+// functions' own, under their `/cloud/` prefix.
 func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -630,13 +633,19 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 2)
+	require.Len(t, config.Crons, 3)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
 	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
 	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
+	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[2].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute, one point per series")
 
-	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+	for path, want := range map[string]string{
+		audit.RetentionTriggerPath:        "server",
+		jobs.TriggerPath:                  "server",
+		"/cloud/cron/planetscale-metrics": "cloud-functions",
+	} {
 		for _, redirect := range config.Redirects {
 			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
@@ -654,7 +663,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 				break
 			}
 		}
-		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
+		assert.Equal(t, want, service, "the first rewrite that matches %s", path)
 	}
 }
 
@@ -747,7 +756,6 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/docs/reference/api":               "docs",
 		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
 		"/telemetry/mixpanel/track":         "cloud-functions",
-		"/telemetry/datadog/api/v2/rum":     "cloud-functions",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
@@ -952,7 +960,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
-		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "the backend chooses the temporality")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
@@ -995,13 +1003,21 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
 		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
 	})
+	t.Run("the resource names the environment and the region", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1")
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production,cloud.region=fra1", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	t.Run("attributes of its own win", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1", "OTEL_RESOURCE_ATTRIBUTES", "deployment.environment.name=staging,cloud.region=eu")
+		assert.Equal(t, "deployment.environment.name=staging,cloud.region=eu", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
 	t.Run("an export timeout of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
 		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
 	})
 }
 
-func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
+func TestPrepareServerExportsOnlyToANamedEndpoint(t *testing.T) {
 	prepare := func(t *testing.T, env map[string]string) {
 		t.Helper()
 		setLauncherEnv(t, t.TempDir())
@@ -1015,29 +1031,6 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	t.Run("integration", func(t *testing.T) {
-		prepare(t, map[string]string{
-			"DD_API_KEY": " key123 ", "DD_SITE": "datadoghq.eu",
-			"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic%20stale",
-		})
-		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
-		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
-		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the log drain carries the logs")
-		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
-	})
-	for name, key := range map[string]string{
-		"an endpoint of its own wins":             "OTEL_EXPORTER_OTLP_ENDPOINT",
-		"a signal's own endpoint wins too":        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"the server's exporter endpoint wins too": "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
-	} {
-		t.Run(name, func(t *testing.T) {
-			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
-			assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv(key))
-			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
-		})
-	}
 	t.Run("a signal's own endpoint turns on only that signal", func(t *testing.T) {
 		prepare(t, map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://otlp.example.com/v1/traces"})
 		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
@@ -1046,19 +1039,11 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
-	t.Run("no site exports nothing and still serves", func(t *testing.T) {
-		prepare(t, map[string]string{"DD_API_KEY": "key123"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	t.Run("no endpoint exports nothing and still serves", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "no vendor key picks a backend")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
-	})
-	t.Run("a blank key exports nothing", func(t *testing.T) {
-		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-	})
-	t.Run("a local run never exports to Datadog", func(t *testing.T) {
-		prepare(t, map[string]string{"VERCEL_ENV": "", "CLOUD_DATABASE_URL": "", "DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 	})
 }
 
@@ -1117,33 +1102,34 @@ func TestPrepareServerRendersTheBootstrapAdminDocument(t *testing.T) {
 	assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"))
 }
 
-func TestPrepareServerMakesTheBootstrapAdminAnOperator(t *testing.T) {
+func TestPrepareServerMakesTheBootstrapAdminTheRootAccount(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	doc := `{"header":{"version":1,"project_id":"proj_platform","id":"user_platformadmin"},"authenticators":{}}`
 	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(doc)))
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
+	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"), "the root account is a platform admin by being root")
 }
 
-func TestPrepareServerKeepsConfiguredOperators(t *testing.T) {
+func TestPrepareServerKeepsAConfiguredRootAccount(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	doc := `{"header":{"version":1,"id":"user_platformadmin"},"authenticators":{}}`
 	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(doc)))
-	t.Setenv("NEXTGEN_PLATFORM_OPERATORS", "user_support")
+	t.Setenv("NEXTGEN_PLATFORM_ROOT_USER_ID", "user_root")
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "user_support", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_root", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
-func TestPrepareServerNamesNoOperatorWithoutABootstrapAdmin(t *testing.T) {
+func TestPrepareServerNamesNoRootWithoutABootstrapAdmin(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
 func TestPrepareServerLocallyKeepsTheConfiguredDatabase(t *testing.T) {
@@ -1324,7 +1310,7 @@ func TestPrepareServerSeedsOnlyALocalRun(t *testing.T) {
 				assert.NoFileExists(t, adminPath)
 			}
 			assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"), "the server process never carries the document")
-			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 		})
 	}
 }
@@ -1400,7 +1386,7 @@ func TestRunSeedSeedsAPreviewWithTheFunctionsConfiguration(t *testing.T) {
 	assert.Equal(t, "https://cloud-git-feature-zitadel.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"),
 		"the platform project's primary origin is where the function will be reached")
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT"))
-	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 	assert.NoFileExists(t, configPath, "the build machine keeps no copy of the master key")
 	assert.NoFileExists(t, adminPath)
 }
@@ -1722,6 +1708,43 @@ func TestRunDropPreviewDryRunDropsNothing(t *testing.T) {
 	assert.Empty(t, *dropped)
 }
 
+func TestRunDropPreviewDropsClosedBranchesSooner(t *testing.T) {
+	dsns, dropped, idleBefore := stubDropDatabase(t)
+	now := time.Now()
+	stubListDatabases(t,
+		stamped(t, "preview_open_recent", "feature/open", now.Add(-10*24*time.Hour)),
+		stamped(t, "preview_open_idle", "feature/open-idle", now.Add(-40*24*time.Hour)),
+		stamped(t, "preview_closed_recent", "feature/closed-today", now.Add(-time.Hour)),
+		stamped(t, "preview_closed", "feature/closed", now.Add(-5*24*time.Hour)),
+		stamped(t, "preview_closed_old", "feature/closed-old", now.Add(-50*24*time.Hour)),
+		previewDatabase{name: "preview_unstamped"},
+	)
+	open := filepath.Join(t.TempDir(), "open")
+	require.NoError(t, os.WriteFile(open, []byte("feature/open\nfeature/open-idle\n\n"), 0o600))
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	require.NoError(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", open, "--closed-idle-days", "3"}))
+	assert.Equal(t, []string{"preview_open_idle", "preview_closed_old", "preview_closed"}, *dropped,
+		"an open pull request's database after 30 days, any other after 3; recent and undated ones kept")
+	assert.Equal(t, []string{migratorURL, migratorURL}, *dsns, "one drop per cutoff")
+	require.Len(t, *idleBefore, 2)
+	assert.WithinDuration(t, now.Add(-30*24*time.Hour), (*idleBefore)[0], time.Minute)
+	assert.WithinDuration(t, now.Add(-3*24*time.Hour), (*idleBefore)[1], time.Minute,
+		"the drop rechecks a closed branch's stamp against the shorter cutoff")
+}
+
+func TestRunDropPreviewRefusesAnEmptyOpenBranchList(t *testing.T) {
+	_, dropped, _ := stubDropDatabase(t)
+	stubListDatabases(t, stamped(t, "preview_closed", "feature/closed", time.Now().Add(-5*24*time.Hour)))
+	empty := filepath.Join(t.TempDir(), "open")
+	require.NoError(t, os.WriteFile(empty, []byte("\n"), 0o600))
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", empty, "--closed-idle-days", "3"}), "names no open pull request")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", filepath.Join(t.TempDir(), "missing"), "--closed-idle-days", "3"}), "read open branches")
+	assert.Empty(t, *dropped)
+}
+
 func TestIdlePreviewDatabases(t *testing.T) {
 	cutoff := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	idle, undated := idlePreviewDatabases([]previewDatabase{
@@ -1749,6 +1772,10 @@ func TestRunDropPreviewRefusesBadInput(t *testing.T) {
 	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "-1"}), "usage")
 	assert.ErrorContains(t, runDropPreview([]string{"--idle", "30"}), "usage")
 	assert.ErrorContains(t, runDropPreview([]string{""}), "Git branch")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--closed-idle-days", "3"}), "go together")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", "f"}), "go together")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "3", "--open-branches", "f", "--closed-idle-days", "30"}), "no longer than open ones")
+	assert.ErrorContains(t, runDropPreview([]string{"--open-branches", "f", "--closed-idle-days", "3", branch}), "go together", "only with an idle sweep")
 
 	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", "")
 	assert.ErrorContains(t, runDropPreview([]string{branch}), "CLOUD_MIGRATOR_DATABASE_URL")

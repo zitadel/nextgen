@@ -29,9 +29,6 @@
     "journey:svelte": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only fresh-app/svelte",
     "journey:qwik": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only fresh-app/qwik",
     "journey:passkey": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only passkey/next",
-    "journey:preexisting-next": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only preexisting/next",
-    "journey:preexisting-nuxt": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only preexisting/nuxt",
-    "journey:testkit": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only testkit/next",
     "journey:remote": "ZITADEL_TELEMETRY=${ZITADEL_TELEMETRY-0} node journey/scripts/run-local.mjs --ci --runtime binary --packed --only remote/react"
   },
   "devDependencies": {

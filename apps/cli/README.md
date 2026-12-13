@@ -1,10 +1,11 @@
 # @zitadel/cli
 
-Scaffolds Zitadel auth (login, register, profile, middleware/proxy) into a Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router, TanStack Start, React, Vue, Angular, Solid, Svelte, or Qwik app.
+The command line for Zitadel: runs a local server, creates a project for your app, deploys its sign-in configuration from `.zitadel/`, and calls every operation of the Zitadel API. It adds no code to your app: the framework SDKs do that, and a coding agent connected to Zitadel's MCP endpoint does it with the `zitadel-add-login` skill.
 
 ```sh
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
 Use an exact version (`npx @zitadel/cli@0.1.0`) in bug reports and automation
@@ -16,61 +17,48 @@ when reproducibility matters.
 
 - Node from the supported range in `package.json#engines` (currently ≥ 24)
 - Docker only when using the optional Docker runtime backend
-- An app in one of the supported frameworks, or an empty directory where
-  setup can scaffold one
 
 ## Quickstart
 
+In your app's directory:
+
 ```sh
-mkdir my-app
-cd my-app
 npx @zitadel/cli@latest doctor
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
-npm run dev
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
+
+If the app's browser code reads Zitadel values, add `--public-prefix` with your
+framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
+`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
+run again in a folder it has linked, so pass it the first time.
 
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
-under `.zitadel/local/` (SQLite by default). Remote-server setup can use
-`--server <url>` without starting a local runtime. Use `--runtime docker`,
-`--image`, or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging.
-`start` also creates a local admin, `admin@zitadel.localhost`, and ends by
-printing a one-time sign-in link for the management console.
-`setup --server local` creates a project on that local server, asks which
-framework to scaffold when the directory is fresh, writes the app into the
-current directory, and scaffolds the framework's
-idiomatic auth routes plus the proxy layer — for Next.js that means
-`app/login`, `app/register`, `app/profile`, and `proxy.ts` for Next 16+ or
-`middleware.ts` for older versions; other frameworks get their equivalents
-from the same patcher system. In a pre-existing app, setup derives the
-embedding posture from the app instead of assuming a fresh skeleton: the
-scaffolded pages take the `variant="widget"` posture inside your app's own
-shell, recorded in the scaffold manifest and verified by `doctor`. Fresh
-scaffolds also replace the starter home page with a redirect to `/login`.
-Against a local server started with the default platform bootstrap, setup also
-attaches the new project to the local admin's team, so the project is owned
-from the start and `zitadel claim` reports it as already owned. If you opted
-out with `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, there is no local admin
-and the project has no owning team; that server cannot claim projects.
-Setup writes `.env.local`, `.env.development.local` and `.zitadel/`, and installs
-dependencies with the detected package manager. Pass `--skip-install` to install
-them yourself. The project's default user schema and login flow come from
-versioned local defaults; setup writes editable copies into
-`.zitadel/schemas/default-human-user.json` and
-`.zitadel/flows/default-login.json`, and its first deploy publishes them.
-Open the dev server URL printed by your framework, register a user, log out,
-log back in, and end on the signed-in profile page. That user is an end user
-of your app. The management console is a separate sign-in: run
-`zitadel console` for a fresh one-time link as the local admin.
+under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
+or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging. `start` also
+creates a local admin, `admin@zitadel.localhost`. Without `--server local`, the
+commands use Zitadel's cloud.
 
-For a reproducible tester report, use the exact version from the GitHub
-Release:
+`project create` creates a project that admits the origins you pass with
+`--origin`, and writes its keys into the current directory: `.zitadel/secret`,
+`.env.development.local` and `.env.local`, which git ignores. It prints the
+project's id, never its secret. `--public-prefix` (`NEXT_PUBLIC_`, `VITE_`, …)
+also writes the project's id and publishable key under the name your framework
+hands to browser code. It writes `zitadel.json`, editable copies of the default
+user schema, login flow and policies under `.zitadel/`, and `.mcp.json`, which
+connects a coding agent to the project. Against a local server started with the
+default platform bootstrap, it attaches the new project to the local admin's
+team, so the project is owned from the start. If you opted out with
+`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, there is no local admin and the
+project has no owning team; that server cannot claim projects.
 
-```sh
-npx @zitadel/cli@0.1.0 doctor
-npx @zitadel/cli@0.1.0 start
-npx @zitadel/cli@0.1.0 setup --server local
-```
+`deploy` publishes `.zitadel/` as a release on the project's primary origins.
+Until the first one, the project refuses every sign-in. Then add your
+framework's SDK ([docs](https://preview.zitadel.com/docs/sdks)), open the dev
+server, register a user, log out, log back in, and end on a signed-in page.
+That user is an end user of your app. The management console is a separate
+sign-in: run `zitadel console` for a one-time link as the local admin.
 
 The default project flow supports password registration/login, passkey
 registration/login, and optional passkey setup after password registration.
@@ -80,16 +68,13 @@ passkey can sign in with either credential.
 Repo config is authoritative: edit `zitadel.json`, `.zitadel/schemas/*.json`,
 `.zitadel/flows/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
 plus a `login.liquid` LiquidJS template), then run `zitadel deploy`
-(`--dry-run` previews it). Server-provisioned defaults remain a fallback for non-CLI
-project creation, but CLI-created projects are authored from local files first.
-Login templates are supported: scaffold them with the `branding eject` command
-(`--design centered|minimal`); setup never does;
-every edit publishes a new immutable branding revision and the login serves
-the newest one. Flows work the same way: every edit publishes a new immutable
-flow revision, and the deployed release pins it. A page that pins `flow-name`
-gets that flow's pinned revision. A page without a pin gets the newest unscoped
-flow the release pins, whatever its name, so revising a flow can make it the
-default.
+(`--dry-run` previews it). Login templates are supported: scaffold them with
+the `branding eject` command (`--design centered|minimal`); every edit publishes
+a new immutable branding revision and the login serves the newest one. Flows
+work the same way: every edit publishes a new immutable flow revision, and the
+deployed release pins it. A page that pins `flow-name` gets that flow's pinned
+revision. A page without a pin gets the newest unscoped flow the release pins,
+whatever its name, so revising a flow can make it the default.
 
 For agent scripts, pass `--non-interactive --json` and capture stdout and stderr
 separately. The CLI contract is one parseable JSON object on stdout; terminals
@@ -98,16 +83,14 @@ and agent UIs may display stderr package-manager progress together with stdout.
 ## Other commands
 
 - `zitadel claim`: claim the project to make it permanent (opens the claim
-  page, polls for completion; the claim then shows in `setup`, `status`, and
-  `doctor`)
+  page, polls for completion; the claim then shows in `status` and `doctor`)
 - `zitadel console`: print a fresh one-time sign-in link for the local
   console as `admin@zitadel.localhost` and open it in a browser
   (`--no-open` prints the link only)
-- `zitadel doctor`: verify the CLI's version, the local runtime and generated
-  project files (including scaffold drift and dependency-version alignment),
-  grouped by category; `-v` lists every check
-- `zitadel upgrade`: move the project's exactly-pinned `@zitadel/*` packages to
-  the latest release and refresh generated files (`--dry-run` previews only)
+- `zitadel doctor`: verify the CLI's version, the local runtime and the
+  project's files, grouped by category; `-v` lists every check
+- `zitadel upgrade`: move the app's exactly-pinned `@zitadel/*` packages to
+  the latest release (`--dry-run` previews only)
 - `zitadel status`: summarise the local runtime and project
 - `zitadel deploy`: build a release from `.zitadel/` and deploy it to the
   project's primary origins (`--dry-run` validates and previews only)
@@ -120,11 +103,11 @@ and agent UIs may display stderr package-manager progress together with stdout.
   deployment froze, the live one by default
 - `zitadel origin add|list|rm`: manage the origin patterns the project admits
   (`--kind primary|preview`)
-- `zitadel eject`: remove what setup wrote (alias: `zitadel uninstall`)
+- `zitadel api <operationId>`: call any operation of the Zitadel API
 - `zitadel start|stop|logs|reset`: manage the local runtime
 
-The full agent-facing contract (JSON envelope, posture rules, claim flow,
-doctor repair) is [`SKILL.md`](https://github.com/zitadel/nextgen/blob/main/apps/cli/skills/zitadel-cli/SKILL.md),
+The full agent-facing contract (JSON envelope, claim flow, doctor repair) is
+[`SKILL.md`](https://github.com/zitadel/nextgen/blob/main/apps/cli/skills/zitadel-cli/SKILL.md),
 which ships in this package.
 
 ## Reference
@@ -151,15 +134,16 @@ which ships in this package.
 * [`zitadel claim`](#zitadel-claim)
 * [`zitadel commands`](#zitadel-commands)
 * [`zitadel console`](#zitadel-console)
+* [`zitadel delegation get ID`](#zitadel-delegation-get-id)
+* [`zitadel delegation list`](#zitadel-delegation-list)
+* [`zitadel delegation revoke ID`](#zitadel-delegation-revoke-id)
 * [`zitadel deploy`](#zitadel-deploy)
 * [`zitadel deployment create`](#zitadel-deployment-create)
 * [`zitadel deployment get DEPLOYMENT_ID`](#zitadel-deployment-get-deployment_id)
 * [`zitadel deployment list`](#zitadel-deployment-list)
 * [`zitadel deployment rollback [DEPLOYMENT_ID]`](#zitadel-deployment-rollback-deployment_id)
 * [`zitadel doctor`](#zitadel-doctor)
-* [`zitadel eject`](#zitadel-eject)
 * [`zitadel env`](#zitadel-env)
-* [`zitadel env add NAME`](#zitadel-env-add-name)
 * [`zitadel env list`](#zitadel-env-list)
 * [`zitadel event get ID`](#zitadel-event-get-id)
 * [`zitadel event list`](#zitadel-event-list)
@@ -192,6 +176,7 @@ which ships in this package.
 * [`zitadel preview`](#zitadel-preview)
 * [`zitadel preview list`](#zitadel-preview-list)
 * [`zitadel preview rm URL`](#zitadel-preview-rm-url)
+* [`zitadel project create`](#zitadel-project-create)
 * [`zitadel project get ID`](#zitadel-project-get-id)
 * [`zitadel project list`](#zitadel-project-list)
 * [`zitadel project update ID`](#zitadel-project-update-id)
@@ -209,8 +194,6 @@ which ships in this package.
 * [`zitadel session list`](#zitadel-session-list)
 * [`zitadel session revoke ID`](#zitadel-session-revoke-id)
 * [`zitadel settings oauth enable`](#zitadel-settings-oauth-enable)
-* [`zitadel setup`](#zitadel-setup)
-* [`zitadel skills add`](#zitadel-skills-add)
 * [`zitadel start`](#zitadel-start)
 * [`zitadel status`](#zitadel-status)
 * [`zitadel stop`](#zitadel-stop)
@@ -221,8 +204,6 @@ which ships in this package.
 * [`zitadel team member add TEAM USER`](#zitadel-team-member-add-team-user)
 * [`zitadel team member rm TEAM USER`](#zitadel-team-member-rm-team-user)
 * [`zitadel team update ID`](#zitadel-team-update-id)
-* [`zitadel tests add`](#zitadel-tests-add)
-* [`zitadel uninstall`](#zitadel-uninstall)
 * [`zitadel upgrade`](#zitadel-upgrade)
 * [`zitadel user create`](#zitadel-user-create)
 * [`zitadel user delete ID`](#zitadel-user-delete-id)
@@ -239,13 +220,13 @@ which ships in this package.
 
 ## `zitadel api [OPERATION]`
 
-Call any operation of the Zitadel API, with this project's server and project secret.
+Call any operation of the Zitadel API, with this project's server and project secret, or as you, after login.
 
 ```
 USAGE
   $ zitadel api [OPERATION...] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
-    [--color] [-e <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry] [-X GET|POST|PUT|PATCH|DELETE] [-F
-    <value>...] [--file <value>] [--paginate]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [-f] [--telemetry] [-X
+    GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
   [OPERATION...]  An operationId (queryUsers) or a path (/users/query), then the path parameters. Omit it to choose one.
@@ -276,13 +257,16 @@ FLAGS
                                           stand beside it.
       --paginate                          Follow next_page_token to the last page, and answer with every page's items in
                                           one list.
+      --project=<project-id>              Act on this project instead of the one the folder is linked to. The folder's
+                                          project secret is sent only to its own project; any other is acted on as you,
+                                          with the sign-in from login.
       --[no-]telemetry                    Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Call any operation of the Zitadel API, with this project's server and project secret.
+  Call any operation of the Zitadel API, with this project's server and project secret, or as you, after login.
 
 EXAMPLES
   $ zitadel api queryUsers -F limit=5
@@ -391,27 +375,30 @@ Get one application by id.
 ```
 USAGE
   $ zitadel application get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  application id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -432,34 +419,37 @@ List applications.
 ```
 USAGE
   $ zitadel application list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: slug (equals|not_equ
-                            als|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal),
-                            created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_tha
-                            n|greater_than_or_equal).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --sort=<value>        Sort as field:direction (asc|desc). Fields: slug, created_at.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: slug
+                              (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater
+                              _than_or_equal), created_at (equals|not_equals|contains|not_contains|less_than|less_than_o
+                              r_equal|greater_than|greater_than_or_equal).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --sort=<value>          Sort as field:direction (asc|desc). Fields: slug, created_at.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -766,27 +756,30 @@ Get one branding revision by id.
 ```
 USAGE
   $ zitadel branding get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  branding revision id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -807,29 +800,32 @@ List branding revisions.
 ```
 USAGE
   $ zitadel branding list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -964,6 +960,142 @@ EXAMPLES
   $ zitadel console
 
   $ zitadel console --no-open
+```
+
+## `zitadel delegation get ID`
+
+Get one delegation by id.
+
+```
+USAGE
+  $ zitadel delegation get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  ID  delegation id
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Get one delegation by id.
+
+EXAMPLES
+  $ zitadel delegation get <id>
+
+  $ zitadel delegation get <id> --json
+```
+
+## `zitadel delegation list`
+
+List delegations.
+
+```
+USAGE
+  $ zitadel delegation list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--plain]
+
+FLAGS
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals),
+                              client_id (equals), idp_id (equals), issuer (equals), active (equals).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List delegations.
+
+EXAMPLES
+  $ zitadel delegation list --json
+
+  $ zitadel delegation list --all --json
+
+  $ zitadel delegation list --filter user_id=equals:<value>
+```
+
+## `zitadel delegation revoke ID`
+
+Revoke a delegation by id.
+
+```
+USAGE
+  $ zitadel delegation revoke ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
+
+ARGUMENTS
+  ID  delegation id
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Revoke the delegation without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Revoke a delegation by id.
+
+EXAMPLES
+  $ zitadel delegation revoke <id> --force --json
 ```
 
 ## `zitadel deploy`
@@ -1225,45 +1357,6 @@ EXAMPLES
   $ zitadel doctor --fix
 ```
 
-## `zitadel eject`
-
-Remove managed files and local Zitadel state.
-
-```
-USAGE
-  $ zitadel eject [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run] [-f]
-    [--telemetry]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Remove the managed files and local state without the confirmation prompt. Required when
-                         non-interactive.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Remove managed files and local Zitadel state.
-
-ALIASES
-  $ zitadel uninstall
-
-EXAMPLES
-  $ zitadel eject
-
-  $ zitadel eject --dry-run
-
-  $ zitadel eject --force
-```
-
 ## `zitadel env`
 
 Show which server and project resolve, and where each value came from.
@@ -1300,47 +1393,6 @@ EXAMPLES
   $ zitadel env --env production
 
   $ zitadel env --env-file ./infra/acme-staging.env
-```
-
-## `zitadel env add NAME`
-
-Bind an environment to a project, creating the project if needed.
-
-```
-USAGE
-  $ zitadel env add NAME [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--project <value>] [--app-url <value>] [--force]
-
-ARGUMENTS
-  NAME  The environment name, e.g. production.
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --app-url=<value>  The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with
-                         a new project.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --force            Overwrite an existing .env.<name>.local.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<value>  Bind this existing project instead of creating one. Its secrets come from
-                         ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Bind an environment to a project, creating the project if needed.
-
-EXAMPLES
-  $ zitadel env add production --server https://preview.zitadel.com --app-url https://app.acme.com
-
-  $ zitadel env add staging --server https://preview.zitadel.com --project proj_01K9AA9M3K7E2QX8VB4T
 ```
 
 ## `zitadel env list`
@@ -1389,27 +1441,30 @@ Get one event by id.
 ```
 USAGE
   $ zitadel event get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  event id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1430,8 +1485,8 @@ List events.
 ```
 USAGE
   $ zitadel event list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
   -a, --all
@@ -1469,7 +1524,7 @@ FLAGS
 
   --filter=<value>...
       Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values
-      request|auth|session|admin|entity|signal|policy; repeats widen), event_type (equals; repeats widen), actor_id
+      request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id
       (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals),
       entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class
       (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).
@@ -1486,6 +1541,10 @@ FLAGS
 
   --plain
       Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+
+  --project=<project-id>
+      Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own
+      project; any other is acted on as you, with the sign-in from login.
 
   --sort=<value>
       Sort as field:direction (asc|desc). Fields: occurred_at.
@@ -1514,27 +1573,30 @@ Get one flow definition by flow name (newest revision) or revision id.
 ```
 USAGE
   $ zitadel flow-definition get FLOW [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [-e <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    [-e <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   FLOW  flow name (newest revision) or revision id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1555,31 +1617,34 @@ List flow definitions.
 ```
 USAGE
   $ zitadel flow-definition list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: name (equals),
-                            purpose (equals), revisions (equals; values all|latest).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: name (equals),
+                              purpose (equals), revisions (equals; values all|latest).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1602,25 +1667,28 @@ Create a grant.
 ```
 USAGE
   $ zitadel grant create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--relation viewer|editor|admin] [--expires-at <value>]
-    [--user-user-id <value>] [--user-identifier <value>] [--team-team-id <value>] [--team-name <value>] [--data <value>
-    | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--relation viewer|editor|admin]
+    [--expires-at <value>] [--user-user-id <value>] [--user-identifier <value>] [--team-team-id <value>] [--team-name
+    <value>] [--data <value> | --file <value>] [--set <value>...]
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 RAW BODY FLAGS
   --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
@@ -1666,27 +1734,30 @@ Delete a grant by id.
 ```
 USAGE
   $ zitadel grant delete ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
 
 ARGUMENTS
   ID  grant id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Delete the grant without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Delete the grant without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1705,27 +1776,30 @@ Get one grant by id.
 ```
 USAGE
   $ zitadel grant get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  grant id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1746,8 +1820,8 @@ List grants.
 ```
 USAGE
   $ zitadel grant list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
   -a, --all
@@ -1805,6 +1879,10 @@ FLAGS
   --plain
       Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
 
+  --project=<project-id>
+      Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own
+      project; any other is acted on as you, with the sign-in from login.
+
   --sort=<value>
       Sort as field:direction (asc|desc). Fields: created_at, expires_at, id.
 
@@ -1859,29 +1937,33 @@ Create an identity provider connection.
 ```
 USAGE
   $ zitadel idp create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--slug <value>] [--protocol oidc] [--template <value>]
-    [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...] [--verified-claims <value>...]
-    [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri <value>] [--oidc-id-token-mapping]
-    [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>] [--oidc-userinfo-endpoint <value>]
-    [--oidc-client-id <value>] [--oidc-client-secret <value>] [--oidc-token-endpoint-auth-method
-    client_secret_basic|client_secret_post] [--oidc-scopes <value>...] [--oidc-pkce-enabled]
-    [--oidc-static-authorize-parameters <value>...] [--data <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--slug <value>] [--protocol
+    oidc|id_jag] [--template <value>] [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...]
+    [--verified-claims <value>...] [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri
+    <value>] [--oidc-id-token-mapping] [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>]
+    [--oidc-userinfo-endpoint <value>] [--oidc-client-id <value>] [--oidc-client-secret <value>]
+    [--oidc-token-endpoint-auth-method client_secret_basic|client_secret_post] [--oidc-scopes <value>...]
+    [--oidc-pkce-enabled] [--oidc-static-authorize-parameters <value>...] [--id-jag-issuer <value>] [--id-jag-domains
+    <value>...] [--id-jag-enabled] [--data <value> | --file <value>] [--set <value>...]
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 OPTIONAL FIELD FLAGS
   --claim-mapping=<value>...    Repeatable claim_mapping entry: key=value for a string, key:=value for JSON. Maps user
@@ -1902,9 +1984,15 @@ RAW BODY FLAGS
 
 REQUIRED FIELD FLAGS
   --display-name=<value>  (required) Shown to the user on the sign-in button.
-  --protocol=<option>     (required) The protocol used by the identity provider.
-                          <options: oidc>
+  --protocol=<option>     (required) The protocol of the connection.
+                          <options: oidc|id_jag>
   --slug=<value>          (required) Stable identifier of the identity provider.
+
+ID JAG FIELD FLAGS
+  --id-jag-domains=<value>...  (required with id_jag.*) Repeatable, one value each. The email domains whose users the
+                               issuer may name, compared exactly with the part of the assertion's `email`…
+  --[no-]id-jag-enabled        Whether assertions of the issuer get tokens.
+  --id-jag-issuer=<value>      (required with id_jag.*) The assertions' `iss`, compared as an exact string.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1952,27 +2040,30 @@ Get one identity provider connection by id.
 ```
 USAGE
   $ zitadel idp get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  identity provider connection id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -1993,34 +2084,37 @@ List identity provider connections.
 ```
 USAGE
   $ zitadel idp list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: slug (equals|not_equ
-                            als|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal),
-                            created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_tha
-                            n|greater_than_or_equal).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --sort=<value>        Sort as field:direction (asc|desc). Fields: slug, created_at.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: slug
+                              (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater
+                              _than_or_equal), created_at (equals|not_equals|contains|not_contains|less_than|less_than_o
+                              r_equal|greater_than|greater_than_or_equal).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --sort=<value>          Sort as field:direction (asc|desc). Fields: slug, created_at.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -2244,8 +2338,9 @@ DESCRIPTION
   Sign in to a Zitadel server as yourself, in the browser.
 
   The browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the
-  CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as
-  personal-access-token create, use it.
+  CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it:
+  personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read
+  in a folder that holds no project secret acts as you too, on the folder's project, else your home project.
 
 EXAMPLES
   $ zitadel login
@@ -2571,27 +2666,30 @@ Get one policy by policy id or name.
 ```
 USAGE
   $ zitadel policy get POLICY [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [-e <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    [-e <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   POLICY  policy id or name
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -2612,30 +2710,33 @@ List policies.
 ```
 USAGE
   $ zitadel policy list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: policy (equals).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: policy (equals).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -2686,8 +2787,9 @@ DESCRIPTION
   Run the test cases in .zitadel/policies/ against the policies.
 
   A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a
-  password, and the decision you expect. Inputs go in that file, not on the command line.
-  https://preview.zitadel.com/docs/guides/test-policies walks through an example.
+  password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks
+  instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks
+  through an example.
 
   The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy
   files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and
@@ -2837,6 +2939,58 @@ EXAMPLES
   $ zitadel preview rm https://acme-git-sso-acmeinc.vercel.app --force
 ```
 
+## `zitadel project create`
+
+Create a project and link this folder to it.
+
+```
+USAGE
+  $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
+    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
+    password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
+
+FLAGS
+  -c, --cwd=<value>             Project directory to operate on.
+  -n, --non-interactive         Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>          Override the resolved server URL.
+  -v, --verbose                 Verbose logging.
+      --[no-]color              Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
+                                too.
+      --debug                   Debug logging.
+      --dry-run                 Preview without mutating files or the platform.
+      --force                   Replace the ZITADEL_ values the env files already hold, which name another project.
+      --input=<value>           The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
+                                names; positional arguments go under "args". Only the global flags may stand beside it.
+      --name=<value>            The project's name. Defaults to the folder's name.
+      --origin=<value>...       (required) The URL the app is served from, admitted as a primary origin; repeat it for
+                                several. The first is the issuer the env files name.
+      --preset=<option>         [default: password-first] Which sign-in method the default login flow starts with.
+                                <options: password-first|passkey-first|password-passkey>
+      --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
+                                .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
+                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.
+                                <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
+      --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
+      --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
+                                app.
+                                <options: minimal|consumer|business>
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Create a project and link this folder to it.
+
+  Writes the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the
+  default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
+
+EXAMPLES
+  $ zitadel project create --origin http://localhost:3000
+
+  $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+```
+
 ## `zitadel project get ID`
 
 Get one project by id.
@@ -2844,27 +2998,30 @@ Get one project by id.
 ```
 USAGE
   $ zitadel project get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  project id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -2885,33 +3042,36 @@ List projects.
 ```
 USAGE
   $ zitadel project list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: created_at
-                            (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_t
-                            han_or_equal).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --sort=<value>        Sort as field:direction (asc|desc). Fields: created_at.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: created_at
+                              (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater
+                              _than_or_equal).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --sort=<value>          Sort as field:direction (asc|desc). Fields: created_at.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -2934,31 +3094,35 @@ Update a project by id.
 ```
 USAGE
   $ zitadel project update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
-    argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
-    <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
-    <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>]
+    [--password-hash-algorithm argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>]
+    [--password-hash-params-memory <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost
+    <value>] [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
+    [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Remove the fields set to null without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Remove the fields set to null without the confirmation prompt. Required when
+                              non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 RAW BODY FLAGS
   --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
@@ -3083,27 +3247,30 @@ Get one release by id.
 ```
 USAGE
   $ zitadel release get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  release id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3124,29 +3291,32 @@ List releases.
 ```
 USAGE
   $ zitadel release list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3281,27 +3451,30 @@ Get one schema by object type (current revision) or revision id.
 ```
 USAGE
   $ zitadel schema get SCHEMA [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [-e <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    [-e <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   SCHEMA  object type (current revision) or revision id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3322,31 +3495,34 @@ List schemas.
 ```
 USAGE
   $ zitadel schema list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: object_type
-                            (equals), kind (equals), revisions (equals; values all|latest).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: object_type
+                              (equals), kind (equals), revisions (equals; values all|latest).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3385,27 +3561,30 @@ Get one session by id.
 ```
 USAGE
   $ zitadel session get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  session id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3426,8 +3605,8 @@ List sessions.
 ```
 USAGE
   $ zitadel session list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
   -a, --all
@@ -3484,6 +3663,10 @@ FLAGS
   --plain
       Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
 
+  --project=<project-id>
+      Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own
+      project; any other is acted on as you, with the sign-in from login.
+
   --sort=<value>
       Sort as field:direction (asc|desc). Fields: created_at, user_id.
 
@@ -3511,27 +3694,30 @@ Revoke a session by id.
 ```
 USAGE
   $ zitadel session revoke ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
 
 ARGUMENTS
   ID  session id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Revoke the session without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Revoke the session without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3568,116 +3754,6 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Turn the project's OAuth authorization server on: write the switch into .zitadel/oauth/.
-```
-
-## `zitadel setup`
-
-Create a Zitadel project and scaffold local auth. An interactive setup ends with a note about the Zitadel agent skills, shown once per machine; set NO_SKILLS_PROMPT=1 to hide it.
-
-```
-USAGE
-  $ zitadel setup [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry] [--framework
-    next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwik-router|qwik|angular] [--renderer react]
-    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first|password-passkey] [--use-case
-    minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id <value>]
-    [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
-
-FLAGS
-  -c, --cwd=<value>                  Project directory to operate on.
-  -f, --force                        Overwrite managed files that already exist, scaffold into a non-empty directory,
-                                     and remove the previous origin when --dev-port moves the app.
-  -n, --non-interactive              Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>               Override the resolved server URL.
-  -v, --verbose                      Verbose logging.
-      --[no-]color                   Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are
-                                     honored too.
-      --debug                        Debug logging.
-      --dev-port=<value>             Dev-server port; also the issuer origin registered with Zitadel. Defaults to the
-                                     detected port. Use distinct ports to run several scaffolded apps side by side. In
-                                     an app already set up, moves it to this port: the dev script, ZITADEL_ISSUER and
-                                     the allowed origin.
-      --dry-run                      Preview without mutating files or the platform.
-      --framework=<option>           Framework to target.
-                                     <options: next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwi
-                                     k-router|qwik|angular>
-      --[no-]git                     Commit the project setup writes, initialising a repository first when there is
-                                     none, so a release records the commit it was built from. Refuses a repository that
-                                     already has uncommitted work. Use --no-git to leave version control alone.
-      --input=<value>                The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
-                                     names; positional arguments go under "args". Only the global flags may stand beside
-                                     it.
-      --password-min-length=<value>  Minimum password length for the project's password policy, for example 12; 0 sets
-                                     none. Without it, setup sets 15, the NIST minimum for password-only sign-in; change
-                                     it in .zitadel/policies/ later.
-      --preset=<option>              Sign-in preset for the scaffolded schema and login flow (default: password-first).
-                                     <options: password-first|passkey-first|password-passkey>
-      --renderer=<option>            Renderer (default: react). Not yet available: web-component.
-                                     <options: react>
-      --skip-install                 Do not install dependencies after setup updates package.json.
-      --sso=<option>                 Social sign-in provider to enable while scaffolding, e.g. google. Skips the
-                                     wizard's provider question; needs --sso-client-id, and the OAuth application must
-                                     already be registered with the provider. Pipe the client secret in on stdin; never
-                                     pass it as a flag.
-                                     <options: google|custom>
-      --sso-client-id=<value>        Client id of the OAuth application registered with the --sso provider.
-      --sso-display-name=<value>     With --sso custom: the name shown on the sign-in button.
-      --sso-issuer=<value>           With --sso custom: the provider's issuer URL. Its endpoints come from OIDC
-                                     discovery.
-      --sso-scopes=<value>           With --sso custom: the scopes to request, separated by spaces or commas. Must
-                                     include openid. Default: openid profile email.
-      --sso-slug=<value>             With --sso custom: the name of the connection. Schemas and flows refer to it.
-      --[no-]telemetry               Send anonymous usage analytics. Disable with --no-telemetry.
-      --use-case=<option>            Use case for the scaffolded schema fields: who signs in to the app (default:
-                                     minimal).
-                                     <options: minimal|consumer|business>
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Create a Zitadel project and scaffold local auth. An interactive setup ends with a note about the Zitadel agent
-  skills, shown once per machine; set NO_SKILLS_PROMPT=1 to hide it.
-
-EXAMPLES
-  $ zitadel setup --framework next
-
-  $ zitadel setup --framework react --dev-port 3000
-```
-
-## `zitadel skills add`
-
-Add the Zitadel agent skills to this project.
-
-```
-USAGE
-  $ zitadel skills add [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run]
-    [--telemetry]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Add the Zitadel agent skills to this project.
-
-  Adds the skills of this CLI's version to .agents/skills, which most coding agents read, and to .claude/skills for
-  Claude Code. Run it again after updating the CLI to replace them with the new version's.
-
-EXAMPLES
-  $ zitadel skills add
-
-  $ zitadel skills add --cwd my-app
 ```
 
 ## `zitadel start`
@@ -3795,24 +3871,27 @@ Create a team.
 ```
 USAGE
   $ zitadel team create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set
-    <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--name <value>] [--data <value> |
+    --file <value>] [--set <value>...]
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 RAW BODY FLAGS
   --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
@@ -3845,27 +3924,30 @@ Deactivate a team by id.
 ```
 USAGE
   $ zitadel team deactivate ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
 
 ARGUMENTS
   ID  team id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Deactivate the team without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Deactivate the team without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3884,27 +3966,30 @@ Get one team by id.
 ```
 USAGE
   $ zitadel team get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  team id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3925,35 +4010,38 @@ List teams.
 ```
 USAGE
   $ zitadel team list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
-  -a, --all                 Fetch every page instead of one.
-  -c, --cwd=<value>         Project directory to operate on.
-  -e, --env=<value>         Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                            platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>      Override the resolved server URL.
-  -v, --verbose             Verbose logging.
-      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug               Debug logging.
-      --env-file=<value>    Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                            read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                            id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: created_at
-                            (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_t
-                            han_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|gr
-                            eater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|less_than
-                            |less_than_or_equal|greater_than|greater_than_or_equal).
-      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                            positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>       Page size (server default 20, max 100).
-      --page-token=<value>  Continue from a previous page's next_page_token.
-      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --sort=<value>        Sort as field:direction (asc|desc). Fields: created_at, name, status.
-      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: created_at
+                              (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater
+                              _than_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equa
+                              l|greater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|les
+                              s_than|less_than_or_equal|greater_than|greater_than_or_equal).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --sort=<value>          Sort as field:direction (asc|desc). Fields: created_at, name, status.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -4059,28 +4147,32 @@ Update a team by id.
 ```
 USAGE
   $ zitadel team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry] [--name <value>] [--data <value> | --file <value>]
-    [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>] [--data
+    <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  team id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Remove the fields set to null without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Remove the fields set to null without the confirmation prompt. Required when
+                              non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 RAW BODY FLAGS
   --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
@@ -4102,84 +4194,6 @@ EXAMPLES
   $ zitadel team update <id> --data '{...}' --json
 
   $ zitadel team update <id> --file ./team.json
-```
-
-## `zitadel tests add`
-
-Add end-to-end tests of the sign-in to this app.
-
-```
-USAGE
-  $ zitadel tests add [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run]
-    [--telemetry] [-f] [--skip-install]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Replace a test file that differs from this CLI's version of it.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --skip-install     Do not install the new dev dependencies.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Add end-to-end tests of the sign-in to this app.
-
-  Writes playwright.config.mts, a test of the sign-in (e2e/sign-in.spec.ts) and a test that starts signed in
-  (e2e/signed-in.spec.ts), wired to @zitadel/testing. Adds it and @playwright/test as dev dependencies, and a test:e2e
-  script unless the app has one. Each test run boots its own Zitadel server and project. Supports Next.js apps. A file
-  that differs from this CLI's version of it, including one an earlier CLI wrote, is refused unless --force replaces it.
-
-EXAMPLES
-  $ zitadel tests add
-
-  $ zitadel tests add --skip-install
-```
-
-## `zitadel uninstall`
-
-Remove managed files and local Zitadel state.
-
-```
-USAGE
-  $ zitadel uninstall [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run] [-f]
-    [--telemetry]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Remove the managed files and local state without the confirmation prompt. Required when
-                         non-interactive.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Remove managed files and local Zitadel state.
-
-ALIASES
-  $ zitadel uninstall
-
-EXAMPLES
-  $ zitadel eject
-
-  $ zitadel eject --dry-run
-
-  $ zitadel eject --force
 ```
 
 ## `zitadel upgrade`
@@ -4225,24 +4239,27 @@ Create a user.
 ```
 USAGE
   $ zitadel user create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--schema <value>] [--attributes <value>...] [--data <value>
-    | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--schema <value>] [--attributes
+    <value>...] [--data <value> | --file <value>] [--set <value>...]
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 REQUIRED FIELD FLAGS
   --attributes=<value>...  (required) Repeatable attributes entry: key=value for a string, key:=value for JSON. The
@@ -4278,27 +4295,30 @@ Delete a user by id.
 ```
 USAGE
   $ zitadel user delete ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
 
 ARGUMENTS
   ID  user id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Delete the user without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Delete the user without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -4317,27 +4337,30 @@ Get one user by id.
 ```
 USAGE
   $ zitadel user get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--fields <value>]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
   ID  user id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>    Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                          id,attributes.email). Defaults to the command's own columns.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -4358,8 +4381,8 @@ List users.
 ```
 USAGE
   $ zitadel user list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
-    [--filter <value>...] [--sort <value>] [--plain]
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
 
 FLAGS
   -a, --all
@@ -4420,6 +4443,10 @@ FLAGS
   --plain
       Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
 
+  --project=<project-id>
+      Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own
+      project; any other is acted on as you, with the sign-in from login.
+
   --sort=<value>
       Sort as field:direction (asc|desc). Fields: created_at, id, schema, status, lifecycle_owner_team_id.
 
@@ -4447,28 +4474,32 @@ Update a user by id.
 ```
 USAGE
   $ zitadel user update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry] [--schema <value>] [--attributes <value>...] [--data
-    <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--schema <value>]
+    [--attributes <value>...] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  user id
 
 FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force             Remove the fields set to null without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
-                          from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Remove the fields set to null without the confirmation prompt. Required when
+                              non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 OPTIONAL FIELD FLAGS
   --attributes=<value>...  Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed

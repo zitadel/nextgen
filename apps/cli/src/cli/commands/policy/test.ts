@@ -1,14 +1,16 @@
 import { Args } from "@oclif/core";
 
-import { type PolicyEvaluation, PolicyService, ReleaseService } from "@/lib/backend";
-import { ZitadelError } from "@/lib/errors";
+import { BackendError, type PolicyEvaluation, PolicyService, ReleaseService } from "@/lib/backend";
+import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import {
+  AUTHENTICATION_POLICY_NAME,
   CLIENT_ADMISSION_POLICY_NAME,
   CONFIG_DIRECTORIES,
   DiskStore,
@@ -109,6 +111,14 @@ type CaseRun = {
 const EVALUATE_CONCURRENCY = 8;
 
 /**
+ * A case the server refused as invalid, which its own message does not name.
+ */
+const CASE_REFUSED_REFUSAL = {
+  message: 'The server refused the case "{name}" of the {policy} policy: {problem}',
+  details: "{details}",
+} as const satisfies Refusal;
+
+/**
  * `zitadel policy test` — evaluate the cases in
  * `.zitadel/policies/<policy>.test.json` on the server.
  *
@@ -125,7 +135,7 @@ const EVALUATE_CONCURRENCY = 8;
 export default class PolicyTestCommand extends Telemetered(ProjectCommand) {
   static override description = `Run the test cases in .zitadel/policies/ against the policies.
 
-A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
+A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
 
 The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.`;
   static override group = CommandGroups.signIn;
@@ -320,7 +330,7 @@ The server evaluates every case, so the command needs a connection to it. By def
 
   /**
    * The evaluate request of every case of a test file, in its operation's own
-   * shape: the input, the facts where the operation has any, and the rules.
+   * shape: the input and the facts where the operation has any, and the rules.
    *
    * @remarks
    * A case without facts sends none: the key is dropped on the wire. The case
@@ -339,6 +349,29 @@ The server evaluates every case, so the command needs a connection to it. By def
   private caseRuns(test: PolicyTest, suite: number, config: PolicyConfig): readonly CaseRun[] {
     const value = test.value;
     switch (value.policy) {
+      case AUTHENTICATION_POLICY_NAME: {
+        const name = value.policy;
+        const settings = config as EvaluationOf<typeof name>["config"];
+        return value.cases.map((testCase): CaseRun => {
+          const facts = testCase.facts;
+          return {
+            suite,
+            testCase,
+            request: {
+              policy: name,
+              config: settings,
+              operation: testCase.operation,
+              facts:
+                facts === undefined
+                  ? undefined
+                  : {
+                      ...facts,
+                      completed_factors: facts.completed_factors?.slice(),
+                    },
+            },
+          };
+        });
+      }
       case CLIENT_ADMISSION_POLICY_NAME: {
         const name = value.policy;
         const settings = config as Readonly<EvaluationOf<typeof name>["config"]>;
@@ -410,7 +443,8 @@ The server evaluates every case, so the command needs a connection to it. By def
    * @param tests - The test files, each sound.
    * @param policies - The policy each operation is evaluated against.
    * @returns Each test file's outcome, in file and case order.
-   * @throws {@link ZitadelError} When the server cannot evaluate a case.
+   * @throws {@link ZitadelError} When the server cannot evaluate a case. A case
+   *   it refuses as invalid is named in the message.
    */
   protected async runPolicyTests(
     service: PolicyService,
@@ -424,7 +458,18 @@ The server evaluates every case, so the command needs a connection to it. By def
       runs,
       EVALUATE_CONCURRENCY,
       async (run): Promise<{ readonly suite: number; readonly result: PolicyCaseResult }> => {
-        const actual = await service.evaluate(run.request);
+        const actual = await service.evaluate(run.request).catch((error: unknown) => {
+          // req.invalid is about this case alone, and the server's message does not name it.
+          if (error instanceof BackendError && error.serverCode === "req.invalid") {
+            throw refusalError(CASE_REFUSED_REFUSAL, {
+              name: run.testCase.name,
+              policy: run.request.policy,
+              problem: error.message,
+              details: toZitadelError(error).details ?? null,
+            });
+          }
+          throw error;
+        });
         return {
           suite: run.suite,
           result: PolicyTest.resultOf(run.testCase, actual),

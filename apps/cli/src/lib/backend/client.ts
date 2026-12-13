@@ -119,7 +119,7 @@ export type ZitadelClientOptions = Omit<ZitadelClientSettings, "fetch" | "onRequ
  * Build the typed Zitadel client the CLI talks to the server through.
  *
  * Responses are answered exactly as the server sent them, so a caller that
- * stores, compares or sends back what it reads — `setup` writes the server's
+ * stores, compares or sends back what it reads — `project create` writes the server's
  * canonical body to the project's files, `deploy` diffs against them, the
  * resource lists send each page's cursor back — holds the bytes the server
  * meant. Escaping the text that could drive a terminal belongs to whatever

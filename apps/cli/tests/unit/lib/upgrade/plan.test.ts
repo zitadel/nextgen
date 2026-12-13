@@ -7,6 +7,7 @@ import { it } from "@tests/fixtures";
 import { Dependencies } from "@/lib/upgrade/dependencies";
 import { UpgradePlan } from "@/lib/upgrade/plan";
 import { Release } from "@/lib/upgrade/release";
+import { Folder } from "@/lib/folder";
 
 /**
  * Plans an upgrade for a project that pins the dependencies.
@@ -27,7 +28,7 @@ async function plan(
   return UpgradePlan.create({
     cliVersion,
     latest: new Release(latest),
-    dependencies: await Dependencies.read(dir, "@zitadel/"),
+    dependencies: await Dependencies.read(Folder.of(dir), "@zitadel/"),
   });
 }
 

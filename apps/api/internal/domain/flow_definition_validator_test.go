@@ -99,6 +99,20 @@ var userSchemaPasskeyEnabled = []byte(`{
   }
 }`)
 
+var userSchemaSSOEnabled = []byte(`{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tenant.com/schemas/sso-user.json",
+  "type": "object",
+  "x-identifier": "email",
+  "required": ["email"],
+  "x-auth-methods": {
+    "sso": { "enabled": true, "providers": ["google"] }
+  },
+  "properties": {
+    "email":    { "type": "string", "format": "email", "x-unique": "team" }
+  }
+}`)
+
 var userSchemaPasskeyDisabled = []byte(`{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tenant.com/schemas/passkey-disabled-user.json",
@@ -190,6 +204,34 @@ func TestValidateFlowDefinition(t *testing.T) {
 	var userSchemaDisabledAuthMethod jsonschema.Schema
 	marshalErr = json.Unmarshal(tenantUserSchemaDisabledAuthMethod, &userSchemaDisabledAuthMethod)
 	require.NoError(t, marshalErr, "failed to unmarshal tenant user schema")
+
+	ssoFlow := domain.FlowDefinition{
+		ProjectID:     "project1",
+		Name:          "login",
+		SchemaVersion: "1.0.0",
+		UserSchema:    "https://tenant.com/schemas/my-user.json",
+		Purposes:      map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
+		Audience: domain.FlowDefinitionAudience{
+			AppIDs:  []string{"app1"},
+			TeamIDs: []string{"team1"},
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name: "identify",
+				Fields: []domain.Field{
+					"email",
+				},
+				SSOProviders: []string{"google"},
+				Transitions: map[string]domain.FlowStepTransition{
+					"sso_authenticated": {Target: "done"},
+				},
+			},
+			{
+				Name:     "done",
+				Complete: gu.Ptr(domain.FlowStepCompleteRedirect),
+			},
+		},
+	}
 
 	type args struct {
 		userSchema     *jsonschema.Schema
@@ -362,36 +404,12 @@ func TestValidateFlowDefinition(t *testing.T) {
 		},
 		{
 			name: "valid with sso providers",
-			args: args{
-				userSchema: &userSchema,
-				flowDefinition: domain.FlowDefinition{
-					ProjectID:     "project1",
-					Name:          "login",
-					SchemaVersion: "1.0.0",
-					UserSchema:    "https://tenant.com/schemas/my-user.json",
-					Purposes:      map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
-					Audience: domain.FlowDefinitionAudience{
-						AppIDs:  []string{"app1"},
-						TeamIDs: []string{"team1"},
-					},
-					Steps: []domain.FlowDefinitionStep{
-						{
-							Name: "identify",
-							Fields: []domain.Field{
-								"email",
-							},
-							SSOProviders: []string{"google"},
-							Transitions: map[string]domain.FlowStepTransition{
-								"sso_authenticated": {Target: "done"},
-							},
-						},
-						{
-							Name:     "done",
-							Complete: gu.Ptr(domain.FlowStepCompleteRedirect),
-						},
-					},
-				},
-			},
+			args: args{userSchema: mustSchema(t, userSchemaSSOEnabled), flowDefinition: ssoFlow},
+		},
+		{
+			name:    "sso providers on a schema that does not enable sso",
+			args:    args{userSchema: &userSchema, flowDefinition: ssoFlow},
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "identify": offers sso_providers but "sso" is not an enabled authentication method`, nil),
 		},
 		{
 			name: "invalid with sso providers",

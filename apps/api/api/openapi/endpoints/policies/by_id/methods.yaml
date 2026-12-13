@@ -6,8 +6,8 @@ get:
     Returns a policy as its newest revision. A revision applies once a deployed
     release pins it.
 
-    A policy holds a project's rules for one operation, such as setting a
-    password. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+    A policy holds a project's rules for the operations that evaluate it,
+    such as setting a password. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
 
     The lookup is scoped to the project in `project_id`: a policy of another
     project answers not found exactly as an unknown ID does.
@@ -27,5 +27,23 @@ get:
         application/json:
           schema:
             $ref: ../policy.yaml
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/getPolicy-forbidden.yaml
+    '404':
+      $ref: errors/getPolicy-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getPolicy-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

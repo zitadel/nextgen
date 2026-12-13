@@ -153,6 +153,22 @@ The wrapper loads on edge runtimes such as Cloudflare Workers and Vercel Edge, w
 
 The edge checks run against React 19. A server render of a widget with React 18.3 under the `browser` condition, which is how bundlers resolve `@lit/react` for the edge, logs React's development-only warning that `useLayoutEffect` does nothing on the server (twice per widget) and renders the same markup; the Node build of `@lit/react` logs nothing, and the production build of React drops the warning.
 
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, put the base in front of `postSignInUrl` and `postSignOutUrl`. The widgets navigate to them as written, so a bare `/` leaves the base. `proxyPath` stays `/__nextgen`.
+
+Without a base path:
+
+```tsx
+<ZitadelLogin project={project} purpose="login" postSignInUrl="/" />
+```
+
+Under `/base`:
+
+```tsx
+<ZitadelLogin project={project} purpose="login" postSignInUrl="/base/" />
+```
+
 ## Proxying to the backend (deployment)
 
 The widgets call `${proxyPath}/…` same-origin (default `/__nextgen`). In

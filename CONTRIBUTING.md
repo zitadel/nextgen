@@ -129,24 +129,17 @@ build (semver) and a plain `go run` build (`dev`).
 
 ### Testing the CLI from source
 
-Contributors testing the published CLI flow against local workspace packages use
-`pnpm run cli -- start` and `pnpm run cli -- setup --server local`
+Contributors testing the CLI from source use `pnpm run cli -- start` and
+`pnpm run cli -- project create --origin http://localhost:3000 --server local`
 instead of `npx`; from an app directory outside the checkout,
 `node <checkout>/scripts/run-cli.mjs …` does the same. This requires the source
 repository to be checked out, and corepack: without a `pnpm` on `PATH`, the
-wrapper puts [`scripts/shims/pnpm`](scripts/shims/pnpm) there for every build
-and for the generated app's install.
+wrapper puts [`scripts/shims/pnpm`](scripts/shims/pnpm) there for every build.
 
-For `setup`, the wrapper builds (cached) and packs only the packages a generated
-app installs (`APP_RELEASE_PACKAGES` in
-[`scripts/release-manifest.mjs`](scripts/release-manifest.mjs)), publishes them
-to a local Verdaccio registry under `tmp/cli-local-registry`, and points the
-generated app install at that registry. Test the release tarballs with
-`turbo run pack --filter=@zitadel/release` or the [journey](e2e/journey/AGENTS.md) instead.
-Set `ZITADEL_CLI_USE_PUBLIC_PACKAGES=1` to install public npm packages in the
-generated app instead of local ones. The scaffolded app's lockfile points at the
-wrapper's local registry, so reinstalling it after the wrapper exits fails until
-that version is published on npm.
+The CLI installs nothing into the app. To test an app against the workspace's
+SDK packages, use the [journey](e2e/journey/AGENTS.md), which publishes them to
+a local Verdaccio registry and installs a conformance app from it, or the
+release tarballs from `turbo run pack --filter=@zitadel/release`.
 
 The wrapper sets `ZITADEL_TELEMETRY_ENV=development` unless you set it, so local
 builds, which report their unreleased version, stay out of the production
@@ -281,7 +274,7 @@ the tasks whose inputs the diff touches and every task that depends on them,
 so a docs-only PR runs almost nothing and a frontend-only PR skips the Go
 suites. A change to the `ci` script or to ci.yml reruns everything (both are
 global inputs), and so do a dispatch and the nightly run on `main`; the
-nightly also skips the cache, so a scaffolder release that breaks a journey
+nightly also skips the cache, so a package release that breaks a journey
 shows there first. How inputs
 and edges decide it:
 [turborepo.md](docs/design/build/turborepo.md#commands). The CI journeys skip
@@ -294,13 +287,14 @@ the raw `--summarize` JSON is the run's `turbo-run-summary` artifact.
 
 A run that is not a fork's then uploads each tested package's coverage to
 Codecov, which never fails the check ([`codecov.yml`](codecov.yml) says how
-the flags combine). Only the `test` scripts collect coverage (`vitest run
---coverage`, the server's `-coverprofile`): the dev lanes that share a
-package's directory with `test` do not. A local `turbo run test` collects it
-too, so each package prints a coverage summary and writes its report under
-`test-output/`. The sunburst shows the coverage of
-`main` by directory; the innermost ring is the repository, and each ring out
-is one level deeper:
+the flags combine). Only the `test` scripts (`vitest run --coverage`, the
+server's `-coverprofile`) and the server's database lanes `test:sqlite` and
+`test:postgres` (`-coverpkg` over the module) collect coverage: the dev lanes
+that share a package's directory with `test` do not. A local `turbo run test`
+collects it too, so each package prints a coverage summary and writes its
+report under `test-output/`. The sunburst shows the coverage of `main` by
+directory; the innermost ring is the repository, and each ring out is one
+level deeper:
 
 [![Codecov sunburst of the coverage of main by directory](https://codecov.io/gh/zitadel/nextgen/graphs/sunburst.svg?token=PzTbkDryfs)](https://codecov.io/gh/zitadel/nextgen)
 
@@ -396,9 +390,9 @@ CLOUD_URL=https://preview.zitadel.com pnpm check:cloud
 
 ### Fresh-app journey
 
-The journey test creates one fresh app directory per selected framework outside
-the repo, runs the full CLI setup flow against local workspace packages, starts
-each generated app, and runs Playwright to verify the result. By default it runs
+The journey test copies one conformance app per selected framework outside the
+repo, installs it against local workspace packages, links it with `project
+create` and `deploy`, starts each app, and runs Playwright to verify the result. By default it runs
 the full framework matrix; use
 `turbo run journey --filter=@zitadel/e2e -- --framework next` for a single
 Next.js run:
@@ -559,7 +553,7 @@ What these got wrong, from this repo's own history:
 #### Write the summary for the reader
 
 - Imperative present tense — `add`, not `added` or `implemented`.
-- Name the surface the reader touches (`zitadel setup`, `<zitadel-login>`,
+- Name the surface the reader touches (`zitadel deploy`, `<zitadel-login>`,
   `@zitadel/sdk-react`, the console), not the layer that changed. `feat: project
   storage` and `feat: add name to project domain model` name our internals;
   neither tells a reader what they can now do.

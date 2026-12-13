@@ -5,6 +5,7 @@ import Start from "@/cli/commands/server/start";
 import { LocalRuntime } from "@/lib/server";
 import { it } from "@tests/fixtures";
 import { parseFlag } from "@tests/helpers/inputs";
+import { Folder } from "@/lib/folder";
 
 const config = {
   version: "0.0.0-test",
@@ -31,7 +32,7 @@ class Reading extends Start {
  * @returns Once the directory remembers it.
  */
 async function aDirectoryRemembering(cwd: string, port: number): Promise<void> {
-  await LocalRuntime.write(cwd, {
+  await LocalRuntime.write(Folder.of(cwd), {
     schema_version: 1,
     backend: "docker",
     container_name: LocalRuntime.containerName(cwd),

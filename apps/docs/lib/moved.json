@@ -76,5 +76,6 @@
   "/docs/reference/cli/schemas/get": "/docs/reference/cli/schema/get",
   "/docs/reference/cli/schemas/list": "/docs/reference/cli/schema/list",
   "/docs/reference/cli/events/get": "/docs/reference/cli/event/get",
-  "/docs/reference/cli/events/list": "/docs/reference/cli/event/list"
+  "/docs/reference/cli/events/list": "/docs/reference/cli/event/list",
+  "/docs/guides/claude-for-your-team": "/docs/guides/claude-connection"
 }

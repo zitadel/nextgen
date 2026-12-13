@@ -33,6 +33,7 @@ import { nextPort } from "@tests/helpers/ports";
 import { it } from "@tests/unit/lib/server/local/occupied-port";
 import type { Serve } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /** The start a refused start would offer again. */
 
@@ -46,7 +47,7 @@ const at = (
     stopPid?: NonNullable<Parameters<typeof LocalRuntime.forFolder>[1]["stopPid"]>;
   } = {},
 ) => {
-  return LocalRuntime.forFolder(cwd, {
+  return LocalRuntime.forFolder(Folder.of(cwd), {
     cliVersion: "0.0.0-test",
     servers: { current: async () => ({ supported: true, processes: [] }) },
     stopPid: async (pid) => ({ pid, status: "stale", target: "process" }),
@@ -81,7 +82,7 @@ const PORT = nextPort();
 async function directoryRecording(cwd: string, pid: number, command: string): Promise<void> {
   await mkdir(join(cwd, LOCAL_DATA_DIR), { recursive: true });
   await writeRuntimeMetadata(
-    cwd,
+    Folder.of(cwd),
     aBinaryRecord({
       pid,
       command,
@@ -164,7 +165,10 @@ describe("LocalRuntime", () => {
     it("removes the directory's own container, whatever name the record holds", async ({
       dir: cwd,
     }) => {
-      await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
+      await writeRuntimeMetadata(
+        Folder.of(cwd),
+        aDockerRecord({ container_name: "someone-elses-database" }),
+      );
       const removed: string[] = [];
       const docker = aDockerEngine({
         remove: async (name) => {
@@ -453,7 +457,7 @@ describe("LocalRuntime", () => {
     });
 
     it("reads all of a container's log to pick the lines at a level", async ({ dir: cwd }) => {
-      await writeRuntimeMetadata(cwd, aDockerRecord());
+      await writeRuntimeMetadata(Folder.of(cwd), aDockerRecord());
       const asked: Array<[string, number | "all"]> = [];
       const docker = aDockerEngine({
         readLogs: async (name, tail) => {
@@ -550,7 +554,7 @@ describe("LocalRuntime", () => {
       const child = await aServerOf(daemon, cwd);
       await mkdir(join(cwd, LOCAL_DATA_DIR), { recursive: true });
       await writeRuntimeMetadata(
-        cwd,
+        Folder.of(cwd),
         aBinaryRecord({
           pid: child.pid,
           command: process.execPath,
@@ -701,7 +705,7 @@ describe("LocalRuntime", () => {
     ])(
       "names the server $started another directory started, when this one started none",
       async ({ machine }, { dir, other }) => {
-        await writeRuntimeMetadata(other, aBinaryRecord({ port: PORT }));
+        await writeRuntimeMetadata(Folder.of(other), aBinaryRecord({ port: PORT }));
 
         await expect(
           LocalRuntime.resolveUrl(dir, answeringAt(url), machine(other)),
@@ -714,8 +718,8 @@ describe("LocalRuntime", () => {
 
     it("names a server another directory started only when it answers", async ({ dir, other }) => {
       const answering = join(other, "answering");
-      await writeRuntimeMetadata(other, aBinaryRecord());
-      await writeRuntimeMetadata(answering, aBinaryRecord({ port: 8100 }));
+      await writeRuntimeMetadata(Folder.of(other), aBinaryRecord());
+      await writeRuntimeMetadata(Folder.of(answering), aBinaryRecord({ port: 8100 }));
 
       await expect(
         LocalRuntime.resolveUrl(dir, answeringAt("http://127.0.0.1:8100"), {
@@ -770,7 +774,7 @@ describe("LocalRuntime", () => {
 
     async function directoryRecordingContainer(cwd: string, port: number): Promise<void> {
       await writeRuntimeMetadata(
-        cwd,
+        Folder.of(cwd),
         aDockerRecord({
           port,
           server_url: `http://localhost:${port}`,
@@ -817,13 +821,13 @@ describe("LocalRuntime start planning", () => {
   const SHELL = {};
 
   it("keeps the port the folder recorded when none is asked for", async ({ dir }) => {
-    await writeRuntimeMetadata(dir, aBinaryRecord({ port: 8123 }));
+    await writeRuntimeMetadata(Folder.of(dir), aBinaryRecord({ port: 8123 }));
 
     expect(await at(dir).plan({ shell: SHELL })).toMatchObject({ port: 8123 });
   });
 
   it("takes the port it is asked for over the recorded one", async ({ dir }) => {
-    await writeRuntimeMetadata(dir, aBinaryRecord({ port: 8123 }));
+    await writeRuntimeMetadata(Folder.of(dir), aBinaryRecord({ port: 8123 }));
 
     expect(await at(dir).plan({ port: 9000, shell: SHELL })).toMatchObject({
       port: 9000,

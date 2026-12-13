@@ -156,7 +156,7 @@ its config in place. `onMount` never runs during SSR, unlike the deprecated
 
 To read the project id from the environment, use Vite's
 `import.meta.env.VITE_ZITADEL_PROJECT_ID`, which SvelteKit exposes to the
-browser (`zitadel setup` seeds it in `.env.local`).
+browser (`zitadel project create --public-prefix VITE_` writes it to `.env.local`).
 
 `ZitadelSession` renders the signed-in "signed in as" card with a sign-out
 button, and `ZitadelLogout` a sign-out control on its own. Mount them the same
@@ -173,6 +173,31 @@ The widgets' events surface as optional callbacks: `onFlowStep`, `onFlowInput`,
 `onSignout` on `ZitadelLogout` and `ZitadelSession`. Pass
 `locales={businessLocales}` (exported from `@zitadel/sdk-sveltekit/components`) to show
 work-email copy for a business audience.
+
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, the framework rejects the proxy path `/__nextgen`, because it lies outside the base. Serve the proxy under the base instead: set `proxyPath` to `/base/__nextgen` in the `handle` hook and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `postSignInUrl` and `postSignOutUrl`. The two `proxyPath` values must match.
+
+Without a base path:
+
+```ts
+createZitadelHandle({
+  protectedRoutes: ['/admin'],
+  loginPath: '/login',
+});
+```
+
+Under `/base`:
+
+```ts
+createZitadelHandle({
+  proxyPath: '/base/__nextgen',
+  protectedRoutes: ['/base/admin'],
+  loginPath: '/base/login',
+});
+
+configureZitadel({ projectId: '<project id>', proxyPath: '/base/__nextgen' });
+```
 
 ## Middleware options
 

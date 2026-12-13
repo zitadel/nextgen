@@ -307,8 +307,8 @@ func dropPreviewDatabase(ctx context.Context, conn *pgx.Conn, name string, idleB
 	}
 	defer unlock()
 
-	var stamp string
-	err = conn.QueryRow(ctx, "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = $1", name).Scan(&stamp)
+	var stamp, owner string
+	err = conn.QueryRow(ctx, "SELECT coalesce(shobj_description(oid, 'pg_database'), ''), pg_get_userbyid(datdba) FROM pg_database WHERE datname = $1", name).Scan(&stamp, &owner)
 	if errors.Is(err, pgx.ErrNoRows) {
 		fmt.Fprintf(os.Stderr, "launcher: no preview database %s to drop\n", name)
 		return nil
@@ -324,6 +324,11 @@ func dropPreviewDatabase(ctx context.Context, conn *pgx.Conn, name string, idleB
 	}
 	identifier := pgx.Identifier{name}.Sanitize()
 	if err := dropDatabaseAsConnectingOrAdmin(ctx, conn, identifier); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42501" { // insufficient_privilege
+			return fmt.Errorf("drop preview database %s: owned by %s, which neither %s nor %s inherits; reassign %s's objects to %s (docs/runbooks/cloud.md, \"Database\"): %w",
+				name, owner, conn.Config().User, adminRole, owner, adminRole, err)
+		}
 		return fmt.Errorf("drop preview database %s: %w", name, err)
 	}
 	fmt.Fprintf(os.Stderr, "launcher: dropped preview database %s\n", name)
