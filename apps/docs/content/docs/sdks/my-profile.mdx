@@ -118,6 +118,7 @@ Each account section also has its own tag, `<zitadel-my-*>`, which draws that se
 | --- | --- |
 | `<zitadel-my-details>` | Details, the signed-in user's own attributes |
 | `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
+| `<zitadel-my-password>` | Password, changed by giving the current one |
 
 ### Details
 
@@ -140,6 +141,18 @@ The visitor can sign out any listed session. Signing out another session removes
 The section has no control that signs out every session at once.
 
 Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
+
+### Password
+
+`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password and a new one, and both are required.
+
+The section cannot set a first password. A user with no password sees "You do not have a password. A first password cannot be set here." instead of the form.
+
+A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long and a busy server each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently. The section sends one change request and signs no session out.
+
+A successful change clears both fields and shows "Your password was changed." The password values are not sent in any event.
+
+A successful change fires `zitadel-profile-update` with `section` set to `password` and `action` set to `change`.
 
 ## Check that it works
 
