@@ -388,7 +388,6 @@ export const de: Locale = {
     "Den Zugriff von {app} widerrufen? Die App muss dich danach erneut um Erlaubnis bitten, bevor sie sich wieder verbinden kann.",
   "account.apps.revoke_all": "Alle widerrufen",
   "account.apps.revoke_all_question": "Alle Apps trennen? Jede muss dich danach erneut anmelden.",
-  "account.confirm.cancel": "Abbrechen",
   "account.passkeys.title": "Passkeys",
   "account.passkeys.empty": "Du hast keine Passkeys.",
   "account.passkeys.default_name": "Passkey",
@@ -410,6 +409,9 @@ export const de: Locale = {
     "Dieser Passkey ist deine einzige Anmeldemöglichkeit, daher kann er nicht entfernt werden.",
   "account.passkeys.name": "Name",
   "account.passkeys.name_optional": "Name (optional)",
+  "account.passkeys.name_invalid":
+    "Dieser Name kann nicht verwendet werden. Versuche einen kürzeren.",
+  "account.passkeys.save": "Speichern",
   "account.passkeys.rename": "Umbenennen",
   "account.passkeys.renamed": "Dein Passkey wurde umbenannt.",
   "account.passkeys.last_used": "Zuletzt verwendet {time}",

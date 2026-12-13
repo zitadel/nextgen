@@ -376,7 +376,6 @@ export const it: Locale = {
   "account.apps.revoke_all": "Revoca tutte",
   "account.apps.revoke_all_question":
     "Scollegare tutte le app? Ognuna dovrà farti accedere di nuovo.",
-  "account.confirm.cancel": "Annulla",
   "account.passkeys.title": "Passkey",
   "account.passkeys.empty": "Non hai passkey.",
   "account.passkeys.default_name": "Passkey",
@@ -398,6 +397,8 @@ export const it: Locale = {
     "Questa passkey è il tuo unico modo di accesso, quindi non può essere rimossa.",
   "account.passkeys.name": "Nome",
   "account.passkeys.name_optional": "Nome (facoltativo)",
+  "account.passkeys.name_invalid": "Questo nome non può essere usato. Provane uno più breve.",
+  "account.passkeys.save": "Salva",
   "account.passkeys.rename": "Rinomina",
   "account.passkeys.renamed": "La tua passkey è stata rinominata.",
   "account.passkeys.last_used": "Usata l'ultima volta {time}",
