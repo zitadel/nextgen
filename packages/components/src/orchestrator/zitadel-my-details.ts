@@ -8,7 +8,7 @@ import type { AccountSection } from "./account/section.js";
  * `<zitadel-my-details>`: the signed-in user's own attributes, as far as the user schema lets them
  * be edited.
  *
- * Standalone it draws the page shell and a card with the heading "Profile". Embedded, it draws
+ * Standalone it draws the page shell and a card with the heading "Details". Embedded, it draws
  * only the form, as the details tab of `<zitadel-my-profile>` does. The form saves the attributes
  * that changed, and a refused save marks the fields the server names.
  *
