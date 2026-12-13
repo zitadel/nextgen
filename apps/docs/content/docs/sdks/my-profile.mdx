@@ -181,9 +181,11 @@ A successful unlink reads the list again. It fires `zitadel-profile-update` with
 
 ### Connected apps
 
-`<zitadel-my-apps>` lists the apps that act for the signed-in user. Each entry shows the app's client ID, the resource it was granted for when there is one, the scopes it was granted, and when the grant expires. An app with no scopes shows "Nothing granted". The client ID of some apps is a URL.
+`<zitadel-my-apps>` lists the apps that act for the signed-in user. Each entry names the app by its client name when the API has one. Otherwise it names the app by the host of its client ID when that is a URL, and by the client ID itself. The full client ID is the tooltip of the name. Each entry also shows the resource it was granted for when there is one, one line per granted scope, and when the grant expires. An app with no scopes shows "Nothing granted".
 
-The visitor can revoke one app, or every app with "Revoke all". Each one asks for confirmation first. The confirmation says that a revoked app has to ask the visitor again before it can reconnect.
+A scope is worded by its `consent.scope.<scope>` line, the same line the consent step of the sign-in shows, so a `locales` override of that key changes both. A scope with no line shows its code.
+
+The visitor can revoke one app, or every app with "Revoke all". Each one asks for confirmation first. The confirmation names the app and says that a revoked app has to ask the visitor again before it can reconnect.
 
 The section cannot change the scopes of an app. It has no control to edit a grant, only to revoke it.
 

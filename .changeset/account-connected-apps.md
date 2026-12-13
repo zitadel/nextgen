@@ -15,4 +15,4 @@
 "@zitadel/sdk-tanstack-start": minor
 ---
 
-The new `<zitadel-my-apps>` element, exported as `ZitadelMyApps` by every UI and framework SDK, lists the apps the signed-in user consented to, with the scopes each was granted, and revokes one app or all of them after a confirmation. It is the apps tab of `<zitadel-my-profile>`. A revoke fires `zitadel-profile-update` with the section `apps` and the action `revoke`.
+The new `<zitadel-my-apps>` element, exported as `ZitadelMyApps` by every UI and framework SDK, lists the apps the signed-in user consented to, named by client name or host, with each granted scope worded as on the consent step, and revokes one app or all of them after a confirmation. It is the apps tab of `<zitadel-my-profile>`. A revoke fires `zitadel-profile-update` with the section `apps` and the action `revoke`.

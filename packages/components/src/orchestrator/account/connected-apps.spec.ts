@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
+import type { ZitadelMyApps } from "../zitadel-my-apps.js";
 
 /** One consent of the list. */
 function consent(id: string, clientId: string) {
@@ -43,7 +44,88 @@ describe("the connected apps section", () => {
 
     const row = await found(element, '[data-consent="consent_notes"]');
     expect(row.textContent).toContain("notes-app");
-    expect(row.textContent).toContain("Granted: openid, profile");
+    expect(row.querySelectorAll(".account-scopes li")).toHaveLength(2);
+    expect(row.querySelector(".account-scopes")?.textContent).toContain("openid");
+  });
+
+  accountTest(
+    "names an app by its client name and shows its client ID as the title",
+    async ({ api, mount }) => {
+      api.use(
+        consents(() => {
+          return [{ ...NOTES, client_name: "Notes" }];
+        }),
+      );
+
+      const element = mount("zitadel-my-apps");
+
+      const title = await found(element, '[data-consent="consent_notes"] [title]');
+      expect(title.textContent).toContain("Notes");
+      expect(title.getAttribute("title")).toBe("notes-app");
+    },
+  );
+
+  accountTest("names a URL client by its host", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, client_id: "https://notes.example.com/client.json" }];
+      }),
+    );
+
+    const element = mount("zitadel-my-apps");
+
+    const row = await found(element, '[data-consent="consent_notes"]');
+    expect(row.textContent).toContain("notes.example.com");
+    expect(row.textContent).not.toContain("client.json");
+  });
+
+  accountTest(
+    "words each granted scope from the locales of the element",
+    async ({ api, mount }) => {
+      api.use(
+        consents(() => {
+          return [{ ...NOTES, scopes: ["user.read"] }];
+        }),
+      );
+
+      const element = mount("zitadel-my-apps") as ZitadelMyApps;
+      element.locales = { en: { "consent.scope.user.read": "View users" } };
+
+      await vi.waitFor(() => {
+        const row = element.shadowRoot?.querySelector('[data-consent="consent_notes"]');
+        expect(row?.textContent).toContain("View users");
+      });
+    },
+  );
+
+  accountTest("keeps the code of a scope that has no wording", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, scopes: ["user.read"] }];
+      }),
+    );
+
+    const element = mount("zitadel-my-apps");
+
+    const row = await found(element, '[data-consent="consent_notes"]');
+    expect(row.querySelector(".account-scopes")?.textContent).toContain("user.read");
+  });
+
+  accountTest("names the app in the revoke question", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, client_name: "Notes" }];
+      }),
+    );
+    const element = mount("zitadel-my-apps");
+
+    await press(element, '[data-ask="consent_notes"]');
+
+    await shows(
+      element,
+      ".account-confirm span",
+      "Revoke access for Notes? It has to ask you again before it can reconnect.",
+    );
   });
 
   accountTest("says when no app is connected", async ({ api, mount }) => {

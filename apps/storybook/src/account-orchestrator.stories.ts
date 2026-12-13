@@ -168,6 +168,16 @@ export const Apps: Story = {
                 updated_at: "2026-11-20T10:00:00Z",
                 expires_at: "2027-02-18T10:00:00Z",
               },
+              {
+                id: "consent_named",
+                client_id: "mail-app",
+                client_name: "Mail",
+                scopes: ["offline_access", "user.read"],
+                declined_scopes: [],
+                created_at: "2026-11-20T10:00:00Z",
+                updated_at: "2026-11-20T10:00:00Z",
+                expires_at: "2027-02-18T10:00:00Z",
+              },
             ],
           });
         }),
