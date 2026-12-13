@@ -540,6 +540,18 @@ describe("<zitadel-session>", () => {
     await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
   });
 
+  it("drops the identity once Sign out succeeds without a post-sign-out-url", async () => {
+    const element = mount();
+    await flush(element);
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
+    );
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    await expect.poll(() => element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
   it("tells the other tabs nothing when the session belongs to another project", async ({
     otherTab,
   }) => {

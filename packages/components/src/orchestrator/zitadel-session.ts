@@ -128,6 +128,9 @@ export class ZitadelSession extends ZitadelSurface {
   /** Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. */
   private async doLogout(): Promise<void> {
     if (!(await this.session.signOut())) return;
+    if (!this.postSignOutUrl) {
+      this.session.clearIdentity();
+    }
     if (this.postSignOutUrl && typeof window !== "undefined") {
       this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
     }
