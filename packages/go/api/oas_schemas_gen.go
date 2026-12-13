@@ -115658,15 +115658,17 @@ func (*UpdateMyPasswordNotFound) updateMyPasswordRes() {}
 // The request body for changing the signed-in user's own password.
 // Ref: #
 type UpdateMyPasswordRequest struct {
-	// The password the user has now. It proves the person at the keyboard knows it.
-	CurrentPassword string `json:"current_password"`
+	// The password the user has now. Required when the user has a password: a wrong one answers
+	// `user.password_invalid`. A user with no password sets their first one without it, and the value is
+	// ignored.
+	CurrentPassword OptString `json:"current_password"`
 	// The password to set. It must meet the project's password policy, which also refuses a recently used
 	// one.
 	NewPassword string `json:"new_password"`
 }
 
 // GetCurrentPassword returns the value of CurrentPassword.
-func (s *UpdateMyPasswordRequest) GetCurrentPassword() string {
+func (s *UpdateMyPasswordRequest) GetCurrentPassword() OptString {
 	return s.CurrentPassword
 }
 
@@ -115676,7 +115678,7 @@ func (s *UpdateMyPasswordRequest) GetNewPassword() string {
 }
 
 // SetCurrentPassword sets the value of CurrentPassword.
-func (s *UpdateMyPasswordRequest) SetCurrentPassword(val string) {
+func (s *UpdateMyPasswordRequest) SetCurrentPassword(val OptString) {
 	s.CurrentPassword = val
 }
 

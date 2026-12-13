@@ -434,6 +434,88 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 	})
 }
 
+// endOtherSessionsAction ends every session of a person except KeepSessionID,
+// with its tokens, and records each one as a revoke does. It runs where the
+// person changes their own password, so every browser that signed in with the
+// old one ends, and the one that made the change stays signed in. An empty
+// KeepSessionID ends every session, as a request holding no session of its own
+// has none to keep.
+type endOtherSessionsAction struct {
+	ProjectID     string
+	UserID        string
+	KeepSessionID string
+}
+
+// Prepare implements [UserAction]. It has nothing to check ahead of the write.
+//
+// @returns nil; the action reads and writes only inside its transaction.
+func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
+
+// Apply implements [UserAction]. It ends each other session in the caller's
+// transaction, and writes auth.token.revoked and session.deleted for each one.
+//
+// @param ctx the request context, carrying the transaction's trace span.
+// @param stmts the statements of the transaction the action runs in.
+// @returns an internal error when a session cannot be read or ended.
+func (a *endOtherSessionsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	sessions, err := stmts.ListSessions(ctx, &database.ListOptions[domain.SessionField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.SessionFieldProjectID), a.ProjectID),
+			database.Equal(database.Col(domain.SessionFieldUserID), a.UserID),
+		),
+	})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the person's sessions")
+	}
+	for _, session := range sessions.Items {
+		if session.ID == a.KeepSessionID {
+			continue
+		}
+		if err := stmts.DeleteSessionByID(ctx, a.ProjectID, session.ID); err != nil && !errors.Is(err, domain.ErrSessionNotFound()) {
+			return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")
+		}
+		if err := stmts.DeleteTokensBySessionID(ctx, a.ProjectID, session.ID); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to end the person's session tokens")
+		}
+		if err := a.emitEnded(ctx, stmts, session.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// emitEnded writes the auth.token.revoked and session.deleted events of one
+// session the action ended, with the reasons a password change gives.
+//
+// @param ctx the request context.
+// @param stmts the statements of the transaction, which carry the event write.
+// @param sessionID the ID of the session that ended.
+// @returns the error of the first event that cannot be written.
+func (a *endOtherSessionsAction) emitEnded(ctx context.Context, stmts AllStatements, sessionID string) error {
+	sid := sessionID
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  a.ProjectID,
+		EntityType: "token",
+		UserID:     a.UserID,
+		SessionID:  &sid,
+		Payload:    domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonPasswordSet},
+	}); err != nil {
+		return err
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeSessionDeleted,
+		Category:   domain.EventCategorySession,
+		ProjectID:  a.ProjectID,
+		EntityType: "session",
+		EntityID:   sessionID,
+		UserID:     a.UserID,
+		SessionID:  &sid,
+		Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonRevoked},
+	})
+}
+
 func emitSessionEstablished(ctx context.Context, stmts EventStatements, session *domain.Session) error {
 	payload := domain.SessionEstablishedPayload{}
 	if session.UserID != nil {

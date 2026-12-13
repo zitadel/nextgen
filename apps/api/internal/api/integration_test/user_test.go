@@ -1604,7 +1604,7 @@ func TestChangeMyPassword(t *testing.T) {
 
 	change := func(current, next string) api.UpdateMyPasswordRes {
 		resp, err := client.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: current, NewPassword: next},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString(current), NewPassword: next},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
@@ -1667,7 +1667,7 @@ func TestChangeMyPassword(t *testing.T) {
 		noCSRF.SetSessionToken(sessionToken)
 		noCSRF.SetOmitCSRF(true)
 		resp, err := noCSRF.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: "the-second-password", NewPassword: "the-fourth-password"},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString("the-second-password"), NewPassword: "the-fourth-password"},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
@@ -1687,7 +1687,7 @@ func TestChangeMyPassword(t *testing.T) {
 		require.NoError(t, err)
 		other.SetSessionToken(sessionCookieIn(t, project, passwordless.ID).Value)
 		resp, err := other.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: "anything", NewPassword: "the-first-password"},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString("anything"), NewPassword: "the-first-password"},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
@@ -1707,7 +1707,7 @@ func TestChangeMyPassword(t *testing.T) {
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 		require.NoError(t, err)
 		resp, err := client.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: "the-second-password", NewPassword: "the-third-password"},
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString("the-second-password"), NewPassword: "the-third-password"},
 			api.UpdateMyPasswordParams{ProjectID: api.NewOptProjectID(api.ProjectID(other.ID))},
 		)
 		require.NoError(t, err)

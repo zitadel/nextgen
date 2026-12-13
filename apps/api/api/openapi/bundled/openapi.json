@@ -1966,7 +1966,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword, and a wrong one answers `user.password_invalid` without changing\nanything.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. The\nuser's other sessions stay open.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, has nothing to match: the request answers\n`user.password_invalid`, and such a user sets a first password through an\nadministrator or a reset. A wrong current password is not counted against\nany limit, as at sign-in, so the session cookie is the only thing that\nguards it.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password, and\nno recent sign-in is required. Such a request needs no `current_password`,\nand any value it carries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n",
         "tags": [
           "Users"
         ],
@@ -17478,13 +17478,12 @@
         "type": "object",
         "description": "The request body for changing the signed-in user's own password.",
         "required": [
-          "current_password",
           "new_password"
         ],
         "properties": {
           "current_password": {
             "type": "string",
-            "description": "The password the user has now. It proves the person at the keyboard knows it."
+            "description": "The password the user has now. Required when the user has a password: a\nwrong one answers `user.password_invalid`. A user with no password sets\ntheir first one without it, and the value is ignored.\n"
           },
           "new_password": {
             "type": "string",
