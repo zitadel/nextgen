@@ -92,6 +92,8 @@ var platformRoutes = []platformRoute{
 // project path serves: a request for one is never put on the platform
 // project's path, even where a twin's template would match it.
 var platformOwnPaths = []string{
+	"/platform/admins",
+	"/platform/admins/{user_id}",
 	"/platform/invitations/accept",
 	"/platform/invitations/lookup",
 	"/platform/invitations/reject",
