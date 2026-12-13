@@ -230,9 +230,13 @@ describe("the passkeys section", () => {
     const element = mount("zitadel-my-passkeys");
 
     await press(element, '[data-rename="upk_1"]');
+    (await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value = "Too long";
     (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
 
     await shows(element, 'section [role="alert"]', "name is too long");
+    expect((await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value).toBe(
+      "Too long",
+    );
   });
 
   accountTest("links to the sign-in page with the page to return to", async ({ api, mount }) => {
