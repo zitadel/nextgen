@@ -102,6 +102,8 @@ type PatchMyUserInput struct {
 // UnlinkMyIdentityInput is a user removing a provider account from their own
 // user.
 type UnlinkMyIdentityInput struct {
+	// SessionID is the session of the request's cookie.
+	SessionID string
 	// Self is the caller, from their verified session (domain.SelfFromSession).
 	Self   domain.Self
 	LinkID string
@@ -1315,6 +1317,7 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 	return s.ApplyActions(ctx, NewUnlinkIdentityUserAction(
 		input.Self.ProjectID(),
 		input.Self.UserID(),
+		input.SessionID,
 		input.LinkID,
 		passwordSignIn,
 		passkeySignIn,
@@ -1889,6 +1892,8 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 type UnlinkIdentityUserAction struct {
 	ProjectID string
 	UserID    string
+	// SessionID is the session that asks, which must have signed in recently.
+	SessionID string
 	LinkID    string
 
 	passwordSignIn bool
@@ -1902,10 +1907,11 @@ type UnlinkIdentityUserAction struct {
 // identity links. passwordSignIn and passkeySignIn say whether the user's
 // schema lets them sign in with a password and with a passkey: only a method
 // the schema enables counts as another way in.
-func NewUnlinkIdentityUserAction(projectID, userID, linkID string, passwordSignIn, passkeySignIn bool) *UnlinkIdentityUserAction {
+func NewUnlinkIdentityUserAction(projectID, userID, sessionID, linkID string, passwordSignIn, passkeySignIn bool) *UnlinkIdentityUserAction {
 	return &UnlinkIdentityUserAction{
 		ProjectID:      projectID,
 		UserID:         userID,
+		SessionID:      sessionID,
 		LinkID:         linkID,
 		passwordSignIn: passwordSignIn,
 		passkeySignIn:  passkeySignIn,
@@ -1924,6 +1930,9 @@ func (o *UnlinkIdentityUserAction) Prepare(context.Context) error { return nil }
 func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	if err := requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID); err != nil {
+		return err
 	}
 	link, err := stmts.GetIDPIdentityLink(ctx, database.And(
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), o.ProjectID),

@@ -32262,6 +32262,7 @@ type DeleteMyIdentityLinkForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
+	UserSignInRequired   UserSignInRequired
 }
 
 // DeleteMyIdentityLinkForbiddenType is oneOf type of DeleteMyIdentityLinkForbidden.
@@ -32273,6 +32274,7 @@ const (
 	ProjOriginNotAllowedDeleteMyIdentityLinkForbidden DeleteMyIdentityLinkForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveDeleteMyIdentityLinkForbidden   DeleteMyIdentityLinkForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchDeleteMyIdentityLinkForbidden  DeleteMyIdentityLinkForbiddenType = "sess.project_mismatch"
+	UserSignInRequiredDeleteMyIdentityLinkForbidden   DeleteMyIdentityLinkForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteMyIdentityLinkForbidden is AuthCsrfInvalid.
@@ -32293,6 +32295,11 @@ func (s DeleteMyIdentityLinkForbidden) IsProjPreviewNotLive() bool {
 // IsSessProjectMismatch reports whether DeleteMyIdentityLinkForbidden is SessProjectMismatch.
 func (s DeleteMyIdentityLinkForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchDeleteMyIdentityLinkForbidden
+}
+
+// IsUserSignInRequired reports whether DeleteMyIdentityLinkForbidden is UserSignInRequired.
+func (s DeleteMyIdentityLinkForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredDeleteMyIdentityLinkForbidden
 }
 
 // SetAuthCsrfInvalid sets DeleteMyIdentityLinkForbidden to AuthCsrfInvalid.
@@ -32376,6 +32383,27 @@ func (s DeleteMyIdentityLinkForbidden) GetSessProjectMismatch() (v SessProjectMi
 func NewSessProjectMismatchDeleteMyIdentityLinkForbidden(v SessProjectMismatch) DeleteMyIdentityLinkForbidden {
 	var s DeleteMyIdentityLinkForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserSignInRequired sets DeleteMyIdentityLinkForbidden to UserSignInRequired.
+func (s *DeleteMyIdentityLinkForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredDeleteMyIdentityLinkForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if DeleteMyIdentityLinkForbidden is UserSignInRequired.
+func (s DeleteMyIdentityLinkForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from UserSignInRequired.
+func NewUserSignInRequiredDeleteMyIdentityLinkForbidden(v UserSignInRequired) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 

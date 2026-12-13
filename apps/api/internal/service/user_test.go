@@ -1453,6 +1453,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		project = "proj_1"
 		user    = "user_1"
 		link    = "idplink_1"
+		session = "sess_1"
 	)
 	ownLink := &domain.IDPIdentityLink{ID: link, ConnectionID: "conn_1"}
 	links := func(ids ...string) *database.ListResult[*domain.IDPIdentityLink] {
@@ -1463,11 +1464,25 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		return result
 	}
 	noRow := database.NewNoRowFoundError(errors.New("no rows"))
-	// found is the statement mock of a user who holds link, locked first.
-	found := func(t *testing.T) *servicemocks.MockAllStatements {
+	// asking is the statement mock of a locked user whose session signed in ago.
+	asking := func(t *testing.T, ago time.Duration) *servicemocks.MockAllStatements {
 		t.Helper()
 		stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
+		owner := user
 		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), project, user).Return(nil)
+		stmts.EXPECT().GetSessionByID(gomock.Any(), project, session).Return(&domain.Session{
+			ProjectID: project,
+			ID:        session,
+			UserID:    &owner,
+			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
+		}, nil)
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, noRow).MaxTimes(1)
+		return stmts
+	}
+	// found is asking with a recent sign-in, for a user who holds link.
+	found := func(t *testing.T) *servicemocks.MockAllStatements {
+		t.Helper()
+		stmts := asking(t, time.Minute)
 		stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(ownLink, nil)
 		return stmts
 	}
@@ -1481,13 +1496,19 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		return events
 	}
 	run := func(stmts *servicemocks.MockAllStatements, password, passkey bool) error {
-		return service.NewUnlinkIdentityUserAction(project, user, link, password, passkey).Apply(t.Context(), stmts)
+		return service.NewUnlinkIdentityUserAction(project, user, session, link, password, passkey).Apply(t.Context(), stmts)
 	}
+
+	t.Run("a sign-in outside the window is refused before the link is read", func(t *testing.T) {
+		t.Parallel()
+		stmts := asking(t, domain.PersonalAccessTokenSignInWindow+time.Minute)
+
+		assert.ErrorIs(t, run(stmts, true, true), domain.ErrUserSignInRequired())
+	})
 
 	t.Run("a link the user does not have is not found", func(t *testing.T) {
 		t.Parallel()
-		stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
-		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), project, user).Return(nil)
+		stmts := asking(t, time.Minute)
 		stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(nil, noRow)
 
 		assert.ErrorIs(t, run(stmts, true, true), domain.ErrUserIdentityLinkNotFound())
@@ -1571,7 +1592,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 			return nil
 		}).Times(2)
 
-		action := service.NewUnlinkIdentityUserAction(project, user, link, false, false)
+		action := service.NewUnlinkIdentityUserAction(project, user, session, link, false, false)
 		action.EndPersonalAccessTokensIn(project)
 		require.NoError(t, action.Apply(t.Context(), stmts))
 		require.Len(t, *events, 2)
@@ -1585,7 +1606,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link, "idplink_2"), nil)
 		unlinks(stmts)
 
-		action := service.NewUnlinkIdentityUserAction(project, user, link, false, false)
+		action := service.NewUnlinkIdentityUserAction(project, user, session, link, false, false)
 		action.EndPersonalAccessTokensIn("proj_platform")
 		require.NoError(t, action.Apply(t.Context(), stmts))
 	})
@@ -1755,6 +1776,14 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		Schema:     []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":{"password":{"enabled":false}}}`),
 	}, nil)
 	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").Return(nil)
+	owner := "user_1"
+	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(&domain.Session{
+		ProjectID: "proj_1",
+		ID:        "sess_1",
+		UserID:    &owner,
+		Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now())},
+	}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
 	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 
@@ -1767,7 +1796,7 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		RevisionID: pinned,
 	}}}})
 
-	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, LinkID: "idplink_1"})
+	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, SessionID: "sess_1", LinkID: "idplink_1"})
 
 	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
 }

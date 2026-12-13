@@ -656,6 +656,27 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, []string{second.ID}, remaining(t, client), "the refused unlink removed nothing")
 	})
 
+	t.Run("a session that signed in long ago cannot unlink", func(t *testing.T) {
+		user := newUser(t, "unlink.stale@example.com")
+		mine := link(t, google.ID, user, "subject-stale-1")
+		link(t, githubConnection.ID, user, "subject-stale-2")
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, exchangeAttempt(t, &domain.AuthAttempt{
+			ProjectID: f.project.ID,
+			Checks: []domain.AuthCheck{
+				&domain.AuthFactorUser{UserID: user.ID},
+				domain.SetAuthFactorPassword(time.Now().Add(-domain.PersonalAccessTokenSignInWindow - time.Minute)),
+			},
+		})))
+
+		refused := unlink(t, client, mine.ID)
+
+		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(refused.(*api.DeleteMyIdentityLinkForbidden).Type))
+		assert.Len(t, remaining(t, client), 2)
+	})
+
 	t.Run("a link the user does not have answers not found", func(t *testing.T) {
 		user := newUser(t, "unlink.own@example.com")
 		other := newUser(t, "unlink.other@example.com")
@@ -697,20 +718,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
 		deployed := newIdpFixture(t)
 		connection := deployed.create(t, helpers.OIDCConnection("google"))
-		revision := func(t *testing.T, id string, password bool) string {
-			t.Helper()
-			var doc map[string]any
-			require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
-			authMethods, ok := doc["x-auth-methods"].(map[string]any)
-			require.True(t, ok, "the default human-user schema has no x-auth-methods object")
-			authMethods["password"] = map[string]any{"enabled": password}
-			doc["$id"] = helpers.BuiltinSchemaBaseURL + "/" + id + ".json"
-			raw, err := json.Marshal(doc)
-			require.NoError(t, err)
-			return harness.CreateUserSchema(t, deployed.project, string(raw))
-		}
-		createdUnder := revision(t, "unlink-with-password", true)
-		pinned := revision(t, "unlink-without-password", false)
+		createdUnder := deployPasswordless(t, deployed.project)
 
 		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
 			ProjectID:  deployed.project.ID,
@@ -723,21 +731,6 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		}))
 		only := &domain.IDPIdentityLink{ProjectID: deployed.project.ID, ConnectionID: connection.ID, Subject: "subject-deployed", UserID: user.ID}
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), only))
-
-		_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), deployed.project.ID, domain.Origin{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary})
-		require.NoError(t, err)
-		release, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{
-			ProjectID: deployed.project.ID,
-			Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindSchema, RevisionID: pinned}},
-		})
-		require.NoError(t, err)
-		_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
-			ProjectID: deployed.project.ID,
-			ReleaseID: release.Release.ID,
-			To:        domain.DeployToPrimary(),
-			Reason:    domain.DeploymentReasonDeploy,
-		})
-		require.NoError(t, err)
 
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)

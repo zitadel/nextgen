@@ -16,10 +16,14 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
  * @returns The text, or `undefined` for the general one.
  */
 function unlinkRefusal(context: AccountSectionContext, error: unknown): string | undefined {
-  if (apiErrorCode(error) === "user.last_sign_in_method") {
-    return context.text("account.accounts.last_method");
+  switch (apiErrorCode(error)) {
+    case "user.sign_in_required":
+      return context.text("account.accounts.reauth");
+    case "user.last_sign_in_method":
+      return context.text("account.accounts.last_method");
+    default:
+      return undefined;
   }
-  return undefined;
 }
 
 /**

@@ -400,6 +400,8 @@ export const en: Record<string, string> = {
     "Unlink {provider}? You can no longer sign in with this account, and your personal access tokens stop working.",
   "account.accounts.last_method":
     "This account is your only way to sign in, so it cannot be unlinked.",
+  "account.accounts.reauth":
+    "For your security, sign out and sign in again, then unlink the account within 15 minutes.",
   "account.apps.title": "Connected apps",
   "account.apps.empty": "No apps are connected.",
   "account.apps.nothing_granted": "Nothing granted",

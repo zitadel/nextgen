@@ -203,7 +203,7 @@ The visitor can type an optional name before adding a passkey with "Add passkey"
 
 The server limits a name to 64 characters and shows its message when it refuses a name. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
 
-A change that needs a recent sign-in, such as adding or removing a passkey, is refused with the text "sign out and sign in again" and a 15-minute limit. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page. The link returns the visitor to the page they were on. Without `sign-in-url`, the section shows the message alone.
+A change that needs a recent sign-in, such as unlinking an account or adding or removing a passkey, is refused with the text "sign out and sign in again" and a 15-minute limit. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page. The link returns the visitor to the page they were on. Without `sign-in-url`, the section shows the message alone.
 
 A successful add shows "Your passkey was added." A successful rename shows "Your passkey was renamed." Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Renaming fires it with `action` set to `rename`, and removing fires it with `action` set to `remove`.
 

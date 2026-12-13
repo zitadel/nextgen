@@ -16,6 +16,7 @@ import (
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -152,6 +153,36 @@ func TestMyPasskeys(t *testing.T) {
 		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
 		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
 		assert.Equal(t, []string{second}, remaining(t, client), "the refused removal removed nothing")
+	})
+
+	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
+		t.Parallel()
+		deployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.ID,
+			SchemaURL:  deployPasswordless(t, deployed),
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "passkey.deployed@example.com"),
+		})
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: deployed.ID, UserID: user.ID, Password: "a-fine-long-password",
+		}))
+		id := "upk_" + helpers.RandString(10)
+		require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+			ID:           id,
+			ProjectID:    deployed.ID,
+			UserID:       user.ID,
+			CredentialID: helpers.RandString(20),
+			PublicKey:    []byte("key"),
+			Transports:   []string{},
+		}))
+		client := clientOf(t, harness.CreateActiveSession(t, deployed.ID, user.ID))
+
+		refused := remove(t, client, id)
+
+		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
 	})
 
 	t.Run("a session that signed in long ago can neither add nor remove one", func(t *testing.T) {

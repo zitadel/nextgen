@@ -52096,6 +52096,22 @@ func (s DeleteMyIdentityLinkForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredDeleteMyIdentityLinkForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -52134,6 +52150,9 @@ func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchDeleteMyIdentityLinkForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredDeleteMyIdentityLinkForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -52162,6 +52181,10 @@ func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchDeleteMyIdentityLinkForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredDeleteMyIdentityLinkForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:

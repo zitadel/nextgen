@@ -579,8 +579,9 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 		return nil, err
 	}
 	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
-		Self:   self,
-		LinkID: params.LinkID,
+		Self:      self,
+		SessionID: requestSessionID(ctx),
+		LinkID:    params.LinkID,
 	})
 	if err != nil {
 		return nil, err
