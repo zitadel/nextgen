@@ -78,6 +78,18 @@ for the seed step. Each environment needs its own admin. Numbered PRs share
 the preview test login, so use synthetic data and a preview-only password.
 No admin document is shipped to the running Worker.
 
+### Public preview exception
+
+By default, deployment checks require Cloudflare Access. If an operator
+configures an exact-host Access exception for one PR, set the
+`cloudflare-preview` environment variable `CF_PUBLIC_PREVIEW_HOST` to
+that hostname without a scheme or path. This setting only changes checks.
+They omit service credentials, load the public console and verify that the
+API still requires a ZITADEL session. Wildcards, QA and production never
+match. Remove the Access exception and variable together to restore the
+default checks. PR cleanup removes the Worker but does not manage Access
+rules. An exception left in place also applies if the PR reopens.
+
 ### Preview-only secrets
 
 - `CLOUD_PREVIEW_MIGRATOR_DATABASE_URL` is the existing repository secret

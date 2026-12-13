@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { candidates, resources } from "./cleanup.mjs";
 import { previewMigrator } from "./database.mjs";
-import { lifetime, plan, preview, previewKey, releaseTag } from "./lifecycle.mjs";
+import { accessHeaders, lifetime, plan, preview, previewKey, releaseTag } from "./lifecycle.mjs";
 import { forward, route } from "./routes.mjs";
 
 const now = Date.parse("2026-12-13T12:00:00Z");
@@ -32,6 +32,22 @@ test("a push refreshes the PR without changing its origin, key or database", () 
   );
   assert.notEqual(previewKey(seed, preview("12").ref), previewKey(seed, preview("13").ref));
   assert.throws(() => previewKey("weak", preview("12").ref));
+});
+
+test("only the exact public preview omits the Access credentials", (t) => {
+  const original = process.env;
+  t.after(() => {
+    process.env = original;
+  });
+  process.env = { ...original, CF_ACCESS_CLIENT_ID: "client", CF_ACCESS_CLIENT_SECRET: "test" };
+  const release = plan(config);
+  assert.equal(accessHeaders(release, release.host), undefined);
+  for (const host of ["", "*.example.workers.dev", plan({ ...config, pr: "123" }).host])
+    assert.equal(accessHeaders(release, host)["CF-Access-Client-Id"], "client");
+  for (const target of ["qa", "production"]) {
+    const stable = plan({ ...config, target, version: "1.0.0" });
+    assert.equal(accessHeaders(stable, stable.host)["CF-Access-Client-Id"], "client");
+  }
 });
 
 test("QA and explicit production tags are stable and outside the PR namespace", () => {

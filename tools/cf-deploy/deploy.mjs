@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { prepare } from "./database.mjs";
-import { cloudflare, dir, need, previewKey } from "./lifecycle.mjs";
+import { accessHeaders, cloudflare, dir, need, previewKey } from "./lifecycle.mjs";
 
 const release = JSON.parse(readFileSync(join(dir, "release.json"), "utf8"));
 if (release.target !== need("TARGET")) throw new Error("Unexpected build target");
@@ -18,10 +18,7 @@ const keys = {
 };
 need("CLOUDFLARE_ACCOUNT_ID");
 need("CLOUDFLARE_API_TOKEN");
-const headers = {
-  "CF-Access-Client-Id": need("CF_ACCESS_CLIENT_ID"),
-  "CF-Access-Client-Secret": need("CF_ACCESS_CLIENT_SECRET"),
-};
+const headers = accessHeaders(release);
 const temporary = mkdtempSync(join(tmpdir(), "nextgen-cf-"));
 try {
   const url = prepare(release, keys, temporary);
@@ -69,12 +66,15 @@ for (const path of ["/readyz", "/console/runtime.json", "/console/"]) {
   } while (!ready && Date.now() < deadline);
   if (!ready) throw new Error(`Readiness failed for ${path}`);
 }
-const anonymous = await fetch(`${base}/console/`, {
+const anonymous = await fetch(base + (headers ? "/console/" : "/api/v1/users/me/projects"), {
   redirect: "manual",
   signal: AbortSignal.timeout(15000),
 });
 await anonymous.body?.cancel();
-if (
+if (!headers) {
+  if (anonymous.status !== 401 || anonymous.headers.get("x-nextgen-release") !== release.slot)
+    throw new Error("Expected the public preview API to require a ZITADEL session");
+} else if (
   ![302, 303, 401, 403].includes(anonymous.status) ||
   anonymous.headers.has("x-nextgen-release")
 ) {

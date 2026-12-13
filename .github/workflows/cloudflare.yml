@@ -43,6 +43,7 @@ jobs:
       TARGET: ${{ github.event_name == 'pull_request' && 'preview' || github.event_name == 'push' && 'qa' || 'production' }}
       PR: ${{ github.event.pull_request.number }}
       CF_SUBDOMAIN: ${{ vars.CF_SUBDOMAIN }}
+      CF_PUBLIC_PREVIEW_HOST: ${{ vars.CF_PUBLIC_PREVIEW_HOST }}
     steps:
       # The release scripts and CLI lockfile always come from the trusted controller.
       - uses: actions/checkout@v7

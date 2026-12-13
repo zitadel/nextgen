@@ -19,6 +19,16 @@ export function preview(pr) {
   return { name: `nextgen-cf-pr-${pr}`, ref: `cf:pr:${pr}`, rolePrefix: `ng_cf_pr_${pr}_` };
 }
 
+// The environment can declare one externally configured Access exception.
+// This only changes smoke tests, never the Cloudflare policy or Worker.
+export function accessHeaders(release, publicHost = process.env.CF_PUBLIC_PREVIEW_HOST) {
+  if (release.target === "preview" && publicHost && release.host === publicHost) return undefined;
+  return {
+    "CF-Access-Client-Id": need("CF_ACCESS_CLIENT_ID"),
+    "CF-Access-Client-Secret": need("CF_ACCESS_CLIENT_SECRET"),
+  };
+}
+
 export function releaseTag(input) {
   if (
     !/^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/.test(
