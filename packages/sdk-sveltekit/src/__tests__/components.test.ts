@@ -30,9 +30,9 @@ describe("@zitadel/sdk-sveltekit/components", () => {
 
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
-      "ZitadelMyProfile",
       "ZitadelLogin",
       "ZitadelLogout",
+      "ZitadelMyProfile",
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
