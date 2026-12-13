@@ -68,6 +68,7 @@ export const pendingWriteOperations = [
   "deleteMyIdentityLink",
   "createMyPasskeyRegistration",
   "completeMyPasskeyRegistration",
+  "updateMyPasskey",
   "deleteMyPasskey",
   "revokeMySession",
   "revokeMyConsents",

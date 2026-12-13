@@ -897,6 +897,15 @@ export interface ZitadelMyConfig {
    */
   readonly locales?: Record<string, Partial<Record<string, string>>>;
   /**
+   * The sign-in page the account widget links to when a change needs a recent sign-in, such as
+   * adding or removing a passkey. The link returns the visitor to the page they were on, in its
+   * `next` parameter, and keeps the parameters the sign-in page already has. Unset, the widget
+   * shows the message without a link, and so does an address that is not `http` or `https`.
+   *
+   * @example "https://auth.example.com/ui/login"
+   */
+  readonly signInUrl?: string;
+  /**
    * The sizing and chrome mode of the widget.
    *
    * The `widget` mode is sized to its content and paints no page chrome, which suits embedding the
