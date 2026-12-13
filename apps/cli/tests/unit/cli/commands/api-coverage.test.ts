@@ -113,6 +113,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   createMyPasskeyRegistration: "the end user's own passkey, registered by their browser",
   completeMyPasskeyRegistration: "the end user's own passkey, registered by their browser",
   deleteMyPasskey: "the end user's own passkey, on their own session cookie",
+  updateMyPasskey: "the end user's own passkey, renamed on their own session cookie",
   listMySessions: "the end user's own sessions, on their own credential",
   getMySession: "the end user's own session, on their own credential",
   getMySessionCsrfToken:

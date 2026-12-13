@@ -43263,7 +43263,7 @@ func decodeUpdateMyPasskeyResponse(resp *http.Response) (res UpdateMyPasskeyRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BadRequestResponse
+			var response UpdateMyPasskeyBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

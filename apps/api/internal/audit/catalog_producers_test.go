@@ -84,6 +84,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeAuthFactorPasswordSet:          "internal/service",
 	domain.EventTypeAuthFactorPasskeyEnrolled:      "internal/service",
 	domain.EventTypeAuthFactorPasskeyRemoved:       "internal/service",
+	domain.EventTypeAuthFactorPasskeyRenamed:       "internal/service",
 	domain.EventTypeRequestAPI:                     "internal/audit",
 }
 

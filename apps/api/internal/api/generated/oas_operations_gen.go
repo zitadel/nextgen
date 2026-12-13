@@ -145,6 +145,7 @@ const (
 	AuthConsentGrantedOperation              OperationName = "AuthConsentGranted"
 	AuthFactorPasskeyEnrolledOperation       OperationName = "AuthFactorPasskeyEnrolled"
 	AuthFactorPasskeyRemovedOperation        OperationName = "AuthFactorPasskeyRemoved"
+	AuthFactorPasskeyRenamedOperation        OperationName = "AuthFactorPasskeyRenamed"
 	AuthFactorPasswordSetOperation           OperationName = "AuthFactorPasswordSet"
 	AuthRequestCreatedOperation              OperationName = "AuthRequestCreated"
 	AuthRequestExchangeFailedOperation       OperationName = "AuthRequestExchangeFailed"

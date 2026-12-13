@@ -7665,6 +7665,497 @@ func (s *AuthFactorPasskeyRemovedEventDelegationType) UnmarshalText(data []byte)
 
 // Merged schema.
 // Ref: #
+type AuthFactorPasskeyRenamedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthFactorPasskeyRenamedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthFactorPasskeyRenamedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthFactorPasskeyRenamedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                      `json:"delegation_id"`
+	Grantor        OptString                                      `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       AuthFactorPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthFactorPasskeyRenamedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthFactorPasskeyRenamedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthFactorPasskeyRenamedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthFactorPasskeyRenamedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthFactorPasskeyRenamedEvent) GetCategory() AuthFactorPasskeyRenamedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthFactorPasskeyRenamedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthFactorPasskeyRenamedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthFactorPasskeyRenamedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthFactorPasskeyRenamedEvent) GetActorType() OptNilAuthFactorPasskeyRenamedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthFactorPasskeyRenamedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthFactorPasskeyRenamedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthFactorPasskeyRenamedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthFactorPasskeyRenamedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthFactorPasskeyRenamedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthFactorPasskeyRenamedEvent) GetDelegationType() OptAuthFactorPasskeyRenamedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthFactorPasskeyRenamedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthFactorPasskeyRenamedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthFactorPasskeyRenamedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthFactorPasskeyRenamedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthFactorPasskeyRenamedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthFactorPasskeyRenamedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthFactorPasskeyRenamedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthFactorPasskeyRenamedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthFactorPasskeyRenamedEvent) GetPayload() AuthFactorPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthFactorPasskeyRenamedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthFactorPasskeyRenamedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthFactorPasskeyRenamedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthFactorPasskeyRenamedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthFactorPasskeyRenamedEvent) SetCategory(val AuthFactorPasskeyRenamedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthFactorPasskeyRenamedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthFactorPasskeyRenamedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthFactorPasskeyRenamedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthFactorPasskeyRenamedEvent) SetActorType(val OptNilAuthFactorPasskeyRenamedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthFactorPasskeyRenamedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthFactorPasskeyRenamedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthFactorPasskeyRenamedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthFactorPasskeyRenamedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthFactorPasskeyRenamedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthFactorPasskeyRenamedEvent) SetDelegationType(val OptAuthFactorPasskeyRenamedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthFactorPasskeyRenamedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthFactorPasskeyRenamedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthFactorPasskeyRenamedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthFactorPasskeyRenamedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthFactorPasskeyRenamedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthFactorPasskeyRenamedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthFactorPasskeyRenamedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthFactorPasskeyRenamedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthFactorPasskeyRenamedEvent) SetPayload(val AuthFactorPayload) {
+	s.Payload = val
+}
+
+type AuthFactorPasskeyRenamedEventActorType string
+
+const (
+	AuthFactorPasskeyRenamedEventActorTypeHuman   AuthFactorPasskeyRenamedEventActorType = "human"
+	AuthFactorPasskeyRenamedEventActorTypeService AuthFactorPasskeyRenamedEventActorType = "service"
+	AuthFactorPasskeyRenamedEventActorTypeSystem  AuthFactorPasskeyRenamedEventActorType = "system"
+	AuthFactorPasskeyRenamedEventActorTypeAgent   AuthFactorPasskeyRenamedEventActorType = "agent"
+)
+
+// AllValues returns all AuthFactorPasskeyRenamedEventActorType values.
+func (AuthFactorPasskeyRenamedEventActorType) AllValues() []AuthFactorPasskeyRenamedEventActorType {
+	return []AuthFactorPasskeyRenamedEventActorType{
+		AuthFactorPasskeyRenamedEventActorTypeHuman,
+		AuthFactorPasskeyRenamedEventActorTypeService,
+		AuthFactorPasskeyRenamedEventActorTypeSystem,
+		AuthFactorPasskeyRenamedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyRenamedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyRenamedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventActorTypeService:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyRenamedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyRenamedEventActorType(data) {
+	case AuthFactorPasskeyRenamedEventActorTypeHuman:
+		*s = AuthFactorPasskeyRenamedEventActorTypeHuman
+		return nil
+	case AuthFactorPasskeyRenamedEventActorTypeService:
+		*s = AuthFactorPasskeyRenamedEventActorTypeService
+		return nil
+	case AuthFactorPasskeyRenamedEventActorTypeSystem:
+		*s = AuthFactorPasskeyRenamedEventActorTypeSystem
+		return nil
+	case AuthFactorPasskeyRenamedEventActorTypeAgent:
+		*s = AuthFactorPasskeyRenamedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthFactorPasskeyRenamedEventCategory string
+
+const (
+	AuthFactorPasskeyRenamedEventCategoryRequest AuthFactorPasskeyRenamedEventCategory = "request"
+	AuthFactorPasskeyRenamedEventCategoryAuth    AuthFactorPasskeyRenamedEventCategory = "auth"
+	AuthFactorPasskeyRenamedEventCategorySession AuthFactorPasskeyRenamedEventCategory = "session"
+	AuthFactorPasskeyRenamedEventCategoryAdmin   AuthFactorPasskeyRenamedEventCategory = "admin"
+	AuthFactorPasskeyRenamedEventCategoryEntity  AuthFactorPasskeyRenamedEventCategory = "entity"
+	AuthFactorPasskeyRenamedEventCategorySignal  AuthFactorPasskeyRenamedEventCategory = "signal"
+	AuthFactorPasskeyRenamedEventCategoryPolicy  AuthFactorPasskeyRenamedEventCategory = "policy"
+	AuthFactorPasskeyRenamedEventCategoryAuthz   AuthFactorPasskeyRenamedEventCategory = "authz"
+)
+
+// AllValues returns all AuthFactorPasskeyRenamedEventCategory values.
+func (AuthFactorPasskeyRenamedEventCategory) AllValues() []AuthFactorPasskeyRenamedEventCategory {
+	return []AuthFactorPasskeyRenamedEventCategory{
+		AuthFactorPasskeyRenamedEventCategoryRequest,
+		AuthFactorPasskeyRenamedEventCategoryAuth,
+		AuthFactorPasskeyRenamedEventCategorySession,
+		AuthFactorPasskeyRenamedEventCategoryAdmin,
+		AuthFactorPasskeyRenamedEventCategoryEntity,
+		AuthFactorPasskeyRenamedEventCategorySignal,
+		AuthFactorPasskeyRenamedEventCategoryPolicy,
+		AuthFactorPasskeyRenamedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyRenamedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyRenamedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategorySession:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategorySignal:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyRenamedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyRenamedEventCategory(data) {
+	case AuthFactorPasskeyRenamedEventCategoryRequest:
+		*s = AuthFactorPasskeyRenamedEventCategoryRequest
+		return nil
+	case AuthFactorPasskeyRenamedEventCategoryAuth:
+		*s = AuthFactorPasskeyRenamedEventCategoryAuth
+		return nil
+	case AuthFactorPasskeyRenamedEventCategorySession:
+		*s = AuthFactorPasskeyRenamedEventCategorySession
+		return nil
+	case AuthFactorPasskeyRenamedEventCategoryAdmin:
+		*s = AuthFactorPasskeyRenamedEventCategoryAdmin
+		return nil
+	case AuthFactorPasskeyRenamedEventCategoryEntity:
+		*s = AuthFactorPasskeyRenamedEventCategoryEntity
+		return nil
+	case AuthFactorPasskeyRenamedEventCategorySignal:
+		*s = AuthFactorPasskeyRenamedEventCategorySignal
+		return nil
+	case AuthFactorPasskeyRenamedEventCategoryPolicy:
+		*s = AuthFactorPasskeyRenamedEventCategoryPolicy
+		return nil
+	case AuthFactorPasskeyRenamedEventCategoryAuthz:
+		*s = AuthFactorPasskeyRenamedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthFactorPasskeyRenamedEventDelegationType string
+
+const (
+	AuthFactorPasskeyRenamedEventDelegationTypeDirect    AuthFactorPasskeyRenamedEventDelegationType = "direct"
+	AuthFactorPasskeyRenamedEventDelegationTypeDelegated AuthFactorPasskeyRenamedEventDelegationType = "delegated"
+	AuthFactorPasskeyRenamedEventDelegationTypePatShared AuthFactorPasskeyRenamedEventDelegationType = "pat_shared"
+	AuthFactorPasskeyRenamedEventDelegationTypeExchanged AuthFactorPasskeyRenamedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthFactorPasskeyRenamedEventDelegationType values.
+func (AuthFactorPasskeyRenamedEventDelegationType) AllValues() []AuthFactorPasskeyRenamedEventDelegationType {
+	return []AuthFactorPasskeyRenamedEventDelegationType{
+		AuthFactorPasskeyRenamedEventDelegationTypeDirect,
+		AuthFactorPasskeyRenamedEventDelegationTypeDelegated,
+		AuthFactorPasskeyRenamedEventDelegationTypePatShared,
+		AuthFactorPasskeyRenamedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyRenamedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyRenamedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthFactorPasskeyRenamedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyRenamedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyRenamedEventDelegationType(data) {
+	case AuthFactorPasskeyRenamedEventDelegationTypeDirect:
+		*s = AuthFactorPasskeyRenamedEventDelegationTypeDirect
+		return nil
+	case AuthFactorPasskeyRenamedEventDelegationTypeDelegated:
+		*s = AuthFactorPasskeyRenamedEventDelegationTypeDelegated
+		return nil
+	case AuthFactorPasskeyRenamedEventDelegationTypePatShared:
+		*s = AuthFactorPasskeyRenamedEventDelegationTypePatShared
+		return nil
+	case AuthFactorPasskeyRenamedEventDelegationTypeExchanged:
+		*s = AuthFactorPasskeyRenamedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type AuthFactorPasswordSetEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -15456,7 +15947,6 @@ func (*BadRequestResponse) queryDelegationsRes()           {}
 func (*BadRequestResponse) queryIdpsRes()                  {}
 func (*BadRequestResponse) queryTeamsRes()                 {}
 func (*BadRequestResponse) queryUsersRes()                 {}
-func (*BadRequestResponse) updateMyPasskeyRes()            {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -35410,6 +35900,7 @@ type Event struct {
 	AuthConsentGrantedEvent             AuthConsentGrantedEvent
 	AuthFactorPasskeyEnrolledEvent      AuthFactorPasskeyEnrolledEvent
 	AuthFactorPasskeyRemovedEvent       AuthFactorPasskeyRemovedEvent
+	AuthFactorPasskeyRenamedEvent       AuthFactorPasskeyRenamedEvent
 	AuthFactorPasswordSetEvent          AuthFactorPasswordSetEvent
 	AuthRequestCreatedEvent             AuthRequestCreatedEvent
 	AuthRequestExchangeFailedEvent      AuthRequestExchangeFailedEvent
@@ -35486,6 +35977,7 @@ const (
 	AuthConsentGrantedEventEvent             EventType = "auth.consent.granted"
 	AuthFactorPasskeyEnrolledEventEvent      EventType = "auth.factor.passkey.enrolled"
 	AuthFactorPasskeyRemovedEventEvent       EventType = "auth.factor.passkey.removed"
+	AuthFactorPasskeyRenamedEventEvent       EventType = "auth.factor.passkey.renamed"
 	AuthFactorPasswordSetEventEvent          EventType = "auth.factor.password.set"
 	AuthRequestCreatedEventEvent             EventType = "auth.request.created"
 	AuthRequestExchangeFailedEventEvent      EventType = "auth.request.exchange.failed"
@@ -35581,6 +36073,11 @@ func (s Event) IsAuthFactorPasskeyEnrolledEvent() bool {
 // IsAuthFactorPasskeyRemovedEvent reports whether Event is AuthFactorPasskeyRemovedEvent.
 func (s Event) IsAuthFactorPasskeyRemovedEvent() bool {
 	return s.Type == AuthFactorPasskeyRemovedEventEvent
+}
+
+// IsAuthFactorPasskeyRenamedEvent reports whether Event is AuthFactorPasskeyRenamedEvent.
+func (s Event) IsAuthFactorPasskeyRenamedEvent() bool {
+	return s.Type == AuthFactorPasskeyRenamedEventEvent
 }
 
 // IsAuthFactorPasswordSetEvent reports whether Event is AuthFactorPasswordSetEvent.
@@ -35985,6 +36482,27 @@ func (s Event) GetAuthFactorPasskeyRemovedEvent() (v AuthFactorPasskeyRemovedEve
 func NewAuthFactorPasskeyRemovedEventEvent(v AuthFactorPasskeyRemovedEvent) Event {
 	var s Event
 	s.SetAuthFactorPasskeyRemovedEvent(v)
+	return s
+}
+
+// SetAuthFactorPasskeyRenamedEvent sets Event to AuthFactorPasskeyRenamedEvent.
+func (s *Event) SetAuthFactorPasskeyRenamedEvent(v AuthFactorPasskeyRenamedEvent) {
+	s.Type = AuthFactorPasskeyRenamedEventEvent
+	s.AuthFactorPasskeyRenamedEvent = v
+}
+
+// GetAuthFactorPasskeyRenamedEvent returns AuthFactorPasskeyRenamedEvent and true boolean if Event is AuthFactorPasskeyRenamedEvent.
+func (s Event) GetAuthFactorPasskeyRenamedEvent() (v AuthFactorPasskeyRenamedEvent, ok bool) {
+	if !s.IsAuthFactorPasskeyRenamedEvent() {
+		return v, false
+	}
+	return s.AuthFactorPasskeyRenamedEvent, true
+}
+
+// NewAuthFactorPasskeyRenamedEventEvent returns new Event from AuthFactorPasskeyRenamedEvent.
+func NewAuthFactorPasskeyRenamedEventEvent(v AuthFactorPasskeyRenamedEvent) Event {
+	var s Event
+	s.SetAuthFactorPasskeyRenamedEvent(v)
 	return s
 }
 
@@ -65707,6 +66225,52 @@ func (o OptAuthFactorPasskeyRemovedEventDelegationType) Or(d AuthFactorPasskeyRe
 	return d
 }
 
+// NewOptAuthFactorPasskeyRenamedEventDelegationType returns new OptAuthFactorPasskeyRenamedEventDelegationType with value set to v.
+func NewOptAuthFactorPasskeyRenamedEventDelegationType(v AuthFactorPasskeyRenamedEventDelegationType) OptAuthFactorPasskeyRenamedEventDelegationType {
+	return OptAuthFactorPasskeyRenamedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthFactorPasskeyRenamedEventDelegationType is optional AuthFactorPasskeyRenamedEventDelegationType.
+type OptAuthFactorPasskeyRenamedEventDelegationType struct {
+	Value AuthFactorPasskeyRenamedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthFactorPasskeyRenamedEventDelegationType was set.
+func (o OptAuthFactorPasskeyRenamedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthFactorPasskeyRenamedEventDelegationType) Reset() {
+	var v AuthFactorPasskeyRenamedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthFactorPasskeyRenamedEventDelegationType) SetTo(v AuthFactorPasskeyRenamedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthFactorPasskeyRenamedEventDelegationType) Get() (v AuthFactorPasskeyRenamedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthFactorPasskeyRenamedEventDelegationType) Or(d AuthFactorPasskeyRenamedEventDelegationType) AuthFactorPasskeyRenamedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthFactorPasswordSetEventDelegationType returns new OptAuthFactorPasswordSetEventDelegationType with value set to v.
 func NewOptAuthFactorPasswordSetEventDelegationType(v AuthFactorPasswordSetEventDelegationType) OptAuthFactorPasswordSetEventDelegationType {
 	return OptAuthFactorPasswordSetEventDelegationType{
@@ -75075,6 +75639,74 @@ func (o OptNilAuthFactorPasskeyRemovedEventActorType) Get() (v AuthFactorPasskey
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthFactorPasskeyRemovedEventActorType) Or(d AuthFactorPasskeyRemovedEventActorType) AuthFactorPasskeyRemovedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthFactorPasskeyRenamedEventActorType returns new OptNilAuthFactorPasskeyRenamedEventActorType with value set to v.
+func NewOptNilAuthFactorPasskeyRenamedEventActorType(v AuthFactorPasskeyRenamedEventActorType) OptNilAuthFactorPasskeyRenamedEventActorType {
+	return OptNilAuthFactorPasskeyRenamedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthFactorPasskeyRenamedEventActorType is optional nullable AuthFactorPasskeyRenamedEventActorType.
+type OptNilAuthFactorPasskeyRenamedEventActorType struct {
+	Value AuthFactorPasskeyRenamedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthFactorPasskeyRenamedEventActorType was set.
+func (o OptNilAuthFactorPasskeyRenamedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthFactorPasskeyRenamedEventActorType) Reset() {
+	var v AuthFactorPasskeyRenamedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthFactorPasskeyRenamedEventActorType) SetTo(v AuthFactorPasskeyRenamedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthFactorPasskeyRenamedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthFactorPasskeyRenamedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthFactorPasskeyRenamedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthFactorPasskeyRenamedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthFactorPasskeyRenamedEventActorType) Get() (v AuthFactorPasskeyRenamedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthFactorPasskeyRenamedEventActorType) Or(d AuthFactorPasskeyRenamedEventActorType) AuthFactorPasskeyRenamedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -118840,6 +119472,77 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 	return m
 }
 
+// UpdateMyPasskeyBadRequest represents sum type.
+type UpdateMyPasskeyBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       UpdateMyPasskeyBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// UpdateMyPasskeyBadRequestType is oneOf type of UpdateMyPasskeyBadRequest.
+type UpdateMyPasskeyBadRequestType string
+
+// Possible values for UpdateMyPasskeyBadRequestType.
+const (
+	EvtInvalidUpdateMyPasskeyBadRequest UpdateMyPasskeyBadRequestType = "evt.invalid"
+	ReqInvalidUpdateMyPasskeyBadRequest UpdateMyPasskeyBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether UpdateMyPasskeyBadRequest is EvtInvalid.
+func (s UpdateMyPasskeyBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidUpdateMyPasskeyBadRequest
+}
+
+// IsReqInvalid reports whether UpdateMyPasskeyBadRequest is ReqInvalid.
+func (s UpdateMyPasskeyBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidUpdateMyPasskeyBadRequest
+}
+
+// SetEvtInvalid sets UpdateMyPasskeyBadRequest to EvtInvalid.
+func (s *UpdateMyPasskeyBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidUpdateMyPasskeyBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if UpdateMyPasskeyBadRequest is EvtInvalid.
+func (s UpdateMyPasskeyBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidUpdateMyPasskeyBadRequest returns new UpdateMyPasskeyBadRequest from EvtInvalid.
+func NewEvtInvalidUpdateMyPasskeyBadRequest(v EvtInvalid) UpdateMyPasskeyBadRequest {
+	var s UpdateMyPasskeyBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets UpdateMyPasskeyBadRequest to ReqInvalid.
+func (s *UpdateMyPasskeyBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidUpdateMyPasskeyBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if UpdateMyPasskeyBadRequest is ReqInvalid.
+func (s UpdateMyPasskeyBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidUpdateMyPasskeyBadRequest returns new UpdateMyPasskeyBadRequest from ReqInvalid.
+func NewReqInvalidUpdateMyPasskeyBadRequest(v ReqInvalid) UpdateMyPasskeyBadRequest {
+	var s UpdateMyPasskeyBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*UpdateMyPasskeyBadRequest) updateMyPasskeyRes() {}
+
 // UpdateMyPasskeyForbidden represents sum type.
 type UpdateMyPasskeyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -128361,6 +129064,7 @@ func (*WebhookDelivered) authCheckSucceededRes()             {}
 func (*WebhookDelivered) authConsentGrantedRes()             {}
 func (*WebhookDelivered) authFactorPasskeyEnrolledRes()      {}
 func (*WebhookDelivered) authFactorPasskeyRemovedRes()       {}
+func (*WebhookDelivered) authFactorPasskeyRenamedRes()       {}
 func (*WebhookDelivered) authFactorPasswordSetRes()          {}
 func (*WebhookDelivered) authRequestCreatedRes()             {}
 func (*WebhookDelivered) authRequestExchangeFailedRes()      {}
@@ -128446,6 +129150,7 @@ func (*WebhookNotDelivered) authCheckSucceededRes()             {}
 func (*WebhookNotDelivered) authConsentGrantedRes()             {}
 func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()      {}
 func (*WebhookNotDelivered) authFactorPasskeyRemovedRes()       {}
+func (*WebhookNotDelivered) authFactorPasskeyRenamedRes()       {}
 func (*WebhookNotDelivered) authFactorPasswordSetRes()          {}
 func (*WebhookNotDelivered) authRequestCreatedRes()             {}
 func (*WebhookNotDelivered) authRequestExchangeFailedRes()      {}

@@ -1361,21 +1361,7 @@ func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskey
 	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
 	defer end(&err)
 
-	err = s.v2Pool.Statements().UpdateUserPasskey(ctx,
-		database.And(
-			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), input.Self.ProjectID()),
-			database.Equal(database.Col(domain.UserPasskeyFieldUserID), input.Self.UserID()),
-			database.Equal(database.Col(domain.UserPasskeyFieldID), input.PasskeyID),
-		),
-		&domain.UserPasskeyNameUpdate{Name: input.Name},
-	)
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return domain.ErrUserPasskeyNotFound()
-	}
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to rename the user's passkey")
-	}
-	return nil
+	return s.ApplyActions(ctx, NewRenameUserPasskeyAction(input.Self.ProjectID(), input.Self.UserID(), input.PasskeyID, input.Name))
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {

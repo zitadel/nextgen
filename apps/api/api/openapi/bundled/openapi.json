@@ -2219,7 +2219,7 @@
             "description": "The passkey was renamed."
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/updateMyPasskey-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -14603,6 +14603,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "auth.factor.passkey.renamed": {
+      "post": {
+        "operationId": "authFactorPasskeyRenamed",
+        "summary": "auth.factor.passkey.renamed",
+        "description": "A passkey was renamed by its user.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
               }
             }
           }
@@ -29132,6 +29161,31 @@
           }
         ]
       },
+      "auth-factor-passkey-renamed-event": {
+        "title": "AuthFactorPasskeyRenamedEvent",
+        "description": "An event of type auth.factor.passkey.renamed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.renamed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-password-set-event": {
         "title": "AuthFactorPasswordSetEvent",
         "description": "An event of type auth.factor.password.set, with the shared event fields and its own payload.\n",
@@ -31682,6 +31736,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
           },
           {
@@ -31872,6 +31929,7 @@
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
+            "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
@@ -36760,6 +36818,38 @@
             "examples": {
               "user.last_sign_in_method": {
                 "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
               }
             }
           }

@@ -97,7 +97,7 @@ patch:
     '204':
       description: The passkey was renamed.
     '400':
-      $ref: ../../../../../components/responses/bad-request-response.yaml
+      $ref: errors/updateMyPasskey-bad-request.yaml
     '401':
       $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.

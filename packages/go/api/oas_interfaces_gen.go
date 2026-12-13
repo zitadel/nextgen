@@ -49,6 +49,10 @@ type AuthFactorPasskeyRemovedRes interface {
 	authFactorPasskeyRemovedRes()
 }
 
+type AuthFactorPasskeyRenamedRes interface {
+	authFactorPasskeyRenamedRes()
+}
+
 type AuthFactorPasswordSetRes interface {
 	authFactorPasswordSetRes()
 }

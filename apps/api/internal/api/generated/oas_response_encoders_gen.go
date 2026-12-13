@@ -17629,7 +17629,7 @@ func encodeUpdateMyPasskeyResponse(response UpdateMyPasskeyRes, w http.ResponseW
 
 		return nil
 
-	case *BadRequestResponse:
+	case *UpdateMyPasskeyBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
