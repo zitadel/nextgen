@@ -18,6 +18,7 @@
     "qwik",
     "---Building blocks---",
     "hooks",
+    "my-profile",
     "components",
     "api-client"
   ]
