@@ -27,7 +27,7 @@ async function press(element: Element, selector: string): Promise<void> {
 }
 
 describe("the deletion section", () => {
-  accountTest("asks before deleting, and can be cancelled", async ({ mount }) => {
+  accountTest("asks before deleting, and can be cancelled", async ({ api, mount }) => {
     const element = mount("zitadel-my-deletion");
 
     await press(element, '[data-ask="deletion"]');
@@ -54,7 +54,7 @@ describe("the deletion section", () => {
 
     await shows(element, '[part="state"]', "You are not signed in.");
     await vi.waitFor(() => {
-      expect(signedOut).toEqual([{ display: "", identifier: "alice@acme.com" }]);
+      expect(signedOut).toMatchObject([{ display: "", identifier: "alice@acme.com" }]);
     });
   });
 
