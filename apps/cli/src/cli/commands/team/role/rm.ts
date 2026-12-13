@@ -14,7 +14,9 @@ import { LAST_ADMIN_REFUSAL } from "./set";
 /**
  * `zitadel team role rm <team> <user>` — take a member's role on a team away.
  * They stay a member, which gives nothing on the team's projects (ADR 099
- * §2). Removing the role of a member who holds none changes nothing.
+ * §2). The last active admin keeps admin while other members stay, and the
+ * owner of a personal team keeps it unless a platform admin takes it.
+ * Removing the role of a member who holds none changes nothing.
  */
 export default class TeamRoleRm extends Telemetered(
   OnAProject(

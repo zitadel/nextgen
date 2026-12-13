@@ -7444,7 +7444,7 @@
         "x-zitadel-cli": "team role get",
         "x-zitadel-availability": "both",
         "summary": "Get a team member's role",
-        "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs to read the team.\n",
+        "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA user who is no active member of the team answers\n`404 team.member_not_found`.\n\nThe caller needs to read the team.\n",
         "tags": [
           "Teams"
         ],
@@ -7493,7 +7493,7 @@
           },
           "404": {
             "$ref": "#/components/responses/getTeamRole-not-found",
-            "description": "The team is unknown, or the user holds no role on it."
+            "description": "The team is unknown, the user is no active member of it, or holds no role on it."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20202,7 +20202,7 @@
         "x-zitadel-cli": "platform team role get",
         "x-zitadel-availability": "platform",
         "summary": "Get a team member's role on the platform",
-        "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs to read the team.\n\nThe platform's own `getTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA user who is no active member of the team answers\n`404 team.member_not_found`.\n\nThe caller needs to read the team.\n\nThe platform's own `getTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -20248,7 +20248,7 @@
           },
           "404": {
             "$ref": "#/components/responses/getTeamRole-not-found",
-            "description": "The team is unknown, or the user holds no role on it."
+            "description": "The team is unknown, the user is no active member of it, or holds no role on it."
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -35718,6 +35718,26 @@
           }
         }
       },
+      "team-member_not_found": {
+        "description": "The user is not an active member of the team. Add them to the team first.\n\nError code: team.member_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.member_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "team-role_not_found": {
         "description": "The user holds no role on the team.\n\nError code: team.role_not_found\n",
         "allOf": [
@@ -35748,26 +35768,6 @@
             "$ref": "#/components/schemas/team-role-name"
           }
         }
-      },
-      "team-member_not_found": {
-        "description": "The user is not an active member of the team. Add them to the team first.\n\nError code: team.member_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "team.member_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "search-result-type": {
         "type": "string",
@@ -45548,18 +45548,18 @@
           "message": "The user is not active, so they cannot be added to the team."
         }
       },
-      "team-role_not_found": {
-        "summary": "team.role_not_found",
-        "value": {
-          "code": "team.role_not_found",
-          "message": "The user holds no role on the team."
-        }
-      },
       "team-member_not_found": {
         "summary": "team.member_not_found",
         "value": {
           "code": "team.member_not_found",
           "message": "The user is not an active member of the team. Add them to the team first."
+        }
+      },
+      "team-role_not_found": {
+        "summary": "team.role_not_found",
+        "value": {
+          "code": "team.role_not_found",
+          "message": "The user holds no role on the team."
         }
       },
       "sess-token_invalid": {
@@ -54017,6 +54017,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/team-member_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/team-team_not_found"
                 },
                 {
@@ -54026,12 +54029,16 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "team.member_not_found": "#/components/schemas/team-member_not_found",
                   "team.team_not_found": "#/components/schemas/team-team_not_found",
                   "team.role_not_found": "#/components/schemas/team-role_not_found"
                 }
               }
             },
             "examples": {
+              "team.member_not_found": {
+                "$ref": "#/components/examples/team-member_not_found"
+              },
               "team.team_not_found": {
                 "$ref": "#/components/examples/team-team_not_found"
               },

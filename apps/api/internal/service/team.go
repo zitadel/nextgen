@@ -734,7 +734,9 @@ func teamRoleOf(ctx context.Context, stmts AllStatements, projectID, teamID, use
 	return roles, nil
 }
 
-// GetRole returns the role userID holds on the team, or team.role_not_found.
+// GetRole returns the role userID holds on the team: team.role_not_found
+// for an active member who holds none, team.member_not_found for a user who
+// is no active member, so a mistyped user is not read as one without a role.
 func (s *TeamService) GetRole(ctx context.Context, projectID, teamID, userID string) (_ *domain.AuthzAssignment, err error) {
 	ctx, end := startSpan(ctx, "TeamService.GetRole")
 	defer end(&err)
@@ -744,6 +746,13 @@ func (s *TeamService) GetRole(ctx context.Context, projectID, teamID, userID str
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the team role")
 	}
 	if len(roles) == 0 {
+		membership, err := s.v2Pool.Statements().GetTeamMembership(ctx, projectID, teamID, userID)
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok || (err == nil && membership.Status != domain.MembershipStatusActive) {
+			return nil, domain.ErrTeamMemberNotFound()
+		}
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the team membership")
+		}
 		return nil, domain.ErrTeamRoleNotFound()
 	}
 	return strongestTeamRole(roles), nil
