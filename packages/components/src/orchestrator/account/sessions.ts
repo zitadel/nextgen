@@ -1,5 +1,4 @@
 import type { ListMySessions200SessionsItem } from "@zitadel/api/generated/model";
-import Bowser from "bowser";
 import { html, nothing } from "lit";
 
 import { getSession, listSessions, revokeOtherSession } from "../api-client.js";
@@ -20,6 +19,25 @@ export interface SessionsData {
    * Every session of the user, newest first.
    */
   readonly sessions: readonly ListMySessions200SessionsItem[];
+  /**
+   * The browser and the operating system that each session's user agent names, by session ID. A
+   * field is missing when the agent does not name it.
+   */
+  readonly devices: Readonly<Record<string, DeviceParts>>;
+}
+
+/**
+ * The browser and the operating system a user agent names.
+ */
+interface DeviceParts {
+  /**
+   * The name of the browser, such as "Chrome".
+   */
+  readonly browser?: string;
+  /**
+   * The name of the operating system, such as "macOS".
+   */
+  readonly system?: string;
 }
 
 /**
@@ -27,22 +45,21 @@ export interface SessionsData {
  *
  * @param session - The session.
  * @param current - Whether this browser holds it.
+ * @param parts - The browser and the operating system the session's user agent names.
  * @param context - The helpers for calling the API.
  * @returns The list entry.
  */
 function renderSession(
   session: ListMySessions200SessionsItem,
   current: boolean,
+  parts: DeviceParts,
   context: AccountSectionContext,
 ) {
   const userAgent =
     typeof session.user_agent?.user_agent === "string" ? session.user_agent.user_agent : "";
-  const parsed = userAgent ? Bowser.parse(userAgent) : undefined;
-  const browser = parsed?.browser.name;
-  const system = parsed?.os.name;
   const device =
-    browser && system
-      ? context.text("account.sessions.device", { browser, os: system })
+    parts.browser && parts.system
+      ? context.text("account.sessions.device", { browser: parts.browser, os: parts.system })
       : userAgent || context.text("account.sessions.unknown_device");
   const details = [
     session.user_agent?.ip,
@@ -86,15 +103,24 @@ export const sessionsSection: AccountSection<SessionsData> = {
   emptyMessage: "account.sessions.empty",
   styles: listStyles,
   async load(context) {
-    const [sessions, current] = await Promise.all([
+    const [sessions, current, { default: Bowser }] = await Promise.all([
       context.read((client, init) => {
         return listSessions(client, context.projectId, init);
       }),
       context.read((client) => {
         return getSession(client, context.projectId);
       }),
+      import("bowser"),
     ]);
-    return { currentSessionId: current?.session_id ?? "", sessions };
+    const devices = Object.fromEntries(
+      sessions.map((session) => {
+        const userAgent =
+          typeof session.user_agent?.user_agent === "string" ? session.user_agent.user_agent : "";
+        const parsed = userAgent ? Bowser.parse(userAgent) : undefined;
+        return [session.session_id, { browser: parsed?.browser.name, system: parsed?.os.name }];
+      }),
+    );
+    return { currentSessionId: current?.session_id ?? "", sessions, devices };
   },
   isEmpty(data) {
     return data.sessions.length === 0;
@@ -145,7 +171,12 @@ export const sessionsSection: AccountSection<SessionsData> = {
       ${signOutOthers}
       <ul class="account-list">
         ${data.sessions.map((session) => {
-          return renderSession(session, session.session_id === data.currentSessionId, context);
+          return renderSession(
+            session,
+            session.session_id === data.currentSessionId,
+            data.devices[session.session_id] ?? {},
+            context,
+          );
         })}
       </ul>
     `;
