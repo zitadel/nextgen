@@ -60,13 +60,16 @@ func (h *Harness) CreateUserOwnedByTeam(t testing.TB, projectID string) (userID,
 func (h *Harness) createUserInTeam(t testing.TB, projectID string, owned bool) (userID, teamID string) {
 	t.Helper()
 
-	team, err := h.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: projectID,
-		Name:      TeamName(),
-	})
-	require.NoError(t, err)
-
 	userID = "user_" + RandString(8)
+	team, err := domain.NewTeam(projectID, TeamName())
+	require.NoError(t, err)
+	// In the platform project the team is the user's personal team, the one
+	// sign-in makes: it names them its owner.
+	if projectID == h.platformProjectID(t) {
+		team.PersonalOwnerUserID = userID
+	}
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateTeam(t.Context(), team))
+
 	emailAttr, err := domain.NewCreateAttribute("email", RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	user := &domain.CreateUser{
@@ -206,4 +209,16 @@ func CreateSessionUsingPassword(t testing.TB,
 		return nil, err
 	}
 	return session, nil
+}
+
+// CreatePersonalTeam creates the team sign-in makes for userID in projectID,
+// their personal team, which names them its owner. The user and their
+// membership are the caller's to create.
+func (h *Harness) CreatePersonalTeam(t testing.TB, projectID, userID string) *domain.Team {
+	t.Helper()
+	team, err := domain.NewTeam(projectID, TeamName())
+	require.NoError(t, err)
+	team.PersonalOwnerUserID = userID
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateTeam(t.Context(), team))
+	return team
 }
