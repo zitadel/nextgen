@@ -125,6 +125,19 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	if containerRuntime() {
+		if err := composeDatabaseURLs(); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(64)
+		}
+	}
+	if len(os.Args) > 1 && os.Args[1] == "release" {
+		if err := runRelease(); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)

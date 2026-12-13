@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -131,4 +132,82 @@ func TestContainerRuntimeIsOptIn(t *testing.T) {
 	assert.Equal(t, "production", deploymentEnv(), "a container deploys one database, in place")
 	t.Setenv("CLOUD_ENVIRONMENT", "aws-test")
 	assert.Equal(t, "aws-test", describeEnv(deploymentEnv()), "the logs name the environment, not production")
+}
+
+func TestContainerBuildsItsDatabaseURLsFromAuroraParts(t *testing.T) {
+	setContainerEnv(t, t.TempDir())
+	t.Setenv("CLOUD_DATABASE_URL", "")
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", "")
+	t.Setenv("CLOUD_DATABASE_HOST", "nextgen-aws-test.cluster-abc.eu-central-1.rds.amazonaws.com")
+	t.Setenv("CLOUD_DATABASE_NAME", "zitadel")
+	t.Setenv("CLOUD_DATABASE_USER", "dbadmin")
+	t.Setenv("CLOUD_DATABASE_PASSWORD", "p@ss/w:rd?")
+
+	require.NoError(t, composeDatabaseURLs())
+
+	for _, key := range []string{"CLOUD_DATABASE_URL", "CLOUD_MIGRATOR_DATABASE_URL"} {
+		u, err := url.Parse(os.Getenv(key))
+		require.NoError(t, err, key)
+		assert.Equal(t, "nextgen-aws-test.cluster-abc.eu-central-1.rds.amazonaws.com:5432", u.Host, key)
+		assert.Equal(t, "/zitadel", u.Path, key)
+		password, _ := u.User.Password()
+		assert.Equal(t, "p@ss/w:rd?", password, "%s: Aurora's generated password survives the URL", key)
+		assert.Equal(t, "require", u.Query().Get("sslmode"), "%s: Aurora refuses plain connections", key)
+	}
+}
+
+func TestContainerKeepsDatabaseURLsSetWhole(t *testing.T) {
+	setContainerEnv(t, t.TempDir())
+	t.Setenv("CLOUD_DATABASE_HOST", "other.example")
+	t.Setenv("CLOUD_DATABASE_NAME", "zitadel")
+	t.Setenv("CLOUD_DATABASE_USER", "dbadmin")
+	t.Setenv("CLOUD_DATABASE_PASSWORD", "secret")
+
+	require.NoError(t, composeDatabaseURLs())
+
+	assert.Equal(t, auroraURL, os.Getenv("CLOUD_DATABASE_URL"))
+	assert.Equal(t, auroraURL, os.Getenv("CLOUD_MIGRATOR_DATABASE_URL"))
+}
+
+func TestContainerRefusesDatabasePartsWithoutAPassword(t *testing.T) {
+	setContainerEnv(t, t.TempDir())
+	t.Setenv("CLOUD_DATABASE_HOST", "nextgen-aws-test.cluster-abc.eu-central-1.rds.amazonaws.com")
+	t.Setenv("CLOUD_DATABASE_NAME", "zitadel")
+	t.Setenv("CLOUD_DATABASE_USER", "dbadmin")
+
+	assert.ErrorContains(t, composeDatabaseURLs(), "CLOUD_DATABASE_PASSWORD")
+}
+
+func TestContainerReleaseMigratesThenSeeds(t *testing.T) {
+	setContainerEnv(t, t.TempDir())
+	var steps []string
+	stub := func(fail string) {
+		steps = nil
+		releaseStep = func(step string) error {
+			steps = append(steps, step)
+			if step == fail {
+				return errors.New("exit status 1")
+			}
+			return nil
+		}
+	}
+	original := releaseStep
+	t.Cleanup(func() { releaseStep = original })
+
+	stub("")
+	require.NoError(t, runRelease())
+	assert.Equal(t, []string{"migrate", "seed"}, steps)
+
+	stub("migrate")
+	assert.ErrorContains(t, runRelease(), "migrate")
+	assert.Equal(t, []string{"migrate"}, steps, "a failed migration never seeds")
+}
+
+func TestReleaseRunsInAContainerOnly(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	original := releaseStep
+	t.Cleanup(func() { releaseStep = original })
+	releaseStep = func(string) error { t.Fatal("ran a step outside a container"); return nil }
+
+	assert.ErrorContains(t, runRelease(), "container")
 }

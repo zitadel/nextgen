@@ -3,7 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
+	"os/exec"
 	"strings"
 )
 
@@ -24,8 +27,13 @@ import (
 //     shows up as production in the backend.
 //   - Every container deploys like production: one database, migrated and
 //     seeded before the new tasks start (a pre-deploy task running `launcher
-//     migrate` and `launcher seed`), no preview databases, no production
-//     branch to check, since the pipeline that deploys decides what runs.
+//     release`, which is `launcher migrate` then `launcher seed`), no preview
+//     databases, no production branch to check, since the pipeline that
+//     deploys decides what runs.
+//   - The database comes as parts: Aurora keeps its password in a secret
+//     the task reads as CLOUD_DATABASE_PASSWORD, and the host, port, name
+//     and user are plain configuration. The launcher builds the two URLs
+//     from them when they are not set whole.
 //   - It serves the console itself, built into the binary, and talks to the
 //     database directly with a pool sized for a process that serves many
 //     requests at once.
@@ -42,6 +50,12 @@ const (
 	// many requests at once and lives for days, where a function instance
 	// serves a few; the database is reached directly, without PgBouncer.
 	containerPoolMaxConns = "16"
+
+	databaseHostVar     = "CLOUD_DATABASE_HOST"
+	databasePortVar     = "CLOUD_DATABASE_PORT"
+	databaseNameVar     = "CLOUD_DATABASE_NAME"
+	databaseUserVar     = "CLOUD_DATABASE_USER"
+	databasePasswordVar = "CLOUD_DATABASE_PASSWORD"
 )
 
 // containerRuntime reports whether the launcher runs as a long-lived container.
@@ -107,4 +121,70 @@ func poolParams() []struct{ key, value string } {
 		params = append(params, param)
 	}
 	return params
+}
+
+// composeDatabaseURLs sets CLOUD_DATABASE_URL and CLOUD_MIGRATOR_DATABASE_URL
+// from CLOUD_DATABASE_HOST and its siblings, for each URL not set whole. A
+// container serves and migrates through the same direct connection, with
+// TLS required: Aurora refuses plain connections. Without a host it leaves
+// the URLs as they are.
+func composeDatabaseURLs() error {
+	host := strings.TrimSpace(os.Getenv(databaseHostVar))
+	if host == "" {
+		return nil
+	}
+	name := strings.TrimSpace(os.Getenv(databaseNameVar))
+	user := os.Getenv(databaseUserVar)
+	password := os.Getenv(databasePasswordVar)
+	if name == "" || user == "" || password == "" {
+		return fmt.Errorf("%s needs %s, %s and %s", databaseHostVar, databaseNameVar, databaseUserVar, databasePasswordVar)
+	}
+	port := strings.TrimSpace(os.Getenv(databasePortVar))
+	if port == "" {
+		port = "5432"
+	}
+	dsn := (&url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(user, password),
+		Host:     net.JoinHostPort(host, port),
+		Path:     "/" + name,
+		RawQuery: "sslmode=require",
+	}).String()
+	for _, key := range []string{databaseURLVar, migratorDatabaseURLVar} {
+		if os.Getenv(key) != "" {
+			continue
+		}
+		if err := os.Setenv(key, dsn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// releaseStep runs one launcher subcommand in a process of its own. Tests
+// replace it.
+var releaseStep = func(step string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(self, step)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return cmd.Run()
+}
+
+// runRelease is a container's pre-deploy task: `launcher migrate`, then
+// `launcher seed`, each in a process of its own as a Vercel build runs them,
+// because the deploy hook runs one command. A failed migration stops it
+// before the seed.
+func runRelease() error {
+	if !containerRuntime() {
+		return fmt.Errorf("release runs in a container only (%s=container): a Vercel build runs migrate and seed as steps of its own", runtimeVar)
+	}
+	for _, step := range []string{"migrate", "seed"} {
+		if err := releaseStep(step); err != nil {
+			return fmt.Errorf("%s: %w", step, err)
+		}
+	}
+	return nil
 }
