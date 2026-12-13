@@ -35,6 +35,25 @@ export function safeReturnPath(value: string | null | undefined, base: string): 
 }
 
 /**
+ * `value` as an absolute `http:` or `https:` address, resolved against `base`, or `undefined` when it
+ * does not parse or names another scheme such as `javascript:`. An address the integrator sets is
+ * checked this way before any element links to it or navigates to it.
+ *
+ * @param value - The address the integrator set, absolute or relative to `base`.
+ * @param base - The address a relative `value` is resolved against.
+ * @returns The parsed address, or `undefined` when it is not a web address.
+ */
+export function webAddress(value: string, base: string): URL | undefined {
+  let url: URL;
+  try {
+    url = new URL(value, base);
+  } catch {
+    return undefined;
+  }
+  return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
+}
+
+/**
  * The link an account element shows to sign in again: the sign-in page the integrator set, with the
  * page the visitor is on in its `next` parameter, so the sign-in returns to it.
  *
@@ -50,13 +69,8 @@ export function signInAgainHref(signInUrl: string, here: string): string | undef
   if (!signInUrl) {
     return undefined;
   }
-  let url: URL;
-  try {
-    url = new URL(signInUrl, here);
-  } catch {
-    return undefined;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
+  const url = webAddress(signInUrl, here);
+  if (url === undefined) {
     return undefined;
   }
   const current = new URL(here);

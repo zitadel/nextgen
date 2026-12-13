@@ -71,6 +71,38 @@ const Base = defineComponent({
      */
     postSignOutUrl: { type: String, default: undefined },
     /**
+     * The account page the menu links to as "Manage account".
+     *
+     * Unset, the menu shows no link. Only an `http:` or `https:` address is used.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogout :project="project" profile-url="/account" />
+     * ```
+     */
+    profileUrl: { type: String, default: undefined },
+    /**
+     * The BCP-47 language tag that overrides the language of the menu texts.
+     *
+     * Unset, the widget uses the browser language.
+     */
+    lang: { type: String, default: undefined },
+    /**
+     * The copy overrides that the widget merges over its built-in dictionaries.
+     *
+     * The component hands the widget the raw object and not Vue's reactive proxy, and binds it as a
+     * DOM property.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogout :project="project" :locales="{ en: { 'logout.profile': 'Account' } }" />
+     * ```
+     */
+    locales: {
+      type: Object as PropType<Record<string, Partial<Record<string, string>>>>,
+      default: undefined,
+    },
+    /**
      * The color mode of the widget: `"light"`, `"dark"` or `"auto"`.
      *
      * The value `"auto"` follows `prefers-color-scheme`. The component binds it as an attribute, so
@@ -138,6 +170,9 @@ const Base = defineComponent({
         projectId: props.project?.projectId ?? props.projectId,
         proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         "post-sign-out-url": props.postSignOutUrl || undefined,
+        "profile-url": props.profileUrl || undefined,
+        [`${attr}lang`]: props.lang,
+        locales: props.locales === undefined ? undefined : toRaw(props.locales),
         // A string prop with a default is bound as an attribute (the "^" prefix on
         // the client, see `forceAttr`): Vue assigns an unset property as "", which
         // the element cannot tell from an intended empty string, while an unset

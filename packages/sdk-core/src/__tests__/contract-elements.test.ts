@@ -146,6 +146,9 @@ const LOGOUT_CONFIG_KEYS = {
   proxyPath: true,
   postSignOutUrl: true,
   theme: true,
+  profileUrl: true,
+  lang: true,
+  locales: true,
 } satisfies Record<keyof ZitadelLogoutConfig, true>;
 
 const MY_CONFIG_KEYS = {

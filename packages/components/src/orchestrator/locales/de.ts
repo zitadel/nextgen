@@ -182,6 +182,13 @@ export const de: Locale = {
   "complete.title": "Du bist angemeldet",
   "signed-in.continue": "Weiter",
   "signed-in.logout": "Abmelden",
+  "signed-in.heading": "Angemeldet als",
+  "signed-in.refused": "Navigation abgelehnt: Die Ziel-URL muss http oder https verwenden.",
+  "logout.trigger.open": "Benutzermenü öffnen",
+  "logout.trigger.close": "Benutzermenü schließen",
+  "logout.menu": "Benutzermenü",
+  "logout.profile": "Konto verwalten",
+  "logout.signing_out": "Abmeldung läuft…",
 
   // --- Passkey-Anmeldung ---
   "passkey-login.title": "Mit Passkey anmelden",

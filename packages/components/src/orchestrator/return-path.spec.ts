@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { returnPathFromLocation, safeReturnPath, signInAgainHref } from "./return-path.js";
+import {
+  returnPathFromLocation,
+  safeReturnPath,
+  signInAgainHref,
+  webAddress,
+} from "./return-path.js";
 
 const PAGE = "https://app.example.com/login?next=%2Fdashboard";
 
@@ -63,6 +68,31 @@ describe("returnPathFromLocation", () => {
     history.replaceState(null, "", "/login?flow=flow_123");
 
     expect(returnPathFromLocation()).toBeUndefined();
+  });
+});
+
+describe("webAddress", () => {
+  const BASE = "https://app.example.com/account/";
+
+  it("keeps an absolute https address", () => {
+    expect(webAddress("https://id.example.com/profile", BASE)?.href).toBe(
+      "https://id.example.com/profile",
+    );
+  });
+
+  it("resolves a relative address against the base", () => {
+    expect(webAddress("profile", BASE)?.href).toBe("https://app.example.com/account/profile");
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,hello", "ftp://files.example.com/profile"])(
+    "is undefined for %j",
+    (value) => {
+      expect(webAddress(value, BASE)).toBeUndefined();
+    },
+  );
+
+  it("is undefined when the value does not parse against the base", () => {
+    expect(webAddress("http://[", BASE)).toBeUndefined();
   });
 });
 

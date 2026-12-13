@@ -138,6 +138,52 @@ describe("<zitadel-logout>", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("links the open menu to the profile-url", async () => {
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
+    const element = mount(
+      '<zitadel-logout profile-url="https://app.example.com/account"></zitadel-logout>',
+    );
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    const link = shadowQuery<HTMLAnchorElement>(element, ".profile-link");
+    expect(link.getAttribute("href")).toBe("https://app.example.com/account");
+  });
+
+  it("shows no profile link for a profile-url that is not a web address", async () => {
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
+    const element = mount('<zitadel-logout profile-url="javascript:alert(1)"></zitadel-logout>');
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    expect(element.shadowRoot?.querySelector(".profile-link")).toBeNull();
+  });
+
+  it("shows the menu texts in the language of lang", async () => {
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
+    const element = mount('<zitadel-logout lang="de"></zitadel-logout>');
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await vi.waitFor(() => {
+      const label = shadowQuery<HTMLElement>(element, ".signout-btn span");
+      expect(label.textContent?.trim()).toBe("Abmelden");
+    });
+  });
+
+  it("takes a menu text from locales over the built-in one", async () => {
+    signIn({ display: "Alice Liddell", identifier: "alice@acme.com" });
+    const element = mount(
+      '<zitadel-logout profile-url="https://app.example.com/account"></zitadel-logout>',
+    );
+    element.locales = { en: { "logout.profile": "Account settings" } };
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await vi.waitFor(() => {
+      const link = shadowQuery<HTMLAnchorElement>(element, ".profile-link");
+      expect(link.textContent?.trim()).toBe("Account settings");
+    });
+  });
+
   it("falls back to the user_id initial when the session has no name/email", async () => {
     signIn({ userId: "user_01ABC" });
     const element = mount();

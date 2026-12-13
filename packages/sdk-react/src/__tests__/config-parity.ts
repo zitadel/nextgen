@@ -58,6 +58,9 @@ export const logoutConfig: Required<ZitadelLogoutConfig> = {
   proxyPath: "/__parity",
   postSignOutUrl: "/parity-after-sign-out",
   theme: "dark",
+  profileUrl: "/parity-account",
+  lang: "de",
+  locales: { en: { "logout.profile": "Parity account" } },
 };
 
 /**

@@ -180,6 +180,13 @@ export const it: Locale = {
   "complete.title": "Sei connesso",
   "signed-in.continue": "Continua",
   "signed-in.logout": "Esci",
+  "signed-in.heading": "Accesso effettuato come",
+  "signed-in.refused": "Navigazione rifiutata: l'URL di destinazione deve usare http o https.",
+  "logout.trigger.open": "Apri il menu utente",
+  "logout.trigger.close": "Chiudi il menu utente",
+  "logout.menu": "Menu utente",
+  "logout.profile": "Gestisci account",
+  "logout.signing_out": "Disconnessione in corso…",
 
   // --- Accesso con passkey ---
   "passkey-login.title": "Accedi con la tua passkey",

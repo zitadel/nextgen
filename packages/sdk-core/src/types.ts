@@ -749,6 +749,25 @@ export interface ZitadelLogoutConfig {
    */
   readonly postSignOutUrl?: string;
   /**
+   * The account page the menu links to as "Manage account".
+   *
+   * When unset, the menu shows no link. Only an `http:` or `https:` address is used: any other
+   * value shows no link.
+   *
+   * @example "/account"
+   */
+  readonly profileUrl?: string;
+  /**
+   * The language the menu texts are shown in, as a BCP 47 tag such as `"de"`. Unset, the widget
+   * uses the browser's language, then the page's.
+   */
+  readonly lang?: string;
+  /**
+   * Custom texts keyed by language code, merged over the built-in dictionary of each language. The
+   * same precedence applies as on `<zitadel-login>`.
+   */
+  readonly locales?: Record<string, Partial<Record<string, string>>>;
+  /**
    * The color mode of the widget.
    *
    * When unset, the mode is `auto`, which follows `prefers-color-scheme`, because the control

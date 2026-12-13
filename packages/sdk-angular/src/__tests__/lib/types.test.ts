@@ -111,6 +111,9 @@ const logoutKeys: KeysOf<ZitadelLogoutProps> = {
   proxyPath: true,
   postSignOutUrl: true,
   theme: true,
+  profileUrl: true,
+  lang: true,
+  locales: true,
   onSignout: true,
   onSessionError: true,
 };

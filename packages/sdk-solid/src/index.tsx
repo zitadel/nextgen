@@ -201,6 +201,14 @@ declare module "solid-js" {
          */
         "post-sign-out-url"?: string;
         /**
+         * The account page the menu links to as "Manage account".
+         */
+        "profile-url"?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
          * The color scheme attribute.
          */
         theme?: "light" | "dark" | "auto";
@@ -1367,6 +1375,8 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
       prop:project={props.project}
       {...projectAttributes(props)}
       post-sign-out-url={props.postSignOutUrl || undefined}
+      profile-url={props.profileUrl || undefined}
+      prop:locales={props.locales}
       theme={props.theme}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}

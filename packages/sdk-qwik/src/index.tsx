@@ -244,6 +244,8 @@ function logoutAttrs(props: ZitadelLogoutProps): Attrs {
   return {
     ...projectAttrs(props),
     "post-sign-out-url": props.postSignOutUrl || undefined,
+    "profile-url": props.profileUrl || undefined,
+    lang: props.lang,
     theme: props.theme,
   };
 }
@@ -425,6 +427,8 @@ function bindLogoutConfig(el: ZitadelLogoutElement, props: ZitadelLogoutProps): 
   setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "postSignOutUrl", props.postSignOutUrl);
   setProp(el, "theme", props.theme);
+  setProp(el, "locales", props.locales);
+  setProp(el, "lang", props.lang);
 }
 
 /**

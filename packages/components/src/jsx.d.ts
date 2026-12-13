@@ -199,6 +199,9 @@ declare module "react" {
           "publishable-key"?: string;
           url?: string;
           "post-sign-out-url"?: string;
+          "profile-url"?: string;
+          lang?: ZitadelLogout["lang"];
+          locales?: ZitadelLogout["locales"];
         };
     }
   }

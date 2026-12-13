@@ -522,6 +522,9 @@ export const ZitadelLogout = React.forwardRef<ZitadelLogoutElement, ZitadelLogou
         projectId={props.project?.projectId ?? props.projectId}
         proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         theme={props.theme}
+        lang={props.lang}
+        locales={props.locales}
+        profile-url={props.profileUrl || undefined}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}

@@ -184,6 +184,13 @@ export const en: Record<string, string> = {
   "complete.title": "You're signed in",
   "signed-in.continue": "Continue",
   "signed-in.logout": "Sign out",
+  "signed-in.heading": "Signed in as",
+  "signed-in.refused": "Refused to navigate: the target URL must use http or https.",
+  "logout.trigger.open": "Open user menu",
+  "logout.trigger.close": "Close user menu",
+  "logout.menu": "User menu",
+  "logout.profile": "Manage account",
+  "logout.signing_out": "Signing out…",
 
   // --- Passkey login ---
   "passkey-login.title": "Sign in with your passkey",
