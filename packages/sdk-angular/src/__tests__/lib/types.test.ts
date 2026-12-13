@@ -237,6 +237,7 @@ const myDeletionKeys: KeysOf<ZitadelMyDeletionProps> = {
   proxyPath: true,
   lang: true,
   locales: true,
+  signInUrl: true,
   variant: true,
   theme: true,
   suppressHeader: true,
