@@ -64,6 +64,19 @@ func (d *providerData) projectIDOrDefault(value types.String, diags *diag.Diagno
 	return d.projectID
 }
 
+// stateProjectID is the project of a resource read from state. A
+// team_membership or role_assignment written by a provider before those
+// resources had project_id holds none: they were created in the provider's
+// project, so its project_id stands in, and *value is set to it so that Read
+// writes it into state and the next plan does not replace the resource.
+func (d *providerData) stateProjectID(value *types.String, diags *diag.Diagnostics) string {
+	projectID := d.projectIDOrDefault(*value, diags)
+	if projectID != "" && value.ValueString() != projectID {
+		*value = types.StringValue(projectID)
+	}
+	return projectID
+}
+
 // rfc3339Value is a time of the API as the provider writes it into state.
 func rfc3339Value(t time.Time) types.String {
 	return types.StringValue(t.UTC().Format(time.RFC3339))
