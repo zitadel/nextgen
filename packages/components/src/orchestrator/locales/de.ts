@@ -361,6 +361,13 @@ export const de: Locale = {
   "account.password.too_long": "Das neue Passwort ist zu lang.",
   "account.password.busy":
     "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
+  "account.sessions.sign_out_question": "{device} abmelden?",
+  "account.sessions.sign_out_others": "Alle anderen Geräte abmelden",
+  "account.sessions.sign_out_others_question":
+    "Alle anderen Geräte abmelden? Dort muss man sich erneut anmelden, um dieses Konto zu nutzen.",
+  "account.sessions.sign_out_others_error":
+    "Einige Geräte konnten nicht abgemeldet werden. Bitte versuche es erneut.",
+  "account.sessions.device": "{browser} auf {os}",
   "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",

@@ -347,6 +347,13 @@ export const it: Locale = {
   "account.password.history": "Scegli una password che non hai usato di recente.",
   "account.password.too_long": "La nuova password è troppo lunga.",
   "account.password.busy": "Il server è occupato. Riprova tra poco.",
+  "account.sessions.sign_out_question": "Uscire da {device}?",
+  "account.sessions.sign_out_others": "Esci da tutti gli altri dispositivi",
+  "account.sessions.sign_out_others_question":
+    "Uscire da tutti gli altri dispositivi? Dovranno accedere di nuovo per usare questo account.",
+  "account.sessions.sign_out_others_error":
+    "Non è stato possibile uscire da alcuni dispositivi. Riprova.",
+  "account.sessions.device": "{browser} su {os}",
   "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",

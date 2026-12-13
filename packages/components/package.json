@@ -99,6 +99,7 @@
   "dependencies": {
     "@lit/task": "catalog:",
     "@zitadel/config": "workspace:*",
+    "bowser": "catalog:",
     "dompurify": "catalog:",
     "liquidjs": "catalog:",
     "lit": "catalog:",

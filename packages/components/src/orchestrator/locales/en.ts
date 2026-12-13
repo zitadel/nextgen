@@ -384,6 +384,13 @@ export const en: Record<string, string> = {
   "account.password.history": "Choose a password you have not used recently.",
   "account.password.too_long": "The new password is too long.",
   "account.password.busy": "The server is busy. Please try again in a moment.",
+  "account.sessions.sign_out_question": "Sign out {device}?",
+  "account.sessions.sign_out_others": "Sign out all other devices",
+  "account.sessions.sign_out_others_question":
+    "Sign out all other devices? They must sign in again to use this account.",
+  "account.sessions.sign_out_others_error":
+    "Some devices could not be signed out. Please try again.",
+  "account.sessions.device": "{browser} on {os}",
   "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",

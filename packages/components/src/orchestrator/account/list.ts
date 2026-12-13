@@ -64,6 +64,15 @@ export const listStyles = css`
     flex-wrap: wrap;
     gap: ${t.spacing["2"]};
   }
+  .account-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: ${t.spacing["2"]};
+    font-family: ${t.font.family.sans};
+    font-size: ${t.text.sm.size};
+    line-height: ${t.text.sm.leading};
+    color: ${t.theme.foreground};
+  }
 `;
 
 /**
