@@ -93,6 +93,27 @@ func (h *Handler) refuseLeavingPersonalTeam(ctx context.Context, projectID, team
 	return h.refusePersonalTeamOf(ctx, projectID, teamID, userID)
 }
 
+// refusePersonalTeamStepDown refuses taking team admin from userID on the
+// team that is their personal team. Whoever admins a personal team is what
+// makes it personal (personalTeamOf), so the owner stepping down, or another
+// team admin demoting them, would leave them without the team that holds
+// what they create and claim.
+func (h *Handler) refusePersonalTeamStepDown(ctx context.Context, projectID, teamID, userID string) error {
+	guarded, err := h.personalTeamGuarded(ctx, projectID)
+	if err != nil || !guarded {
+		return err
+	}
+	personal, err := personalTeamOf(ctx, h.pool.Statements(), projectID, teamID, userID)
+	if err != nil {
+		return err
+	}
+	if personal {
+		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
+			"the team is the personal team of this member, who keeps admin on it: only a platform admin takes it")
+	}
+	return nil
+}
+
 // refusePersonalTeamDeactivation refuses deactivating a team that is the
 // personal team of one of its active members.
 func (h *Handler) refusePersonalTeamDeactivation(ctx context.Context, projectID, teamID string) error {
@@ -119,7 +140,7 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 	}
 	if personal {
 		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
-			"the team is the personal team of one of its members, which owns what they create and claim: only an operator takes them out of it or deactivates it")
+			"the team is the personal team of one of its members, which owns what they create and claim: only a platform admin takes them out of it or deactivates it")
 	}
 	return nil
 }

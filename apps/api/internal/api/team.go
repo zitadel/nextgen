@@ -247,11 +247,18 @@ func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams)
 
 // SetTeamRole is held to the team rule adding a member is held to: a role on
 // the team holds on every project the team holds, so a team admin or a
-// platform admin gives it (ADR 099 §2).
+// platform admin gives it (ADR 099 §2). The owner of a personal team keeps
+// admin on it: a lesser role for them is refused unless a platform admin
+// asks, since a personal team is the team its user admins.
 func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetTeamRoleParams) (api.SetTeamRoleRes, error) {
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
 		return nil, err
+	}
+	if string(req.Role) != domain.ProjectRoleAdmin {
+		if err := h.refusePersonalTeamStepDown(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+			return nil, err
+		}
 	}
 	role, err := h.teamService.SetRole(ctx, projectID, string(params.TeamID), string(params.UserID), string(req.Role))
 	if err != nil {
@@ -261,9 +268,14 @@ func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, 
 }
 
 // DeleteTeamRole takes a member's role on a team away, held as SetTeamRole is.
+// Like SetTeamRole to a lesser role, it never takes admin from the owner of a
+// personal team: only a platform admin does.
 func (h *Handler) DeleteTeamRole(ctx context.Context, params api.DeleteTeamRoleParams) (api.DeleteTeamRoleRes, error) {
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refusePersonalTeamStepDown(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
 		return nil, err
 	}
 	if err := h.teamService.RemoveRole(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
