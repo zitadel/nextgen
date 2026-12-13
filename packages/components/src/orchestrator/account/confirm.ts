@@ -78,6 +78,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
           ? html`<zl-field
               name="phrase"
               data-phrase
+              data-focus
               label=${typed.label}
               @zl-input=${(event: CustomEvent<ZlFieldInputDetail>) => {
                 context.type(event.detail.value);
