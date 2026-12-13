@@ -370,7 +370,14 @@ export const en: Record<string, string> = {
   "account.sessions.this_device": "This device",
   "account.sessions.sign_out": "Sign out",
   "account.password.title": "Password",
-  "account.password.none": "You do not have a password. A first password cannot be set here.",
+  "account.password.disabled": "Password sign-in is turned off for your account.",
+  "account.password.repeat": "Repeat new password",
+  "account.password.enter_repeat": "Type the new password again.",
+  "account.password.mismatch": "The two new passwords do not match.",
+  "account.password.set": "Set password",
+  "account.password.set_done": "Your password was set.",
+  "account.password.change_question":
+    "Other devices will be signed out and all connected apps will be disconnected.",
   "account.password.current": "Current password",
   "account.password.new": "New password",
   "account.password.change": "Change password",
@@ -392,6 +399,13 @@ export const en: Record<string, string> = {
     "Unlink this account? You can no longer sign in with it, and your personal access tokens stop working.",
   "account.accounts.last_method":
     "This account is your only way to sign in, so it cannot be unlinked.",
+  "account.sessions.sign_out_question": "Sign out {device}?",
+  "account.sessions.sign_out_others": "Sign out all other devices",
+  "account.sessions.sign_out_others_question":
+    "Sign out all other devices? They must sign in again to use this account.",
+  "account.sessions.sign_out_others_error":
+    "Some devices could not be signed out. Please try again.",
+  "account.sessions.device": "{browser} on {os}",
   "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",

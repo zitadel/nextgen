@@ -345,8 +345,14 @@ export const de: Locale = {
   "account.sessions.this_device": "Dieses Gerät",
   "account.sessions.sign_out": "Abmelden",
   "account.password.title": "Passwort",
-  "account.password.none":
-    "Du hast noch kein Passwort. Ein erstes Passwort kann hier nicht festgelegt werden.",
+  "account.password.disabled": "Die Anmeldung mit Passwort ist für dein Konto ausgeschaltet.",
+  "account.password.repeat": "Neues Passwort wiederholen",
+  "account.password.enter_repeat": "Gib das neue Passwort noch einmal ein.",
+  "account.password.mismatch": "Die beiden neuen Passwörter stimmen nicht überein.",
+  "account.password.set": "Passwort festlegen",
+  "account.password.set_done": "Dein Passwort wurde festgelegt.",
+  "account.password.change_question":
+    "Andere Geräte werden abgemeldet und alle verbundenen Apps getrennt.",
   "account.password.current": "Aktuelles Passwort",
   "account.password.new": "Neues Passwort",
   "account.password.change": "Passwort ändern",
@@ -369,6 +375,13 @@ export const de: Locale = {
     "Dieses Konto trennen? Sie können sich damit nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
   "account.accounts.last_method":
     "Dieses Konto ist Ihre einzige Anmeldemöglichkeit, daher kann die Verknüpfung nicht gelöst werden.",
+  "account.sessions.sign_out_question": "{device} abmelden?",
+  "account.sessions.sign_out_others": "Alle anderen Geräte abmelden",
+  "account.sessions.sign_out_others_question":
+    "Alle anderen Geräte abmelden? Dort muss man sich erneut anmelden, um dieses Konto zu nutzen.",
+  "account.sessions.sign_out_others_error":
+    "Einige Geräte konnten nicht abgemeldet werden. Bitte versuche es erneut.",
+  "account.sessions.device": "{browser} auf {os}",
   "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",

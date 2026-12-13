@@ -34,9 +34,13 @@ function sessionReads(sessions: () => readonly ReturnType<typeof session>[]) {
 
 const BOTH = [session("sess_here", "Firefox"), session("sess_there", "Safari")];
 
-/** Clicks the button of one session's row. */
+const CHROME_MAC =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+/** Asks to sign one session's row out, then confirms it. */
 async function signOut(element: Element, sessionId: string): Promise<void> {
-  (await found(element, `[data-session="${sessionId}"] zl-button`)).click();
+  (await found(element, `[data-session="${sessionId}"] [data-ask]`)).click();
+  (await found(element, `[data-session="${sessionId}"] [data-confirm]`)).click();
 }
 
 describe("the sessions section", () => {
@@ -136,4 +140,159 @@ describe("the sessions section", () => {
     await shows(element, 'section [role="alert"]', "Sign-out failed. Please try again.");
     await found(element, '[data-session="sess_here"]');
   });
+
+  accountTest("keeps a session when the visitor cancels its sign-out", async ({ api, mount }) => {
+    let deletes = 0;
+    api.use(
+      ...sessionReads(() => {
+        return BOTH;
+      }),
+      http.delete("*/sessions/sess_there", () => {
+        deletes += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+    (await found(element, '[data-session="sess_there"] [data-ask]')).click();
+
+    (await found(element, '[data-session="sess_there"] [data-cancel]')).click();
+
+    await found(element, '[data-session="sess_there"] [data-ask]');
+    expect(deletes).toBe(0);
+  });
+
+  accountTest(
+    "offers no sign-out of all other devices without another session",
+    async ({ api, mount }) => {
+      api.use(
+        ...sessionReads(() => {
+          return [session("sess_here", "Firefox")];
+        }),
+      );
+      const element = mount("zitadel-my-sessions");
+
+      await found(element, '[data-session="sess_here"]');
+      expect(element.shadowRoot?.querySelector('[data-ask="others"]')).toBeNull();
+    },
+  );
+
+  accountTest(
+    "signs every other session out at once and reads the list once",
+    async ({ api, mount }) => {
+      let sessions = [
+        session("sess_here", "Firefox"),
+        session("sess_there", "Safari"),
+        session("sess_third", "Edge"),
+      ];
+      let reads = 0;
+      let deletes = 0;
+      api.use(
+        ...sessionReads(() => {
+          reads += 1;
+          return sessions;
+        }),
+        http.delete("*/sessions/sess_there", () => {
+          deletes += 1;
+          sessions = sessions.filter((item) => {
+            return item.session_id !== "sess_there";
+          });
+          return new HttpResponse(null, { status: 204 });
+        }),
+        http.delete("*/sessions/sess_third", () => {
+          deletes += 1;
+          sessions = sessions.filter((item) => {
+            return item.session_id !== "sess_third";
+          });
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const element = mount("zitadel-my-sessions");
+      await found(element, '[data-session="sess_third"]');
+      const reported: unknown[] = [];
+      element.addEventListener("zitadel-profile-update", (event) => {
+        reported.push((event as CustomEvent).detail);
+      });
+
+      (await found(element, '[data-ask="others"]')).click();
+      (await found(element, "[data-confirm]")).click();
+
+      await vi.waitFor(() => {
+        expect(element.shadowRoot?.querySelector('[data-session="sess_third"]')).toBeNull();
+      });
+      expect(deletes).toBe(2);
+      expect(reads).toBe(2);
+      expect(reported).toEqual([{ section: "sessions", action: "revoke" }]);
+      await found(element, '[data-session="sess_here"]');
+    },
+  );
+
+  accountTest(
+    "says when some other sessions could not be signed out and reads the list again",
+    async ({ api, mount }) => {
+      let sessions = [
+        session("sess_here", "Firefox"),
+        session("sess_there", "Safari"),
+        session("sess_third", "Edge"),
+      ];
+      api.use(
+        ...sessionReads(() => {
+          return sessions;
+        }),
+        http.delete("*/sessions/sess_there", () => {
+          sessions = sessions.filter((item) => {
+            return item.session_id !== "sess_there";
+          });
+          return new HttpResponse(null, { status: 204 });
+        }),
+        http.delete("*/sessions/sess_third", () => {
+          return new HttpResponse(null, { status: 500 });
+        }),
+      );
+      const element = mount("zitadel-my-sessions");
+      await found(element, '[data-session="sess_third"]');
+
+      (await found(element, '[data-ask="others"]')).click();
+      (await found(element, "[data-confirm]")).click();
+
+      await shows(
+        element,
+        'section [role="alert"]',
+        "Some devices could not be signed out. Please try again.",
+      );
+      await vi.waitFor(() => {
+        expect(element.shadowRoot?.querySelector('[data-session="sess_there"]')).toBeNull();
+      });
+      await found(element, '[data-session="sess_third"]');
+    },
+  );
+
+  accountTest(
+    "names the browser and system of a session and keeps the agent as a tooltip",
+    async ({ api, mount }) => {
+      api.use(
+        ...sessionReads(() => {
+          return [session("sess_here", "Firefox"), session("sess_there", CHROME_MAC)];
+        }),
+      );
+      const element = mount("zitadel-my-sessions");
+
+      await shows(element, '[data-session="sess_there"] [title]', "Chrome on macOS");
+      const device = await found(element, '[data-session="sess_there"] [title]');
+      expect(device.getAttribute("title")).toBe(CHROME_MAC);
+    },
+  );
+
+  accountTest(
+    "names a session with an empty agent as an unknown device",
+    async ({ api, mount }) => {
+      api.use(
+        ...sessionReads(() => {
+          return [session("sess_here", "Firefox"), session("sess_there", "")];
+        }),
+      );
+      const element = mount("zitadel-my-sessions");
+
+      await shows(element, '[data-session="sess_there"] [title]', "Unknown device");
+    },
+  );
 });
