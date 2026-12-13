@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
   exchangeSession,
+  getSession,
   startFlow,
   submitStep,
   getCurrentStep,
@@ -24,6 +25,9 @@ type SessionRequest = { method: string; credentials: RequestCredentials; project
 
 const sessionRequests: SessionRequest[] = [];
 
+/** The project the platform's session read answers with. */
+let platformSessionProject = PROJECT_ID;
+
 /**
  * Records one request to the session endpoints for the assertions below.
  *
@@ -39,6 +43,9 @@ function recordSessionRequest(request: Request): SessionRequest {
 }
 
 const server = setupServer(
+  http.get(`${API_BASE}/api/v1/platform/sessions/me`, () => {
+    return HttpResponse.json({ id: "sess_1", project_id: platformSessionProject });
+  }),
   http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me/csrf`, ({ request }) => {
     sessionRequests.push(recordSessionRequest(request));
     return HttpResponse.json({ csrf_token: "csrf_test" });
@@ -141,5 +148,23 @@ describe("flows", () => {
       "GET /api/v1/platform/flows/flow_1",
       "POST /api/v1/platform/flows/flow_1/submit",
     ]);
+  });
+});
+
+describe("getSession on the platform", () => {
+  it("reads the platform's own session, and only one that names the handle's project", async () => {
+    const { client } = resolveApi(
+      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
+      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
+      "test",
+    );
+    const handle = { projectId: PROJECT_ID, platform: true };
+
+    platformSessionProject = PROJECT_ID;
+    expect(await getSession(client, handle)).toMatchObject({ id: "sess_1" });
+
+    platformSessionProject = "proj_other";
+    expect(await getSession(client, handle)).toBeNull();
+    platformSessionProject = PROJECT_ID;
   });
 });

@@ -83,7 +83,9 @@ export const Route = createFileRoute("/_authed")({
       }
       return { session };
     }
-    if (named) {
+    // A selection of the platform the person no longer holds, filled in
+    // before their access was read again, goes the same way.
+    if (named || (!root && selectsPlatformProject(search))) {
       throw redirect({ ...here, search: { ...leaf.search, project: root } });
     }
     // `/`, a project's Overview, is where arriving at the console lands; the

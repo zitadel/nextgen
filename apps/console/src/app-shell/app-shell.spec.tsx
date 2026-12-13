@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Receipt } from "lucide-react";
 import { http, HttpResponse } from "msw";
@@ -453,6 +453,57 @@ describe("platform root", () => {
   it("takes the platform out of a URL that names it, keeping the screen the root's", async () => {
     const router = renderShell("/teams?project=proj_platform");
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams"));
+    await waitFor(() => expectAtTheRoot(router));
+  });
+
+  it("leaves the platform when the person no longer holds it, for their own project", async () => {
+    const router = renderShell("/teams");
+    await waitFor(() => expectAtTheRoot(router));
+    // Their access is taken while the console is open, and read again once
+    // the last answer is old.
+    server.use(
+      http.get(PLATFORM, () =>
+        HttpResponse.json({ code: "proj.not_found", message: "Not found" }, { status: 404 }),
+      ),
+    );
+    const realNow = Date.now.bind(Date);
+    const later = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 61_000);
+    try {
+      await act(() => router.navigate({ to: "/users", search: {} }));
+
+      await waitFor(() =>
+        expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+      );
+      expect(router.state.resolvedLocation?.pathname).toBe("/users");
+      expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    } finally {
+      later.mockRestore();
+    }
+  });
+
+  it("lands a platform admin with one project of their own on that project's Overview", async () => {
+    const router = renderShell("/");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/");
+  });
+
+  it("lands a platform admin with several projects on Projects, at the root", async () => {
+    server.use(
+      http.get(MY_PROJECTS, () =>
+        HttpResponse.json({
+          projects: [
+            { id: "proj_1", name: "console-dev" },
+            { id: "proj_2", name: "shop" },
+          ],
+        }),
+      ),
+    );
+    const router = renderShell("/");
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
     await waitFor(() => expectAtTheRoot(router));
   });
 

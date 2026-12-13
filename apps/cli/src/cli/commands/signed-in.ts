@@ -209,7 +209,10 @@ export function PlatformAsYou<
  */
 export function PlatformTeams<
   TBase extends CommandClass<EnvironmentCommand> &
-    Pick<typeof EnvironmentCommand, "baseFlags" | "enableJsonFlag" | "flags" | "targetsProject">,
+    Pick<
+      typeof EnvironmentCommand,
+      "args" | "baseFlags" | "enableJsonFlag" | "flags" | "targetsProject"
+    >,
 >(Base: TBase) {
   const AsYou = PlatformAsYou(Base);
   const { project: _project, ...flags } = AsYou.baseFlags as typeof AsYou.baseFlags & {
@@ -219,6 +222,7 @@ export function PlatformTeams<
     // oclif reads a command's statics up the chain of classes only while each
     // declares a static of its own, so this mixin declares the ones it passes on.
     static override baseFlags = flags as typeof AsYou.baseFlags;
+    static override args: TBase["args"] = Base.args;
     static override enableJsonFlag = Base.enableJsonFlag;
     static override flags = Base.flags;
     static override targetsProject = false;

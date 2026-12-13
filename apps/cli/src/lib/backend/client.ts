@@ -196,12 +196,15 @@ export function onThePlatform(client: ZitadelClient): ZitadelClient {
         return Reflect.get(client, property);
       }
       const own = PLATFORM_OPERATIONS.get(name);
-      if (own === undefined) {
+      const call: unknown = own === undefined ? undefined : Reflect.get(client, own);
+      if (typeof call !== "function") {
         return () => {
-          return Promise.reject(new Error(`The platform has no ${name}`));
+          return Promise.reject(
+            new InvalidError(`${name} acts on a project, and the platform has no operation for it`),
+          );
         };
       }
-      return platformCall(Reflect.get(client, own) as Callable);
+      return platformCall(call as Callable);
     },
   });
 }

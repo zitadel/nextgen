@@ -146,6 +146,74 @@ describe("platform admin list", () => {
   });
 });
 
+describe("platform team role get", () => {
+  it("reads a platform team member's role on /platform as you, naming no project", async ({
+    server,
+    dir,
+  }) => {
+    await signInAt(dir, "person_signed_in");
+    const arrived: string[] = [];
+    server.use(
+      http.get(`${SERVER}/api/v1/platform/teams/team_1`, ({ request }) => {
+        arrived.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+        return HttpResponse.json({ id: "team_1", name: "Support", status: "active" });
+      }),
+      http.get(`${SERVER}/api/v1/platform/users/user_1`, ({ request }) => {
+        arrived.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+        return HttpResponse.json({ id: "user_1", identifier: "ada@example.com", attributes: {} });
+      }),
+      http.get(`${SERVER}/api/v1/platform/teams/team_1/memberships/user_1/role`, ({ request }) => {
+        arrived.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+        return HttpResponse.json({
+          team_id: "team_1",
+          user_id: "user_1",
+          role: "admin",
+          role_assignment_id: "asgn_1",
+          created_at: "2026-12-12T00:00:00.000Z",
+        });
+      }),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "get",
+      "team_1",
+      "user_1",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode, res.stdout).toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({ data: { role: "admin" } });
+    expect(arrived).toEqual([
+      "/api/v1/platform/teams/team_1 Bearer person_signed_in",
+      "/api/v1/platform/users/user_1 Bearer person_signed_in",
+      "/api/v1/platform/teams/team_1/memberships/user_1/role Bearer person_signed_in",
+    ]);
+  });
+
+  it("takes no --project, since the platform is no project", async ({ dir }) => {
+    await signInAt(dir, "person_signed_in");
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "get",
+      "team_1",
+      "user_1",
+      "--project",
+      "proj_other",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode).not.toBe(0);
+  });
+});
+
 describe("ZITADEL_TOKEN", () => {
   it("acts as you without a sign-in", async ({ server, dir }) => {
     const credentials = platformAdmins(server);

@@ -172,12 +172,14 @@ export async function getSession(
     return null;
   }
   try {
+    // The platform's session is read on its own path, and still names the
+    // platform's id, which the handle carries: the same check holds for both.
     const id = projectIdOf(project);
-    if (id === undefined) {
-      return await getMyPlatformSession(client, apiRequestInit);
-    }
-    const session = await getMySession(client, id, apiRequestInit);
-    return session.project_id === id ? session : null;
+    const session =
+      id === undefined
+        ? await getMyPlatformSession(client, apiRequestInit)
+        : await getMySession(client, id, apiRequestInit);
+    return session.project_id === projectId ? session : null;
   } catch (error) {
     if (apiErrorCode(error) === "sess.project_mismatch") {
       return null;

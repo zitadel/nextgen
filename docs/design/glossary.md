@@ -21,7 +21,7 @@ Three layers. Long-form in [`api/hierarchy.md`](api/hierarchy.md).
 | **Team** | A tenant-grouping inside any project. Two canonical shapes: (a) a team inside the **platform project** represents a paying customer / developer account; (b) a team inside a **customer project** represents a B2B end-customer tenant. Same resource, different project context. |
 | **User** | An identity inside any project. A user inside the platform project is what used to be called a "platform_user" (a developer/admin). A user inside a customer project is an end-user. Team participation attaches users to teams; lifecycle ownership is explicit policy. |
 
-Discovering the platform project's `project_id` from the server is target design (the planned `/capabilities` endpoint — see [`api/conventions.md`](api/conventions.md#direction-not-shipped)); no discovery endpoint is shipped today. Self-hosted runs a singleton platform project; cloud resolves whichever project is the caller's platform project.
+A client never names the platform project by its id: the platform's operations live under `/api/v1/platform/…` and have operation ids of their own (`queryPlatformUsers` beside `queryUsers`, `getMyPlatformUser` beside `getMyUser`), the CLI reaches them with `zitadel platform …`, and `/api/v1/projects/<platform id>/…` answers 404 ([ADR 101](../adrs/101-project-in-the-path-and-the-platform-tree.md)). Responses still carry the id where a resource names its project. In the console the platform is the **root**: its screens are `/users`, `/teams` and the rest with no `?project=`, for someone who may act on it.
 
 ---
 

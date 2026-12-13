@@ -174,11 +174,11 @@ which ships in this package.
 * [`zitadel platform team deactivate ID`](#zitadel-platform-team-deactivate-id)
 * [`zitadel platform team get ID`](#zitadel-platform-team-get-id)
 * [`zitadel platform team list`](#zitadel-platform-team-list)
-* [`zitadel platform team member add`](#zitadel-platform-team-member-add)
-* [`zitadel platform team member rm`](#zitadel-platform-team-member-rm)
-* [`zitadel platform team role get`](#zitadel-platform-team-role-get)
-* [`zitadel platform team role rm`](#zitadel-platform-team-role-rm)
-* [`zitadel platform team role set`](#zitadel-platform-team-role-set)
+* [`zitadel platform team member add TEAM USER`](#zitadel-platform-team-member-add-team-user)
+* [`zitadel platform team member rm TEAM USER`](#zitadel-platform-team-member-rm-team-user)
+* [`zitadel platform team role get TEAM USER`](#zitadel-platform-team-role-get-team-user)
+* [`zitadel platform team role rm TEAM USER`](#zitadel-platform-team-role-rm-team-user)
+* [`zitadel platform team role set TEAM USER ROLE`](#zitadel-platform-team-role-set-team-user-role)
 * [`zitadel platform team update ID`](#zitadel-platform-team-update-id)
 * [`zitadel platform user create`](#zitadel-platform-user-create)
 * [`zitadel platform user delete ID`](#zitadel-platform-user-delete-id)
@@ -2788,14 +2788,18 @@ EXAMPLES
   $ zitadel platform team list --filter created_at=equals:<value> --sort created_at:desc
 ```
 
-## `zitadel platform team member add`
+## `zitadel platform team member add TEAM USER`
 
 Add an existing platform user to a platform team.
 
 ```
 USAGE
-  $ zitadel platform team member add [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry]
+  $ zitadel platform team member add TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--dry-run] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The user, by their identifier or their id.
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
@@ -2819,14 +2823,18 @@ EXAMPLES
   $ zitadel platform team member add Support alice@acme.com
 ```
 
-## `zitadel platform team member rm`
+## `zitadel platform team member rm TEAM USER`
 
 Remove a member from a platform team.
 
 ```
 USAGE
-  $ zitadel platform team member rm [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry]
+  $ zitadel platform team member rm TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The user, by their identifier or their id.
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
@@ -2851,14 +2859,18 @@ EXAMPLES
   $ zitadel platform team member rm Support alice@acme.com
 ```
 
-## `zitadel platform team role get`
+## `zitadel platform team role get TEAM USER`
 
 Show the role a member holds on a platform team.
 
 ```
 USAGE
-  $ zitadel platform team role get [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--telemetry] [--fields <value>]
+  $ zitadel platform team role get TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The member, by their identifier or their id.
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
@@ -2885,14 +2897,18 @@ EXAMPLES
   $ zitadel platform team role get Support alice@acme.com --json
 ```
 
-## `zitadel platform team role rm`
+## `zitadel platform team role rm TEAM USER`
 
 Take a member's role on a platform team away; they stay a member.
 
 ```
 USAGE
-  $ zitadel platform team role rm [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry]
+  $ zitadel platform team role rm TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The member, by their identifier or their id.
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
@@ -2917,14 +2933,20 @@ EXAMPLES
   $ zitadel platform team role rm Support alice@acme.com
 ```
 
-## `zitadel platform team role set`
+## `zitadel platform team role set TEAM USER ROLE`
 
 Give a platform team member admin, editor or viewer on the team.
 
 ```
 USAGE
-  $ zitadel platform team role set [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry]
+  $ zitadel platform team role set TEAM USER ROLE [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--dry-run] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The member, by their identifier or their id.
+  ROLE  (admin|editor|viewer) admin manages the team and administers its projects, editor changes them, viewer reads
+        them.
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.

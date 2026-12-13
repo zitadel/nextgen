@@ -243,6 +243,26 @@ async function failed(cwd: string, ...argv: string[]): Promise<unknown> {
   return JSON.parse(stdout) as unknown;
 }
 
+describe("zitadel api with the folder's project secret", () => {
+  it("searches the secret's own project, which needs no one signed in", async ({ dir }) => {
+    const envelope = await api(dir, "search", "--field", "query=alice", "--dry-run");
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/platform/search" },
+    });
+  });
+
+  it("reads the platform's admins only as a person signed in", async ({ dir }) => {
+    const cwd = await makeProject(dir, { linked: true });
+
+    expect(await failed(cwd, "listPlatformAdmins", "--dry-run")).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("listPlatformAdmins is called as you"),
+    });
+  });
+});
+
 describe("zitadel api --project on an operation that needs no credential", () => {
   it("fills the project --project names", async ({ dir }) => {
     const envelope = await api(
