@@ -57,6 +57,7 @@ export interface TypedConfirmation {
 export function renderConfirmed(context: AccountSectionContext, action: ConfirmedAction) {
   if (context.confirming !== action.key) {
     return html`<zl-button
+      part="action"
       data-ask=${action.key}
       hierarchy="outline"
       size="small"
@@ -71,11 +72,12 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
   const ready =
     typed === undefined || context.typed.trim().toLowerCase() === typed.phrase.toLowerCase();
   return html`
-    <div class="account-confirm" role="group" aria-label=${action.question}>
-      <span>${action.question}</span>
+    <div part="confirm" class="account-confirm" role="group" aria-label=${action.question}>
+      <span part="confirm-question">${action.question}</span>
       ${
         typed
           ? html`<zl-field
+              part="control"
               name="phrase"
               data-phrase
               data-focus
@@ -86,8 +88,9 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
             ></zl-field>`
           : nothing
       }
-      <div class="account-actions">
+      <div part="actions" class="account-actions">
         <zl-button
+          part="action"
           data-confirm
           size="small"
           label=${action.label}
@@ -99,6 +102,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
           }}
         ></zl-button>
         <zl-button
+          part="action"
           data-cancel
           data-focus
           hierarchy="outline"

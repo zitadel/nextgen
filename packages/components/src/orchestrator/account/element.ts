@@ -2,10 +2,12 @@ import { apiErrorCode } from "@zitadel/api/runtime/fetch";
 import { adoptStyles, css, html, nothing, type LitElement, type TemplateResult } from "lit";
 
 import { emit } from "../../internal/emit.js";
+import { syncStates } from "../../internal/states.js";
 import { property } from "../../internal/property.js";
 import { apiRequestInit, csrfRequestInit } from "../api-client.js";
 import { signInAgainHref } from "../return-path.js";
 import { isNoSession } from "../session-controller.js";
+import { stampExportparts } from "../exportparts.js";
 import { focusVisibleStyles, t } from "../../styles/index.js";
 
 import { accountBaseStyles, ZitadelMyBase } from "./base.js";
@@ -80,6 +82,16 @@ export interface ZitadelProfileUpdateDetail {
  * @csspart section-title - The heading of an embedded section.
  * @csspart state - A loading, signed-out, empty or error message.
  * @csspart retry - The button that reads a failed section again.
+ * @csspart sign-in - The "Sign in again" link.
+ * @slot heading - Replaces the text of the section's heading.
+ * @slot empty - Replaces the message of an empty section.
+ * @slot signed-out - Replaces the message shown when nobody is signed in.
+ * @slot actions - Extra controls after the section, once its data is shown.
+ * @cssstate loading - The identity or the section's data is being read.
+ * @cssstate error - Loading or a write failed.
+ * @cssstate empty - The section has nothing to show.
+ * @cssstate signed-out - Nobody is signed in.
+ * @cssstate confirming - A question or an inline edit is open.
  * @fires {CustomEvent<ZitadelProfileUpdateDetail>} zitadel-profile-update - A write of the section succeeded.
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The visitor signed out in this section, or deleted the account.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
@@ -138,6 +150,8 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
    */
   @property({ type: Boolean, reflect: true }) accessor embedded = false;
 
+  private readonly internals = this.attachInternals();
+
   private readonly sectionStates = new Map<string, SectionState>();
 
   // The newest read of the section, so an older answer that arrives late is dropped.
@@ -181,6 +195,21 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     if (this.session.userId && !this.sectionStates.has(this.definition.id)) {
       void this.load(this.definition);
     }
+    stampExportparts(this.renderRoot);
+    const signedIn = Boolean(this.session.userId);
+    const current = this.stateOf(this.definition);
+    syncStates(this.internals.states, {
+      loading: signedIn ? current.status === "loading" : !this.identitySettled,
+      error: signedIn
+        ? current.status === "error" || current.writeError !== ""
+        : this.session.errorMessage !== "",
+      empty:
+        signedIn &&
+        current.status === "ready" &&
+        this.renderRoot.querySelector("[data-empty]") !== null,
+      "signed-out": !signedIn && this.identitySettled && this.session.errorMessage === "",
+      confirming: current.confirming !== "",
+    });
   }
 
   override render() {
@@ -192,11 +221,12 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
           <h1
+            id="heading"
             slot="header"
             part="heading"
             class="title ${this.suppressHeader ? "sr-only" : ""}"
           >
-            ${this.text(this.definition.title)}
+            <slot name="heading">${this.text(this.definition.title)}</slot>
           </h1>
           ${body}
         </zl-card>
@@ -216,9 +246,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
           ${this.text("account.session.error")}
         </p>`;
       }
-      return html`<p part="state" class="state" role="status">
-        ${this.text("account.signed_out")}
-      </p>`;
+      return html`<slot name="signed-out">
+        <p part="state" class="state" role="status">${this.text("account.signed_out")}</p>
+      </slot>`;
     }
     return this.renderSection(this.definition);
   }
@@ -245,21 +275,21 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         part="section"
         class="section"
         data-section=${section.id}
-        aria-label=${this.embedded ? nothing : this.text(section.title)}
-        aria-labelledby=${this.embedded ? "section-title" : nothing}
+        aria-labelledby=${this.embedded ? "section-title" : "heading"}
         tabindex="-1"
         aria-busy=${current.status === "loading" || current.busy ? "true" : "false"}
       >
         ${
           this.embedded
             ? html`<h2 id="section-title" part="section-title" class="section-title">
-                ${this.text(section.title)}
+                <slot name="heading">${this.text(section.title)}</slot>
               </h2>`
             : nothing
         }
         <p role="alert" part=${alert ? "state" : nothing} class=${alert ? "state" : "live"}>${alert}</p>
         <p role="status" part=${notice || signInHref ? "state" : nothing} class=${notice || signInHref ? "state" : "live"}>${notice}${signInHref ? html`<a part="sign-in" class="sign-in" href=${signInHref}>${this.text("account.sign_in_again")}</a>` : nothing}</p>
         ${this.renderSectionContent(section, current)}
+        ${current.status === "ready" ? html`<slot name="actions"></slot>` : nothing}
       </section>
     `;
   }
@@ -287,7 +317,11 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       `;
     }
     if (section.isEmpty?.(current.data)) {
-      return html`<p part="state" class="state">${this.text(section.emptyMessage ?? "account.section.empty")}</p>`;
+      return html`<slot name="empty" data-empty>
+        <p part="state" class="state">
+          ${this.text(section.emptyMessage ?? "account.section.empty")}
+        </p>
+      </slot>`;
     }
     return section.render(current.data, this.contextFor(section));
   }

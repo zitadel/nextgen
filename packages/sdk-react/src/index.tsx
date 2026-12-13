@@ -486,7 +486,15 @@ ZitadelLogin.displayName = "ZitadelLogin";
  * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
  * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
  */
-export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelLogoutProps = ZitadelLogoutWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: React.ReactNode;
+  };
 
 /**
  * Renders the sign-out control as a React component that wraps the `<zitadel-logout>` widget.
@@ -532,7 +540,9 @@ export const ZitadelLogout = React.forwardRef<ZitadelLogoutElement, ZitadelLogou
         ref={ref}
         onZitadelSignout={onSignout && ((event) => withDetail(event, onSignout))}
         onZitadelSessionError={onSessionError && ((event) => withDetail(event, onSessionError))}
-      />
+      >
+        {props.children}
+      </ZitadelLogoutElementReact>
     );
   },
 );
@@ -546,7 +556,15 @@ ZitadelLogout.displayName = "ZitadelLogout";
  * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
  * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
  */
-export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelSessionProps = ZitadelSessionWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: React.ReactNode;
+  };
 
 /**
  * Renders the signed-in "signed in as" card with a sign-out action as a React component that
@@ -598,7 +616,9 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
         ref={ref}
         onZitadelSignout={onSignout && ((event) => withDetail(event, onSignout))}
         onZitadelSessionError={onSessionError && ((event) => withDetail(event, onSessionError))}
-      />
+      >
+        {props.children}
+      </ZitadelSessionElementReact>
     );
   },
 );
@@ -641,7 +661,7 @@ type MyWidgetProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
     /**
      * The `<zitadel-my-*>` sections nested in the page, each one a tab of it, in written order.
-     * Other children are not shown.
+     * Other children are not shown, unless they name one of the page's slots with `slot`.
      *
      * @defaultValue Unset: the page shows its registry tabs.
      */

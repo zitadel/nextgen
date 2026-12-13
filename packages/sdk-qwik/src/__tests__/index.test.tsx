@@ -355,6 +355,18 @@ describe("ZitadelLogin", () => {
 });
 
 describe("ZitadelLogout", () => {
+  it("passes its children to the slots of the element", async () => {
+    const host = await renderWidget(
+      <ZitadelLogout project={project}>
+        <a slot="actions" href="/help">
+          Help
+        </a>
+      </ZitadelLogout>,
+    );
+
+    expect(host.querySelector(`${widgetTags.logout} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", async () => {
     const host = await renderWidget(<ZitadelLogout project={project} />);
     const el = host.querySelector<ZitadelLogoutElement>(widgetTags.logout);
@@ -437,6 +449,18 @@ describe("ZitadelLogout", () => {
 });
 
 describe("ZitadelSession", () => {
+  it("passes its children to the slots of the element", async () => {
+    const host = await renderWidget(
+      <ZitadelSession project={project}>
+        <a slot="actions" href="/help">
+          Help
+        </a>
+      </ZitadelSession>,
+    );
+
+    expect(host.querySelector(`${widgetTags.session} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", async () => {
     const host = await renderWidget(<ZitadelSession project={project} />);
     const el = host.querySelector<ZitadelSessionElement>(widgetTags.session);

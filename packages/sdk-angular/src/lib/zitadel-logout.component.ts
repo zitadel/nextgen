@@ -55,7 +55,7 @@ import "@zitadel/components";
     [attr.theme]="theme() ?? null"
     (zitadel-signout)="forwardSignout($event)"
     (zitadel-session-error)="forwardSessionError($event)"
-  ></zitadel-logout>`,
+  ><ng-content></ng-content></zitadel-logout>`,
 })
 export class ZitadelLogout {
   /**

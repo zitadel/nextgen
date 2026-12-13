@@ -1,7 +1,9 @@
 import { css, html, nothing } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
+import { syncStates } from "../internal/states.js";
 
+import { stampExportparts } from "./exportparts.js";
 import { LocaleController } from "./locale-controller.js";
 import type { Locale } from "./locales/index.js";
 import { resolveApi } from "./resolve-api.js";
@@ -49,6 +51,15 @@ import "../atoms/index.js";
  * A "Continue" action is intentionally omitted for now: the post-sign-in
  * destination contract is still being decided. Consumers redirect after
  * sign-in via the `<zitadel-login>` `post-sign-in-url`.
+ * @csspart heading - The heading.
+ * @csspart identity - The line naming the signed-in user.
+ * @csspart action - The sign-out button.
+ * @csspart state - The error message.
+ * @slot heading - Replaces the text of the heading.
+ * @slot actions - Extra controls after the sign-out button.
+ * @cssstate loading - The identity is being read, or the sign-out is in flight.
+ * @cssstate error - Loading the session or signing out failed.
+ * @cssstate signed-out - Nobody is signed in.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 
@@ -132,10 +143,17 @@ export class ZitadelSession extends ZitadelSurface {
     | Readonly<Record<string, Partial<Locale>>>
     | undefined;
 
+  private readonly internals = this.attachInternals();
+
+  @state() private accessor identitySettled = false;
+
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
     (key) => this.i18n.text(key),
+    () => {
+      this.identitySettled = true;
+    },
   );
 
   private readonly i18n = new LocaleController(this, () => ({
@@ -147,6 +165,19 @@ export class ZitadelSession extends ZitadelSurface {
     // No tenant branding payload on this surface (yet) — the theme resolves
     // from the element preference and the variant fallback.
     this.applySurfaceTheme(undefined);
+  }
+
+  /**
+   * Forwards the parts of the atoms and sets the custom states after every render.
+   */
+  override updated(): void {
+    stampExportparts(this.renderRoot);
+    const failed = this.session.errorMessage !== "";
+    syncStates(this.internals.states, {
+      loading: !this.identitySettled || this.session.loading,
+      error: failed,
+      "signed-out": this.identitySettled && !this.session.userId && !failed,
+    });
   }
 
   /** Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. */
@@ -192,18 +223,19 @@ export class ZitadelSession extends ZitadelSurface {
     return html`
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
-          <h1 slot="header" class="title ${this.suppressHeader ? "sr-only" : ""}">
-            ${this.heading || this.i18n.text("signed-in.heading")}
+          <h1 slot="header" part="heading" class="title ${this.suppressHeader ? "sr-only" : ""}">
+            <slot name="heading">${this.heading || this.i18n.text("signed-in.heading")}</slot>
           </h1>
           ${
             this.session.label
-              ? html`<p slot=${this.suppressHeader ? nothing : "header"} class="identity">
+              ? html`<p slot=${this.suppressHeader ? nothing : "header"} part="identity" class="identity">
                 ${this.session.label}
               </p>`
               : nothing
           }
 
           <zl-button
+            part="action"
             hierarchy="primary"
             size="medium"
             block
@@ -212,10 +244,11 @@ export class ZitadelSession extends ZitadelSurface {
             label=${this.logoutLabel || this.i18n.text("signed-in.logout")}
             @zl-submit=${this.handleLogout}
           ></zl-button>
+          <slot name="actions"></slot>
 
           ${
             this.session.errorMessage
-              ? html`<p class="error" role="alert">${this.session.errorMessage}</p>`
+              ? html`<p part="state" class="error" role="alert">${this.session.errorMessage}</p>`
               : nothing
           }
         </zl-card>

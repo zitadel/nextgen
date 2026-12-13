@@ -5,6 +5,7 @@ import type { ZitadelProject } from "@zitadel/api/config";
 
 import type { ThemeMode } from "../theme-controller.js";
 import type { AppLocales } from "../locales/translations.js";
+import { TAB_EXPORTPARTS } from "./parts.js";
 
 import "../zitadel-my-accounts.js";
 import "../zitadel-my-apps.js";
@@ -92,6 +93,8 @@ function sectionTab(id: string, titleKey: string, tag: StaticValue): MyTab {
     id,
     titleKey,
     render: (props) => html`<${tag}
+      part="tab-content"
+      exportparts=${TAB_EXPORTPARTS}
       embedded
       .project=${props.project}
       project-id=${props.projectId}

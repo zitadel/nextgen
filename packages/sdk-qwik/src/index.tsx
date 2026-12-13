@@ -720,7 +720,9 @@ export const ZitadelLogout = component$<ZitadelLogoutProps>((props) => {
         bindLogoutConfig(el, props);
       }}
       {...logoutAttrs(props)}
-    />
+    >
+      <Slot />
+    </zitadel-logout>
   );
 });
 
@@ -797,7 +799,9 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
         bindSessionConfig(el, props);
       }}
       {...sessionAttrs(props)}
-    />
+    >
+      <Slot />
+    </zitadel-session>
   );
 });
 

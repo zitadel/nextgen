@@ -19,6 +19,28 @@ import type { AccountSection } from "./account/section.js";
  * @csspart section-title - The heading of an embedded section.
  * @csspart state - A loading, signed-out, empty or error message.
  * @csspart retry - The button that reads the section again after a failure.
+ * @csspart list - The list.
+ * @csspart item - One entry of the list.
+ * @csspart item-body - The text of an entry.
+ * @csspart item-title - The name of an entry.
+ * @csspart item-detail - A secondary line of an entry.
+ * @csspart note - An explaining or empty text.
+ * @csspart form - The form.
+ * @csspart control - The inputs.
+ * @csspart action - The buttons.
+ * @csspart actions - A row of buttons.
+ * @csspart confirm - A question before an action runs.
+ * @csspart confirm-question - The text of that question.
+ * @csspart sign-in - The "Sign in again" link.
+ * @slot heading - Replaces the text of the heading.
+ * @slot empty - Replaces the message of an empty section.
+ * @slot signed-out - Replaces the message shown when nobody is signed in.
+ * @slot actions - Extra controls after the section, once its data is shown.
+ * @cssstate loading - The identity or the section's data is being read.
+ * @cssstate error - Loading or a write failed.
+ * @cssstate empty - The section has nothing to show.
+ * @cssstate signed-out - Nobody is signed in.
+ * @cssstate confirming - A question or an inline edit is open.
  * @fires {CustomEvent<ZitadelProfileUpdateDetail>} zitadel-profile-update - A passkey was added or removed.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */

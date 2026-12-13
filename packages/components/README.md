@@ -268,6 +268,11 @@ payload's `liquid_template` field; a dedicated declarative `template`
 surface on `<zitadel-login>` is not yet exposed. The orchestrator otherwise
 renders the bundled `default.liquid`. Tracked as a follow-up.
 
+The account elements (`<zitadel-my-*>`, `<zitadel-my-profile>`), `<zitadel-session>`
+and `<zitadel-logout>` add `::part()` names, `:state()` custom states and slots. The
+naming scheme and examples are in
+[Customize the account page](https://github.com/zitadel/nextgen/blob/main/apps/docs/content/docs/sdks/my-profile.mdx).
+
 ## Server rendering and late configuration
 
 A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project and fetch the identity once, with whatever resolved first.

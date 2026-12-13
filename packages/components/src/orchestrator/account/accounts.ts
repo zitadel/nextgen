@@ -40,10 +40,10 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
   const provider = link.connection_name || link.connection_id;
   const time = formatTimestamp(link.created_at, context.language);
   return html`
-    <li class="account-item" data-link=${link.id}>
-      <div class="account-item-body">
-        <span>${provider}</span>
-        <span class="account-item-detail">
+    <li part="item" class="account-item" data-link=${link.id}>
+      <div part="item-body" class="account-item-body">
+        <span part="item-title">${provider}</span>
+        <span part="item-detail" class="account-item-detail">
           ${
             link.email
               ? context.text("account.accounts.linked_email", {
@@ -92,7 +92,7 @@ export const accountsSection: AccountSection<readonly ListMyIdentityLinks200Iden
   },
   render(links, context) {
     return html`
-        <ul class="account-list">
+        <ul part="list" class="account-list">
           ${links.map((link) => {
             return renderLink(link, context);
           })}
