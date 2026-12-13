@@ -694,6 +694,60 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
 	})
 
+	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
+		deployed := newIdpFixture(t)
+		connection := deployed.create(t, helpers.OIDCConnection("google"))
+		revision := func(t *testing.T, id string, password bool) string {
+			t.Helper()
+			var doc map[string]any
+			require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
+			authMethods, ok := doc["x-auth-methods"].(map[string]any)
+			require.True(t, ok, "the default human-user schema has no x-auth-methods object")
+			authMethods["password"] = map[string]any{"enabled": password}
+			doc["$id"] = helpers.BuiltinSchemaBaseURL + "/" + id + ".json"
+			raw, err := json.Marshal(doc)
+			require.NoError(t, err)
+			return harness.CreateUserSchema(t, deployed.project, string(raw))
+		}
+		createdUnder := revision(t, "unlink-with-password", true)
+		pinned := revision(t, "unlink-without-password", false)
+
+		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.project.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "unlink.deployed@example.com"),
+		})
+		require.NoError(t, err)
+		require.NoError(t, userService.SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: deployed.project.ID, UserID: user.ID, Password: "a-fine-long-password",
+		}))
+		only := &domain.IDPIdentityLink{ProjectID: deployed.project.ID, ConnectionID: connection.ID, Subject: "subject-deployed", UserID: user.ID}
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), only))
+
+		_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), deployed.project.ID, domain.Origin{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary})
+		require.NoError(t, err)
+		release, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{
+			ProjectID: deployed.project.ID,
+			Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindSchema, RevisionID: pinned}},
+		})
+		require.NoError(t, err)
+		_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
+			ProjectID: deployed.project.ID,
+			ReleaseID: release.Release.ID,
+			To:        domain.DeployToPrimary(),
+			Reason:    domain.DeploymentReasonDeploy,
+		})
+		require.NoError(t, err)
+
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, deployed.project.ID, user.ID)))
+
+		status, code := refusal(t, unlink(t, client, only.ID))
+		assert.Equal(t, http.StatusConflict, status)
+		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
+	})
+
 	t.Run("unlinking records the event", func(t *testing.T) {
 		// A claimed project: its events are listed.
 		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
