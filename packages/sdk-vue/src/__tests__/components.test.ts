@@ -27,6 +27,7 @@ import ZitadelMyProfile from "../components/ZitadelMyProfile";
 import ZitadelMyDetails from "../components/ZitadelMyDetails";
 import ZitadelMyPassword from "../components/ZitadelMyPassword";
 import ZitadelMyAccounts from "../components/ZitadelMyAccounts";
+import ZitadelMyApps from "../components/ZitadelMyApps";
 import ZitadelMySessions from "../components/ZitadelMySessions";
 import { widgetHandlers } from "../components/events";
 import { businessLocales, configureZitadel } from "../index";
@@ -40,6 +41,7 @@ import type {
   ZitadelMyProfileProps,
   ZitadelMyPasswordProps,
   ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
   ZitadelMyDetailsProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
@@ -62,6 +64,7 @@ function mountWithInstanceRef(
   child:
     | typeof ZitadelMyPassword
     | typeof ZitadelMyAccounts
+    | typeof ZitadelMyApps
     | typeof ZitadelMyProfile
     | typeof ZitadelMyDetails
     | typeof ZitadelMySessions
@@ -163,6 +166,12 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyAccountsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyAccountsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyAppsProps is accepted by ZitadelMyApps", () => {
+    type Accepted = InstanceType<typeof ZitadelMyApps>["$props"];
+
+    expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -686,6 +695,7 @@ type WidgetProps = {
   myDetails: InstanceType<typeof ZitadelMyDetails>["$props"];
   myPassword: InstanceType<typeof ZitadelMyPassword>["$props"];
   myAccounts: InstanceType<typeof ZitadelMyAccounts>["$props"];
+  myApps: InstanceType<typeof ZitadelMyApps>["$props"];
   mySessions: InstanceType<typeof ZitadelMySessions>["$props"];
 };
 
@@ -699,6 +709,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myProfile: ZitadelMyProfile,
     myPassword: ZitadelMyPassword,
     myAccounts: ZitadelMyAccounts,
+    myApps: ZitadelMyApps,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
   }[widget];

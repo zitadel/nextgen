@@ -5,6 +5,7 @@ import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from ".
 import { ZitadelMyDetails } from "../index";
 import { ZitadelMyPassword } from "../index";
 import { ZitadelMyAccounts } from "../index";
+import { ZitadelMyApps } from "../index";
 import { ZitadelMySessions } from "../index";
 import {
   type ZitadelWidgetName,
@@ -49,6 +50,7 @@ async function renderAttributes(
     myProfile: ZitadelMyProfile,
     myPassword: ZitadelMyPassword,
     myAccounts: ZitadelMyAccounts,
+    myApps: ZitadelMyApps,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
   }[widget];
@@ -65,6 +67,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myPassword: ZITADEL_MY_EVENT_HANDLERS,
     myAccounts: ZITADEL_MY_EVENT_HANDLERS,
+    myApps: ZITADEL_MY_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
@@ -81,6 +84,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
         ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
         ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
@@ -88,6 +92,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myPassword" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myAccounts" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myApps" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });

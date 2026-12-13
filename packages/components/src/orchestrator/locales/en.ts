@@ -392,6 +392,18 @@ export const en: Record<string, string> = {
     "Unlink this account? You can no longer sign in with it, and your personal access tokens stop working.",
   "account.accounts.last_method":
     "This account is your only way to sign in, so it cannot be unlinked.",
+  "account.apps.title": "Connected apps",
+  "account.apps.empty": "No apps are connected.",
+  "account.apps.granted": "Granted: {scopes}",
+  "account.apps.nothing_granted": "Nothing granted",
+  "account.apps.resource": "For {resource}",
+  "account.apps.expires": "Expires {time}",
+  "account.apps.revoke": "Revoke",
+  "account.apps.revoke_question":
+    "Revoke this app's access? It has to ask you again before it can reconnect.",
+  "account.apps.revoke_all": "Revoke all",
+  "account.apps.revoke_all_question": "Disconnect every app? Each one has to sign you in again.",
+  "account.confirm.cancel": "Cancel",
   "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",

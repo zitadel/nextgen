@@ -20,6 +20,7 @@ import type {
   ZitadelLogout,
   ZitadelMyDetails,
   ZitadelMyAccounts,
+  ZitadelMyApps,
   ZitadelMyPassword,
   ZitadelMySessions,
   ZitadelMyProfile,
@@ -109,6 +110,21 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyAccounts["lang"];
           locales?: ZitadelMyAccounts["locales"];
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-apps": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyApps> & {
+          embedded?: ZitadelMyApps["embedded"];
+          project?: ZitadelMyApps["project"];
+          variant?: ZitadelMyApps["variant"];
+          theme?: ZitadelMyApps["theme"];
+          suppressHeader?: ZitadelMyApps["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyApps["lang"];
+          locales?: ZitadelMyApps["locales"];
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;

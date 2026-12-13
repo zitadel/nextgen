@@ -94,3 +94,17 @@ export const MY_ACCOUNTS: MyWidgetEntry = {
   attributes: ["variant", "theme", "lang"],
   events: ZITADEL_MY_EVENTS,
 };
+
+/**
+ * The entry of the apps element, which lists the connected apps of the signed-in user and revokes them.
+ *
+ * @example
+ * ```ts
+ * MY_APPS.tag;
+ * ```
+ */
+export const MY_APPS: MyWidgetEntry = {
+  tag: widgetTags.myApps,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};

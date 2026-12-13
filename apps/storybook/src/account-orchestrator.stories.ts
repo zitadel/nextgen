@@ -140,3 +140,31 @@ export const Password: Story = {
   render: ({ variant, theme, lang }) =>
     html`<zitadel-my-password variant=${variant} theme=${theme} lang=${lang}></zitadel-my-password>`,
 };
+
+/** The apps element on its own, with the apps the user consented to. */
+export const Apps: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        ...setupMockHandlers().handlers,
+        http.get("*/users/me/consents", () => {
+          return HttpResponse.json({
+            consents: [
+              {
+                id: "consent_story",
+                client_id: "https://notes.example.com/client.json",
+                scopes: ["openid", "profile", "user.read"],
+                declined_scopes: [],
+                created_at: "2026-11-20T10:00:00Z",
+                updated_at: "2026-11-20T10:00:00Z",
+                expires_at: "2027-02-18T10:00:00Z",
+              },
+            ],
+          });
+        }),
+      ],
+    },
+  },
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-apps variant=${variant} theme=${theme} lang=${lang}></zitadel-my-apps>`,
+};

@@ -355,6 +355,19 @@ export const it: Locale = {
     "Scollegare questo account? Non potrai più accedere con esso e i tuoi token di accesso personali smetteranno di funzionare.",
   "account.accounts.last_method":
     "Questo account è il tuo unico modo per accedere, quindi non può essere scollegato.",
+  "account.apps.title": "App collegate",
+  "account.apps.empty": "Nessuna app è collegata.",
+  "account.apps.granted": "Concessi: {scopes}",
+  "account.apps.nothing_granted": "Nessun permesso concesso",
+  "account.apps.resource": "Per {resource}",
+  "account.apps.expires": "Scade il {time}",
+  "account.apps.revoke": "Revoca",
+  "account.apps.revoke_question":
+    "Revocare l'accesso di questa app? Dovrà chiederti di nuovo l'autorizzazione prima di potersi ricollegare.",
+  "account.apps.revoke_all": "Revoca tutte",
+  "account.apps.revoke_all_question":
+    "Scollegare tutte le app? Ognuna dovrà farti accedere di nuovo.",
+  "account.confirm.cancel": "Annulla",
   "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",

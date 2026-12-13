@@ -39,7 +39,7 @@ describe("the connected apps section", () => {
       }),
     );
 
-    const element = mount("connected-apps");
+    const element = mount("zitadel-my-apps");
 
     const row = await found(element, '[data-consent="consent_notes"]');
     expect(row.textContent).toContain("notes-app");
@@ -53,7 +53,7 @@ describe("the connected apps section", () => {
       }),
     );
 
-    const element = mount("connected-apps");
+    const element = mount("zitadel-my-apps");
 
     await shows(element, "section .state", "No apps are connected.");
   });
@@ -69,7 +69,7 @@ describe("the connected apps section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("connected-apps");
+    const element = mount("zitadel-my-apps");
 
     await press(element, '[data-ask="consent_notes"]');
     await press(element, "[data-confirm]");
@@ -91,7 +91,7 @@ describe("the connected apps section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("connected-apps");
+    const element = mount("zitadel-my-apps");
 
     await press(element, '[data-ask="*"]');
     await press(element, "[data-confirm]");
@@ -108,7 +108,7 @@ describe("the connected apps section", () => {
         return new HttpResponse(null, { status: 500 });
       }),
     );
-    const element = mount("connected-apps");
+    const element = mount("zitadel-my-apps");
 
     await press(element, '[data-ask="consent_notes"]');
     await press(element, "[data-confirm]");

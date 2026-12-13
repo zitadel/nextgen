@@ -4,6 +4,7 @@ import {
   ZitadelMyDetails,
   ZitadelMyPassword,
   ZitadelMyAccounts,
+  ZitadelMyApps,
   ZitadelMySessions,
   ZitadelMyProfile,
   ZitadelSession,
@@ -81,6 +82,7 @@ describe("widget tags ↔ @zitadel/components", () => {
     ["myProfile", ZitadelMyProfile],
     ["myPassword", ZitadelMyPassword],
     ["myAccounts", ZitadelMyAccounts],
+    ["myApps", ZitadelMyApps],
     ["myDetails", ZitadelMyDetails],
     ["mySessions", ZitadelMySessions],
   ] as const)("registers the %s element under its tag", (widget, element) => {
@@ -178,6 +180,7 @@ type Declaration = { state?: boolean };
 type ElementCtor = (
   | typeof ZitadelMyPassword
   | typeof ZitadelMyAccounts
+  | typeof ZitadelMyApps
   | typeof ZitadelMyProfile
   | typeof ZitadelMyDetails
   | typeof ZitadelMySessions
@@ -206,6 +209,7 @@ describe("config types ↔ element properties", () => {
     [widgetTags.session, ZitadelSession, SESSION_CONFIG_KEYS, SESSION_ELEMENT_ONLY],
     [widgetTags.myPassword, ZitadelMyPassword, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
     [widgetTags.myAccounts, ZitadelMyAccounts, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.myApps, ZitadelMyApps, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
     [widgetTags.logout, ZitadelLogout, LOGOUT_CONFIG_KEYS, LOGOUT_ELEMENT_ONLY],
     [widgetTags.myProfile, ZitadelMyProfile, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
     [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
@@ -254,6 +258,7 @@ describe("standard attributes ↔ widget props", () => {
     ["ZitadelLogin", LOGIN_CONFIG_KEYS, ZITADEL_LOGIN_EVENT_HANDLERS],
     ["ZitadelMyPassword", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
     ["ZitadelMyAccounts", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
+    ["ZitadelMyApps", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
     ["ZitadelLogout", LOGOUT_CONFIG_KEYS, ZITADEL_LOGOUT_EVENT_HANDLERS],
     ["ZitadelSession", SESSION_CONFIG_KEYS, ZITADEL_SESSION_EVENT_HANDLERS],
     ["ZitadelMyProfile", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],

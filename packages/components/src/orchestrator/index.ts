@@ -1,8 +1,8 @@
 /**
  * Orchestrator surface: the `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`,
- * `<zitadel-my-profile>`, `<zitadel-my-details>`, `<zitadel-my-sessions>` and
- * `<zitadel-my-password>` and `<zitadel-my-accounts>` elements and their supporting primitives. Importing this
- * barrel side-effect-registers the elements.
+ * `<zitadel-my-profile>`, `<zitadel-my-details>`, `<zitadel-my-sessions>`,
+ * `<zitadel-my-password>`, `<zitadel-my-accounts>` and `<zitadel-my-apps>` elements and their
+ * supporting primitives. Importing this barrel side-effect-registers the elements.
  */
 
 import "../internal/lit-dev-mode.js";
@@ -11,6 +11,7 @@ import "./zitadel-login.js";
 import "./zitadel-logout.js";
 import "./zitadel-my-details.js";
 import "./zitadel-my-accounts.js";
+import "./zitadel-my-apps.js";
 import "./zitadel-my-password.js";
 import "./zitadel-my-sessions.js";
 import "./zitadel-my-profile.js";
@@ -25,6 +26,7 @@ export {
 export { ZitadelLogout } from "./zitadel-logout.js";
 export { ZitadelMyDetails } from "./zitadel-my-details.js";
 export { ZitadelMyAccounts } from "./zitadel-my-accounts.js";
+export { ZitadelMyApps } from "./zitadel-my-apps.js";
 export { ZitadelMyPassword } from "./zitadel-my-password.js";
 export { ZitadelMySessions } from "./zitadel-my-sessions.js";
 export { ZitadelMyProfile } from "./zitadel-my-profile.js";

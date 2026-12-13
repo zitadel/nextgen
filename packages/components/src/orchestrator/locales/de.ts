@@ -369,6 +369,18 @@ export const de: Locale = {
     "Dieses Konto trennen? Sie können sich damit nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
   "account.accounts.last_method":
     "Dieses Konto ist Ihre einzige Anmeldemöglichkeit, daher kann die Verknüpfung nicht gelöst werden.",
+  "account.apps.title": "Verbundene Apps",
+  "account.apps.empty": "Keine App ist verbunden.",
+  "account.apps.granted": "Erteilt: {scopes}",
+  "account.apps.nothing_granted": "Nichts erteilt",
+  "account.apps.resource": "Für {resource}",
+  "account.apps.expires": "Läuft ab {time}",
+  "account.apps.revoke": "Widerrufen",
+  "account.apps.revoke_question":
+    "Den Zugriff dieser App widerrufen? Sie muss dich danach erneut um Erlaubnis bitten, bevor sie sich wieder verbinden kann.",
+  "account.apps.revoke_all": "Alle widerrufen",
+  "account.apps.revoke_all_question": "Alle Apps trennen? Jede muss dich danach erneut anmelden.",
+  "account.confirm.cancel": "Abbrechen",
   "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",

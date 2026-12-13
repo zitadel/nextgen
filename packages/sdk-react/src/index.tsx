@@ -12,6 +12,7 @@ import type {
   ZitadelMyDetails as ZitadelMyDetailsElement,
   ZitadelMyPassword as ZitadelMyPasswordElement,
   ZitadelMyAccounts as ZitadelMyAccountsElement,
+  ZitadelMyApps as ZitadelMyAppsElement,
   ZitadelMySessions as ZitadelMySessionsElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
@@ -770,6 +771,20 @@ const MY_ACCOUNTS: MyWidgetEntry<typeof widgetTags.myAccounts> = {
 const MyAccountsElementReact = createMyElement(MY_ACCOUNTS);
 
 /**
+ * The entry of the apps element, which lists the connected apps of the signed-in user and revokes them.
+ */
+const MY_APPS: MyWidgetEntry<typeof widgetTags.myApps> = {
+  tag: widgetTags.myApps,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The `createComponent` binding of the apps element.
+ */
+const MyAppsElementReact = createMyElement(MY_APPS);
+
+/**
  * The props of {@link ZitadelMyProfile}.
  *
  * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
@@ -992,3 +1007,47 @@ export const ZitadelMyAccounts = React.forwardRef<ZitadelMyAccountsElement, Zita
 );
 
 ZitadelMyAccounts.displayName = "ZitadelMyAccounts";
+
+/**
+ * The props of {@link ZitadelMyApps}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMyAppsProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMyAppsProps = MyWidgetProps;
+
+/**
+ * Renders the apps the signed-in user let act for them as a React component that wraps the
+ * `<zitadel-my-apps>` element.
+ *
+ * The element lists the connected apps of the signed-in user and revokes one or all of them. Use
+ * it on its own, or as the apps tab of a page. The component binds the project handle and `locales`
+ * as DOM properties, or the discrete `projectId` and `proxyPath` props as attributes. It forwards
+ * `zitadel-signout` as `onSignout`, `zitadel-session-error` as `onSessionError` and
+ * `zitadel-profile-update` as `onProfileUpdate`. A forwarded `ref` resolves to the underlying
+ * `<zitadel-my-apps>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyApps } from "@zitadel/sdk-react";
+ *
+ * export function AppsPage() {
+ *   return <ZitadelMyApps projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelMyAppsProps}
+ */
+export const ZitadelMyApps = React.forwardRef<ZitadelMyAppsElement, ZitadelMyAppsProps>(
+  function ZitadelMyApps(props, ref) {
+    return renderMyWidget(MyAppsElementReact, MY_APPS, props, ref);
+  },
+);
+
+ZitadelMyApps.displayName = "ZitadelMyApps";

@@ -10,6 +10,7 @@ import { ZitadelMyProfile } from "../lib/zitadel-my-profile.component";
 import { ZitadelMyDetails } from "../lib/zitadel-my-details.component";
 import { ZitadelMyPassword } from "../lib/zitadel-my-password.component";
 import { ZitadelMyAccounts } from "../lib/zitadel-my-accounts.component";
+import { ZitadelMyApps } from "../lib/zitadel-my-apps.component";
 import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
 
 /**
@@ -36,6 +37,7 @@ export async function renderServer(
       ZitadelMyProfile,
       ZitadelMyPassword,
       ZitadelMyAccounts,
+      ZitadelMyApps,
       ZitadelMyDetails,
       ZitadelMySessions,
       ZitadelLogin,

@@ -14,6 +14,7 @@ import type {
   ZitadelMyDetailsProps,
   ZitadelMyPasswordProps,
   ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
@@ -73,6 +74,7 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
         "ZitadelMyProfileProps",
         "ZitadelMyPasswordProps",
         "ZitadelMyAccountsProps",
+        "ZitadelMyAppsProps",
         "ZitadelMyDetailsProps",
         "ZitadelMySessionsProps",
         "ZitadelLoginProps",
@@ -107,6 +109,7 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
     expectTypeOf<ZitadelSessionProps>().toEqualTypeOf<sdkReact.ZitadelSessionProps>();
     expectTypeOf<ZitadelMyPasswordProps>().toEqualTypeOf<sdkReact.ZitadelMyPasswordProps>();
     expectTypeOf<ZitadelMyAccountsProps>().toEqualTypeOf<sdkReact.ZitadelMyAccountsProps>();
+    expectTypeOf<ZitadelMyAppsProps>().toEqualTypeOf<sdkReact.ZitadelMyAppsProps>();
     expectTypeOf<ZitadelMyProfileProps>().toEqualTypeOf<sdkReact.ZitadelMyProfileProps>();
     expectTypeOf<ZitadelMyDetailsProps>().toEqualTypeOf<sdkReact.ZitadelMyDetailsProps>();
     expectTypeOf<ZitadelMySessionsProps>().toEqualTypeOf<sdkReact.ZitadelMySessionsProps>();

@@ -25,7 +25,8 @@ export function myWidgetTemplate(
     | "zitadel-my-profile"
     | "zitadel-my-sessions"
     | "zitadel-my-password"
-    | "zitadel-my-accounts",
+    | "zitadel-my-accounts"
+    | "zitadel-my-apps",
 ): string {
   return `<${tag}
     #el

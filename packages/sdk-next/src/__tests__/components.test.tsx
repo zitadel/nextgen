@@ -75,6 +75,7 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.ZitadelMyDetails).toBe(ui.ZitadelMyDetails);
     expect(entry.ZitadelMyPassword).toBe(ui.ZitadelMyPassword);
     expect(entry.ZitadelMyAccounts).toBe(ui.ZitadelMyAccounts);
+    expect(entry.ZitadelMyApps).toBe(ui.ZitadelMyApps);
     expect(entry.ZitadelMySessions).toBe(ui.ZitadelMySessions);
   });
 
@@ -95,6 +96,7 @@ describe("@zitadel/sdk-next/components", () => {
       "ZitadelMyProfile",
       "ZitadelMyPassword",
       "ZitadelMyAccounts",
+      "ZitadelMyApps",
       "ZitadelMyDetails",
       "ZitadelMySessions",
       "ZitadelLogin",

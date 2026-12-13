@@ -23,6 +23,7 @@ import ZitadelMyProfile from "../components/ZitadelMyProfile";
 import ZitadelMyDetails from "../components/ZitadelMyDetails";
 import ZitadelMyPassword from "../components/ZitadelMyPassword";
 import ZitadelMyAccounts from "../components/ZitadelMyAccounts";
+import ZitadelMyApps from "../components/ZitadelMyApps";
 import ZitadelMySessions from "../components/ZitadelMySessions";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
@@ -47,6 +48,7 @@ async function serverAttributes(
     | typeof ZitadelMyProfile
     | typeof ZitadelMyPassword
     | typeof ZitadelMyAccounts
+    | typeof ZitadelMyApps
     | typeof ZitadelMyDetails
     | typeof ZitadelMySessions
     | typeof ZitadelLogin
@@ -89,6 +91,7 @@ async function renderAttributes(
       session: ZitadelSession,
       myPassword: ZitadelMyPassword,
       myAccounts: ZitadelMyAccounts,
+      myApps: ZitadelMyApps,
       myProfile: ZitadelMyProfile,
       myDetails: ZitadelMyDetails,
       mySessions: ZitadelMySessions,
@@ -105,6 +108,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     myPassword: ZITADEL_MY_EVENT_HANDLERS,
     myAccounts: ZITADEL_MY_EVENT_HANDLERS,
+    myApps: ZITADEL_MY_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
@@ -122,6 +126,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
         ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
         ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
@@ -129,6 +134,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myPassword" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myAccounts" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myApps" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(
           callbacks.map((name) => {
