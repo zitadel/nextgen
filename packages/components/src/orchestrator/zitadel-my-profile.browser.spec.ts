@@ -134,4 +134,18 @@ describe("the styling hooks of the account page (chromium)", () => {
       .toBe(true);
     await page.viewport(414, 896);
   });
+
+  it("keeps the page card at the top, so the navigation stays put", async ({ worker }) => {
+    serveSessions(worker, []);
+    await page.viewport(1024, 1000);
+
+    const profile = mount("");
+    profile.setAttribute("variant", "page");
+    const card = () => profile.shadowRoot?.querySelector("zl-card");
+
+    await expect
+      .poll(() => card()?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY)
+      .toBeLessThan(100);
+    await page.viewport(414, 896);
+  });
 });

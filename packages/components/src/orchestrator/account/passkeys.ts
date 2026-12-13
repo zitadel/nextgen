@@ -215,34 +215,36 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
           }
         </span>
       </div>
-      <zl-button
-        part="action"
-        data-rename=${passkey.id}
-        data-ask=${`rename:${passkey.id}`}
-        size="small"
-        hierarchy="secondary"
-        label=${context.text("account.passkeys.rename")}
-        .disabled=${context.busy}
-        @click=${() => {
-          context.confirm(`rename:${passkey.id}`);
-        }}
-      ></zl-button>
-      ${renderConfirmed(context, {
-        key: passkey.id,
-        label: context.text("account.passkeys.remove"),
-        question: context.text("account.passkeys.remove_question"),
-        run: () => {
-          void context.write(
-            (client, init) => {
-              return deletePasskey(client, context.projectId, passkey.id, init);
-            },
-            {
-              errorMessage: (error) => removeRefusal(context, error),
-              action: "remove",
-            },
-          );
-        },
-      })}
+      <div part="actions" class="account-actions">
+        <zl-button
+          part="action"
+          data-rename=${passkey.id}
+          data-ask=${`rename:${passkey.id}`}
+          size="small"
+          hierarchy="secondary"
+          label=${context.text("account.passkeys.rename")}
+          .disabled=${context.busy}
+          @click=${() => {
+            context.confirm(`rename:${passkey.id}`);
+          }}
+        ></zl-button>
+        ${renderConfirmed(context, {
+          key: passkey.id,
+          label: context.text("account.passkeys.remove"),
+          question: context.text("account.passkeys.remove_question"),
+          run: () => {
+            void context.write(
+              (client, init) => {
+                return deletePasskey(client, context.projectId, passkey.id, init);
+              },
+              {
+                errorMessage: (error) => removeRefusal(context, error),
+                action: "remove",
+              },
+            );
+          },
+        })}
+      </div>
     </li>
   `;
 }
@@ -260,6 +262,9 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
       flex-wrap: wrap;
       align-items: flex-end;
       gap: ${t.spacing["2"]};
+    }
+    .passkey-form zl-field {
+      flex: 1 1 12rem;
     }
   `,
   load(context) {

@@ -96,6 +96,10 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   static override styles = [
     accountBaseStyles,
     css`
+      /* Anchored at the top, so the navigation does not move when a tab changes the height. */
+      :host([variant="page"]) zl-page-shell::part(shell) {
+        justify-content: flex-start;
+      }
       .nav {
         border-bottom: 1px solid ${t.theme.border};
         padding-bottom: ${t.spacing["2"]};

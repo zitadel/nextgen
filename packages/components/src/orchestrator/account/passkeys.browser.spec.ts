@@ -139,4 +139,17 @@ describe("the passkeys section (chromium)", () => {
     node("[data-rename-cancel]")?.click();
     await expect.poll(() => focused()?.getAttribute("data-rename")).toBe("upk_1");
   });
+
+  it("lets the name field fill its row and keeps the row's actions together", async ({ worker }) => {
+    servePasskeys(worker);
+    await expect.poll(() => node("[data-add-form] [data-name]")).not.toBeNull();
+    const field = node("[data-add-form] [data-name]") as HTMLElement;
+    const rename = () => node('[data-rename="upk_1"]');
+    const remove = () => node('[data-ask="upk_1"]');
+
+    await expect.poll(() => getComputedStyle(field).flexGrow).toBe("1");
+    await expect
+      .poll(() => rename()?.getBoundingClientRect().top === remove()?.getBoundingClientRect().top)
+      .toBe(true);
+  });
 });
