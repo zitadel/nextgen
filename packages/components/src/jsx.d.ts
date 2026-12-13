@@ -165,6 +165,8 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyDeletion["lang"];
           locales?: ZitadelMyDeletion["locales"];
+          signInUrl?: ZitadelMyDeletion["signInUrl"];
+          "sign-in-url"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
