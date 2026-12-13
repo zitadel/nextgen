@@ -438,7 +438,8 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 // the user's assignments limited to that team. A missing or already removed
 // membership is success with no event, also when a concurrent request removes
 // it first. The last active member of a team that owns a project is refused
-// with proj.last_owner.
+// with proj.last_owner, and the team's last active admin, while other members
+// stay, with team.last_admin.
 func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userID string) (err error) {
 	ctx, end := startSpan(ctx, "TeamService.RemoveMember")
 	defer end(&err)
@@ -471,6 +472,13 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		// user deletion.
 		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
 			return err
+		}
+		admins, members, err := stmts.LockActiveTeamAdmins(ctx, projectID, teamID)
+		if err != nil {
+			return err
+		}
+		if isLastTeamAdmin(admins, userID) && members > 1 {
+			return domain.ErrTeamLastAdmin()
 		}
 		changed, err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved)
 		if err != nil {
@@ -750,7 +758,8 @@ func strongestTeamRole(roles []*domain.AuthzAssignment) *domain.AuthzAssignment 
 // SetRole gives an active member of the active team role on it, in place of
 // the role they held there (ADR 099 §1). Setting the role a member already
 // holds alone changes nothing and writes no event. Taking admin from the last
-// active admin of a team that holds a project is proj.last_owner.
+// active admin of a team that holds a project is proj.last_owner; from the
+// last active admin of any other team, team.last_admin.
 func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, role string) (_ *domain.AuthzAssignment, err error) {
 	ctx, end := startSpan(ctx, "TeamService.SetRole")
 	defer end(&err)
@@ -792,6 +801,14 @@ func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, ro
 		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
 			return err
 		}
+		// The team's admins before the member: a change that could take the
+		// last other admin waits here for one that is taking it.
+		var admins []string
+		if role != domain.ProjectRoleAdmin {
+			if admins, _, err = stmts.LockActiveTeamAdmins(ctx, projectID, teamID); err != nil {
+				return err
+			}
+		}
 		if err := stmts.LockActiveTeamMembership(ctx, projectID, teamID, userID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamMemberNotFound()
@@ -811,6 +828,9 @@ func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, ro
 		}) {
 			if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
 				return err
+			}
+			if isLastTeamAdmin(admins, userID) {
+				return domain.ErrTeamLastAdmin()
 			}
 		}
 		for _, a := range held {
@@ -839,7 +859,9 @@ func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, ro
 
 // RemoveRole takes userID's role on the team away; they stay a member. A
 // user who holds none is success with no event. Taking admin from the last
-// active admin of a team that holds a project is proj.last_owner.
+// active admin of a team that holds a project is proj.last_owner; from the
+// last active admin of any other team, team.last_admin, also when they are its
+// only member: they stay one.
 func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID string) (err error) {
 	ctx, end := startSpan(ctx, "TeamService.RemoveRole")
 	defer end(&err)
@@ -860,6 +882,10 @@ func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID 
 		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
 			return err
 		}
+		admins, _, err := stmts.LockActiveTeamAdmins(ctx, projectID, teamID)
+		if err != nil {
+			return err
+		}
 		if err := stmts.LockActiveTeamMembership(ctx, projectID, teamID, userID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return nil
@@ -876,6 +902,9 @@ func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID 
 			if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
 				return err
 			}
+			if isLastTeamAdmin(admins, userID) {
+				return domain.ErrTeamLastAdmin()
+			}
 		}
 		for _, a := range held {
 			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
@@ -891,4 +920,12 @@ func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID 
 		return domain.ErrInternal(err).WithMessage("failed to remove the team role")
 	}
 	return nil
+}
+
+// isLastTeamAdmin reports whether userID is the only one of the team's active
+// admins, as [TeamMembershipStatements.LockActiveTeamAdmins] lists them. A
+// team that has none already is left alone, as a project whose team has none
+// is by [ensureProjectOwnerRemains].
+func isLastTeamAdmin(admins []string, userID string) bool {
+	return len(admins) == 1 && admins[0] == userID
 }

@@ -154,6 +154,28 @@ WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
   AND a.object_type = 'project' AND a.relation IN ('editor', 'admin') AND a.scope_kind = 'team'
   AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL;
 
+-- A platform team left with no admin by the steps above, such as the header
+-- team a bootstrap user file made before it gave its user team.admin, keeps
+-- what membership gave: its active members become its admins. Without it, a
+-- local admin whose team holds no project could not create or claim one.
+INSERT INTO zitadel_nextgen.authz_assignments (
+    id, project_id, catalog_id, principal_type, principal_id,
+    object_type, relation, scope_kind, scope_team_id, created_at, updated_at
+)
+SELECT 'asgn_' || replace(gen_random_uuid()::text, '-', ''),
+       m.project_id, 'cat_sys_1', 'user', m.user_id,
+       'team', 'admin', 'team', m.team_id, m.created_at, m.created_at
+FROM zitadel_nextgen.team_memberships m
+WHERE m.status = 'active' AND m.project_id = 'proj_platform'
+  AND NOT EXISTS (
+      SELECT 1 FROM zitadel_nextgen.authz_assignments ta
+      WHERE ta.catalog_id = 'cat_sys_1' AND ta.principal_type = 'user'
+        AND ta.object_type = 'team' AND ta.relation = 'admin'
+        AND ta.scope_kind = 'team' AND ta.scope_team_id = m.team_id
+        AND ta.revoked_at IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
 -- +goose Down
 -- Team role rows go (membership gives admin again through the old edge), and
 -- platform.admin turns back into platform.operator. Personal teams' owner rows

@@ -61,6 +61,13 @@ func ErrTeamRoleNotFound() Error {
 	return newError(PrefixTeam.ErrorCodePrefix("role_not_found"), "The user holds no role on the team.", nil, nil)
 }
 
+// ErrTeamLastAdmin refuses taking team.admin from the team's last active
+// admin, by a role change or by removing them, so every team keeps someone
+// who manages it. The last active member may still leave.
+func ErrTeamLastAdmin() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("last_admin"), "This user is the team's last active admin. Make another member the team's admin, then try again.", nil, nil)
+}
+
 // ErrTeamOwnsProject refuses to deactivate a team that still owns a project.
 // No API operation releases that ownership yet (recovery is zitadel/nextgen#1261).
 func ErrTeamOwnsProject() Error {

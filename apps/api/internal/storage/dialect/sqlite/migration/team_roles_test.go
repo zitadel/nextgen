@@ -31,8 +31,15 @@ func TestTeamRolesMigration(t *testing.T) {
 		_, err := db.ExecContext(ctx, query, args...)
 		require.NoError(t, err)
 	}
-	exec(`INSERT INTO projects (id, name, created_at, updated_at) VALUES ('plat', 'plat', 1, 1), ('cust', 'cust', 1, 1)`)
-	exec(`INSERT INTO json_schemas (project_id, url, kind, created_at, payload) VALUES ('plat', 'https://example.com/schema.json', 'user-schema', 1, '{}')`)
+	exec(`INSERT INTO projects (id, name, created_at, updated_at) VALUES ('plat', 'plat', 1, 1), ('cust', 'cust', 1, 1), ('proj_platform', 'Platform', 1, 1)`)
+	exec(`INSERT INTO json_schemas (project_id, url, kind, created_at, payload) VALUES
+		('plat', 'https://example.com/schema.json', 'user-schema', 1, '{}'),
+		('proj_platform', 'https://example.com/schema.json', 'user-schema', 1, '{}')`)
+	// A team the bootstrap made in the platform project: its admin is only a
+	// member, with no stand-in row, and must still end up its team admin.
+	exec(`INSERT INTO users (project_id, id, schema_url, created_at, updated_at) VALUES ('proj_platform', 'bootadmin', 'https://example.com/schema.json', 1, 1)`)
+	exec(`INSERT INTO teams (project_id, id, name, created_at, updated_at) VALUES ('proj_platform', 'boot', 'Local', 1, 1)`)
+	exec(`INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at) VALUES ('proj_platform', 'boot', 'bootadmin', 'active', 1, 1)`)
 	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op"} {
 		exec(`INSERT INTO users (project_id, id, schema_url, created_at, updated_at) VALUES ('plat', ?, 'https://example.com/schema.json', 1, 1)`, u)
 	}
@@ -67,6 +74,7 @@ func TestTeamRolesMigration(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	assert.Equal(t, []string{
+		"bootadmin team.admin boot",
 		"colleague team.admin holding",
 		"creator team.admin created",
 		"op platform.admin ",
