@@ -381,10 +381,10 @@ password, passkeys, accounts and apps. When nobody is signed in it says so, and
 when the session cannot be read it shows the error and fires `zitadel-session-error`.
 
 Each tab draws a `<zitadel-my-*>` element embedded, which reads and writes its
-section. The password tab changes the password after the visitor gives the current one, the passkeys tab adds a passkey and removes one after a confirmation, the accounts tab unlinks a linked account, and the apps tab revokes one connected app or all of them, after a confirmation.
+section. The password tab changes the password after the visitor gives the current one, the passkeys tab adds a passkey with an optional name, renames one and removes one after a confirmation, the accounts tab unlinks a linked account, and the apps tab revokes one connected app or all of them, after a confirmation.
 A successful write fires `zitadel-profile-update` with `{ section, action }`,
 and a sign-out fires `zitadel-signout`. The page takes `project`, `lang`,
-`locales`, `variant`, `theme` and `suppress-header`, and exposes the parts
+`locales`, `variant`, `theme`, `suppress-header` and `sign-in-url`, and exposes the parts
 `heading`, `identity`, `identity-name`, `identity-identifier`, `nav`, `nav-item`,
 `panel` and `state`.
 

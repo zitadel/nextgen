@@ -197,7 +197,12 @@ export const Passkeys: Story = {
         http.get("*/users/me/passkeys", () => {
           return HttpResponse.json({
             passkeys: [
-              { id: "upk_story", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" },
+              {
+                id: "upk_story",
+                name: "Work laptop",
+                created_at: "2026-10-12T14:05:00Z",
+                last_used_at: "2026-11-02T09:30:00Z",
+              },
             ],
           });
         }),
