@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { adoptStyles, css, html, nothing } from "lit";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
@@ -129,6 +129,22 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
    * itself is defined beside this file.
    */
   protected abstract get definition(): AccountSection;
+
+  /**
+   * Adds the styles of the element's section to its shadow root, which `static styles` cannot
+   * name because each tag has its own section.
+   *
+   * @returns The render root.
+   */
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    const { styles } = this.definition;
+    if (styles && root instanceof ShadowRoot) {
+      const { elementStyles } = this.constructor as typeof ZitadelMyElement;
+      adoptStyles(root, [...elementStyles, styles]);
+    }
+    return root;
+  }
 
   override updated(): void {
     if (this.session.userId && !this.sectionStates.has(this.definition.id)) {
