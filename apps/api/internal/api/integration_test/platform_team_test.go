@@ -288,7 +288,7 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 
 	t.Run("a platform admin demotes its owner", func(t *testing.T) {
 		operatorID := platformMember(t, platform.ID)
-		grantPlatformOperator(t, operatorID)
+		grantPlatformAdmin(t, operatorID)
 		operator := platformSessionCookie(t, operatorID)
 		status, body := consoleCall(t, operator, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"viewer"}`)
 		require.Equal(t, http.StatusOK, status, body)
