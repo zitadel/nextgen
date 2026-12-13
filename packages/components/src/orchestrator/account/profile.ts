@@ -172,7 +172,7 @@ export function profileFields(
     .filter(([name]) => {
       return !required.includes(name);
     })
-    .toSorted(([first], [second]) => {
+    .sort(([first], [second]) => {
       return first.localeCompare(second, "en");
     });
   const first = required.flatMap((name) => {
