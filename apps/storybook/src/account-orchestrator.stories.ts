@@ -1,153 +1,46 @@
-import { applyBranding, applySession, clearBranding, setupMockHandlers } from "@zitadel/api-mock";
+import { applyBranding, applySession, clearBranding, clearSession } from "@zitadel/api-mock";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { http, HttpResponse } from "msw";
 
 import "@zitadel/components";
 
+import {
+  accountParameters,
+  clickIn,
+  failingRead,
+  pendingRead,
+  STORY_IDENTIFIER,
+  typeDeletionPhrase,
+} from "./account-shared.js";
 import { brandingPresets } from "./branding-presets.js";
 
-const STORY_IDENTIFIER = "qwertz@acme.com";
+const SIGN_IN_URL = "https://login.example.com/ui/login/loginname";
 
-/** One entry of the signed-in user's session list. */
-function storySession(id: string, userAgent: string, ip: string) {
-  return {
-    session_id: id,
-    project_id: "storybook",
-    state: "active",
-    factors: [],
-    user_agent: { user_agent: userAgent, ip },
-    created_at: "2026-12-01T09:30:00Z",
-    expires_at: "2027-01-01T09:30:00Z",
-  };
+const LONG_NAME = "Maximilian-Alexander Montgomery-Fitzgerald-Worthington III";
+
+const LONG_EMAIL =
+  "maximilian.alexander.montgomery-fitzgerald@an-extremely-long-company-name.example";
+
+interface AccountStoryArgs {
+  variant: "page" | "widget";
+  theme: string;
+  lang: string;
 }
 
-/** The account endpoints the sections read, which the api-mock does not serve itself. */
-const accountHandlers = [
-  http.get("*/users/me/schema", () => {
-    return HttpResponse.json({
-      id: "sch_story",
-      schema: {
-        required: ["email"],
-        properties: {
-          email: { type: "string", format: "email" },
-          givenName: { type: "string" },
-          plan: { type: "string", enum: ["free", "pro"] },
-          newsletter: { type: "boolean" },
-          employeeNumber: { type: "string", readOnly: true },
-        },
-      },
-      metadata: {},
-    });
-  }),
-  http.get("*/users/me", () => {
-    return HttpResponse.json({
-      id: "user_story",
-      schema: "sch_story",
-      attributes: {
-        email: STORY_IDENTIFIER,
-        givenName: "Ada",
-        plan: "free",
-        newsletter: true,
-        employeeNumber: "E-1815",
-      },
-      metadata: {},
-    });
-  }),
-  http.get("*/users/me/consents", () => {
-    return HttpResponse.json({
-      consents: [
-        {
-          id: "consent_story",
-          client_id: "https://notes.example.com/client.json",
-          scopes: ["openid", "profile", "user.read"],
-          declined_scopes: [],
-          created_at: "2026-11-20T10:00:00Z",
-          updated_at: "2026-11-20T10:00:00Z",
-          expires_at: "2027-02-18T10:00:00Z",
-        },
-        {
-          id: "consent_story_calendar",
-          client_id: "https://calendar.example.com/client.json",
-          scopes: ["openid", "email"],
-          declined_scopes: [],
-          created_at: "2026-11-28T16:40:00Z",
-          updated_at: "2026-11-28T16:40:00Z",
-          expires_at: "2027-02-26T16:40:00Z",
-        },
-      ],
-    });
-  }),
-  http.get("*/users/me/identity_links", () => {
-    return HttpResponse.json({
-      identity_links: [
-        { id: "idl_story", connection_id: "google", created_at: "2026-10-12T14:05:00Z" },
-        { id: "idl_story_github", connection_id: "github", created_at: "2026-11-02T09:12:00Z" },
-      ],
-    });
-  }),
-  http.get("*/users/me/passkeys", () => {
-    return HttpResponse.json({
-      passkeys: [
-        { id: "upk_story", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" },
-        { id: "upk_story_phone", name: "Personal phone", created_at: "2026-11-15T07:48:00Z" },
-      ],
-    });
-  }),
-  http.get("*/users/me/password", () => {
-    return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
-  }),
-  http.get("*/users/me/sessions", () => {
-    return HttpResponse.json({
-      sessions: [
-        storySession("sess_story", "Mozilla/5.0 (Macintosh) Firefox/140.0", "203.0.113.7"),
-        storySession("sess_phone", "Mozilla/5.0 (iPhone) Safari/605.1.15", "198.51.100.23"),
-      ],
-    });
-  }),
-  http.patch("*/users/me", () => {
-    return HttpResponse.json({
-      id: "user_story",
-      schema: "sch_story",
-      attributes: {},
-      metadata: {},
-    });
-  }),
-  http.put("*/users/me/password", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.delete("*/sessions/sess_phone", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.delete("*/users/me/identity_links/:id", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.delete("*/users/me/consents", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.delete("*/users/me/consents/:id", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.delete("*/users/me/passkeys/:id", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.delete("*/users/me", () => {
-    return new HttpResponse(null, { status: 204 });
-  }),
-];
-
 /**
- * `<zitadel-my-profile>` is the signed-in user's "my profile" page, and `<zitadel-my-details>` is its details tab. It fetches the
- * identity from `GET /sessions/me`; here the api-mock seeds that session. The
- * story reads from the mock, so it is excluded from the Storybook test run
- * (`no-test`).
+ * `<zitadel-my-profile>` is the signed-in user's "my profile" page, and each `<zitadel-my-*>` element is one of its sections, which
+ * the stories below also show on their own. It fetches the identity from `GET /sessions/me`; here
+ * the api-mock seeds that session. Each story overrides the endpoint it needs, so the loading,
+ * error, empty and signed-out states come from the same mock as the loaded one. The story reads
+ * from the mock, so it is excluded from the Storybook test run (`no-test`).
  */
-const meta: Meta = {
+const meta: Meta<AccountStoryArgs> = {
   title: "Orchestrator/My Profile",
-  tags: ["no-test"],
+  tags: ["no-test", "autodocs"],
   parameters: {
     layout: "fullscreen",
-    msw: { handlers: [...accountHandlers, ...setupMockHandlers().handlers] },
+    ...accountParameters(),
   },
   beforeEach: () => {
     clearBranding();
@@ -219,49 +112,387 @@ const meta: Meta = {
 };
 
 export default meta;
-type Story = StoryObj;
+type Story = StoryObj<AccountStoryArgs>;
+
+const detailsRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-details variant=${variant} theme=${theme} lang=${lang}></zitadel-my-details>`;
+
+const sessionsRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-sessions variant=${variant} theme=${theme} lang=${lang}></zitadel-my-sessions>`;
+
+const accountsRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-accounts variant=${variant} theme=${theme} lang=${lang}></zitadel-my-accounts>`;
+
+const passwordRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-password variant=${variant} theme=${theme} lang=${lang}></zitadel-my-password>`;
+
+const appsRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-apps variant=${variant} theme=${theme} lang=${lang}></zitadel-my-apps>`;
+
+const passkeysRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-passkeys variant=${variant} theme=${theme} lang=${lang}></zitadel-my-passkeys>`;
+
+const deletionRender = ({ variant, theme, lang }: AccountStoryArgs) =>
+  html`<zitadel-my-deletion variant=${variant} theme=${theme} lang=${lang}></zitadel-my-deletion>`;
+
+const signedOut = {
+  beforeEach: () => {
+    clearSession();
+  },
+};
 
 /** The page with a signed-in user. */
 export const SignedIn: Story = {};
 
+/** The page while the user's own data is still being read. */
+export const Loading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me")),
+};
+
+/** The page when the server refuses to read the user's data. */
+export const ProfileError: Story = {
+  parameters: accountParameters(failingRead("*/users/me")),
+};
+
+/** The page with nobody signed in, which shows each section's signed-out message. */
+export const SignedOut: Story = signedOut;
+
+/** The page with a very long name and address, to check that the rows wrap. */
+export const LongNames: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me", () => {
+      return HttpResponse.json({
+        id: "user_story",
+        schema: "sch_story",
+        attributes: {
+          email: LONG_EMAIL,
+          givenName: LONG_NAME,
+          plan: "pro",
+          newsletter: false,
+          employeeNumber: "E-1815-0000-0000-0000-0000-0000-0000",
+        },
+        metadata: {},
+      });
+    }),
+  ),
+};
+
+/** The page styled from outside, through the `::part()` names it exports to the page. */
+export const Customization: Story = {
+  render: ({ variant, theme, lang }) => html`
+    <style>
+      zitadel-my-profile::part(section-title) {
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      zitadel-my-profile::part(item-title) {
+        font-weight: 700;
+      }
+    </style>
+    <zitadel-my-profile variant=${variant} theme=${theme} lang=${lang}></zitadel-my-profile>
+  `,
+};
+
 /** The details element on its own, with the user's own attributes. */
 export const Details: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-details variant=${variant} theme=${theme} lang=${lang}></zitadel-my-details>`,
+  render: detailsRender,
+};
+
+/** The details element when the user schema has no attribute the user can see. */
+export const DetailsEmpty: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/schema", () => {
+      return HttpResponse.json({ id: "sch_story", schema: { properties: {} }, metadata: {} });
+    }),
+  ),
+  render: detailsRender,
+};
+
+/** The details element while the user's attributes are still being read. */
+export const DetailsLoading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me")),
+  render: detailsRender,
+};
+
+/** The details element when the server refuses to read the attributes. */
+export const DetailsError: Story = {
+  parameters: accountParameters(failingRead("*/users/me")),
+  render: detailsRender,
+};
+
+/** The details element with nobody signed in. */
+export const DetailsSignedOut: Story = {
+  ...signedOut,
+  render: detailsRender,
+};
+
+/** The details element with a very long name and address. */
+export const DetailsLongNames: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me", () => {
+      return HttpResponse.json({
+        id: "user_story",
+        schema: "sch_story",
+        attributes: { email: LONG_EMAIL, givenName: LONG_NAME },
+        metadata: {},
+      });
+    }),
+  ),
+  render: detailsRender,
 };
 
 /** The sessions element on its own, with the places the user is signed in. */
 export const Sessions: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-sessions variant=${variant} theme=${theme} lang=${lang}></zitadel-my-sessions>`,
+  render: sessionsRender,
+};
+
+/** The sessions element when the user has no session besides this one. */
+export const SessionsEmpty: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/sessions", () => HttpResponse.json({ sessions: [] })),
+  ),
+  render: sessionsRender,
+};
+
+/** The sessions element while the sessions are still being read. */
+export const SessionsLoading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me/sessions")),
+  render: sessionsRender,
+};
+
+/** The sessions element when the server refuses to list the sessions. */
+export const SessionsError: Story = {
+  parameters: accountParameters(failingRead("*/users/me/sessions")),
+  render: sessionsRender,
+};
+
+/** The sessions element with nobody signed in. */
+export const SessionsSignedOut: Story = {
+  ...signedOut,
+  render: sessionsRender,
+};
+
+/** The sessions element while the visitor is asked to confirm signing out of a session. */
+export const SessionsConfirming: Story = {
+  render: sessionsRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-sessions", "[data-ask]");
+  },
 };
 
 /** The accounts element on its own, with the identity provider accounts the user has linked. */
 export const Accounts: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-accounts variant=${variant} theme=${theme} lang=${lang}></zitadel-my-accounts>`,
+  render: accountsRender,
+};
+
+/** The accounts element when no identity provider account is linked. */
+export const AccountsEmpty: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
+  ),
+  render: accountsRender,
+};
+
+/** The accounts element while the linked accounts are still being read. */
+export const AccountsLoading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me/identity_links")),
+  render: accountsRender,
+};
+
+/** The accounts element when the server refuses to list the linked accounts. */
+export const AccountsError: Story = {
+  parameters: accountParameters(failingRead("*/users/me/identity_links")),
+  render: accountsRender,
+};
+
+/** The accounts element with nobody signed in. */
+export const AccountsSignedOut: Story = {
+  ...signedOut,
+  render: accountsRender,
+};
+
+/** The accounts element while the visitor is asked to confirm unlinking an account. */
+export const AccountsConfirming: Story = {
+  render: accountsRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-accounts", "[data-ask]");
+  },
 };
 
 /** The password element on its own, with a signed-in user who has a password to change. */
 export const Password: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-password variant=${variant} theme=${theme} lang=${lang}></zitadel-my-password>`,
+  render: passwordRender,
+};
+
+/** The password element for a user who has no password yet, so it sets the first one. */
+export const PasswordUnset: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/password", () => HttpResponse.json({ enabled: true })),
+  ),
+  render: passwordRender,
+};
+
+/** The password element when password sign-in is turned off for the user. */
+export const PasswordDisabled: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/password", () => HttpResponse.json({ enabled: false })),
+  ),
+  render: passwordRender,
+};
+
+/** The password element while the password state is still being read. */
+export const PasswordLoading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me/password")),
+  render: passwordRender,
+};
+
+/** The password element when the server refuses to read the password state. */
+export const PasswordError: Story = {
+  parameters: accountParameters(failingRead("*/users/me/password")),
+  render: passwordRender,
+};
+
+/** The password element with nobody signed in. */
+export const PasswordSignedOut: Story = {
+  ...signedOut,
+  render: passwordRender,
+};
+
+/** The passkeys element on its own, with the passkeys the user can remove or rename. */
+export const Passkeys: Story = {
+  render: passkeysRender,
+};
+
+/** The passkeys element when the user has no passkey. */
+export const PasskeysEmpty: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })),
+  ),
+  render: passkeysRender,
+};
+
+/** The passkeys element while the passkeys are still being read. */
+export const PasskeysLoading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me/passkeys")),
+  render: passkeysRender,
+};
+
+/** The passkeys element when the server refuses to list the passkeys. */
+export const PasskeysError: Story = {
+  parameters: accountParameters(failingRead("*/users/me/passkeys")),
+  render: passkeysRender,
+};
+
+/** The passkeys element with nobody signed in. */
+export const PasskeysSignedOut: Story = {
+  ...signedOut,
+  render: passkeysRender,
+};
+
+/** The passkeys element with the inline form open to rename the first passkey. */
+export const PasskeysRename: Story = {
+  render: passkeysRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-passkeys", '[data-rename="upk_story"]');
+  },
+};
+
+/** The passkeys element while the visitor is asked to confirm removing a passkey. */
+export const PasskeysConfirming: Story = {
+  render: passkeysRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-passkeys", '[data-ask^="remove:"]');
+  },
 };
 
 /** The apps element on its own, with the apps the user consented to. */
 export const Apps: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-apps variant=${variant} theme=${theme} lang=${lang}></zitadel-my-apps>`,
+  render: appsRender,
 };
 
-/** The passkeys element on its own, with one passkey the user can remove. */
-export const Passkeys: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-passkeys variant=${variant} theme=${theme} lang=${lang}></zitadel-my-passkeys>`,
+/** The apps element when the user has consented to no app. */
+export const AppsEmpty: Story = {
+  parameters: accountParameters(
+    http.get("*/users/me/consents", () => HttpResponse.json({ consents: [] })),
+  ),
+  render: appsRender,
+};
+
+/** The apps element while the consents are still being read. */
+export const AppsLoading: Story = {
+  parameters: accountParameters(pendingRead("*/users/me/consents")),
+  render: appsRender,
+};
+
+/** The apps element when the server refuses to list the consents. */
+export const AppsError: Story = {
+  parameters: accountParameters(failingRead("*/users/me/consents")),
+  render: appsRender,
+};
+
+/** The apps element with nobody signed in. */
+export const AppsSignedOut: Story = {
+  ...signedOut,
+  render: appsRender,
+};
+
+/** The apps element while the visitor is asked to confirm revoking an app. */
+export const AppsConfirming: Story = {
+  render: appsRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-apps", "[data-ask]");
+  },
 };
 
 /** The deletion element on its own, which asks before deleting the account. */
 export const Deletion: Story = {
-  render: ({ variant, theme, lang }) =>
-    html`<zitadel-my-deletion variant=${variant} theme=${theme} lang=${lang}></zitadel-my-deletion>`,
+  render: deletionRender,
+};
+
+/** The deletion element with the question open, before the visitor types the phrase. */
+export const DeletionConfirming: Story = {
+  render: deletionRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-deletion", "[data-ask]");
+  },
+};
+
+/** The deletion element with the phrase typed, so the confirm button is enabled. */
+export const DeletionTypedPhrase: Story = {
+  render: deletionRender,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-deletion", "[data-ask]");
+    await typeDeletionPhrase(canvasElement);
+  },
+};
+
+/**
+ * The deletion element after the server refuses the deletion because the visitor must sign in
+ * again first. The message links to the sign-in page.
+ */
+export const DeletionSignInAgain: Story = {
+  parameters: accountParameters(
+    http.delete("*/users/me", () => {
+      return HttpResponse.json({ code: "user.sign_in_required" }, { status: 403 });
+    }),
+  ),
+  render: ({ variant, theme, lang }) => html`
+    <zitadel-my-deletion
+      variant=${variant}
+      theme=${theme}
+      lang=${lang}
+      sign-in-url=${SIGN_IN_URL}
+    ></zitadel-my-deletion>
+  `,
+  play: async ({ canvasElement }) => {
+    await clickIn(canvasElement, "zitadel-my-deletion", "[data-ask]");
+    await typeDeletionPhrase(canvasElement);
+    await clickIn(canvasElement, "zitadel-my-deletion", "[data-confirm]");
+  },
+};
+
+/** The deletion element with nobody signed in. */
+export const DeletionSignedOut: Story = {
+  ...signedOut,
+  render: deletionRender,
 };
