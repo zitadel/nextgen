@@ -120,6 +120,7 @@ Each account section also has its own tag, `<zitadel-my-*>`, which draws that se
 | `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
 | `<zitadel-my-password>` | Password, changed by giving the current one |
 | `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
+| `<zitadel-my-apps>` | Connected apps, the apps that act for the signed-in user |
 
 ### Details
 
@@ -164,6 +165,16 @@ The visitor can unlink an account. Pressing Unlink asks for confirmation first. 
 The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
 
 A successful unlink reads the list again. It fires `zitadel-profile-update` with `section` set to `accounts` and `action` set to `unlink`.
+
+### Connected apps
+
+`<zitadel-my-apps>` lists the apps that act for the signed-in user. Each entry shows the app's client ID, the resource it was granted for when there is one, the scopes it was granted, and when the grant expires. An app with no scopes shows "Nothing granted". The client ID of some apps is a URL.
+
+The visitor can revoke one app, or every app with "Revoke all". Each one asks for confirmation first. The confirmation says that a revoked app has to ask the visitor again before it can reconnect.
+
+The section cannot change the scopes of an app. It has no control to edit a grant, only to revoke it.
+
+A successful revoke reads the list again. Revoking one app and revoking all of them both fire `zitadel-profile-update` with `section` set to `apps` and `action` set to `revoke`.
 
 ## Check that it works
 
