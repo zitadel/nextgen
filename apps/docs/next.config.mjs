@@ -54,6 +54,14 @@ const config = {
   // Keeps `next dev` from writing Next's agent rules into AGENTS.md when an
   // AI coding agent runs it (apps/AGENTS.md).
   agentRules: false,
+  // A self-contained server for a container (the AWS test environment,
+  // apps/cloud/next.Dockerfile); Vercel builds without it.
+  ...(process.env.NEXT_OUTPUT === "standalone"
+    ? {
+        output: "standalone",
+        outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
+      }
+    : {}),
   // Everything the docs serve lives under /docs, their scripts and styles
   // too: on the cloud's host every other path belongs to another service
   // (repo-root vercel.json), /_next/ to the website.
