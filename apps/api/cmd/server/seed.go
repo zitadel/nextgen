@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
@@ -94,5 +96,27 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
 		return fmt.Errorf("failed to reconcile platform operators: %w", err)
 	}
+	ensurePersonalTeams(ctx, s.pool, cfg.Platform.ProvisioningProjectID(), userFiles)
 	return nil
+}
+
+// ensurePersonalTeams gives every bootstrap user of the platform project the
+// personal team sign-in would give them, so the local admin creates and
+// claims projects before their first sign-in. The team a user file names is
+// not it: other users may share that team. Best-effort, like the ensure at
+// sign-in: a user whose personal team is not active keeps that state.
+func ensurePersonalTeams(ctx context.Context, pool service.StatementPool, platformProjectID string, userFiles []string) {
+	if platformProjectID == "" {
+		return
+	}
+	ensurer := service.NewPersonalTeamService(pool, platformProjectID)
+	for _, path := range userFiles {
+		doc, err := users.ParseFile(path)
+		if err != nil || doc.Header.ProjectID != platformProjectID {
+			continue
+		}
+		if err := ensurer.EnsurePersonalTeam(ctx, platformProjectID, doc.Header.ID); err != nil {
+			slog.WarnContext(ctx, "bootstrap user has no personal team", "user_id", doc.Header.ID, slogctx.Err(err))
+		}
+	}
 }

@@ -96,37 +96,53 @@ func (h *Handler) refuseLeavingPersonalTeam(ctx context.Context, projectID, team
 // refuseJoiningPersonalTeam refuses adding anyone but its owner to a team
 // sign-in made as someone's personal team: for now a personal team holds its
 // owner alone. Other teams take members as before.
-func (h *Handler) refuseJoiningPersonalTeam(ctx context.Context, projectID, teamID, userID string) error {
+func (h *Handler) refuseJoiningPersonalTeam(ctx context.Context, res resourceAccess, projectID, teamID, userID string) error {
 	guarded, err := h.personalTeamGuarded(ctx, projectID)
 	if err != nil || !guarded {
 		return err
 	}
-	team, err := h.teamService.Get(ctx, projectID, teamID)
+	owner, err := h.personalTeamOwner(ctx, projectID, teamID)
 	if err != nil {
 		return err
 	}
-	if team.PersonalOwnerUserID != "" && team.PersonalOwnerUserID != userID {
-		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
+	if owner != "" && owner != userID {
+		return coverRefused(res, domain.AuthzRefusalPersonalTeam,
 			"the team is the personal team of its owner and holds them alone: only a platform admin adds anyone to it")
 	}
 	return nil
 }
 
-// refusePersonalTeamDeactivation refuses deactivating a team that is the
-// personal team of one of its active members.
+// personalTeamOwner returns the owner of teamID when it is an active
+// personal team, and "" for any other team. A missing or deactivated team is
+// left to the write itself to report.
+func (h *Handler) personalTeamOwner(ctx context.Context, projectID, teamID string) (string, error) {
+	team, err := h.pool.Statements().GetTeamByID(ctx, projectID, teamID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return "", nil
+	}
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to read the team")
+	}
+	if team.Status != domain.TeamStatusActive {
+		return "", nil
+	}
+	return team.PersonalOwnerUserID, nil
+}
+
+// refusePersonalTeamDeactivation refuses deactivating a team sign-in made as
+// someone's personal team, whatever the state of its owner's membership.
 func (h *Handler) refusePersonalTeamDeactivation(ctx context.Context, projectID, teamID string) error {
 	guarded, err := h.personalTeamGuarded(ctx, projectID)
 	if err != nil || !guarded {
 		return err
 	}
-	members, err := activeTeamMembers(ctx, h, projectID, teamID)
+	owner, err := h.personalTeamOwner(ctx, projectID, teamID)
 	if err != nil {
 		return err
 	}
-	for _, m := range members {
-		if err := h.refusePersonalTeamOf(ctx, projectID, teamID, m.UserID); err != nil {
-			return err
-		}
+	if owner != "" {
+		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
+			"the team is the personal team of its owner, which owns what they create and claim: only a platform admin deactivates it")
 	}
 	return nil
 }
@@ -156,37 +172,6 @@ func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID,
 		return false, domain.ErrInternal(err).WithMessage("failed to read the user's personal team")
 	}
 	return personal.TeamID == teamID, nil
-}
-
-// activeTeamMembers lists the team's active memberships.
-func activeTeamMembers(ctx context.Context, h *Handler, projectID, teamID string) ([]*domain.TeamMembership, error) {
-	var members []*domain.TeamMembership
-	var cursor []byte
-	for {
-		page, err := h.pool.Statements().ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
-				database.Equal(database.Col(domain.TeamMembershipFieldTeamID), teamID),
-				database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
-			),
-			Pagination: database.Page[domain.TeamMembershipField]{
-				Limit: 100,
-				OrderBy: database.OrderBy[domain.TeamMembershipField]{
-					Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldUserID)},
-					Direction: database.OrderAsc,
-				},
-				Cursor: cursor,
-			},
-		})
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the team's members")
-		}
-		members = append(members, page.Items...)
-		if len(page.NextCursor) == 0 {
-			return members, nil
-		}
-		cursor = page.NextCursor
-	}
 }
 
 // requirePersonMayCreateTeam holds a person creating a team of the platform

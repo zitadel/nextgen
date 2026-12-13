@@ -287,6 +287,44 @@ func (c *MockAllStatementsAddAuthAttemptFactorCall) DoAndReturn(f func(context.C
 	return c
 }
 
+// AdoptPersonalTeam mocks base method.
+func (m *MockAllStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AdoptPersonalTeam", ctx, projectID, userID, teamName)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AdoptPersonalTeam indicates an expected call of AdoptPersonalTeam.
+func (mr *MockAllStatementsMockRecorder) AdoptPersonalTeam(ctx, projectID, userID, teamName any) *MockAllStatementsAdoptPersonalTeamCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AdoptPersonalTeam", reflect.TypeOf((*MockAllStatements)(nil).AdoptPersonalTeam), ctx, projectID, userID, teamName)
+	return &MockAllStatementsAdoptPersonalTeamCall{Call: call}
+}
+
+// MockAllStatementsAdoptPersonalTeamCall wrap *gomock.Call
+type MockAllStatementsAdoptPersonalTeamCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsAdoptPersonalTeamCall) Return(arg0 error) *MockAllStatementsAdoptPersonalTeamCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsAdoptPersonalTeamCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsAdoptPersonalTeamCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsAdoptPersonalTeamCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsAdoptPersonalTeamCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // AuthAttemptChallengeFailed mocks base method.
 func (m *MockAllStatements) AuthAttemptChallengeFailed(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error {
 	m.ctrl.T.Helper()
@@ -15715,6 +15753,44 @@ func NewMockClaimStatements(ctrl *gomock.Controller) *MockClaimStatements {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockClaimStatements) EXPECT() *MockClaimStatementsMockRecorder {
 	return m.recorder
+}
+
+// AdoptPersonalTeam mocks base method.
+func (m *MockClaimStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AdoptPersonalTeam", ctx, projectID, userID, teamName)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AdoptPersonalTeam indicates an expected call of AdoptPersonalTeam.
+func (mr *MockClaimStatementsMockRecorder) AdoptPersonalTeam(ctx, projectID, userID, teamName any) *MockClaimStatementsAdoptPersonalTeamCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AdoptPersonalTeam", reflect.TypeOf((*MockClaimStatements)(nil).AdoptPersonalTeam), ctx, projectID, userID, teamName)
+	return &MockClaimStatementsAdoptPersonalTeamCall{Call: call}
+}
+
+// MockClaimStatementsAdoptPersonalTeamCall wrap *gomock.Call
+type MockClaimStatementsAdoptPersonalTeamCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockClaimStatementsAdoptPersonalTeamCall) Return(arg0 error) *MockClaimStatementsAdoptPersonalTeamCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockClaimStatementsAdoptPersonalTeamCall) Do(f func(context.Context, string, string, string) error) *MockClaimStatementsAdoptPersonalTeamCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockClaimStatementsAdoptPersonalTeamCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockClaimStatementsAdoptPersonalTeamCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
 }
 
 // CreateChallenge mocks base method.

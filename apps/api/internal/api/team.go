@@ -107,7 +107,7 @@ func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamM
 	if err != nil {
 		return nil, err
 	}
-	if err := h.refuseJoiningPersonalTeam(ctx, projectID, string(params.TeamID), string(req.UserID)); err != nil {
+	if err := h.refuseJoiningPersonalTeam(ctx, teamAccess, projectID, string(params.TeamID), string(req.UserID)); err != nil {
 		return nil, err
 	}
 	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{

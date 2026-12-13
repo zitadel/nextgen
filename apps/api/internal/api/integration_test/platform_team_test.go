@@ -267,6 +267,14 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 		assert.Equal(t, http.StatusCreated, status, body)
 	})
 
+	t.Run("nobody creates a user into it", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/users?team_id="+personal.TeamID,
+			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+	})
+
 	t.Run("it is not deactivated", func(t *testing.T) {
 		status, body := bearerCall(t, memberToken(t, platformAdminID), http.MethodDelete, teamPath, "")
 		code, reason := coverRefusal(t, status, body)
@@ -291,4 +299,24 @@ func TestPlatformTeamCreateStaysOnThePlatform(t *testing.T) {
 	person := platformSessionCookie(t, platformMember(t, harness.EnsurePlatformProject(t).ID))
 	status, body := consoleCall(t, person, http.MethodPost, "/projects/"+customer.ID+"/teams", `{"name":"`+helpers.TeamName()+`"}`)
 	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+}
+
+// TestPlatformTeamPersonalTeamStaysWithoutItsOwner pins that a personal team
+// is kept whatever the state of its owner: deactivating them takes them out
+// of it, and still nobody but a platform admin deactivates it.
+func TestPlatformTeamPersonalTeamStaysWithoutItsOwner(t *testing.T) {
+	t.Parallel()
+
+	platform := harness.EnsurePlatformProject(t)
+	ownerID := platformUser(t)
+	team := harness.CreatePersonalTeam(t, platform.ID, ownerID)
+	cleanupPlatformTeam(t, platform.ID, team.ID)
+	require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), platform.ID, ownerID))
+	platformAdminID := platformMember(t, platform.ID)
+	harness.SeedProjectAdmin(t, platform.ID, platformAdminID)
+
+	status, body := bearerCall(t, memberToken(t, platformAdminID), http.MethodDelete, "/platform/teams/"+team.ID, "")
+	code, reason := coverRefusal(t, status, body)
+	assert.Equal(t, "team.permission_denied", code)
+	assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
 }

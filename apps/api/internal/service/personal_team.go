@@ -15,10 +15,10 @@ import (
 // PersonalTeamEnsurer guarantees a platform-project user a team — the team
 // `claim/complete` attaches claimed projects to (ADR 046 §2, #527).
 //
-// The requirement is only that a registered user *has* a team. The team is an
-// ordinary team: it may later be renamed, shared, or end up carrying other
-// members, and that is fine. What makes it personal is that this ensure made
-// it for the user and says so on the team ([domain.Team.PersonalOwnerUserID]),
+// The requirement is only that a registered user *has* a team. Its owner may
+// rename it; for now nobody but a platform admin adds other members to it.
+// What makes it personal is that this ensure made it for the user and says so
+// on the team ([domain.Team.PersonalOwnerUserID]),
 // read by `personalTeamForUserStmt`, shared with the claim service. Roles do
 // not decide it: any team admin can add a user who has no team yet, even as
 // admin, and that team must not become the one the user's projects go to.
@@ -71,16 +71,28 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 	// team is what tells "has none" apart from "has one that is not active",
 	// which GetPersonalTeamForUser collapses.
 	membership, err := s.v2Pool.Statements().GetPersonalTeamMembership(ctx, projectID, userID)
+	if isNoRowFound(err) {
+		// A personal team made before teams recorded their owner still
+		// carries the name reserved for this user: adopt it rather than
+		// collide with it on the name below.
+		switch aerr := s.v2Pool.Statements().AdoptPersonalTeam(ctx, projectID, userID, personalTeamName(userID)); {
+		case aerr == nil:
+			membership, err = s.v2Pool.Statements().GetPersonalTeamMembership(ctx, projectID, userID)
+		case isNoRowFound(aerr):
+		default:
+			return domain.ErrInternal(aerr).WithMessage(fmt.Sprintf("failed adopting the personal team of user %s", userID))
+		}
+	}
 	switch {
 	case err == nil:
 		if membership.Status == domain.MembershipStatusActive {
 			return nil
 		}
-		// Not active, so the ensure must not provision: claim resolves the
-		// earliest membership and would keep seeing this one, so a second team
-		// would not restore the claim and would leave a stray team behind.
-		// Report the state instead of succeeding silently, so a caller can say
-		// something more useful than "you have no team".
+		// Not active, so the ensure must not provision: claim keeps resolving
+		// this team, so a second team would not restore the claim and would
+		// leave a stray team behind. Report the state instead of succeeding
+		// silently, so a caller can say something more useful than "you have
+		// no team".
 		//
 		// A deactivated team reaches us as a removed membership: DeactivateTeam
 		// cascades the status to every membership it owns.
@@ -89,7 +101,7 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 		// The only provisionable state: no team was made for this user yet.
 		// Teams they were added to, as admin or not, stay as they are.
 	default:
-		return domain.ErrInternal(err).WithMessage(fmt.Sprintf("failed fetching earliest team membership for user %s", userID))
+		return domain.ErrInternal(err).WithMessage(fmt.Sprintf("failed fetching the personal team membership of user %s", userID))
 	}
 
 	team, err := domain.NewTeam(projectID, personalTeamName(userID))
