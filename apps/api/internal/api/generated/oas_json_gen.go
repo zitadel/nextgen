@@ -51872,6 +51872,54 @@ func (s DeleteMyIdentityLinkConflict) Encode(e *jx.Encoder) {
 
 func (s DeleteMyIdentityLinkConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case RelNoDefaultDeleteMyIdentityLinkConflict:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedDeleteMyIdentityLinkConflict:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedDeleteMyIdentityLinkConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserLastSignInMethodDeleteMyIdentityLinkConflict:
 		e.FieldStart("code")
 		e.Str("user.last_sign_in_method")
@@ -51914,6 +51962,15 @@ func (s *DeleteMyIdentityLinkConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "rel.no_default":
+					s.Type = RelNoDefaultDeleteMyIdentityLinkConflict
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedDeleteMyIdentityLinkConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedDeleteMyIdentityLinkConflict
+					found = true
 				case "user.last_sign_in_method":
 					s.Type = UserLastSignInMethodDeleteMyIdentityLinkConflict
 					found = true
@@ -51931,6 +51988,18 @@ func (s *DeleteMyIdentityLinkConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case RelNoDefaultDeleteMyIdentityLinkConflict:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedDeleteMyIdentityLinkConflict:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedDeleteMyIdentityLinkConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
 	case UserLastSignInMethodDeleteMyIdentityLinkConflict:
 		if err := s.UserLastSignInMethod.Decode(d); err != nil {
 			return err
@@ -51968,6 +52037,38 @@ func (s DeleteMyIdentityLinkForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.csrf_invalid")
 		{
 			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjOriginNotAllowedDeleteMyIdentityLinkForbidden:
+		e.FieldStart("code")
+		e.Str("proj.origin_not_allowed")
+		{
+			s := s.ProjOriginNotAllowed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPreviewNotLiveDeleteMyIdentityLinkForbidden:
+		e.FieldStart("code")
+		e.Str("proj.preview_not_live")
+		{
+			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -52024,6 +52125,12 @@ func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteMyIdentityLinkForbidden
 					found = true
+				case "proj.origin_not_allowed":
+					s.Type = ProjOriginNotAllowedDeleteMyIdentityLinkForbidden
+					found = true
+				case "proj.preview_not_live":
+					s.Type = ProjPreviewNotLiveDeleteMyIdentityLinkForbidden
+					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchDeleteMyIdentityLinkForbidden
 					found = true
@@ -52043,6 +52150,14 @@ func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidDeleteMyIdentityLinkForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ProjOriginNotAllowedDeleteMyIdentityLinkForbidden:
+		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case ProjPreviewNotLiveDeleteMyIdentityLinkForbidden:
+		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchDeleteMyIdentityLinkForbidden:
@@ -52077,6 +52192,38 @@ func (s DeleteMyIdentityLinkNotFound) Encode(e *jx.Encoder) {
 
 func (s DeleteMyIdentityLinkNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundDeleteMyIdentityLinkNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundDeleteMyIdentityLinkNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound:
 		e.FieldStart("code")
 		e.Str("user.identity_link_not_found")
@@ -52135,6 +52282,12 @@ func (s *DeleteMyIdentityLinkNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundDeleteMyIdentityLinkNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundDeleteMyIdentityLinkNotFound
+					found = true
 				case "user.identity_link_not_found":
 					s.Type = UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound
 					found = true
@@ -52155,6 +52308,14 @@ func (s *DeleteMyIdentityLinkNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundDeleteMyIdentityLinkNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundDeleteMyIdentityLinkNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound:
 		if err := s.UserIdentityLinkNotFound.Decode(d); err != nil {
 			return err
@@ -52305,6 +52466,54 @@ func (s DeleteMyPasskeyConflict) Encode(e *jx.Encoder) {
 
 func (s DeleteMyPasskeyConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case RelNoDefaultDeleteMyPasskeyConflict:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedDeleteMyPasskeyConflict:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedDeleteMyPasskeyConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserLastSignInMethodDeleteMyPasskeyConflict:
 		e.FieldStart("code")
 		e.Str("user.last_sign_in_method")
@@ -52347,6 +52556,15 @@ func (s *DeleteMyPasskeyConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "rel.no_default":
+					s.Type = RelNoDefaultDeleteMyPasskeyConflict
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedDeleteMyPasskeyConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedDeleteMyPasskeyConflict
+					found = true
 				case "user.last_sign_in_method":
 					s.Type = UserLastSignInMethodDeleteMyPasskeyConflict
 					found = true
@@ -52364,6 +52582,18 @@ func (s *DeleteMyPasskeyConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case RelNoDefaultDeleteMyPasskeyConflict:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedDeleteMyPasskeyConflict:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedDeleteMyPasskeyConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
 	case UserLastSignInMethodDeleteMyPasskeyConflict:
 		if err := s.UserLastSignInMethod.Decode(d); err != nil {
 			return err
@@ -52401,6 +52631,38 @@ func (s DeleteMyPasskeyForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.csrf_invalid")
 		{
 			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjOriginNotAllowedDeleteMyPasskeyForbidden:
+		e.FieldStart("code")
+		e.Str("proj.origin_not_allowed")
+		{
+			s := s.ProjOriginNotAllowed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPreviewNotLiveDeleteMyPasskeyForbidden:
+		e.FieldStart("code")
+		e.Str("proj.preview_not_live")
+		{
+			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -52473,6 +52735,12 @@ func (s *DeleteMyPasskeyForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteMyPasskeyForbidden
 					found = true
+				case "proj.origin_not_allowed":
+					s.Type = ProjOriginNotAllowedDeleteMyPasskeyForbidden
+					found = true
+				case "proj.preview_not_live":
+					s.Type = ProjPreviewNotLiveDeleteMyPasskeyForbidden
+					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchDeleteMyPasskeyForbidden
 					found = true
@@ -52495,6 +52763,14 @@ func (s *DeleteMyPasskeyForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidDeleteMyPasskeyForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ProjOriginNotAllowedDeleteMyPasskeyForbidden:
+		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case ProjPreviewNotLiveDeleteMyPasskeyForbidden:
+		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchDeleteMyPasskeyForbidden:
@@ -52533,6 +52809,38 @@ func (s DeleteMyPasskeyNotFound) Encode(e *jx.Encoder) {
 
 func (s DeleteMyPasskeyNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundDeleteMyPasskeyNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundDeleteMyPasskeyNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundDeleteMyPasskeyNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -52591,6 +52899,12 @@ func (s *DeleteMyPasskeyNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundDeleteMyPasskeyNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundDeleteMyPasskeyNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundDeleteMyPasskeyNotFound
 					found = true
@@ -52611,6 +52925,14 @@ func (s *DeleteMyPasskeyNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundDeleteMyPasskeyNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundDeleteMyPasskeyNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundDeleteMyPasskeyNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err

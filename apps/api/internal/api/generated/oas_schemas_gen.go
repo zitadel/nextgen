@@ -32131,6 +32131,9 @@ func (*DeleteMyIdentityLinkBadRequest) deleteMyIdentityLinkRes() {}
 type DeleteMyIdentityLinkConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 DeleteMyIdentityLinkConflictType
+	RelNoDefault         RelNoDefault
+	RelNotDeployed       RelNotDeployed
+	RelRevoked           RelRevoked
 	UserLastSignInMethod UserLastSignInMethod
 }
 
@@ -32139,12 +32142,93 @@ type DeleteMyIdentityLinkConflictType string
 
 // Possible values for DeleteMyIdentityLinkConflictType.
 const (
+	RelNoDefaultDeleteMyIdentityLinkConflict         DeleteMyIdentityLinkConflictType = "rel.no_default"
+	RelNotDeployedDeleteMyIdentityLinkConflict       DeleteMyIdentityLinkConflictType = "rel.not_deployed"
+	RelRevokedDeleteMyIdentityLinkConflict           DeleteMyIdentityLinkConflictType = "rel.revoked"
 	UserLastSignInMethodDeleteMyIdentityLinkConflict DeleteMyIdentityLinkConflictType = "user.last_sign_in_method"
 )
+
+// IsRelNoDefault reports whether DeleteMyIdentityLinkConflict is RelNoDefault.
+func (s DeleteMyIdentityLinkConflict) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultDeleteMyIdentityLinkConflict
+}
+
+// IsRelNotDeployed reports whether DeleteMyIdentityLinkConflict is RelNotDeployed.
+func (s DeleteMyIdentityLinkConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedDeleteMyIdentityLinkConflict
+}
+
+// IsRelRevoked reports whether DeleteMyIdentityLinkConflict is RelRevoked.
+func (s DeleteMyIdentityLinkConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedDeleteMyIdentityLinkConflict
+}
 
 // IsUserLastSignInMethod reports whether DeleteMyIdentityLinkConflict is UserLastSignInMethod.
 func (s DeleteMyIdentityLinkConflict) IsUserLastSignInMethod() bool {
 	return s.Type == UserLastSignInMethodDeleteMyIdentityLinkConflict
+}
+
+// SetRelNoDefault sets DeleteMyIdentityLinkConflict to RelNoDefault.
+func (s *DeleteMyIdentityLinkConflict) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultDeleteMyIdentityLinkConflict
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if DeleteMyIdentityLinkConflict is RelNoDefault.
+func (s DeleteMyIdentityLinkConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultDeleteMyIdentityLinkConflict returns new DeleteMyIdentityLinkConflict from RelNoDefault.
+func NewRelNoDefaultDeleteMyIdentityLinkConflict(v RelNoDefault) DeleteMyIdentityLinkConflict {
+	var s DeleteMyIdentityLinkConflict
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets DeleteMyIdentityLinkConflict to RelNotDeployed.
+func (s *DeleteMyIdentityLinkConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedDeleteMyIdentityLinkConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if DeleteMyIdentityLinkConflict is RelNotDeployed.
+func (s DeleteMyIdentityLinkConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedDeleteMyIdentityLinkConflict returns new DeleteMyIdentityLinkConflict from RelNotDeployed.
+func NewRelNotDeployedDeleteMyIdentityLinkConflict(v RelNotDeployed) DeleteMyIdentityLinkConflict {
+	var s DeleteMyIdentityLinkConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets DeleteMyIdentityLinkConflict to RelRevoked.
+func (s *DeleteMyIdentityLinkConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedDeleteMyIdentityLinkConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if DeleteMyIdentityLinkConflict is RelRevoked.
+func (s DeleteMyIdentityLinkConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedDeleteMyIdentityLinkConflict returns new DeleteMyIdentityLinkConflict from RelRevoked.
+func NewRelRevokedDeleteMyIdentityLinkConflict(v RelRevoked) DeleteMyIdentityLinkConflict {
+	var s DeleteMyIdentityLinkConflict
+	s.SetRelRevoked(v)
+	return s
 }
 
 // SetUserLastSignInMethod sets DeleteMyIdentityLinkConflict to UserLastSignInMethod.
@@ -32173,9 +32257,11 @@ func (*DeleteMyIdentityLinkConflict) deleteMyIdentityLinkRes() {}
 // DeleteMyIdentityLinkForbidden represents sum type.
 type DeleteMyIdentityLinkForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                DeleteMyIdentityLinkForbiddenType
-	AuthCsrfInvalid     AuthCsrfInvalid
-	SessProjectMismatch SessProjectMismatch
+	Type                 DeleteMyIdentityLinkForbiddenType
+	AuthCsrfInvalid      AuthCsrfInvalid
+	ProjOriginNotAllowed ProjOriginNotAllowed
+	ProjPreviewNotLive   ProjPreviewNotLive
+	SessProjectMismatch  SessProjectMismatch
 }
 
 // DeleteMyIdentityLinkForbiddenType is oneOf type of DeleteMyIdentityLinkForbidden.
@@ -32183,13 +32269,25 @@ type DeleteMyIdentityLinkForbiddenType string
 
 // Possible values for DeleteMyIdentityLinkForbiddenType.
 const (
-	AuthCsrfInvalidDeleteMyIdentityLinkForbidden     DeleteMyIdentityLinkForbiddenType = "auth.csrf_invalid"
-	SessProjectMismatchDeleteMyIdentityLinkForbidden DeleteMyIdentityLinkForbiddenType = "sess.project_mismatch"
+	AuthCsrfInvalidDeleteMyIdentityLinkForbidden      DeleteMyIdentityLinkForbiddenType = "auth.csrf_invalid"
+	ProjOriginNotAllowedDeleteMyIdentityLinkForbidden DeleteMyIdentityLinkForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveDeleteMyIdentityLinkForbidden   DeleteMyIdentityLinkForbiddenType = "proj.preview_not_live"
+	SessProjectMismatchDeleteMyIdentityLinkForbidden  DeleteMyIdentityLinkForbiddenType = "sess.project_mismatch"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteMyIdentityLinkForbidden is AuthCsrfInvalid.
 func (s DeleteMyIdentityLinkForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteMyIdentityLinkForbidden
+}
+
+// IsProjOriginNotAllowed reports whether DeleteMyIdentityLinkForbidden is ProjOriginNotAllowed.
+func (s DeleteMyIdentityLinkForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedDeleteMyIdentityLinkForbidden
+}
+
+// IsProjPreviewNotLive reports whether DeleteMyIdentityLinkForbidden is ProjPreviewNotLive.
+func (s DeleteMyIdentityLinkForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveDeleteMyIdentityLinkForbidden
 }
 
 // IsSessProjectMismatch reports whether DeleteMyIdentityLinkForbidden is SessProjectMismatch.
@@ -32215,6 +32313,48 @@ func (s DeleteMyIdentityLinkForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidDeleteMyIdentityLinkForbidden(v AuthCsrfInvalid) DeleteMyIdentityLinkForbidden {
 	var s DeleteMyIdentityLinkForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets DeleteMyIdentityLinkForbidden to ProjOriginNotAllowed.
+func (s *DeleteMyIdentityLinkForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedDeleteMyIdentityLinkForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if DeleteMyIdentityLinkForbidden is ProjOriginNotAllowed.
+func (s DeleteMyIdentityLinkForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedDeleteMyIdentityLinkForbidden(v ProjOriginNotAllowed) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets DeleteMyIdentityLinkForbidden to ProjPreviewNotLive.
+func (s *DeleteMyIdentityLinkForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveDeleteMyIdentityLinkForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if DeleteMyIdentityLinkForbidden is ProjPreviewNotLive.
+func (s DeleteMyIdentityLinkForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveDeleteMyIdentityLinkForbidden(v ProjPreviewNotLive) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetProjPreviewNotLive(v)
 	return s
 }
 
@@ -32250,6 +32390,8 @@ func (*DeleteMyIdentityLinkNoContent) deleteMyIdentityLinkRes() {}
 type DeleteMyIdentityLinkNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     DeleteMyIdentityLinkNotFoundType
+	ProjNotFound             ProjNotFound
+	RelNotFound              RelNotFound
 	UserIdentityLinkNotFound UserIdentityLinkNotFound
 	UserNotFound             UserNotFound
 }
@@ -32259,9 +32401,21 @@ type DeleteMyIdentityLinkNotFoundType string
 
 // Possible values for DeleteMyIdentityLinkNotFoundType.
 const (
+	ProjNotFoundDeleteMyIdentityLinkNotFound             DeleteMyIdentityLinkNotFoundType = "proj.not_found"
+	RelNotFoundDeleteMyIdentityLinkNotFound              DeleteMyIdentityLinkNotFoundType = "rel.not_found"
 	UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound DeleteMyIdentityLinkNotFoundType = "user.identity_link_not_found"
 	UserNotFoundDeleteMyIdentityLinkNotFound             DeleteMyIdentityLinkNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether DeleteMyIdentityLinkNotFound is ProjNotFound.
+func (s DeleteMyIdentityLinkNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundDeleteMyIdentityLinkNotFound
+}
+
+// IsRelNotFound reports whether DeleteMyIdentityLinkNotFound is RelNotFound.
+func (s DeleteMyIdentityLinkNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundDeleteMyIdentityLinkNotFound
+}
 
 // IsUserIdentityLinkNotFound reports whether DeleteMyIdentityLinkNotFound is UserIdentityLinkNotFound.
 func (s DeleteMyIdentityLinkNotFound) IsUserIdentityLinkNotFound() bool {
@@ -32271,6 +32425,48 @@ func (s DeleteMyIdentityLinkNotFound) IsUserIdentityLinkNotFound() bool {
 // IsUserNotFound reports whether DeleteMyIdentityLinkNotFound is UserNotFound.
 func (s DeleteMyIdentityLinkNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundDeleteMyIdentityLinkNotFound
+}
+
+// SetProjNotFound sets DeleteMyIdentityLinkNotFound to ProjNotFound.
+func (s *DeleteMyIdentityLinkNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundDeleteMyIdentityLinkNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if DeleteMyIdentityLinkNotFound is ProjNotFound.
+func (s DeleteMyIdentityLinkNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundDeleteMyIdentityLinkNotFound returns new DeleteMyIdentityLinkNotFound from ProjNotFound.
+func NewProjNotFoundDeleteMyIdentityLinkNotFound(v ProjNotFound) DeleteMyIdentityLinkNotFound {
+	var s DeleteMyIdentityLinkNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets DeleteMyIdentityLinkNotFound to RelNotFound.
+func (s *DeleteMyIdentityLinkNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundDeleteMyIdentityLinkNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if DeleteMyIdentityLinkNotFound is RelNotFound.
+func (s DeleteMyIdentityLinkNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundDeleteMyIdentityLinkNotFound returns new DeleteMyIdentityLinkNotFound from RelNotFound.
+func NewRelNotFoundDeleteMyIdentityLinkNotFound(v RelNotFound) DeleteMyIdentityLinkNotFound {
+	var s DeleteMyIdentityLinkNotFound
+	s.SetRelNotFound(v)
+	return s
 }
 
 // SetUserIdentityLinkNotFound sets DeleteMyIdentityLinkNotFound to UserIdentityLinkNotFound.
@@ -32392,6 +32588,9 @@ func (*DeleteMyPasskeyBadRequest) deleteMyPasskeyRes() {}
 type DeleteMyPasskeyConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 DeleteMyPasskeyConflictType
+	RelNoDefault         RelNoDefault
+	RelNotDeployed       RelNotDeployed
+	RelRevoked           RelRevoked
 	UserLastSignInMethod UserLastSignInMethod
 }
 
@@ -32400,12 +32599,93 @@ type DeleteMyPasskeyConflictType string
 
 // Possible values for DeleteMyPasskeyConflictType.
 const (
+	RelNoDefaultDeleteMyPasskeyConflict         DeleteMyPasskeyConflictType = "rel.no_default"
+	RelNotDeployedDeleteMyPasskeyConflict       DeleteMyPasskeyConflictType = "rel.not_deployed"
+	RelRevokedDeleteMyPasskeyConflict           DeleteMyPasskeyConflictType = "rel.revoked"
 	UserLastSignInMethodDeleteMyPasskeyConflict DeleteMyPasskeyConflictType = "user.last_sign_in_method"
 )
+
+// IsRelNoDefault reports whether DeleteMyPasskeyConflict is RelNoDefault.
+func (s DeleteMyPasskeyConflict) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultDeleteMyPasskeyConflict
+}
+
+// IsRelNotDeployed reports whether DeleteMyPasskeyConflict is RelNotDeployed.
+func (s DeleteMyPasskeyConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedDeleteMyPasskeyConflict
+}
+
+// IsRelRevoked reports whether DeleteMyPasskeyConflict is RelRevoked.
+func (s DeleteMyPasskeyConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedDeleteMyPasskeyConflict
+}
 
 // IsUserLastSignInMethod reports whether DeleteMyPasskeyConflict is UserLastSignInMethod.
 func (s DeleteMyPasskeyConflict) IsUserLastSignInMethod() bool {
 	return s.Type == UserLastSignInMethodDeleteMyPasskeyConflict
+}
+
+// SetRelNoDefault sets DeleteMyPasskeyConflict to RelNoDefault.
+func (s *DeleteMyPasskeyConflict) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultDeleteMyPasskeyConflict
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if DeleteMyPasskeyConflict is RelNoDefault.
+func (s DeleteMyPasskeyConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from RelNoDefault.
+func NewRelNoDefaultDeleteMyPasskeyConflict(v RelNoDefault) DeleteMyPasskeyConflict {
+	var s DeleteMyPasskeyConflict
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets DeleteMyPasskeyConflict to RelNotDeployed.
+func (s *DeleteMyPasskeyConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedDeleteMyPasskeyConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if DeleteMyPasskeyConflict is RelNotDeployed.
+func (s DeleteMyPasskeyConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from RelNotDeployed.
+func NewRelNotDeployedDeleteMyPasskeyConflict(v RelNotDeployed) DeleteMyPasskeyConflict {
+	var s DeleteMyPasskeyConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets DeleteMyPasskeyConflict to RelRevoked.
+func (s *DeleteMyPasskeyConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedDeleteMyPasskeyConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if DeleteMyPasskeyConflict is RelRevoked.
+func (s DeleteMyPasskeyConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from RelRevoked.
+func NewRelRevokedDeleteMyPasskeyConflict(v RelRevoked) DeleteMyPasskeyConflict {
+	var s DeleteMyPasskeyConflict
+	s.SetRelRevoked(v)
+	return s
 }
 
 // SetUserLastSignInMethod sets DeleteMyPasskeyConflict to UserLastSignInMethod.
@@ -32434,10 +32714,12 @@ func (*DeleteMyPasskeyConflict) deleteMyPasskeyRes() {}
 // DeleteMyPasskeyForbidden represents sum type.
 type DeleteMyPasskeyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                DeleteMyPasskeyForbiddenType
-	AuthCsrfInvalid     AuthCsrfInvalid
-	SessProjectMismatch SessProjectMismatch
-	UserSignInRequired  UserSignInRequired
+	Type                 DeleteMyPasskeyForbiddenType
+	AuthCsrfInvalid      AuthCsrfInvalid
+	ProjOriginNotAllowed ProjOriginNotAllowed
+	ProjPreviewNotLive   ProjPreviewNotLive
+	SessProjectMismatch  SessProjectMismatch
+	UserSignInRequired   UserSignInRequired
 }
 
 // DeleteMyPasskeyForbiddenType is oneOf type of DeleteMyPasskeyForbidden.
@@ -32445,14 +32727,26 @@ type DeleteMyPasskeyForbiddenType string
 
 // Possible values for DeleteMyPasskeyForbiddenType.
 const (
-	AuthCsrfInvalidDeleteMyPasskeyForbidden     DeleteMyPasskeyForbiddenType = "auth.csrf_invalid"
-	SessProjectMismatchDeleteMyPasskeyForbidden DeleteMyPasskeyForbiddenType = "sess.project_mismatch"
-	UserSignInRequiredDeleteMyPasskeyForbidden  DeleteMyPasskeyForbiddenType = "user.sign_in_required"
+	AuthCsrfInvalidDeleteMyPasskeyForbidden      DeleteMyPasskeyForbiddenType = "auth.csrf_invalid"
+	ProjOriginNotAllowedDeleteMyPasskeyForbidden DeleteMyPasskeyForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "proj.preview_not_live"
+	SessProjectMismatchDeleteMyPasskeyForbidden  DeleteMyPasskeyForbiddenType = "sess.project_mismatch"
+	UserSignInRequiredDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteMyPasskeyForbidden is AuthCsrfInvalid.
 func (s DeleteMyPasskeyForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteMyPasskeyForbidden
+}
+
+// IsProjOriginNotAllowed reports whether DeleteMyPasskeyForbidden is ProjOriginNotAllowed.
+func (s DeleteMyPasskeyForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedDeleteMyPasskeyForbidden
+}
+
+// IsProjPreviewNotLive reports whether DeleteMyPasskeyForbidden is ProjPreviewNotLive.
+func (s DeleteMyPasskeyForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveDeleteMyPasskeyForbidden
 }
 
 // IsSessProjectMismatch reports whether DeleteMyPasskeyForbidden is SessProjectMismatch.
@@ -32483,6 +32777,48 @@ func (s DeleteMyPasskeyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bo
 func NewAuthCsrfInvalidDeleteMyPasskeyForbidden(v AuthCsrfInvalid) DeleteMyPasskeyForbidden {
 	var s DeleteMyPasskeyForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets DeleteMyPasskeyForbidden to ProjOriginNotAllowed.
+func (s *DeleteMyPasskeyForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedDeleteMyPasskeyForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if DeleteMyPasskeyForbidden is ProjOriginNotAllowed.
+func (s DeleteMyPasskeyForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedDeleteMyPasskeyForbidden returns new DeleteMyPasskeyForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedDeleteMyPasskeyForbidden(v ProjOriginNotAllowed) DeleteMyPasskeyForbidden {
+	var s DeleteMyPasskeyForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets DeleteMyPasskeyForbidden to ProjPreviewNotLive.
+func (s *DeleteMyPasskeyForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveDeleteMyPasskeyForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if DeleteMyPasskeyForbidden is ProjPreviewNotLive.
+func (s DeleteMyPasskeyForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveDeleteMyPasskeyForbidden returns new DeleteMyPasskeyForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveDeleteMyPasskeyForbidden(v ProjPreviewNotLive) DeleteMyPasskeyForbidden {
+	var s DeleteMyPasskeyForbidden
+	s.SetProjPreviewNotLive(v)
 	return s
 }
 
@@ -32539,6 +32875,8 @@ func (*DeleteMyPasskeyNoContent) deleteMyPasskeyRes() {}
 type DeleteMyPasskeyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                DeleteMyPasskeyNotFoundType
+	ProjNotFound        ProjNotFound
+	RelNotFound         RelNotFound
 	UserNotFound        UserNotFound
 	UserPasskeyNotFound UserPasskeyNotFound
 }
@@ -32548,9 +32886,21 @@ type DeleteMyPasskeyNotFoundType string
 
 // Possible values for DeleteMyPasskeyNotFoundType.
 const (
+	ProjNotFoundDeleteMyPasskeyNotFound        DeleteMyPasskeyNotFoundType = "proj.not_found"
+	RelNotFoundDeleteMyPasskeyNotFound         DeleteMyPasskeyNotFoundType = "rel.not_found"
 	UserNotFoundDeleteMyPasskeyNotFound        DeleteMyPasskeyNotFoundType = "user.not_found"
 	UserPasskeyNotFoundDeleteMyPasskeyNotFound DeleteMyPasskeyNotFoundType = "user.passkey_not_found"
 )
+
+// IsProjNotFound reports whether DeleteMyPasskeyNotFound is ProjNotFound.
+func (s DeleteMyPasskeyNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundDeleteMyPasskeyNotFound
+}
+
+// IsRelNotFound reports whether DeleteMyPasskeyNotFound is RelNotFound.
+func (s DeleteMyPasskeyNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundDeleteMyPasskeyNotFound
+}
 
 // IsUserNotFound reports whether DeleteMyPasskeyNotFound is UserNotFound.
 func (s DeleteMyPasskeyNotFound) IsUserNotFound() bool {
@@ -32560,6 +32910,48 @@ func (s DeleteMyPasskeyNotFound) IsUserNotFound() bool {
 // IsUserPasskeyNotFound reports whether DeleteMyPasskeyNotFound is UserPasskeyNotFound.
 func (s DeleteMyPasskeyNotFound) IsUserPasskeyNotFound() bool {
 	return s.Type == UserPasskeyNotFoundDeleteMyPasskeyNotFound
+}
+
+// SetProjNotFound sets DeleteMyPasskeyNotFound to ProjNotFound.
+func (s *DeleteMyPasskeyNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundDeleteMyPasskeyNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if DeleteMyPasskeyNotFound is ProjNotFound.
+func (s DeleteMyPasskeyNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundDeleteMyPasskeyNotFound returns new DeleteMyPasskeyNotFound from ProjNotFound.
+func NewProjNotFoundDeleteMyPasskeyNotFound(v ProjNotFound) DeleteMyPasskeyNotFound {
+	var s DeleteMyPasskeyNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets DeleteMyPasskeyNotFound to RelNotFound.
+func (s *DeleteMyPasskeyNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundDeleteMyPasskeyNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if DeleteMyPasskeyNotFound is RelNotFound.
+func (s DeleteMyPasskeyNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundDeleteMyPasskeyNotFound returns new DeleteMyPasskeyNotFound from RelNotFound.
+func NewRelNotFoundDeleteMyPasskeyNotFound(v RelNotFound) DeleteMyPasskeyNotFound {
+	var s DeleteMyPasskeyNotFound
+	s.SetRelNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets DeleteMyPasskeyNotFound to UserNotFound.

@@ -574,6 +574,10 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
 	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
 		Self:   self,
 		LinkID: params.LinkID,
@@ -603,13 +607,13 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 }
 
 // withPasswordStateRuntime puts the project's primary deployment on the context
-// for a password state read. A project with no primary deployment has no release
-// that turns password sign-in off, so the read goes on without one and reports it
-// on.
+// for a request that depends on the user's sign-in methods. A project with no
+// primary deployment has no release that turns one off, so the request goes on
+// without one and reads them as on.
 //
 // @param ctx the request context.
-// @param projectID the project whose state is read.
-// @returns the context to read with.
+// @param projectID the project whose release is read.
+// @returns the context to go on with.
 // @throws the resolution error, except domain.ErrReleaseNoDefault.
 func (h *Handler) withPasswordStateRuntime(ctx context.Context, projectID string) (context.Context, error) {
 	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
