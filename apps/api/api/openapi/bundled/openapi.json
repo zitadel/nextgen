@@ -17493,6 +17493,11 @@
             "description": "The client the user consented to: a client ID of an application, or the\nURL of the client's metadata document.\n",
             "example": "https://agent.example.com/oauth/client-metadata.json"
           },
+          "client_name": {
+            "type": "string",
+            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds.\n",
+            "example": "Support assistant"
+          },
           "resource": {
             "type": "string",
             "description": "The API the consent is for, by the identifier the client's request named\nas its `resource`. Absent when the request named none.\n",

@@ -1025,6 +1025,11 @@ type ConsentStatements interface {
 	// ListUserConsents returns every consent of userID, expired or not, the
 	// last answered first.
 	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
+	// ListStoredClients returns, in one read, each client of clientIDs the
+	// project stores in one of its applications, with the document of that
+	// application's newest revision. A client ID no application holds is
+	// absent from the answer.
+	ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error)
 	// RevokeConsent deletes the consent id of userID, every refresh grant its
 	// client holds for userID, and every authorization request of the client
 	// for userID whose code is not redeemed yet, and returns the consent. One that is

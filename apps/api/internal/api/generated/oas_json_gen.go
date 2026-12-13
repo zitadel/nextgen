@@ -34381,6 +34381,12 @@ func (s *Consent) encodeFields(e *jx.Encoder) {
 		e.Str(s.ClientID)
 	}
 	{
+		if s.ClientName.Set {
+			e.FieldStart("client_name")
+			s.ClientName.Encode(e)
+		}
+	}
+	{
 		if s.Resource.Set {
 			e.FieldStart("resource")
 			s.Resource.Encode(e)
@@ -34416,15 +34422,16 @@ func (s *Consent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConsent = [8]string{
+var jsonFieldsNameOfConsent = [9]string{
 	0: "id",
 	1: "client_id",
-	2: "resource",
-	3: "scopes",
-	4: "declined_scopes",
-	5: "created_at",
-	6: "updated_at",
-	7: "expires_at",
+	2: "client_name",
+	3: "resource",
+	4: "scopes",
+	5: "declined_scopes",
+	6: "created_at",
+	7: "updated_at",
+	8: "expires_at",
 }
 
 // Decode decodes Consent from json.
@@ -34432,7 +34439,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Consent to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -34458,6 +34465,16 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"client_id\"")
 			}
+		case "client_name":
+			if err := func() error {
+				s.ClientName.Reset()
+				if err := s.ClientName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_name\"")
+			}
 		case "resource":
 			if err := func() error {
 				s.Resource.Reset()
@@ -34469,7 +34486,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"resource\"")
 			}
 		case "scopes":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Scopes = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -34489,7 +34506,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"scopes\"")
 			}
 		case "declined_scopes":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.DeclinedScopes = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -34509,7 +34526,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"declined_scopes\"")
 			}
 		case "created_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -34521,7 +34538,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "updated_at":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -34533,7 +34550,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "expires_at":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ExpiresAt = v
@@ -34553,8 +34570,9 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b11111011,
+	for i, mask := range [2]uint8{
+		0b11110011,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
