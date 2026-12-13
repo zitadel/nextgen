@@ -148,7 +148,7 @@ Signing out another session fires `zitadel-profile-update` with `section` set to
 
 The section cannot set a first password. A user with no password sees "You do not have a password. A first password cannot be set here." instead of the form.
 
-A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long and a busy server each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently. The section sends one change request and signs no session out.
+A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long and a busy server each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently. The change keeps other browsers signed in, and disconnects every connected app.
 
 A successful change clears both fields and shows "Your password was changed." The password values are not sent in any event.
 
