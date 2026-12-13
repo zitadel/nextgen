@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -23,6 +24,12 @@ const (
 		` RETURNING id, created_at`
 	listUserConsentsStmt = `SELECT ` + consentColumns + ` FROM consents` +
 		` WHERE project_id = ? AND user_id = ? ORDER BY updated_at DESC, id`
+	// listStoredClientsStmt reads the clients by the unique (project_id, client_id)
+	// index, then the newest revision of each one's application.
+	listStoredClientsStmt = `SELECT c.client_id, c.slug, r.document` +
+		` FROM application_clients AS c` +
+		` JOIN application_revisions AS r ON r.project_id = c.project_id AND r.application_id = c.application_id` +
+		` WHERE c.project_id = ? AND c.client_id IN (SELECT value FROM json_each(?)) AND ` + newestApplicationRevision
 	revokeConsentStmt = `DELETE FROM consents WHERE project_id = ? AND user_id = ? AND id = ? RETURNING ` + consentColumns
 	// The client's refresh grants for the person end with the consent.
 	deleteRefreshGrantsByClientStmt = `DELETE FROM refresh_grants WHERE project_id = ? AND user_id = ? AND client_id = ?`
@@ -100,6 +107,25 @@ func (s consentStatements) ListUserConsents(ctx context.Context, projectID, user
 		return nil, wrapError(err)
 	}
 	return consents, nil
+}
+
+// ListStoredClients implements [service.ConsentStatements]. The client IDs are
+// bound as one JSON array, read back by json_each, so the read is one statement
+// however many clients the page holds.
+func (s consentStatements) ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error) {
+	encoded, err := json.Marshal(clientIDs)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to encode the client IDs")
+	}
+	rows, err := s.client.Query(ctx, listStoredClientsStmt, projectID, string(encoded))
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	clients, err := collectRows(rows, scanStoredClient)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return clients, nil
 }
 
 // RevokeConsent implements [service.ConsentStatements].
@@ -186,6 +212,18 @@ func scanConsent(rows *sql.Rows) (*domain.Consent, error) {
 	consent.UpdatedAt = timeFromUnixNano(updatedNano)
 	consent.ExpiresAt = timeFromUnixNano(expireNano)
 	return &consent, nil
+}
+
+func scanStoredClient(rows *sql.Rows) (*domain.StoredClient, error) {
+	var (
+		client   domain.StoredClient
+		document string
+	)
+	if err := rows.Scan(&client.ClientID, &client.Slug, &document); err != nil {
+		return nil, err
+	}
+	client.Document = []byte(document)
+	return &client, nil
 }
 
 var _ service.ConsentStatements = (*consentStatements)(nil)

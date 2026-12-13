@@ -21,7 +21,14 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import { component$, useSignal, useVisibleTask$, type QRL, type Signal } from "@qwik.dev/core";
+import {
+  component$,
+  Slot,
+  useSignal,
+  useVisibleTask$,
+  type QRL,
+  type Signal,
+} from "@qwik.dev/core";
 import { standardAttributes, widgetTags, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
@@ -846,7 +853,9 @@ export const ZitadelMyProfile = component$<ZitadelMyProfileProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-profile>
   );
 });
 

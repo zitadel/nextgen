@@ -89,10 +89,10 @@ describe("@zitadel/sdk-next/components", () => {
 
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
-      "ZitadelMyProfile",
-      "ZitadelMyDetails",
       "ZitadelLogin",
       "ZitadelLogout",
+      "ZitadelMyDetails",
+      "ZitadelMyProfile",
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
