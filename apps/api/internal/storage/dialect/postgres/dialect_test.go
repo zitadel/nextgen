@@ -66,5 +66,5 @@ func TestConfigConnect_setsPGXTracer(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = pool.Close(context.Background()) })
 
-	assert.Equal(t, newPGXTracer("dbname"), dialect.(*Config).ConnConfig.Tracer)
+	assert.Equal(t, newPGXTracer("dbname", "localhost", 1), dialect.(*Config).ConnConfig.Tracer)
 }

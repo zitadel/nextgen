@@ -394,9 +394,21 @@ type ServerConfig struct {
 	// or less never closes an idle connection, for a server whose only client
 	// is such a proxy.
 	IdleTimeout time.Duration `mapstructure:"idle_timeout"`
+	// TrustedProxyHops is how many X-Forwarded-For entries the proxies in
+	// front of the server append, counted from the right. The caller's
+	// address is that entry, so an entry a client sent itself is ignored.
+	// 0, the default, takes the first entry, for an edge that overwrites the
+	// header, such as Vercel's. Behind a Google load balancer, which appends
+	// the client's address and its own, it is 2. A proxy the client runs in
+	// front of that balancer, such as an SDK's, appends one more: counted or
+	// not, the entry taken is then that proxy's address, not the client's.
+	TrustedProxyHops int `mapstructure:"trusted_proxy_hops"`
 }
 
 func (c ServerConfig) Validate() error {
+	if c.TrustedProxyHops < 0 {
+		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
+	}
 	// Checked here rather than at startup, so `migrate` refuses an entry the
 	// server could not serve with, before anything is written. It applies with
 	// the embedded console off too.
