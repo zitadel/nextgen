@@ -86980,6 +86980,22 @@ func (s GetTeamRoleNotFound) Encode(e *jx.Encoder) {
 
 func (s GetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case TeamMemberNotFoundGetTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("team.member_not_found")
+		{
+			s := s.TeamMemberNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case TeamTeamNotFoundGetTeamRoleNotFound:
 		e.FieldStart("code")
 		e.Str("team.team_not_found")
@@ -87038,6 +87054,9 @@ func (s *GetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "team.member_not_found":
+					s.Type = TeamMemberNotFoundGetTeamRoleNotFound
+					found = true
 				case "team.team_not_found":
 					s.Type = TeamTeamNotFoundGetTeamRoleNotFound
 					found = true
@@ -87058,6 +87077,10 @@ func (s *GetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case TeamMemberNotFoundGetTeamRoleNotFound:
+		if err := s.TeamMemberNotFound.Decode(d); err != nil {
+			return err
+		}
 	case TeamTeamNotFoundGetTeamRoleNotFound:
 		if err := s.TeamTeamNotFound.Decode(d); err != nil {
 			return err

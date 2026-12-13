@@ -98,6 +98,7 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
 	projectID := api.ProjectID(r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics))
 	if resp.Diagnostics.HasError() {
 		return
@@ -113,6 +114,10 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 	}
 	// The API also answers not found when the credential cannot see the
 	// team: only forget the membership when the team can still be read.
+	if legacy && isNotFound(err) {
+		resp.Diagnostics.AddError("Cannot read the team membership", notInAssumedProject(err, string(projectID)).Error())
+		return
+	}
 	if isNotFound(err) {
 		_, teamErr := successResponse[*api.TeamResponse](r.data.client.GetTeam(ctx, api.GetTeamParams{ProjectID: projectID, TeamID: api.TeamID(state.TeamID.ValueString())}))
 		if teamErr == nil {

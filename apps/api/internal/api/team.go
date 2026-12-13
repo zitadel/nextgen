@@ -252,7 +252,7 @@ func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams)
 // the team holds on every project the team holds, so a team admin or a
 // platform admin gives it (ADR 099 §2). The owner of a personal team keeps
 // admin on it: a lesser role for them is refused unless a platform admin
-// asks, since a personal team is the team its user admins.
+// asks, since a personal team holds what its owner creates and claims.
 func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetTeamRoleParams) (api.SetTeamRoleRes, error) {
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
