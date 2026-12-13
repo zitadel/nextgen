@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   ZitadelMyDetails,
   ZitadelMyProfile,
+  ZitadelMyPassword,
   ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
@@ -36,6 +37,7 @@ async function renderAttributes(
     login: ZitadelLogin,
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
+    myPassword: ZitadelMyPassword,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
     logout: ZitadelLogout,
@@ -62,6 +64,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
@@ -76,6 +79,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" ||
         widget === "myProfile" ||
         widget === "myDetails" ||
+        widget === "myPassword" ||
         widget === "mySessions"
           ? ["locales"]
           : []),
@@ -85,6 +89,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" ||
         widget === "myProfile" ||
         widget === "myDetails" ||
+        widget === "myPassword" ||
         widget === "mySessions"
           ? { locales: { en: {} } }
           : {}),

@@ -3,6 +3,8 @@
  *
  * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMyDetails} wrap the
  * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>`
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMyPassword} wrap the
+ * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-password>`
  * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMySessions} wrap the
  * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-sessions>`
  * custom elements. They come from
@@ -34,6 +36,7 @@
 
 export {
   businessLocales,
+  ZitadelMyPassword,
   configureZitadel,
   ZitadelMyDetails,
   ZitadelMySessions,
@@ -49,6 +52,7 @@ export type {
   ZitadelFlowCompleteDetail,
   ZitadelFlowErrorDetail,
   ZitadelFlowInputDetail,
+  ZitadelMyPasswordProps,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelMyDetailsProps,

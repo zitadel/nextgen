@@ -26,6 +26,8 @@ import {
   businessLocales,
   ZitadelMyDetails,
   type ZitadelMyDetailsProps,
+  ZitadelMyPassword,
+  type ZitadelMyPasswordProps,
   ZitadelMySessions,
   type ZitadelMySessionsProps,
   ZitadelMyProfile,
@@ -111,6 +113,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyPasswordProps is accepted by ZitadelMyPassword", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyPassword>;
+
+    expectTypeOf<keyof ZitadelMyPasswordProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasswordProps>().toExtend<Accepted>();
   });
 
   it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
@@ -520,6 +529,7 @@ type WidgetProps = {
   myProfile: ZitadelMyProfileProps;
   myDetails: ZitadelMyDetailsProps;
   mySessions: ZitadelMySessionsProps;
+  myPassword: ZitadelMyPasswordProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -532,6 +542,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myProfile: ZitadelMyProfile,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
+    myPassword: ZitadelMyPassword,
   }[widget];
   let element: HTMLElement | null = null;
   const elementFor = ({ class: className, style, hidden, tabindex, ...rest }: Attributes) => (

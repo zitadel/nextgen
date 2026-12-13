@@ -723,6 +723,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelLogin",
     "ZitadelLogout",
     "ZitadelMyDetails",
+    "ZitadelMyPassword",
     "ZitadelMySessions",
     "ZitadelMyProfile",
     "ZitadelSession",
@@ -730,6 +731,7 @@ describe("SDK public API ↔ the standard", () => {
   const WIDGET_TYPES = [
     "ZitadelLoginProps",
     "ZitadelLogoutProps",
+    "ZitadelMyPasswordProps",
     "ZitadelMyDetailsProps",
     "ZitadelMySessionsProps",
     "ZitadelMyProfileProps",

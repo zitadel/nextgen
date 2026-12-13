@@ -5,6 +5,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMyPassword as ZitadelMyPasswordElement,
   ZitadelMySessions as ZitadelMySessionsElement,
 } from "@zitadel/components";
 
@@ -48,6 +49,8 @@ import {
   ZitadelMyProfile,
   ZitadelMyDetails,
   type ZitadelMyProfileProps,
+  ZitadelMyPassword,
+  type ZitadelMyPasswordProps,
   type ZitadelMyDetailsProps,
   ZitadelMySessions,
   type ZitadelMySessionsProps,
@@ -160,6 +163,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyPasswordProps is accepted by ZitadelMyPassword", () => {
+    type Accepted = PropsOf<typeof ZitadelMyPassword>;
+
+    expectTypeOf<keyof ZitadelMyPasswordProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasswordProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -694,6 +704,7 @@ type WidgetProps = {
   session: ZitadelSessionProps;
   myProfile: ZitadelMyProfileProps;
   myDetails: ZitadelMyDetailsProps;
+  myPassword: ZitadelMyPasswordProps;
   mySessions: ZitadelMySessionsProps;
 };
 
@@ -705,6 +716,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     logout: createSignal<ZitadelLogoutElement | undefined>(undefined),
     session: createSignal<ZitadelSessionElement | undefined>(undefined),
     myProfile: createSignal<ZitadelMyProfileElement | undefined>(undefined),
+    myPassword: createSignal<ZitadelMyPasswordElement | undefined>(undefined),
     myDetails: createSignal<ZitadelMyDetailsElement | undefined>(undefined),
     mySessions: createSignal<ZitadelMySessionsElement | undefined>(undefined),
   };
@@ -724,6 +736,8 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
         return <ZitadelSession {...given} ref={refs.session} />;
       case "myProfile":
         return <ZitadelMyProfile {...given} ref={refs.myProfile} />;
+      case "myPassword":
+        return <ZitadelMyPassword {...given} ref={refs.myPassword} />;
       case "myDetails":
         return <ZitadelMyDetails {...given} ref={refs.myDetails} />;
       case "mySessions":

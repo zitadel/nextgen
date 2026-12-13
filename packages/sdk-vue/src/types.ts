@@ -1,6 +1,7 @@
 import type {
   ZitadelStandardAttributeProps,
   ZitadelMyDetailsProps as CoreMyDetailsProps,
+  ZitadelMyPasswordProps as CoreMyPasswordProps,
   ZitadelMySessionsProps as CoreMySessionsProps,
   ZitadelMyProfileProps as CoreMyProfileProps,
   ZitadelLoginProps as CoreLoginProps,
@@ -64,6 +65,12 @@ export type ZitadelMyProfileProps = CoreMyProfileProps & ZitadelWidgetAttributes
  * attributes.
  */
 export type ZitadelMyDetailsProps = CoreMyDetailsProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyPassword}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyPasswordProps = CoreMyPasswordProps & ZitadelWidgetAttributes;
 
 /**
  * The complete props type of {@link ZitadelMySessions}: the widget's props plus the standard HTML

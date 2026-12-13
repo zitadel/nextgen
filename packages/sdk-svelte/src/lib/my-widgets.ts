@@ -66,3 +66,17 @@ export const MY_SESSIONS: MyWidgetEntry = {
   attributes: ["variant", "theme", "lang"],
   events: ZITADEL_MY_EVENTS,
 };
+
+/**
+ * The entry of the password element, which changes the password of the signed-in user.
+ *
+ * @example
+ * ```ts
+ * MY_PASSWORD.tag;
+ * ```
+ */
+export const MY_PASSWORD: MyWidgetEntry = {
+  tag: widgetTags.myPassword,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};

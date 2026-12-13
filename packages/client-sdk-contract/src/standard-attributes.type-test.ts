@@ -16,6 +16,7 @@ type Widgets<Login, Other = Accepts> = {
   session: Other;
   myProfile: Other;
   myDetails: Other;
+  myPassword: Other;
   mySessions: Other;
 };
 

@@ -20,7 +20,7 @@ import type { ZitadelProject } from "@zitadel/sdk-core/config";
  * ```
  */
 export function myWidgetTemplate(
-  tag: "zitadel-my-details" | "zitadel-my-profile" | "zitadel-my-sessions",
+  tag: "zitadel-my-details" | "zitadel-my-profile" | "zitadel-my-sessions" | "zitadel-my-password",
 ): string {
   return `<${tag}
     #el

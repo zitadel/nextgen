@@ -30,6 +30,8 @@ import {
   ZitadelMyProfile,
   ZitadelMyDetails,
   type ZitadelMyProfileProps,
+  ZitadelMyPassword,
+  type ZitadelMyPasswordProps,
   ZitadelMySessions,
   type ZitadelMySessionsProps,
   type ZitadelMyDetailsProps,
@@ -483,6 +485,7 @@ type WidgetProps = {
   myProfile: ZitadelMyProfileProps;
   myDetails: ZitadelMyDetailsProps;
   mySessions: ZitadelMySessionsProps;
+  myPassword: ZitadelMyPasswordProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -495,6 +498,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myProfile: ZitadelMyProfile,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
+    myPassword: ZitadelMyPassword,
   }[widget];
   const [current, setCurrent] = createSignal(attributes);
   const propsOf = ({ style, hidden, ...rest }: Attributes) => ({

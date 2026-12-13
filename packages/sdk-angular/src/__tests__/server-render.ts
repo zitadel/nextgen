@@ -8,6 +8,7 @@ import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
 import { ZitadelMyProfile } from "../lib/zitadel-my-profile.component";
 import { ZitadelMyDetails } from "../lib/zitadel-my-details.component";
+import { ZitadelMyPassword } from "../lib/zitadel-my-password.component";
 import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
 
 /**
@@ -32,6 +33,7 @@ export async function renderServer(
       BindHarness,
       UserBindHarness,
       ZitadelMyProfile,
+      ZitadelMyPassword,
       ZitadelMyDetails,
       ZitadelMySessions,
       ZitadelLogin,

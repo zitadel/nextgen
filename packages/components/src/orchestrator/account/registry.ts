@@ -7,6 +7,7 @@ import type { ThemeMode } from "../theme-controller.js";
 import type { AppLocales } from "../locales/translations.js";
 
 import "../zitadel-my-details.js";
+import "../zitadel-my-password.js";
 import "../zitadel-my-sessions.js";
 
 /**
@@ -105,5 +106,20 @@ export const MY_TABS: readonly MyTab[] = [
       lang=${props.lang}
       .locales=${props.locales}
     ></zitadel-my-sessions>`,
+  },
+  {
+    id: "password",
+    titleKey: "account.password.title",
+    render: (props) => html`<zitadel-my-password
+      embedded
+      .project=${props.project}
+      project-id=${props.projectId}
+      proxy-path=${props.proxyPath}
+      url=${props.url}
+      publishable-key=${props.publishableKey}
+      theme=${props.theme}
+      lang=${props.lang}
+      .locales=${props.locales}
+    ></zitadel-my-password>`,
   },
 ];

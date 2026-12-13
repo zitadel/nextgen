@@ -1036,13 +1036,27 @@ export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
 
 /**
  * The full prop set of a `ZitadelMyDetails` wrapper.
- * The full prop set of a `ZitadelMySessions` wrapper.
  *
  * It combines the configuration props with the account element callbacks, which the details
  * element fires as the profile page does.
  */
 export type ZitadelMyDetailsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The full prop set of a `ZitadelMySessions` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the sessions
+ * element fires as the profile page does.
+ */
 export type ZitadelMySessionsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The full prop set of a `ZitadelMyPassword` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the password
+ * element fires as the profile page does.
+ */
+export type ZitadelMyPasswordProps = ZitadelMyConfig & ZitadelMyHandlers;
 
 /* ───────────────────────  Standard element attributes  ───────────────────────
  * The one definition of which props a wrapper hands to the widget element besides its own,
@@ -1220,6 +1234,7 @@ export const widgetNames = [
   "myProfile",
   "myDetails",
   "mySessions",
+  "myPassword",
 ] as const;
 
 /**
@@ -1244,6 +1259,7 @@ export const widgetTags = {
   myProfile: "zitadel-my-profile",
   myDetails: "zitadel-my-details",
   mySessions: "zitadel-my-sessions",
+  myPassword: "zitadel-my-password",
 } as const satisfies Record<ZitadelWidgetName, `zitadel-${string}`>;
 
 /**

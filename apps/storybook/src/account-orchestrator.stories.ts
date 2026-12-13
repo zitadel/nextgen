@@ -1,6 +1,7 @@
 import { applyBranding, applySession, clearBranding, setupMockHandlers } from "@zitadel/api-mock";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { http, HttpResponse } from "msw";
 
 import "@zitadel/components";
 
@@ -102,4 +103,20 @@ export const Details: Story = {
 export const Sessions: Story = {
   render: ({ variant, theme, lang }) =>
     html`<zitadel-my-sessions variant=${variant} theme=${theme} lang=${lang}></zitadel-my-sessions>`,
+};
+
+/** The password element on its own, with a signed-in user who has a password to change. */
+export const Password: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        ...setupMockHandlers().handlers,
+        http.get("*/users/me/password", () => {
+          return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
+        }),
+      ],
+    },
+  },
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-password variant=${variant} theme=${theme} lang=${lang}></zitadel-my-password>`,
 };

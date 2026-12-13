@@ -21,6 +21,7 @@ import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
 import ZitadelMyProfile from "../components/ZitadelMyProfile";
 import ZitadelMyDetails from "../components/ZitadelMyDetails";
+import ZitadelMyPassword from "../components/ZitadelMyPassword";
 import ZitadelMySessions from "../components/ZitadelMySessions";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
@@ -43,6 +44,7 @@ async function serverAttributes(
   tag: string,
   component:
     | typeof ZitadelMyProfile
+    | typeof ZitadelMyPassword
     | typeof ZitadelMyDetails
     | typeof ZitadelMySessions
     | typeof ZitadelLogin
@@ -83,6 +85,7 @@ async function renderAttributes(
       login: ZitadelLogin,
       logout: ZitadelLogout,
       session: ZitadelSession,
+      myPassword: ZitadelMyPassword,
       myProfile: ZitadelMyProfile,
       myDetails: ZitadelMyDetails,
       mySessions: ZitadelMySessions,
@@ -97,6 +100,7 @@ describe("properties and callbacks stay out of the server markup", () => {
   const handlers = {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
@@ -112,11 +116,13 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
         ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
         ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
         ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myPassword" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(
           callbacks.map((name) => {

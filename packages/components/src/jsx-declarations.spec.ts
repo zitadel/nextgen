@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ZitadelLogin } from "./orchestrator/zitadel-login.js";
 import { ZitadelLogout } from "./orchestrator/zitadel-logout.js";
 import { ZitadelMyDetails } from "./orchestrator/zitadel-my-details.js";
+import { ZitadelMyPassword } from "./orchestrator/zitadel-my-password.js";
 import { ZitadelMySessions } from "./orchestrator/zitadel-my-sessions.js";
 import { ZitadelMyProfile } from "./orchestrator/zitadel-my-profile.js";
 import { ZitadelSession } from "./orchestrator/zitadel-session.js";
@@ -30,6 +31,7 @@ type Declaration = { attribute?: string | boolean; state?: boolean };
 type ElementCtor = (
   | typeof ZitadelMyProfile
   | typeof ZitadelMyDetails
+  | typeof ZitadelMyPassword
   | typeof ZitadelMySessions
   | typeof ZitadelLogin
   | typeof ZitadelSession
@@ -71,6 +73,7 @@ describe.each([
   ["zitadel-logout", ZitadelLogout],
   ["zitadel-my-profile", ZitadelMyProfile],
   ["zitadel-my-details", ZitadelMyDetails],
+  ["zitadel-my-password", ZitadelMyPassword],
   ["zitadel-my-sessions", ZitadelMySessions],
 ] as const)("jsx.d.ts declarations for <%s>", (tag, ctor) => {
   it("covers every public reactive property", () => {

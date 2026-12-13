@@ -564,6 +564,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
   };
   const selectors = {
@@ -571,8 +572,9 @@ describe("properties and callbacks stay out of the server markup", () => {
     logout: "zitadel-auth-logout",
     session: "zitadel-auth-session",
     myProfile: "zitadel-auth-my-profile",
-    myDetails: "zitadel-auth-my-profile",
-    mySessions: "zitadel-auth-my-profile",
+    myPassword: "zitadel-auth-my-password",
+    myDetails: "zitadel-auth-my-details",
+    mySessions: "zitadel-auth-my-sessions",
   };
 
   it.each(widgetNames)(
@@ -581,6 +583,7 @@ describe("properties and callbacks stay out of the server markup", () => {
       const callbacks = Object.values(handlers[widget]);
       const properties = [
         "project",
+        ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
         ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
         ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
         ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),

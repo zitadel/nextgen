@@ -52,6 +52,7 @@ const EXPECTED_TAGS = [
   "zitadel-login",
   "zitadel-logout",
   "zitadel-my-details",
+  "zitadel-my-password",
   "zitadel-my-sessions",
   "zitadel-my-profile",
   "zitadel-session",

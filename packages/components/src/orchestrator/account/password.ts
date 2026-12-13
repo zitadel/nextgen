@@ -21,20 +21,25 @@ export interface PasswordData {
 /**
  * The rules of the password policy the new password broke, as one sentence each.
  *
+ * @param context - The helpers that translate the sentences.
  * @param violations - The failed rules by name, each with the setting it reads.
  * @returns The sentences, empty when the server named no rule known here.
  */
-function brokenRules(violations: unknown): string[] {
+function brokenRules(context: AccountSectionContext, violations: unknown): string[] {
   const rules = (violations ?? {}) as Record<string, unknown>;
   const sentences = [];
   if (rules.min_length !== undefined) {
-    sentences.push(`Use at least ${rules.min_length} characters.`);
+    sentences.push(
+      context.text("account.password.min_length", { count: String(rules.min_length) }),
+    );
   }
   if (rules.max_length !== undefined) {
-    sentences.push(`Use at most ${rules.max_length} characters.`);
+    sentences.push(
+      context.text("account.password.max_length", { count: String(rules.max_length) }),
+    );
   }
   if (rules.history_depth !== undefined) {
-    sentences.push("Choose a password you have not used recently.");
+    sentences.push(context.text("account.password.history"));
   }
   return sentences;
 }
@@ -42,21 +47,22 @@ function brokenRules(violations: unknown): string[] {
 /**
  * Turns the server's refusal of a password change into what the visitor is told.
  *
+ * @param context - The helpers that translate the text.
  * @param error - What the request rejected with.
  * @returns The text, or `undefined` for the general one.
  */
-function passwordRefusal(error: unknown): string | undefined {
+function passwordRefusal(context: AccountSectionContext, error: unknown): string | undefined {
   switch (apiErrorCode(error)) {
     case "user.password_invalid":
-      return "The current password is wrong.";
+      return context.text("account.password.invalid");
     case "user.password_policy_violation": {
-      const rules = brokenRules(errorDetails(error).violations);
-      return ["The new password does not meet the password policy.", ...rules].join(" ");
+      const rules = brokenRules(context, errorDetails(error).violations);
+      return [context.text("account.password.policy"), ...rules].join(" ");
     }
     case "user.password_too_long":
-      return "The new password is too long.";
+      return context.text("account.password.too_long");
     case "user.password_hashing_busy":
-      return "The server is busy. Please try again in a moment.";
+      return context.text("account.password.busy");
     default:
       return undefined;
   }
@@ -77,8 +83,8 @@ async function change(context: AccountSectionContext, form: HTMLFormElement): Pr
   if (!current || !next) {
     return;
   }
-  current.error = current.value ? "" : "Enter your current password.";
-  next.error = next.value ? "" : "Enter a new password.";
+  current.error = current.value ? "" : context.text("account.password.enter_current");
+  next.error = next.value ? "" : context.text("account.password.enter_new");
   if (current.error || next.error) {
     return;
   }
@@ -91,8 +97,9 @@ async function change(context: AccountSectionContext, form: HTMLFormElement): Pr
       return changeMyPassword(client, context.projectId, passwords, init);
     },
     {
-      errorMessage: passwordRefusal,
-      successMessage: "Your password was changed.",
+      errorMessage: (error) => passwordRefusal(context, error),
+      successMessage: context.text("account.password.changed"),
+      action: "change",
     },
   );
   if (changed) {
@@ -106,7 +113,7 @@ async function change(context: AccountSectionContext, form: HTMLFormElement): Pr
  */
 export const passwordSection: AccountSection<PasswordData> = {
   id: "password",
-  title: "Password",
+  title: "account.password.title",
   styles: css`
     .password {
       display: flex;
@@ -123,7 +130,7 @@ export const passwordSection: AccountSection<PasswordData> = {
   render(data, context) {
     if (!data.hasPassword) {
       return html`<p part="state" class="state">
-        You do not have a password. A first password cannot be set here.
+        ${context.text("account.password.none")}
       </p>`;
     }
     return html`
@@ -138,7 +145,7 @@ export const passwordSection: AccountSection<PasswordData> = {
         <zl-field
           name="current_password"
           type="password"
-          label="Current password"
+          label=${context.text("account.password.current")}
           autocomplete="current-password"
           required
           .passwordToggle=${true}
@@ -146,12 +153,16 @@ export const passwordSection: AccountSection<PasswordData> = {
         <zl-field
           name="new_password"
           type="password"
-          label="New password"
+          label=${context.text("account.password.new")}
           autocomplete="new-password"
           required
           .passwordToggle=${true}
         ></zl-field>
-        <zl-button type="submit" label="Change password" .loading=${context.busy}></zl-button>
+        <zl-button
+          type="submit"
+          label=${context.text("account.password.change")}
+          .loading=${context.busy}
+        ></zl-button>
       </form>
     `;
   },

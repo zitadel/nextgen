@@ -25,6 +25,7 @@ import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
 import ZitadelMyProfile from "../components/ZitadelMyProfile";
 import ZitadelMyDetails from "../components/ZitadelMyDetails";
+import ZitadelMyPassword from "../components/ZitadelMyPassword";
 import ZitadelMySessions from "../components/ZitadelMySessions";
 import { widgetHandlers } from "../components/events";
 import { businessLocales, configureZitadel } from "../index";
@@ -36,6 +37,7 @@ import {
 } from "@zitadel/client-sdk-contract/standard-attributes";
 import type {
   ZitadelMyProfileProps,
+  ZitadelMyPasswordProps,
   ZitadelMyDetailsProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
@@ -56,6 +58,7 @@ import {
 
 function mountWithInstanceRef(
   child:
+    | typeof ZitadelMyPassword
     | typeof ZitadelMyProfile
     | typeof ZitadelMyDetails
     | typeof ZitadelMySessions
@@ -143,6 +146,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyPasswordProps is accepted by ZitadelMyPassword", () => {
+    type Accepted = InstanceType<typeof ZitadelMyPassword>["$props"];
+
+    expectTypeOf<keyof ZitadelMyPasswordProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasswordProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -664,6 +674,7 @@ type WidgetProps = {
   session: InstanceType<typeof ZitadelSession>["$props"];
   myProfile: InstanceType<typeof ZitadelMyProfile>["$props"];
   myDetails: InstanceType<typeof ZitadelMyDetails>["$props"];
+  myPassword: InstanceType<typeof ZitadelMyPassword>["$props"];
   mySessions: InstanceType<typeof ZitadelMySessions>["$props"];
 };
 
@@ -675,6 +686,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     logout: ZitadelLogout,
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
+    myPassword: ZitadelMyPassword,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
   }[widget];

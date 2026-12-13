@@ -10,6 +10,7 @@ import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMyPassword as ZitadelMyPasswordElement,
   ZitadelMySessions as ZitadelMySessionsElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
@@ -740,6 +741,20 @@ const MyDetailsElementReact = createMyElement(MY_DETAILS);
 const MySessionsElementReact = createMyElement(MY_SESSIONS);
 
 /**
+ * The entry of the password element, which changes the password of the signed-in user.
+ */
+const MY_PASSWORD: MyWidgetEntry<typeof widgetTags.myPassword> = {
+  tag: widgetTags.myPassword,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The `createComponent` binding of the password element.
+ */
+const MyPasswordElementReact = createMyElement(MY_PASSWORD);
+
+/**
  * The props of {@link ZitadelMyProfile}.
  *
  * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
@@ -874,3 +889,47 @@ export const ZitadelMySessions = React.forwardRef<ZitadelMySessionsElement, Zita
 );
 
 ZitadelMySessions.displayName = "ZitadelMySessions";
+
+/**
+ * The props of {@link ZitadelMyPassword}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMyPasswordProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMyPasswordProps = MyWidgetProps;
+
+/**
+ * Renders the password of the signed-in user as a React component that wraps the
+ * `<zitadel-my-password>` element.
+ *
+ * The element asks for the current password and the new one, and changes the password. Use it on
+ * its own, or as the password tab of a page. The component binds the project handle and `locales`
+ * as DOM properties, or the discrete `projectId` and `proxyPath` props as attributes. It forwards
+ * `zitadel-signout` as `onSignout`, `zitadel-session-error` as `onSessionError` and
+ * `zitadel-profile-update` as `onProfileUpdate`. A forwarded `ref` resolves to the underlying
+ * `<zitadel-my-password>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyPassword } from "@zitadel/sdk-react";
+ *
+ * export function PasswordPage() {
+ *   return <ZitadelMyPassword projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelMyPasswordProps}
+ */
+export const ZitadelMyPassword = React.forwardRef<ZitadelMyPasswordElement, ZitadelMyPasswordProps>(
+  function ZitadelMyPassword(props, ref) {
+    return renderMyWidget(MyPasswordElementReact, MY_PASSWORD, props, ref);
+  },
+);
+
+ZitadelMyPassword.displayName = "ZitadelMyPassword";

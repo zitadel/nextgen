@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
 import { ZitadelMyDetails } from "../index";
+import { ZitadelMyPassword } from "../index";
 import { ZitadelMySessions } from "../index";
 import {
   type ZitadelWidgetName,
@@ -45,6 +46,7 @@ async function renderAttributes(
     logout: ZitadelLogout,
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
+    myPassword: ZitadelMyPassword,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
   }[widget];
@@ -59,6 +61,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
@@ -73,11 +76,13 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
         ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
         ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
         ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myPassword" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });
