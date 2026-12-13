@@ -805,6 +805,10 @@ func (UnimplementedHandler) CreatePlatformTeam(ctx context.Context, req *CreateT
 // The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 // active is refused with `409 team.user_not_active`: reactivate the user first.
 //
+// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
+// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
+// `personal_team`). Other teams take members as above.
+//
 // A membership confers the role assignments made to the team, and nothing on the projects the team
 // holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1066,6 +1070,10 @@ func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamReque
 //
 // The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 // active is refused with `409 team.user_not_active`: reactivate the user first.
+//
+// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
+// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
+// `personal_team`). Other teams take members as above.
 //
 // A membership confers the role assignments made to the team, and nothing on the projects the team
 // holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the

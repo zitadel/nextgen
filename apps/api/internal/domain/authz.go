@@ -99,8 +99,8 @@ const (
 	// (ADR 099 §2).
 	AuthzRefusalTeamAdminsOnly = "team_admins_only"
 	// AuthzRefusalPersonalTeam: on the platform project nobody but an
-	// operator takes a user out of the personal team sign-up gave them or
-	// deactivates one.
+	// operator takes a user out of the personal team sign-in made for them,
+	// adds anyone else to it or deactivates it.
 	AuthzRefusalPersonalTeam = "personal_team"
 	// AuthzRefusalTeamLimit: a person who holds no role in the platform
 	// project creates no team there once they are a member of
