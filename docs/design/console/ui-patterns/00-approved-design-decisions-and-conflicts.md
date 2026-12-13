@@ -59,14 +59,14 @@ Navigation decisions remain separate from the seven reusable component guides. D
 - **Console ADR 0005:** Keep Project/Team context navigation discoverable where supported. Do not infer a global Team scope that is not yet implemented (Console ADR 0005).
 - **Additional reviewed navigation:** Inactive sidebar entries use muted styling, and active state tracks the actual route. Screen-level review still governs precise placement.
 
-## 4. Explicit conflicts with current `styling.md` / source code
+## 4. Conflicts with `styling.md` / source code, now reconciled
 
-| Current technical baseline | Approved future design | Required reconciliation |
+| Earlier technical baseline | Approved design, as shipped | Where it lives |
 |---|---|---|
-| Resource-list head **56px** (`comfortable`) and head label `foreground`; `compact` density is **40px** head and rows (Events) | **44px**, `muted-foreground` for `comfortable` lists | Update the **resource-list head only**, not panel heads or 56px body cells. Head and body share `--resource-row` today, so the head needs its own height. Keep `compact` heads, rows and padding unchanged until a compact target is reviewed |
-| `RESOURCE_ROW_LINK` `hover:underline` | Resource-name link **without** hover underline | Shared link style and native focus QA |
-| `ResourceIdCell` already uses `IdText` with middle truncation | **12px monospace** is the reviewed typography target | Preserve middle elision and full-value Copy; verify typography implementation |
-| Current `RowMenu` default horizontal `Ellipsis` | Vertical ellipsis | Shared control icon update; preserve DropdownMenu/accessibility |
+| Resource-list head **56px** (`comfortable`) and head label `foreground`, sharing `--resource-row` with the body | **44px** head with `muted-foreground` labels for `comfortable` lists; body rows stay **56px**; `compact` (Events) stays **40px** head and rows; panel heads are unchanged | `--resource-head` in `RESOURCE_DENSITY`, `ResourceHeadCell` (`resource-list.tsx`) |
+| `RESOURCE_ROW_LINK` `hover:underline` | Resource-name link **without** hover underline | `RESOURCE_ROW_LINK` (`resource-list.tsx`) |
+| `ResourceIdCell` rendered `IdText` in `text-sm` | **12px monospace** `MONO_VALUE`, keeping middle elision and full-value Copy | `ResourceIdCell` (`resource-list.tsx`), `MONO_VALUE` (`typography.ts`) |
+| `RowMenu` default horizontal `Ellipsis` | Vertical ellipsis | `RowMenu` (`resource-list.tsx`) |
 
 All other valid technical contracts remain unchanged: shadcn/new-york/Radix component track; semantic tokens; `rounded-md` 8px; table/panel variants and existing sizes; `Page` shell; form/error semantics; native links, Copy, keyboard/touch, responsive pinned-column behavior and truthful backend state.
 
