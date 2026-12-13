@@ -127,6 +127,13 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   @state() private accessor selected = "";
 
   /**
+   * Follows the URL hash when it changes, so a link to a tab, or a back or forward step, selects it.
+   */
+  private readonly onHashChange = (): void => {
+    this.selectFromHash();
+  };
+
+  /**
    * The tabs this page offers. Overridden only by a subclass, which is how the page's own tests
    * give it tabs.
    *
@@ -134,6 +141,21 @@ export class ZitadelMyProfile extends ZitadelMyBase {
    */
   protected get tabs(): readonly MyTab[] {
     return MY_TABS;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof window !== "undefined") {
+      this.selectFromHash();
+      window.addEventListener("hashchange", this.onHashChange);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("hashchange", this.onHashChange);
+    }
   }
 
   override updated(): void {
@@ -209,7 +231,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
                 class="nav-item"
                 data-tab=${tab.id}
                 @click=${() => {
-                  this.selected = tab.id;
+                  this.selectTab(tab);
                 }}
               >
                 ${this.text(tab.titleKey)}
@@ -297,11 +319,39 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     if (!tab) {
       return;
     }
-    this.selected = tab.id;
+    this.selectTab(tab);
     void this.updateComplete.then(() => {
       this.renderRoot.querySelector<HTMLElement>(`#${tabId(tab)}`)?.focus();
     });
   };
+
+  /**
+   * Selects the tab that the URL hash names. A hash that names no tab is left alone, since the
+   * host page may use the hash for its own purposes.
+   */
+  private selectFromHash(): void {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const id = window.location.hash.slice(1);
+    const tab = this.tabs.find((candidate) => candidate.id === id);
+    if (tab) {
+      this.selected = tab.id;
+    }
+  }
+
+  /**
+   * Selects a tab the user picked and writes its id into the URL hash, so a reload or a link opens
+   * it. The entry is replaced rather than pushed, so the back button does not step through tabs.
+   *
+   * @param tab - The tab the user picked.
+   */
+  private selectTab(tab: MyTab): void {
+    this.selected = tab.id;
+    if (typeof window !== "undefined") {
+      window.history.replaceState(window.history.state, "", `#${tab.id}`);
+    }
+  }
 
   /**
    * Keeps the selected tab inside the horizontal strip, so a tab cut off at the edge comes into
