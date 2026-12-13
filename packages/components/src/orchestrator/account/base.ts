@@ -139,6 +139,7 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
   protected readonly session = new SessionController(
     this,
     () => this.resolve(),
+    (key) => this.text(key),
     () => {
       this.identitySettled = true;
     },

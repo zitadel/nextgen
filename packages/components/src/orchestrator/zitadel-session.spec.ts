@@ -254,6 +254,20 @@ describe("<zitadel-session>", () => {
     expect(out.getAttribute("label")).toBe("Abmelden");
   });
 
+  it("shows the sign-out failure in the language of lang", async () => {
+    server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.error()));
+    const element = mount('<zitadel-session lang="de"></zitadel-session>');
+    await flush(element);
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+        "Abmelden fehlgeschlagen. Bitte versuche es erneut.",
+      );
+    });
+  });
+
   it("keeps an explicit heading over the translation", async () => {
     const element = mount('<zitadel-session lang="de" heading="Willkommen"></zitadel-session>');
     await flush(element);

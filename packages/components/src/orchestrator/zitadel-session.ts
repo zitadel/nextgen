@@ -132,8 +132,10 @@ export class ZitadelSession extends ZitadelSurface {
     | Readonly<Record<string, Partial<Locale>>>
     | undefined;
 
-  private readonly session = new SessionController(this, () =>
-    resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
+  private readonly session = new SessionController(
+    this,
+    () => resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
+    (key) => this.i18n.text(key),
   );
 
   private readonly i18n = new LocaleController(this, () => ({
@@ -172,8 +174,7 @@ export class ZitadelSession extends ZitadelSurface {
       allowed = false;
     }
     if (!allowed) {
-      this.session.errorMessage = this.i18n.text("signed-in.refused");
-      this.requestUpdate();
+      this.session.fail("signed-in.refused");
       return;
     }
     assign(target);
