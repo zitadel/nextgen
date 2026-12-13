@@ -164,6 +164,25 @@ describe("zitadel api as the person signed in", () => {
     });
   });
 
+  it("searches the project --project names, not the newest you can act on", async ({ dir }) => {
+    await signedIn(dir);
+
+    const envelope = await api(
+      dir,
+      "search",
+      "--field",
+      "query=alice",
+      "--project",
+      "proj_other",
+      "--dry-run",
+    );
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/platform/search?project_id=proj_other" },
+    });
+  });
+
   it("reads the person signed in, wherever the folder is linked", async ({ dir }) => {
     await signedIn(dir);
 
@@ -257,7 +276,7 @@ describe("zitadel api with the folder's project secret", () => {
 
     expect(envelope).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/platform/search" },
+      data: { url: "http://localhost:8080/api/v1/platform/search?project_id=proj_01TEST" },
     });
   });
 

@@ -274,7 +274,10 @@ export class ApiCall {
     const projectParameter = operation.parameters.find((candidate) => {
       return candidate.in === "query" && candidate.name === "project_id";
     });
-    if (projectParameter?.required && !query.has("project_id") && projectId) {
+    // The project the run acts on, where the operation takes one in its
+    // query: `search` without it would read other projects than the one
+    // --project names.
+    if (projectParameter !== undefined && !query.has("project_id") && projectId) {
       query.set("project_id", [projectId]);
     }
 
