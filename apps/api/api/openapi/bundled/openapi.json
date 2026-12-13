@@ -1799,7 +1799,7 @@
         "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "summary": "Unlink a provider account from me",
-        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. The user's schema is read just\nbefore the removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens, as setting a password\ndoes, and emits `idp.identity_link.deleted`. Their other sessions stay\nopen.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. Which methods are on comes from\nthe user schema the project's primary deployment pins, read just before\nthe removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens, as setting a password\ndoes, and emits `idp.identity_link.deleted`. Their other sessions stay\nopen.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
         "tags": [
           "Users"
         ],
@@ -35660,6 +35660,12 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
                   "$ref": "#/components/schemas/sess-project_mismatch"
                 }
               ],
@@ -35667,6 +35673,8 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
                 }
               }
@@ -35674,6 +35682,12 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
@@ -35689,6 +35703,12 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-identity_link_not_found"
                 },
                 {
@@ -35698,12 +35718,20 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.identity_link_not_found": {
                 "$ref": "#/components/examples/user-identity_link_not_found"
               },
@@ -35721,17 +35749,38 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
                   "$ref": "#/components/schemas/user-last_sign_in_method"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
                   "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
                 }
               }
             },
             "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
               "user.last_sign_in_method": {
                 "$ref": "#/components/examples/user-last_sign_in_method"
               }
