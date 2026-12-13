@@ -46,6 +46,25 @@ RETURNING id, project_id, catalog_id,
           grantor_type, grantor_id, delegation_id,
           expires_at, revoked_at, created_at, updated_at`
 
+	// revokeOwnedUsersTeamRolesStmt revokes what the users whose lifecycle
+	// the team owns hold on the other teams of the project, as their
+	// memberships there end with the team (deactivateOwnedUsersMembershipsStmt):
+	// removing a member takes what is scoped to the team from them too.
+	revokeOwnedUsersTeamRolesStmt = `
+UPDATE zitadel_nextgen.authz_assignments
+SET revoked_at = now(), updated_at = now()
+WHERE project_id = $1 AND principal_type = 'user' AND scope_kind = 'team'
+  AND revoked_at IS NULL
+  AND principal_id IN (
+    SELECT id FROM zitadel_nextgen.users
+    WHERE project_id = $1 AND lifecycle_owner_team_id = $2
+  )
+RETURNING id, project_id, catalog_id,
+          principal_type, principal_id, object_type, relation,
+          scope_kind, scope_team_id, scope_resource_id,
+          grantor_type, grantor_id, delegation_id,
+          expires_at, revoked_at, created_at, updated_at`
+
 	deactivateTeamMembershipsStmt = `
 UPDATE zitadel_nextgen.team_memberships
 SET status = $1, updated_at = now()
@@ -251,6 +270,15 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 		if result.RevokedRoles, err = pgx.CollectRows(roles, scanAuthzAssignment); err != nil {
 			return wrapError(err)
 		}
+		roles, err = tx.Query(ctx, revokeOwnedUsersTeamRolesStmt, projectID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		owned, err := pgx.CollectRows(roles, scanAuthzAssignment)
+		if err != nil {
+			return wrapError(err)
+		}
+		result.RevokedRoles = append(result.RevokedRoles, owned...)
 		deactivation = result
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return edges.DeleteAuthzMembershipEdgesForTeamDeactivate(ctx, projectID, id)

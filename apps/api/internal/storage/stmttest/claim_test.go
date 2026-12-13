@@ -134,7 +134,8 @@ func TestClaimStatements_MarkChallengeCompleted(t *testing.T) {
 }
 
 // addActiveMembership creates a team, a user, and an active membership binding
-// the user to that team, returning the team ID.
+// the user to that team, makes the user the team's admin as sign-up does, and
+// returns the team ID.
 func addActiveMembership(t *testing.T, stmts service.AllStatements, projectID, schemaURL, teamID, userID string) string {
 	t.Helper()
 	require.NoError(t, stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
@@ -145,7 +146,29 @@ func addActiveMembership(t *testing.T, stmts service.AllStatements, projectID, s
 		UserID:    userID,
 		Status:    domain.MembershipStatusActive,
 	}))
+	makeTeamAdmin(t, stmts, projectID, teamID, userID)
 	return teamID
+}
+
+// joinTeam creates the team and an active membership of userID on it. With
+// admin, the user also gets team.admin on it.
+func joinTeam(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string, admin bool) {
+	t.Helper()
+	require.NoError(t, stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
+	require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+		ProjectID: projectID, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive,
+	}))
+	if admin {
+		makeTeamAdmin(t, stmts, projectID, teamID, userID)
+	}
+}
+
+// makeTeamAdmin gives userID team.admin on teamID and returns the row.
+func makeTeamAdmin(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string) *domain.AuthzAssignment {
+	t.Helper()
+	asgn := domain.NewTeamAdminAssignment(projectID, teamID, userID)
+	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), asgn))
+	return asgn
 }
 
 func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
@@ -180,14 +203,8 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 			// its id also sorts before team-b, so the created_at, team_id tiebreak agrees.
 			teamA := "team-a-" + uniqueSuffix(t)
 			teamB := "team-b-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamA)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamA, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamB)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamB, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
+			joinTeam(t, d.stmts, projectID, teamA, userID, true)
+			joinTeam(t, d.stmts, projectID, teamB, userID, true)
 
 			got, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			require.NoError(t, err)
@@ -199,6 +216,53 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 			_, err = d.stmts.DeactivateTeam(t.Context(), projectID, teamA)
 			require.NoError(t, err)
 			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
+
+		t.Run("membership_without_team_admin_does_not_count", func(t *testing.T) {
+			// Anyone who admins a team can add a user who has no team yet. That
+			// team must not become the one the user's projects go to.
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-pt-adopted-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Adopted")))
+			adopting := "team-a-" + uniqueSuffix(t)
+			joinTeam(t, d.stmts, projectID, adopting, userID, false)
+
+			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			_, err = d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), "the user admins no team, so sign-up provisions one")
+
+			// The team sign-up then makes them admin of is theirs, though the
+			// adopting membership is earlier.
+			own := "team-b-" + uniqueSuffix(t)
+			joinTeam(t, d.stmts, projectID, own, userID, true)
+			got, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, own, got.ID)
+			earliest, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, own, earliest.TeamID)
+		})
+
+		t.Run("revoked_or_expired_team_admin_does_not_count", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-pt-revoked-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Revoked")))
+			teamA := "team-a-" + uniqueSuffix(t)
+			joinTeam(t, d.stmts, projectID, teamA, userID, false)
+			revoked := makeTeamAdmin(t, d.stmts, projectID, teamA, userID)
+			require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), projectID, revoked.ID))
+			teamB := "team-b-" + uniqueSuffix(t)
+			joinTeam(t, d.stmts, projectID, teamB, userID, false)
+			expired := domain.NewTeamAdminAssignment(projectID, teamB, userID)
+			past := time.Now().Add(-time.Hour)
+			expired.ExpiresAt = &past
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), expired))
+
+			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			_, err = d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
 
@@ -225,14 +289,8 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 			// membership on another team that stays fully active.
 			teamA := "team-a-" + uniqueSuffix(t)
 			teamB := "team-b-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamA)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamA, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamB)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamB, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
+			joinTeam(t, d.stmts, projectID, teamA, userID, true)
+			joinTeam(t, d.stmts, projectID, teamB, userID, true)
 
 			// Flip only the earliest membership to removed; team-a itself stays
 			// active and team-b's membership stays active. The earliest membership
@@ -306,14 +364,8 @@ func TestClaimStatements_GetEarliestTeamMembership(t *testing.T) {
 
 			teamA := "team-em-a-" + uniqueSuffix(t)
 			teamB := "team-em-b-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamA)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamA, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamB)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamB, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
+			joinTeam(t, d.stmts, projectID, teamA, userID, true)
+			joinTeam(t, d.stmts, projectID, teamB, userID, true)
 
 			got, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
 			require.NoError(t, err)

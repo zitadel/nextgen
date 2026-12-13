@@ -218,9 +218,10 @@ func TestPlatformTeamAdminOfATeamHoldingRoles(t *testing.T) {
 }
 
 // TestPlatformTeamPersonalTeamStays pins that on the platform project nobody
-// but an operator takes a user out of the personal team sign-up gave them
-// (which owns what they create and claim) or deactivates it, not even an
-// admin of the platform project.
+// but a platform admin takes a user out of the personal team sign-up gave
+// them (which owns what they create and claim), takes admin on it from them,
+// or deactivates it, not even an admin of the platform project or another
+// admin of the team.
 func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 	t.Parallel()
 
@@ -255,10 +256,51 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
 	})
 
+	harness.SeedTeamRole(t, platform.ID, personal.TeamID, colleagueID, domain.ProjectRoleAdmin)
+	colleague := platformSessionCookie(t, colleagueID)
+	owner := platformSessionCookie(t, ownerID)
+	refusedPersonal := func(t *testing.T, status int, body string) {
+		t.Helper()
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+	}
+
+	t.Run("its owner does not step down from admin", func(t *testing.T) {
+		status, body := consoleCall(t, owner, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"viewer"}`)
+		refusedPersonal(t, status, body)
+	})
+
+	t.Run("another team admin does not demote its owner", func(t *testing.T) {
+		status, body := consoleCall(t, colleague, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"editor"}`)
+		refusedPersonal(t, status, body)
+	})
+
+	t.Run("another team admin does not take its owner's role", func(t *testing.T) {
+		status, body := consoleCall(t, colleague, http.MethodDelete, teamPath+"/memberships/"+ownerID+"/role", "")
+		refusedPersonal(t, status, body)
+	})
+
+	t.Run("its owner keeps admin when given admin again", func(t *testing.T) {
+		status, body := consoleCall(t, colleague, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"admin"}`)
+		require.Equal(t, http.StatusOK, status, body)
+	})
+
+	t.Run("a platform admin demotes its owner", func(t *testing.T) {
+		operatorID := platformMember(t, platform.ID)
+		grantPlatformOperator(t, operatorID)
+		operator := platformSessionCookie(t, operatorID)
+		status, body := consoleCall(t, operator, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"viewer"}`)
+		require.Equal(t, http.StatusOK, status, body)
+		status, body = consoleCall(t, operator, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"admin"}`)
+		require.Equal(t, http.StatusOK, status, body)
+	})
+
 	t.Run("another member is removed", func(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodDelete, teamPath+"/memberships/"+colleagueID, "")
 		require.Equal(t, http.StatusNoContent, status, body)
 	})
+
 }
 
 // TestPlatformTeamCreateStaysOnThePlatform pins that the foothold is the
