@@ -239,14 +239,14 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 	cleanupPlatformTeam(t, platform.ID, personal.TeamID)
 	teamPath := "/platform/teams/" + personal.TeamID
 
-	// Only an operator adds members to a personal team; a project admin
+	// Only a platform admin adds members to a personal team; a project admin
 	// does not.
 	status, body := consoleCall(t, platformAdmin, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
 	code, reason := coverRefusal(t, status, body)
 	require.Equal(t, "team.permission_denied", code)
 	require.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
 	operatorID := platformMember(t, platform.ID)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	status, body = consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
 	require.Equal(t, http.StatusCreated, status, body)
 
