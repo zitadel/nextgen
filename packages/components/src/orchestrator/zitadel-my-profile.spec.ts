@@ -16,7 +16,15 @@ import { ZitadelMyProfile } from "./zitadel-my-profile.js";
  */
 const API_BASE = "https://account.test.invalid";
 
-const server = setupServer(...setupMockHandlers().handlers);
+const server = setupServer(
+  http.get("*/users/me/password", () => {
+    return HttpResponse.json({
+      set_at: "2026-11-01T08:00:00Z",
+      enabled: true,
+    });
+  }),
+  ...setupMockHandlers().handlers,
+);
 
 let tabs: readonly MyTab[] = [];
 
@@ -177,5 +185,33 @@ describe("<zitadel-my-profile>", () => {
     panel?.dispatchEvent(new CustomEvent("zl-session-ended", { bubbles: false }));
 
     await shows(element, ".state", "You are not signed in.");
+  });
+
+  it("keeps the password tab while password sign-in is on", async () => {
+    const element = mount("<zitadel-my-profile></zitadel-my-profile>");
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector('[data-tab="details"]')).toBeTruthy();
+    });
+    expect(element.shadowRoot?.querySelector('[data-tab="password"]')).toBeTruthy();
+  });
+
+  it("hides the password tab while password sign-in is off", async () => {
+    server.use(
+      http.get("*/users/me/password", () => {
+        return HttpResponse.json({
+          set_at: "2026-11-01T08:00:00Z",
+          enabled: false,
+        });
+      }),
+    );
+    const element = mount("<zitadel-my-profile></zitadel-my-profile>");
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector('[data-tab="details"]')).toBeTruthy();
+    });
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector('[data-tab="password"]')).toBeNull();
+    });
   });
 });

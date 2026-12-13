@@ -19,9 +19,10 @@ export interface ConfirmedAction {
    */
   readonly question: string;
   /**
-   * Runs the action once the visitor confirmed it.
+   * Runs the action once the visitor confirmed it. It receives the click of the confirming button,
+   * so an action can find the form it sits in.
    */
-  readonly run: () => void;
+  readonly run: (event: Event) => void;
 }
 
 /**
@@ -54,7 +55,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
           data-cancel
           hierarchy="outline"
           size="small"
-          label=${context.text("account.confirm.cancel")}
+          label=${context.text("action.cancel")}
           @click=${() => {
             context.confirm("");
           }}
