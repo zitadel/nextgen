@@ -363,6 +363,8 @@ export const it: Locale = {
     "Scollegare {provider}? Non potrai più accedere con questo account, e i tuoi token di accesso personali smetteranno di funzionare.",
   "account.accounts.last_method":
     "Questo account è il tuo unico modo per accedere, quindi non può essere scollegato.",
+  "account.accounts.reauth":
+    "Per sicurezza, esci e accedi di nuovo, poi scollega l’account entro 15 minuti.",
   "account.apps.title": "App collegate",
   "account.apps.empty": "Nessuna app è collegata.",
   "account.apps.nothing_granted": "Nessun permesso concesso",

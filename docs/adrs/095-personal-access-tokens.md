@@ -118,8 +118,9 @@ policy later.
     (`DELETE /users/me/identity_links/{link_id}`). It does not carry the
     second half below: a session that unlinks can create a PAT again.
   - A person removing a passkey (`DELETE /users/me/passkeys/{passkey_id}`)
-    ends them the same way, with the reason `passkey_removed`. Adding or
-    removing a passkey on a session needs the recent sign-in of §5.
+    ends them the same way, with the reason `passkey_removed`. Unlinking an
+    account and adding or removing a passkey on a session need the recent
+    sign-in of §5.
   - **No credential from before the password set creates a PAT.** Ending the
     PATs alone is undone a moment later from the same session, so the rule
     has a second half: creating one is refused, with
@@ -318,7 +319,7 @@ policy only if PATs are opened to customer projects.
 
 | Open point | Today's default |
 | --- | --- |
-| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). A password set through the service, by `setUserPassword` or the person's own change, also ends the user's client grants. Sessions are not ended. |
+| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). A password set through the service, by `setUserPassword` or the person's own change, also ends the user's client grants. The person's own change also ends their other sessions; `setUserPassword` ends none. |
 | How recent a sign-in must be for a session to create a PAT | 15 minutes (§5). |
 | Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. |
 | Whether a PAT may set another user's password | Not possible: `setUserPassword` takes a project secret only, and stays so when ADR 094 §4 lands. A question for ADR 094 §12 step 5, which opens operations to a person's credentials; the default is no. |

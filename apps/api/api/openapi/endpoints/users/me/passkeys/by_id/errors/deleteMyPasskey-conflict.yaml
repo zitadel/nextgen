@@ -4,11 +4,23 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../../../components/schemas/errors/rel-no_default.yaml'
+        - $ref: '../../../../../../components/schemas/errors/rel-not_deployed.yaml'
+        - $ref: '../../../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../../../components/schemas/errors/user-last_sign_in_method.yaml'
       discriminator:
         propertyName: code
         mapping:
+          rel.no_default: '../../../../../../components/schemas/errors/rel-no_default.yaml'
+          rel.not_deployed: '../../../../../../components/schemas/errors/rel-not_deployed.yaml'
+          rel.revoked: '../../../../../../components/schemas/errors/rel-revoked.yaml'
           user.last_sign_in_method: '../../../../../../components/schemas/errors/user-last_sign_in_method.yaml'
     examples:
+      rel.no_default:
+        $ref: '../../../../../../components/examples/errors/rel-no_default.yaml'
+      rel.not_deployed:
+        $ref: '../../../../../../components/examples/errors/rel-not_deployed.yaml'
+      rel.revoked:
+        $ref: '../../../../../../components/examples/errors/rel-revoked.yaml'
       user.last_sign_in_method:
         $ref: '../../../../../../components/examples/errors/user-last_sign_in_method.yaml'
