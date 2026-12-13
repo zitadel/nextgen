@@ -1387,8 +1387,8 @@ func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
 	}
 }
 
-// Only the password-hashing busy 429 carries Retry-After: the wait in whole
-// seconds, rounded and floored at minRetryAfter. The outermost domain code
+// The password-hashing busy 429 carries Retry-After: the wait in whole
+// seconds, rounded and floored at minRetryAfter. A 503 carries a short one. The outermost domain code
 // decides, so a wrapped busy error still gets it and a fault that wraps one
 // does not.
 func TestOgenErrorHandlerRetryAfter(t *testing.T) {
@@ -1428,6 +1428,13 @@ func TestOgenErrorHandlerRetryAfter(t *testing.T) {
 		rec := serve(time.Second, domain.ErrInternal(busy))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.Empty(t, rec.Header().Get("Retry-After"))
+	})
+
+	t.Run("a 503 tells the client to retry shortly", func(t *testing.T) {
+		t.Parallel()
+		rec := serve(time.Second, domain.ErrUnavailable())
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+		require.Equal(t, unavailableRetryAfter, rec.Header().Get("Retry-After"))
 	})
 
 	t.Run("other errors are left alone", func(t *testing.T) {

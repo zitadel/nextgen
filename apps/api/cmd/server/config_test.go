@@ -203,6 +203,8 @@ func TestServerConfigValidate(t *testing.T) {
 		// The hosted cloud serves the console apart from the server, so its
 		// origins are checked with the embedded console off.
 		{name: "a console origin with no scheme errors", cfg: ServerConfig{ConsoleOrigins: []string{"console.example.com"}}, wantKey: "server.console_origins"},
+		{name: "trusted proxy hops validate", cfg: ServerConfig{TrustedProxyHops: 2}},
+		{name: "negative trusted proxy hops error", cfg: ServerConfig{TrustedProxyHops: -1}, wantKey: "server.trusted_proxy_hops"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
