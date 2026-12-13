@@ -233,4 +233,21 @@ describe("<zitadel-my-profile>", () => {
       ).toBe("https://auth.example.com/ui/login");
     });
   });
+
+  it("hands every tab the theme the page resolved", async () => {
+    tabs = [
+      {
+        id: "first",
+        titleKey: "Title of first",
+        render: (props) => html`<p data-handed=${props.theme}>Body</p>`,
+      },
+    ];
+    const element = mount('<test-my-profile variant="page"></test-my-profile>');
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector("[data-handed]")?.getAttribute("data-handed")).toBe(
+        "dark",
+      );
+    });
+  });
 });

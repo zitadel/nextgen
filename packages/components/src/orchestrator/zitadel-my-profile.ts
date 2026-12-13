@@ -445,7 +445,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       proxyPath: this.proxyPath,
       url: this.url,
       publishableKey: this.publishableKey,
-      theme: this.theme,
+      theme: this.themeController.theme,
       lang: this.lang,
       locales: this.locales,
       signInUrl: this.signInUrl,
