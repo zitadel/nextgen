@@ -144,6 +144,22 @@ export const Greeting = component$(() => {
 
 If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `flowName`, `postSignInUrl`, `forcePostSignInUrl`, `resumeFlowId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client. Each `on…$` callback is wrapped in a Qwik QRL that loads the first time it is needed. The widget can navigate before that handler has run, so it does not wait for async work in a callback, and that work can be cut off, and a terminal event that fires before the wrapper attaches its listeners can be missed. This is a known limit of the SDK, and it is not buffered yet. An unset, empty or `null` `resumeFlowId`, `postSignInUrl` and `postSignOutUrl` write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.
 
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, put the base in front of `postSignInUrl` and `postSignOutUrl`. The widgets navigate to them as written, so a bare `/` leaves the base. `proxyPath` stays `/__nextgen`.
+
+Without a base path:
+
+```tsx
+<ZitadelLogin project={project} purpose="login" postSignInUrl="/" />
+```
+
+Under `/base`:
+
+```tsx
+<ZitadelLogin project={project} purpose="login" postSignInUrl="/base/" />
+```
+
 ## Proxying to the backend (deployment)
 
 The widgets call `${proxyPath}/…` same-origin (default `/__nextgen`). In

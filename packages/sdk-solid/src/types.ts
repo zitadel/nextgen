@@ -20,6 +20,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 /**

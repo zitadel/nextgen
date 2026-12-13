@@ -11,12 +11,13 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
 /**
  * Turns the server's refusal of an unlink into what the visitor is told.
  *
+ * @param context - The helpers that translate the text.
  * @param error - What the request rejected with.
  * @returns The text, or `undefined` for the general one.
  */
-function unlinkRefusal(error: unknown): string | undefined {
+function unlinkRefusal(context: AccountSectionContext, error: unknown): string | undefined {
   if (apiErrorCode(error) === "user.last_sign_in_method") {
-    return "This account is your only way to sign in, so it cannot be unlinked.";
+    return context.text("account.accounts.last_method");
   }
   return undefined;
 }
@@ -35,19 +36,23 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
     <li class="account-item" data-link=${link.id}>
       <div class="account-item-body">
         <span>${link.connection_id}</span>
-        <span class="account-item-detail">Linked ${formatTimestamp(link.created_at)}</span>
+        <span class="account-item-detail">
+          ${context.text("account.accounts.linked", { time: formatTimestamp(link.created_at) })}
+        </span>
       </div>
       ${renderConfirmed(context, {
         key: link.id,
-        label: "Unlink",
-        question:
-          "Unlink this account? You can no longer sign in with it, and your personal access tokens stop working.",
+        label: context.text("account.accounts.unlink"),
+        question: context.text("account.accounts.unlink_question"),
         run: () => {
           void context.write(
             (client, init) => {
               return unlinkIdentity(client, context.projectId, link.id, init);
             },
-            { errorMessage: unlinkRefusal },
+            {
+              errorMessage: (error) => unlinkRefusal(context, error),
+              action: "unlink",
+            },
           );
         },
       })}
@@ -58,12 +63,10 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
 /**
  * The identity provider accounts the signed-in user can sign in with.
  */
-export const linkedAccountsSection: AccountSection<
-  readonly ListMyIdentityLinks200IdentityLinksItem[]
-> = {
-  id: "linked-accounts",
-  title: "Linked accounts",
-  emptyMessage: "No accounts are linked.",
+export const accountsSection: AccountSection<readonly ListMyIdentityLinks200IdentityLinksItem[]> = {
+  id: "accounts",
+  title: "account.accounts.title",
+  emptyMessage: "account.accounts.empty",
   styles: listStyles,
   load(context) {
     return context.read((client, init) => {
@@ -75,11 +78,11 @@ export const linkedAccountsSection: AccountSection<
   },
   render(links, context) {
     return html`
-      <ul class="account-list">
-        ${links.map((link) => {
-          return renderLink(link, context);
-        })}
-      </ul>
-    `;
+        <ul class="account-list">
+          ${links.map((link) => {
+            return renderLink(link, context);
+          })}
+        </ul>
+      `;
   },
 };

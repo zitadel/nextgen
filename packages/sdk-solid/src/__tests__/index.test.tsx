@@ -27,8 +27,16 @@ import {
   type ZitadelLogoutProps,
   ZitadelSession,
   type ZitadelSessionProps,
-  ZitadelAccount,
-  type ZitadelAccountProps,
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  type ZitadelMyProfileProps,
+  ZitadelMyPassword,
+  type ZitadelMyPasswordProps,
+  ZitadelMyAccounts,
+  type ZitadelMyAccountsProps,
+  ZitadelMySessions,
+  type ZitadelMySessionsProps,
+  type ZitadelMyDetailsProps,
 } from "../index";
 
 import {
@@ -93,11 +101,25 @@ describe("the exported props types describe what the components accept", () => {
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
   });
 
-  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
-    type Accepted = Parameters<typeof ZitadelAccount>[0];
+  it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
+    type Accepted = Parameters<typeof ZitadelMyProfile>[0];
 
-    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
-    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
+    expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = Parameters<typeof ZitadelMyDetails>[0];
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = Parameters<typeof ZitadelMyDetails>[0];
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -462,7 +484,11 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
-  account: ZitadelAccountProps;
+  myProfile: ZitadelMyProfileProps;
+  myDetails: ZitadelMyDetailsProps;
+  mySessions: ZitadelMySessionsProps;
+  myPassword: ZitadelMyPasswordProps;
+  myAccounts: ZitadelMyAccountsProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -472,7 +498,11 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
-    account: ZitadelAccount,
+    myProfile: ZitadelMyProfile,
+    myDetails: ZitadelMyDetails,
+    mySessions: ZitadelMySessions,
+    myPassword: ZitadelMyPassword,
+    myAccounts: ZitadelMyAccounts,
   }[widget];
   const [current, setCurrent] = createSignal(attributes);
   const propsOf = ({ style, hidden, ...rest }: Attributes) => ({

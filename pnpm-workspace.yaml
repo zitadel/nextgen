@@ -68,9 +68,9 @@ catalog:
   # call the library the Redocly CLI is built on, so they must agree.
   "@redocly/openapi-core": 2.76.0
   "@sindresorhus/slugify": ^4.0.1
-  "@storybook/addon-a11y": ^10.6.2
-  "@storybook/addon-vitest": ^10.6.2
-  "@storybook/web-components-vite": ^10.6.2
+  "@storybook/addon-a11y": ^11.0.4
+  "@storybook/addon-vitest": ^11.0.4
+  "@storybook/web-components-vite": ^11.0.4
   "@tailwindcss/postcss": ^4.3.5
   "@tailwindcss/vite": ^4.3.5
   "@tanstack/devtools-vite": ^0.8.6
@@ -158,7 +158,7 @@ catalog:
   shiki: ^4.6.0
   sonner: ^2.0.8
   sort-keys: ^6.0.1
-  storybook: ^10.6.6
+  storybook: ^11.0.4
   tailwind-merge: ^3.7.0
   tailwindcss: ^4.3.5
   ts-lit-plugin: ^2.0.2
@@ -174,7 +174,7 @@ catalog:
   typescript: ^6.0.3
   ufo: ^1.6.4
   unplugin-dts: ^1.1.2
-  vite: ^8.3.6
+  vite: ^8.4.2
   vite-plugin-dts: ^5.1.2
   vite-plugin-web-components-hmr: ^0.1.3
   vitest: ^4.1.12
