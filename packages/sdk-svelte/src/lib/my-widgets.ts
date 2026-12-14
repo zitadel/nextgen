@@ -18,7 +18,7 @@ export interface MyWidgetEntry {
    * The string props the element has defaults for: assigned only when given in the browser, and
    * written as attributes on the server.
    */
-  readonly attributes: readonly ("variant" | "theme" | "lang")[];
+  readonly attributes: readonly ("variant" | "theme")[];
   /**
    * The element events the wrapper forwards to its callback props.
    */
@@ -35,7 +35,7 @@ export interface MyWidgetEntry {
  */
 export const MY_PROFILE: MyWidgetEntry = {
   tag: widgetTags.myProfile,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -49,7 +49,7 @@ export const MY_PROFILE: MyWidgetEntry = {
  */
 export const MY_DETAILS: MyWidgetEntry = {
   tag: widgetTags.myDetails,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -63,7 +63,7 @@ export const MY_DETAILS: MyWidgetEntry = {
  */
 export const MY_SESSIONS: MyWidgetEntry = {
   tag: widgetTags.mySessions,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -77,7 +77,7 @@ export const MY_SESSIONS: MyWidgetEntry = {
  */
 export const MY_PASSWORD: MyWidgetEntry = {
   tag: widgetTags.myPassword,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -91,7 +91,7 @@ export const MY_PASSWORD: MyWidgetEntry = {
  */
 export const MY_ACCOUNTS: MyWidgetEntry = {
   tag: widgetTags.myAccounts,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -105,7 +105,7 @@ export const MY_ACCOUNTS: MyWidgetEntry = {
  */
 export const MY_APPS: MyWidgetEntry = {
   tag: widgetTags.myApps,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -119,7 +119,7 @@ export const MY_APPS: MyWidgetEntry = {
  */
 export const MY_PASSKEYS: MyWidgetEntry = {
   tag: widgetTags.myPasskeys,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };
 
@@ -133,6 +133,6 @@ export const MY_PASSKEYS: MyWidgetEntry = {
  */
 export const MY_DELETION: MyWidgetEntry = {
   tag: widgetTags.myDeletion,
-  attributes: ["variant", "theme", "lang"],
+  attributes: ["variant", "theme"],
   events: ZITADEL_MY_EVENTS,
 };

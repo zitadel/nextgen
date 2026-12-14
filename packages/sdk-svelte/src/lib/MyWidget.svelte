@@ -2,7 +2,6 @@
   import '@zitadel/components';
   import { standardAttributes, withDetail, ZITADEL_MY_EVENT_HANDLERS } from '@zitadel/sdk-core/types';
   import type { ZitadelMyDetail, ZitadelMyHandlers } from '@zitadel/sdk-core/types';
-  import type { Snippet } from 'svelte';
 
   import type { MyWidgetEntry } from './my-widgets';
   import type { ZitadelMyProfileProps } from './types';
@@ -25,7 +24,7 @@
     onSessionError,
     onProfileUpdate,
     ...rest
-  }: ZitadelMyProfileProps & { entry: MyWidgetEntry; children?: Snippet } = $props();
+  }: ZitadelMyProfileProps & { entry: MyWidgetEntry } = $props();
 
   // The standard HTML attributes are the only extra props the element takes.
   const attributes = $derived(standardAttributes(rest));
@@ -43,7 +42,7 @@
   // binding would assign `undefined` and overwrite the default.
   $effect(() => {
     if (el) {
-      const values = { variant, theme, lang };
+      const values = { variant, theme };
       assignGiven(el, {
         ...Object.fromEntries(entry.attributes.map((name) => [name, values[name]])),
         suppressHeader,
@@ -80,7 +79,7 @@
    * Returns the string props of the entry as the attributes a server render writes.
    */
   function serverAttributes(): Record<string, string | undefined> {
-    const values = { variant, theme, lang };
+    const values = { variant, theme };
     return Object.fromEntries(entry.attributes.map((name) => [name, values[name]]));
   }
 </script>
@@ -91,6 +90,7 @@
   bind:this={el}
   project={onClient(project)}
   locales={onClient(locales)}
+  lang={lang}
   project-id={project?.projectId ?? projectId}
   proxy-path={proxyPathAttr(project?.proxyPath ?? proxyPath)}
   url={project?.url}

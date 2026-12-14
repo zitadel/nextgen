@@ -100,6 +100,7 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelLogin>;
 
     expectTypeOf<keyof ZitadelLoginProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelLoginProps>();
     expectTypeOf<ZitadelLoginProps>().toExtend<Accepted>();
   });
 
@@ -107,6 +108,7 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelLogout>;
 
     expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelLogoutProps>();
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
   });
 
@@ -114,6 +116,7 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelMyProfile>;
 
     expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyProfileProps>();
     expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
   });
 
@@ -121,12 +124,14 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelMyDetails>;
 
     expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyDetailsProps>();
     expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
   });
   it("ZitadelMySessionsProps is accepted by ZitadelMySessions", () => {
     type Accepted = ComponentProps<typeof ZitadelMySessions>;
 
     expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMySessionsProps>();
     expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
   });
 
@@ -134,6 +139,7 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelMyPassword>;
 
     expectTypeOf<keyof ZitadelMyPasswordProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyPasswordProps>();
     expectTypeOf<ZitadelMyPasswordProps>().toExtend<Accepted>();
   });
 
@@ -141,24 +147,28 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelMyAccounts>;
 
     expectTypeOf<keyof ZitadelMyAccountsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyAccountsProps>();
     expectTypeOf<ZitadelMyAccountsProps>().toExtend<Accepted>();
   });
   it("ZitadelMyAppsProps is accepted by ZitadelMyApps", () => {
     type Accepted = ComponentProps<typeof ZitadelMyApps>;
 
     expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyAppsProps>();
     expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
   });
   it("ZitadelMyPasskeysProps is accepted by ZitadelMyPasskeys", () => {
     type Accepted = ComponentProps<typeof ZitadelMyPasskeys>;
 
     expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyPasskeysProps>();
     expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
   });
   it("ZitadelMyDeletionProps is accepted by ZitadelMyDeletion", () => {
     type Accepted = ComponentProps<typeof ZitadelMyDeletion>;
 
     expectTypeOf<keyof ZitadelMyDeletionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyDeletionProps>();
     expectTypeOf<ZitadelMyDeletionProps>().toExtend<Accepted>();
   });
 
@@ -166,6 +176,7 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelSession>;
 
     expectTypeOf<keyof ZitadelSessionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelSessionProps>();
     expectTypeOf<ZitadelSessionProps>().toExtend<Accepted>();
   });
 });
@@ -510,6 +521,72 @@ describe("businessLocales", () => {
   it("re-exports the business copy overlay from @zitadel/components", () => {
     expect(businessLocales).toBe(componentsBusinessLocales);
   });
+});
+
+describe("lang reaches the element and leaves it when unset", () => {
+  it.each([
+    [
+      "ZitadelLogout",
+      () => render(ZitadelLogout, { props: { project, lang: "de" } }),
+      widgetTags.logout,
+    ],
+    [
+      "ZitadelSession",
+      () => render(ZitadelSession, { props: { project, lang: "de" } }),
+      widgetTags.session,
+    ],
+    [
+      "ZitadelMyProfile",
+      () => render(ZitadelMyProfile, { props: { project, lang: "de" } }),
+      widgetTags.myProfile,
+    ],
+    [
+      "ZitadelMyDetails",
+      () => render(ZitadelMyDetails, { props: { project, lang: "de" } }),
+      widgetTags.myDetails,
+    ],
+    [
+      "ZitadelMySessions",
+      () => render(ZitadelMySessions, { props: { project, lang: "de" } }),
+      widgetTags.mySessions,
+    ],
+    [
+      "ZitadelMyPassword",
+      () => render(ZitadelMyPassword, { props: { project, lang: "de" } }),
+      widgetTags.myPassword,
+    ],
+    [
+      "ZitadelMyAccounts",
+      () => render(ZitadelMyAccounts, { props: { project, lang: "de" } }),
+      widgetTags.myAccounts,
+    ],
+    [
+      "ZitadelMyApps",
+      () => render(ZitadelMyApps, { props: { project, lang: "de" } }),
+      widgetTags.myApps,
+    ],
+    [
+      "ZitadelMyPasskeys",
+      () => render(ZitadelMyPasskeys, { props: { project, lang: "de" } }),
+      widgetTags.myPasskeys,
+    ],
+    [
+      "ZitadelMyDeletion",
+      () => render(ZitadelMyDeletion, { props: { project, lang: "de" } }),
+      widgetTags.myDeletion,
+    ],
+  ] as const)(
+    "%s forwards lang and removes the attribute when lang is unset",
+    async (_name, mount, tag) => {
+      const { container, rerender } = mount();
+      const el = widgetIn(container, tag);
+      expect(el.lang).toBe("de");
+
+      await rerender({ lang: undefined });
+
+      expect(el.hasAttribute("lang")).toBe(false);
+    },
+  );
 });
 
 describe("unset props keep the element's defaults", () => {

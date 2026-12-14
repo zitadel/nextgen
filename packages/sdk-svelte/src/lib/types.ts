@@ -99,7 +99,18 @@ export type ZitadelSessionProps = ZitadelSessionWidgetProps &
  * Every widget prop is optional; one that is unset keeps the widget's own
  * default.
  */
-export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyDetails}: the widget's own props and event callbacks plus the standard
@@ -114,6 +125,14 @@ export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetA
  */
 export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
 
@@ -130,6 +149,14 @@ export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps &
  */
 export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
 
@@ -146,6 +173,14 @@ export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps &
  */
 export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
 
@@ -162,6 +197,14 @@ export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps &
  */
 export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
 
@@ -178,6 +221,14 @@ export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps &
  */
 export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
 
@@ -194,6 +245,14 @@ export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps &
  */
 export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
 
@@ -210,5 +269,13 @@ export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps &
  */
 export type ZitadelMyDeletionProps = ZitadelMyProfileWidgetProps &
   ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
     children?: Snippet;
   };
