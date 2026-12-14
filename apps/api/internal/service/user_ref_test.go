@@ -292,3 +292,42 @@ func TestStatementsUserRefResolver_CacheReusesAndRefreshesOnNewSchema(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, "grace", refs["u2"].Identifier)
 }
+
+func TestStatementsUserRefResolver_MissingSchemaURLReloadsOnce(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := mocks.NewMockPool(ctrl)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+
+	schemaCache, err := cache.NewMeteredLRU[string, service.ProjectUserSchemas](cache.NameUserSchemaDesignations, 16)
+	require.NoError(t, err)
+	resolver := service.StatementsUserRefResolver{Pool: service.NewPool(pool), Cache: schemaCache}
+
+	v1 := &domain.JSONSchema{
+		ProjectID: "proj",
+		URL:       "https://s/v1",
+		Kind:      domain.JSONSchemaKindUserSchema,
+		Schema:    []byte(`{"x-identifier":"email"}`),
+	}
+	// An imported user's placeholder schema is stored with kind unknown, so
+	// the user-schema listing never returns it.
+	imported := &domain.User{ProjectID: "proj", SchemaURL: "https://s/imported", ID: "u_imp"}
+
+	// The first call loads the schemas cold; the URL is missing and is
+	// remembered, so neither later call lists the schemas again.
+	stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(&database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{v1}}, nil).Times(1)
+	for range 3 {
+		refs, err := resolver.ResolveRefsForUsers(t.Context(), "proj", []*domain.User{imported})
+		require.NoError(t, err)
+		assert.Equal(t, "u_imp", refs["u_imp"].UserID)
+	}
+
+	// ResolveUserRefs lists the users once: the snapshot is cached and the
+	// URL is known to be absent, so there is no reload and no second list.
+	stmts.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(&database.ListResult[*domain.User]{Items: []*domain.User{imported}}, nil).Times(1)
+	refs, err := resolver.ResolveUserRefs(t.Context(), "proj", []string{"u_imp"})
+	require.NoError(t, err)
+	assert.Equal(t, "u_imp", refs["u_imp"].UserID)
+}

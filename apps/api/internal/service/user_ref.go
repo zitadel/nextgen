@@ -52,6 +52,12 @@ func listUserSchemas(ctx context.Context, stmts userSchemaStatements, projectID 
 type ProjectUserSchemas struct {
 	Documents     map[string][]byte
 	AttributeKeys []string
+	// Absent holds schema URLs that users of the project carry but that had
+	// no stored user-schema document when this snapshot was loaded (imported
+	// users' placeholder schemas, URL-ingested schemas of unknown kind). They
+	// resolve to a bare id ref and do not reload the snapshot again until it
+	// expires.
+	Absent map[string]struct{}
 }
 
 // StatementsUserRefResolver resolves refs against the statement surface.
@@ -92,18 +98,22 @@ func (r StatementsUserRefResolver) ResolveUserRefs(ctx context.Context, projectI
 		return nil, err
 	}
 	// If a cached snapshot missed a newly published schema that one of these
-	// users carries, reload the project's schemas once and re-hydrate with the
-	// updated designated attribute keys.
-	if fromCache && hasUnknownSchemaURL(listed.Items, schemas.Documents) {
-		schemas, err = r.loadAndCacheDesignatingSchemas(ctx, projectID)
+	// users carries, reload the project's schemas once, and re-hydrate only
+	// when the designated attribute keys changed.
+	if fromCache && hasUnknownSchemaURL(listed.Items, schemas) {
+		reloaded, err := r.loadAndCacheDesignatingSchemas(ctx, projectID)
 		if err != nil {
 			return nil, err
 		}
-		listed, err = r.listUsersForRefs(ctx, projectID, userIDs, schemas.AttributeKeys)
-		if err != nil {
-			return nil, err
+		if !slices.Equal(reloaded.AttributeKeys, schemas.AttributeKeys) {
+			listed, err = r.listUsersForRefs(ctx, projectID, userIDs, reloaded.AttributeKeys)
+			if err != nil {
+				return nil, err
+			}
 		}
+		schemas = reloaded
 	}
+	r.rememberAbsent(projectID, schemas, listed.Items)
 
 	refs := make(map[string]domain.UserRef, len(listed.Items))
 	for _, user := range listed.Items {
@@ -151,25 +161,51 @@ func (r StatementsUserRefResolver) ResolveRefsForUsers(ctx context.Context, proj
 	if err != nil {
 		return nil, err
 	}
-	if fromCache && hasUnknownSchemaURL(users, schemas.Documents) {
+	if fromCache && hasUnknownSchemaURL(users, schemas) {
 		schemas, err = r.loadAndCacheDesignatingSchemas(ctx, projectID)
 		if err != nil {
 			return nil, err
 		}
 	}
+	r.rememberAbsent(projectID, schemas, users)
 	for _, user := range users {
 		refs[user.ID] = domain.ResolveUserRef(user, schemas.Documents[user.SchemaURL])
 	}
 	return refs, nil
 }
 
-func hasUnknownSchemaURL(users []*domain.User, documents map[string][]byte) bool {
+// hasUnknownSchemaURL reports whether a user carries a schema URL the
+// snapshot neither holds a document for nor already knows to be absent.
+func hasUnknownSchemaURL(users []*domain.User, schemas ProjectUserSchemas) bool {
 	for _, user := range users {
-		if _, ok := documents[user.SchemaURL]; !ok {
+		if _, ok := schemas.Documents[user.SchemaURL]; ok {
+			continue
+		}
+		if _, ok := schemas.Absent[user.SchemaURL]; !ok {
 			return true
 		}
 	}
 	return false
+}
+
+// rememberAbsent caches a copy of schemas whose Absent set also holds the
+// users' schema URLs that have no document, so a URL that stays missing
+// reloads the snapshot at most once while it is cached.
+func (r StatementsUserRefResolver) rememberAbsent(projectID string, schemas ProjectUserSchemas, users []*domain.User) {
+	if r.Cache == nil || !hasUnknownSchemaURL(users, schemas) {
+		return
+	}
+	absent := make(map[string]struct{}, len(schemas.Absent)+1)
+	for url := range schemas.Absent {
+		absent[url] = struct{}{}
+	}
+	for _, user := range users {
+		if _, ok := schemas.Documents[user.SchemaURL]; !ok {
+			absent[user.SchemaURL] = struct{}{}
+		}
+	}
+	schemas.Absent = absent
+	r.Cache.Add(projectID, schemas)
 }
 
 func (r StatementsUserRefResolver) cachedDesignatingSchemas(ctx context.Context, projectID string) (ProjectUserSchemas, bool, error) {

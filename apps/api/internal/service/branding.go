@@ -166,11 +166,25 @@ func latestBranding(ctx context.Context, stmts AllStatements, projectID string) 
 	return result.Items[0], nil
 }
 
-// Get returns a single revision by id.
+// Get returns a single revision by id. It answers from the revision cache
+// when the revision is there but never adds to it: management reads can name
+// any of a project's revisions, and filling the cache from them would let one
+// project crowd out the revisions other projects' flows pin.
 func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *domain.Branding, err error) {
 	ctx, end := startSpan(ctx, "BrandingService.Get")
 	defer end(&err)
+	return s.get(ctx, projectID, id, false)
+}
 
+// GetPinned is Get for the revision a release pins, and keeps it in the
+// revision cache for the flow responses that follow.
+func (s *BrandingService) GetPinned(ctx context.Context, projectID, id string) (_ *domain.Branding, err error) {
+	ctx, end := startSpan(ctx, "BrandingService.GetPinned")
+	defer end(&err)
+	return s.get(ctx, projectID, id, true)
+}
+
+func (s *BrandingService) get(ctx context.Context, projectID, id string, fill bool) (*domain.Branding, error) {
 	key := BrandingRevisionKey{ProjectID: projectID, RevisionID: id}
 	if entity, ok := s.revisions.Get(key); ok {
 		return entity, nil
@@ -183,13 +197,15 @@ func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *dom
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get branding revision from database")
 	}
-	s.revisions.Add(key, entity)
+	if fill {
+		s.revisions.Add(key, entity)
+	}
 	return entity, nil
 }
 
 // flowBrandingReader is the branding lookup a flow response needs.
 type flowBrandingReader interface {
-	Get(ctx context.Context, projectID, id string) (*domain.Branding, error)
+	GetPinned(ctx context.Context, projectID, id string) (*domain.Branding, error)
 }
 
 // ResolveFlowBranding returns the revision the request's release pins, or nil
@@ -204,7 +220,7 @@ func ResolveFlowBranding(ctx context.Context, reader flowBrandingReader, project
 	if !ok {
 		return nil, nil
 	}
-	return reader.Get(ctx, projectID, pin.RevisionID)
+	return reader.GetPinned(ctx, projectID, pin.RevisionID)
 }
 
 type ListBrandingInput struct {

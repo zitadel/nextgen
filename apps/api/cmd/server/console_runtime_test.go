@@ -424,6 +424,8 @@ func TestWithCachedConsoleRuntime(t *testing.T) {
 	cached := withCachedConsoleRuntimeClock(func(context.Context) (consoleRuntime, error) {
 		calls++
 		return current, currentErr
+	}, func(context.Context) (string, error) {
+		return current.ConsoleProjectID, nil
 	}, 30*time.Second, func() time.Time { return now })
 
 	// Uninitialized deployment (no default project yet) is never cached.
@@ -466,4 +468,21 @@ func TestWithCachedConsoleRuntime(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "pk_2", got.PublishableKey)
 	assert.Equal(t, 5, calls)
+
+	// Within the TTL, a changed default project (the old one deleted)
+	// resolves anew instead of serving the cached document.
+	now = now.Add(5 * time.Second)
+	current = consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_2", PublishableKey: "pk_3"}
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "proj_2", got.ConsoleProjectID)
+	assert.Equal(t, "pk_3", got.PublishableKey)
+	assert.Equal(t, 6, calls)
+
+	// With no default project left, nothing is served from the cache.
+	current = consoleRuntime{Mode: ConsoleModeStandalone}
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Empty(t, got.ConsoleProjectID)
+	assert.Equal(t, 7, calls)
 }

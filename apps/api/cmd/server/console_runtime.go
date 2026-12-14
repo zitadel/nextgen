@@ -138,11 +138,16 @@ type runtimeResolver func(ctx context.Context) (consoleRuntime, error)
 // once a default project exists. Uninitialized deployments (empty
 // ConsoleProjectID) and errors are never cached, so creating the first project
 // takes effect immediately without waiting for the TTL.
-func withCachedConsoleRuntime(resolve runtimeResolver, ttl time.Duration) runtimeResolver {
-	return withCachedConsoleRuntimeClock(resolve, ttl, time.Now)
+//
+// A cache hit still asks currentProjectID for the deployment's default
+// project, one cheap read, and serves the cached document only while it names
+// that project. A deleted or replaced default project therefore resolves anew
+// on the next request instead of handing the console a project that is gone.
+func withCachedConsoleRuntime(resolve runtimeResolver, currentProjectID func(context.Context) (string, error), ttl time.Duration) runtimeResolver {
+	return withCachedConsoleRuntimeClock(resolve, currentProjectID, ttl, time.Now)
 }
 
-func withCachedConsoleRuntimeClock(resolve runtimeResolver, ttl time.Duration, now func() time.Time) runtimeResolver {
+func withCachedConsoleRuntimeClock(resolve runtimeResolver, currentProjectID func(context.Context) (string, error), ttl time.Duration, now func() time.Time) runtimeResolver {
 	if ttl <= 0 {
 		return resolve
 	}
@@ -155,25 +160,44 @@ func withCachedConsoleRuntimeClock(resolve runtimeResolver, ttl time.Duration, n
 	return func(ctx context.Context) (consoleRuntime, error) {
 		current := now()
 		mu.Lock()
-		if hasCached && current.Before(expiresAt) {
-			meta := cached
-			mu.Unlock()
-			return meta, nil
-		}
+		meta, fresh := cached, hasCached && current.Before(expiresAt)
 		mu.Unlock()
+		if fresh {
+			projectID, err := currentProjectID(ctx)
+			if err != nil {
+				return consoleRuntime{}, err
+			}
+			if projectID == meta.ConsoleProjectID {
+				return meta, nil
+			}
+		}
 
 		meta, err := resolve(ctx)
 		if err != nil {
 			return consoleRuntime{}, err
 		}
+		mu.Lock()
 		if meta.ConsoleProjectID != "" {
-			mu.Lock()
 			cached = meta
 			expiresAt = now().Add(ttl)
 			hasCached = true
-			mu.Unlock()
+		} else {
+			hasCached = false
 		}
+		mu.Unlock()
 		return meta, nil
+	}
+}
+
+// defaultProjectID is the id of the deployment's default project, or empty
+// while it has none.
+func defaultProjectID(projects service.ProjectService, cfgProjectID string) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		project, err := projects.DefaultProject(ctx, cfgProjectID)
+		if err != nil || project == nil {
+			return "", err
+		}
+		return project.ID, nil
 	}
 }
 
