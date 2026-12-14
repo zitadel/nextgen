@@ -157,28 +157,7 @@ func emitUserAccessCascade(ctx context.Context, stmts AllStatements, access *dom
 		return nil
 	}
 	for _, sessionID := range access.SessionIDs {
-		sid := sessionID
-		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeAuthTokenRevoked,
-			Category:   domain.EventCategoryAuth,
-			ProjectID:  projectID,
-			EntityType: "token",
-			UserID:     userID,
-			SessionID:  &sid,
-			Payload:    domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonUserDeleted},
-		}); err != nil {
-			return err
-		}
-		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeSessionDeleted,
-			Category:   domain.EventCategorySession,
-			ProjectID:  projectID,
-			EntityType: "session",
-			EntityID:   sessionID,
-			UserID:     userID,
-			SessionID:  &sid,
-			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonUserDeleted},
-		}); err != nil {
+		if err := emitSessionEnded(ctx, stmts, projectID, userID, sessionID, domain.AuthTokenRevokedReasonUserDeleted, domain.SessionDeletedReasonUserDeleted); err != nil {
 			return err
 		}
 	}
