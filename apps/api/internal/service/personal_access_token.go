@@ -340,7 +340,7 @@ func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) 
 	if s.platformProjectID == "" {
 		return nil, domain.ErrInvalidToken()
 	}
-	record, err := s.pool.Statements().GetTokenByID(ctx, s.platformProjectID, tokenID)
+	record, ownerActive, err := s.pool.Statements().GetTokenForVerification(ctx, s.platformProjectID, tokenID)
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
@@ -362,11 +362,7 @@ func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) 
 		return nil, domain.ErrTokenRevoked()
 	}
 	revocation = metrics.RevocationActive
-	owner, err := activeUser(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
-	if err != nil {
-		return nil, verifierFault(err, "failed to read the personal access token's owner")
-	}
-	if owner == nil {
+	if !ownerActive {
 		return nil, domain.ErrTokenRevoked()
 	}
 	return record, nil

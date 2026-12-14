@@ -103,6 +103,7 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	deleteUserStmt = `DELETE FROM users WHERE project_id = ? AND id = ?`
 
 	userExistsStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ?)`
+	userActiveStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ? AND status = 'active')`
 
 	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
 	// (see lockProjectStmt). The select only reports an unknown user, for
@@ -580,6 +581,14 @@ func (us userStatements) UserExists(ctx context.Context, projectID, userID strin
 		return false, wrapError(err)
 	}
 	return exists, nil
+}
+
+func (us userStatements) UserActive(ctx context.Context, projectID, userID string) (bool, error) {
+	var active bool
+	if err := us.client.QueryRow(ctx, userActiveStmt, projectID, userID).Scan(&active); err != nil {
+		return false, wrapError(err)
+	}
+	return active, nil
 }
 
 func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User, opts service.UserQueryOptions) error {

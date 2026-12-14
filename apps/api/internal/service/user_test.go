@@ -1758,3 +1758,36 @@ func TestUserService_PasskeySignInEnabled_WithTheSchemaURL(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, enabled)
 }
+
+func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	svc := service.NewUserService(service.NewPool(pool), nil, nil, nil, nil, domain.BuiltinSchemaBases{})
+
+	// UserExists must NEVER be called when UserVerified is true.
+	stmts.EXPECT().UserExists(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+	stmts.EXPECT().ListUserTeams(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserTeam]{}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+
+	passkeys, _, err := svc.ListPasskeys(t.Context(), service.ListPasskeysInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, passkeys)
+
+	links, _, err := svc.ListIdentityLinks(t.Context(), service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, links)
+
+	teams, err := svc.ListUserTeams(t.Context(), service.ListUserTeamsInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, teams.Items)
+
+	setAt, err := svc.GetPasswordSetAt(t.Context(), service.GetPasswordInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Nil(t, setAt)
+}

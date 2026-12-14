@@ -459,6 +459,10 @@ func (s *recordingAuthzStmts) GetResourceScopeByIDInProject(ctx context.Context,
 	return row, nil
 }
 
+func (s *recordingAuthzStmts) LookupResourceScopeInProject(ctx context.Context, _ domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	return s.GetResourceScopeByIDInProject(ctx, projectID, resourceID)
+}
+
 // recordedChecks is a copy of the Checks asked so far.
 func (s *recordingAuthzStmts) recordedChecks() []domain.AuthzCheckParams {
 	s.mu.Lock()

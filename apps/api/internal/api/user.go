@@ -205,10 +205,11 @@ func (h *Handler) ListUserPasskeys(ctx context.Context, params api.ListUserPassk
 	}
 
 	passkeys, nextPage, err := h.userService.ListPasskeys(ctx, service.ListPasskeysInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		PageToken: string(params.PageToken.Value),
-		Limit:     int(params.Limit.Value),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -276,10 +277,11 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 	}
 
 	links, nextPage, err := h.userService.ListIdentityLinks(ctx, service.ListIdentityLinksInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		PageToken: string(params.PageToken.Value),
-		Limit:     int(params.Limit.Value),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -344,10 +346,11 @@ func (h *Handler) ListUserTeams(ctx context.Context, params api.ListUserTeamsPar
 	}
 
 	teams, err := h.userService.ListUserTeams(ctx, service.ListUserTeamsInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		PageToken: string(params.PageToken.Value),
-		Limit:     int(params.Limit.Value),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -553,6 +556,8 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 	input := service.GetPasswordInput{
 		ProjectID: projectID,
 		UserID:    string(params.UserID),
+		// requireResourceAccess already read the user.
+		UserVerified: true,
 	}
 	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
 	if err != nil {
