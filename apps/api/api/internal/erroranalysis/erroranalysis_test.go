@@ -200,9 +200,9 @@ func TestCaughtErrorIsNotReturnedAfterItsGuard(t *testing.T) {
 		"CaughtOne":          {"domain.ErrFixtureB"},
 		"CaughtEither":       {"domain.ErrFixtureOuter"},
 		"CaughtOnOnePath":    both,
-		"CaughtWithParent":   both,
+		"CaughtWithParent":   {"domain.ErrFixtureB", "domain.ErrFixtureWrapping"},
 		"CaughtAndContinued": both,
-		"CaughtByOwnCause":   both,
+		"CaughtByOwnCause":   {"domain.ErrFixtureB", "domain.ErrFixtureCaused"},
 	}
 	for name, want := range cases {
 		if got := fixtureErrors(t, name); !slices.Equal(got, want) {

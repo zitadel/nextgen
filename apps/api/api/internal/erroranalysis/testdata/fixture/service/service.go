@@ -147,7 +147,7 @@ func (s *fixtureService) CaughtOnOnePath() error {
 
 // CaughtWithParent catches only the errors of the code that carry that parent.
 func (s *fixtureService) CaughtWithParent() error {
-	err := s.eitherError()
+	err := s.wrappingOrB()
 	if errors.Is(err, domain.ErrFixtureWrapping(s.inner())) {
 		return nil
 	}
@@ -163,9 +163,23 @@ func (s *fixtureService) CaughtAndContinued() error {
 }
 
 func (s *fixtureService) CaughtByOwnCause() error {
-	err := s.eitherError()
+	err := s.causedOrB()
 	if errors.Is(err, domain.ErrFixtureCaused()) {
 		return nil
 	}
 	return err
+}
+
+func (s *fixtureService) wrappingOrB() error {
+	if s.branch {
+		return domain.ErrFixtureWrapping(s.inner())
+	}
+	return domain.ErrFixtureB()
+}
+
+func (s *fixtureService) causedOrB() error {
+	if s.branch {
+		return domain.ErrFixtureCaused()
+	}
+	return domain.ErrFixtureB()
 }
