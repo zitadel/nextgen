@@ -31,12 +31,13 @@ import {
   beforeEach,
   describe,
   expect,
-  it,
+  it as base,
   onTestFinished,
   vi,
   type MockInstance,
 } from "vitest";
 
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -46,6 +47,14 @@ import { de } from "./locales/de.js";
 import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
+
+/**
+ * The Vitest `it`, extended with the other tab that hears what this one
+ * announces.
+ */
+const it = base.extend<OtherTabFixtures>({
+  otherTab,
+});
 
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
@@ -822,7 +831,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(element.shadowRoot?.querySelector("zl-card")).not.toBeNull();
   });
 
-  it("exchanges the handoff token and navigates when post-sign-in-url is set", async () => {
+  it("exchanges the handoff token and navigates when post-sign-in-url is set", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -851,6 +862,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(exchanges).toHaveLength(1);
       expect(exchanges[0]?.body.handoff_token).toBeTruthy();
       expect(exchanges[0]?.projectId).toBe("demo-project");
+      await waitFor(() => (otherTab.heard.length > 0 ? otherTab.heard : null));
+      expect(otherTab.heard).toEqual([{ change: "signed-in" }]);
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,
@@ -859,7 +872,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async () => {
+  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -889,6 +904,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       );
       expect(element.shadowRoot?.textContent).not.toContain("You're signed in");
       expect(element.getAttribute("aria-busy")).toBe("false");
+      await otherTab.caughtUp();
+      expect(otherTab.heard).toEqual([]);
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,

@@ -1,6 +1,6 @@
 import { api } from "@/api/zitadel";
 import { readAllPages } from "@/lib/paging";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 import type { UserSchema, SchemaEntry, SchemaRevision } from "./model";
 
 /**
@@ -69,7 +69,7 @@ export async function fetchSchemaRevisions(
   try {
     entries = await listUserSchemas(projectId, { revisions: "all", objectType, inUse });
   } catch (cause) {
-    if (!inUse || !(cause instanceof ApiError) || cause.status !== 403) throw cause;
+    if (!inUse || !(cause instanceof HttpForbiddenError)) throw cause;
     entries = await listUserSchemas(projectId, { revisions: "all", objectType });
   }
   return entries.map((entry) => ({

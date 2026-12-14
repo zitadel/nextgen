@@ -6,7 +6,7 @@ import {
   EventPanelPending,
 } from "@/features/events/components/event-panel";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 import { describeError } from "@/lib/api-error";
 
 /**
@@ -53,7 +53,7 @@ function EventScreen() {
  * failed. Its close leads back to the list.
  */
 function EventError({ error }: { error: unknown }) {
-  if (error instanceof ApiError && error.status === 404) {
+  if (error instanceof HttpNotFoundError) {
     return (
       <EventPanelMessage title="Event not found">
         This project holds no event with this ID.

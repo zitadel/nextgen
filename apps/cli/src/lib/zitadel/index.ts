@@ -59,6 +59,7 @@ export {
 } from "@/lib/zitadel/names";
 export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
 export {
+  AUTHENTICATION_POLICY_NAME,
   CLIENT_ADMISSION_POLICY_NAME,
   PASSWORD_POLICY_NAME,
   PasswordPolicy,

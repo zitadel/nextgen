@@ -1,6 +1,7 @@
 import {
   configureZitadel,
   ZITADEL_CONFIGURED_EVENT,
+  ZITADEL_SESSION_CHANGED_EVENT,
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
@@ -112,6 +113,23 @@ describe("createSessionStore()", () => {
     first();
 
     expect(snapshot).toBe(failure);
+  });
+
+  test("reads again when the components report that another tab changed the session", async ({
+    events,
+  }) => {
+    const store = createSessionStore({ config: () => PROJECT, events });
+    applySession(BOB);
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+
+    applySession(null);
+    events.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("unauthenticated");
+    });
+    unsubscribe();
   });
 
   test("reports a missing project, then reads once a project is configured", async ({

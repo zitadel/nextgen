@@ -54,18 +54,27 @@ post:
           schema:
             $ref: auth-attempt-response.yaml
     '403':
+      $ref: errors/createAuthAttempt-forbidden.yaml
       description: |
         The body `project_id` does not match the project the credential
         belongs to (`proj.mismatch`).
+    '400':
+      $ref: errors/createAuthAttempt-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '404':
+      $ref: errors/createAuthAttempt-not-found.yaml
+    '409':
+      $ref: errors/createAuthAttempt-conflict.yaml
+    '500':
+      $ref: errors/createAuthAttempt-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-          examples:
-            mismatch:
-              summary: Body project_id disagrees with the credential
-              value:
-                code: proj.mismatch
-                message: 'the project named in the request is not the one the credential belongs to'
-    default:
-      $ref: createAuthAttempt-error-response.yaml

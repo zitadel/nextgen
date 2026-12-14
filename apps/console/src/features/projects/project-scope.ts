@@ -1,5 +1,5 @@
 import { useRouter, useSearch } from "@tanstack/react-router";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpForbiddenError, HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
 import { useAsync } from "@/hooks/use-async";
@@ -83,7 +83,7 @@ export interface SelectedProject {
 
 /** A read refused for good: no such project (404), or not this person's to see (403). */
 function isRefusal(cause: unknown): boolean {
-  return cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
+  return cause instanceof HttpForbiddenError || cause instanceof HttpNotFoundError;
 }
 
 /**

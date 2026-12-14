@@ -165,6 +165,9 @@ post:
                   deployed_by: null
                   deployed_by_type: service
     '400':
+      x-zitadel-error-codes:
+        - evt.invalid
+        - var.document_too_deep
       description: 'The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.'
       content:
         application/json:
@@ -201,31 +204,11 @@ post:
                 code: dep.invalid
                 message: ttl must be positive and at most 365 days
     '403':
+      $ref: errors/createDeployment-forbidden.yaml
       description: 'A preview URL matches no preview pattern, or is a loopback URL: `proj.origin_not_allowed`.'
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-          examples:
-            originNotAllowed:
-              summary: A URL the project's preview patterns do not admit
-              value:
-                code: proj.origin_not_allowed
-                message: 'project: origin not allowed'
-                details:
-                  origin: https://acme.example
     '404':
+      $ref: errors/createDeployment-not-found.yaml
       description: 'The release ID or digest names no release of the project: `rel.not_found`.'
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-          examples:
-            releaseNotFound:
-              summary: No such release
-              value:
-                code: rel.not_found
-                message: 'release: not found'
     '409':
       description: '`dep.conflict` (the guard did not match) or `rel.revoked` (the release is revoked).'
       content:
@@ -263,8 +246,20 @@ post:
               value:
                 code: rel.revoked
                 message: 'release: revoked'
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: errors/createDeployment-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: createDeployment-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 get:
   operationId: listDeployments
   x-zitadel-cli: deployment list
@@ -477,5 +472,23 @@ get:
                           handle: default
                           revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
                 next_page_token: null
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/listDeployments-forbidden.yaml
+    '404':
+      $ref: errors/listDeployments-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: listDeployments-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

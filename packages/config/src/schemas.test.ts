@@ -534,6 +534,35 @@ describe("policyTestFileSchema", () => {
     ).toBe(false);
   });
 
+  it("takes an authentication case with its operation and no input", () => {
+    const authentication = {
+      policy: "authentication",
+      cases: [
+        {
+          name: "password only",
+          operation: "auth.attempt.hand_off",
+          facts: {
+            completed_factors: [{ method: "password", verified_at: "2026-04-28T15:32:00Z" }],
+          },
+          expect: { allowed: false, violations: ["mfa"] },
+        },
+      ],
+    };
+    const [testCase] = authentication.cases;
+    expect(parses(authentication)).toBe(true);
+    expect(parses({ ...authentication, cases: [{ ...testCase, facts: undefined }] })).toBe(true);
+    expect(parses({ ...authentication, cases: [{ ...testCase, operation: undefined }] })).toBe(
+      false,
+    );
+    expect(parses({ ...authentication, cases: [{ ...testCase, operation: "user.create" }] })).toBe(
+      false,
+    );
+    expect(parses({ ...authentication, cases: [{ ...testCase, input: {} }] })).toBe(false);
+    expect(
+      parses({ ...authentication, cases: [{ ...testCase, facts: { completed_factor: [] } }] }),
+    ).toBe(false);
+  });
+
   it("has a branch for every policy the evaluate body takes", () => {
     expect(policyTestFileSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
       EvaluatePolicyBody.options.flatMap((branch) => branch.shape.policy.options),
