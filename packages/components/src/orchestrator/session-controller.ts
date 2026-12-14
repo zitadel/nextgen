@@ -69,6 +69,11 @@ export class SessionController implements ReactiveController {
 
   userId = "";
 
+  /**
+   * `true` once the last read found no session for this host, so there is no one to show.
+   */
+  signedOut = false;
+
   loading = false;
 
   errorMessage = "";
@@ -272,6 +277,7 @@ export class SessionController implements ReactiveController {
       this.display = display;
       this.identifier = identifier;
       this.userId = userId;
+      this.signedOut = session === null;
       this.host.requestUpdate();
       if (changed) {
         this.onIdentityChanged?.();
