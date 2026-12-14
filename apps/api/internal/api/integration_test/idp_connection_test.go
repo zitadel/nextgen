@@ -715,10 +715,29 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
 	})
 
+	releaseOnlyGoogle := func(t *testing.T, deployed idpFixture, google api.IdpResponse) {
+		t.Helper()
+		schema := authMethodsRevision(t, deployed.project, "sso-only-google", map[string]any{
+			"password": map[string]any{"enabled": false},
+			"sso":      map[string]any{"enabled": true, "providers": []string{"google"}},
+		})
+		deployPointers(t, deployed.project, []service.CreateReleasePointer{
+			{Kind: domain.ReleasePointerKindSchema, RevisionID: schema},
+			{Kind: domain.ReleasePointerKindIDP, RevisionID: google.RevisionID},
+		})
+	}
+	deployedClient := func(t *testing.T, deployed idpFixture, userID string) *helpers.ApiClient {
+		t.Helper()
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, deployed.project.ID, userID)))
+		return client
+	}
+
 	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
 		deployed := newIdpFixture(t)
 		connection := deployed.create(t, helpers.OIDCConnection("google"))
-		createdUnder := deployPasswordless(t, deployed.project)
+		createdUnder := signInRevision(t, deployed.project, "password", true)
 
 		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
 			ProjectID:  deployed.project.ID,
@@ -731,14 +750,31 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		}))
 		only := &domain.IDPIdentityLink{ProjectID: deployed.project.ID, ConnectionID: connection.ID, Subject: "subject-deployed", UserID: user.ID}
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), only))
+		releaseOnlyGoogle(t, deployed, connection)
 
-		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-		require.NoError(t, err)
-		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, deployed.project.ID, user.ID)))
-
-		status, code := refusal(t, unlink(t, client, only.ID))
+		status, code := refusal(t, unlink(t, deployedClient(t, deployed, user.ID), only.ID))
 		assert.Equal(t, http.StatusConflict, status)
 		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
+	})
+
+	t.Run("a linked account of a provider the deployed schema does not enable can be dropped", func(t *testing.T) {
+		deployed := newIdpFixture(t)
+		connection := deployed.create(t, helpers.OIDCConnection("google"))
+		other := helpers.OIDCConnection("github")
+		other.DisplayName = "GitHub"
+		githubConnection := deployed.create(t, other)
+		createdUnder := signInRevision(t, deployed.project, "password", true)
+		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.project.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "unlink.disabled@example.com"),
+		})
+		require.NoError(t, err)
+		dropped := &domain.IDPIdentityLink{ProjectID: deployed.project.ID, ConnectionID: githubConnection.ID, Subject: "subject-dropped", UserID: user.ID}
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), dropped))
+		releaseOnlyGoogle(t, deployed, connection)
+
+		assert.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, deployedClient(t, deployed, user.ID), dropped.ID))
 	})
 
 	t.Run("unlinking records the event", func(t *testing.T) {
