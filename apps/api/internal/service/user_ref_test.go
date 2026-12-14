@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/service"
@@ -227,4 +228,67 @@ func TestCreateUser_SurvivesRefResolutionFailure(t *testing.T) {
 	require.NoError(t, err, "a ref-resolution failure must not fail the committed create")
 	require.NotNil(t, user)
 	assert.Nil(t, user.Ref)
+}
+
+func TestStatementsUserRefResolver_CacheReusesAndRefreshesOnNewSchema(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := mocks.NewMockPool(ctrl)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+
+	schemaCache, err := cache.NewMeteredLRU[string, service.ProjectUserSchemas](cache.NameUserSchemaDesignations, 16)
+	require.NoError(t, err)
+	resolver := service.StatementsUserRefResolver{
+		Pool:  service.NewPool(pool),
+		Cache: schemaCache,
+	}
+
+	v1 := &domain.JSONSchema{
+		ProjectID: "proj",
+		URL:       "https://s/v1",
+		Kind:      domain.JSONSchemaKindUserSchema,
+		Schema:    []byte(`{"x-identifier":"email"}`),
+	}
+	v2 := &domain.JSONSchema{
+		ProjectID: "proj",
+		URL:       "https://s/v2",
+		Kind:      domain.JSONSchemaKindUserSchema,
+		Schema:    []byte(`{"x-identifier":"username"}`),
+	}
+
+	// First two ResolveRefsForUsers calls for v1 hit the DB only once.
+	gomock.InOrder(
+		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{v1}}, nil).Times(1),
+		// Third call introduces v2: cache misses on unknown schema URL and reloads.
+		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{v1, v2}}, nil).Times(1),
+	)
+
+	userV1 := &domain.User{
+		ProjectID: "proj", SchemaURL: "https://s/v1", ID: "u1",
+		Attributes: domain.AttributesFromMap(map[string]any{"email": "ada@example.com"}),
+	}
+	refs, err := resolver.ResolveRefsForUsers(t.Context(), "proj", []*domain.User{userV1})
+	require.NoError(t, err)
+	assert.Equal(t, "ada@example.com", refs["u1"].Identifier)
+
+	refs, err = resolver.ResolveRefsForUsers(t.Context(), "proj", []*domain.User{userV1})
+	require.NoError(t, err)
+	assert.Equal(t, "ada@example.com", refs["u1"].Identifier)
+
+	userV2 := &domain.User{
+		ProjectID: "proj", SchemaURL: "https://s/v2", ID: "u2",
+		Attributes: domain.AttributesFromMap(map[string]any{"username": "grace"}),
+	}
+	refs, err = resolver.ResolveRefsForUsers(t.Context(), "proj", []*domain.User{userV2})
+	require.NoError(t, err)
+	assert.Equal(t, "grace", refs["u2"].Identifier)
+
+	// Subsequent ResolveUserRefs reuses the refreshed cache without calling ListJSONSchemas again.
+	stmts.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(&database.ListResult[*domain.User]{Items: []*domain.User{userV2}}, nil).Times(1)
+	refs, err = resolver.ResolveUserRefs(t.Context(), "proj", []string{"u2"})
+	require.NoError(t, err)
+	assert.Equal(t, "grace", refs["u2"].Identifier)
 }
