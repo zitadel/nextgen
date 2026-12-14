@@ -22,6 +22,9 @@ type FixtureService interface {
 	CaughtByOwnCause() error
 	PinnedEmpty() error
 	PinnedOther(mode string) error
+	ReassignedAssigned() error
+	ReassignedThroughPointer() error
+	ReassignedByRange() error
 	AsPointerTarget() error
 	AsInCondition() error
 	AsTypeFirstResult() error
@@ -99,6 +102,39 @@ func (s *fixtureService) mutualB() error {
 func (s *fixtureService) PinnedEmpty() error { return s.byMode("") }
 
 func (s *fixtureService) PinnedOther(mode string) error { return s.byMode(mode) }
+
+func (s *fixtureService) ReassignedAssigned() error { return s.assigned("") }
+
+func (s *fixtureService) ReassignedThroughPointer() error { return s.pointed("") }
+
+func (s *fixtureService) ReassignedByRange() error { return s.ranged("") }
+
+func (s *fixtureService) assigned(mode string) error {
+	mode = "x"
+	if mode == "" {
+		return domain.ErrFixtureA()
+	}
+	return domain.ErrFixtureB()
+}
+
+func (s *fixtureService) pointed(mode string) error {
+	set(&mode)
+	if mode == "" {
+		return domain.ErrFixtureA()
+	}
+	return domain.ErrFixtureB()
+}
+
+func (s *fixtureService) ranged(mode string) error {
+	for _, mode = range []string{"x"} {
+	}
+	if mode == "" {
+		return domain.ErrFixtureA()
+	}
+	return domain.ErrFixtureB()
+}
+
+func set(mode *string) { *mode = "x" }
 
 // byMode reassigns its parameter the way RuntimeResolver.resolve trims its
 // origin, then answers each branch with its own error.

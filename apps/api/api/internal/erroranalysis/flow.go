@@ -65,7 +65,7 @@ func (a *analyzer) funcErrors(fn *types.Func, b bindings, depth int) codeSet {
 		if len(bd.fields) > 0 {
 			f.fieldEnv[v] = bd.fields
 		}
-		if bd.konst != nil {
+		if bd.konst != nil && keepsConstant(info, v, bd.konst) {
 			f.constEnv[v] = bd.konst
 		}
 	}
@@ -1179,4 +1179,50 @@ func returnsError(fn *types.Func) bool {
 		}
 	}
 	return false
+}
+
+// keepsConstant reports whether the parameter v still holds value throughout
+// the function: nothing writes to it, except a strings.TrimSpace of itself that
+// leaves the value as it was. A write through a pointer cannot be followed, so
+// taking the address counts as one.
+func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
+	types_ := info.pkg.TypesInfo
+	isParam := func(e ast.Expr) bool {
+		ident, ok := ast.Unparen(e).(*ast.Ident)
+		return ok && types_.Uses[ident] == v
+	}
+	trimsItself := func(e ast.Expr) bool {
+		call, ok := ast.Unparen(e).(*ast.CallExpr)
+		if !ok || len(call.Args) != 1 || !isParam(call.Args[0]) || value.Kind() != constant.String {
+			return false
+		}
+		fun, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		callee, ok := types_.Uses[fun.Sel].(*types.Func)
+		text := constant.StringVal(value)
+		return ok && callee.FullName() == "strings.TrimSpace" && strings.TrimSpace(text) == text
+	}
+	kept := true
+	ast.Inspect(info.decl.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for i, lhs := range n.Lhs {
+				if isParam(lhs) && (n.Tok != token.ASSIGN || len(n.Lhs) != len(n.Rhs) || !trimsItself(n.Rhs[i])) {
+					kept = false
+				}
+			}
+		case *ast.RangeStmt:
+			if (n.Key != nil && isParam(n.Key)) || (n.Value != nil && isParam(n.Value)) {
+				kept = false
+			}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND && isParam(n.X) {
+				kept = false
+			}
+		}
+		return kept
+	})
+	return kept
 }

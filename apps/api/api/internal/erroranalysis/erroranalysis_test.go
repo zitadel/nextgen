@@ -184,6 +184,10 @@ func TestPinnedBranchThatReturnsEndsTheWalk(t *testing.T) {
 	cases := map[string][]string{
 		"PinnedEmpty": {"domain.ErrFixtureA"},
 		"PinnedOther": {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+		// A parameter written to after the call no longer holds the constant.
+		"ReassignedAssigned":       {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+		"ReassignedThroughPointer": {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+		"ReassignedByRange":        {"domain.ErrFixtureA", "domain.ErrFixtureB"},
 	}
 	for name, want := range cases {
 		if got := fixtureErrors(t, name); !slices.Equal(got, want) {
