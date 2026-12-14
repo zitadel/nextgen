@@ -1,5 +1,11 @@
+import {
+  InvAlreadyMemberError,
+  InvInviterNotAdminError,
+  InvNotFoundError,
+} from "@zitadel/api/generated/errors";
+
 import type { api } from "@/api/zitadel";
-import { errorCode, errorDetails } from "@/lib/api-error";
+import { errorDetails } from "@/lib/api-error";
 
 /** An invitation as the project's list returns it: never its token or link. */
 export type Invitation = Awaited<ReturnType<typeof api.listInvitations>>["invitations"][number];
@@ -138,17 +144,16 @@ export type InvitationPageState =
   | { kind: "error"; message: string };
 
 /**
- * The answers that mean the link can never be used: the API's one answer for
- * every unknown or finished token (root ADR 086 §10), and the refusal of a
- * link whose creator no longer administers the project, which no retry and no
- * other account changes.
+ * Whether a failed call says the link is finished, rather than that the call
+ * failed: the API's one answer for every unknown or finished token (root ADR
+ * 086 §10), and the refusal of a link whose creator no longer administers the
+ * project, which no retry and no other account changes.
+ *
+ * @param cause - What the call threw.
+ * @returns Whether the link can never be used.
  */
-const DEAD_LINK = new Set(["inv.not_found", "inv.inviter_not_admin"]);
-
-/** Whether a failed call says the link is finished, rather than that the call failed. */
 export function isInvitationGone(cause: unknown): boolean {
-  const code = errorCode(cause);
-  return code !== undefined && DEAD_LINK.has(code);
+  return cause instanceof InvNotFoundError || cause instanceof InvInviterNotAdminError;
 }
 
 /**
@@ -172,7 +177,7 @@ export function heldAccess(invitation: InvitationLookup): HeldAccess | undefined
  * the person was given access after the page was loaded.
  */
 export function heldAccessOf(cause: unknown): HeldAccess | undefined {
-  if (errorCode(cause) !== "inv.already_member") return undefined;
+  if (!(cause instanceof InvAlreadyMemberError)) return undefined;
   const relation = errorDetails(cause)?.relation;
   return { relation: isProjectRelation(relation) ? relation : undefined };
 }

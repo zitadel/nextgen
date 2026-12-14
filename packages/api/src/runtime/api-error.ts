@@ -1,0 +1,177 @@
+/**
+ * Framework-neutral failure type the orval-generated client throws on
+ * any non-2xx response. Carries the HTTP status, the parsed error body
+ * (the spec's `{code, message, details?}` envelope when the server
+ * returned one), and the request URL — enough for callers to map to
+ * their own error taxonomy without re-implementing the fetch layer.
+ *
+ * Callers that don't care about the distinction can catch `ApiError`
+ * generically; callers that do (the CLI's `toZitadelError`) read
+ * `status` and decide.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly url: string;
+  readonly body: unknown;
+  /**
+   * The server's ID for the request, from its `X-Request-Id` header: the
+   * reference that finds the request in the server's logs, to show beside the
+   * error. `undefined` when the response carried none, as from a proxy.
+   */
+  readonly requestId: string | undefined;
+
+  constructor(status: number, url: string, body: unknown, message: string, requestId?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.url = url;
+    this.body = body;
+    this.requestId = requestId;
+  }
+}
+
+/**
+ * The constructor every {@link ApiError} subclass shares, so a class can be
+ * picked by status and built with the same arguments.
+ */
+export type ApiErrorConstructor = new (
+  status: number,
+  url: string,
+  body: unknown,
+  message: string,
+  requestId?: string,
+) => ApiError;
+
+/**
+ * A response with a `4xx` status: the request was refused as sent. Catch it to
+ * handle every client-side refusal at once; catch a status class such as
+ * {@link HttpNotFoundError} to handle one.
+ */
+export class HttpClientError extends ApiError {
+  override readonly name: string = "HttpClientError";
+}
+
+/**
+ * A response with a `5xx` status: the server failed to fulfil a request it
+ * accepted. Catch it to handle every server-side failure at once; catch a status
+ * class such as {@link HttpServiceUnavailableError} to handle one.
+ */
+export class HttpServerError extends ApiError {
+  override readonly name: string = "HttpServerError";
+}
+
+/**
+ * A `400` response: the request is malformed or invalid as sent.
+ */
+export class HttpBadRequestError extends HttpClientError {
+  static readonly status = 400 as const;
+  override readonly name: string = "HttpBadRequestError";
+}
+
+/**
+ * A `401` response: the request has no valid credential to act with.
+ */
+export class HttpUnauthorizedError extends HttpClientError {
+  static readonly status = 401 as const;
+  override readonly name: string = "HttpUnauthorizedError";
+}
+
+/**
+ * A `403` response: the credential is valid but not allowed to do this.
+ */
+export class HttpForbiddenError extends HttpClientError {
+  static readonly status = 403 as const;
+  override readonly name: string = "HttpForbiddenError";
+}
+
+/**
+ * A `404` response: the server has no resource or operation at the path.
+ */
+export class HttpNotFoundError extends HttpClientError {
+  static readonly status = 404 as const;
+  override readonly name: string = "HttpNotFoundError";
+}
+
+/**
+ * A `405` response: the path exists but does not take this method.
+ */
+export class HttpMethodNotAllowedError extends HttpClientError {
+  static readonly status = 405 as const;
+  override readonly name: string = "HttpMethodNotAllowedError";
+}
+
+/**
+ * A `409` response: the request conflicts with the current state of the resource.
+ */
+export class HttpConflictError extends HttpClientError {
+  static readonly status = 409 as const;
+  override readonly name: string = "HttpConflictError";
+}
+
+/**
+ * A `410` response: the resource existed and was removed for good.
+ */
+export class HttpGoneError extends HttpClientError {
+  static readonly status = 410 as const;
+  override readonly name: string = "HttpGoneError";
+}
+
+/**
+ * A `422` response: the request is well formed but its content is rejected.
+ */
+export class HttpUnprocessableEntityError extends HttpClientError {
+  static readonly status = 422 as const;
+  override readonly name: string = "HttpUnprocessableEntityError";
+}
+
+/**
+ * A `429` response: the caller sent too many requests and must slow down.
+ */
+export class HttpTooManyRequestsError extends HttpClientError {
+  static readonly status = 429 as const;
+  override readonly name: string = "HttpTooManyRequestsError";
+}
+
+/**
+ * A `500` response: the server failed for a reason it did not expect.
+ */
+export class HttpInternalServerError extends HttpServerError {
+  static readonly status = 500 as const;
+  override readonly name: string = "HttpInternalServerError";
+}
+
+/**
+ * A `501` response: the server does not support what the request asks for.
+ */
+export class HttpNotImplementedError extends HttpServerError {
+  static readonly status = 501 as const;
+  override readonly name: string = "HttpNotImplementedError";
+}
+
+/**
+ * A `503` response: the server is unavailable now, and may be later.
+ */
+export class HttpServiceUnavailableError extends HttpServerError {
+  static readonly status = 503 as const;
+  override readonly name: string = "HttpServiceUnavailableError";
+}
+
+/**
+ * The status class for each status the client has one for. A status absent
+ * here is answered with {@link HttpClientError} or {@link HttpServerError}, by
+ * its class.
+ */
+export const statusErrors: Readonly<Partial<Record<number, ApiErrorConstructor>>> = {
+  400: HttpBadRequestError,
+  401: HttpUnauthorizedError,
+  403: HttpForbiddenError,
+  404: HttpNotFoundError,
+  405: HttpMethodNotAllowedError,
+  409: HttpConflictError,
+  410: HttpGoneError,
+  422: HttpUnprocessableEntityError,
+  429: HttpTooManyRequestsError,
+  500: HttpInternalServerError,
+  501: HttpNotImplementedError,
+  503: HttpServiceUnavailableError,
+};
