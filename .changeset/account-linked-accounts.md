@@ -15,4 +15,4 @@
 "@zitadel/sdk-tanstack-start": minor
 ---
 
-The new `<zitadel-my-accounts>` element, exported as `ZitadelMyAccounts` by every UI and framework SDK, lists the identity provider accounts the signed-in user has linked, titled with the provider's name and showing the email the provider reported, and unlinks one after a confirmation that names the provider. It is the accounts tab of `<zitadel-my-profile>`. An unlink fires `zitadel-profile-update` with the section `accounts` and the action `unlink`.
+The new `<zitadel-my-accounts>` element, exported as `ZitadelMyAccounts` by every UI and framework SDK, lists the identity provider accounts the signed-in user has linked, titled with the provider's name and showing when the account was linked, and unlinks one after a confirmation that names the provider. It is the accounts tab of `<zitadel-my-profile>`. An unlink fires `zitadel-profile-update` with the section `accounts` and the action `unlink`.
