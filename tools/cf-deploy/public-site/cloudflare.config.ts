@@ -10,7 +10,8 @@ export default defineConfig({
     observability: {
       enabled: true,
       redactQueryString: true,
-      logs: { enabled: true, invocationLogs: false },
+      logs: { enabled: true, invocationLogs: false, persist: true },
+      traces: { enabled: true, headSamplingRate: 0.1, persist: true },
     },
     entrypoint,
     compatibilityDate: "2026-12-13",

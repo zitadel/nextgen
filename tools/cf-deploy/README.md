@@ -41,7 +41,8 @@ minutes. All three backing Workers have workers.dev and preview URLs disabled.
 - The PR console includes the cloud add-on's Billing and Support preview
   states. Authentication uses Go directly. Vercel BotID, provisioning,
   sign-up and email screens that require cloud functions stay out.
-- Each service has its own version history and metrics. Inspect
+- Each service has its own version history, metrics and logs. All four
+  Workers sample 10% of traces and redact query strings. Inspect
   `X-Nextgen-Service` and `X-Nextgen-Service-Release` alongside the gateway's
   `X-Nextgen-Release` to distinguish a stale service from a stale gateway.
 - Pushes rebuild all four units so the preview lease and database role
@@ -160,17 +161,12 @@ publishing a release or merging a PR cannot start this production job.
 
 ## Lifecycle and recovery
 
-- For a preview that already owns a Container on its gateway, set the
-  environment variable `CF_PREVIEW_KEEP_NAMESPACE` to that exact gateway
-  name before switching. It preserves the idle class without a binding
-  until normal cleanup. New gateways leave this unset.
-
 - PR push renews the 72-hour lease. Expiry starts when the release is staged.
   The Worker returns 410 after expiry. The hourly sweep at minute 37 UTC
   deletes expired resources even if the PR is still open. Closing a PR
   triggers earlier cleanup. Reopening or pushing after deletion starts empty.
 - The reserved names include `nextgen-cf-pr-<number>` and its `-public`,
-  `-console` and `-api` services (also the legacy `-docs` service), `ng_cf_pr_<number>_`
+  `-console` and `-api` services, `ng_cf_pr_<number>_`
   for roles and `cf:pr:<number>` for the launcher's logical database ref.
   Keep these exclusive to the workflow. It never deletes the PlanetScale
   branch or cluster. The separate CF-1 and CF-2 trials remain manual.

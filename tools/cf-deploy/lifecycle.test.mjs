@@ -140,7 +140,7 @@ test("cleanup rechecks expiry and selects only the exact PR and its objects", ()
   assert.deepEqual(candidates(inv, now), ["12"]);
   assert.deepEqual(resources("12", inv), {
     worker: inv.workers[0],
-    services: [inv.workers[8], ...inv.workers.slice(11, 14)],
+    services: inv.workers.slice(11, 14),
     tags: [`${prefix + name}-base:abcdef012345`, `${prefix + name}-api-base:abcdef012345`],
     ids: ["abc1"],
   });

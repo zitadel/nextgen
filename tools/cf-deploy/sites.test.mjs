@@ -50,7 +50,7 @@ test("HTML and Markdown share a URL and 404s keep the right site's script hashes
   assert.equal(msw.headers.get("service-worker-allowed"), "/docs/");
 });
 
-test("the private binding sees only docs API requests and protocol headers", async () => {
+test("vinext sees only docs API requests and protocol headers", async () => {
   const api = async (init) => {
     assert.equal(init.url, `${base}/docs/api/mcp?test`);
     assert.equal(init.method, "POST");

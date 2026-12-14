@@ -4,7 +4,7 @@ import { checkName, previewMigrator } from "./database.mjs";
 import { cloudflare, lifetime, need, preview, pscale, run, workerPattern } from "./lifecycle.mjs";
 
 const repository = /^cloudflare-build\/[a-f0-9]{12}\/(nextgen-cf-pr-[1-9]\d{0,9})(?:-api)?-base$/;
-const servicePattern = /^(nextgen-cf-pr-([1-9]\d{0,9}))-(?:api|console|public|docs)$/;
+const servicePattern = /^(nextgen-cf-pr-([1-9]\d{0,9}))-(?:api|console|public)$/;
 const roleName = /^ng_cf_pr_([1-9]\d{0,9})_\d+_\d+$/;
 
 function list(args) {
@@ -122,7 +122,7 @@ function clean(pr) {
   console.log("Retiring PR", pr, checkName(binary, pr, migrator));
   // Stop serving first. Keep registry tags until last so an interrupted
   // removal is discoverable on the next sweep.
-  if (worker) cloudflare(["workers", "delete", worker.id, "--delete-containers", "--force"]);
+  if (worker) cloudflare(["workers", "delete", worker.id, "--force"]);
   removeServices(services);
   run(binary, ["drop-preview", "--", ref], {
     quiet: true,

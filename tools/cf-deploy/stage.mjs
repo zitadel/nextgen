@@ -36,17 +36,6 @@ for (const unit of units) {
   }
   cpSync(join(import.meta.dirname, `${unit}.ts`), join(root, "worker.ts"));
   const metadata = { ...release, unit };
-  // Preserve a pre-split preview's inactive SQLite namespace until the PR
-  // is retired. New gateways have neither a namespace nor a Container.
-  if (
-    unit === "gateway" &&
-    release.target === "preview" &&
-    release.name === process.env.CF_PREVIEW_KEEP_NAMESPACE
-  ) {
-    metadata.keepNamespace = true;
-    cpSync(join(import.meta.dirname, "gateway.ts"), join(root, "gateway.ts"));
-    cpSync(join(import.meta.dirname, "legacy-gateway.ts"), join(root, "worker.ts"));
-  }
   if (unit === "api") {
     cpSync(join(import.meta.dirname, "Dockerfile"), join(root, "image/Dockerfile"));
     cpSync(join(source, "apps/cloud/dist/nextgen-launcher"), join(root, "image/launcher"));

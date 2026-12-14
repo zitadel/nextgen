@@ -23,9 +23,6 @@ function project() {
         ...shared,
         name: workers.gateway,
         workersDev: true,
-        ...(release.keepNamespace
-          ? { exports: { Zitadel: exports.durableObject({ storage: "sqlite" }) } }
-          : {}),
         env: {
           PUBLIC: bindings.worker({ worker: workers.public }),
           CONSOLE: bindings.worker({ worker: workers.console }),
