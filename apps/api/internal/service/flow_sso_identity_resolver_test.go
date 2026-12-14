@@ -822,7 +822,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 			userID, err := f.resolver.CreateLinked(t.Context(), in)
 			require.NoError(t, err)
 			assert.Equal(t, "user_new", userID)
-			assert.Equal(t, &domain.IDPIdentityLink{ProjectID: ssoProjectID, ID: "idplink-new", ConnectionID: "idp-1", Subject: "sub-1", Email: "alice@example.com", UserID: "user_new"}, created)
+			assert.Equal(t, &domain.IDPIdentityLink{ProjectID: ssoProjectID, ID: "idplink-new", ConnectionID: "idp-1", Subject: "sub-1", UserID: "user_new"}, created)
 			assert.Equal(t, []domain.AuthFactor{
 				&domain.AuthFactorUser{UserID: "user_new"},
 				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-new", AttemptID: ssoAttemptID},

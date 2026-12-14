@@ -35,7 +35,7 @@ get:
       description: Insufficient permissions.
     '404':
       $ref: errors/getSession-not-found.yaml
-      description: Session not found.
+      description: No session with this ID exists for the user, or it belongs to another user.
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
     '500':

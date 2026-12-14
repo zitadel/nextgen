@@ -19,25 +19,22 @@ type DeletePasskeyUserAction struct {
 	SessionID string
 	PasskeyID string
 
-	passwordSignIn bool
-	passkeySignIn  bool
+	methods PinnedSignIn
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
 }
 
 // NewDeletePasskeyUserAction returns the action that removes the passkey
-// passkeyID of a user, asked for by their session sessionID. passwordSignIn
-// and passkeySignIn say whether the user's schema lets them sign in with a
-// password and with a passkey.
-func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID string, passwordSignIn, passkeySignIn bool) *DeletePasskeyUserAction {
+// passkeyID of a user, asked for by their session sessionID. methods is the set
+// of ways in the user's schema turns on.
+func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID string, methods PinnedSignIn) *DeletePasskeyUserAction {
 	return &DeletePasskeyUserAction{
-		ProjectID:      projectID,
-		UserID:         userID,
-		SessionID:      sessionID,
-		PasskeyID:      passkeyID,
-		passwordSignIn: passwordSignIn,
-		passkeySignIn:  passkeySignIn,
+		ProjectID: projectID,
+		UserID:    userID,
+		SessionID: sessionID,
+		PasskeyID: passkeyID,
+		methods:   methods,
 	}
 }
 
@@ -78,12 +75,11 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 	}
 	// A passkey the schema does not let the user sign in with is no way in, so
 	// removing it takes none away.
-	if o.passkeySignIn {
+	if o.methods.Passkey {
 		left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
-			projectID:      o.ProjectID,
-			userID:         o.UserID,
-			passwordSignIn: o.passwordSignIn,
-			passkeySignIn:  o.passkeySignIn,
+			projectID:    o.ProjectID,
+			userID:       o.UserID,
+			PinnedSignIn: o.methods,
 		}, removedSignInMethod{passkeyID: passkey.ID})
 		if err != nil {
 			return fail(err)

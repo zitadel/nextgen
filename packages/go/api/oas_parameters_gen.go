@@ -220,7 +220,7 @@ type DeleteGrantParams struct {
 type DeleteMyIdentityLinkParams struct {
 	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
 	// returns.
-	LinkID string
+	IdentityLinkID string
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//

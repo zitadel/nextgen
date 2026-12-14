@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/descope/virtualwebauthn"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -53,7 +54,7 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	// against a persistent database (ZITADEL_TEST_POSTGRES_URL): earlier runs
 	// leave their rows behind, and fixed IDs would collide with them.
 	suffix := time.Now().Format("150405.000000")
-	userID := "pk-flow-test-user-" + suffix
+	userID := "user_pk-flow-test-" + strings.ReplaceAll(suffix, ".", "-")
 	rp := virtualwebauthn.RelyingParty{ID: rpIDStr, Name: "Test", Origin: rpOriginStr}
 	auth := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{
 		UserHandle: []byte(userID),
@@ -223,6 +224,21 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	handoffToken, hasToken := verifyOK.Response.HandoffToken.Get()
 	require.True(t, hasToken, "expected handoff token after successful passkey login")
 	require.NotEmpty(t, handoffToken)
+
+	exchanged, err := client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: handoffToken},
+		api.ExchangeHandoffParams{ProjectID: api.ProjectID(project.ID)})
+	require.NoError(t, err)
+	session, ok := exchanged.(*api.SessionWithTokenResponseHeaders)
+	require.True(t, ok, helpers.MustMarshal(t, exchanged))
+	me, err := helpers.NewApiClient(testServer.URL)
+	require.NoError(t, err)
+	me.SetSessionToken(session.Response.SessionToken)
+	listed, err := me.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{})
+	require.NoError(t, err)
+	require.IsType(t, &api.ListUserPasskeysResponseHeaders{}, listed, helpers.MustMarshal(t, listed))
+	myPasskeys := listed.(*api.ListUserPasskeysResponseHeaders).Response.Passkeys
+	require.Len(t, myPasskeys, 1)
+	assert.True(t, myPasskeys[0].LastUsedAt.IsSet(), "a passkey sign-in sets the passkey's last-used time")
 }
 
 // mustExtractZflow parses the response's Set-Cookie lines and returns the

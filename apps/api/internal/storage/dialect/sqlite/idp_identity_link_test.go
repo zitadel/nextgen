@@ -34,8 +34,8 @@ func (r *identityLinkRecordingExecutor) Query(ctx context.Context, query string,
 // The list of a user's links must seek the links by project and user, and
 // the connection name must come from one seek into the newest revision through
 // the unique index, never a scan of the connection's revisions. The name adds
-// its column to the select list only, so this plan is the one the email column
-// did not change.
+// its column to the select list only, so the plan stays the one a name-free
+// read has.
 func TestListIDPIdentityLinks_Plan(t *testing.T) {
 	rec := &identityLinkRecordingExecutor{db: db{sqlDB: testPool.sqlDB}}
 	filter := database.And(

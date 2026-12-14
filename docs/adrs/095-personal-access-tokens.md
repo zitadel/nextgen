@@ -115,7 +115,7 @@ policy later.
     purge. It records one `auth.token.revoked` for all of them (§6).
   - Unlinking a provider account ends them the same way, in its own
     transaction, with the reason `identity_unlinked`
-    (`DELETE /users/me/identity_links/{link_id}`). It does not carry the
+    (`DELETE /users/me/identity_links/{identity_link_id}`). It does not carry the
     second half below: a session that unlinks can create a PAT again.
   - A person removing a passkey (`DELETE /users/me/passkeys/{passkey_id}`)
     ends them the same way, with the reason `passkey_removed`. Unlinking an

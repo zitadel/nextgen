@@ -1811,6 +1811,43 @@ func TestChangeMyPasswordWhenPasswordSignInIsDisabled(t *testing.T) {
 	assert.Equal(t, domain.ErrUserPasswordDisabled().Code, refused.Code)
 }
 
+func TestPasskeySignInDisabledIsReported(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	const passkeylessSchemaURL = helpers.BuiltinSchemaBaseURL + "/passkeyless-human-user.json"
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
+	authMethods, ok := doc["x-auth-methods"].(map[string]any)
+	require.True(t, ok, "the default human-user schema has no x-auth-methods object")
+	authMethods["passkey"] = map[string]any{"enabled": false}
+	doc["$id"] = passkeylessSchemaURL
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+	schemaID := harness.CreateUserSchema(t, project, string(raw))
+	objectType, err := domain.SchemaDocumentObjectType(raw)
+	require.NoError(t, err)
+
+	user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+		ProjectID:  project.ID,
+		SchemaURL:  passkeylessSchemaURL,
+		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testdisabledpasskey@example.com"),
+	})
+	require.NoError(t, err)
+
+	release := &domain.Release{Pointers: []domain.ReleasePointer{{
+		Kind:       domain.ReleasePointerKindSchema,
+		Handle:     objectType,
+		RevisionID: schemaID,
+	}}}
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: release})
+
+	enabled, err := harness.EnsureUserService(t).PasskeySignInEnabled(ctx, service.GetPasswordInput{ProjectID: project.ID, UserID: user.ID})
+	require.NoError(t, err)
+	assert.False(t, enabled)
+}
+
 func TestListPasskeys(t *testing.T) {
 	t.Parallel()
 
@@ -2045,7 +2082,6 @@ func TestListUserIdentityLinks(t *testing.T) {
 			ProjectID:    fixture.project.ID,
 			ConnectionID: google.ID,
 			Subject:      "google-subject",
-			Email:        "alice@example.com",
 			UserID:       user.ID,
 		}))
 		link(t, fixture.project.ID, github.ID, "github-subject", user.ID)
@@ -2056,9 +2092,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks
 		require.Len(t, links, 2)
 		assert.Equal(t, "Google", links[0].ConnectionName)
-		assert.Equal(t, api.OptString{Value: "alice@example.com", Set: true}, links[0].Email)
 		assert.Equal(t, "Google", links[1].ConnectionName)
-		assert.False(t, links[1].Email.Set, "a provider that sent no email leaves the field absent")
 	})
 
 	t.Run("pages", func(t *testing.T) {

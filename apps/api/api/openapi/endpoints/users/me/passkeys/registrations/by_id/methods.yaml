@@ -18,6 +18,8 @@ post:
     With `project_id`, the passkey is stored only when the session belongs to
     that project. The request carries the `X-Zitadel-CSRF` header that
     `GET /sessions/me/csrf` returns.
+
+    The root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.
   tags:
     - Users
   parameters:
@@ -48,18 +50,14 @@ post:
     '403':
       $ref: errors/completeMyPasskeyRegistration-forbidden.yaml
       description: |
-        `user.sign_in_required`: sign in again. Otherwise the session belongs
-        to a different project than `project_id`, or the CSRF token is missing.
+        `user.sign_in_required`: sign in again. `user.passkey_disabled` when the
+        user's schema turns passkey sign-in off in the release that serves the
+        request. Otherwise the session belongs to a different project than
+        `project_id`, or the CSRF token is missing.
     '404':
       $ref: errors/completeMyPasskeyRegistration-not-found.yaml
       description: |
         The user has no open registration with this ID.
-    '429':
-      $ref: errors/completeMyPasskeyRegistration-too-many-requests.yaml
-      description: |
-        The server is hashing or checking as many passwords as it allows right
-        now and could not take on another within its wait. Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
     '500':
       $ref: ../../../../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -68,6 +66,8 @@ post:
       $ref: ../../../../../../components/responses/service-unavailable-response.yaml
     '409':
       $ref: errors/completeMyPasskeyRegistration-conflict.yaml
+    '429':
+      $ref: errors/completeMyPasskeyRegistration-too-many-requests.yaml
     default:
       description: Any other error, with the shared error body.
       content:

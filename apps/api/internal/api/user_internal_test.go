@@ -230,6 +230,9 @@ func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPas
 func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
 	return false, errors.New("unexpected PasswordSignInEnabled")
 }
+func (s *stubQueryUsersService) PasskeySignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return false, errors.New("unexpected PasskeySignInEnabled")
+}
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected GetMyUser")
 }
@@ -288,6 +291,7 @@ func TestUserErrorResponseStatus(t *testing.T) {
 		status int
 	}{
 		{"a disabled password is forbidden", domain.ErrUserPasswordDisabled(), http.StatusForbidden},
+		{"a disabled passkey is forbidden", domain.ErrUserPasskeyDisabled(), http.StatusForbidden},
 		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
 	}
 	for _, tt := range tests {

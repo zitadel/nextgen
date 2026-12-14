@@ -59,7 +59,15 @@ func TestRenameUserPasskeyAction(t *testing.T) {
 
 		require.NoError(t, rename(t).Apply(t.Context(), stmts))
 		require.Len(t, *events, 1)
-		assert.Equal(t, domain.EventTypeAuthFactorPasskeyRenamed, (*events)[0].EventType)
-		assert.JSONEq(t, `{"user_id":"user_1","factor_id":"upk_1"}`, string((*events)[0].Payload))
+		event := (*events)[0]
+		assert.Equal(t, domain.EventTypeAuthFactorPasskeyRenamed, event.EventType)
+		assert.Equal(t, project, event.ProjectID)
+		require.NotNil(t, event.UserID)
+		assert.Equal(t, user, *event.UserID)
+		require.NotNil(t, event.EntityType)
+		assert.Equal(t, "user_passkey", *event.EntityType)
+		require.NotNil(t, event.EntityID)
+		assert.Equal(t, passkey, *event.EntityID)
+		assert.JSONEq(t, `{"user_id":"user_1","factor_id":"upk_1"}`, string(event.Payload))
 	})
 }

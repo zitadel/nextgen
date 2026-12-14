@@ -19,11 +19,7 @@ type IDPIdentityLink struct {
 	ConnectionName string
 	// Subject is the provider's identifier for the account, compared as an
 	// exact string. Never empty.
-	Subject string
-	// Email is the email the provider reported for the account when the link
-	// was created. Empty when the provider sent none, and for links created
-	// before it was recorded, so a read leaves it empty for those.
-	Email     string
+	Subject   string
 	UserID    string
 	CreatedAt time.Time
 }

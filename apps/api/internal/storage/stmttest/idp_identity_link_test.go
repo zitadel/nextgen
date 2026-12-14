@@ -79,25 +79,17 @@ func TestIDPIdentityLinkStatements_CreateAndGet(t *testing.T) {
 	})
 }
 
-func TestIDPIdentityLinkStatements_GetReturnsConnectionNameAndEmail(t *testing.T) {
+func TestIDPIdentityLinkStatements_GetReturnsTheConnectionName(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		f := newIDPIdentityLinkFixture(t, d.stmts)
 		named := createIDPConnection(t, d.stmts, f.projectID, "partner-sso",
 			[]byte(`{"display_name":"Partner Portal","protocol":"oidc","issuer":"https://partner.example.com","subject_claim":"sub"}`))
-		withEmail := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: named.ID, Subject: "with-email", Email: "alice@example.com", UserID: f.userID}
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), withEmail))
-		withoutEmail := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: named.ID, Subject: "without-email", UserID: f.userID}
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), withoutEmail))
+		linked := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: named.ID, Subject: "partner-subject", UserID: f.userID}
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), linked))
 
-		got, err := d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, named.ID, "with-email"))
+		got, err := d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, named.ID, "partner-subject"))
 		require.NoError(t, err)
 		assert.Equal(t, "Partner Portal", got.ConnectionName)
-		assert.Equal(t, "alice@example.com", got.Email)
-
-		got, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, named.ID, "without-email"))
-		require.NoError(t, err)
-		assert.Equal(t, "Partner Portal", got.ConnectionName)
-		assert.Empty(t, got.Email, "a provider that reported no email stores none")
 
 		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), f.link("subject-1")))
 		got, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))

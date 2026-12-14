@@ -2211,7 +2211,7 @@ func decodeDeleteGrantParams(args [1]string, argsEscaped bool, r *http.Request) 
 type DeleteMyIdentityLinkParams struct {
 	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
 	// returns.
-	LinkID string
+	IdentityLinkID string
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -2228,10 +2228,10 @@ type DeleteMyIdentityLinkParams struct {
 func unpackDeleteMyIdentityLinkParams(packed middleware.Parameters) (params DeleteMyIdentityLinkParams) {
 	{
 		key := middleware.ParameterKey{
-			Name: "link_id",
+			Name: "identity_link_id",
 			In:   "path",
 		}
-		params.LinkID = packed[key].(string)
+		params.IdentityLinkID = packed[key].(string)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -2247,7 +2247,7 @@ func unpackDeleteMyIdentityLinkParams(packed middleware.Parameters) (params Dele
 
 func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteMyIdentityLinkParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: link_id.
+	// Decode path: identity_link_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
@@ -2259,7 +2259,7 @@ func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.
 		}
 		if len(param) > 0 {
 			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "link_id",
+				Param:   "identity_link_id",
 				Value:   param,
 				Style:   uri.PathStyleSimple,
 				Explode: false,
@@ -2276,7 +2276,7 @@ func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.
 					return err
 				}
 
-				params.LinkID = c
+				params.IdentityLinkID = c
 				return nil
 			}(); err != nil {
 				return err
@@ -2294,7 +2294,7 @@ func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.
 					MinNumericSet: false,
 					MaxNumeric:    0,
 					MaxNumericSet: false,
-				}).Validate(string(params.LinkID)); err != nil {
+				}).Validate(string(params.IdentityLinkID)); err != nil {
 					return errors.Wrap(err, "string")
 				}
 				return nil
@@ -2307,7 +2307,7 @@ func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "link_id",
+			Name: "identity_link_id",
 			In:   "path",
 			Err:  err,
 		}
