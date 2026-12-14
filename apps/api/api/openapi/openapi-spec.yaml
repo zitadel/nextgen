@@ -418,6 +418,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-factor-passkey-removed.yaml
   auth.factor.passkey.renamed:
     $ref: endpoints/events/webhooks/auth-factor-passkey-renamed.yaml
+  auth.factor.password.check_failed:
+    $ref: endpoints/events/webhooks/auth-factor-password-check_failed.yaml
   auth.factor.password.set:
     $ref: endpoints/events/webhooks/auth-factor-password-set.yaml
   auth.request.created:

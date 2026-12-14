@@ -167,6 +167,7 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
+  `auth.factor.password.check_failed`,
   `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
   `auth.factor.passkey.renamed`, `idp.identity_link.created`,
   `idp.identity_link.deleted`.
@@ -312,6 +313,7 @@ tracked below.
 | InvitationService accept, sharing its `request_id` with the grant service's `authz.granted` and `authz.revoked` when it writes any (none when the user already holds an identical active grant) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
+| A user changes their own password with a wrong current password (`ChangeMyPassword`; written before the request is refused, `entity_id` / `factor_id` = the password row id; the password is not recorded) | `auth.factor.password.check_failed` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = credential id) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user renames their own passkey (`RenameUserPasskeyAction`; `entity_id` / `factor_id` = credential id, the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |

@@ -121,10 +121,11 @@ var payloadByEventType = map[string]string{
 	"invitation.rejected":  "invitation-rejected-payload.yaml",
 	"invitation.cancelled": "invitation-cancelled-payload.yaml",
 
-	"auth.factor.password.set":     "auth-factor-payload.yaml",
-	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
-	"auth.factor.passkey.removed":  "auth-factor-payload.yaml",
-	"auth.factor.passkey.renamed":  "auth-factor-payload.yaml",
+	"auth.factor.password.set":          "auth-factor-payload.yaml",
+	"auth.factor.password.check_failed": "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrolled":      "auth-factor-payload.yaml",
+	"auth.factor.passkey.removed":       "auth-factor-payload.yaml",
+	"auth.factor.passkey.renamed":       "auth-factor-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
@@ -306,10 +307,11 @@ var webhookByEventType = map[string]webhookDoc{
 	"invitation.cancelled": {description: "A pending invitation was cancelled by an administrator, " +
 		"or an unaccepted one was deleted by its replacement."},
 
-	"auth.factor.password.set":     {description: "A user's password was set."},
-	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
-	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
-	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},
+	"auth.factor.password.set":          {description: "A user's password was set."},
+	"auth.factor.password.check_failed": {description: "A user's current password was wrong when they tried to change it. The password is never recorded."},
+	"auth.factor.passkey.enrolled":      {description: "A passkey was enrolled for a user."},
+	"auth.factor.passkey.removed":       {description: "A passkey was removed from a user."},
+	"auth.factor.passkey.renamed":       {description: "A passkey was renamed by its user."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +

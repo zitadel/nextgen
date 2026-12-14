@@ -2407,7 +2407,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in, and for deleting the account,\nis the same: it needs a recent sign-in or the current password. A rename, an\nemail change, a session revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in, and for deleting the account,\nis the same: it needs a recent sign-in or the current password. A rename, an\nemail change, a session revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it. It emits `auth.factor.password.check_failed` with the\nuser and the session, never the password.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -14696,6 +14696,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "auth.factor.password.check_failed": {
+      "post": {
+        "operationId": "authFactorPasswordCheckFailed",
+        "summary": "auth.factor.password.check_failed",
+        "description": "A user's current password was wrong when they tried to change it. The\npassword is never recorded.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-password-check_failed-event"
               }
             }
           }
@@ -29264,6 +29293,31 @@
           }
         ]
       },
+      "auth-factor-password-check_failed-event": {
+        "title": "AuthFactorPasswordCheckFailedEvent",
+        "description": "An event of type auth.factor.password.check_failed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.password.check_failed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-password-set-event": {
         "title": "AuthFactorPasswordSetEvent",
         "description": "An event of type auth.factor.password.set, with the shared event fields and its own payload.\n",
@@ -31817,6 +31871,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-password-check_failed-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
           },
           {
@@ -32008,6 +32065,7 @@
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
             "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
+            "auth.factor.password.check_failed": "#/components/schemas/auth-factor-password-check_failed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",

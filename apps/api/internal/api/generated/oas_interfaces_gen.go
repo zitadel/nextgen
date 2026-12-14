@@ -53,6 +53,10 @@ type AuthFactorPasskeyRenamedRes interface {
 	authFactorPasskeyRenamedRes()
 }
 
+type AuthFactorPasswordCheckFailedRes interface {
+	authFactorPasswordCheckFailedRes()
+}
+
 type AuthFactorPasswordSetRes interface {
 	authFactorPasswordSetRes()
 }

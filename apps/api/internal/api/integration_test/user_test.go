@@ -1611,37 +1611,59 @@ func TestChangeMyPassword(t *testing.T) {
 		return resp
 	}
 
-	passwordSetEvents := func(t *testing.T) int {
+	eventsOf := func(t *testing.T, eventType string) []api.Event {
 		t.Helper()
 		params := api.ListEventsParams{
 			ProjectID: api.ProjectID(project.ID),
-			EventType: []string{"auth.factor.password.set"},
+			EventType: []string{eventType},
 			UserID:    api.NewOptString(user.ID),
 			Limit:     api.NewOptLimit(5),
 		}
-		count := 0
+		var all []api.Event
 		for pages := 0; pages < 10; pages++ {
 			events, err := admin.ListEvents(t.Context(), params)
 			require.NoError(t, err)
 			page, ok := events.(*api.ListEventsResponse)
 			require.True(t, ok, helpers.MustMarshal(t, events))
-			count += len(page.Events)
+			all = append(all, page.Events...)
 			token, more := page.NextPageToken.Get()
 			if !more {
 				break
 			}
 			params.PageToken = api.NewOptPageToken(token)
 		}
-		return count
+		return all
 	}
 
 	t.Run("a wrong current password changes nothing", func(t *testing.T) {
-		before := passwordSetEvents(t)
+		before := len(eventsOf(t, "auth.factor.password.set"))
 		resp := change("not-the-password", "the-second-password")
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordBadRequest).Type)))
 		assert.NoError(t, signIn(first))
-		assert.Equal(t, before, passwordSetEvents(t), "no password.set event")
+		assert.Equal(t, before, len(eventsOf(t, "auth.factor.password.set")), "no password.set event")
+	})
+
+	t.Run("a wrong current password is recorded", func(t *testing.T) {
+		before := len(eventsOf(t, "auth.factor.password.check_failed"))
+		resp := change("not-the-password", "the-second-password")
+		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, before+1, len(eventsOf(t, "auth.factor.password.check_failed")), "one check_failed event")
+	})
+
+	t.Run("the recorded wrong password names the session and never the password", func(t *testing.T) {
+		resp := change("not-the-password", "the-second-password")
+		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		var recorded *api.AuthFactorPasswordCheckFailedEvent
+		for _, event := range eventsOf(t, "auth.factor.password.check_failed") {
+			if failed, ok := event.GetAuthFactorPasswordCheckFailedEvent(); ok && failed.SessionID.Value == session.ID {
+				recorded = &failed
+				break
+			}
+		}
+		require.NotNil(t, recorded, "a check_failed event names the session")
+		assert.Equal(t, user.ID, recorded.UserID.Value)
+		assert.NotContains(t, helpers.MustMarshal(t, recorded), "not-the-password")
 	})
 
 	t.Run("a new password the policy refuses changes nothing", func(t *testing.T) {
@@ -1653,12 +1675,12 @@ func TestChangeMyPassword(t *testing.T) {
 
 	t.Run("the current password is replaced", func(t *testing.T) {
 		const second = "the-second-password"
-		before := passwordSetEvents(t)
+		before := len(eventsOf(t, "auth.factor.password.set"))
 		resp := change(first, second)
 		assert.IsType(t, &api.UpdateMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
 		assert.Error(t, signIn(first))
 		assert.NoError(t, signIn(second))
-		assert.Equal(t, before+1, passwordSetEvents(t), "one password.set event")
+		assert.Equal(t, before+1, len(eventsOf(t, "auth.factor.password.set")), "one password.set event")
 	})
 
 	t.Run("a request without the CSRF header is refused", func(t *testing.T) {
