@@ -829,6 +829,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		withConsoleAnalytics(
 			withCachedConsoleRuntime(
 				standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+				defaultProjectID(projectService, cfg.Platform.ResolvedProjectID()),
 				consoleRuntimeCacheTTL,
 			),
 			consoleAnalyticsFor(cfg.Console.Analytics, facts, os.Getenv("VERCEL_ENV")),

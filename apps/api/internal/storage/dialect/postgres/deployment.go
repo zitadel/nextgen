@@ -34,6 +34,13 @@ const (
 		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id), '[]'::json)`
 
 	deploymentQuery = `SELECT ` + deploymentColumns + `, ` + deploymentTargetsColumn + ` FROM ` + deploymentsTable
+
+	// liveDeploymentSelect and liveDeploymentFrom frame a deployment read
+	// whose targets column keeps only the targets live at an instant: the
+	// deployment.RowServes condition goes between them.
+	liveDeploymentSelect = `SELECT ` + deploymentColumns + `, COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id AND `
+	liveDeploymentFrom = `), '[]'::json) FROM ` + deploymentsTable
 )
 
 var (
@@ -42,9 +49,7 @@ var (
 
 	newestPerOriginStmt = deployment.OriginsSelect(originsTable) +
 		` WHERE t.project_id = $1 AND t.origin = ANY($2) AND NOT ` + deployment.NewerOriginRowExists(originsTable)
-	liveDeploymentStmt = `SELECT ` + deploymentColumns + `, COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
-		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id AND ` + deployment.RowServes(deploymentTables, "$3") + `), '[]'::json)` +
-		` FROM ` + deploymentsTable + ` WHERE project_id = $1 AND id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
+	liveDeploymentStmt = liveDeploymentSelect + deployment.RowServes(deploymentTables, "$3") + liveDeploymentFrom + ` WHERE project_id = $1 AND id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
 		` WHERE t.project_id = $1 AND t.origin = $2 AND ` + deployment.OriginRowServes(deploymentTables, "$3") + `)`
 	liveRowServesParts = strings.Split(deployment.RowServes(deploymentTables, "\x00"), "\x00")
 )
@@ -168,15 +173,14 @@ func writeDeploymentSelect(c *statementCompiler, liveAt *time.Time) {
 		c.WriteString(deploymentQuery)
 		return
 	}
-	c.WriteString(`SELECT ` + deploymentColumns + `, COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
-		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id AND `)
+	c.WriteString(liveDeploymentSelect)
 	for i, part := range liveRowServesParts {
 		if i > 0 {
 			c.WriteArg(*liveAt)
 		}
 		c.WriteString(part)
 	}
-	c.WriteString(`), '[]'::json) FROM ` + deploymentsTable)
+	c.WriteString(liveDeploymentFrom)
 }
 
 func (ds deploymentStatements) collect(ctx context.Context, query string, args ...any) ([]*domain.Deployment, error) {
