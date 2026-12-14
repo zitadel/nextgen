@@ -5,8 +5,8 @@ get:
     Returns when the user's current password was set, and leaves `set_at` out
     when the user has none. The password and its hash are never returned;
     `setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from
-    the project's newest primary deployment, as `getMyPasswordState` reads it,
-    and a primary release that was revoked answers `409` with `rel.revoked`.
+    the project's newest primary deployment, and a primary release that was
+    revoked answers `409` with `rel.revoked`.
   tags:
     - Users
   parameters:

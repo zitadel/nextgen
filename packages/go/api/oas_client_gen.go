@@ -408,7 +408,7 @@ type Invoker interface {
 	// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
 	// failed.
 	//
-	// When the user's schema turns passkey sign-in off in the project's newest primary deployment, the
+	// When the user's schema turns passkey sign-in off in the deployment that serves the request, the
 	// request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
 	//
 	// The relying party is the host of the request's `Origin` header, which browsers send automatically
@@ -1047,9 +1047,12 @@ type Invoker interface {
 	// GetMyPasswordState invokes getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned. `enabled` says whether the user's schema in the
-	// project's primary deployment turns password sign-in on; a UI hides its password section when it is
-	// `false`. A project with no primary deployment reads it as `true`.
+	// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
+	// deployment that serves the request, turns password sign-in on; a UI hides its password section when
+	// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+	// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+	// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+	// refused with `rel.not_deployed`.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1272,8 +1275,8 @@ type Invoker interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-	// `enabled` is read from the project's newest primary deployment, as `getMyPasswordState` reads it,
-	// and a primary release that was revoked answers `409` with `rel.revoked`.
+	// `enabled` is read from the project's newest primary deployment, and a primary release that was
+	// revoked answers `409` with `rel.revoked`.
 	//
 	// GET /users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -4932,7 +4935,7 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 // `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
 // failed.
 //
-// When the user's schema turns passkey sign-in off in the project's newest primary deployment, the
+// When the user's schema turns passkey sign-in off in the deployment that serves the request, the
 // request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
 //
 // The relying party is the host of the request's `Origin` header, which browsers send automatically
@@ -10501,9 +10504,12 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // GetMyPasswordState invokes getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned. `enabled` says whether the user's schema in the
-// project's primary deployment turns password sign-in on; a UI hides its password section when it is
-// `false`. A project with no primary deployment reads it as `true`.
+// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
+// deployment that serves the request, turns password sign-in on; a UI hides its password section when
+// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+// refused with `rel.not_deployed`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -13131,8 +13137,8 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-// `enabled` is read from the project's newest primary deployment, as `getMyPasswordState` reads it,
-// and a primary release that was revoked answers `409` with `rel.revoked`.
+// `enabled` is read from the project's newest primary deployment, and a primary release that was
+// revoked answers `409` with `rel.revoked`.
 //
 // GET /users/{user_id}/password
 func (c *Client) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error) {

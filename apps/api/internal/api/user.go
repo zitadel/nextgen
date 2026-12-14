@@ -574,7 +574,7 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
+	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), "")
 	if err != nil {
 		return nil, err
 	}
@@ -664,6 +664,50 @@ func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string
 		return ctx, nil
 	}
 	return nil, err
+}
+
+// withOwnAccountRuntime puts on the context the release that serves the
+// request's deployment, for a request that reads or changes the signed-in
+// user's own account. origin is the Origin the caller sent, "" when it sent
+// none. Then the origin the request arrived at stands in when a proxy in front
+// of the server forwarded one the server cannot vouch for: a same-origin browser
+// request sends no Origin, and the SDK proxy forwards the app's host. A request
+// with neither is served the newest primary deployment.
+//
+// A project with no deployment at all has no release that turns a sign-in
+// method off, so such a request goes on without one, as withSignInMethodsRuntime
+// does. An admitted origin with nothing deployed to it is refused, as sign-in is.
+//
+// @param ctx the request context.
+// @param projectID the project whose release is read.
+// @param origin the Origin the caller sent, "" when it sent none.
+// @returns the context to go on with.
+// @throws the resolution error, except domain.ErrReleaseNoDefault for a project with no deployment.
+func (h *Handler) withOwnAccountRuntime(ctx context.Context, projectID, origin string) (context.Context, error) {
+	if origin == "" {
+		if claimed, vouched, ok := claimedOriginFromContext(ctx); ok && !vouched {
+			origin = claimed
+		}
+	}
+	resolved, err := h.resolveRuntime(ctx, projectID, origin)
+	if err == nil {
+		return resolved, nil
+	}
+	if errors.Is(err, domain.ErrReleaseNoDefault()) {
+		return ctx, nil
+	}
+	if !errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return nil, err
+	}
+	_, primaryErr := h.resolvePrimaryRuntime(ctx, projectID)
+	switch {
+	case primaryErr == nil:
+		return nil, err
+	case errors.Is(primaryErr, domain.ErrReleaseNoDefault()):
+		return ctx, nil
+	default:
+		return nil, primaryErr
+	}
 }
 
 func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {

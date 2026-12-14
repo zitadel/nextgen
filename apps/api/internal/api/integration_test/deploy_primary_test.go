@@ -5,12 +5,16 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -163,6 +167,50 @@ func deployPointers(t *testing.T, project *domain.Project, pointers []service.Cr
 		ProjectID: project.ID,
 		ReleaseID: release.Release.ID,
 		To:        domain.DeployToPrimary(),
+		Reason:    domain.DeploymentReasonDeploy,
+	})
+	require.NoError(t, err)
+}
+
+// previewOriginForTests is a preview deployment's origin in tests, which the
+// project admits through previewPatternForTests.
+const (
+	previewPatternForTests = "https://*.preview.example.com"
+	previewHostForTests    = "pr-1.preview.example.com"
+	previewOriginForTests  = "https://" + previewHostForTests
+)
+
+// serverBehindProxy serves the API the way production does: behind the
+// request-host middleware, which reads the host a proxy forwards, and the CSRF
+// check. The harness's own server leaves the request-host middleware out.
+func serverBehindProxy(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	internalapi.MountAPI(mux, func(next http.Handler) http.Handler {
+		return harness.SpecChecked(t, internalapi.WithRequestHostMiddleware(internalapi.WithCSRFRequest(next)))
+	}, func(next http.Handler) http.Handler { return next }, harness.EnsureAPIServers(t))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return server
+}
+
+// deployRevisionToPreview deploys a release of the schema revision to
+// previewURL, admitting the preview pattern first. It is a preview deployment of
+// the project next to its primary one.
+func deployRevisionToPreview(t *testing.T, project *domain.Project, revision, previewURL string) {
+	t.Helper()
+	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: previewPatternForTests, Kind: domain.OriginKindPreview})
+	require.NoError(t, err)
+	release, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{
+		ProjectID: project.ID,
+		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindSchema, RevisionID: revision}},
+	})
+	require.NoError(t, err)
+	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
+		ProjectID: project.ID,
+		ReleaseID: release.Release.ID,
+		To:        domain.DeployToPreviews([]string{previewURL}),
+		TTL:       new(time.Hour),
 		Reason:    domain.DeploymentReasonDeploy,
 	})
 	require.NoError(t, err)
