@@ -137,7 +137,7 @@ listed by a schema, so "Inert Connection" does not apply to it. Its states are
 in ADR 101
 ([§2](../../adrs/101-team-connections.md#2-enabled-switches-a-team-connection-off),
 [§4](../../adrs/101-team-connections.md#4-the-team-context-is-hintteam_id-kept-for-the-whole-flow),
-[§5](../../adrs/101-team-connections.md#5-a-team-connection-follows-the-release)).
+[§5](../../adrs/101-team-connections.md#5-a-team-connection-is-not-part-of-a-release)).
 
 A disabled authentication slot must be written exactly as `{"enabled": false}`
 and must drop its `providers` array.
