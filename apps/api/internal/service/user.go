@@ -57,8 +57,8 @@ type SetPasswordInput struct {
 	// SelfService is true when the user sets their own password. Only then
 	// does the password policy compare it with the user's kept passwords: an
 	// administrator setting it, or a new user, has none to compare with, and an
-	// administrator must not learn whether a guess matches an old one. No
-	// caller sets it yet; the self-service change and reset journeys will.
+	// administrator must not learn whether a guess matches an old one.
+	// ChangeMyPassword sets it.
 	SelfService bool
 	// SessionID is the session of a self-service set, which its event records.
 	SessionID string
@@ -461,7 +461,9 @@ func (s *userService) DeleteUser(ctx context.Context, input DeleteUserInput) (er
 	return s.ApplyActions(ctx, action)
 }
 
-// DeleteMyUser implements [UserService].
+// DeleteMyUser implements [UserService]. A known limit: a user whose lifecycle a
+// team manages can still delete their own account. This is accepted; an app
+// that does not want it leaves the delete section off.
 func (s *userService) DeleteMyUser(ctx context.Context, input DeleteMyUserInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.DeleteMyUser")
 	defer end(&err)
@@ -1255,7 +1257,9 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // and hashing, with the history check on (SelfService). A user who has a
 // password gives it first, so a session left open on a shared screen cannot
 // change it; a user with none sets a first one without it. The change ends the
-// user's other sessions in the same transaction and keeps the caller's own.
+// user's other sessions in the same transaction and keeps the caller's own. It
+// ends no grant: the person's connected apps stay connected (ADR 082, amendment
+// of 2026-12-03).
 // A password change keeps the caller's session token. A stolen copy of that
 // cookie keeps working until the session ends. This is accepted, because
 // renewing the token is future work.
@@ -1309,7 +1313,6 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	set.requireRecentSignIn = verifiedPasswordID == ""
 	return s.ApplyActions(ctx,
 		set,
-		&endUserGrantsAction{ProjectID: projectID, UserID: userID},
 		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()},
 	)
 }

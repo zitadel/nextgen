@@ -105,6 +105,7 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		EntityType: "idp_identity_link",
 		EntityID:   link.ID,
 		UserID:     o.UserID,
+		SessionID:  optionalString(o.SessionID),
 		Payload: domain.IDPIdentityLinkDeletedPayload{
 			ConnectionID: link.ConnectionID,
 			UserID:       o.UserID,
