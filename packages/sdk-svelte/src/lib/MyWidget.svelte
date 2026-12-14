@@ -98,6 +98,6 @@
   {...serverOnly({
     ...serverAttributes(),
     'suppress-header': flag(suppressHeader),
-    'sign-in-url': signInUrl
+    'sign-in-url': signInUrl || undefined
   })}
 >{@render children?.()}</svelte:element>

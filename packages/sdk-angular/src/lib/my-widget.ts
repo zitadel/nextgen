@@ -41,7 +41,7 @@ export function myWidgetTemplate(
     [attr.url]="project()?.url ?? null"
     [attr.publishable-key]="project()?.publishableKey ?? null"
     [attr.lang]="lang() ?? null"
-    [attr.sign-in-url]="signInUrl() ?? null"
+    [attr.sign-in-url]="signInUrl() || null"
     [attr.variant]="variant() ?? null"
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"

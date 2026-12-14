@@ -729,7 +729,7 @@ function renderMyWidget<Tag extends ZitadelWidgetTag>(
       proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
       locales={props.locales}
       lang={props.lang}
-      sign-in-url={props.signInUrl}
+      sign-in-url={props.signInUrl || undefined}
       variant={props.variant}
       theme={props.theme}
       suppress-header={flag(props.suppressHeader)}

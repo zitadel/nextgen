@@ -232,7 +232,7 @@ export function defineMyWidget(entry: MyWidgetEntry) {
             "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
             url: props.project?.url,
             "publishable-key": props.project?.publishableKey,
-            "sign-in-url": props.signInUrl,
+            "sign-in-url": props.signInUrl || undefined,
             projectId: props.project?.projectId ?? props.projectId,
             proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
             // A string prop with a default is bound as an attribute (see `forceAttr`), so an unset

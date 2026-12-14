@@ -1547,7 +1547,7 @@ function createMyWidget<
         {...projectAttributes(props)}
         {...values()}
         attr:suppress-header={flag(props.suppressHeader)}
-        attr:sign-in-url={props.signInUrl}
+        attr:sign-in-url={props.signInUrl || undefined}
         {...listeners()}
       >
         {props.children}
