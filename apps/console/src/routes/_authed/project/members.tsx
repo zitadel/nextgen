@@ -1,5 +1,5 @@
 import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
-import { Users } from "lucide-react";
+import { UserCog } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readInvitationsForPage } from "@/features/invitations/api";
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_authed/project/members")({
   staticData: {
     view: "list",
     scope: "project",
-    nav: { label: "Members", view: "project-settings", order: 2, icon: Users },
+    nav: { label: "Members", view: "project-settings", order: 2, icon: UserCog },
   },
   validateSearch: (search: Record<string, unknown>): { tab?: "invitations" } =>
     search.tab === "invitations" ? { tab: "invitations" } : {},

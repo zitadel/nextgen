@@ -56,7 +56,7 @@ export const Route = createFileRoute("/_authed/applications/")({
   staticData: {
     view: "list",
     scope: "project",
-    nav: { label: "Applications", order: 3, icon: AppWindow },
+    nav: { label: "Applications", order: 4, icon: AppWindow },
   },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {

@@ -105,7 +105,7 @@ test("a platform operator reaches every management screen without an error", asy
   await expectNoErrorBoundary(page);
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Settings" })
+    .getByRole("link", { name: "Project settings" })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/project/general\\?project=${zitadel.handle.projectId}$`),

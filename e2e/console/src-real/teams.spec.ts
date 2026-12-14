@@ -45,8 +45,12 @@ test("opens a team from the list and renames it", async ({ page, zitadel, seed }
   await addTeam.submit.click();
 
   await page.getByRole("link", { name, exact: true }).click();
-  await expect(page).toHaveURL(/\/teams\/team_[A-Z0-9]+\?project=/);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  // A team lands on its Users; the rename is on Team settings.
+  await page
+    .getByRole("navigation", { name: "Team" })
+    .getByRole("link", { name: "Team settings" })
+    .click();
 
   const field = page.getByLabel("Team name");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
