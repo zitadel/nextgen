@@ -89,7 +89,11 @@ async function serve(req: Request, env: Env) {
   }
   if (url.protocol !== "https:") return Response.redirect(base + url.pathname + url.search, 308);
   const target = route(url.pathname, !!release.docsWorker);
-  if (target.redirect) return Response.redirect(base + target.redirect + url.search, 307);
+  if (target.redirect)
+    return new Response(null, {
+      status: target.status,
+      headers: { Location: target.redirect + url.search },
+    });
   if (target.asset) {
     if (!["GET", "HEAD"].includes(req.method)) return new Response(null, { status: 405 });
     const file = await env.ASSETS.fetch(new Request(base + target.asset, { method: req.method }));

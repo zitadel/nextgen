@@ -22,6 +22,8 @@ const get = (path, accept = "text/html") =>
 test("only previews serve the website at the root", async () => {
   assert.deepEqual(route("/", true), {});
   assert.equal(route("/").redirect, "/console/");
+  assert.deepEqual(route("/console", true), { redirect: "/console/", status: 308 });
+  assert.deepEqual(route("/ui/console/claim", true), { redirect: "/console/claim", status: 307 });
   assert.equal(route("/console/", true).asset, "/console/index.html");
   assert.equal(route("/console/runtime.json", true).api, true);
   assert.equal((await get("/")).status, 200);
