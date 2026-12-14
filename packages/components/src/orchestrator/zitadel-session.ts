@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
+import { leavesDocument } from "../internal/leaves-document.js";
 import { property } from "../internal/property.js";
 
 import { resolveApi } from "./resolve-api.js";
@@ -125,15 +126,19 @@ export class ZitadelSession extends ZitadelSurface {
     this.applySurfaceTheme(undefined);
   }
 
-  /** Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. */
+  /**
+   * Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. A page that is
+   * not left stops showing the identity.
+   */
   private async doLogout(): Promise<void> {
     if (!(await this.session.signOut())) return;
-    if (!this.postSignOutUrl) {
-      this.session.clearIdentity();
-    }
     if (this.postSignOutUrl && typeof window !== "undefined") {
-      this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
+      const navigated = this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
+      if (navigated && leavesDocument(this.postSignOutUrl)) {
+        return;
+      }
     }
+    this.session.clearIdentity();
   }
 
   /**
@@ -143,8 +148,9 @@ export class ZitadelSession extends ZitadelSurface {
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
+   * @returns Whether the navigation was started.
    */
-  private navigateTo(target: string, assign: (url: string) => void): void {
+  private navigateTo(target: string, assign: (url: string) => void): boolean {
     let allowed = false;
     try {
       const { protocol } = new URL(target, document.baseURI);
@@ -155,9 +161,10 @@ export class ZitadelSession extends ZitadelSurface {
     if (!allowed) {
       this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
       this.requestUpdate();
-      return;
+      return false;
     }
     assign(target);
+    return true;
   }
 
   private handleLogout(event: Event): void {

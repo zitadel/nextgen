@@ -6696,6 +6696,41 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/internal/leaves-document.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "leavesDocument",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "target",
+              "type": {
+                "text": "string"
+              },
+              "description": "The app-supplied URL the sign-out navigates to."
+            }
+          ],
+          "description": "Whether a sign-out target unloads the page: another origin, path or query, or no fragment at\nall, since assigning the current URL without one reloads it. A target that differs only by its\nfragment, such as `#/login`, stays on the same document."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "leavesDocument",
+          "declaration": {
+            "name": "leavesDocument",
+            "module": "src/internal/leaves-document.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/internal/lit-dev-mode.ts",
       "declarations": [],
       "exports": []
@@ -12466,7 +12501,7 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put."
+              "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. A page that is\nnot left stops showing the identity."
             },
             {
               "kind": "method",
@@ -12474,7 +12509,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": ""
                 }
               },
               "parameters": [
