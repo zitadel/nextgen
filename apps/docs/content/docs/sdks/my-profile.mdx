@@ -351,6 +351,8 @@ Some sections change height when they ask you to confirm an action or show a mes
 
 A visitor who navigates away or presses Back while a request is running still sends it. The server finishes the change, but the page does not show the result.
 
+A linked account whose provider the user schema lists but no sign-in step offers still counts as a way in, so removing the last such account is refused.
+
 A passkey added during a password change stays after the change. An email address can be changed without a fresh sign-in, because the details section does not ask for one.
 
 The account sections do not receive your project branding, so their light or dark mode does not follow it. Set `theme="light"` or `theme="dark"` on the component to match your app.
