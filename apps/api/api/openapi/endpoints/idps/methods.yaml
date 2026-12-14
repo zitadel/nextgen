@@ -264,6 +264,11 @@ post:
                     static_authorize_parameters:
                       prompt: select_account
     '400':
+      x-zitadel-error-codes:
+        - evt.invalid
+        - idp.field_immutable
+        - req.invalid
+      x-zitadel-status-override: true
       description: |
         The document failed schema validation, the server could not start a
         sign-in with it, or it revises an existing identity provider and
@@ -274,22 +279,25 @@ post:
           schema:
             $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/publishIdp-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/publishIdp-not-found.yaml
       description: Project not found.
+    '409':
+      $ref: errors/publishIdp-conflict.yaml
+    '500':
+      $ref: errors/publishIdp-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishIdp-error-response.yaml

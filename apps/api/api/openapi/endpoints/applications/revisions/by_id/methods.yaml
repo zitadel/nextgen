@@ -49,24 +49,27 @@ get:
                       redirect_uris:
                         - https://shop.example.com/callback
     '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '403':
+      $ref: errors/getApplicationRevision-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '404':
+      $ref: errors/getApplicationRevision-not-found.yaml
       description: |
         No revision with this ID exists in the given project
         (`app.not_found`).
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: getApplicationRevision-error-response.yaml

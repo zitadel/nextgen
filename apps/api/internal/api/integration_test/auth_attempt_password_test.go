@@ -103,16 +103,16 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 				assert.Equal(t, api.AuthAttemptResponseStateInProgress, stepUp.(*api.AuthAttemptResponse).State)
 				stepUpHandoff, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: stepUp.(*api.AuthAttemptResponse).AttemptID})
 				require.NoError(t, err)
-				stepUpRejected, ok := stepUpHandoff.(*api.ErrorDetails)
+				stepUpRejected, ok := stepUpHandoff.(*api.CreateAuthAttemptHandoffConflict)
 				require.True(t, ok, "expected handoff refused, got %s", helpers.MustMarshal(t, stepUpHandoff))
-				assert.Equal(t, api.ErrorCode("att.unmet_authentication_requirements"), stepUpRejected.Code)
+				assert.Equal(t, api.ErrorCode("att.unmet_authentication_requirements"), api.ErrorCode(stepUpRejected.Type))
 				return
 			}
 			assert.Equal(t, api.AuthAttemptResponseStateInProgress, passworded.State)
 			assert.Equal(t, api.AuthAttemptResponseStateInProgress, read.(*api.AuthAttemptResponse).State)
-			rejected, ok := handoffResp.(*api.ErrorDetails)
+			rejected, ok := handoffResp.(*api.CreateAuthAttemptHandoffConflict)
 			require.True(t, ok, "expected handoff refused, got %s", helpers.MustMarshal(t, handoffResp))
-			assert.Equal(t, api.ErrorCode("att.unmet_authentication_requirements"), rejected.Code, helpers.MustMarshal(t, rejected))
+			assert.Equal(t, api.ErrorCode("att.unmet_authentication_requirements"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 
 			// Only the refused handoff is recorded, not the two state reads.
 			require.Len(t, denials, 1)
@@ -165,11 +165,10 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
 			require.NoError(t, err)
 			// createAuthAttemptHandoff declares 409 explicitly (att.not_completed), so ogen decodes
-			// that conflict as ErrorDetails rather than the default
-			// CreateHandoffErrorResponseStatusCode wrapper.
-			rejected, ok := handoffResp.(*api.ErrorDetails)
+			// that conflict as its 409 type.
+			rejected, ok := handoffResp.(*api.CreateAuthAttemptHandoffConflict)
 			require.True(t, ok, "expected handoff refused, got %s", helpers.MustMarshal(t, handoffResp))
-			require.Equal(t, api.ErrorCode("att.not_completed"), rejected.Code, helpers.MustMarshal(t, rejected))
+			require.Equal(t, api.ErrorCode("att.not_completed"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 		})
 	}
 }
@@ -319,10 +318,10 @@ func requireProofRejected(t *testing.T, client *helpers.ApiClient, attemptID api
 	})
 	require.NoError(t, err)
 	// Named 409 (att.proof_rejected) on this operation makes ogen decode that
-	// conflict as ErrorDetails rather than the default status-code wrapper.
-	rejected, ok := verifyResp.(*api.ErrorDetails)
+	// conflict as its 409 type.
+	rejected, ok := verifyResp.(*api.VerifyAuthAttemptChallengeConflict)
 	require.True(t, ok, "expected a rejection, got %s", helpers.MustMarshal(t, verifyResp))
-	require.Equal(t, api.ErrorCode("att.proof_rejected"), rejected.Code, helpers.MustMarshal(t, rejected))
+	require.Equal(t, api.ErrorCode("att.proof_rejected"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 }
 
 func issueAttemptChallenge(t *testing.T, client *helpers.ApiClient, attemptID api.AttemptID, method api.ChallengeMethod) api.ChallengeID {
