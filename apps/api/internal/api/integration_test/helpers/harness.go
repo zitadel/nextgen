@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"testing"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/nextgen/internal/api"
@@ -17,6 +18,16 @@ import (
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
 )
+
+// RootAccount is the root account RootUserID names, in the platform project;
+// none without it.
+func (h *Harness) RootAccount(t testing.TB) domain.RootAccount {
+	t.Helper()
+	if h.RootUserID == "" {
+		return domain.RootAccount{}
+	}
+	return domain.RootAccount{ProjectID: h.platformProjectID(t), UserID: h.RootUserID}
+}
 
 type Harness struct {
 	signingKey dependency[*rsa.PrivateKey]
@@ -58,6 +69,10 @@ type Harness struct {
 	// is empty, as `zitadel start` makes one. By default the harness names
 	// operators, as the hosted cloud does; tests grant them.
 	NoOperatorsNamed bool
+	// RootUserID makes the harness a deployment whose platform.root_user_id
+	// names this user of the platform project (ADR 098 §2). Set it before
+	// the first request: the services read it when they are built.
+	RootUserID string
 
 	clientDocumentHost dependency[*ClientDocumentHost]
 	assertionIssuer    dependency[*AssertionIssuer]

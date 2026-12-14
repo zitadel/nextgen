@@ -225,10 +225,9 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	t.Run("cannot read its own team without a grant", func(t *testing.T) {
 		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(strangerTeamID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetTeamErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.GetTeamErrorResponseStatusCode)
-		assert.Equal(t, 403, denied.StatusCode)
-		assert.True(t, denied.Response.IsTeamPermissionDenied(), helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.GetTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.GetTeamForbidden)
+		assert.True(t, denied.IsTeamPermissionDenied(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot read a team in a project it has no foothold in", func(t *testing.T) {

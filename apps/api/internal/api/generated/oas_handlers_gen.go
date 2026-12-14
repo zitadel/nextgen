@@ -6040,7 +6040,9 @@ func (s *Server) handleDeleteVariableRequest(args [1]string, argsEscaped bool, w
 // `input` is what the operation's request carries, in the operation's own terms (a password, not its
 // length). The server derives what the policy checks with the code the live operation runs, guards
 // included. `facts` states what the operation would look up at runtime, such as whether the candidate
-// matches one of the user's kept passwords.
+// matches one of the user's kept passwords. The `authentication` policy has no `input`: the request
+// names the operation in `operation` and states the completed checks in `facts`. Its refusal has
+// `violations` and no `code`.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
 // `violations` are what an API call answers. A login flow shows the same rules as field errors on the

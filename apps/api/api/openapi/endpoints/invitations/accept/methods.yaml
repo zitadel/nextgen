@@ -38,40 +38,35 @@ post:
           schema:
             $ref: ../invitation.yaml
     '400':
+      $ref: errors/acceptInvitation-bad-request.yaml
       description: The request body was not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/acceptInvitation-forbidden.yaml
       description: |
         The inviter cannot accept their own invitation, the creator no longer
         holds admin, or CSRF failed (`auth.csrf_invalid`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/acceptInvitation-not-found.yaml
       description: Unknown or finished invitation token.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '409':
+      $ref: errors/acceptInvitation-conflict.yaml
       description: |
         The user already has access to the project (`inv.already_member`,
         with their strongest role as `details.details.relation`; the
         invitation stays pending), the project is unclaimed, or the server has
         no platform project.
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: acceptInvitation-error-response.yaml
