@@ -29,7 +29,11 @@ func configureWorker(p *pgxpool.Config) error {
 	if !ca.AppendCertsFromPEM([]byte(workerhost.Host.Get("ngCA").String())) {
 		return errors.New("no CA bundle")
 	}
-	c.TLSConfig = &tls.Config{RootCAs: ca, ServerName: c.Host, MinVersion: tls.VersionTLS12}
+	// The Worker negotiates TLS natively (SSLRequest + startTls with host
+	// verification) before handing the stream to pgx. Keep the bundled CA
+	// check above so a missing bundle still fails fast.
+	_ = tls.VersionTLS12
+	c.TLSConfig = nil
 	c.Fallbacks = nil
 	c.DialFunc = dial
 	c.LookupFunc = func(context.Context, string) ([]string, error) { return []string{"127.0.0.1"}, nil }

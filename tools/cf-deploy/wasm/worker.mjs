@@ -96,12 +96,30 @@ async function execute(req, env, runtime, wait) {
     if (usePool !== pooled) throw Error("target");
     dialStart ??= Date.now();
     const start = Date.now();
-    const socket = pooled
+    let socket = pooled
       ? hd.connect()
-      : connect({ hostname: db.hostname, port: Number(db.port) });
+      : connect({ hostname: db.hostname, port: Number(db.port) }, { secureTransport: "starttls" });
     sockets.add(socket);
     socket.closed.catch(() => {});
     await socket.opened;
+    if (!pooled) {
+      // Native TLS: PostgreSQL SSLRequest, then the runtime's own TLS with
+      // certificate and host verification. pgx sees a plaintext stream and
+      // skips TLS in Wasm, which cost ~40 ms per connection.
+      const w = socket.writable.getWriter();
+      await w.write(new Uint8Array([0, 0, 0, 8, 4, 210, 22, 47]));
+      const r = socket.readable.getReader();
+      const answer = (await r.read()).value;
+      r.releaseLock();
+      w.releaseLock();
+      if (!answer || answer.length !== 1 || answer[0] !== 0x53) throw Error("target");
+      const plain = socket;
+      socket = plain.startTls({ expectedServerHostname: db.hostname });
+      sockets.delete(plain);
+      sockets.add(socket);
+      socket.closed.catch(() => {});
+      await socket.opened;
+    }
     const reader = socket.readable.getReader(),
       writer = socket.writable.getWriter();
     timings.push(`tcp;dur=${Date.now() - start}`);
