@@ -24,6 +24,7 @@ const apkFutural = localFont({
 });
 
 export const metadata: Metadata = {
+  ...(process.env.CF_SITE_ORIGIN ? { metadataBase: new URL(process.env.CF_SITE_ORIGIN) } : {}),
   icons: favicons(),
 };
 
@@ -73,10 +74,12 @@ export default function Layout({ children }: LayoutProps<"/">) {
         >
           {children}
         </RootProvider>
-        <Analytics />
+        {!process.env.CF_SITE_ORIGIN && <Analytics />}
         {/* The package reads a rate of 0 as unset, which would send every
             page load. */}
-        {speedInsightsSampleRate > 0 && <SpeedInsights sampleRate={speedInsightsSampleRate} />}
+        {!process.env.CF_SITE_ORIGIN && speedInsightsSampleRate > 0 && (
+          <SpeedInsights sampleRate={speedInsightsSampleRate} />
+        )}
       </body>
     </html>
   );

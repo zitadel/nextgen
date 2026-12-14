@@ -43,6 +43,18 @@ export function candidates({ workers, images, roles }, now = Date.now()) {
   for (const worker of workers) {
     const match = workerPattern.exec(worker.name);
     if (match && Date.parse(worker.deployed_on) + lifetime <= now) numbers.add(match[1]);
+    // The gateway's timestamp owns the lifetime. An interrupted rollout can
+    // leave just the private docs service behind.
+    if (worker.name.endsWith("-docs")) {
+      const name = worker.name.slice(0, -5);
+      const pr = workerPattern.exec(name)?.[1];
+      if (
+        pr &&
+        !workers.some((w) => w.name === name) &&
+        Date.parse(worker.deployed_on) + lifetime <= now
+      )
+        numbers.add(pr);
+    }
   }
   // Failed deploys can leave images or credentials without a Worker.
   for (const image of images) {
@@ -64,6 +76,7 @@ export function candidates({ workers, images, roles }, now = Date.now()) {
 export function resources(pr, { workers, images, roles }) {
   const { name } = preview(pr);
   const worker = workers.find((w) => w.name === name);
+  const docs = workers.find((w) => w.name === `${name}-docs`);
   const tags = images
     .filter((image) => repository.exec(image.name)?.[1] === name)
     .flatMap((image) =>
@@ -78,13 +91,13 @@ export function resources(pr, { workers, images, roles }) {
       if (!/^[a-zA-Z0-9]+$/.test(role.id)) throw new Error("Unexpected role ID");
       return role.id;
     });
-  return { worker, tags, ids };
+  return { worker, docs, tags, ids };
 }
 
 function clean(pr) {
   const { ref } = preview(pr);
   const current = inventory();
-  const { worker, tags, ids } = resources(pr, current);
+  const { worker, docs, tags, ids } = resources(pr, current);
   // Re-read under the same concurrency lock as deploy. Close events are
   // invalid after a reopen, and scheduled jobs can wait behind a refresh.
   if (need("GITHUB_EVENT_NAME") === "pull_request") {
@@ -95,13 +108,17 @@ function clean(pr) {
     ).stdout.trim();
     if (state !== "closed") return;
   } else if (!candidates(current).includes(pr)) return;
-  if (!worker && !tags.length && !ids.length) return;
+  if (!worker && !tags.length && !ids.length) {
+    if (docs) cloudflare(["workers", "delete", docs.id, "--force"]);
+    return;
+  }
   const binary = join(need("RUNNER_TEMP"), "launcher");
   const migrator = previewMigrator();
   console.log("Retiring PR", pr, checkName(binary, pr, migrator));
   // Stop serving first. Keep registry tags until last so an interrupted
   // removal is discoverable on the next sweep.
   if (worker) cloudflare(["workers", "delete", worker.id, "--delete-containers", "--force"]);
+  if (docs) cloudflare(["workers", "delete", docs.id, "--force"]);
   run(binary, ["drop-preview", "--", ref], {
     quiet: true,
     env: { CLOUD_MIGRATOR_DATABASE_URL: migrator.href },

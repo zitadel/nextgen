@@ -1,4 +1,4 @@
-# Cloudflare console and Go API
+# Cloudflare deployment
 
 [cloudflare.yml](../../.github/workflows/cloudflare.yml) deploys the standard
 console, built-in schemas and the Go cloud launcher. Each environment gets
@@ -15,11 +15,31 @@ and commit in the GitHub deployment and the run summary.
 
 All switches default off. These control the Cloudflare trial only. Vercel
 still deploys `main` to **`preview.zitadel.com`**, its current production
-domain. No custom domains, cloud console add-on, business functions, docs,
-marketing pages, cron delivery or external telemetry are configured here.
+domain. Custom domains, the cloud console add-on, business functions,
+cron delivery and external telemetry are outside this trial.
 The production target is a protected release of this subset. Keep it off
 until the team is ready for that scope. There is no automatic traffic switch
 or zero-downtime guarantee.
+
+## Website and docs in PR previews
+
+The preview gateway serves the website at `/`, the docs at `/docs` and the
+standard console at `/console/`. The Go API and schemas retain their routes.
+QA and production keep their original console and API scope.
+
+- Build both Next apps as static exports in disposable copies. The docs API
+  routes are excluded. Markdown, OpenAPI and social links use the PR origin.
+  The gateway handles Markdown negotiation, moved pages, redirects, both
+  404s and the script hashes computed from each exported HTML file.
+- Deploy the three docs API handlers with vinext as
+  `nextgen-cf-pr-<number>-docs`. It has no public URL or database credentials.
+  The gateway forwards only search, MCP and feedback through the `DOCS`
+  service binding, without forwarding cookies or authorization. Feedback
+  validates inputs only. Preview builds omit Vercel analytics.
+- The private Worker deploys first. If the gateway deploy fails, rerun the
+  same revision so both versions match. The job checks the public gateway's
+  release, website, docs, absolute Markdown links, search, console and API.
+  Cleanup removes the gateway before the private Worker.
 
 ## Enable previews first
 
@@ -28,7 +48,7 @@ or zero-downtime guarantee.
    variable `CF_PREVIEW_BOOTSTRAP_SHA` to a reviewed full commit SHA.
    It applies only when the default branch lacks the controller. Remove it
    after merge. The scheduled sweep runs only from the default branch.
-   The PR supplies the console and Go binary. A same-repo
+   The PR supplies the apps and Go binary. A same-repo
    PR by a member, owner or collaborator runs trusted code, including
    migrations. Never run unreviewed outside contributions by copying them
    to a trusted branch. Forks, bots, release automation and merge queue
@@ -87,7 +107,7 @@ that hostname without a scheme or path. This setting only changes checks.
 They omit service credentials, load the public console and verify that the
 API still requires a ZITADEL session. Wildcards, QA and production never
 match. Remove the Access exception and variable together to restore the
-default checks. PR cleanup removes the Worker but does not manage Access
+default checks. PR cleanup removes both Workers but does not manage Access
 rules. An exception left in place also applies if the PR reopens.
 
 ### Preview-only secrets
@@ -122,7 +142,7 @@ and preserve it across releases. Verify compatibility before deploying a
 tag that predates the current key format.
 
 Restrict QA and production GitHub environments to `main`. Require a production
-reviewer. In **Actions → Cloudflare console and API → Run workflow** choose
+reviewer. In **Actions → Cloudflare deployment → Run workflow** choose
 `main` and supply the release (for example `0.10.0` or `v0.10.0`). The workflow
 resolves an existing tag to its commit, checks ancestry and the server
 package version, then checks the tag again before migrating. Pushing a tag,
@@ -134,7 +154,7 @@ publishing a release or merging a PR cannot start this production job.
   The Worker returns 410 after expiry. The hourly sweep at minute 37 UTC
   deletes expired resources even if the PR is still open. Closing a PR
   triggers earlier cleanup. Reopening or pushing after deletion starts empty.
-- The reserved prefixes are `nextgen-cf-pr-<number>`, `ng_cf_pr_<number>_`
+- The reserved names include `nextgen-cf-pr-<number>` and its `-docs` service, `ng_cf_pr_<number>_`
   for roles and `cf:pr:<number>` for the launcher's logical database ref.
   Keep these exclusive to the workflow. It never deletes the PlanetScale
   branch or cluster. The separate CF-1 and CF-2 trials remain manual.

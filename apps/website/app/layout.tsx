@@ -43,6 +43,7 @@ const description =
 // loads from /_next/; on Vercel, Next makes its URL absolute with the
 // deployment's host.
 export const metadata: Metadata = {
+  ...(process.env.CF_SITE_ORIGIN ? { metadataBase: new URL(process.env.CF_SITE_ORIGIN) } : {}),
   title,
   description,
   icons: favicons(),
@@ -103,10 +104,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="bg-background text-foreground antialiased">
         {children}
-        <Analytics />
+        {!process.env.CF_SITE_ORIGIN && <Analytics />}
         {/* The package reads a rate of 0 as unset, which would send every
             page load. */}
-        {speedInsightsSampleRate > 0 && <SpeedInsights sampleRate={speedInsightsSampleRate} />}
+        {!process.env.CF_SITE_ORIGIN && speedInsightsSampleRate > 0 && (
+          <SpeedInsights sampleRate={speedInsightsSampleRate} />
+        )}
       </body>
     </html>
   );

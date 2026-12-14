@@ -17,12 +17,12 @@ import { pathToFileURL } from "node:url";
  * the policy also limits where a script, an image or a request may come
  * from or go to, so what a script could carry off.
  */
-function pagePolicy(hashes) {
+export function pagePolicy(hashes, { toolbar = true } = {}) {
   return [
     "default-src 'self'",
     // Vercel builds its toolbar's loader into every deployment's bundle,
     // which fetches the toolbar from vercel.live.
-    `script-src 'self' https://vercel.live${hashes.map((hash) => ` 'sha256-${hash}'`).join("")}`,
+    `script-src 'self'${toolbar ? " https://vercel.live" : ""}${hashes.map((hash) => ` 'sha256-${hash}'`).join("")}`,
     // React's and the login previews' style attributes.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
@@ -30,7 +30,7 @@ function pagePolicy(hashes) {
     "connect-src 'self'",
     // The toolbar's page, which makes its own requests under vercel.live's
     // policy.
-    "frame-src https://vercel.live",
+    toolbar ? "frame-src https://vercel.live" : "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -40,7 +40,7 @@ function pagePolicy(hashes) {
 }
 
 /** The SHA-256 of each inline script in `html`, base64, once each. */
-function inlineScriptHashes(html) {
+export function inlineScriptHashes(html) {
   const hashes = new Set();
   for (const [, attributes, body] of html.matchAll(
     /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi,

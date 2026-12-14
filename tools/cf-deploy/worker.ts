@@ -1,9 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import release from "./release.json" with { type: "json" };
 import { forward, route } from "./routes.mjs";
+import sites from "./sites.json" with { type: "json" };
+import { site } from "./sites.mjs";
 
 type Env = {
   ASSETS: Fetcher;
+  DOCS?: Fetcher;
   API: DurableObjectNamespace<Zitadel>;
   CLOUD_DATABASE_URL: string;
   MASTER_KEY_PEM_B64: string;
@@ -85,7 +88,7 @@ async function serve(req: Request, env: Env) {
     return new Response("Preview expired", { status: 410, headers: noStore });
   }
   if (url.protocol !== "https:") return Response.redirect(base + url.pathname + url.search, 308);
-  const target = route(url.pathname);
+  const target = route(url.pathname, !!release.docsWorker);
   if (target.redirect) return Response.redirect(base + target.redirect + url.search, 307);
   if (target.asset) {
     if (!["GET", "HEAD"].includes(req.method)) return new Response(null, { status: 405 });
@@ -101,7 +104,10 @@ async function serve(req: Request, env: Env) {
     }
     return res;
   }
-  if (!target.api) return new Response(null, { status: 404 });
+  if (!target.api) {
+    if (release.docsWorker) return site(req, env, sites);
+    return new Response(null, { status: 404 });
+  }
   const id = crypto.randomUUID();
   try {
     // A running container keeps its original image and secrets. A new release
@@ -129,6 +135,7 @@ export default {
     result.headers.set("X-Frame-Options", "DENY");
     result.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     result.headers.set("X-Nextgen-Release", release.slot);
+    if (release.expires) result.headers.set("X-Robots-Tag", "noindex, nofollow");
     return result;
   },
 };

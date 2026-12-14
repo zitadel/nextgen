@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { dir, need, plan } from "./lifecycle.mjs";
 
@@ -20,6 +28,9 @@ if (!policy?.value) throw new Error("Missing console policy");
 release.csp = policy.value.replaceAll(" https://vercel.live", "");
 
 mkdirSync(dir, { recursive: true });
+for (const path of ["public", "docs-api"])
+  rmSync(join(dir, path), { recursive: true, force: true });
+writeFileSync(join(dir, "sites.json"), "{}");
 // The cf CLI checks for its build plugin directly under the project root.
 if (!existsSync(join(dir, "node_modules")))
   symlinkSync("../node_modules", join(dir, "node_modules"), "dir");
@@ -27,6 +38,7 @@ for (const file of [
   "package.json",
   "worker.ts",
   "routes.mjs",
+  "sites.mjs",
   "cloudflare.config.ts",
   "vite.config.ts",
   "index.html",

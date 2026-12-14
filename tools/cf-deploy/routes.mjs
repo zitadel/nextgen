@@ -2,8 +2,9 @@
 const api =
   /^\/(?:api\/|console\/runtime\.json$|livez$|readyz$|csp-report$|(?:__nextgen\/)?idp\/[^/]+\/callback$|oauth\/|\.well-known\/(?:oauth-authorization-server|oauth-protected-resource)\/|(?:auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)(?:\/|$))/;
 
-export function route(path) {
-  if (["/", "/console", "/ui/console"].includes(path)) return { redirect: "/console/" };
+export function route(path, hasSites = false) {
+  if ((!hasSites && path === "/") || ["/console", "/ui/console"].includes(path))
+    return { redirect: "/console/" };
   if (path.startsWith("/ui/console/")) return { redirect: path.slice(3) };
   if (path.startsWith("/schemas/v1/")) return { asset: path, schema: true };
   if (api.test(path)) return { api: true };

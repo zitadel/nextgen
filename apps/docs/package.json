@@ -41,6 +41,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "catalog:",
     "@playwright/test": "catalog:",
     "@redocly/openapi-core": "catalog:",
     "@tailwindcss/postcss": "catalog:",
@@ -48,8 +49,15 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vinext/cloudflare": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitejs/plugin-rsc": "catalog:",
     "@zitadel/cli": "workspace:*",
+    "cf": "catalog:",
+    "react-server-dom-webpack": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vinext": "catalog:",
+    "vite": "catalog:"
   }
 }

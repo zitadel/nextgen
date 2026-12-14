@@ -1,4 +1,4 @@
-name: Cloudflare console and API
+name: Cloudflare deployment
 
 on:
   pull_request:
@@ -97,10 +97,10 @@ jobs:
         with:
           go-version-file: ${{ env.SOURCE }}/apps/api/go.mod
           cache: false
-      - name: Build console, launcher and Container without deploy credentials
+      - name: Build the release and preview sites without deploy credentials
         run: |
           cd "$SOURCE"
-          pnpm install --frozen-lockfile --filter @zitadel/console... --filter @zitadel/cloud... --filter @zitadel/source --os=current --cpu=current
+          pnpm install --frozen-lockfile --filter @zitadel/console... --filter @zitadel/cloud... --filter @zitadel/docs... --filter @zitadel/website... --filter @zitadel/source --os=current --cpu=current
           bash "$GITHUB_WORKSPACE/tools/cf-deploy/build.sh"
       - name: Check this is still the current revision
         env:

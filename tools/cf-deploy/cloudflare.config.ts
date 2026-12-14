@@ -26,6 +26,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      ...(release.docsWorker ? { DOCS: bindings.worker({ worker: release.docsWorker }) } : {}),
       API: bindings.durableObject({ worker: release.name, exportName: "Zitadel" }),
       CLOUD_DATABASE_URL: bindings.secret(),
       MASTER_KEY_PEM_B64: bindings.secret(),

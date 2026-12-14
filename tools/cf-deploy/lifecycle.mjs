@@ -62,6 +62,7 @@ export function plan({ target, pr, subdomain, version, sha, run, attempt }, now 
   return {
     target,
     name,
+    docsWorker: ephemeral ? `${name}-docs` : null,
     host,
     slot: [sha, run, attempt].join("-"),
     expires: ephemeral ? now + lifetime : 0,

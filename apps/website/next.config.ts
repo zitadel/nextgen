@@ -41,6 +41,7 @@ const enforcedPolicy = [
 // prefix: its other assets already load from /_next/.
 const config: NextConfig = {
   reactStrictMode: true,
+  ...(process.env.CF_SITE_ORIGIN ? { output: "export" as const, distDir: "dist" } : {}),
   // The commit the cloud deploys, which every analytics event reports as
   // website_version (app/analytics.ts); empty outside Vercel.
   env: { WEBSITE_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },

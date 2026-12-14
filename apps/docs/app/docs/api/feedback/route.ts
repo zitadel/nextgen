@@ -9,6 +9,9 @@ export async function POST(request: Request) {
   const feedback = pageFeedback.safeParse(await request.json().catch(() => null));
   if (!feedback.success) return new Response(null, { status: 400 });
 
+  // Cloudflare previews validate the form without logging feedback or sending analytics.
+  if (process.env.CF_SITE_ORIGIN) return new Response(null, { status: 204 });
+
   // The deployment URL track() posts to is protected; it sends
   // VERCEL_AUTOMATION_BYPASS_SECRET, which the project's automation bypass sets.
   // It reports this route's URL as the event's page, so Web Analytics' Pages
