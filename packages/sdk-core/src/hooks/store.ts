@@ -29,12 +29,13 @@ export interface ZitadelStoreSnapshot {
  * One shared browser read: its answer, and the ways to read it again.
  *
  * The store reads when something first subscribes and keeps the answer for the store's life. It
- * reads again only on `refresh()`; on sign-out, when another tab of the site signs in or out with
- * the components and when the Back button restores the page, unless its definition opts out; and
- * once `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
- * subscriber does not read again. A store whose definition sets `mounted` is released once nothing
- * subscribes, and its next subscriber reads again. Other tabs and the Back button reach it only
- * on a page that loads `@zitadel/components`, which fires the event it reads on.
+ * reads again only on `refresh()`; on `zitadel-profile-update`, after a change the page saved; on
+ * sign-out, when another tab of the site signs in or out with the components and when the Back
+ * button restores the page, unless its definition opts out; and once `configureZitadel()` supplies
+ * the project it lacked. A failed read is an answer too: a later subscriber does not read again. A
+ * store whose definition sets `mounted` is released once nothing subscribes, and its next subscriber
+ * reads again. Other tabs and the Back button reach it only on a page that loads
+ * `@zitadel/components`, which fires the event it reads on.
  *
  * @typeParam S - The snapshot the store holds.
  * @internal

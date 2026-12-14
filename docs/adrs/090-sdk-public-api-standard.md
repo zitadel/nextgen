@@ -268,7 +268,7 @@ the rest of the page's life, so a subscriber that comes later reuses it instead 
 Besides `refresh()`, the store reads again by itself in these cases. `configureZitadel()` dispatches `zitadel-configured` on
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
-session, so a sign-out in place updates every hook. `@zitadel/components` fires `zitadel-session-changed` on
+session, so a sign-out in place updates every hook. The store reads again on `zitadel-profile-update` too, so a profile change the page saved shows at once. `@zitadel/components` fires `zitadel-session-changed` on
 `document` when another tab signs in or out, and when the Back button restores the page, so open tabs
 follow without a reload. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer

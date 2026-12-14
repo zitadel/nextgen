@@ -158,7 +158,7 @@ export abstract class ZitadelMyWidget<Element extends HTMLElement> {
    *
    * @example
    * ```html
-   * <zitadel-auth-my-passkeys sign-in-url="https://auth.example.com/ui/login" />
+   * <zitadel-auth-my-passkeys signInUrl="https://auth.example.com/ui/login" />
    * ```
    */
   readonly signInUrl = input<string>();
