@@ -21054,6 +21054,7 @@ type CompleteMyPasskeyRegistrationForbidden struct {
 	Type                CompleteMyPasskeyRegistrationForbiddenType
 	AuthCsrfInvalid     AuthCsrfInvalid
 	SessProjectMismatch SessProjectMismatch
+	UserPasskeyDisabled UserPasskeyDisabled
 	UserSignInRequired  UserSignInRequired
 }
 
@@ -21064,6 +21065,7 @@ type CompleteMyPasskeyRegistrationForbiddenType string
 const (
 	AuthCsrfInvalidCompleteMyPasskeyRegistrationForbidden     CompleteMyPasskeyRegistrationForbiddenType = "auth.csrf_invalid"
 	SessProjectMismatchCompleteMyPasskeyRegistrationForbidden CompleteMyPasskeyRegistrationForbiddenType = "sess.project_mismatch"
+	UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden CompleteMyPasskeyRegistrationForbiddenType = "user.passkey_disabled"
 	UserSignInRequiredCompleteMyPasskeyRegistrationForbidden  CompleteMyPasskeyRegistrationForbiddenType = "user.sign_in_required"
 )
 
@@ -21075,6 +21077,11 @@ func (s CompleteMyPasskeyRegistrationForbidden) IsAuthCsrfInvalid() bool {
 // IsSessProjectMismatch reports whether CompleteMyPasskeyRegistrationForbidden is SessProjectMismatch.
 func (s CompleteMyPasskeyRegistrationForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchCompleteMyPasskeyRegistrationForbidden
+}
+
+// IsUserPasskeyDisabled reports whether CompleteMyPasskeyRegistrationForbidden is UserPasskeyDisabled.
+func (s CompleteMyPasskeyRegistrationForbidden) IsUserPasskeyDisabled() bool {
+	return s.Type == UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden
 }
 
 // IsUserSignInRequired reports whether CompleteMyPasskeyRegistrationForbidden is UserSignInRequired.
@@ -21121,6 +21128,27 @@ func (s CompleteMyPasskeyRegistrationForbidden) GetSessProjectMismatch() (v Sess
 func NewSessProjectMismatchCompleteMyPasskeyRegistrationForbidden(v SessProjectMismatch) CompleteMyPasskeyRegistrationForbidden {
 	var s CompleteMyPasskeyRegistrationForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserPasskeyDisabled sets CompleteMyPasskeyRegistrationForbidden to UserPasskeyDisabled.
+func (s *CompleteMyPasskeyRegistrationForbidden) SetUserPasskeyDisabled(v UserPasskeyDisabled) {
+	s.Type = UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden
+	s.UserPasskeyDisabled = v
+}
+
+// GetUserPasskeyDisabled returns UserPasskeyDisabled and true boolean if CompleteMyPasskeyRegistrationForbidden is UserPasskeyDisabled.
+func (s CompleteMyPasskeyRegistrationForbidden) GetUserPasskeyDisabled() (v UserPasskeyDisabled, ok bool) {
+	if !s.IsUserPasskeyDisabled() {
+		return v, false
+	}
+	return s.UserPasskeyDisabled, true
+}
+
+// NewUserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden returns new CompleteMyPasskeyRegistrationForbidden from UserPasskeyDisabled.
+func NewUserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden(v UserPasskeyDisabled) CompleteMyPasskeyRegistrationForbidden {
+	var s CompleteMyPasskeyRegistrationForbidden
+	s.SetUserPasskeyDisabled(v)
 	return s
 }
 
@@ -27488,6 +27516,7 @@ type CreateMyPasskeyRegistrationForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
+	UserPasskeyDisabled  UserPasskeyDisabled
 	UserSignInRequired   UserSignInRequired
 }
 
@@ -27500,6 +27529,7 @@ const (
 	ProjOriginNotAllowedCreateMyPasskeyRegistrationForbidden CreateMyPasskeyRegistrationForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveCreateMyPasskeyRegistrationForbidden   CreateMyPasskeyRegistrationForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchCreateMyPasskeyRegistrationForbidden  CreateMyPasskeyRegistrationForbiddenType = "sess.project_mismatch"
+	UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden  CreateMyPasskeyRegistrationForbiddenType = "user.passkey_disabled"
 	UserSignInRequiredCreateMyPasskeyRegistrationForbidden   CreateMyPasskeyRegistrationForbiddenType = "user.sign_in_required"
 )
 
@@ -27521,6 +27551,11 @@ func (s CreateMyPasskeyRegistrationForbidden) IsProjPreviewNotLive() bool {
 // IsSessProjectMismatch reports whether CreateMyPasskeyRegistrationForbidden is SessProjectMismatch.
 func (s CreateMyPasskeyRegistrationForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchCreateMyPasskeyRegistrationForbidden
+}
+
+// IsUserPasskeyDisabled reports whether CreateMyPasskeyRegistrationForbidden is UserPasskeyDisabled.
+func (s CreateMyPasskeyRegistrationForbidden) IsUserPasskeyDisabled() bool {
+	return s.Type == UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden
 }
 
 // IsUserSignInRequired reports whether CreateMyPasskeyRegistrationForbidden is UserSignInRequired.
@@ -27609,6 +27644,27 @@ func (s CreateMyPasskeyRegistrationForbidden) GetSessProjectMismatch() (v SessPr
 func NewSessProjectMismatchCreateMyPasskeyRegistrationForbidden(v SessProjectMismatch) CreateMyPasskeyRegistrationForbidden {
 	var s CreateMyPasskeyRegistrationForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserPasskeyDisabled sets CreateMyPasskeyRegistrationForbidden to UserPasskeyDisabled.
+func (s *CreateMyPasskeyRegistrationForbidden) SetUserPasskeyDisabled(v UserPasskeyDisabled) {
+	s.Type = UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden
+	s.UserPasskeyDisabled = v
+}
+
+// GetUserPasskeyDisabled returns UserPasskeyDisabled and true boolean if CreateMyPasskeyRegistrationForbidden is UserPasskeyDisabled.
+func (s CreateMyPasskeyRegistrationForbidden) GetUserPasskeyDisabled() (v UserPasskeyDisabled, ok bool) {
+	if !s.IsUserPasskeyDisabled() {
+		return v, false
+	}
+	return s.UserPasskeyDisabled, true
+}
+
+// NewUserPasskeyDisabledCreateMyPasskeyRegistrationForbidden returns new CreateMyPasskeyRegistrationForbidden from UserPasskeyDisabled.
+func NewUserPasskeyDisabledCreateMyPasskeyRegistrationForbidden(v UserPasskeyDisabled) CreateMyPasskeyRegistrationForbidden {
+	var s CreateMyPasskeyRegistrationForbidden
+	s.SetUserPasskeyDisabled(v)
 	return s
 }
 
@@ -88655,6 +88711,52 @@ func (o OptUserNotFoundDetails) Or(d UserNotFoundDetails) UserNotFoundDetails {
 	return d
 }
 
+// NewOptUserPasskeyDisabledDetails returns new OptUserPasskeyDisabledDetails with value set to v.
+func NewOptUserPasskeyDisabledDetails(v UserPasskeyDisabledDetails) OptUserPasskeyDisabledDetails {
+	return OptUserPasskeyDisabledDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserPasskeyDisabledDetails is optional UserPasskeyDisabledDetails.
+type OptUserPasskeyDisabledDetails struct {
+	Value UserPasskeyDisabledDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserPasskeyDisabledDetails was set.
+func (o OptUserPasskeyDisabledDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserPasskeyDisabledDetails) Reset() {
+	var v UserPasskeyDisabledDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserPasskeyDisabledDetails) SetTo(v UserPasskeyDisabledDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserPasskeyDisabledDetails) Get() (v UserPasskeyDisabledDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserPasskeyDisabledDetails) Or(d UserPasskeyDisabledDetails) UserPasskeyDisabledDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserPasskeyNotFoundDetails returns new OptUserPasskeyNotFoundDetails with value set to v.
 func NewOptUserPasskeyNotFoundDetails(v UserPasskeyNotFoundDetails) OptUserPasskeyNotFoundDetails {
 	return OptUserPasskeyNotFoundDetails{
@@ -125507,6 +125609,59 @@ func (*UserNotFound) updateMyUserRes()    {}
 type UserNotFoundDetails map[string]jx.Raw
 
 func (s *UserNotFoundDetails) init() UserNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type UserPasskeyDisabled struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserPasskeyDisabledDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserPasskeyDisabled) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserPasskeyDisabled) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserPasskeyDisabled) GetDetails() OptUserPasskeyDisabledDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserPasskeyDisabled) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserPasskeyDisabled) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserPasskeyDisabled) SetDetails(val OptUserPasskeyDisabledDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserPasskeyDisabledDetails map[string]jx.Raw
+
+func (s *UserPasskeyDisabledDetails) init() UserPasskeyDisabledDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

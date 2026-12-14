@@ -200,3 +200,63 @@ func TestUserSchemaRevisionURLs(t *testing.T) {
 		})
 	}
 }
+
+// fakeSignInStatements serves the schema revisions and the identity provider
+// revisions a release pins, from memory.
+type fakeSignInStatements struct {
+	fakeUserSchemas
+	connections map[string]*domain.IDPConnection
+}
+
+func (f fakeSignInStatements) GetIDPConnectionRevision(_ context.Context, _, revisionID string) (*domain.IDPConnection, error) {
+	connection, ok := f.connections[revisionID]
+	if !ok {
+		return nil, new(database.NoRowFoundError)
+	}
+	return connection, nil
+}
+
+func TestPinnedSignInMethods(t *testing.T) {
+	t.Parallel()
+
+	withSSO := &domain.JSONSchema{URL: "sch_sso", ObjectType: new("human-user"), Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":{"password":{"enabled":false},"passkey":{"enabled":true},"sso":{"enabled":true,"providers":["google","okta","unpinned"]}}}`)}
+	withoutSSO := &domain.JSONSchema{URL: "sch_plain", ObjectType: new("human-user"), Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":{"password":{"enabled":true},"passkey":{"enabled":false},"sso":{"enabled":false,"providers":["google"]}}}`)}
+	stmts := fakeSignInStatements{
+		fakeUserSchemas: fakeUserSchemas{withSSO, withoutSSO},
+		connections: map[string]*domain.IDPConnection{
+			"rev_google": {ID: "idp_google", Slug: "google"},
+		},
+	}
+	googlePin := domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "rev_google"}
+	oktaPin := domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: "okta", RevisionID: "rev_missing"}
+
+	t.Run("a provider the release pins counts, one it does not or cannot read does not", func(t *testing.T) {
+		t.Parallel()
+		ctx := withPins(t,
+			domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: withSSO.URL},
+			googlePin,
+			oktaPin,
+		)
+		got, err := pinnedSignInMethods(ctx, stmts, "proj", withSSO.URL)
+		require.NoError(t, err)
+		assert.Equal(t, PinnedSignIn{Passkey: true, SSOConnectionIDs: []string{"idp_google"}}, got)
+	})
+
+	t.Run("a schema that turns SSO off counts no linked account", func(t *testing.T) {
+		t.Parallel()
+		ctx := withPins(t,
+			domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: withoutSSO.URL},
+			googlePin,
+		)
+		got, err := pinnedSignInMethods(ctx, stmts, "proj", withoutSSO.URL)
+		require.NoError(t, err)
+		assert.Equal(t, PinnedSignIn{Password: true}, got)
+	})
+
+	t.Run("without a release every linked account counts", func(t *testing.T) {
+		t.Parallel()
+		got, err := pinnedSignInMethods(t.Context(), stmts, "proj", "human-user")
+		require.NoError(t, err)
+		assert.Equal(t, PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, got)
+	})
+}

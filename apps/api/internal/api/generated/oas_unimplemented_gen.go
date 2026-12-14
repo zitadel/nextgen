@@ -431,6 +431,9 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
 // failed.
 //
+// When the user's schema turns passkey sign-in off in the release that serves the request, the request
+// is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
+//
 // The relying party is the host of the request's `Origin` header, which browsers send automatically
 // and the project must admit. With `project_id`, the registration starts only when the session belongs
 // to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`

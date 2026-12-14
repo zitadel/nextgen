@@ -800,7 +800,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrUserPasswordTooLong().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrUserPasswordDisabled().Code:
+	case domain.ErrUserPasswordDisabled().Code, domain.ErrUserPasskeyDisabled().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:
 		// Outside the /users endpoints (which answer req.invalid, see

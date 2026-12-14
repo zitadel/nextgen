@@ -2017,7 +2017,7 @@
         "operationId": "createMyPasskeyRegistration",
         "x-zitadel-self": true,
         "summary": "Begin registering a passkey for me",
-        "description": "Starts a WebAuthn registration for the signed-in user and returns the\noptions for `navigator.credentials.create()`. Complete it with\n`completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) within five\nminutes. Passkeys the user already has are excluded.\n\nA passkey is a new way into the account, so the session must have signed\nin within the last 15 minutes, and since the user's current password was\nset. Otherwise the request answers `403 user.sign_in_required`: sign in\nagain and retry. `details.details.reason` says which rule failed.\n\nThe relying party is the host of the request's `Origin` header, which\nbrowsers send automatically and the project must admit. With `project_id`,\nthe registration starts only when the session belongs to that project. The\nrequest carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`\nreturns.\n",
+        "description": "Starts a WebAuthn registration for the signed-in user and returns the\noptions for `navigator.credentials.create()`. Complete it with\n`completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) within five\nminutes. Passkeys the user already has are excluded.\n\nA passkey is a new way into the account, so the session must have signed\nin within the last 15 minutes, and since the user's current password was\nset. Otherwise the request answers `403 user.sign_in_required`: sign in\nagain and retry. `details.details.reason` says which rule failed.\n\nWhen the user's schema turns passkey sign-in off in the release that serves\nthe request, the request is refused with `user.passkey_disabled` before the\nsign-in check, and nothing changes.\n\nThe relying party is the host of the request's `Origin` header, which\nbrowsers send automatically and the project must admit. With `project_id`,\nthe registration starts only when the session belongs to that project. The\nrequest carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`\nreturns.\n",
         "tags": [
           "Users"
         ],
@@ -2063,7 +2063,7 @@
           },
           "403": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden",
-            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, the CSRF token is missing,\nor the project does not admit the `Origin`.\n"
+            "description": "`user.sign_in_required`: sign in again. `user.passkey_disabled` when the\nuser's schema turns passkey sign-in off in the release that serves the\nrequest. Otherwise the session belongs to a different project than\n`project_id`, the CSRF token is missing, or the project does not admit\nthe `Origin`.\n"
           },
           "404": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
@@ -2146,7 +2146,7 @@
           },
           "403": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden",
-            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+            "description": "`user.sign_in_required`: sign in again. `user.passkey_disabled` when the\nuser's schema turns passkey sign-in off in the release that serves the\nrequest. Otherwise the session belongs to a different project than\n`project_id`, or the CSRF token is missing.\n"
           },
           "404": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
@@ -18098,6 +18098,26 @@
           }
         ]
       },
+      "user-passkey_disabled": {
+        "description": "Passkey sign-in is turned off for this user.\n\nError code: user.passkey_disabled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.passkey_disabled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "attempt-id": {
         "type": "string",
         "pattern": "^att_[a-zA-Z0-9_-]+$",
@@ -33261,6 +33281,13 @@
           "message": "This is the only way the user can sign in. Set a password or add a passkey first."
         }
       },
+      "user-passkey_disabled": {
+        "summary": "user.passkey_disabled",
+        "value": {
+          "code": "user.passkey_disabled",
+          "message": "Passkey sign-in is turned off for this user."
+        }
+      },
       "sch-not_found": {
         "summary": "sch.not_found",
         "value": {
@@ -36591,6 +36618,9 @@
                   "$ref": "#/components/schemas/sess-project_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/user-passkey_disabled"
+                },
+                {
                   "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
@@ -36601,6 +36631,7 @@
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.passkey_disabled": "#/components/schemas/user-passkey_disabled",
                   "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
@@ -36617,6 +36648,9 @@
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.passkey_disabled": {
+                "$ref": "#/components/examples/user-passkey_disabled"
               },
               "user.sign_in_required": {
                 "$ref": "#/components/examples/user-sign_in_required"
@@ -36776,6 +36810,9 @@
                   "$ref": "#/components/schemas/sess-project_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/user-passkey_disabled"
+                },
+                {
                   "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
@@ -36784,6 +36821,7 @@
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.passkey_disabled": "#/components/schemas/user-passkey_disabled",
                   "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
@@ -36794,6 +36832,9 @@
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.passkey_disabled": {
+                "$ref": "#/components/examples/user-passkey_disabled"
               },
               "user.sign_in_required": {
                 "$ref": "#/components/examples/user-sign_in_required"

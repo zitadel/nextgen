@@ -187,32 +187,70 @@ func isUserSchemaID(ref string) bool {
 	return err == nil && u.IsAbs()
 }
 
-// pinnedSignInMethods reads whether the user's schema, as the release that
-// serves the request pins it, turns password and passkey sign-in on. A request
-// with no release, or a release that pins no revision of the schema, turns
-// nothing off.
+// PinnedSignIn is the set of ways in a user's schema, as the release that
+// serves the request pins it, lets the user sign in.
+type PinnedSignIn struct {
+	Password bool
+	Passkey  bool
+	// SSOAll is set when nothing is pinned, so every linked account counts.
+	SSOAll bool
+	// SSOConnectionIDs are the connections whose linked accounts count: the
+	// providers the schema turns SSO on for, each at the revision the release
+	// pins. A provider the release does not pin counts for nothing.
+	SSOConnectionIDs []string
+}
+
+// pinnedSignInStatements reads the schema revisions a release pins and the
+// identity provider revisions it pins beside them.
+type pinnedSignInStatements interface {
+	userSchemaReader
+	GetIDPConnectionRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
+}
+
+// pinnedSignInMethods reads which ways in the user's schema, as the release that
+// serves the request pins it, turns on. A request with no release, or a release
+// that pins no revision of the schema, turns nothing off.
 //
 // @param ctx the request context, which carries the release that serves it.
-// @param stmts reads the schema revisions.
+// @param stmts reads the schema revisions and the identity provider revisions.
 // @param projectID the project the user lives in.
 // @param schemaURL the schema the user record names.
-// @returns whether password and passkey sign-in are enabled.
-// @throws domain.ErrJSONSchemaNotFound when the schema is unknown, or an internal error when the pinned revision cannot be read.
-func pinnedSignInMethods(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string) (password, passkey bool, err error) {
+// @returns the ways in the schema turns on.
+// @throws domain.ErrJSONSchemaNotFound when the schema is unknown, or an internal error when a pinned revision cannot be read.
+func pinnedSignInMethods(ctx context.Context, stmts pinnedSignInStatements, projectID, schemaURL string) (PinnedSignIn, error) {
 	resolution := RuntimeResolutionFromContext(ctx)
 	if resolution == nil || resolution.Release == nil {
-		return true, true, nil
+		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
 	}
 	document, err := pinnedUserSchemaDocument(ctx, stmts, projectID, schemaURL, resolution.Release.Pins(domain.ReleasePointerKindSchema))
 	if err != nil {
-		return false, false, err
+		return PinnedSignIn{}, err
 	}
 	if document == nil {
-		return true, true, nil
+		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
 	}
 	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
 	if err != nil {
-		return false, false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+		return PinnedSignIn{}, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
 	}
-	return authMethods.IsEnabled("password"), authMethods.IsEnabled("passkey"), nil
+	methods := PinnedSignIn{Password: authMethods.IsEnabled("password"), Passkey: authMethods.IsEnabled("passkey")}
+	if !authMethods.IsEnabled("sso") {
+		return methods, nil
+	}
+	pins := resolution.Release.Pins(domain.ReleasePointerKindIDP)
+	for _, slug := range authMethods.SSOProviders() {
+		pin, ok := pins[slug]
+		if !ok {
+			continue
+		}
+		connection, err := stmts.GetIDPConnectionRevision(ctx, projectID, pin.RevisionID)
+		if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+			continue
+		}
+		if err != nil {
+			return PinnedSignIn{}, domain.ErrInternal(err).WithMessage("failed to read pinned identity provider")
+		}
+		methods.SSOConnectionIDs = append(methods.SSOConnectionIDs, connection.ID)
+	}
+	return methods, nil
 }

@@ -1496,7 +1496,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		return events
 	}
 	run := func(stmts *servicemocks.MockAllStatements, password, passkey bool) error {
-		return service.NewUnlinkIdentityUserAction(project, user, session, link, password, passkey).Apply(t.Context(), stmts)
+		return service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{Password: password, Passkey: passkey, SSOAll: true}).Apply(t.Context(), stmts)
 	}
 
 	t.Run("a sign-in outside the window is refused before the link is read", func(t *testing.T) {
@@ -1580,6 +1580,33 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		assert.ErrorIs(t, run(stmts, false, true), domain.ErrUserLastSignInMethod())
 	})
 
+	t.Run("a linked account whose provider the schema does not enable is no way in", func(t *testing.T) {
+		t.Parallel()
+		stmts := found(t)
+
+		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
+	})
+
+	t.Run("only the links of a provider the schema enables are read, and one of them counts", func(t *testing.T) {
+		t.Parallel()
+		stmts := found(t)
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+			assert.True(t, opts.Filter.Restricts(database.Col(domain.IDPIdentityLinkFieldConnectionID)))
+			return &database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{ID: "idplink_2", ConnectionID: "conn_2"}}}, nil
+		})
+		unlinks(stmts)
+
+		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_2"}}).Apply(t.Context(), stmts))
+	})
+
+	t.Run("a provider the schema enables with no account left is not a way in", func(t *testing.T) {
+		t.Parallel()
+		stmts := found(t)
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+
+		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_2"}}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
+	})
+
 	t.Run("the platform project's person loses their personal access tokens", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
@@ -1592,7 +1619,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 			return nil
 		}).Times(2)
 
-		action := service.NewUnlinkIdentityUserAction(project, user, session, link, false, false)
+		action := service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOAll: true})
 		action.EndPersonalAccessTokensIn(project)
 		require.NoError(t, action.Apply(t.Context(), stmts))
 		require.Len(t, *events, 2)
@@ -1606,7 +1633,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link, "idplink_2"), nil)
 		unlinks(stmts)
 
-		action := service.NewUnlinkIdentityUserAction(project, user, session, link, false, false)
+		action := service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOAll: true})
 		action.EndPersonalAccessTokensIn("proj_platform")
 		require.NoError(t, action.Apply(t.Context(), stmts))
 	})
@@ -1785,7 +1812,6 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 	}, nil)
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
-	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 
 	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
 	self, err := domain.SelfFromSession(&domain.Token{ProjectID: "proj_1", UserID: "user_1"}, time.Now())

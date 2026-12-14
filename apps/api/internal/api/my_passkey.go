@@ -19,6 +19,9 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 	if err != nil {
 		return nil, err
 	}
+	if err := h.requirePasskeySignIn(ctx, self); err != nil {
+		return nil, err
+	}
 	origin, err := h.ownPasskeyOrigin(ctx, self.ProjectID(), params.Origin)
 	if err != nil {
 		return nil, err
@@ -59,6 +62,9 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.FinishUserPasskeyRegistrationRequest, params api.CompleteMyPasskeyRegistrationParams) (api.CompleteMyPasskeyRegistrationRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.requirePasskeySignIn(ctx, self); err != nil {
 		return nil, err
 	}
 	if err := h.requireRecentSignIn(ctx, self); err != nil {
@@ -120,6 +126,19 @@ func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header
 		return url.URL{}, err
 	}
 	return origin, nil
+}
+
+// requirePasskeySignIn refuses a passkey change while the user's schema, in the
+// release that serves the request, turns passkey sign-in off.
+func (h *Handler) requirePasskeySignIn(ctx context.Context, self domain.Self) error {
+	enabled, err := h.userService.PasskeySignInEnabled(ctx, service.GetPasswordInput{ProjectID: self.ProjectID(), UserID: self.UserID()})
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return domain.ErrUserPasskeyDisabled()
+	}
+	return nil
 }
 
 // requireRecentSignIn refuses unless the session of the request's cookie

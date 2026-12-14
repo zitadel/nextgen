@@ -70,7 +70,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 	}
 	action := func(passkeySignIn bool) *service.DeletePasskeyUserAction {
-		return service.NewDeletePasskeyUserAction(project, user, session, passkey, true, passkeySignIn)
+		return service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Password: true, Passkey: passkeySignIn, SSOAll: true})
 	}
 
 	t.Run("a sign-in outside the window is refused before anything is read", func(t *testing.T) {

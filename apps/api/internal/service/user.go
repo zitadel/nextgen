@@ -264,6 +264,9 @@ type UserService interface {
 	// PasswordSignInEnabled reports whether the user's schema, in the release
 	// that serves the request, turns password sign-in on.
 	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
+	// PasskeySignInEnabled reports whether the user's schema, in the release
+	// that serves the request, turns passkey sign-in on.
+	PasskeySignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
@@ -1332,7 +1335,7 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 	if err != nil {
 		return err
 	}
-	passwordSignIn, passkeySignIn, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
+	methods, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
 	if err != nil {
 		return err
 	}
@@ -1341,8 +1344,7 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 		input.Self.UserID(),
 		input.SessionID,
 		input.LinkID,
-		passwordSignIn,
-		passkeySignIn,
+		methods,
 	))
 }
 
@@ -1364,7 +1366,7 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 	if err != nil {
 		return err
 	}
-	passwordSignIn, passkeySignIn, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
+	methods, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
 	if err != nil {
 		return err
 	}
@@ -1373,8 +1375,7 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 		input.Self.UserID(),
 		input.SessionID,
 		input.PasskeyID,
-		passwordSignIn,
-		passkeySignIn,
+		methods,
 	))
 }
 
@@ -1422,9 +1423,32 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
 	defer end(&err)
 
+	methods, err := s.pinnedSignInOf(ctx, input)
+	return methods.Password, err
+}
+
+// PasskeySignInEnabled reads the user's schema the way [userService.PasswordSignInEnabled]
+// does, and reads whether that schema turns passkey sign-in on.
+//
+// @param ctx the request context, which carries the release that serves it.
+// @param input the project and the user.
+// @returns whether passkey sign-in is enabled for the user.
+// @throws domain.ErrUserNotFound when the user does not exist, or an internal error when the schema cannot be read.
+func (s *userService) PasskeySignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
+	ctx, end := startSpan(ctx, "UserService.PasskeySignInEnabled")
+	defer end(&err)
+
+	methods, err := s.pinnedSignInOf(ctx, input)
+	return methods.Passkey, err
+}
+
+// pinnedSignInOf reads the ways in the user's schema turns on, as the release
+// that serves the request pins it. Without a release nothing is turned off, and
+// the user is not read.
+func (s *userService) pinnedSignInOf(ctx context.Context, input GetPasswordInput) (PinnedSignIn, error) {
 	resolution := RuntimeResolutionFromContext(ctx)
 	if resolution == nil || resolution.Release == nil {
-		return true, nil
+		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
 	}
 	stmts := s.v2Pool.Statements()
 	user, err := stmts.GetUser(ctx, database.And(
@@ -1433,12 +1457,11 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	), UserQueryOptions{})
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return false, domain.ErrUserNotFound()
+			return PinnedSignIn{}, domain.ErrUserNotFound()
 		}
-		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+		return PinnedSignIn{}, domain.ErrInternal(err).WithMessage("failed to get user from database")
 	}
-	enabled, _, err := pinnedSignInMethods(ctx, stmts, input.ProjectID, user.SchemaURL)
-	return enabled, err
+	return pinnedSignInMethods(ctx, stmts, input.ProjectID, user.SchemaURL)
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {
@@ -1918,25 +1941,22 @@ type UnlinkIdentityUserAction struct {
 	SessionID string
 	LinkID    string
 
-	passwordSignIn bool
-	passkeySignIn  bool
+	methods PinnedSignIn
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
 }
 
 // NewUnlinkIdentityUserAction returns the action that removes one of a user's
-// identity links. passwordSignIn and passkeySignIn say whether the user's
-// schema lets them sign in with a password and with a passkey: only a method
-// the schema enables counts as another way in.
-func NewUnlinkIdentityUserAction(projectID, userID, sessionID, linkID string, passwordSignIn, passkeySignIn bool) *UnlinkIdentityUserAction {
+// identity links. methods is the set of ways in the user's schema turns on:
+// only a method the schema enables counts as another way in.
+func NewUnlinkIdentityUserAction(projectID, userID, sessionID, linkID string, methods PinnedSignIn) *UnlinkIdentityUserAction {
 	return &UnlinkIdentityUserAction{
-		ProjectID:      projectID,
-		UserID:         userID,
-		SessionID:      sessionID,
-		LinkID:         linkID,
-		passwordSignIn: passwordSignIn,
-		passkeySignIn:  passkeySignIn,
+		ProjectID: projectID,
+		UserID:    userID,
+		SessionID: sessionID,
+		LinkID:    linkID,
+		methods:   methods,
 	}
 }
 
@@ -1968,10 +1988,9 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
 	}
 	left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
-		projectID:      o.ProjectID,
-		userID:         o.UserID,
-		passwordSignIn: o.passwordSignIn,
-		passkeySignIn:  o.passkeySignIn,
+		projectID:    o.ProjectID,
+		userID:       o.UserID,
+		PinnedSignIn: o.methods,
 	}, removedSignInMethod{linkID: link.ID})
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")

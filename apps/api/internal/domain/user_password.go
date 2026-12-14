@@ -40,6 +40,13 @@ func ErrUserPasskeyNotFound() Error {
 	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
 }
 
+// ErrUserPasskeyDisabled refuses a passkey registration for a user whose schema,
+// in the release that serves the request, turns passkey sign-in off with
+// x-auth-methods.passkey.enabled.
+func ErrUserPasskeyDisabled() Error {
+	return newError("user.passkey_disabled", "Passkey sign-in is turned off for this user.", nil, nil)
+}
+
 // ErrUserSignInRequired refuses a change to the caller's own account that
 // needs a recent sign-in, such as adding or removing a passkey: their session
 // last proved a credential longer ago than [PersonalAccessTokenSignInWindow],
