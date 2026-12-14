@@ -1186,10 +1186,10 @@ func returnsError(fn *types.Func) bool {
 // leaves the value as it was. A write through a pointer cannot be followed, so
 // taking the address counts as one.
 func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
-	types_ := info.pkg.TypesInfo
+	typeInfo := info.pkg.TypesInfo
 	isParam := func(e ast.Expr) bool {
 		ident, ok := ast.Unparen(e).(*ast.Ident)
-		return ok && types_.Uses[ident] == v
+		return ok && typeInfo.Uses[ident] == v
 	}
 	trimsItself := func(e ast.Expr) bool {
 		call, ok := ast.Unparen(e).(*ast.CallExpr)
@@ -1200,7 +1200,7 @@ func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
 		if !ok {
 			return false
 		}
-		callee, ok := types_.Uses[fun.Sel].(*types.Func)
+		callee, ok := typeInfo.Uses[fun.Sel].(*types.Func)
 		text := constant.StringVal(value)
 		return ok && callee.FullName() == "strings.TrimSpace" && strings.TrimSpace(text) == text
 	}
