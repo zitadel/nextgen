@@ -147,7 +147,7 @@ func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header
 	if !ok || origin.Hostname() == "" {
 		return url.URL{}, domain.ErrRequestInvalid().WithMessage("An Origin header with a host is required to register a passkey.")
 	}
-	if err := h.admitOrigin(ctx, projectID, origin.String()); err != nil {
+	if _, err := h.admitOrigin(ctx, projectID, origin.String()); err != nil {
 		return url.URL{}, err
 	}
 	return origin, nil

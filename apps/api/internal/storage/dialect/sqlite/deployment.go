@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -23,19 +24,32 @@ const (
 	createDeploymentOriginsStmt = `INSERT INTO deployment_origins` +
 		` (project_id, deployment_id, origin, release_id, origin_kind, deployed_at, seq)` +
 		` SELECT ?, ?, json_extract(value, '$.origin'), ?, ?, ?, json_extract(value, '$.seq') FROM json_each(?)`
-	deploymentQuery = `SELECT project_id, id, release_id, origin_kind, metadata, deployed_at FROM deployments`
+	deploymentColumns = `project_id, id, release_id, origin_kind, metadata, deployed_at`
+
+	// deploymentTargetsColumn reads a deployment's targets in the same
+	// statement as its row so deployment reads take one round trip.
+	deploymentTargetsColumn = `COALESCE((SELECT json_group_array(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id), '[]')`
+
+	// liveDeploymentSelect and liveDeploymentFrom frame a deployment read
+	// whose targets column keeps only the targets live at an instant: the
+	// deployment.RowServes condition goes between them.
+	liveDeploymentSelect = `SELECT ` + deploymentColumns + `, COALESCE((SELECT json_group_array(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id AND `
+	liveDeploymentFrom = `), '[]') FROM ` + deploymentsTable
+
+	deploymentQuery = `SELECT ` + deploymentColumns + `, ` + deploymentTargetsColumn + ` FROM ` + deploymentsTable
 )
 
 var (
 	deploymentTables = deployment.Tables{Deployments: deploymentsTable, Origins: originsTable, Previews: previewsTable, ProjectOrigins: "project_origins"}
 	deploymentSchema = deployment.NewSchema(deploymentTables)
 
-	originsQuery        = deployment.OriginsSelect(originsTable) + ` WHERE t.project_id = ? AND t.deployment_id IN (SELECT value FROM json_each(?))`
 	newestPerOriginStmt = deployment.OriginsSelect(originsTable) +
 		` WHERE t.project_id = ? AND t.origin IN (SELECT value FROM json_each(?)) AND NOT ` + deployment.NewerOriginRowExists(originsTable)
-	liveOriginsStmt    = originsQuery + ` AND ` + deployment.RowServes(deploymentTables, "?")
-	liveDeploymentStmt = deploymentQuery + ` WHERE project_id = ?1 AND id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
+	liveDeploymentStmt = liveDeploymentSelect + deployment.RowServes(deploymentTables, "?3") + liveDeploymentFrom + ` WHERE project_id = ?1 AND id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
 		` WHERE t.project_id = ?1 AND t.origin = ?2 AND ` + deployment.OriginRowServes(deploymentTables, "?3") + `)`
+	liveRowServesParts = strings.Split(deployment.RowServes(deploymentTables, "\x00"), "\x00")
 )
 
 type deploymentStatements struct{ statement }
@@ -109,17 +123,15 @@ func (ds deploymentStatements) GetDeploymentByID(ctx context.Context, projectID,
 	}, deploymentSchema); err != nil {
 		return nil, err
 	}
-	return ds.getOne(ctx, nil, compiler.String(), compiler.args...)
+	return ds.getOne(ctx, compiler.String(), compiler.args...)
 }
 
 // GetLiveDeployment implements [service.DeploymentStatements].
 func (ds deploymentStatements) GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error) {
-	return ds.getOne(ctx, &now, liveDeploymentStmt, projectID, origin, now.UnixNano())
+	return ds.getOne(ctx, liveDeploymentStmt, projectID, origin, now.UnixNano())
 }
 
-// getOne reads one deployment with its origins: all of them, or with liveAt
-// only those still serving then.
-func (ds deploymentStatements) getOne(ctx context.Context, liveAt *time.Time, query string, args ...any) (*domain.Deployment, error) {
+func (ds deploymentStatements) getOne(ctx context.Context, query string, args ...any) (*domain.Deployment, error) {
 	rows, err := ds.client.Query(ctx, query, args...)
 	if err != nil {
 		return nil, wrapError(err)
@@ -127,9 +139,6 @@ func (ds deploymentStatements) getOne(ctx context.Context, liveAt *time.Time, qu
 	entity, err := collectExactlyOneRow(rows, scanDeployment)
 	if err != nil {
 		return nil, wrapError(err)
-	}
-	if err := ds.attachTargets(ctx, entity.ProjectID, []*domain.Deployment{entity}, liveAt); err != nil {
-		return nil, err
 	}
 	return entity, nil
 }
@@ -145,14 +154,7 @@ func (ds deploymentStatements) GetDeploymentsByIDs(ctx context.Context, projectI
 	}, deploymentSchema); err != nil {
 		return nil, err
 	}
-	items, err := ds.collect(ctx, compiler.String(), compiler.args...)
-	if err != nil {
-		return nil, err
-	}
-	if err := ds.attachTargets(ctx, projectID, items, nil); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return ds.collect(ctx, compiler.String(), compiler.args...)
 }
 
 // ListDeployments implements [service.DeploymentStatements].
@@ -169,7 +171,8 @@ func (ds deploymentStatements) list(ctx context.Context, filter *database.ListOp
 	items, nextCursor, err := pagination.Page(filter.Pagination, deploymentSchema, func(limit uint32) ([]*domain.Deployment, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, deploymentQuery, filter, deploymentSchema, deploymentsTable, "id"); err != nil {
+		writeDeploymentSelect(&compiler, liveAt)
+		if err := compileList(ctx, &compiler, "", filter, deploymentSchema, deploymentsTable, "id"); err != nil {
 			return nil, err
 		}
 		return ds.collect(ctx, compiler.String(), compiler.args...)
@@ -177,12 +180,22 @@ func (ds deploymentStatements) list(ctx context.Context, filter *database.ListOp
 	if err != nil {
 		return nil, err
 	}
-	if len(items) > 0 {
-		if err := ds.attachTargets(ctx, items[0].ProjectID, items, liveAt); err != nil {
-			return nil, err
-		}
-	}
 	return &database.ListResult[*domain.Deployment]{Items: items, NextCursor: nextCursor}, nil
+}
+
+func writeDeploymentSelect(c *statementCompiler, liveAt *time.Time) {
+	if liveAt == nil {
+		c.WriteString(deploymentQuery)
+		return
+	}
+	c.WriteString(liveDeploymentSelect)
+	for i, part := range liveRowServesParts {
+		if i > 0 {
+			c.WriteArg(liveAt.UnixNano())
+		}
+		c.WriteString(part)
+	}
+	c.WriteString(liveDeploymentFrom)
 }
 
 func (ds deploymentStatements) collect(ctx context.Context, query string, args ...any) ([]*domain.Deployment, error) {
@@ -195,23 +208,6 @@ func (ds deploymentStatements) collect(ctx context.Context, query string, args .
 		return nil, wrapError(err)
 	}
 	return items, nil
-}
-
-func (ds deploymentStatements) attachTargets(ctx context.Context, projectID string, items []*domain.Deployment, liveAt *time.Time) error {
-	ids, err := encodeJSON(deployment.DeploymentIDs(items))
-	if err != nil {
-		return err
-	}
-	query, args := originsQuery, []any{projectID, ids}
-	if liveAt != nil {
-		query, args = liveOriginsStmt, append(args, liveAt.UnixNano())
-	}
-	rows, err := ds.collectOrigins(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	deployment.AttachTargets(items, rows)
-	return nil
 }
 
 func (ds deploymentStatements) collectOrigins(ctx context.Context, query string, args ...any) ([]domain.OriginDeployment, error) {
@@ -242,6 +238,7 @@ func scanDeployment(rows *sql.Rows) (*domain.Deployment, error) {
 		scanned      deployment.Row
 		metadata     string
 		deployedNano int64
+		targets      string
 	)
 	if err := rows.Scan(
 		&scanned.ProjectID,
@@ -250,11 +247,13 @@ func scanDeployment(rows *sql.Rows) (*domain.Deployment, error) {
 		&scanned.OriginKind,
 		&metadata,
 		&deployedNano,
+		&targets,
 	); err != nil {
 		return nil, err
 	}
 	scanned.Metadata = []byte(metadata)
 	scanned.DeployedAt = timeFromUnixNano(deployedNano)
+	scanned.Targets = []byte(targets)
 	return deployment.ToDomain(scanned)
 }
 

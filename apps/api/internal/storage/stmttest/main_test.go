@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/dbtest"
 	"github.com/zitadel/nextgen/internal/storage/dialect/schematest"
@@ -25,6 +26,7 @@ type dialectOpener struct {
 	insertFlowDefinitionAt func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error
 	insertUserPasswordAt   func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error
 	reactivateUser         func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error
+	setCatalogStatus       func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error
 	schemaNullability      []schematest.ColumnNullability
 	liveNullability        func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error)
 }
@@ -41,6 +43,7 @@ func registerDialect(
 	insertFlowDefinitionAt func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error,
 	insertUserPasswordAt func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error,
 	reactivateUser func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error,
+	setCatalogStatus func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error,
 	schemaNullability []schematest.ColumnNullability,
 	liveNullability func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error),
 ) {
@@ -50,6 +53,7 @@ func registerDialect(
 		insertFlowDefinitionAt: insertFlowDefinitionAt,
 		insertUserPasswordAt:   insertUserPasswordAt,
 		reactivateUser:         reactivateUser,
+		setCatalogStatus:       setCatalogStatus,
 		schemaNullability:      schemaNullability, liveNullability: liveNullability,
 	})
 }
@@ -75,7 +79,10 @@ type dialect struct {
 	insertUserPasswordAt func(ctx context.Context, projectID, id, userID, encodedHash string, createdAt time.Time) error
 	// reactivateUser sets a deactivated user back to active, which no product
 	// statement does yet.
-	reactivateUser    func(ctx context.Context, projectID, userID string) error
+	reactivateUser func(ctx context.Context, projectID, userID string) error
+	// setCatalogStatus sets an authz catalog's status, which lets a test
+	// stage a database with no active system catalog.
+	setCatalogStatus  func(ctx context.Context, catalogID string, status domain.AuthzCatalogStatus) error
 	schemaNullability []schematest.ColumnNullability
 	liveNullability   func(ctx context.Context) (map[string]map[string]bool, error)
 }
@@ -119,6 +126,7 @@ func run(m *testing.M) int {
 		insertFlowDefinitionAt := opener.insertFlowDefinitionAt
 		insertUserPasswordAt := opener.insertUserPasswordAt
 		reactivateUser := opener.reactivateUser
+		setCatalogStatus := opener.setCatalogStatus
 		liveNullability := opener.liveNullability
 		dialects = append(dialects, dialect{
 			name:  opener.name,
@@ -141,6 +149,9 @@ func run(m *testing.M) int {
 			},
 			reactivateUser: func(ctx context.Context, projectID, userID string) error {
 				return reactivateUser(ctx, pool, projectID, userID)
+			},
+			setCatalogStatus: func(ctx context.Context, catalogID string, status domain.AuthzCatalogStatus) error {
+				return setCatalogStatus(ctx, pool, catalogID, status)
 			},
 			schemaNullability: opener.schemaNullability,
 			liveNullability: func(ctx context.Context) (map[string]map[string]bool, error) {

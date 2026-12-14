@@ -9517,6 +9517,15 @@
             },
             {
               "kind": "field",
+              "name": "signedOut",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "`true` once the last read found no session for this host, so there is no one to show."
+            },
+            {
+              "kind": "field",
               "name": "loading",
               "type": {
                 "text": "boolean"

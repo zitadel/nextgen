@@ -3,6 +3,8 @@
 package sqlite
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,6 +19,8 @@ import (
 // unique index match (#2377). A plan that walks the project's users and probes
 // their attributes per row is quadratic in the number of users. SQLite plans
 // do not depend on statistics, so an empty database shows the production plan.
+// GetUser builds its own statement (attributes inline), and it is the one the
+// login and SSO identifier lookups run, so both reads are explained.
 func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 	projectFilter := database.Equal(database.Col(domain.UserFieldProjectID), "proj-plan")
 	for _, tt := range []struct {
@@ -49,23 +53,37 @@ func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 			unique:       "SEARCH user_attributes USING INDEX idx_user_attributes_unique (project_id=? AND key=? AND value_hash=? AND unique_team_id=?)",
 		},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{userQuery}}
-			// Unrestricted, as the login lookups run.
-			ctx := service.WithAuthzListUnrestricted(t.Context())
-			_, err := newUserStatements(rec).ListUsers(ctx,
-				&database.ListOptions[domain.UserField]{Filter: tt.filter},
-				service.UserQueryOptions{
-					Attributes:           []domain.Attribute{{Key: "email", Value: "alice@example.com"}},
-					UniqueAttributesOnly: true,
-					UniqueTeamID:         tt.uniqueTeamID,
-				},
-			)
-			require.NoError(t, err)
-			plan := explainQueryPlan(t, rec.last(t))
+		opts := service.UserQueryOptions{
+			Attributes:           []domain.Attribute{{Key: "email", Value: "alice@example.com"}},
+			UniqueAttributesOnly: true,
+			UniqueTeamID:         tt.uniqueTeamID,
+		}
+		for _, read := range []struct {
+			name string
+			run  func(ctx context.Context, us userStatements) error
+		}{
+			{"ListUsers", func(ctx context.Context, us userStatements) error {
+				_, err := us.ListUsers(ctx, &database.ListOptions[domain.UserField]{Filter: tt.filter}, opts)
+				return err
+			}},
+			{"GetUser", func(ctx context.Context, us userStatements) error {
+				_, err := us.GetUser(ctx, tt.filter, opts)
+				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+					return nil
+				}
+				return err
+			}},
+		} {
+			t.Run(tt.name+"/"+read.name, func(t *testing.T) {
+				rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{"SELECT " + userColumns}}
+				// Unrestricted, as the login lookups run.
+				ctx := service.WithAuthzListUnrestricted(t.Context())
+				require.NoError(t, read.run(ctx, newUserStatements(rec)))
+				plan := explainQueryPlan(t, rec.last(t))
 
-			assert.Contains(t, plan, "SEARCH users USING INDEX sqlite_autoindex_users_1 (project_id=? AND id=?)")
-			assert.Contains(t, plan, tt.unique)
-		})
+				assert.Contains(t, plan, "SEARCH users USING INDEX sqlite_autoindex_users_1 (project_id=? AND id=?)")
+				assert.Contains(t, plan, tt.unique)
+			})
+		}
 	}
 }
