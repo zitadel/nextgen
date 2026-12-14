@@ -1684,7 +1684,9 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now())},
 	}, nil)
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
-	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
+	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1", ConnectionID: "conn_off"}, nil)
+	stmts.EXPECT().DeleteIDPIdentityLink(gomock.Any(), "proj_1", "user_1", "idplink_1").Return(nil)
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
 	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
 	self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeSessionToken, ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_1")}, time.Now())
@@ -1695,9 +1697,11 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		RevisionID: pinned,
 	}}}})
 
+	// The link's provider is off in the pinned schema, so the link is no way in
+	// and its removal takes none away.
 	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, LinkID: "idplink_1"})
 
-	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
+	require.NoError(t, err)
 }
 
 // A caller that has read the user names its schema, and the user is not read

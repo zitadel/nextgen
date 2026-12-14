@@ -160,11 +160,12 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		assert.ErrorIs(t, run(stmts, false, true), domain.ErrUserLastSignInMethod())
 	})
 
-	t.Run("a linked account whose provider the schema does not enable is no way in", func(t *testing.T) {
+	t.Run("a linked account whose provider the schema does not enable is no way in, so its removal takes none away", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
+		unlinks(stmts)
 
-		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
+		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts))
 	})
 
 	t.Run("only the links of a provider the schema enables are read, and one of them counts", func(t *testing.T) {
@@ -176,7 +177,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		})
 		unlinks(stmts)
 
-		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_2"}}).Apply(t.Context(), stmts))
+		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_1", "conn_2"}}).Apply(t.Context(), stmts))
 	})
 
 	t.Run("a provider the schema enables with no account left is not a way in", func(t *testing.T) {
@@ -184,7 +185,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		stmts := found(t)
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 
-		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_2"}}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
+		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_1", "conn_2"}}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
 	})
 
 	t.Run("the platform project's person loses their personal access tokens", func(t *testing.T) {
