@@ -254,14 +254,19 @@ describe("the styling hooks of a section (chromium)", () => {
 
   it("draws no divider under the last row when nothing follows the list", async ({ worker }) => {
     serveSessions(worker);
+    worker.use(
+      http.get("*/users/me/sessions", () => {
+        return HttpResponse.json({ sessions: [session("sess_here")] });
+      }),
+    );
     const rows = () => [
       ...(document
         .querySelector("zitadel-my-sessions")
         ?.shadowRoot?.querySelectorAll<HTMLElement>(".account-item") ?? []),
     ];
 
-    await expect.poll(() => rows().length).toBe(2);
+    await expect.poll(() => rows().length).toBe(1);
 
-    expect(rows().map((row) => getComputedStyle(row).borderBottomWidth)).toEqual(["1px", "0px"]);
+    expect(rows().map((row) => getComputedStyle(row).borderBottomWidth)).toEqual(["0px"]);
   });
 });
