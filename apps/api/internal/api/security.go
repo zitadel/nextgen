@@ -329,7 +329,16 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	if _, ok := GetScopeContext(ctx); ok {
 		return ctx, nil
 	}
-	token, err := s.tokenService.IntrospectToken(ctx, t.APIKey)
+	var (
+		token         *domain.Token
+		sessionStatus *service.SessionTokenStatus
+		err           error
+	)
+	if introspector, ok := s.tokenService.(service.SessionTokenIntrospector); ok {
+		token, sessionStatus, err = introspector.IntrospectSessionToken(ctx, t.APIKey)
+	} else {
+		token, err = s.tokenService.IntrospectToken(ctx, t.APIKey)
+	}
 	if err != nil {
 		return nil, introspectionFailure(err)
 	}
@@ -338,6 +347,9 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
 	ctx = context.WithValue(ctx, sessionTokenKey{}, token)
+	if sessionStatus != nil {
+		ctx = context.WithValue(ctx, sessionTokenStatusKey{}, *sessionStatus)
+	}
 	if token.UserID == "" && userBoundSessionOperations[operationName] {
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
@@ -750,6 +762,16 @@ var secretHashOperations = map[api.OperationName]bool{
 }
 
 type sessionTokenKey struct{}
+
+// sessionTokenStatusKey carries the live session header joined onto the token
+// lookup during HandleSessionCookie, so CSRF and logout endpoints skip a second
+// multi-table GetSessionByID query.
+type sessionTokenStatusKey struct{}
+
+func sessionTokenStatusFromContext(ctx context.Context) (service.SessionTokenStatus, bool) {
+	v, ok := ctx.Value(sessionTokenStatusKey{}).(service.SessionTokenStatus)
+	return v, ok
+}
 
 // sessionCookieKey carries the raw session cookie value of a request the
 // cookie authenticated, so GET /sessions/me/csrf can derive its CSRF token.

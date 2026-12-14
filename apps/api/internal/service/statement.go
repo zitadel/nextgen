@@ -561,6 +561,15 @@ type TeamMembershipStatements interface {
 // 	Transactioner[TokenStatements]
 // }
 
+// SessionTokenStatus is the live session header joined onto a session token
+// lookup so session-cookie endpoints (CSRF, logout) can verify liveness in the
+// same round trip without running a second GetSessionByID join.
+type SessionTokenStatus struct {
+	Exists         bool
+	CurrentTokenID string
+	ExpiresAt      time.Time
+}
+
 type TokenStatements interface {
 	Statements
 	CreateToken(ctx context.Context, entity *domain.Token) error
@@ -569,6 +578,9 @@ type TokenStatements interface {
 	// owning user is currently active, in one round trip, or a
 	// [database.NoRowFoundError].
 	GetTokenForVerification(ctx context.Context, projectID, tokenID string) (token *domain.Token, ownerActive bool, err error)
+	// GetTokenWithSession reads the token together with its linked session's
+	// current token_id and expires_at in one round trip.
+	GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, SessionTokenStatus, error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
 	// DeleteTokenByID deletes the token. deleted is false when no row matched;
 	// that is no error, so callers that emit auth.token.revoked skip the event.
@@ -1163,6 +1175,12 @@ type ResourceScopeStatements interface {
 	GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeInProject(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error)
+	// LookupResourceScopeInProject finds the scope row for resourceID within
+	// projectID in one round trip, preferring preferredKind when multiple kinds
+	// share resourceID in the same project. Returns a [database.NoRowFoundError]
+	// when absent, or [database.MultipleRowsFoundError] when multiple non-matching
+	// kinds exist.
+	LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	ExistsResourceScopeElsewhere(ctx context.Context, kind domain.ResourceKind, resourceID, excludeProjectID string) (bool, error)
 	DeleteResourceScope(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) error
 }

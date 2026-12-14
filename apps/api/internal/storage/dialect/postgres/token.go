@@ -44,6 +44,15 @@ LEFT JOIN zitadel_nextgen.users u
 	ON u.project_id = t.project_id AND u.id = t.user_id
 WHERE t.project_id = $1 AND t.token_id = $2`
 
+const getTokenWithSessionStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
+	t.session_id, t.oidc_session_id, t.saml_session_id,
+	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
+	s.id, s.token_id, s.expires_at
+FROM zitadel_nextgen.tokens t
+LEFT JOIN zitadel_nextgen.sessions s
+	ON s.project_id = t.project_id AND s.id = t.session_id
+WHERE t.project_id = $1 AND t.token_id = $2`
+
 type tokenStatements struct{ statement }
 
 func newTokenStatements(client queryExecutor) tokenStatements {
@@ -186,6 +195,44 @@ func (ts tokenStatements) GetTokenForVerification(ctx context.Context, projectID
 		return nil, false, wrapError(err)
 	}
 	return got.token, got.ownerActive, nil
+}
+
+// GetTokenWithSession implements [service.TokenStatements].
+func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, service.SessionTokenStatus, error) {
+	rows, err := ts.client.Query(ctx, getTokenWithSessionStmt, projectID, tokenID)
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	type result struct {
+		token  *domain.Token
+		status service.SessionTokenStatus
+	}
+	got, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (result, error) {
+		var (
+			sessionID        *string
+			sessionTokenID   *string
+			sessionExpiresAt *time.Time
+		)
+		token, err := ts.scanTokenWith(row, &sessionID, &sessionTokenID, &sessionExpiresAt)
+		if err != nil {
+			return result{}, err
+		}
+		var status service.SessionTokenStatus
+		if sessionID != nil {
+			status.Exists = true
+			if sessionTokenID != nil {
+				status.CurrentTokenID = *sessionTokenID
+			}
+			if sessionExpiresAt != nil {
+				status.ExpiresAt = *sessionExpiresAt
+			}
+		}
+		return result{token: token, status: status}, nil
+	})
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	return got.token, got.status, nil
 }
 
 func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, error) {

@@ -147,6 +147,10 @@ func (s stubAuthzStmts) GetResourceScopeByIDInProject(_ context.Context, project
 	return scope, nil
 }
 
+func (s stubAuthzStmts) LookupResourceScopeInProject(ctx context.Context, _ domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	return s.GetResourceScopeByIDInProject(ctx, projectID, resourceID)
+}
+
 func (s stubAuthzStmts) ExistsResourceScopeElsewhere(_ context.Context, kind domain.ResourceKind, resourceID, excludeProjectID string) (bool, error) {
 	if s.elsewhere != nil {
 		if v, ok := s.elsewhere[resourceID]; ok {
@@ -1016,6 +1020,26 @@ func (s rowsResourceScopeStmts) GetResourceScopeByIDInProject(_ context.Context,
 		}
 	}
 	return nil, new(database.NoRowFoundError)
+}
+
+func (s rowsResourceScopeStmts) LookupResourceScopeInProject(_ context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	var matches []domain.ResourceScope
+	for _, row := range s.rows {
+		if row.ResourceID == resourceID && row.ProjectID == projectID {
+			if row.ResourceKind == preferredKind {
+				return &row, nil
+			}
+			matches = append(matches, row)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return nil, new(database.NoRowFoundError)
+	case 1:
+		return &matches[0], nil
+	default:
+		return nil, new(database.MultipleRowsFoundError)
+	}
 }
 
 // TestLookupResourceScopeAcrossProjects pins #1300 §3: a user principal (a
