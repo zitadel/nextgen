@@ -1,4 +1,4 @@
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { UserSignInRequiredError } from "@zitadel/api/generated/errors";
 import { adoptStyles, css, html, nothing, type LitElement, type TemplateResult } from "lit";
 
 import { emit } from "../../internal/emit.js";
@@ -482,7 +482,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         writeError:
           (error instanceof Error ? options.errorMessage?.(error) : undefined) ??
           this.text(WRITE_FAILED_KEY),
-        signIn: apiErrorCode(error) === "user.sign_in_required",
+        signIn: error instanceof UserSignInRequiredError,
       });
       await this.restoreFocus(control);
       if (options.reload === "always") {

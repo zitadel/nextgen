@@ -314,7 +314,7 @@ describe("the profile section", () => {
     const element = mount("zitadel-my-details");
 
     await shows(element, 'section [role="alert"]', "Could not load this section.");
-    await found(element, ".retry");
+    await found(element, '[part="retry"]');
   });
 
   accountTest("shows a read-only checkbox as yes or no", async ({ api, mount }) => {

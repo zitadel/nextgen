@@ -1,4 +1,8 @@
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import {
+  ProjLastOwnerError,
+  UserRootProtectedError,
+  UserSignInRequiredError,
+} from "@zitadel/api/generated/errors";
 import { html } from "lit";
 
 import { deleteAccount } from "../api-client.js";
@@ -15,16 +19,16 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
  * @returns The text, or `undefined` for the general one.
  */
 function deleteRefusal(context: AccountSectionContext, error: unknown): string | undefined {
-  switch (apiErrorCode(error)) {
-    case "user.sign_in_required":
-      return context.text("account.deletion.reauth");
-    case "user.root_protected":
-      return context.text("account.root_protected");
-    case "proj.last_owner":
-      return context.text("account.deletion.last_owner");
-    default:
-      return undefined;
+  if (error instanceof UserSignInRequiredError) {
+    return context.text("account.deletion.reauth");
   }
+  if (error instanceof UserRootProtectedError) {
+    return context.text("account.root_protected");
+  }
+  if (error instanceof ProjLastOwnerError) {
+    return context.text("account.deletion.last_owner");
+  }
+  return undefined;
 }
 
 /**

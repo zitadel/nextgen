@@ -1,5 +1,9 @@
 import type { ListMyIdentityLinks200IdentityLinksItem } from "@zitadel/api/generated/model";
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import {
+  UserLastSignInMethodError,
+  UserRootProtectedError,
+  UserSignInRequiredError,
+} from "@zitadel/api/generated/errors";
 import { html } from "lit";
 
 import { listIdentityLinks, unlinkIdentity } from "../api-client.js";
@@ -16,16 +20,16 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
  * @returns The text, or `undefined` for the general one.
  */
 function unlinkRefusal(context: AccountSectionContext, error: unknown): string | undefined {
-  switch (apiErrorCode(error)) {
-    case "user.sign_in_required":
-      return context.text("account.accounts.reauth");
-    case "user.last_sign_in_method":
-      return context.text("account.accounts.last_method");
-    case "user.root_protected":
-      return context.text("account.root_protected");
-    default:
-      return undefined;
+  if (error instanceof UserSignInRequiredError) {
+    return context.text("account.accounts.reauth");
   }
+  if (error instanceof UserLastSignInMethodError) {
+    return context.text("account.accounts.last_method");
+  }
+  if (error instanceof UserRootProtectedError) {
+    return context.text("account.root_protected");
+  }
+  return undefined;
 }
 
 /**

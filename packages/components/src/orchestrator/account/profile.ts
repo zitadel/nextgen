@@ -3,6 +3,11 @@ import type {
   UpdateMyUserBodyAttributes,
 } from "@zitadel/api/generated/model";
 import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import {
+  ReqInvalidError,
+  UserAlreadyExistsError,
+  UserConflictError,
+} from "@zitadel/api/generated/errors";
 import { css, html, nothing } from "lit";
 
 import { localDateTimeToRfc3339, rfc3339ToLocalDateTime } from "../../internal/date-time.js";
@@ -321,8 +326,7 @@ function profileRefusal(
   fields: readonly ProfileField[],
   text: AccountSectionContext["text"],
 ): ProfileRefusal {
-  const code = apiErrorCode(error);
-  if (code === "user.conflict") {
+  if (error instanceof UserConflictError) {
     return {
       message: text("account.details.conflict"),
       fields: new Map(),
@@ -331,7 +335,7 @@ function profileRefusal(
   const named = errorDetails(error).fields;
   const paths = new Set(Array.isArray(named) ? named.map(String) : []);
   const refused = fields.filter((field) => paths.has(`attributes.${field.path}`));
-  const taken = code === "user.already_exists";
+  const taken = error instanceof UserAlreadyExistsError;
   if (refused.length > 0) {
     const labels = refused.map((field) => field.label).join(", ");
     const fieldMessage = text(
@@ -350,7 +354,8 @@ function profileRefusal(
       fields: new Map(),
     };
   }
-  const invalid = code === "req.invalid" || code === "user.attributes_invalid";
+  const invalid =
+    error instanceof ReqInvalidError || apiErrorCode(error) === "user.attributes_invalid";
   return {
     message: invalid ? text("account.details.refused") : undefined,
     fields: new Map(),

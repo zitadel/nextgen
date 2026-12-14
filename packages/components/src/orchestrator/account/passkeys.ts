@@ -1,5 +1,11 @@
 import type { ListMyPasskeys200PasskeysItem } from "@zitadel/api/generated/model";
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import {
+  ReqInvalidError,
+  UserLastSignInMethodError,
+  UserPasskeyDisabledError,
+  UserRootProtectedError,
+  UserSignInRequiredError,
+} from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
 import { css, html, nothing } from "lit";
 
@@ -31,14 +37,13 @@ class PasskeysUnsupportedError extends Error {}
  * @returns The text, or `undefined` for the general one.
  */
 function nameRefusal(context: AccountSectionContext, error: Error): string | undefined {
-  switch (apiErrorCode(error)) {
-    case "req.invalid":
-      return context.text("account.passkeys.name_invalid");
-    case "user.root_protected":
-      return context.text("account.root_protected");
-    default:
-      return undefined;
+  if (error instanceof ReqInvalidError) {
+    return context.text("account.passkeys.name_invalid");
   }
+  if (error instanceof UserRootProtectedError) {
+    return context.text("account.root_protected");
+  }
+  return undefined;
 }
 
 /**
@@ -72,10 +77,10 @@ function addRefusal(context: AccountSectionContext, error: Error): string | unde
     }
     return undefined;
   }
-  if (apiErrorCode(error) === "user.sign_in_required") {
+  if (error instanceof UserSignInRequiredError) {
     return context.text("account.passkeys.reauth_add");
   }
-  if (apiErrorCode(error) === "user.passkey_disabled") {
+  if (error instanceof UserPasskeyDisabledError) {
     return context.text("account.passkeys.disabled");
   }
   return nameRefusal(context, error);
@@ -89,16 +94,16 @@ function addRefusal(context: AccountSectionContext, error: Error): string | unde
  * @returns The text, or `undefined` for the general one.
  */
 function removeRefusal(context: AccountSectionContext, error: unknown): string | undefined {
-  switch (apiErrorCode(error)) {
-    case "user.sign_in_required":
-      return context.text("account.passkeys.reauth_remove");
-    case "user.last_sign_in_method":
-      return context.text("account.passkeys.last_method");
-    case "user.root_protected":
-      return context.text("account.root_protected");
-    default:
-      return undefined;
+  if (error instanceof UserSignInRequiredError) {
+    return context.text("account.passkeys.reauth_remove");
   }
+  if (error instanceof UserLastSignInMethodError) {
+    return context.text("account.passkeys.last_method");
+  }
+  if (error instanceof UserRootProtectedError) {
+    return context.text("account.root_protected");
+  }
+  return undefined;
 }
 
 /**

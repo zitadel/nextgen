@@ -90,9 +90,16 @@ import type {
   UpdateMyPasswordBody,
   UpdateMyUserBodyAttributes,
 } from "@zitadel/api/generated/model";
-import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import {
+  AuthUnauthorizedError,
+  ConsentNotFoundError,
+  SessNotFoundError,
+  SessProjectMismatchError,
+  UserIdentityLinkNotFoundError,
+  UserPasskeyNotFoundError,
+} from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { HttpBadRequestError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
@@ -398,7 +405,7 @@ export async function revokeOtherSession(
   try {
     await revokeSessionById(client.with({ token: undefined }), sessionId, init);
   } catch (error) {
-    if (apiErrorCode(error) !== "sess.not_found") {
+    if (!(error instanceof SessNotFoundError)) {
       throw error;
     }
   }
@@ -480,7 +487,7 @@ export async function unlinkIdentity(
   try {
     await deleteMyIdentityLink(client, linkId, projectParams(projectId), init);
   } catch (error) {
-    if (apiErrorCode(error) !== "user.identity_link_not_found") {
+    if (!(error instanceof UserIdentityLinkNotFoundError)) {
       throw error;
     }
   }
@@ -527,7 +534,7 @@ export async function revokeConsent(
   try {
     await revokeMyConsent(client, consentId, projectParams(projectId), init);
   } catch (error) {
-    if (apiErrorCode(error) !== "consent.not_found") {
+    if (!(error instanceof ConsentNotFoundError)) {
       throw error;
     }
   }
@@ -649,7 +656,7 @@ export async function deletePasskey(
   try {
     await deleteMyPasskey(client, passkeyId, projectParams(projectId), init);
   } catch (error) {
-    if (apiErrorCode(error) !== "user.passkey_not_found") {
+    if (!(error instanceof UserPasskeyNotFoundError)) {
       throw error;
     }
   }

@@ -1,4 +1,13 @@
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import {
+  UserConflictError,
+  UserPasswordDisabledError,
+  UserPasswordHashingBusyError,
+  UserPasswordInvalidError,
+  UserPasswordPolicyViolationError,
+  UserPasswordTooLongError,
+  UserRootProtectedError,
+  UserSignInRequiredError,
+} from "@zitadel/api/generated/errors";
 import { css, html, nothing } from "lit";
 
 import type { ZlField } from "../../atoms/zl-field.js";
@@ -53,32 +62,36 @@ function brokenRules(context: AccountSectionContext, rules: object): string[] {
  * @returns The text, or `undefined` for the general one.
  */
 function passwordRefusal(context: AccountSectionContext, error: unknown): string | undefined {
-  switch (apiErrorCode(error)) {
-    case "user.password_invalid":
-      return context.text("account.password.invalid");
-    case "user.password_policy_violation": {
-      const { violations } = errorDetails(error);
-      const rules = brokenRules(
-        context,
-        typeof violations === "object" && violations !== null ? violations : {},
-      );
-      return [context.text("account.password.policy"), ...rules].join(" ");
-    }
-    case "user.password_too_long":
-      return context.text("account.password.too_long");
-    case "user.password_hashing_busy":
-      return context.text("account.password.busy");
-    case "user.password_disabled":
-      return context.text("account.password.disabled");
-    case "user.sign_in_required":
-      return context.text("account.password.reauth");
-    case "user.root_protected":
-      return context.text("account.root_protected");
-    case "user.conflict":
-      return context.text("account.password.conflict");
-    default:
-      return undefined;
+  if (error instanceof UserPasswordInvalidError) {
+    return context.text("account.password.invalid");
   }
+  if (error instanceof UserPasswordPolicyViolationError) {
+    const { violations } = errorDetails(error);
+    const rules = brokenRules(
+      context,
+      typeof violations === "object" && violations !== null ? violations : {},
+    );
+    return [context.text("account.password.policy"), ...rules].join(" ");
+  }
+  if (error instanceof UserPasswordTooLongError) {
+    return context.text("account.password.too_long");
+  }
+  if (error instanceof UserPasswordHashingBusyError) {
+    return context.text("account.password.busy");
+  }
+  if (error instanceof UserPasswordDisabledError) {
+    return context.text("account.password.disabled");
+  }
+  if (error instanceof UserSignInRequiredError) {
+    return context.text("account.password.reauth");
+  }
+  if (error instanceof UserRootProtectedError) {
+    return context.text("account.root_protected");
+  }
+  if (error instanceof UserConflictError) {
+    return context.text("account.password.conflict");
+  }
+  return undefined;
 }
 
 /**
