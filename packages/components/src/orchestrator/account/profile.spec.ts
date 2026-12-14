@@ -70,6 +70,20 @@ describe("profileFields", () => {
     expect(plan.options).toEqual(["free", "pro"]);
   });
 
+  it("keeps the numeric and boolean choices of an enum and drops only null", () => {
+    const [level] = profileFields(
+      { properties: { level: { type: ["integer", "null"], enum: [1, 2, null] } } },
+      {},
+    );
+    const [flag] = profileFields(
+      { properties: { flag: { type: "boolean", enum: [true, false] } } },
+      {},
+    );
+
+    expect(level.options).toEqual([1, 2]);
+    expect(flag.options).toEqual([true, false]);
+  });
+
   it("lists required fields first and the others by name, whatever order the document has", () => {
     const paths = profileFields(
       {

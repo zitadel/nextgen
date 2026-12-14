@@ -192,6 +192,9 @@ export const passwordSection: AccountSection<PasswordData> = {
         ${context.text("account.password.disabled")}
       </p>`;
     }
+    if (context.signInRequired) {
+      return html``;
+    }
     const label = data.hasPassword
       ? context.text("account.password.change")
       : context.text("account.password.set");

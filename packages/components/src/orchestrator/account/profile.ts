@@ -102,13 +102,13 @@ function jsonType(property: JsonObject): unknown {
  * the choice never shows it as a value.
  *
  * @param property - The property's schema.
- * @returns The string values of the enum, or none when the property has no enum.
+ * @returns The values of the enum, or none when the property has no enum.
  */
-function enumChoices(property: JsonObject): readonly string[] {
+function enumChoices(property: JsonObject): readonly unknown[] {
   if (!Array.isArray(property.enum)) {
     return [];
   }
-  return property.enum.filter((option): option is string => typeof option === "string");
+  return property.enum.filter((option) => option !== null);
 }
 
 /**
@@ -364,6 +364,7 @@ type ProfileInput = HTMLElement & {
   value: string;
   checked?: boolean;
   error: string;
+  updateComplete: Promise<boolean>;
 };
 
 /**
@@ -379,6 +380,23 @@ async function save(
   form: HTMLFormElement,
 ): Promise<void> {
   const controls = [...form.querySelectorAll<ProfileInput>("[data-path]")];
+  for (const control of controls) {
+    control.error = "";
+  }
+  await Promise.all(
+    controls.map((control) => {
+      return control.updateComplete;
+    }),
+  );
+  const invalid = controls.filter((control) => {
+    return control.matches(":invalid");
+  });
+  if (invalid.length > 0) {
+    for (const control of invalid) {
+      control.error = context.text("account.details.field_invalid");
+    }
+    return;
+  }
   const inputs = new Map(
     controls.map((control) => {
       const path = control.dataset.path as string;
@@ -389,9 +407,6 @@ async function save(
     }),
   );
   const changes = profileChanges(data.fields, inputs);
-  for (const control of controls) {
-    control.error = "";
-  }
   // The server refuses an empty patch.
   if (Object.keys(changes).length === 0) {
     return;

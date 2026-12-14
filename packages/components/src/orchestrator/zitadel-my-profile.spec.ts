@@ -32,6 +32,14 @@ class TestProfile extends ZitadelMyProfile {
   protected override get tabs(): readonly MyTab[] {
     return tabs;
   }
+
+  endSession(): void {
+    this.sessionEnded();
+  }
+
+  busySectionOf(): string {
+    return this.busySection;
+  }
 }
 
 customElements.define("test-my-profile", TestProfile);
@@ -161,10 +169,10 @@ describe("<zitadel-my-profile>", () => {
       element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]');
     const first = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="first"]');
 
-    element.dispatchEvent(
+    element.shadowRoot?.querySelector<HTMLElement>(".panel")?.dispatchEvent(
       new CustomEvent("account-section-busy", {
         bubbles: true,
-        composed: true,
+        composed: false,
         detail: { section: "first", busy: true },
       }),
     );
@@ -172,10 +180,10 @@ describe("<zitadel-my-profile>", () => {
     expect(second()?.disabled).toBe(true);
     expect(first()?.disabled).toBe(false);
 
-    element.dispatchEvent(
+    element.shadowRoot?.querySelector<HTMLElement>(".panel")?.dispatchEvent(
       new CustomEvent("account-section-busy", {
         bubbles: true,
-        composed: true,
+        composed: false,
         detail: { section: "first", busy: false },
       }),
     );
@@ -195,6 +203,27 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.activeElement?.getAttribute("data-tab")).toBe("second");
   });
 
+  it("keeps the arrow, Home and End keys on the busy tab while a section writes", async () => {
+    tabs = [tab("first"), tab("second"), tab("third")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    const list = element.shadowRoot?.querySelector<HTMLElement>('[role="tablist"]');
+    element.shadowRoot?.querySelector<HTMLElement>(".panel")?.dispatchEvent(
+      new CustomEvent("account-section-busy", {
+        bubbles: true,
+        composed: false,
+        detail: { section: "first", busy: true },
+      }),
+    );
+    await element.updateComplete;
+
+    for (const key of ["ArrowRight", "End", "ArrowLeft", "Home"]) {
+      list?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await element.updateComplete;
+      expect(element.shadowRoot?.querySelector("[data-body]")?.textContent).toBe("Body of first");
+    }
+  });
+
   it("wraps from the last tab to the first with the arrow keys", async () => {
     tabs = [tab("first"), tab("second")];
     const element = mount();
@@ -204,6 +233,47 @@ describe("<zitadel-my-profile>", () => {
     list?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
 
     await shows(element, "[data-body]", "Body of second");
+  });
+
+  it("frees the other tabs when the section that writes leaves the page", async () => {
+    tabs = [tab("first"), tab("second"), tab("third")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    element.shadowRoot?.querySelector<HTMLElement>(".panel")?.dispatchEvent(
+      new CustomEvent("account-section-busy", {
+        bubbles: true,
+        composed: false,
+        detail: { section: "first", busy: true },
+      }),
+    );
+    await element.updateComplete;
+
+    tabs = [tab("second"), tab("third")];
+    element.requestUpdate();
+    await element.updateComplete;
+
+    expect(
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="third"]')?.disabled,
+    ).toBe(false);
+  });
+
+  it("frees the other tabs when the session ends during a write", async () => {
+    tabs = [tab("first"), tab("second")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    element.shadowRoot?.querySelector<HTMLElement>(".panel")?.dispatchEvent(
+      new CustomEvent("account-section-busy", {
+        bubbles: true,
+        composed: false,
+        detail: { section: "first", busy: true },
+      }),
+    );
+    await element.updateComplete;
+
+    element.endSession();
+    await element.updateComplete;
+
+    expect(element.busySectionOf()).toBe("");
   });
 
   it("answers a child's signed-out event by switching to the signed-out state", async () => {

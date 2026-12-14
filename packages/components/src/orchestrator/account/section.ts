@@ -135,6 +135,11 @@ export interface AccountSectionContext {
    */
   readonly busy: boolean;
   /**
+   * Whether the server refused the last action because the sign-in is too old. The section then
+   * offers no such action: the link to sign in again is the one thing to do.
+   */
+  readonly signInRequired: boolean;
+  /**
    * The key of the action the visitor is being asked to confirm, or an empty string. A write of
    * the section withdraws the question, unless it keeps it open on a refusal.
    */

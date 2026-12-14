@@ -180,7 +180,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   @state() private accessor nested: readonly ZitadelMyElement[] = [];
   /** The section whose write or sign-out is running, or empty. Its tab stays open; the others wait. */
-  @state() private accessor busySection = "";
+  @state() protected accessor busySection = "";
 
   private readonly passedSettings = new WeakMap<ZitadelMyElement, HandedSettings>();
 
@@ -230,7 +230,6 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.addEventListener("account-section-busy", this.onSectionBusy);
     if (typeof window !== "undefined") {
       this.selectFromHash();
       window.addEventListener("hashchange", this.onHashChange);
@@ -239,10 +238,19 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("account-section-busy", this.onSectionBusy);
     if (typeof window !== "undefined") {
       window.removeEventListener("hashchange", this.onHashChange);
     }
+  }
+
+  /**
+   * Whether a tab is disabled: while a section writes, every tab but its own.
+   *
+   * @param tab - The tab.
+   * @returns Whether the tab cannot be picked.
+   */
+  private isTabDisabled(tab: MyTab): boolean {
+    return this.busySection !== "" && this.busySection !== tab.id;
   }
 
   /**
@@ -258,6 +266,17 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       this.busySection = "";
     }
   };
+
+  /**
+   * Frees the other tabs once the busy section cannot end its write on this page: nobody is signed
+   * in, or the section's tab is no longer offered. Its `account-section-busy` event will not come.
+   */
+  override willUpdate(): void {
+    const gone = !this.tabs.some((tab) => tab.id === this.busySection);
+    if (this.busySection !== "" && (!this.session.userId || gone)) {
+      this.busySection = "";
+    }
+  }
 
   override updated(): void {
     this.revealSelectedTab();
@@ -275,7 +294,10 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override render() {
     return html`
-      <zl-page-shell ?data-widget=${this.variant !== "page"}>
+      <zl-page-shell
+        ?data-widget=${this.variant !== "page"}
+        @account-section-busy=${this.onSectionBusy}
+      >
         ${this.renderSlots()}
         <zl-card ?data-suppress-header=${this.suppressHeader}>
           <h1 slot="header" part="heading" class="title ${this.suppressHeader ? "sr-only" : ""}">
@@ -427,7 +449,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
                 aria-selected=${isCurrent ? "true" : "false"}
                 aria-current=${isCurrent ? "true" : "false"}
                 tabindex=${isCurrent ? "0" : "-1"}
-                ?disabled=${this.busySection !== "" && this.busySection !== tab.id}
+                ?disabled=${this.isTabDisabled(tab)}
                 part=${isCurrent ? "nav-item nav-item-current" : "nav-item"}
                 class="nav-item"
                 data-tab=${tab.id}
@@ -502,7 +524,9 @@ export class ZitadelMyProfile extends ZitadelMyBase {
    * @param event - The key press on a tab.
    */
   private readonly onTabKeydown = (event: KeyboardEvent): void => {
-    const tabs = this.tabs;
+    const tabs = this.tabs.filter((tab) => {
+      return !this.isTabDisabled(tab);
+    });
     const current = this.currentTab;
     const index = current ? tabs.indexOf(current) : -1;
     const last = tabs.length - 1;

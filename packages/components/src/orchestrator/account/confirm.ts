@@ -55,6 +55,9 @@ export interface TypedConfirmation {
  * @returns The button or the question.
  */
 export function renderConfirmed(context: AccountSectionContext, action: ConfirmedAction) {
+  if (context.signInRequired) {
+    return nothing;
+  }
   if (context.confirming !== action.key) {
     return html`<zl-button
       part="action"

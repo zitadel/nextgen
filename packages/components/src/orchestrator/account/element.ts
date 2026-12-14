@@ -353,7 +353,13 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       ...patch,
     });
     if (patch.busy !== undefined && patch.busy !== wasBusy) {
-      void emit(this, "account-section-busy", { section: section.id, busy: patch.busy });
+      this.dispatchEvent(
+        new CustomEvent<ZitadelSectionBusyDetail>("account-section-busy", {
+          bubbles: true,
+          composed: false,
+          detail: { section: section.id, busy: patch.busy },
+        }),
+      );
     }
     this.requestUpdate();
   }
@@ -368,6 +374,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         identifier: this.session.identifier,
       },
       busy: this.stateOf(section).busy,
+      signInRequired: this.stateOf(section).signIn,
       confirming: this.stateOf(section).confirming,
       confirm: (key) => {
         const asked = this.stateOf(section).confirming;
@@ -500,7 +507,10 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
           return control.dataset.ask === asked;
         });
     if (!target) {
-      this.renderRoot.querySelector<HTMLElement>("section")?.focus();
+      const fallback =
+        this.renderRoot.querySelector<HTMLElement>("a.sign-in") ??
+        this.renderRoot.querySelector<HTMLElement>("section");
+      fallback?.focus();
       return;
     }
     await target.updateComplete;

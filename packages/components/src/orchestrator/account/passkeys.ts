@@ -1,7 +1,7 @@
 import type { ListMyPasskeys200PasskeysItem } from "@zitadel/api/generated/model";
 import { apiErrorCode } from "@zitadel/api/runtime/fetch";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 
 import type { ZlField } from "../../atoms/zl-field.js";
 import { createPasskeyCredential, serializePasskeyCredential } from "../../internal/webauthn.js";
@@ -293,7 +293,10 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
             })}
           </ul>`
       }
-      <form
+      ${
+        context.signInRequired
+          ? nothing
+          : html`<form
         part="form"
         class="passkey-form"
         data-add-form
@@ -333,7 +336,8 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
           label=${context.text("account.passkeys.add")}
           .disabled=${context.busy}
         ></zl-button>
-      </form>
+      </form>`
+      }
     `;
   },
 };

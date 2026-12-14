@@ -212,6 +212,8 @@ describe("the deletion section", () => {
       'section [role="alert"]',
       "For your security, sign out and sign in again, then delete your account within 15 minutes.",
     );
+    expect(element.shadowRoot?.querySelector('[data-ask="deletion"]')).toBeNull();
+    expect(element.shadowRoot?.querySelector("[data-confirm]")).toBeNull();
   });
 
   accountTest("links to the sign-in page when the sign-in is old", async ({ api, mount }) => {
