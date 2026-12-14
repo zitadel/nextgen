@@ -535,6 +535,15 @@ describe("props that become unset restore the element's defaults", () => {
     expect(el[prop]).toBe(expected);
   });
 
+  it.each([
+    ["ZitadelLogout", ZitadelLogout, widgetTags.logout],
+    ["ZitadelSession", ZitadelSession, widgetTags.session],
+  ] as const)("%s forwards lang to the element", (_name, Widget, tag) => {
+    const { container } = render(<Widget project={project} lang="de" />);
+
+    expect(widgetIn(container, tag).lang).toBe("de");
+  });
+
   it("ZitadelLogout restores the default theme", () => {
     const { container, rerender } = render(<ZitadelLogout project={project} theme="light" />);
     const el = widgetIn(container, widgetTags.logout);
