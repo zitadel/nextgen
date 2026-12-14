@@ -105,6 +105,14 @@ function text(element: Element, selector: string): string | undefined {
   return element.shadowRoot?.querySelector(selector)?.textContent?.trim();
 }
 
+function selectedTab(element: Element): string | undefined {
+  return (
+    element.shadowRoot
+      ?.querySelector('[role="tab"][aria-selected="true"]')
+      ?.getAttribute("data-tab") ?? undefined
+  );
+}
+
 const it = baseIt.extend<{
   server: typeof server;
   mount: (markup?: string) => TestProfile;
@@ -491,6 +499,36 @@ describe("<zitadel-my-profile>", () => {
     } finally {
       document.removeEventListener("account-section-busy", onDocument);
     }
+  });
+
+  it("marks the tab on screen as selected when the tabs are nested sections", async ({ mount }) => {
+    tabs = undefined;
+    const element = mount(
+      "<test-my-profile><test-my-writer></test-my-writer><test-my-reader></test-my-reader></test-my-profile>",
+    );
+
+    await vi.waitFor(() => {
+      expect(selectedTab(element)).toBe("writer");
+    });
+  });
+
+  it("moves the selection with the arrow keys when the tabs are nested sections", async ({
+    mount,
+  }) => {
+    tabs = undefined;
+    const element = mount(
+      "<test-my-profile><test-my-writer></test-my-writer><test-my-reader></test-my-reader></test-my-profile>",
+    );
+    await vi.waitFor(() => {
+      expect(selectedTab(element)).toBe("writer");
+    });
+    const list = element.shadowRoot?.querySelector<HTMLElement>('[role="tablist"]');
+
+    list?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(selectedTab(element)).toBe("reader");
+    });
   });
 
   describe("the URL of the selected tab", () => {

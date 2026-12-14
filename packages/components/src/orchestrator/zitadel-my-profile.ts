@@ -470,7 +470,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       <nav part="nav" class="nav" aria-label=${this.text("account.nav.label")}>
         <div part="nav-list" class="tabs" role="tablist" @keydown=${this.onTabKeydown}>
           ${tabs.map((tab) => {
-            const isCurrent = tab === current;
+            const isCurrent = tab.id === current?.id;
             return html`
               <button
                 type="button"
@@ -559,7 +559,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       return !this.isTabDisabled(tab);
     });
     const current = this.currentTab;
-    const index = current ? tabs.indexOf(current) : -1;
+    const index = current ? tabs.findIndex((tab) => tab.id === current.id) : -1;
     const last = tabs.length - 1;
     const next: Record<string, number> = {
       ArrowRight: index >= last ? 0 : index + 1,
