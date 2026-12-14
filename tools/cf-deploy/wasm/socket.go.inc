@@ -58,6 +58,8 @@ func configureWorker(p *pgxpool.Config) error {
 	p.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
 		// The binding describes the local endpoint. Check the actual origin
 		// before handing a Hyperdrive connection to the application.
+		// Use the extended protocol here. The simple protocol failed during
+		// connection setup on the live Hyperdrive binding.
 		if hd := js.Global().Get("ngHyper"); !hd.IsNull() && !hd.IsUndefined() {
 			var ok bool
 			err := conn.QueryRow(ctx, `SELECT current_database() = 'preview_cf_pr_4022_454ae7bf'
@@ -65,7 +67,7 @@ func configureWorker(p *pgxpool.Config) error {
 				AND NOT pg_has_role(current_user, 'pg_read_all_data', 'MEMBER')
 				AND NOT pg_has_role(current_user, 'pg_write_all_data', 'MEMBER')
 				AND NOT has_schema_privilege(current_user, 'zitadel_nextgen', 'CREATE')`,
-				pgx.QueryExecModeSimpleProtocol).Scan(&ok)
+				pgx.QueryExecModeExec).Scan(&ok)
 			if err != nil || !ok {
 				return errors.New("unexpected Hyperdrive origin or privileges")
 			}

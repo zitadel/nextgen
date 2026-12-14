@@ -88,7 +88,11 @@ async function serve(req: Request, env: Env) {
         const value = choice[0].slice("__Host-ng4022=".length);
         const hyperdrive = value.startsWith("hd.");
         const token = hyperdrive ? value.slice(3) : value;
-        if (choice.length !== 1 || !/^[0-9a-f]{64}$/.test(token))
+        if (
+          (hyperdrive && !release.experiment) ||
+          choice.length !== 1 ||
+          !/^[0-9a-f]{64}$/.test(token)
+        )
           return new Response(null, { status: 403 });
         const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
         if (new Uint8Array(hash).toHex() !== release.benchmarkHash)
