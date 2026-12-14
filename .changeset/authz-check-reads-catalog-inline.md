@@ -2,4 +2,4 @@
 "@zitadel/server": patch
 ---
 
-An authenticated request answers one database round trip sooner: the permission check reads the active permission catalog in the same query instead of looking it up first.
+Authenticated API requests make fewer database round trips: permission checks read the active catalog and platform-operator status in one query and share memoized decisions across gates within a request.

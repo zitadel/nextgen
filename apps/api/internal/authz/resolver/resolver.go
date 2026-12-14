@@ -3,6 +3,7 @@ package resolver
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -61,21 +62,61 @@ type memoKey struct {
 	PlatformProjectID string
 }
 
+// platformOperatorKey is the request-scoped cache key for platform operator
+// decisions, which do not depend on the target project.
+type platformOperatorKey struct {
+	PlatformProjectID string
+	UserID            string
+	ObjectType        string
+	Relation          string
+}
+
 // outcome is one memoized Check: the decision and the path that allowed it.
 type outcome struct {
 	decision Decision
 	path     Path
 }
 
-// Resolver evaluates checks with optional request-scoped memoization.
-// Create one per request; it is not safe for concurrent use.
+// Resolver evaluates checks with request-scoped memoization.
+// Create one per request; it is safe for concurrent use within a request.
 type Resolver struct {
-	memo map[memoKey]outcome
+	mu         sync.Mutex
+	memo       map[memoKey]outcome
+	platformOp map[platformOperatorKey]bool
 }
 
 // New returns a request-scoped resolver.
 func New() *Resolver {
-	return &Resolver{memo: make(map[memoKey]outcome)}
+	return &Resolver{
+		memo:       make(map[memoKey]outcome),
+		platformOp: make(map[platformOperatorKey]bool),
+	}
+}
+
+func (r *Resolver) getMemo(key memoKey) (outcome, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	o, ok := r.memo[key]
+	return o, ok
+}
+
+func (r *Resolver) setMemo(key memoKey, o outcome) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.memo[key] = o
+}
+
+func (r *Resolver) getPlatformOperator(key platformOperatorKey) (bool, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ok, found := r.platformOp[key]
+	return ok, found
+}
+
+func (r *Resolver) setPlatformOperator(key platformOperatorKey, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.platformOp[key] = ok
 }
 
 // Check returns Allow / NotFound / Forbidden for one permission check.
@@ -119,7 +160,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		HomeProjectID:     req.HomeProjectID,
 		PlatformProjectID: req.PlatformProjectID,
 	}
-	if o, ok := r.memo[key]; ok {
+	if o, ok := r.getMemo(key); ok {
 		return o.decision, o.path, nil
 	}
 
@@ -128,31 +169,52 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		if err != nil {
 			return DecisionUnspecified, PathNone, err
 		}
-		r.memo[key] = o
+		r.setMemo(key, o)
 		return o.decision, o.path, nil
 	}
 
 	params := checkParams(req)
-	allowed, foothold, err := stmts.CheckAuthz(ctx, params)
+	eligible := params.PlatformOperatorEligible()
+	var (
+		pk            platformOperatorKey
+		operatorVal   bool
+		operatorKnown bool
+	)
+	if eligible {
+		pk = platformOperatorKey{
+			PlatformProjectID: params.PlatformProjectID,
+			UserID:            params.PrincipalID,
+			ObjectType:        params.ObjectType,
+			Relation:          params.Relation,
+		}
+		operatorVal, operatorKnown = r.getPlatformOperator(pk)
+		if operatorKnown {
+			// Already decided for this request; omit the platform operator CTE
+			// arm from CheckAuthz so SQL checks only the target project's grants.
+			params.PlatformProjectID = ""
+		}
+	}
+
+	allowed, foothold, platformOp, err := stmts.CheckAuthz(ctx, params)
 	if err != nil {
 		return DecisionUnspecified, PathNone, err
 	}
 	o := outcome{decision: DecisionNotFound}
 	if allowed {
 		o = outcome{decision: DecisionAllow, path: PathGrant}
-	} else if params.PlatformOperatorEligible() {
-		operator, err := stmts.CheckPlatformOperator(ctx, params.PlatformCheckParams())
-		if err != nil {
-			return DecisionUnspecified, PathNone, err
+	} else if eligible {
+		if !operatorKnown {
+			operatorVal = platformOp
+			r.setPlatformOperator(pk, platformOp)
 		}
-		if operator {
+		if operatorVal {
 			o = outcome{decision: DecisionAllow, path: PathPlatformOperator}
 		}
 	}
 	if o.decision == DecisionNotFound && foothold {
 		o = outcome{decision: DecisionForbidden}
 	}
-	r.memo[key] = o
+	r.setMemo(key, o)
 	return o.decision, o.path, nil
 }
 
@@ -201,7 +263,7 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 		case params.PlatformOperatorEligible():
 			if !operatorAsked {
 				operatorAsked = true
-				operator, err = stmts.CheckPlatformOperator(ctx, params.PlatformCheckParams())
+				operator, err = r.PlatformOperator(ctx, stmts, req)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -230,7 +292,22 @@ func (r *Resolver) PlatformOperator(ctx context.Context, stmts service.AuthzReso
 	if !req.PlatformOperatorEligible() {
 		return false, nil
 	}
-	return stmts.CheckPlatformOperator(ctx, checkParams(req).PlatformCheckParams())
+	p := checkParams(req).PlatformCheckParams()
+	pk := platformOperatorKey{
+		PlatformProjectID: p.PlatformProjectID,
+		UserID:            p.UserID,
+		ObjectType:        p.ObjectType,
+		Relation:          p.Relation,
+	}
+	if ok, found := r.getPlatformOperator(pk); found {
+		return ok, nil
+	}
+	ok, err := stmts.CheckPlatformOperator(ctx, p)
+	if err != nil {
+		return false, err
+	}
+	r.setPlatformOperator(pk, ok)
+	return ok, nil
 }
 
 // StrongestProjectRole returns the strongest of domain.ProjectRoles req's

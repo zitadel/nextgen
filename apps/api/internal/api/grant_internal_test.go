@@ -282,8 +282,8 @@ func queryGrantsHandler(t *testing.T, allowed map[string]bool, foothold, expectL
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, p domain.AuthzCheckParams) (bool, bool, error) {
-			return allowed[p.ProjectID], foothold, nil
+		func(_ context.Context, p domain.AuthzCheckParams) (bool, bool, bool, error) {
+			return allowed[p.ProjectID], foothold, false, nil
 		}).AnyTimes()
 	if expectList {
 		stmts.EXPECT().ListManagedGrants(gomock.Any(), gomock.Any(), gomock.Any()).Return(

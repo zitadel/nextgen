@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -11,6 +12,27 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
+
+type authzResolverKey struct{}
+
+// WithAuthzResolver attaches one request-scoped [resolver.Resolver] to each
+// HTTP request so multiple authorization gates in the same request share
+// memoized Check and PlatformOperator decisions.
+func WithAuthzResolver(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), authzResolverKey{}, resolver.New())
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// resolverFromContext returns the request's shared resolver, or a fresh one
+// when called outside the HTTP middleware chain (e.g. direct unit tests).
+func resolverFromContext(ctx context.Context) *resolver.Resolver {
+	if r, ok := ctx.Value(authzResolverKey{}).(*resolver.Resolver); ok && r != nil {
+		return r
+	}
+	return resolver.New()
+}
 
 // The management API is gated by resolver.Check after credential → ScopeContext.
 // Path-id ops resolve RSI then Check; create uses requireProjectAccess.
@@ -553,7 +575,7 @@ func requireProjectAccessAfterRSI(ctx context.Context, stmts service.AuthzResolv
 }
 
 func requireProjectAccessMapped(ctx context.Context, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) error {
-	dec, err := checkAccess(ctx, resolver.New(), stmts, projectID, res, op, rsi)
+	dec, err := checkAccess(ctx, resolverFromContext(ctx), stmts, projectID, res, op, rsi)
 	if err != nil {
 		return mapCeilingError(err, res, op, rsi)
 	}
@@ -684,7 +706,7 @@ func markPlatformOperator(ctx context.Context, scope ScopeContext) {
 // can read every project (ADR 075 §3): the question listMyProjects asks without
 // a target project.
 func (h *Handler) platformOperator(ctx context.Context, scope ScopeContext) (bool, error) {
-	return h.platformOperatorWith(ctx, resolver.New(), scope)
+	return h.platformOperatorWith(ctx, resolverFromContext(ctx), scope)
 }
 
 // platformOperatorWith is platformOperator asking through r, so a caller that
@@ -815,7 +837,7 @@ func (h *Handler) userReadsProject(ctx context.Context, projectID string) (bool,
 	if h == nil || h.pool == nil {
 		return false, domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	dec, err := checkProjectAccess(ctx, resolver.New(), h.pool.Statements(), projectID, opRead, nil)
+	dec, err := checkProjectAccess(ctx, resolverFromContext(ctx), h.pool.Statements(), projectID, opRead, nil)
 	if err != nil {
 		return false, err
 	}
@@ -908,7 +930,7 @@ type projectListGate struct {
 // answering a project they cannot reach with res's miss.
 func decideProjectListGate(ctx context.Context, stmts service.AuthzResolverStatements, projectID string, res resourceAccess) (projectListGate, error) {
 	gate := projectListGate{projectID: projectID}
-	r := resolver.New()
+	r := resolverFromContext(ctx)
 	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
 	if err != nil {
 		return gate, mapCeilingError(err, res, opRead, nil)

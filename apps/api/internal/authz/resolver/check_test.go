@@ -35,7 +35,7 @@ func TestCheck_Orchestration(t *testing.T) {
 			PrincipalID:            base.PrincipalID,
 			ObjectType:             base.ObjectType,
 			Relation:               base.Relation,
-		}).Return(true, true, nil)
+		}).Return(true, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
@@ -52,7 +52,7 @@ func TestCheck_Orchestration(t *testing.T) {
 			PrincipalID:            "user_alice",
 			ObjectType:             "project",
 			Relation:               "viewer",
-		}).Return(false, true, nil)
+		}).Return(false, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, resolver.Request{
 			PrincipalType: domain.AuthzPrincipalTypeUser,
@@ -69,7 +69,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("forbidden with foothold", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, true, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
@@ -79,7 +79,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("not found without foothold", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
@@ -114,7 +114,7 @@ func TestCheck_Orchestration(t *testing.T) {
 			Relation:               "read",
 			ConstraintTeamID:       "team_1",
 			ResourceID:             "usr_in",
-		}).Return(true, true, nil)
+		}).Return(true, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, resolver.Request{
 			PrincipalType: domain.AuthzPrincipalTypeSKTeam,
@@ -169,7 +169,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("memoizes decision", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, nil).Times(1)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil).Times(1)
 
 		r := resolver.New()
 		d1, err := r.Check(context.Background(), stmts, base)
@@ -187,7 +187,7 @@ func TestCheck_Orchestration(t *testing.T) {
 		// if the resolver reads the catalog in a round trip of its own.
 		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Cond(func(p domain.AuthzCheckParams) bool {
 			return p.CatalogID == ""
-		})).Return(true, true, nil)
+		})).Return(true, true, false, nil)
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)

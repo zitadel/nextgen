@@ -40,7 +40,7 @@ func TestAuthzResolverStatements_Cases(t *testing.T) {
 
 		check := func(t *testing.T, params domain.AuthzCheckParams) (bool, bool) {
 			t.Helper()
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), params)
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), params)
 			require.NoError(t, err)
 			return allowed, foothold
 		}
