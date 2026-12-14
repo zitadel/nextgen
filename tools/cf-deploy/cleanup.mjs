@@ -129,13 +129,16 @@ async function clean(pr) {
   // removal is discoverable on the next sweep.
   if (worker) cloudflare(["workers", "delete", worker.id, "--force"]);
   removeServices(services);
-  await removeHyperdrive(pr);
   run(binary, ["drop-preview", "--", ref], {
     quiet: true,
     env: { CLOUD_MIGRATOR_DATABASE_URL: migrator.href },
   });
   for (const id of ids) pscale("delete", id, "--force");
   for (const tag of tags) cloudflare(["containers", "images", "delete", tag, "--force"]);
+  // Hyperdrive has a separate permission. A failure must still be reported,
+  // but it cannot block database, credential or image removal. The preview
+  // launcher force-closes any remaining pooled connections on drop.
+  await removeHyperdrive(pr);
 }
 
 if (import.meta.main) {
