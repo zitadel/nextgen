@@ -1278,14 +1278,18 @@ type AuthzCatalogStatements interface {
 //   - HasAuthzProjectFoothold: any active assignment in project (team expand via
 //     homeProjectID) or a local membership edge in project. Empty homeProjectID
 //     falls back to projectID.
-//   - CheckAuthz: allowed + foothold in one round-trip (assignments, closure, membership, TTU).
-//     It answers from the protected project's grants only; params.PlatformProjectID is ignored.
+//   - CheckAuthz: allowed + foothold + platformOperator in one round-trip
+//     (assignments, closure, membership, TTU, plus the ADR 075 §3 operator path
+//     when params.PlatformOperatorEligible() and direct grants did not allow).
+//     allowed and foothold answer from the protected project's grants only;
+//     platformOperator is true only when grants did not allow and the platform
+//     operator path does.
 //     With a ResourceID the foothold covers that target only (an assignment scoped
 //     project-wide, to ResourceTeamID or to ResourceID, a membership in the target
 //     team or the target's team, or the user's own record; #2112); without one it
 //     is HasAuthzProjectFoothold.
-//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), which the
-//     resolver asks when CheckAuthz did not allow.
+//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), used
+//     when asking without a target project (e.g. listMyProjects, CheckProjects).
 //   - ListAuthzObjectIDs: L4/oracle helper materializing authorized RSI ids for one kind.
 //     List *endpoints* compose an injectable SQL predicate (ADR 033); that lands with HTTP wiring.
 //     Both include the operator path when params.PlatformOperatorEligible().
@@ -1293,7 +1297,7 @@ type AuthzResolverStatements interface {
 	Statements
 	ActiveSystemCatalogID(ctx context.Context) (string, error)
 	HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error)
-	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, err error)
+	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformOperator bool, err error)
 	// CheckAuthzProjects is CheckAuthz for each of projectIDs in one round
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)

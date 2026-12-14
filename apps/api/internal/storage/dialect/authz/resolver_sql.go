@@ -72,7 +72,8 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 	w.WriteString(")")
 }
 
-// WriteCheckAuthz emits SELECT (allowed), (foothold) in one round-trip.
+// WriteCheckAuthz emits SELECT (allowed), (foothold), (platform_operator) in
+// one round-trip.
 //
 // A Check that names a target (ResourceID, a by-id route after its RSI lookup)
 // gets the target's foothold: only a path that could cover that resource turns
@@ -80,9 +81,30 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // an unknown id (ADR 053 §7). Without a target (creates, project operations,
 // lists) the foothold stays project-wide; the list partial view depends on it.
 //
-// Both columns require the principal to be active (writePrincipalActiveAnd),
+// Both grant columns require the principal to be active (writePrincipalActiveAnd),
 // so an inactive user answers like an unknown one.
+//
+// When params.PlatformOperatorEligible() is true, the third column evaluates
+// the platform operator path in the same round-trip only when direct grants did
+// not allow (CASE WHEN allowed THEN FALSE ELSE … END), keeping PathGrant ahead
+// of PathPlatformOperator without extra work when grants already allow.
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
+	if params.PlatformOperatorEligible() {
+		w.WriteString("WITH _check AS (SELECT (")
+		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+		writeCheckAllowed(w, env, params)
+		w.WriteString(") AS allowed, (")
+		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+		if params.ResourceID != "" {
+			writeTargetFoothold(w, env, params)
+		} else {
+			writeFoothold(w, env, params.ProjectID, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+		}
+		w.WriteString(") AS foothold) SELECT allowed, foothold, CASE WHEN allowed THEN FALSE ELSE ")
+		writePlatformOperatorExists(w, env, params.PlatformCheckParams())
+		w.WriteString(" END FROM _check")
+		return
+	}
 	w.WriteString("SELECT (")
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	writeCheckAllowed(w, env, params)
@@ -93,7 +115,7 @@ func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	} else {
 		writeFoothold(w, env, params.ProjectID, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	}
-	w.WriteString(")")
+	w.WriteString("), FALSE")
 }
 
 // writePrincipalActiveAnd opens every read that decides what a principal may

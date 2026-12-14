@@ -69,12 +69,12 @@ func TestAuthzSKTeam_OutsideTeamDeny(t *testing.T) {
 			inRel, outRel := in, out
 			inRel.Relation = rel
 			outRel.Relation = rel
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), inRel)
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), inRel)
 			require.NoError(t, err)
 			assert.True(t, allowed, "in-team user must Allow %s", rel)
 			assert.True(t, foothold)
 
-			allowed, foothold, err = d.stmts.CheckAuthz(t.Context(), outRel)
+			allowed, foothold, _, err = d.stmts.CheckAuthz(t.Context(), outRel)
 			require.NoError(t, err)
 			assert.False(t, allowed, "outside-team user must not Allow %s", rel)
 			assert.True(t, foothold, "project-wide grant still counts as foothold")
@@ -149,12 +149,12 @@ func TestAuthzSKTeam_NonUserResourceCheckListParity(t *testing.T) {
 		out.ResourceID = brandOut
 		out.ResourceTeamID = teamOut
 
-		allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), in)
+		allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), in)
 		require.NoError(t, err)
 		assert.True(t, allowed, "in-team branding must Check-allow")
 		assert.True(t, foothold)
 
-		allowed, foothold, err = d.stmts.CheckAuthz(t.Context(), out)
+		allowed, foothold, _, err = d.stmts.CheckAuthz(t.Context(), out)
 		require.NoError(t, err)
 		assert.False(t, allowed, "outside-team branding must not Check-allow")
 		assert.True(t, foothold)
@@ -187,7 +187,7 @@ func TestAuthzSKTeam_NonUserResourceCheckListParity(t *testing.T) {
 
 func allowedFor(t *testing.T, d dialect, p domain.AuthzCheckParams) bool {
 	t.Helper()
-	allowed, _, err := d.stmts.CheckAuthz(t.Context(), p)
+	allowed, _, _, err := d.stmts.CheckAuthz(t.Context(), p)
 	require.NoError(t, err)
 	return allowed
 }
