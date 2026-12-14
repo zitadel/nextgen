@@ -455,39 +455,21 @@ type endOtherSessionsAction struct {
 // @returns nil; the action reads and writes only inside its transaction.
 func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
 
-// Apply implements [UserAction]. It ends each other session in the caller's
-// transaction, and writes auth.token.revoked and session.deleted for each one.
+// Apply implements [UserAction]. It ends every other session in the caller's
+// transaction, and writes auth.token.revoked and session.deleted for each one
+// it ended. A session already gone records nothing, as in
+// sessionService.Delete.
 //
 // @param ctx the request context, carrying the transaction's trace span.
 // @param stmts the statements of the transaction the action runs in.
-// @returns an internal error when a session cannot be read or ended.
+// @returns an internal error when the sessions cannot be ended.
 func (a *endOtherSessionsAction) Apply(ctx context.Context, stmts AllStatements) error {
-	sessions, err := stmts.ListSessions(ctx, &database.ListOptions[domain.SessionField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.SessionFieldProjectID), a.ProjectID),
-			database.Equal(database.Col(domain.SessionFieldUserID), a.UserID),
-		),
-	})
+	ended, err := stmts.DeleteOtherUserSessions(ctx, a.ProjectID, a.UserID, a.KeepSessionID)
 	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to read the person's sessions")
+		return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")
 	}
-	for _, session := range sessions.Items {
-		if session.ID == a.KeepSessionID {
-			continue
-		}
-		err := stmts.DeleteSessionByID(ctx, a.ProjectID, session.ID)
-		if err != nil && !errors.Is(err, domain.ErrSessionNotFound()) {
-			return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")
-		}
-		if err := stmts.DeleteTokensBySessionID(ctx, a.ProjectID, session.ID); err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to end the person's session tokens")
-		}
-		// Gone since the list was read, as sessionService.Delete finds it: it
-		// ended nothing here, so nothing is recorded for it.
-		if errors.Is(err, domain.ErrSessionNotFound()) {
-			continue
-		}
-		if err := a.emitEnded(ctx, stmts, session.ID); err != nil {
+	for _, sessionID := range ended {
+		if err := a.emitEnded(ctx, stmts, sessionID); err != nil {
 			return err
 		}
 	}

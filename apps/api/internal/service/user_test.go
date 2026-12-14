@@ -1531,15 +1531,12 @@ func (f changePasswordFixture) records() *[]*domain.Event {
 	return events
 }
 
-// ends lets the change commit: the person's grants and the sessions listed end.
-func (f changePasswordFixture) ends(sessions ...string) *[]*domain.Event {
+// ends lets the change commit: the person's grants end, and every session but
+// the asking one, which the statement reports as ended.
+func (f changePasswordFixture) ends(ended ...string) *[]*domain.Event {
 	events := &[]*domain.Event{}
-	listed := &database.ListResult[*domain.Session]{}
-	for _, id := range sessions {
-		listed.Items = append(listed.Items, &domain.Session{ID: id})
-	}
 	f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
-	f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(listed, nil)
+	f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return(ended, nil)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
 		*events = append(*events, event)
 		return nil
@@ -1604,50 +1601,12 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
 	})
 
-	t.Run("a session already gone when the others end records nothing, while the live ones do", func(t *testing.T) {
-		t.Parallel()
-		f := newChangePasswordFixtureSignedInAgo(t, current, nil, "pw_current", time.Minute)
-		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
-		listed := &database.ListResult[*domain.Session]{Items: []*domain.Session{{ID: "sess_own"}, {ID: "sess_gone"}, {ID: "sess_other"}}}
-		f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(listed, nil)
-		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_gone").Return(domain.ErrSessionNotFound())
-		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_gone").Return(nil)
-		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(nil)
-		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_other").Return(nil)
-		events := []*domain.Event{}
-		f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
-			events = append(events, event)
-			return nil
-		}).AnyTimes()
-
-		require.NoError(t, f.change(t))
-
-		revoked := eventsOfType(events, domain.EventTypeAuthTokenRevoked)
-		require.Len(t, revoked, 1)
-		assert.Equal(t, "sess_other", *revoked[0].SessionID)
-		deleted := eventsOfType(events, domain.EventTypeSessionDeleted)
-		require.Len(t, deleted, 1)
-		assert.Equal(t, "sess_other", *deleted[0].EntityID)
-	})
-
 	t.Run("the other sessions end with their tokens, and the grants and personal access tokens end with them", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixtureSignedInAgo(t, current, nil, "pw_current", time.Minute, service.WithPersonalAccessTokenProject("proj_1"))
 		f.stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
-		listed := &database.ListResult[*domain.Session]{Items: []*domain.Session{{ID: "sess_own"}, {ID: "sess_other"}}}
-		f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error) {
-			var users []any
-			for _, filter := range opts.Filter.(database.AndFilter[domain.SessionField]).Filters {
-				if compare, ok := filter.(*database.CompareFilter[domain.SessionField]); ok && compare.Terms[0].Column.Field() == domain.SessionFieldUserID {
-					users = append(users, compare.Terms[0].Value)
-				}
-			}
-			assert.Equal(t, []any{"user_1"}, users)
-			return listed, nil
-		})
-		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(nil)
-		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_other").Return(nil)
+		f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return([]string{"sess_other"}, nil)
 		events := []*domain.Event{}
 		f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
 			events = append(events, event)
