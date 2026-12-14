@@ -6,7 +6,7 @@ import { MfaRoutes } from "@/lib/zitadel/rules/mfa-routes";
 import { Flow } from "@/lib/zitadel/resources/flows/flow";
 import type { JsonObject } from "@/lib/zitadel/types";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
-import { aConfig, anAuthenticationPolicy } from "@tests/helpers/config";
+import { aConfig, aLoginFlow, anAuthenticationPolicy, aUserSchema } from "@tests/helpers/config";
 import { slug } from "@tests/helpers/idp-values";
 
 /**
@@ -102,5 +102,53 @@ describe("MfaRoutes.warnings", () => {
     const warnings = new MfaRoutes(aProject("password-passkey", withoutSkip)).warnings;
 
     expect(warnings).toEqual([]);
+  });
+
+  it("says nothing for a schema that signs nobody in", () => {
+    const config = aConfig({
+      schemas: { "human-user.json": aUserSchema({ "x-auth-methods": {} }) },
+      flows: { "default-login.json": aLoginFlow() },
+      policies: { "authentication.json": anAuthenticationPolicy() },
+    });
+
+    const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual([]);
+  });
+
+  it("judges a flow whose schema only the server holds", () => {
+    const config = aConfig({
+      flows: { "default-login.json": aLoginFlow() },
+      policies: { "authentication.json": anAuthenticationPolicy() },
+    });
+
+    const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual([
+      `${PREFIX}"submit" on step "password" and "submit" on step "register-password"${SUFFIX}`,
+    ]);
+  });
+
+  it.each<[string, JsonObject, string]>([
+    ["a purpose alone", { purpose: "login" }, '"submit" on step "register-password"'],
+    ["another flow", { action: "switch", target: "done" }, '"submit" on step "register-password"'],
+  ])("does not end a route on a transition to %s", (_name, transition, routes) => {
+    const preset = "password-first";
+    const flow = toJsonObject(getDefaultLoginFlow({ preset }), "flow");
+    const rerouted: JsonObject = JSON.parse(
+      JSON.stringify(flow, (key, value) => {
+        if (key === "password" || value === null || typeof value !== "object") {
+          return value;
+        }
+        if (value.name === "password") {
+          return { ...value, transitions: { ...value.transitions, submit: transition } };
+        }
+        return value;
+      }),
+    );
+
+    const warnings = new MfaRoutes(aProject(preset, rerouted)).warnings;
+
+    expect(warnings).toEqual([`${PREFIX}${routes}${SUFFIX}`]);
   });
 });
