@@ -266,7 +266,8 @@ describe("SDK READMEs ↔ opening structure", () => {
  */
 const IMPORT_BLOCK = [
   "/*",
-  " * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.",
+  " * Registers <zitadel-login>, <zitadel-logout>, <zitadel-session> and the <zitadel-my-*> account",
+  " * widgets in the browser.",
   " * The edge build of the components package has no elements, so this does nothing there.",
   " */",
   'import "@zitadel/components";',
