@@ -57,6 +57,9 @@ jobs:
           sed -i 's/release.experiment \&\& (unit/release.benchmarkHash \&\& (unit/' cloudflare.config.ts
           grep -q 'release.benchmarkHash && req.method' api.ts
           grep -q 'release.benchmarkHash && (unit' cloudflare.config.ts
+          # The static exports use the trial's Next and vinext configs.
+          # Keep all Go server and console sources on the measured revision.
+          git -C "$GITHUB_WORKSPACE" archive HEAD apps/website apps/docs pnpm-lock.yaml pnpm-workspace.yaml tools/cf-deploy/package.json | tar -x -C "$SOURCE"
           cd "$SOURCE"
           pnpm install --frozen-lockfile --filter @zitadel/console... --filter @zitadel/cloud-console... --filter @zitadel/cloud... --filter @zitadel/docs... --filter @zitadel/website... --filter @zitadel/source --filter @zitadel/e2e --os=current --cpu=current
           umask 077
