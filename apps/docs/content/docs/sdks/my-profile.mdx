@@ -183,7 +183,7 @@ A successful change fires `zitadel-profile-update` with `section` set to `passwo
 
 ### Accounts
 
-`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows the email the provider reported, when it sent one, and when the account was linked.
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows when the account was linked. It does not show the email of the account, which the server no longer sends.
 
 The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation names the provider, says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
 
@@ -340,6 +340,18 @@ In Svelte, pass content with a `slot` attribute inside a `children` snippet. Sve
 ### Templates
 
 The account elements take no template. The login component's template is a server-side branding template, sanitised to static markup, and these sections need live forms and buttons. `<zitadel-logout>` keeps its `<template>` child, which replaces the whole menu.
+
+## Known limits and future work
+
+A nested section loads with the page, even when its tab is not selected,. A nested section that uses a different `configureZitadel` project can show the visitor as signed out, because it reads a session that belongs to that project.
+
+The page cannot know in advance which sign-in methods the project has turned off. Each section learns this from its own request, so a section for a turned-off method shows its message after the page has loaded. A future list endpoint would let the page hide those sections up front.
+
+A visitor who navigates away or presses Back while a request is running still sends it. The server finishes the change, but the page does not show the result.
+
+A passkey added during a password change stays after the change. An email address can be changed without a fresh sign-in, because the details section does not ask for one.
+
+The SDKs read the profile through hooks, but they have no hook that changes it. A change goes through a section or the API.
 
 ## Check that it works
 
