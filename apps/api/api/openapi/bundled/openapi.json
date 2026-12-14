@@ -2779,7 +2779,7 @@
             }
           },
           "429": {
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -2923,7 +2923,7 @@
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -19751,7 +19751,7 @@
       },
       "flow-too-many-requests": {
         "title": "FlowTooManyRequests",
-        "description": "Why the server refused a flow request for now, told apart by `code`: it is\nhashing as many passwords as it allows, or the flow spent its sign-up budget.\nRetry after the number of seconds in the `Retry-After` header.\n",
+        "description": "Why the server refused a flow request for now, told apart by `code`: it is\nhashing as many passwords as it allows, or the flow spent its sign-up budget.\n`user.password_hashing_busy` carries a `Retry-After` header with the seconds\nto wait. `flow.rate_limited` carries none: retry after a minute.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/user-password_hashing_busy"

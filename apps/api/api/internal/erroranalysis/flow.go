@@ -1213,6 +1213,10 @@ func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
 					kept = false
 				}
 			}
+		case *ast.IncDecStmt:
+			if isParam(n.X) {
+				kept = false
+			}
 		case *ast.RangeStmt:
 			if (n.Key != nil && isParam(n.Key)) || (n.Value != nil && isParam(n.Value)) {
 				kept = false

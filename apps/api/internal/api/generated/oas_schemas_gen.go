@@ -40572,8 +40572,9 @@ func (s *FlowSubmitRequestGateProofs) init() FlowSubmitRequestGateProofs {
 }
 
 // Why the server refused a flow request for now, told apart by `code`: it is hashing as many passwords
-// as it allows, or the flow spent its sign-up budget. Retry after the number of seconds in the
-// `Retry-After` header.
+// as it allows, or the flow spent its sign-up budget. `user.password_hashing_busy` carries a
+// `Retry-After` header with the seconds to wait. `flow.rate_limited` carries none: retry after a
+// minute.
 // Ref: #
 // FlowTooManyRequests represents sum type.
 type FlowTooManyRequests struct {

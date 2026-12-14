@@ -111,18 +111,13 @@ describe("errorSites", () => {
     expect(errorSites(document)).toEqual([{ code: "d.same", statuses }]);
   });
 
-  it("finds each code the bundled spec answers with, under its status", async () => {
-    expect(errorSites(await loadSpec())).toContainEqual({
-      code: "proj.not_found",
-      statuses: [404],
-    });
-  });
-
-  it("finds the publish status beside the flow status in the bundled spec", async () => {
-    expect(errorSites(await loadSpec())).toContainEqual({
-      code: "idp.endpoints_partial",
-      statuses: [400, 500],
-    });
+  it("finds each code the bundled spec answers with, under its statuses", async () => {
+    expect(errorSites(await loadSpec())).toEqual(
+      expect.arrayContaining([
+        { code: "proj.not_found", statuses: [404] },
+        { code: "idp.endpoints_partial", statuses: [400, 500] },
+      ]),
+    );
   });
 });
 

@@ -167,8 +167,10 @@ post:
       description: |
         The server is hashing or checking as many passwords as it allows right
         now and could not take on another within its wait, or the flow spent its
-        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
+        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed.
+        For `user.password_hashing_busy`, retry after the number of seconds in
+        the `Retry-After` header. `flow.rate_limited` sends no header: retry
+        after a minute.
       headers:
         Retry-After:
           $ref: ../../../components/headers/retry-after.yaml
