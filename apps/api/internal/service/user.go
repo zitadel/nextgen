@@ -1255,7 +1255,9 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // and hashing, with the history check on (SelfService). A user who has a
 // password gives it first, so a session left open on a shared screen cannot
 // change it; a user with none sets a first one without it. The change ends the
-// user's other sessions in the same transaction and keeps the caller's own.
+// user's other sessions in the same transaction and keeps the caller's own. It
+// ends no grant: the person's connected apps stay connected (ADR 082, amendment
+// of 2026-12-03).
 // A password change keeps the caller's session token. A stolen copy of that
 // cookie keeps working until the session ends. This is accepted, because
 // renewing the token is future work.
@@ -1309,7 +1311,6 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	set.requireRecentSignIn = verifiedPasswordID == ""
 	return s.ApplyActions(ctx,
 		set,
-		&endUserGrantsAction{ProjectID: projectID, UserID: userID},
 		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()},
 	)
 }

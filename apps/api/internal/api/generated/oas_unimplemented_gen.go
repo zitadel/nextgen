@@ -2741,12 +2741,13 @@ func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPa
 // the request is refused with `user.password_disabled` before the current password is checked and
 // nothing changes.
 //
-// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
-// client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
-// transaction: a browser that signed in before the change is signed out, and the session that made the
-// request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
-// so the session cookie is the only thing that guards it. It emits `auth.factor.password.failed` with
-// the user and the session, never the password.
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens, as
+// `setUserPassword` does. It ends no client grant: the apps the person connected stay connected. It
+// also ends every other session of the user, in the same transaction: a browser that signed in before
+// the change is signed out, and the session that made the request stays signed in. A wrong current
+// password is not counted against any limit, as at sign-in, so the session cookie is the only thing
+// that guards it. It emits `auth.factor.password.failed` with the user and the session, never the
+// password.
 //
 // The session that made the request stays signed in, but a password it set or changed is newer than
 // its sign-in, so that session must sign in again before any other change that needs a recent sign-in.

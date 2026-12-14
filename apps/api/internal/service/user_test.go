@@ -1543,11 +1543,11 @@ func (f changePasswordFixture) records() *[]*domain.Event {
 	return events
 }
 
-// ends lets the change commit: the person's grants end, and every session but
-// the asking one, which the statement reports as ended.
+// ends lets the change commit: the person's grants survive it, and every session
+// but the asking one, which the statement reports as ended.
 func (f changePasswordFixture) ends(ended ...string) *[]*domain.Event {
 	events := &[]*domain.Event{}
-	f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
+	f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Times(0)
 	f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return(ended, nil)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
 		*events = append(*events, event)
@@ -1622,11 +1622,11 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
 	})
 
-	t.Run("the other sessions end with their tokens, and the grants and personal access tokens end with them", func(t *testing.T) {
+	t.Run("the other sessions and the personal access tokens end, and the grants survive", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixtureSignedInAgo(t, current, nil, "pw_current", time.Minute, service.WithPersonalAccessTokenProject("proj_1"))
 		f.stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
-		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
+		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Times(0)
 		f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return([]string{"sess_other"}, nil)
 		events := []*domain.Event{}
 		f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
@@ -1637,12 +1637,11 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		require.NoError(t, f.change(t))
 
 		revoked := eventsOfType(events, domain.EventTypeAuthTokenRevoked)
-		require.Len(t, revoked, 3)
+		require.Len(t, revoked, 2)
 		assert.JSONEq(t, `{"reason":"password_set","type":"personal_access_token","count":1}`, string(revoked[0].Payload))
-		assert.JSONEq(t, `{"reason":"password_set","count":2}`, string(revoked[1].Payload))
-		assert.JSONEq(t, `{"reason":"password_set"}`, string(revoked[2].Payload))
-		require.NotNil(t, revoked[2].SessionID)
-		assert.Equal(t, "sess_other", *revoked[2].SessionID)
+		assert.JSONEq(t, `{"reason":"password_set"}`, string(revoked[1].Payload))
+		require.NotNil(t, revoked[1].SessionID)
+		assert.Equal(t, "sess_other", *revoked[1].SessionID)
 		deleted := eventsOfType(events, domain.EventTypeSessionDeleted)
 		require.Len(t, deleted, 1)
 		assert.JSONEq(t, `{"reason":"revoked"}`, string(deleted[0].Payload))

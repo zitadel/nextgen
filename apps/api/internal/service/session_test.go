@@ -868,7 +868,7 @@ func TestEndOtherSessionsAction(t *testing.T) {
 	t.Run("sessions that cannot be ended fail the change", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
-		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
+		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Times(0)
 		f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return(nil, errors.New("database is gone"))
 		f.records()
 
