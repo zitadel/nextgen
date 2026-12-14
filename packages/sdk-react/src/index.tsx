@@ -306,7 +306,7 @@ const ZitadelLoginElementReact = createComponent({
 const ZitadelLogoutElementReact = createComponent({
   react: React,
   tagName: widgetTags.logout,
-  elementClass: asAttributes(widgetTags.logout, "url", "theme"),
+  elementClass: asAttributes(widgetTags.logout, "url", "theme", "lang"),
   events: {
     onZitadelSignout: eventName("zitadel-signout"),
     onZitadelSessionError: eventName("zitadel-session-error"),
@@ -316,7 +316,7 @@ const ZitadelLogoutElementReact = createComponent({
 const ZitadelSessionElementReact = createComponent({
   react: React,
   tagName: widgetTags.session,
-  elementClass: asAttributes(widgetTags.session, "url", "heading", "variant", "theme"),
+  elementClass: asAttributes(widgetTags.session, "url", "heading", "variant", "theme", "lang"),
   events: {
     onZitadelSignout: eventName("zitadel-signout"),
     onZitadelSessionError: eventName("zitadel-session-error"),

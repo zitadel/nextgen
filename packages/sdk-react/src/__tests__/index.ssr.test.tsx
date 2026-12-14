@@ -125,4 +125,18 @@ describe("properties and callbacks stay out of the server markup", () => {
   );
 });
 
+describe("the language of the logout and session widgets", () => {
+  it.each(["logout", "session"] as const)(
+    "writes the lang of the %s widget into the server markup",
+    async (widget) => {
+      const attributes = await renderAttributes(widget, {
+        project: { projectId: "p1", proxyPath: "/px" },
+        lang: "de",
+      });
+
+      expect(attributes.lang).toBe("de");
+    },
+  );
+});
+
 describeServerStandardAttributes(renderAttributes);
