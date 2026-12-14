@@ -15020,12 +15020,6 @@
                   }
                 },
                 {
-                  "name": "code",
-                  "type": {
-                    "text": "string | undefined"
-                  }
-                },
-                {
                   "name": "ceremony",
                   "default": "false"
                 }

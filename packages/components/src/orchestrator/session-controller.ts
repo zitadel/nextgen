@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 import { getSession, revokeSession } from "./api-client.js";
@@ -19,14 +20,7 @@ type Resolved = ReturnType<typeof resolveApi>;
  * @returns Whether the rejection is the backend's no-session answer.
  */
 export function isNoSession(error: unknown): boolean {
-  if (!(error instanceof ApiError)) {
-    return false;
-  }
-  const code = apiErrorCode(error);
-  return (
-    (error.status === 401 && code === "auth.unauthorized") ||
-    (error.status === 404 && code === "sess.not_found")
-  );
+  return error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError;
 }
 
 /**
