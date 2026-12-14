@@ -80,7 +80,6 @@ get:
                 message: 'the release this attempt runs on was revoked'
     '404':
       x-zitadel-error-codes:
-        - app.client_not_found
         - att.not_found
         - dep.not_found
         - flow.not_found

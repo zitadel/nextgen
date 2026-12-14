@@ -14,6 +14,12 @@ import (
 )
 
 type FixtureService interface {
+	CaughtOne() error
+	CaughtEither() error
+	CaughtOnOnePath() error
+	CaughtWithParent() error
+	CaughtAndContinued() error
+	CaughtByOwnCause() error
 	PinnedEmpty() error
 	PinnedOther(mode string) error
 	AsPointerTarget() error
@@ -102,4 +108,64 @@ func (s *fixtureService) byMode(mode string) error {
 		return domain.ErrFixtureA()
 	}
 	return domain.ErrFixtureB()
+}
+
+func (s *fixtureService) eitherError() error {
+	if s.branch {
+		return domain.ErrFixtureA()
+	}
+	return domain.ErrFixtureB()
+}
+
+func (s *fixtureService) CaughtOne() error {
+	err := s.eitherError()
+	if errors.Is(err, domain.ErrFixtureA()) {
+		return nil
+	}
+	return err
+}
+
+func (s *fixtureService) CaughtEither() error {
+	err := s.eitherError()
+	if errors.Is(err, domain.ErrFixtureA()) || errors.Is(err, domain.ErrFixtureB()) {
+		return domain.ErrFixtureOuter()
+	}
+	return err
+}
+
+// CaughtOnOnePath catches only when branch is set, so the last return still
+// hands back either error.
+func (s *fixtureService) CaughtOnOnePath() error {
+	err := s.eitherError()
+	if s.branch {
+		if errors.Is(err, domain.ErrFixtureA()) {
+			return nil
+		}
+	}
+	return err
+}
+
+// CaughtWithParent catches only the errors of the code that carry that parent.
+func (s *fixtureService) CaughtWithParent() error {
+	err := s.eitherError()
+	if errors.Is(err, domain.ErrFixtureWrapping(s.inner())) {
+		return nil
+	}
+	return err
+}
+
+func (s *fixtureService) CaughtAndContinued() error {
+	err := s.eitherError()
+	if errors.Is(err, domain.ErrFixtureA()) {
+		s.branch = false
+	}
+	return err
+}
+
+func (s *fixtureService) CaughtByOwnCause() error {
+	err := s.eitherError()
+	if errors.Is(err, domain.ErrFixtureCaused()) {
+		return nil
+	}
+	return err
 }

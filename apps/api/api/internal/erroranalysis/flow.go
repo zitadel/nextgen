@@ -200,10 +200,19 @@ func (f *frame) object(e ast.Expr) *types.Var {
 
 func (f *frame) walkStmts(list []ast.Stmt, sig *types.Signature, out codeSet) bool {
 	changed := false
+	// A guard narrows the statements after it in this list only: a code set
+	// is one per variable, and other paths still reach their returns.
+	var caught []caughtError
+	defer func() {
+		for _, c := range caught {
+			f.varSet(c.target).add(c.code)
+		}
+	}()
 	for _, stmt := range list {
 		if f.walkStmt(stmt, sig, out) {
 			changed = true
 		}
+		caught = append(caught, f.narrow(stmt)...)
 		// What follows a statement that always leaves the function cannot
 		// run: a guard on a pinned parameter rules out the rest of the body.
 		if f.leaves(stmt) {
@@ -211,6 +220,91 @@ func (f *frame) walkStmts(list []ast.Stmt, sig *types.Signature, out codeSet) bo
 		}
 	}
 	return changed
+}
+
+// caughtError is a code a guard took off a variable.
+type caughtError struct {
+	target *types.Var
+	code   string
+}
+
+// narrow applies the guard "if errors.Is(err, domain.ErrX()) { return ... }":
+// what follows it cannot hold ErrX, so the code is taken off err. It returns
+// what it took, for the caller to put back.
+func (f *frame) narrow(stmt ast.Stmt) []caughtError {
+	guard, ok := stmt.(*ast.IfStmt)
+	if !ok || guard.Else != nil || !f.leaves(guard.Body) {
+		return nil
+	}
+	var taken []caughtError
+	for _, c := range f.caughtBy(guard.Cond) {
+		if _, held := f.vars[c.target][c.code]; held {
+			delete(f.vars[c.target], c.code)
+			taken = append(taken, c)
+		}
+	}
+	return taken
+}
+
+// caughtBy lists what a condition is true for: an errors.Is test, or several
+// joined by ||. Any other term only makes the condition true more often, so it
+// takes nothing from the rest. A target built with an argument that is not a
+// constant may carry a parent, which [domain.Error.Is] compares too, so it
+// catches only some errors of its code and counts for nothing.
+func (f *frame) caughtBy(cond ast.Expr) []caughtError {
+	if bin, ok := unparen(cond).(*ast.BinaryExpr); ok && bin.Op == token.LOR {
+		return append(f.caughtBy(bin.X), f.caughtBy(bin.Y)...)
+	}
+	call, ok := unparen(cond).(*ast.CallExpr)
+	if !ok || len(call.Args) != 2 {
+		return nil
+	}
+	if fn, _ := f.callee(call); fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "errors" || fn.Name() != "Is" {
+		return nil
+	}
+	target := f.object(call.Args[0])
+	sentinel, ok := unparen(call.Args[1]).(*ast.CallExpr)
+	if target == nil || !ok {
+		return nil
+	}
+	constructor, _ := f.callee(sentinel)
+	if constructor == nil {
+		return nil
+	}
+	code, ok := f.a.errorConstructor(constructor)
+	if !ok || f.a.setsOwnCause(constructor) {
+		return nil
+	}
+	for _, arg := range sentinel.Args {
+		if tv := f.info_().Types[arg]; tv.Value == nil && !tv.IsNil() {
+			return nil
+		}
+	}
+	return []caughtError{{target: target, code: code}}
+}
+
+// setsOwnCause reports whether the constructor makes its errors a cause of its
+// own, rather than none or one the caller passes: a sentinel built by it
+// matches by that cause too, so it does not catch the code.
+func (a *analyzer) setsOwnCause(constructor *types.Func) bool {
+	info := a.funcs[constructor.Origin()]
+	if info == nil {
+		return true
+	}
+	own := false
+	ast.Inspect(info.decl.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) == 0 {
+			return true
+		}
+		if name, ok := call.Fun.(*ast.Ident); ok && name.Name == "newError" {
+			if _, passed := call.Args[len(call.Args)-1].(*ast.Ident); !passed {
+				own = true
+			}
+		}
+		return true
+	})
+	return own
 }
 
 // leaves reports whether stmt always returns from the function, under the

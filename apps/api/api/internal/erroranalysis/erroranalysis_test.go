@@ -192,6 +192,25 @@ func TestPinnedBranchThatReturnsEndsTheWalk(t *testing.T) {
 	}
 }
 
+// TestCaughtErrorIsNotReturnedAfterItsGuard covers a guard that answers a code
+// itself: what follows it no longer holds that code. Every other path keeps it.
+func TestCaughtErrorIsNotReturnedAfterItsGuard(t *testing.T) {
+	both := []string{"domain.ErrFixtureA", "domain.ErrFixtureB"}
+	cases := map[string][]string{
+		"CaughtOne":          {"domain.ErrFixtureB"},
+		"CaughtEither":       {"domain.ErrFixtureOuter"},
+		"CaughtOnOnePath":    both,
+		"CaughtWithParent":   both,
+		"CaughtAndContinued": both,
+		"CaughtByOwnCause":   both,
+	}
+	for name, want := range cases {
+		if got := fixtureErrors(t, name); !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
+
 // TestHandlerAuthzGatePropagatesResourceAccessErrors pins the call-site path
 // this PR relies on: Handler methods call requireProjectAccess with a package
 // resourceAccess row, the Handler wrapper forwards that row into the package

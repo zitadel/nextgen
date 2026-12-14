@@ -2715,7 +2715,6 @@
           },
           "404": {
             "x-zitadel-error-codes": [
-              "app.client_not_found",
               "att.not_found",
               "dep.not_found",
               "flow.not_found",
@@ -5136,9 +5135,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/getMySessionCsrfToken-not-found"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -19492,26 +19488,6 @@
           }
         ]
       },
-      "app-client_not_found": {
-        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.client_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dep-not_found": {
         "description": "Deployment: not found\n\nError code: dep.not_found\n",
         "allOf": [
@@ -19544,106 +19520,6 @@
               "code": {
                 "type": "string",
                 "const": "flowdef.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "authreq-code_not_issued": {
-        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "authreq.code_not_issued"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-invalid": {
-        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-not_admitted": {
-        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.not_admitted"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-unavailable": {
-        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.unavailable"
               }
             },
             "required": [
@@ -21741,6 +21617,26 @@
               "code": {
                 "type": "string",
                 "const": "sess.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
               }
             },
             "required": [
@@ -24656,6 +24552,26 @@
             "example": "2026-12-03T09:14:00Z"
           }
         }
+      },
+      "app-client_not_found": {
+        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "application-revision-id": {
         "type": "string",
@@ -32433,13 +32349,6 @@
           "message": "unknown or unsupported flow purpose"
         }
       },
-      "app-client_not_found": {
-        "summary": "app.client_not_found",
-        "value": {
-          "code": "app.client_not_found",
-          "message": "application: no client serving the request holds this client_id"
-        }
-      },
       "dep-not_found": {
         "summary": "dep.not_found",
         "value": {
@@ -32452,41 +32361,6 @@
         "value": {
           "code": "flowdef.not_found",
           "message": "flow definition: not found"
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
-        }
-      },
-      "authreq-code_not_issued": {
-        "summary": "authreq.code_not_issued",
-        "value": {
-          "code": "authreq.code_not_issued",
-          "message": "auth request: the request is unknown or already has a code"
-        }
-      },
-      "clientdoc-invalid": {
-        "summary": "clientdoc.invalid",
-        "value": {
-          "code": "clientdoc.invalid",
-          "message": "client document: the client metadata document cannot be used"
-        }
-      },
-      "clientdoc-not_admitted": {
-        "summary": "clientdoc.not_admitted",
-        "value": {
-          "code": "clientdoc.not_admitted",
-          "message": "client document: this server does not admit clients whose document that host serves"
-        }
-      },
-      "clientdoc-unavailable": {
-        "summary": "clientdoc.unavailable",
-        "value": {
-          "code": "clientdoc.unavailable",
-          "message": "client document: the client metadata document could not be fetched"
         }
       },
       "enc_key-decrypt_failed": {
@@ -32746,6 +32620,13 @@
         "value": {
           "code": "sess.permission_denied",
           "message": "session: requires a session scope bound to the project"
+        }
+      },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
         }
       },
       "sess-exchange_conflict": {
@@ -33054,6 +32935,13 @@
         "value": {
           "code": "app.idempotency_key_reused",
           "message": "application: the Idempotency-Key was sent before with another body"
+        }
+      },
+      "app-client_not_found": {
+        "summary": "app.client_not_found",
+        "value": {
+          "code": "app.client_not_found",
+          "message": "application: no client serving the request holds this client_id"
         }
       },
       "pol-permission_denied": {
@@ -35881,9 +35769,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/app-client_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
@@ -35894,27 +35779,19 @@
                 },
                 {
                   "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
-                  "sess.not_found": "#/components/schemas/sess-not_found"
+                  "rel.not_found": "#/components/schemas/rel-not_found"
                 }
               }
             },
             "examples": {
-              "app.client_not_found": {
-                "$ref": "#/components/examples/app-client_not_found"
-              },
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
               },
@@ -35926,9 +35803,6 @@
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
-              },
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
               }
             }
           }
@@ -35980,18 +35854,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -36016,10 +35878,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -36031,18 +35889,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -36202,18 +36048,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -36250,10 +36084,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -36269,18 +36099,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -36403,9 +36221,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/app-client_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
@@ -36424,7 +36239,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.not_found": "#/components/schemas/att-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
@@ -36434,9 +36248,6 @@
               }
             },
             "examples": {
-              "app.client_not_found": {
-                "$ref": "#/components/examples/app-client_not_found"
-              },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
               },
@@ -36565,18 +36376,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -36613,10 +36412,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -36632,18 +36427,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -37885,17 +37668,13 @@
                 },
                 {
                   "$ref": "#/components/schemas/proj-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "claim_challenge.not_found": "#/components/schemas/claim_challenge-not_found",
-                  "proj.not_found": "#/components/schemas/proj-not_found",
-                  "sess.not_found": "#/components/schemas/sess-not_found"
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
@@ -37905,9 +37684,6 @@
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
-              },
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
               }
             }
           }
@@ -38976,31 +38752,6 @@
         }
       },
       "revokeMySession-not-found": {
-        "description": "Not Found",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "sess.not_found": "#/components/schemas/sess-not_found"
-                }
-              }
-            },
-            "examples": {
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
-              }
-            }
-          }
-        }
-      },
-      "getMySessionCsrfToken-not-found": {
         "description": "Not Found",
         "content": {
           "application/json": {
