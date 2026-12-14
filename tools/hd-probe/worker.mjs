@@ -1,6 +1,7 @@
 // Hyperdrive vs direct probe. One request runs every arm back to back from the
 // same placed Worker, in rotating order, and returns per-trip and connect costs.
 import { connect } from "cloudflare:sockets";
+import { DurableObject } from "cloudflare:workers";
 import "./wasm_exec.js";
 import goModule from "./probe.wasm";
 import roots from "./roots.pem";
@@ -77,12 +78,12 @@ async function goArm(env, arm, n, warmup) {
   }
   const raw = await new Promise((resolve) =>
     globalThis.hdProbeRun(
-      JSON.stringify({ url, socket: arm.target, goTLS: !!arm.goTls, mode: arm.mode, n, warmup, tx: !!arm.tx, ca: roots, sni }),
+      JSON.stringify({ url, socket: arm.target, goTLS: !!arm.goTls, mode: arm.mode, n, warmup, tx: !!arm.tx, keep: !!arm.keep, ca: roots, sni }),
       resolve,
     ),
   );
   const r = JSON.parse(raw);
-  return { connectMs: r.connectMs, query: stats(r.queriesMs), beginMs: r.beginMs, commitMs: r.commitMs, params: r.params, error: r.error, stage: r.stage };
+  return { connectMs: r.connectMs, reused: r.reused, query: stats(r.queriesMs), beginMs: r.beginMs, commitMs: r.commitMs, params: r.params, error: r.error, stage: r.stage };
 }
 
 async function jsArm(env, arm, n, warmup) {
@@ -145,6 +146,63 @@ const ARMS = {
   "go-hd-exec-tx": { kind: "go", target: "hyperdrive", mode: "exec", tx: true },
 };
 
+// Login-shaped arms: PR 4022's login makes 4 POSTs with about 24 database
+// trips each. A plain Worker opens a new connection per POST; the Durable
+// Object keeps one warm connection across POSTs.
+const LOGIN = {
+  "login-hd": { kind: "go", target: "hyperdrive", mode: "exec", check: 1 },
+  "login-direct-6432-gotls": { kind: "go", target: "direct", port: 6432, goTls: true, mode: "exec" },
+  "login-direct-6432-nativetls": { kind: "go", target: "direct", port: 6432, nativeTls: true, mode: "exec" },
+  "login-direct-5432-nativetls": { kind: "go", target: "direct", port: 5432, nativeTls: true, mode: "exec" },
+};
+const DO_ARM = { kind: "go", target: "direct", port: 6432, nativeTls: true, mode: "exec", keep: true };
+
+async function loginArm(env, arm, posts, trips) {
+  const wall = [];
+  const inner = [];
+  for (let p = 0; p < posts; p++) {
+    const t = Date.now();
+    // check: PR 4022's Hyperdrive path runs one origin check query per new connection.
+    const r = await goArm(env, arm, trips, arm.check ?? 0);
+    wall.push(Date.now() - t);
+    inner.push({ connectMs: r.connectMs, p50: r.query?.p50, mean: r.query?.mean, error: r.error, stage: r.stage });
+    if (r.error) break;
+  }
+  return { postsMs: wall, sumMs: wall.reduce((a, b) => a + b, 0), inner };
+}
+
+async function doArm(env, name, posts, trips, hint) {
+  const stub = env.WARM.get(env.WARM.idFromName(`${hint}:${name}`), { locationHint: hint });
+  const call = async () => (await stub.fetch("https://do.invalid/post", { method: "POST", body: JSON.stringify({ trips }) })).json();
+  const prime = await call(); // untimed: boots Go and opens the warm connection
+  const wall = [];
+  const inner = [];
+  for (let p = 0; p < posts; p++) {
+    const t = Date.now();
+    const r = await call();
+    wall.push(Date.now() - t);
+    inner.push({ colo: r.colo, reused: r.reused, connectMs: r.connectMs, p50: r.query?.p50, mean: r.query?.mean, doMs: r.doMs, error: r.error });
+  }
+  return { colo: prime.colo, primeConnectMs: prime.connectMs, primeError: prime.error, postsMs: wall, sumMs: wall.reduce((a, b) => a + b, 0), inner };
+}
+
+// Holds one warm pgx connection (native TLS, pooler port). Reachable only
+// through the WARM binding, which the Worker uses after checking the token.
+export class Warm extends DurableObject {
+  async fetch(req) {
+    const { trips } = await req.json();
+    this.colo ??= (await where()).colo;
+    const t = Date.now();
+    let r;
+    try {
+      r = await goArm(this.env, DO_ARM, Math.min(Number(trips) || 24, 200), 0);
+    } catch (e) {
+      r = { error: String(e?.message ?? e) };
+    }
+    return Response.json({ colo: this.colo, doMs: Date.now() - t, ...r, params: undefined });
+  }
+}
+
 async function where() {
   try {
     const t = await (await fetch("https://www.cloudflare.com/cdn-cgi/trace")).text();
@@ -172,6 +230,30 @@ export default {
     const names = (url.searchParams.get("arms") ?? Object.keys(ARMS).join(",")).split(",").filter((a) => ARMS[a]);
     const started = Date.now();
     const out = { worker: await where(), cf: { colo: req.cf?.colo }, n, warmup, rounds, results: [] };
+    if (url.searchParams.has("login")) {
+      const posts = Math.min(Number(url.searchParams.get("posts") ?? 4), 10);
+      const trips = Math.min(Number(url.searchParams.get("trips") ?? 24), 200);
+      const dos = (url.searchParams.get("dos") ?? "fra-1,fra-2,fra-3").split(",").filter((d) => /^[a-z0-9-]{1,32}$/.test(d));
+      const lnames = Object.keys(LOGIN).concat(dos.map((d) => `do:${d}`));
+      const hint = ["weur", "eeur"].includes(url.searchParams.get("hint")) ? url.searchParams.get("hint") : "weur";
+      out.hint = hint;
+      out.posts = posts;
+      out.trips = trips;
+      for (let r = 0; r < rounds; r++) {
+        const order = lnames.slice(r % lnames.length).concat(lnames.slice(0, r % lnames.length));
+        for (const name of order) {
+          let res;
+          try {
+            res = name.startsWith("do:") ? await doArm(env, name.slice(3), posts, trips, hint) : await loginArm(env, LOGIN[name], posts, trips);
+          } catch (e) {
+            res = { error: String(e?.message ?? e) };
+          }
+          out.results.push({ round: r, arm: name, ...res });
+        }
+      }
+      out.totalMs = Date.now() - started;
+      return Response.json(out);
+    }
     for (let r = 0; r < rounds; r++) {
       const order = names.slice(r % names.length).concat(names.slice(0, r % names.length));
       for (const name of order) {

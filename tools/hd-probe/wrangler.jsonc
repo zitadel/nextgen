@@ -12,6 +12,8 @@
     { "type": "Text", "globs": ["**/*.pem"], "fallthrough": true },
     { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }
   ],
+  "durable_objects": { "bindings": [{ "name": "WARM", "class_name": "Warm" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Warm"] }],
   "observability": { "enabled": false }
   // Secrets: PROBE_TOKEN, DIRECT_URL (postgres://user:pass@host:5432/db, TLS is always on)
 }

@@ -20,26 +20,30 @@ import (
 )
 
 type request struct {
-	URL      string `json:"url"`      // direct DSN, or Hyperdrive DSN with credentials
-	Socket   string `json:"socket"`   // name passed back to ngConnect
-	GoTLS    bool   `json:"goTLS"`    // pgx does TLS in Wasm (PR 4022 direct path)
-	Mode     string `json:"mode"`     // pgx QueryExecMode name
-	N        int    `json:"n"`        // timed queries
-	Warmup   int    `json:"warmup"`   // untimed queries first
-	Tx       bool   `json:"tx"`       // run the timed queries inside one transaction
-	CA       string `json:"ca"`       // PEM roots for GoTLS
-	SNI      string `json:"sni"`      // server name for GoTLS
-	Simple   bool   `json:"simpleBeginCommit"`
+	URL    string `json:"url"`    // direct DSN, or Hyperdrive DSN with credentials
+	Socket string `json:"socket"` // name passed back to ngConnect
+	GoTLS  bool   `json:"goTLS"`  // pgx does TLS in Wasm (PR 4022 direct path)
+	Mode   string `json:"mode"`   // pgx QueryExecMode name
+	N      int    `json:"n"`      // timed queries
+	Warmup int    `json:"warmup"` // untimed queries first
+	Tx     bool   `json:"tx"`     // run the timed queries inside one transaction
+	CA     string `json:"ca"`     // PEM roots for GoTLS
+	SNI    string `json:"sni"`    // server name for GoTLS
+	Keep   bool   `json:"keep"`   // keep the connection for the next request (Durable Object arm)
 }
 
+// One kept connection per Go instance; only the Durable Object arm uses it.
+var kept *pgx.Conn
+
 type result struct {
-	ConnectMs float64   `json:"connectMs"`
-	QueriesMs []float64 `json:"queriesMs"`
-	BeginMs   float64   `json:"beginMs,omitempty"`
-	CommitMs  float64   `json:"commitMs,omitempty"`
+	ConnectMs float64           `json:"connectMs"`
+	QueriesMs []float64         `json:"queriesMs"`
+	BeginMs   float64           `json:"beginMs,omitempty"`
+	CommitMs  float64           `json:"commitMs,omitempty"`
 	Params    map[string]string `json:"params,omitempty"`
-	Error     string    `json:"error,omitempty"`
-	Stage     string    `json:"stage,omitempty"`
+	Error     string            `json:"error,omitempty"`
+	Stage     string            `json:"stage,omitempty"`
+	Reused    bool              `json:"reused,omitempty"`
 }
 
 var modes = map[string]pgx.QueryExecMode{
@@ -81,14 +85,30 @@ func run(raw string) (out result) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	start := time.Now()
-	conn, err := pgx.ConnectConfig(ctx, cfg)
-	out.ConnectMs = ms(time.Since(start))
-	if err != nil {
-		out.Error, out.Stage = err.Error(), "connect"
-		return
+	var conn *pgx.Conn
+	if r.Keep && kept != nil && !kept.IsClosed() && kept.Config().ConnString() == cfg.ConnString() {
+		conn = kept
+		out.Reused = true
+	} else {
+		start := time.Now()
+		conn, err = pgx.ConnectConfig(ctx, cfg)
+		out.ConnectMs = ms(time.Since(start))
+		if err != nil {
+			out.Error, out.Stage = err.Error(), "connect"
+			return
+		}
 	}
-	defer conn.Close(context.Background())
+	if r.Keep {
+		kept = conn
+		defer func() {
+			if out.Error != "" {
+				conn.Close(context.Background())
+				kept = nil
+			}
+		}()
+	} else {
+		defer conn.Close(context.Background())
+	}
 	out.Params = map[string]string{}
 	for _, k := range []string{"server_version", "standard_conforming_strings", "client_encoding", "integer_datetimes", "DateStyle", "application_name"} {
 		out.Params[k] = conn.PgConn().ParameterStatus(k)

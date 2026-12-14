@@ -26,5 +26,12 @@ curl -H "Authorization: Bearer $TOKEN" "https://nextgen-hd-probe.<sub>.workers.d
 npx wrangler@4 delete   # afterwards
 ```
 
+Login shape: `/run?login=1&posts=4&trips=24&rounds=3&hint=eeur&dos=e02,e05`
+emulates PR 4022's login (4 POSTs, about 24 trips each). Plain Worker arms open
+a new connection per POST. `do:<name>` arms keep one native-TLS pgx connection
+warm in a Durable Object created with the `hint` location hint and report its
+colo. An object stays where it was first created, so pick names that landed in
+FRA. With `weur`, 0 of 25 objects landed in FRA; with `eeur`, 14 of 20 did.
+
 Workers' clock moves only on I/O, so timings have 1 ms resolution and CPU time
 appears in the next I/O wait. Compare medians over hundreds of queries.
