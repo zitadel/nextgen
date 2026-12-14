@@ -815,6 +815,10 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
  *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
  * @example
  * ```tsx
  * const props: ZitadelMyProfileProps = { project, variant: "page" };
@@ -841,6 +845,10 @@ export type ZitadelMyProfileProps = ZitadelMyConfig &
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
  *
  * @example
  * ```tsx
@@ -869,6 +877,10 @@ export type ZitadelMyDetailsProps = ZitadelMyConfig &
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
  *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
  * @example
  * ```tsx
  * const props: ZitadelMySessionsProps = { project, variant: "page" };
@@ -895,6 +907,10 @@ export type ZitadelMySessionsProps = ZitadelMyConfig &
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
  *
  * @example
  * ```tsx
@@ -923,6 +939,10 @@ export type ZitadelMyPasswordProps = ZitadelMyConfig &
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
  *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
  * @example
  * ```tsx
  * const props: ZitadelMyAccountsProps = { project, variant: "page" };
@@ -949,6 +969,10 @@ export type ZitadelMyAccountsProps = ZitadelMyConfig &
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
  *
  * @example
  * ```tsx
@@ -977,6 +1001,10 @@ export type ZitadelMyAppsProps = ZitadelMyConfig &
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
  *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
  * @example
  * ```tsx
  * const props: ZitadelMyPasskeysProps = { project, variant: "page" };
@@ -1003,6 +1031,10 @@ export type ZitadelMyPasskeysProps = ZitadelMyConfig &
  * Supply the project through `project` (the project handle that {@link configureZitadel}
  * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
  * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
  *
  * @example
  * ```tsx
