@@ -1242,7 +1242,9 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 		return nil, domain.ErrInternal(nil).WithMessage("unexpected registration challenge type")
 	}
 	if registrationCh.UserID != input.UserID {
-		return nil, domain.ErrAuthAttemptInvalidRequest().WithMessage("The registration does not belong to this user.")
+		// Another user's ceremony is no ceremony of this user: answer as an
+		// unknown registration does (the spec's att.not_found).
+		return nil, domain.ErrAuthAttemptNotFound()
 	}
 
 	proof := PasskeyRegistrationProof{AttestationResponse: input.Attestation, Name: input.Name}

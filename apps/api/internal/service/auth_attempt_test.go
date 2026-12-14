@@ -1364,3 +1364,22 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
 	})
 }
+
+// A registration another user began is not found by this user, whichever
+// caller asks: the answer is the one an unknown registration gets.
+func TestAuthAttemptService_FinishPasskeyEnrollment_AnotherUsersRegistrationIsNotFound(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", Internal: true}
+	attempt.SetPasskeyRegistrationChallenge(&domain.PasskeyRegistrationChallenge{UserID: "user_1"}, false)
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
+
+	svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+	_, err := svc.FinishPasskeyEnrollment(t.Context(), service.FinishPasskeyEnrollmentInput{
+		ProjectID:      "proj",
+		RegistrationID: "att-1",
+		UserID:         "user_2",
+	})
+
+	require.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+}
