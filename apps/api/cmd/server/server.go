@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/zitadel/nextgen/internal/pgxbench"
 	"log/slog"
 	"math"
 	"net/http"
@@ -788,6 +789,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
+	handler = pgxbench.Wrap(handler)
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
 		Handler:           handler,

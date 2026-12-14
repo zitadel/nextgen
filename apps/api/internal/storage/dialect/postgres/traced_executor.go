@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"github.com/zitadel/nextgen/internal/pgxbench"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -39,7 +40,7 @@ func untraced(e queryExecutor) queryExecutor {
 // Exec implements [queryExecutor].
 func (t tracedExecutor) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
 	ctx, end := database.StartStatement(ctx, dbSystem)
-	tag, err := t.next.Exec(ctx, sql, arguments...)
+	tag, err := t.next.Exec(ctx, sql, pgxbench.Args(ctx, arguments)...)
 	end(err)
 	return tag, err
 }
@@ -48,7 +49,7 @@ func (t tracedExecutor) Exec(ctx context.Context, sql string, arguments ...any) 
 // returns, before the rows are read; the pgx query span covers the wire time.
 func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	ctx, end := database.StartStatement(ctx, dbSystem)
-	rows, err := t.next.Query(ctx, sql, args...)
+	rows, err := t.next.Query(ctx, sql, pgxbench.Args(ctx, args)...)
 	end(err)
 	return rows, err
 }
@@ -57,7 +58,7 @@ func (t tracedExecutor) Query(ctx context.Context, sql string, args ...any) (pgx
 // span and the timing end there.
 func (t tracedExecutor) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	ctx, end := database.StartStatement(ctx, dbSystem)
-	return tracedRow{row: t.next.QueryRow(ctx, sql, args...), end: end}
+	return tracedRow{row: t.next.QueryRow(ctx, sql, pgxbench.Args(ctx, args)...), end: end}
 }
 
 type tracedRow struct {

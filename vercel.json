@@ -312,7 +312,6 @@
   "regions": ["iad1", "sfo1", "fra1", "sin1", "hnd1"],
   "git": {
     "deploymentEnabled": {
-      "codex/pgx-preview-1": false,
       "changeset-release/*": false,
       "dependabot/**": false,
       "gh-readonly-queue/**": false
