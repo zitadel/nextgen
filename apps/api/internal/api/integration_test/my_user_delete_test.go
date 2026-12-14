@@ -77,4 +77,37 @@ func TestDeleteMyUser(t *testing.T) {
 		require.IsType(t, &api.DeleteMyUserForbidden{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(resp.(*api.DeleteMyUserForbidden).Type))
 	})
+
+	t.Run("a request without the CSRF header is refused, and the account stays", func(t *testing.T) {
+		t.Parallel()
+		user := newUser(t, "delete-csrf@example.com")
+		client := clientOf(t, harness.CreateActiveSession(t, project.ID, user.ID))
+		client.SetOmitCSRF(true)
+
+		resp := remove(t, client)
+
+		require.IsType(t, &api.DeleteMyUserForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.DeleteMyUserForbidden).Type))
+		client.SetOmitCSRF(false)
+		me, err := client.GetMyUser(t.Context(), api.GetMyUserParams{})
+		require.NoError(t, err)
+		assert.IsType(t, &api.User{}, me, helpers.MustMarshal(t, me))
+	})
+
+	t.Run("the last member of a team that owns a project is refused with a conflict, and the account stays", func(t *testing.T) {
+		t.Parallel()
+		user := newUser(t, "delete-last-owner@example.com")
+		team := createLastOwnerTeam(t, project.ID, user.ID)
+		harness.SeedOwningTeam(t, project.ID, team.ID)
+		client := clientOf(t, harness.CreateActiveSession(t, project.ID, user.ID))
+
+		resp := remove(t, client)
+
+		require.IsType(t, &api.DeleteMyUserConflict{}, resp, helpers.MustMarshal(t, resp))
+		conflict := resp.(*api.DeleteMyUserConflict)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, project.ID)
+		me, err := client.GetMyUser(t.Context(), api.GetMyUserParams{})
+		require.NoError(t, err)
+		assert.IsType(t, &api.User{}, me, helpers.MustMarshal(t, me))
+	})
 }
