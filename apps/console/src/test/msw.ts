@@ -53,7 +53,7 @@ const shellHandlers = [
   ),
   // The person's own sign-in methods, on account settings' profile: none, and
   // no password.
-  http.get("*/api/v1/users/me/password", () => HttpResponse.json({})),
+  http.get("*/api/v1/users/me/password", () => HttpResponse.json({ enabled: true })),
   http.get("*/api/v1/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/api/v1/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
   // The apps the person allowed to act for them, on the profile: none.
