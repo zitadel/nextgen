@@ -40,6 +40,8 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   property: `undefined` toggles on every render, and wrappers assign
   `undefined` for unset props where TypeScript cannot see it.
 - Never call `CSS.escape` in runtime code: jsdom does not ship it.
+- No layout shift: a confirm, message or busy state replaces content inside the box already there.
+  Some account sections still break this (my-profile docs, known limits).
 - Atom CSS references `var(--zl-*)`; a Lit `css` template uses the `t` helper
   (`src/styles/tokens.ts`). New tokens belong in `@zitadel/design-tokens`.
 - A new attribute or part on an atom goes into its manifest
