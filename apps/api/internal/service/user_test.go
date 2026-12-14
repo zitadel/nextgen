@@ -1732,6 +1732,16 @@ func (f changePasswordFixture) change(t *testing.T) error {
 	})
 }
 
+// records lets the audit events of the change be written and returns them.
+func (f changePasswordFixture) records() *[]*domain.Event {
+	events := &[]*domain.Event{}
+	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+		*events = append(*events, event)
+		return nil
+	}).AnyTimes()
+	return events
+}
+
 // ends lets the change commit: the person's grants and the sessions listed end.
 func (f changePasswordFixture) ends(sessions ...string) *[]*domain.Event {
 	events := &[]*domain.Event{}
@@ -1753,11 +1763,15 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 
 	current := &domain.UserPassword{ID: "pw_current", EncodedHash: "hashed:current"}
 
-	t.Run("a wrong current password changes nothing", func(t *testing.T) {
+	t.Run("a wrong current password changes nothing and records the failed check", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, crypto.ErrHashMismatch, "")
+		recorded := f.records()
 
 		assert.ErrorIs(t, f.change(t), domain.ErrUserPasswordInvalid())
+		require.Len(t, *recorded, 1)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordCheckFailed, (*recorded)[0].EventType)
+		assert.Equal(t, "sess_own", *(*recorded)[0].SessionID)
 	})
 
 	t.Run("the verified password is replaced", func(t *testing.T) {

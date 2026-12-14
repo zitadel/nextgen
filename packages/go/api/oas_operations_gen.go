@@ -147,6 +147,7 @@ const (
 	AuthFactorPasskeyEnrolledOperation       OperationName = "AuthFactorPasskeyEnrolled"
 	AuthFactorPasskeyRemovedOperation        OperationName = "AuthFactorPasskeyRemoved"
 	AuthFactorPasskeyRenamedOperation        OperationName = "AuthFactorPasskeyRenamed"
+	AuthFactorPasswordCheckFailedOperation   OperationName = "AuthFactorPasswordCheckFailed"
 	AuthFactorPasswordSetOperation           OperationName = "AuthFactorPasswordSet"
 	AuthRequestCreatedOperation              OperationName = "AuthRequestCreated"
 	AuthRequestExchangeFailedOperation       OperationName = "AuthRequestExchangeFailed"

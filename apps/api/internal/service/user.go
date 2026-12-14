@@ -1283,6 +1283,9 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	var verifiedPasswordID string
 	if err == nil {
 		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
+			if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrUserPasswordInvalid().Code {
+				return s.recordFailedPasswordCheck(ctx, input.Self, current.ID, err)
+			}
 			return err
 		}
 		verifiedPasswordID = current.ID
@@ -1304,6 +1307,35 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		&endUserGrantsAction{ProjectID: projectID, UserID: userID},
 		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()},
 	)
+}
+
+// recordFailedPasswordCheck writes auth.factor.password.check_failed for a wrong current password, in
+// its own statement so it stays on the record when the change is refused. The password is not recorded.
+//
+// @param ctx the request context.
+// @param self the caller whose password was checked.
+// @param passwordID the ID of the password row the check ran against.
+// @param refusal the error the change answers with.
+// @returns refusal, or an internal error when the event cannot be written.
+func (s *userService) recordFailedPasswordCheck(ctx context.Context, self domain.Self, passwordID string, refusal error) error {
+	sessionID := self.SessionID()
+	err := audit.Emit(ctx, s.v2Pool.Statements(), audit.EmitSpec{
+		Type:       domain.EventTypeAuthFactorPasswordCheckFailed,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  self.ProjectID(),
+		EntityType: "user_password",
+		EntityID:   passwordID,
+		UserID:     self.UserID(),
+		SessionID:  &sessionID,
+		Payload: domain.AuthFactorPayload{
+			UserID:   self.UserID(),
+			FactorID: passwordID,
+		},
+	})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to record the failed password check")
+	}
+	return refusal
 }
 
 // verifyCurrentPassword checks the password the user has now against the one
