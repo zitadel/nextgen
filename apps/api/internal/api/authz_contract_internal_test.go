@@ -409,12 +409,17 @@ func (s *recordingAuthzStmts) ActiveSystemCatalogID(context.Context) (string, er
 	return domain.SystemCatalogID, nil
 }
 
-func (s *recordingAuthzStmts) CheckAuthz(_ context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
+func (s *recordingAuthzStmts) CheckAuthz(_ context.Context, params domain.AuthzCheckParams) (bool, bool, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	allowed := len(s.checks) < len(s.answers) && s.answers[len(s.checks)]
 	s.checks = append(s.checks, params)
-	return allowed, s.foothold, nil
+	platformOp := false
+	if !allowed && params.PlatformOperatorEligible() {
+		s.operators = append(s.operators, params.PlatformCheckParams())
+		platformOp = s.operator
+	}
+	return allowed, s.foothold, platformOp, nil
 }
 
 func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
@@ -658,7 +663,6 @@ func prepareGateCall(t *testing.T, f *gateFixture, row gateRow, p gatePrincipal)
 		call.project = p.scope.ProjectID
 	}
 	want := domain.AuthzCheckParams{
-		CatalogID:              domain.SystemCatalogID,
 		ProjectID:              call.project,
 		PrincipalHomeProjectID: p.scope.ProjectID,
 		PrincipalType:          p.scope.PrincipalType,
