@@ -16,7 +16,7 @@
       "root": "apps/console",
       "framework": "vite",
       "installCommand": "pnpm -w run install:cloud",
-      "buildCommand": "CONSOLE_BASE_PATH=/console/ CONSOLE_ADDON=../cloud-console turbo run build",
+      "buildCommand": "VERCEL_ENV=cloudflare-preview CONSOLE_BASE_PATH=/console/ CONSOLE_ADDON=../cloud-console turbo run build",
       "devCommand": "NODE_ENV=production CONSOLE_BASE_PATH=/console/ CONSOLE_ADDON=../cloud-console vite build --outDir node_modules/.cloud-dev && vite preview --outDir node_modules/.cloud-dev --base / --port $PORT --strictPort",
       "outputDirectory": "../api/internal/staticui/console/dist",
       "headers": [
