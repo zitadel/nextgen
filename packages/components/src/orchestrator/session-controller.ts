@@ -93,7 +93,9 @@ export class SessionController implements ReactiveController {
    */
   private readonly onSessionChanged = (): void => {
     this.errorMessage = "";
-    this.restartRead();
+    this.currentRead?.abort();
+    this.currentRead = undefined;
+    this.startRead();
   };
 
   /**
@@ -144,7 +146,8 @@ export class SessionController implements ReactiveController {
    * afresh.
    */
   hostDisconnected(): void {
-    this.resetRead();
+    this.currentRead?.abort();
+    this.currentRead = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
@@ -214,7 +217,8 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    this.stopRead();
+    // Stopped, not reset: no other read starts, and an earlier answer cannot show the user again.
+    this.currentRead?.abort();
     const attached = this.host.isConnected;
     onRevoked?.();
     if (ended) {
@@ -224,29 +228,6 @@ export class SessionController implements ReactiveController {
     this.loading = false;
     this.host.requestUpdate();
     return attached;
-  }
-
-  /**
-   * Stops the current read: its answer is dropped and no other read starts until a reset.
-   */
-  private stopRead(): void {
-    this.currentRead?.abort();
-  }
-
-  /**
-   * Stops the current read and lets the next start begin a fresh one.
-   */
-  private resetRead(): void {
-    this.stopRead();
-    this.currentRead = undefined;
-  }
-
-  /**
-   * Starts a fresh read, for when what the page shows may be out of date.
-   */
-  private restartRead(): void {
-    this.resetRead();
-    this.startRead();
   }
 
   /**

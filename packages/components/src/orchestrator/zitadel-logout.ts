@@ -32,9 +32,8 @@ import "../atoms/zl-icon.js";
  * and optionally navigates to `post-sign-out-url`.
  *
  * It renders only once `GET /sessions/me` names a user: while the request is
- * in flight, when
- * there is no session, or when the first read cannot be read, and once signed out without a
- * `post-sign-out-url`, it renders nothing.
+ * in flight, when there is no session, or when the first read cannot be read,
+ * and once signed out without a `post-sign-out-url`, it renders nothing.
  *
  * When another tab of the site signs in or out with the components, the element
  * reads the session again and updates in place. The page stays where it is; an
