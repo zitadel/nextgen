@@ -363,6 +363,14 @@ The account sections do not receive your project branding, so their light or dar
 
 The SDKs read the profile through hooks, but they have no hook that changes it. A change goes through a section or the API.
 
+A password change keeps the caller's session token. A stolen copy of that cookie keeps working until the session ends. This is accepted, because renewing the token is future work.
+
+A sign-in begun with the old password can finish after the change. It cannot make changes that need a recent sign-in. This is accepted. The full fix is a session-wide rule that ignores sign-ins older than the password. It is future work, in the session exchange and `endOtherSessionsAction`.
+
+Removing a passkey or a linked account does not sign any device out. This is accepted, because you can end a lost device's sessions on the Sessions screen.
+
+The check counts a passkey whatever domain it was made for. A passkey made for another domain can let someone remove their only method that works here. This is accepted, because an admin can restore access.
+
 ## Check that it works
 
 1. Sign in as a test user, then open the page. The page shows the user's name, or the identifier when no name is set.
