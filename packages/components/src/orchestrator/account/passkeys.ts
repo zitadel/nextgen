@@ -67,7 +67,10 @@ function addRefusal(context: AccountSectionContext, error: Error): string | unde
     if (error.name === "InvalidStateError") {
       return context.text("account.passkeys.duplicate");
     }
-    return context.text("account.passkeys.cancelled");
+    if (error.name === "NotAllowedError" || error.name === "AbortError") {
+      return context.text("account.passkeys.cancelled");
+    }
+    return undefined;
   }
   if (apiErrorCode(error) === "user.sign_in_required") {
     return context.text("account.passkeys.reauth_add");

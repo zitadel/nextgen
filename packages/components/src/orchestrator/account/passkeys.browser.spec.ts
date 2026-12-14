@@ -145,6 +145,32 @@ describe("the passkeys section (chromium)", () => {
     await session.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
   });
 
+  it("says the general error, not a cancellation, when the browser refuses the request", async ({
+    worker,
+  }) => {
+    servePasskeys(worker);
+    worker.use(
+      http.post("*/users/me/passkeys/registrations", () => {
+        return HttpResponse.json({
+          registration_id: "reg_1",
+          options: {
+            challenge: "Y2hhbGxlbmdl",
+            rp: { id: "passkeys.invalid", name: "Test" },
+            user: { id: "dXNlcg", name: "alice@acme.com", displayName: "Alice" },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          },
+        });
+      }),
+    );
+    await expect.poll(() => node("[data-add-form] [data-name]")).not.toBeNull();
+
+    node("[data-add]")?.click();
+
+    await expect
+      .poll(() => node('section [role="alert"]')?.textContent?.trim())
+      .toBe("Could not save your changes. Please try again.");
+  });
+
   it("moves into the rename form and back to Rename on cancel", async ({ worker }) => {
     servePasskeys(worker);
     await expect.poll(() => node('[data-rename="upk_1"]')).not.toBeNull();
