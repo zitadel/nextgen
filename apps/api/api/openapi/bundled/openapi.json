@@ -2408,7 +2408,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password, and\nno recent sign-in is required. Such a request needs no `current_password`,\nand any value it carries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in or of the account itself is\nthe same: it needs a recent sign-in or the current password. A rename, a\nsession revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -37468,6 +37468,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -37478,7 +37481,8 @@
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
                   "user.password_disabled": "#/components/schemas/user-password_disabled",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -37500,6 +37504,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }

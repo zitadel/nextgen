@@ -2722,8 +2722,13 @@ func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPa
 // one, and a wrong one answers `user.password_invalid` without changing anything.
 //
 // A user with no password, such as one who signs in with a passkey or an identity provider only, sets
-// a first one without a current password, and no recent sign-in is required. Such a request needs no
-// `current_password`, and any value it carries is ignored.
+// a first one without a current password. That request needs a recent sign-in, as adding a passkey
+// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
+// changes. Such a request needs no `current_password`, and any value it carries is ignored.
+//
+// The rule for every change of a way to sign in or of the account itself is the same: it needs a
+// recent sign-in or the current password. A rename, a session revoke or an app disconnect needs
+// neither.
 //
 // The new password goes through the same password policy as every other way of setting one, and
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.

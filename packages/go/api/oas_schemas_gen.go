@@ -120923,6 +120923,7 @@ type UpdateMyPasswordForbidden struct {
 	SessProjectMismatch  SessProjectMismatch
 	UserPasswordDisabled UserPasswordDisabled
 	UserRootProtected    UserRootProtected
+	UserSignInRequired   UserSignInRequired
 }
 
 // UpdateMyPasswordForbiddenType is oneOf type of UpdateMyPasswordForbidden.
@@ -120936,6 +120937,7 @@ const (
 	SessProjectMismatchUpdateMyPasswordForbidden  UpdateMyPasswordForbiddenType = "sess.project_mismatch"
 	UserPasswordDisabledUpdateMyPasswordForbidden UpdateMyPasswordForbiddenType = "user.password_disabled"
 	UserRootProtectedUpdateMyPasswordForbidden    UpdateMyPasswordForbiddenType = "user.root_protected"
+	UserSignInRequiredUpdateMyPasswordForbidden   UpdateMyPasswordForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyPasswordForbidden is AuthCsrfInvalid.
@@ -120966,6 +120968,11 @@ func (s UpdateMyPasswordForbidden) IsUserPasswordDisabled() bool {
 // IsUserRootProtected reports whether UpdateMyPasswordForbidden is UserRootProtected.
 func (s UpdateMyPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedUpdateMyPasswordForbidden
+}
+
+// IsUserSignInRequired reports whether UpdateMyPasswordForbidden is UserSignInRequired.
+func (s UpdateMyPasswordForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredUpdateMyPasswordForbidden
 }
 
 // SetAuthCsrfInvalid sets UpdateMyPasswordForbidden to AuthCsrfInvalid.
@@ -121091,6 +121098,27 @@ func (s UpdateMyPasswordForbidden) GetUserRootProtected() (v UserRootProtected, 
 func NewUserRootProtectedUpdateMyPasswordForbidden(v UserRootProtected) UpdateMyPasswordForbidden {
 	var s UpdateMyPasswordForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets UpdateMyPasswordForbidden to UserSignInRequired.
+func (s *UpdateMyPasswordForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredUpdateMyPasswordForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if UpdateMyPasswordForbidden is UserSignInRequired.
+func (s UpdateMyPasswordForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredUpdateMyPasswordForbidden returns new UpdateMyPasswordForbidden from UserSignInRequired.
+func NewUserSignInRequiredUpdateMyPasswordForbidden(v UserSignInRequired) UpdateMyPasswordForbidden {
+	var s UpdateMyPasswordForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 

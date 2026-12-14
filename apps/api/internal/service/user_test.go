@@ -1652,6 +1652,13 @@ type changePasswordFixture struct {
 // The write replaces the password replaced, empty when the user had none.
 func newChangePasswordFixture(t *testing.T, current *domain.UserPassword, verifyErr error, replaced string) changePasswordFixture {
 	t.Helper()
+	return newChangePasswordFixtureSignedInAgo(t, current, verifyErr, replaced, time.Minute)
+}
+
+// newChangePasswordFixtureSignedInAgo is newChangePasswordFixture with the session
+// that asks signed in ago before the change.
+func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassword, verifyErr error, replaced string, ago time.Duration) changePasswordFixture {
+	t.Helper()
 
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockStatementPool(ctrl)
@@ -1669,7 +1676,14 @@ func newChangePasswordFixture(t *testing.T, current *domain.UserPassword, verify
 	if current == nil {
 		readErr = database.NewNoRowFoundError(nil)
 	}
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr).AnyTimes()
+	signedInOwner := "user_1"
+	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").Return(&domain.Session{
+		ProjectID: "proj_1",
+		ID:        "sess_own",
+		UserID:    &signedInOwner,
+		Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
+	}, nil).AnyTimes()
 
 	history := []*domain.UserPassword{}
 	if replaced != "" {
@@ -1751,6 +1765,13 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f.ends()
 
 		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password set after a long sign-in is refused and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixtureSignedInAgo(t, nil, nil, "", domain.PersonalAccessTokenSignInWindow+time.Minute)
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
 	})
 
 	t.Run("a password set since the verification is not overwritten", func(t *testing.T) {

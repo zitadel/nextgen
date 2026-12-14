@@ -1285,6 +1285,8 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		verifiedPasswordID = current.ID
 	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
+	} else if err := requireRecentSignIn(ctx, s.v2Pool.Statements(), projectID, userID, input.Self.SessionID()); err != nil {
+		return err
 	}
 
 	set := NewSetUserPasswordAction(SetPasswordInput{
