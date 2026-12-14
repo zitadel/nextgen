@@ -513,9 +513,11 @@ user_already_exists → authored step: "an account with this email already exist
   visitor typed on the flow; an unverified claim names nothing.
   It leaves out the provider whose sign-in collided, since choosing it again
   collides again.
-  It offers a passkey only to an account that has one: the ceremony for a
-  bound user lists that user's passkeys as `allowCredentials`, so choosing
-  the action already tells the visitor as much.
+  It offers a passkey only to an account that has one. This tells the
+  visitor whether the account has a passkey, which the ceremony itself does
+  not: a collision is no completed check, so the challenge lists no
+  credentials. The visitor reached the account through their own external
+  sign-in, and the trade-off is accepted (nextgen#3460).
 
 ### Navigation Mechanics: `switch` vs. `pivot`
 

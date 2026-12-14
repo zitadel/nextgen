@@ -218,6 +218,33 @@ func TestVerifyPasskeyChallenge(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrUnavailable())
 	})
 
+	// The user handle comes from the client before any signature check. One
+	// that cannot be a stored user ID is a rejected proof, never a lookup (whose
+	// database failure would read as a server fault).
+	t.Run("discoverable login rejects a user handle that names no user", func(t *testing.T) {
+		for name, handle := range map[string][]byte{
+			"nul byte":     []byte("user\x00-1"),
+			"invalid utf8": {0xff, 0xfe, 'a'},
+		} {
+			t.Run(name, func(t *testing.T) {
+				s := newPasskeyTestSetup(t)
+				s.auth.Options.UserHandle = handle
+
+				challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+				require.NoError(t, err)
+
+				assertion := s.assertionFor(t, challenge)
+				_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "", nil, func(string) ([]*domain.UserPasskey, error) {
+					t.Fatal("a handle that names no user must not be looked up")
+					return nil, nil
+				})
+				assert.ErrorIs(t, err, domain.ErrPasskeyUserHandleInvalid)
+				_, isDomain := errors.AsType[domain.Error](err)
+				assert.False(t, isDomain, "a rejected handle must not read as a server fault: %v", err)
+			})
+		}
+	})
+
 	t.Run("an invalid assertion is not a domain error", func(t *testing.T) {
 		s := newPasskeyTestSetup(t)
 

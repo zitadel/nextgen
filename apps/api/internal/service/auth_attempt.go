@@ -841,6 +841,9 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		return attempt.SetPasswordChallenge(), nil
 
 	case PasskeyChallenge:
+		// userID is set only after a completed check: before one, the
+		// challenge lists no credentials. The user verification still follows
+		// the identified user's schema.
 		userID, err := attempt.PreparePasskeyChallenge()
 		if err != nil {
 			return nil, err
@@ -852,7 +855,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		verification, err := s.passkeyUserVerification(ctx, attempt, userID, typ)
+		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ)
 		if err != nil {
 			return nil, err
 		}

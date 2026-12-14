@@ -1162,7 +1162,8 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 	user := func(stmts *mocks.MockAllStatements) {
 		stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&domain.User{ProjectID: "proj", ID: passkeyUserID, SchemaURL: userSchemaID}, nil)
-		expectListUserPasskeys(stmts, nil)
+		// The identifier alone is no check: the user's schema decides the user
+		// verification, but their passkeys are not listed (nor read).
 	}
 
 	tests := []struct {
@@ -1248,7 +1249,6 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
 				func(stmts *mocks.MockAllStatements) {
-					expectListUserPasskeys(stmts, nil)
 					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
 						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(withPassword)}, nil)
 				},
@@ -1263,7 +1263,6 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
 				func(stmts *mocks.MockAllStatements) {
-					expectListUserPasskeys(stmts, nil)
 					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError))
 				},
 			},
@@ -1276,7 +1275,6 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
 				func(stmts *mocks.MockAllStatements) {
-					expectListUserPasskeys(stmts, nil)
 					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, readErr)
 				},
 			},

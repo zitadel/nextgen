@@ -381,3 +381,57 @@ func TestAuthAttemptPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T
 	})
 	assert.Len(t, issue(t, attemptID), 1, "after a completed password check")
 }
+
+// A usernameless passkey proof names its user by a handle the client chose,
+// before any signature check. A handle that cannot be a stored user ID (a NUL
+// byte, invalid UTF-8) is a rejected proof, not a server error from the
+// database refusing it.
+func TestAuthAttemptPasskeyProofWithMalformedUserHandleIsRejected(t *testing.T) {
+	project, _ := attemptProject(t)
+	client := attemptClient(t, project)
+	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
+
+	for name, handle := range map[string][]byte{
+		"nul byte":     []byte("user\x00x"),
+		"invalid utf8": {0xff, 0xfe, 'a'},
+	} {
+		t.Run(name, func(t *testing.T) {
+			attemptID := newAttempt(t, client, project)
+			resp, err := client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{
+				Method: api.ChallengeMethodPasskey,
+				PasskeyOptions: api.NewOptIssueChallengeRequestPasskeyOptions(api.IssueChallengeRequestPasskeyOptions{
+					RpID:      api.NewOptString(origin.Hostname()),
+					RpOrigins: []url.URL{*origin},
+				}),
+			}, api.CreateAuthAttemptChallengeParams{AttemptID: attemptID})
+			require.NoError(t, err)
+			require.IsType(t, &api.ChallengeResponse{}, resp, helpers.MustMarshal(t, resp))
+			issued := resp.(*api.ChallengeResponse)
+			payload, ok := issued.Payload.Get()
+			require.True(t, ok)
+			rawChallenge, err := base64.RawURLEncoding.DecodeString(payload.PasskeyChallengePayload.PublicKey.Challenge)
+			require.NoError(t, err)
+
+			auth := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserHandle: handle})
+			cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+			auth.AddCredential(cred)
+			rp := virtualwebauthn.RelyingParty{ID: origin.Hostname(), Name: "Test", Origin: origin.String()}
+			assertion := virtualwebauthn.CreateAssertionResponse(rp, auth, cred, virtualwebauthn.AssertionOptions{
+				Challenge:      rawChallenge,
+				RelyingPartyID: origin.Hostname(),
+			})
+			var passkey api.PasskeyProofPasskey
+			require.NoError(t, json.Unmarshal([]byte(assertion), &passkey.Assertion))
+
+			verified, err := client.VerifyAuthAttemptChallenge(t.Context(), &api.VerifyChallengeRequest{
+				OneOf: api.NewPasskeyProofVerifyChallengeRequestSum(api.PasskeyProof{Passkey: passkey}),
+			}, api.VerifyAuthAttemptChallengeParams{AttemptID: attemptID, ChallengeID: issued.ChallengeID})
+			require.NoError(t, err)
+			// Named 409 (att.proof_rejected) decodes as the operation's 409 type;
+			// the bug this pins answered a 500 instead.
+			rejected, ok := verified.(*api.VerifyAuthAttemptChallengeConflict)
+			require.True(t, ok, "expected a rejected proof, got %s", helpers.MustMarshal(t, verified))
+			require.Equal(t, api.ErrorCode("att.proof_rejected"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
+		})
+	}
+}

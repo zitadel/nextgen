@@ -1,12 +1,14 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
@@ -241,6 +243,18 @@ func webAuthNConfig(rpID string, origins ...url.URL) (*webauthn.WebAuthn, error)
 // identified. Callers reject it like any other invalid assertion.
 var ErrPasskeyOtherUser = errors.New("passkey belongs to a different user")
 
+// ErrPasskeyUserHandleInvalid is returned by [VerifyPasskeyChallenge] when a
+// discoverable assertion's user handle cannot name any user: it is empty, not
+// valid UTF-8, or holds a NUL byte. Callers reject it like any other invalid
+// assertion.
+var ErrPasskeyUserHandleInvalid = errors.New("passkey user handle names no user")
+
+// isPlausibleUserHandle reports whether a user handle can be a user ID the
+// store holds, so a lookup by it can only find or miss that user.
+func isPlausibleUserHandle(handle []byte) bool {
+	return len(handle) > 0 && utf8.Valid(handle) && !bytes.Contains(handle, []byte{0})
+}
+
 // IsIdentified reports whether the challenge was issued for one user and lists
 // that user's passkeys as allowCredentials. A challenge without a user is
 // discoverable: the authenticator names the user in its assertion.
@@ -288,6 +302,13 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 		disc := webauthn.DiscoverableUserHandler(func(rawID, userHandle []byte) (user webauthn.User, err error) {
 			if userID != "" && string(userHandle) != userID {
 				return nil, ErrPasskeyOtherUser
+			}
+			// The handle comes from the client before any signature check. One
+			// that cannot be a stored user ID would only fail the lookup in the
+			// database (Postgres refuses NUL and invalid UTF-8 in text), and that
+			// failure must not read as a server fault: it is a rejected proof.
+			if !isPlausibleUserHandle(userHandle) {
+				return nil, ErrPasskeyUserHandleInvalid
 			}
 			passkeys, err := passkey(string(userHandle))
 			if err != nil {
