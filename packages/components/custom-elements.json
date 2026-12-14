@@ -14093,7 +14093,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The login name the identifier field starts with on the first step, such as the address the\nvisitor signed in with before. It fills the field the server marks as the identifier, and it\nnever replaces what the visitor has typed. A `login_hint` query parameter of the page wins over\nit, and nothing is submitted: the visitor still continues the step.",
+              "description": "The login name the identifier field starts with on the first step, such as the address the\nvisitor signed in with before. It fills the field the server marks as the identifier, and it\nnever replaces what the visitor has typed. A `login_hint` query parameter of the page wins over\nit, and nothing is submitted: the visitor still continues the step. A value the server sends\nfor the field wins over both.",
               "attribute": "login-hint"
             },
             {
@@ -15460,7 +15460,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The login name the identifier field starts with on the first step, such as the address the\nvisitor signed in with before. It fills the field the server marks as the identifier, and it\nnever replaces what the visitor has typed. A `login_hint` query parameter of the page wins over\nit, and nothing is submitted: the visitor still continues the step.",
+              "description": "The login name the identifier field starts with on the first step, such as the address the\nvisitor signed in with before. It fills the field the server marks as the identifier, and it\nnever replaces what the visitor has typed. A `login_hint` query parameter of the page wins over\nit, and nothing is submitted: the visitor still continues the step. A value the server sends\nfor the field wins over both.",
               "fieldName": "loginHint"
             },
             {

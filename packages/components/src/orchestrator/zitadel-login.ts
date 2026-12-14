@@ -392,7 +392,8 @@ export class ZitadelLogin extends ZitadelSurface {
    * The login name the identifier field starts with on the first step, such as the address the
    * visitor signed in with before. It fills the field the server marks as the identifier, and it
    * never replaces what the visitor has typed. A `login_hint` query parameter of the page wins over
-   * it, and nothing is submitted: the visitor still continues the step.
+   * it, and nothing is submitted: the visitor still continues the step. A value the server sends
+   * for the field wins over both.
    */
   @property({ type: String, attribute: "login-hint" }) accessor loginHint = "";
 
@@ -1265,7 +1266,8 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // Defaults seed every declared field; existing entries (typed input,
     // carry-over from prior steps) win on conflict. The login hint seeds the
-    // identifier field of the first step only, between the two.
+    // identifier field of the first step only, where the server sent no value
+    // for it and does not lock it.
     const identifier = (wire.step.fields ?? []).find((field) =>
       (field.autocomplete ?? "").toLowerCase().split(/\s+/).includes("username"),
     );
@@ -1273,7 +1275,10 @@ export class ZitadelLogin extends ZitadelSurface {
       leaving === undefined
         ? new URLSearchParams(window.location.search).get(LOGIN_HINT_QUERY_PARAM) || this.loginHint
         : "";
-    const hinted = identifier !== undefined && hint !== "" ? { [identifier.name]: hint } : {};
+    const hinted =
+      identifier !== undefined && !identifier.value && !identifier.read_only && hint !== ""
+        ? { [identifier.name]: hint }
+        : {};
     this.formValues = { ...collectInitialValues(wire.step), ...hinted, ...this.formValues };
 
     // A preview never leaves the step it shows: it takes no history entry,

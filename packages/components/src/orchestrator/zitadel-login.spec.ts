@@ -382,6 +382,59 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(submitted.body.fields).toEqual({ email: "dana@acme.com" });
   });
 
+  it("keeps the email the server filled in over the login-hint", async () => {
+    server.use(
+      http.post(
+        "*/flows",
+        () => {
+          return HttpResponse.json(
+            {
+              id: "flow_test",
+              session_id: "sess_test",
+              branding: {},
+              step: {
+                name: "identifier",
+                texts: {
+                  title_key: "identifier.title",
+                  description_key: "identifier.description",
+                },
+                fields: [
+                  {
+                    name: "email",
+                    type: "email",
+                    text_key: "identifier.field.email",
+                    required: true,
+                    autocomplete: "username",
+                    value: "server@acme.com",
+                  },
+                ],
+                actions: [
+                  {
+                    name: "submit",
+                    kind: "submit",
+                    text_key: "identifier.action.continue",
+                    primary: true,
+                  },
+                ],
+                gates: {},
+              },
+            },
+            { status: 201 },
+          );
+        },
+        { once: true },
+      ),
+    );
+    const element = attachLogin(host);
+    element.loginHint = "bob@acme.com";
+
+    const field = await waitFor(() => {
+      return element.shadowRoot?.querySelector<ZlField>('zl-field[name="email"]');
+    });
+
+    expect(field.value).toBe("server@acme.com");
+  });
+
   it("offers the password show/hide toggle by default", async () => {
     const element = await mount(host);
     type(element, "email", "alice@acme.com");
