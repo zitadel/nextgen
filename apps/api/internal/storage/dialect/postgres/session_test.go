@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -271,38 +270,14 @@ func TestSessionStatements_Exchange_explicitTTL(t *testing.T) {
 	assert.Equal(t, ttl, sess.TimeToLive)
 }
 
-// statementRecorder keeps every query a method sends, so a test explains the
-// real ones.
-type statementRecorder struct {
-	queryExecutor
-	queries []string
-	args    [][]any
-}
-
-func (r *statementRecorder) Query(ctx context.Context, query string, args ...any) (pgx.Rows, error) {
-	r.queries = append(r.queries, query)
-	r.args = append(r.args, args)
-	return r.queryExecutor.Query(ctx, query, args...)
-}
-
 // Ending a person's other sessions must seek the sessions by user, and their
 // tokens and scope rows by the ids it deleted, not walk the project's rows.
 func TestSessionStatements_DeleteOtherUserSessions_Plan(t *testing.T) {
-	rec := &statementRecorder{queryExecutor: testPool.pool}
+	rec := &queryRecorder{queryExecutor: testPool.pool}
 	_, err := newSessionStatements(rec).DeleteOtherUserSessions(t.Context(), "proj-plan", "user-plan", "sess-plan")
 	require.NoError(t, err)
-	require.Len(t, rec.queries, 1)
-
-	tx, err := testPool.pool.Begin(t.Context())
-	require.NoError(t, err)
-	defer func() { _ = tx.Rollback(t.Context()) }()
-	// An empty table is cheapest to scan; this asks for the plan of a full one.
-	_, err = tx.Exec(t.Context(), "SET LOCAL enable_seqscan = off")
-	require.NoError(t, err)
-	rows, err := tx.Query(t.Context(), "EXPLAIN (COSTS OFF) "+rec.queries[0], rec.args[0]...)
-	require.NoError(t, err)
-	plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	require.NoError(t, err)
+	require.Len(t, rec.statements, 1)
+	plan := explainPlan(t, rec.statements[0])
 	assert.Equal(t, []string{
 		`Sort`,
 		`  Sort Key: deleted.id COLLATE "C"`,

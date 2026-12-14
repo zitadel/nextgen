@@ -13586,14 +13586,14 @@ func (s *AuthFactorPasskeyRenamedEventDelegationType) UnmarshalJSON(data []byte)
 }
 
 // Encode implements json.Marshaler.
-func (s *AuthFactorPasswordCheckFailedEvent) Encode(e *jx.Encoder) {
+func (s *AuthFactorPasswordFailedEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields encodes fields.
-func (s *AuthFactorPasswordCheckFailedEvent) encodeFields(e *jx.Encoder) {
+func (s *AuthFactorPasswordFailedEvent) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
 		e.Str(s.ID)
@@ -13610,7 +13610,7 @@ func (s *AuthFactorPasswordCheckFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("event_type")
-		e.Str("auth.factor.password.check_failed")
+		e.Str("auth.factor.password.failed")
 	}
 	{
 		e.FieldStart("category")
@@ -13724,7 +13724,7 @@ func (s *AuthFactorPasswordCheckFailedEvent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAuthFactorPasswordCheckFailedEvent = [24]string{
+var jsonFieldsNameOfAuthFactorPasswordFailedEvent = [24]string{
 	0:  "id",
 	1:  "project_id",
 	2:  "team_id",
@@ -13751,10 +13751,10 @@ var jsonFieldsNameOfAuthFactorPasswordCheckFailedEvent = [24]string{
 	23: "payload",
 }
 
-// Decode decodes AuthFactorPasswordCheckFailedEvent from json.
-func (s *AuthFactorPasswordCheckFailedEvent) Decode(d *jx.Decoder) error {
+// Decode decodes AuthFactorPasswordFailedEvent from json.
+func (s *AuthFactorPasswordFailedEvent) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode AuthFactorPasswordCheckFailedEvent to nil")
+		return errors.New("invalid: unable to decode AuthFactorPasswordFailedEvent to nil")
 	}
 	var requiredBitSet [3]uint8
 
@@ -14015,7 +14015,7 @@ func (s *AuthFactorPasswordCheckFailedEvent) Decode(d *jx.Decoder) error {
 		}
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode AuthFactorPasswordCheckFailedEvent")
+		return errors.Wrap(err, "decode AuthFactorPasswordFailedEvent")
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
@@ -14034,8 +14034,8 @@ func (s *AuthFactorPasswordCheckFailedEvent) Decode(d *jx.Decoder) error {
 				bitIdx := bits.TrailingZeros8(result)
 				fieldIdx := i*8 + bitIdx
 				var name string
-				if fieldIdx < len(jsonFieldsNameOfAuthFactorPasswordCheckFailedEvent) {
-					name = jsonFieldsNameOfAuthFactorPasswordCheckFailedEvent[fieldIdx]
+				if fieldIdx < len(jsonFieldsNameOfAuthFactorPasswordFailedEvent) {
+					name = jsonFieldsNameOfAuthFactorPasswordFailedEvent[fieldIdx]
 				} else {
 					name = strconv.Itoa(fieldIdx)
 				}
@@ -14056,154 +14056,154 @@ func (s *AuthFactorPasswordCheckFailedEvent) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *AuthFactorPasswordCheckFailedEvent) MarshalJSON() ([]byte, error) {
+func (s *AuthFactorPasswordFailedEvent) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthFactorPasswordCheckFailedEvent) UnmarshalJSON(data []byte) error {
+func (s *AuthFactorPasswordFailedEvent) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes AuthFactorPasswordCheckFailedEventActorType as json.
-func (s AuthFactorPasswordCheckFailedEventActorType) Encode(e *jx.Encoder) {
+// Encode encodes AuthFactorPasswordFailedEventActorType as json.
+func (s AuthFactorPasswordFailedEventActorType) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes AuthFactorPasswordCheckFailedEventActorType from json.
-func (s *AuthFactorPasswordCheckFailedEventActorType) Decode(d *jx.Decoder) error {
+// Decode decodes AuthFactorPasswordFailedEventActorType from json.
+func (s *AuthFactorPasswordFailedEventActorType) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode AuthFactorPasswordCheckFailedEventActorType to nil")
+		return errors.New("invalid: unable to decode AuthFactorPasswordFailedEventActorType to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch AuthFactorPasswordCheckFailedEventActorType(v) {
-	case AuthFactorPasswordCheckFailedEventActorTypeHuman:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeHuman
-	case AuthFactorPasswordCheckFailedEventActorTypeService:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeService
-	case AuthFactorPasswordCheckFailedEventActorTypeSystem:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeSystem
-	case AuthFactorPasswordCheckFailedEventActorTypeAgent:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeAgent
+	switch AuthFactorPasswordFailedEventActorType(v) {
+	case AuthFactorPasswordFailedEventActorTypeHuman:
+		*s = AuthFactorPasswordFailedEventActorTypeHuman
+	case AuthFactorPasswordFailedEventActorTypeService:
+		*s = AuthFactorPasswordFailedEventActorTypeService
+	case AuthFactorPasswordFailedEventActorTypeSystem:
+		*s = AuthFactorPasswordFailedEventActorTypeSystem
+	case AuthFactorPasswordFailedEventActorTypeAgent:
+		*s = AuthFactorPasswordFailedEventActorTypeAgent
 	default:
-		*s = AuthFactorPasswordCheckFailedEventActorType(v)
+		*s = AuthFactorPasswordFailedEventActorType(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s AuthFactorPasswordCheckFailedEventActorType) MarshalJSON() ([]byte, error) {
+func (s AuthFactorPasswordFailedEventActorType) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthFactorPasswordCheckFailedEventActorType) UnmarshalJSON(data []byte) error {
+func (s *AuthFactorPasswordFailedEventActorType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes AuthFactorPasswordCheckFailedEventCategory as json.
-func (s AuthFactorPasswordCheckFailedEventCategory) Encode(e *jx.Encoder) {
+// Encode encodes AuthFactorPasswordFailedEventCategory as json.
+func (s AuthFactorPasswordFailedEventCategory) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes AuthFactorPasswordCheckFailedEventCategory from json.
-func (s *AuthFactorPasswordCheckFailedEventCategory) Decode(d *jx.Decoder) error {
+// Decode decodes AuthFactorPasswordFailedEventCategory from json.
+func (s *AuthFactorPasswordFailedEventCategory) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode AuthFactorPasswordCheckFailedEventCategory to nil")
+		return errors.New("invalid: unable to decode AuthFactorPasswordFailedEventCategory to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch AuthFactorPasswordCheckFailedEventCategory(v) {
-	case AuthFactorPasswordCheckFailedEventCategoryRequest:
-		*s = AuthFactorPasswordCheckFailedEventCategoryRequest
-	case AuthFactorPasswordCheckFailedEventCategoryAuth:
-		*s = AuthFactorPasswordCheckFailedEventCategoryAuth
-	case AuthFactorPasswordCheckFailedEventCategorySession:
-		*s = AuthFactorPasswordCheckFailedEventCategorySession
-	case AuthFactorPasswordCheckFailedEventCategoryAdmin:
-		*s = AuthFactorPasswordCheckFailedEventCategoryAdmin
-	case AuthFactorPasswordCheckFailedEventCategoryEntity:
-		*s = AuthFactorPasswordCheckFailedEventCategoryEntity
-	case AuthFactorPasswordCheckFailedEventCategorySignal:
-		*s = AuthFactorPasswordCheckFailedEventCategorySignal
-	case AuthFactorPasswordCheckFailedEventCategoryPolicy:
-		*s = AuthFactorPasswordCheckFailedEventCategoryPolicy
-	case AuthFactorPasswordCheckFailedEventCategoryAuthz:
-		*s = AuthFactorPasswordCheckFailedEventCategoryAuthz
+	switch AuthFactorPasswordFailedEventCategory(v) {
+	case AuthFactorPasswordFailedEventCategoryRequest:
+		*s = AuthFactorPasswordFailedEventCategoryRequest
+	case AuthFactorPasswordFailedEventCategoryAuth:
+		*s = AuthFactorPasswordFailedEventCategoryAuth
+	case AuthFactorPasswordFailedEventCategorySession:
+		*s = AuthFactorPasswordFailedEventCategorySession
+	case AuthFactorPasswordFailedEventCategoryAdmin:
+		*s = AuthFactorPasswordFailedEventCategoryAdmin
+	case AuthFactorPasswordFailedEventCategoryEntity:
+		*s = AuthFactorPasswordFailedEventCategoryEntity
+	case AuthFactorPasswordFailedEventCategorySignal:
+		*s = AuthFactorPasswordFailedEventCategorySignal
+	case AuthFactorPasswordFailedEventCategoryPolicy:
+		*s = AuthFactorPasswordFailedEventCategoryPolicy
+	case AuthFactorPasswordFailedEventCategoryAuthz:
+		*s = AuthFactorPasswordFailedEventCategoryAuthz
 	default:
-		*s = AuthFactorPasswordCheckFailedEventCategory(v)
+		*s = AuthFactorPasswordFailedEventCategory(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s AuthFactorPasswordCheckFailedEventCategory) MarshalJSON() ([]byte, error) {
+func (s AuthFactorPasswordFailedEventCategory) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthFactorPasswordCheckFailedEventCategory) UnmarshalJSON(data []byte) error {
+func (s *AuthFactorPasswordFailedEventCategory) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes AuthFactorPasswordCheckFailedEventDelegationType as json.
-func (s AuthFactorPasswordCheckFailedEventDelegationType) Encode(e *jx.Encoder) {
+// Encode encodes AuthFactorPasswordFailedEventDelegationType as json.
+func (s AuthFactorPasswordFailedEventDelegationType) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes AuthFactorPasswordCheckFailedEventDelegationType from json.
-func (s *AuthFactorPasswordCheckFailedEventDelegationType) Decode(d *jx.Decoder) error {
+// Decode decodes AuthFactorPasswordFailedEventDelegationType from json.
+func (s *AuthFactorPasswordFailedEventDelegationType) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode AuthFactorPasswordCheckFailedEventDelegationType to nil")
+		return errors.New("invalid: unable to decode AuthFactorPasswordFailedEventDelegationType to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch AuthFactorPasswordCheckFailedEventDelegationType(v) {
-	case AuthFactorPasswordCheckFailedEventDelegationTypeDirect:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypeDirect
-	case AuthFactorPasswordCheckFailedEventDelegationTypeDelegated:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypeDelegated
-	case AuthFactorPasswordCheckFailedEventDelegationTypePatShared:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypePatShared
-	case AuthFactorPasswordCheckFailedEventDelegationTypeExchanged:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypeExchanged
+	switch AuthFactorPasswordFailedEventDelegationType(v) {
+	case AuthFactorPasswordFailedEventDelegationTypeDirect:
+		*s = AuthFactorPasswordFailedEventDelegationTypeDirect
+	case AuthFactorPasswordFailedEventDelegationTypeDelegated:
+		*s = AuthFactorPasswordFailedEventDelegationTypeDelegated
+	case AuthFactorPasswordFailedEventDelegationTypePatShared:
+		*s = AuthFactorPasswordFailedEventDelegationTypePatShared
+	case AuthFactorPasswordFailedEventDelegationTypeExchanged:
+		*s = AuthFactorPasswordFailedEventDelegationTypeExchanged
 	default:
-		*s = AuthFactorPasswordCheckFailedEventDelegationType(v)
+		*s = AuthFactorPasswordFailedEventDelegationType(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s AuthFactorPasswordCheckFailedEventDelegationType) MarshalJSON() ([]byte, error) {
+func (s AuthFactorPasswordFailedEventDelegationType) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthFactorPasswordCheckFailedEventDelegationType) UnmarshalJSON(data []byte) error {
+func (s *AuthFactorPasswordFailedEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -36268,6 +36268,22 @@ func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredCompleteUserPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -36300,6 +36316,9 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedCompleteUserPasskeyRegistrationForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -36320,6 +36339,10 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedCompleteUserPasskeyRegistrationForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredCompleteUserPasskeyRegistrationForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -62561,11 +62584,11 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				s.Payload.Encode(e)
 			}
 		}
-	case AuthFactorPasswordCheckFailedEventEvent:
+	case AuthFactorPasswordFailedEventEvent:
 		e.FieldStart("event_type")
-		e.Str("auth.factor.password.check_failed")
+		e.Str("auth.factor.password.failed")
 		{
-			s := s.AuthFactorPasswordCheckFailedEvent
+			s := s.AuthFactorPasswordFailedEvent
 			{
 				e.FieldStart("id")
 				e.Str(s.ID)
@@ -70420,8 +70443,8 @@ func (s *Event) Decode(d *jx.Decoder) error {
 				case "auth.factor.passkey.renamed":
 					s.Type = AuthFactorPasskeyRenamedEventEvent
 					found = true
-				case "auth.factor.password.check_failed":
-					s.Type = AuthFactorPasswordCheckFailedEventEvent
+				case "auth.factor.password.failed":
+					s.Type = AuthFactorPasswordFailedEventEvent
 					found = true
 				case "auth.factor.password.set":
 					s.Type = AuthFactorPasswordSetEventEvent
@@ -70658,8 +70681,8 @@ func (s *Event) Decode(d *jx.Decoder) error {
 		if err := s.AuthFactorPasskeyRenamedEvent.Decode(d); err != nil {
 			return err
 		}
-	case AuthFactorPasswordCheckFailedEventEvent:
-		if err := s.AuthFactorPasswordCheckFailedEvent.Decode(d); err != nil {
+	case AuthFactorPasswordFailedEventEvent:
+		if err := s.AuthFactorPasswordFailedEvent.Decode(d); err != nil {
 			return err
 		}
 	case AuthFactorPasswordSetEventEvent:
@@ -87577,6 +87600,97 @@ func (s *GetFlowStepConflict) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetFlowStepConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetFlowStepForbidden as json.
+func (s GetFlowStepForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case UserSignInRequiredGetFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetFlowStepForbidden from json.
+func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetFlowStepForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredGetFlowStepForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case UserSignInRequiredGetFlowStepForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetFlowStepForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetFlowStepForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -119928,18 +120042,18 @@ func (s *OptAuthFactorPasskeyRenamedEventDelegationType) UnmarshalJSON(data []by
 	return s.Decode(d)
 }
 
-// Encode encodes AuthFactorPasswordCheckFailedEventDelegationType as json.
-func (o OptAuthFactorPasswordCheckFailedEventDelegationType) Encode(e *jx.Encoder) {
+// Encode encodes AuthFactorPasswordFailedEventDelegationType as json.
+func (o OptAuthFactorPasswordFailedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
 	e.Str(string(o.Value))
 }
 
-// Decode decodes AuthFactorPasswordCheckFailedEventDelegationType from json.
-func (o *OptAuthFactorPasswordCheckFailedEventDelegationType) Decode(d *jx.Decoder) error {
+// Decode decodes AuthFactorPasswordFailedEventDelegationType from json.
+func (o *OptAuthFactorPasswordFailedEventDelegationType) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode OptAuthFactorPasswordCheckFailedEventDelegationType to nil")
+		return errors.New("invalid: unable to decode OptAuthFactorPasswordFailedEventDelegationType to nil")
 	}
 	o.Set = true
 	if err := o.Value.Decode(d); err != nil {
@@ -119949,14 +120063,14 @@ func (o *OptAuthFactorPasswordCheckFailedEventDelegationType) Decode(d *jx.Decod
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s OptAuthFactorPasswordCheckFailedEventDelegationType) MarshalJSON() ([]byte, error) {
+func (s OptAuthFactorPasswordFailedEventDelegationType) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptAuthFactorPasswordCheckFailedEventDelegationType) UnmarshalJSON(data []byte) error {
+func (s *OptAuthFactorPasswordFailedEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -126607,8 +126721,8 @@ func (s *OptNilAuthFactorPasskeyRenamedEventActorType) UnmarshalJSON(data []byte
 	return s.Decode(d)
 }
 
-// Encode encodes AuthFactorPasswordCheckFailedEventActorType as json.
-func (o OptNilAuthFactorPasswordCheckFailedEventActorType) Encode(e *jx.Encoder) {
+// Encode encodes AuthFactorPasswordFailedEventActorType as json.
+func (o OptNilAuthFactorPasswordFailedEventActorType) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
@@ -126619,17 +126733,17 @@ func (o OptNilAuthFactorPasswordCheckFailedEventActorType) Encode(e *jx.Encoder)
 	e.Str(string(o.Value))
 }
 
-// Decode decodes AuthFactorPasswordCheckFailedEventActorType from json.
-func (o *OptNilAuthFactorPasswordCheckFailedEventActorType) Decode(d *jx.Decoder) error {
+// Decode decodes AuthFactorPasswordFailedEventActorType from json.
+func (o *OptNilAuthFactorPasswordFailedEventActorType) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode OptNilAuthFactorPasswordCheckFailedEventActorType to nil")
+		return errors.New("invalid: unable to decode OptNilAuthFactorPasswordFailedEventActorType to nil")
 	}
 	if d.Next() == jx.Null {
 		if err := d.Null(); err != nil {
 			return err
 		}
 
-		var v AuthFactorPasswordCheckFailedEventActorType
+		var v AuthFactorPasswordFailedEventActorType
 		o.Value = v
 		o.Set = true
 		o.Null = true
@@ -126644,14 +126758,14 @@ func (o *OptNilAuthFactorPasswordCheckFailedEventActorType) Decode(d *jx.Decoder
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s OptNilAuthFactorPasswordCheckFailedEventActorType) MarshalJSON() ([]byte, error) {
+func (s OptNilAuthFactorPasswordFailedEventActorType) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilAuthFactorPasswordCheckFailedEventActorType) UnmarshalJSON(data []byte) error {
+func (s *OptNilAuthFactorPasswordFailedEventActorType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -182402,6 +182516,22 @@ func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredSetUserPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -182443,6 +182573,9 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSetUserPasswordForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredSetUserPasswordForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -182475,6 +182608,10 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSetUserPasswordForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredSetUserPasswordForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -184304,6 +184441,22 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredSubmitFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -184342,6 +184495,9 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSubmitFlowStepForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredSubmitFlowStepForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -184370,6 +184526,10 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSubmitFlowStepForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredSubmitFlowStepForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:

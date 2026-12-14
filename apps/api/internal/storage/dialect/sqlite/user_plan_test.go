@@ -3,9 +3,6 @@
 package sqlite
 
 import (
-	"context"
-	"database/sql"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,24 +12,6 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
-
-// recordingExecutor keeps the users query ListUsers compiles, so the test
-// explains the real statement instead of a copy of it. It embeds db, not
-// queryExecutor, so BeginTx stays visible and withTransaction still opens a
-// transaction. Statements inside a transaction run on the transaction's
-// executor and are not recorded. ListUsers runs none.
-type recordingExecutor struct {
-	db
-	query string
-	args  []any
-}
-
-func (r *recordingExecutor) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	if strings.HasPrefix(query, userQuery) {
-		r.query, r.args = query, args
-	}
-	return r.db.Query(ctx, query, args...)
-}
 
 // The unique attribute lookup must seek users by primary key from the
 // unique index match (#2377). A plan that walks the project's users and probes
@@ -71,7 +50,7 @@ func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := &recordingExecutor{db: db{sqlDB: testPool.sqlDB}}
+			rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{userQuery}}
 			// Unrestricted, as the login lookups run.
 			ctx := service.WithAuthzListUnrestricted(t.Context())
 			_, err := newUserStatements(rec).ListUsers(ctx,
@@ -83,19 +62,7 @@ func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 				},
 			)
 			require.NoError(t, err)
-			require.NotEmpty(t, rec.query)
-
-			rows, err := testPool.sqlDB.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+rec.query, rec.args...)
-			require.NoError(t, err)
-			defer rows.Close()
-			var plan []string
-			for rows.Next() {
-				var id, parent, unused int
-				var detail string
-				require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
-				plan = append(plan, detail)
-			}
-			require.NoError(t, rows.Err())
+			plan := explainQueryPlan(t, rec.last(t))
 
 			assert.Contains(t, plan, "SEARCH users USING INDEX sqlite_autoindex_users_1 (project_id=? AND id=?)")
 			assert.Contains(t, plan, tt.unique)

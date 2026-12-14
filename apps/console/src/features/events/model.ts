@@ -191,7 +191,7 @@ export const EVENT_TYPES = [
   "auth.factor.passkey.enrolled",
   "auth.factor.passkey.removed",
   "auth.factor.passkey.renamed",
-  "auth.factor.password.check_failed",
+  "auth.factor.password.failed",
   "auth.factor.password.set",
   "auth.request.created",
   "auth.request.exchange.failed",
@@ -271,7 +271,7 @@ void EVERY_EVENT_TYPE;
 export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
   (type) =>
     /\.failed$/.test(type) ||
-    type === "auth.factor.password.check_failed" ||
+    type === "auth.factor.password.failed" ||
     type === "policy.evaluate.denied",
 );
 

@@ -2389,8 +2389,8 @@ type Invoker interface {
 	// client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
 	// transaction: a browser that signed in before the change is signed out, and the session that made the
 	// request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
-	// so the session cookie is the only thing that guards it. It emits `auth.factor.password.check_failed`
-	// with the user and the session, never the password.
+	// so the session cookie is the only thing that guards it. It emits `auth.factor.password.failed` with
+	// the user and the session, never the password.
 	//
 	// The session that made the request stays signed in, but a password it set or changed is newer than
 	// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
@@ -3230,6 +3230,15 @@ func (c *Client) CompleteMyPasskeyRegistration(ctx context.Context, request *Fin
 }
 
 func (c *Client) sendCompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (res CompleteMyPasskeyRegistrationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeMyPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -3568,6 +3577,15 @@ func (c *Client) CompleteUserPasskeyRegistration(ctx context.Context, request *F
 }
 
 func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (res CompleteUserPasskeyRegistrationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeUserPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -24401,8 +24419,8 @@ func (c *Client) sendUpdateMyPasskey(ctx context.Context, request *UpdateMyPassk
 // client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
 // transaction: a browser that signed in before the change is signed out, and the session that made the
 // request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
-// so the session cookie is the only thing that guards it. It emits `auth.factor.password.check_failed`
-// with the user and the session, never the password.
+// so the session cookie is the only thing that guards it. It emits `auth.factor.password.failed` with
+// the user and the session, never the password.
 //
 // The session that made the request stays signed in, but a password it set or changed is newer than
 // its sign-in, so that session must sign in again before any other change that needs a recent sign-in.

@@ -1475,18 +1475,29 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	}
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr).AnyTimes()
 	signedInOwner := "user_1"
-	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").Return(&domain.Session{
-		ProjectID: "proj_1",
-		ID:        "sess_own",
-		UserID:    &signedInOwner,
-		Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
-	}, nil).AnyTimes()
+	steps := &[]string{}
+	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").DoAndReturn(func(context.Context, string, string) error {
+		*steps = append(*steps, "lock")
+		return nil
+	}).AnyTimes()
+	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").DoAndReturn(func(context.Context, string, string) (*domain.Session, error) {
+		*steps = append(*steps, "session")
+		return &domain.Session{
+			ProjectID: "proj_1",
+			ID:        "sess_own",
+			UserID:    &signedInOwner,
+			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
+		}, nil
+	}).AnyTimes()
 
 	history := []*domain.UserPassword{}
 	if replaced != "" {
 		history = append(history, &domain.UserPassword{ID: replaced})
 	}
-	stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil).MaxTimes(1)
+	stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *domain.SetUserPassword) error {
+		*steps = append(*steps, "write")
+		return nil
+	}).MaxTimes(1)
 	stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "proj_1", "user_1").Return(history, nil).MaxTimes(1)
 
 	hasher := cryptomock.NewMockPasswordHasher(ctrl)
@@ -1497,6 +1508,7 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	require.NoError(t, err)
 
 	return changePasswordFixture{
+		steps: steps,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1556,7 +1568,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 
 		assert.ErrorIs(t, f.change(t), domain.ErrUserPasswordInvalid())
 		require.Len(t, *recorded, 1)
-		assert.Equal(t, domain.EventTypeAuthFactorPasswordCheckFailed, (*recorded)[0].EventType)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordFailed, (*recorded)[0].EventType)
 		assert.Equal(t, "sess_own", *(*recorded)[0].SessionID)
 	})
 
@@ -1578,6 +1590,15 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f.ends()
 
 		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password takes the sign-in lock, then reads the sign-in, then writes", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
 	})
 
 	t.Run("a first password set after a long sign-in is refused and changes nothing", func(t *testing.T) {
@@ -1684,7 +1705,9 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now())},
 	}, nil)
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
-	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
+	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1", ConnectionID: "conn_off"}, nil)
+	stmts.EXPECT().DeleteIDPIdentityLink(gomock.Any(), "proj_1", "user_1", "idplink_1").Return(nil)
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
 	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
 	self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeSessionToken, ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_1")}, time.Now())
@@ -1695,9 +1718,11 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		RevisionID: pinned,
 	}}}})
 
+	// The link's provider is off in the pinned schema, so the link is no way in
+	// and its removal takes none away.
 	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, LinkID: "idplink_1"})
 
-	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
+	require.NoError(t, err)
 }
 
 // A caller that has read the user names its schema, and the user is not read

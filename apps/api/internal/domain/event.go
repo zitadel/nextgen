@@ -202,11 +202,11 @@ const (
 	EventTypeInvitationRejected  EventType = "invitation.rejected"
 	EventTypeInvitationCancelled EventType = "invitation.cancelled"
 
-	EventTypeAuthFactorPasswordSet         EventType = "auth.factor.password.set"
-	EventTypeAuthFactorPasswordCheckFailed EventType = "auth.factor.password.check_failed"
-	EventTypeAuthFactorPasskeyEnrolled     EventType = "auth.factor.passkey.enrolled"
-	EventTypeAuthFactorPasskeyRemoved      EventType = "auth.factor.passkey.removed"
-	EventTypeAuthFactorPasskeyRenamed      EventType = "auth.factor.passkey.renamed"
+	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
+	EventTypeAuthFactorPasswordFailed  EventType = "auth.factor.password.failed"
+	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
+	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
+	EventTypeAuthFactorPasskeyRenamed  EventType = "auth.factor.passkey.renamed"
 
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).

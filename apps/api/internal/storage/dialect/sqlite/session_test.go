@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"fmt"
 	"strings"
 	"sync"
@@ -156,29 +155,6 @@ func TestSessionStatements_Exchange_concurrent(t *testing.T) {
 	}
 }
 
-// statementRecorder keeps every statement a method sends, so a test explains
-// the real ones. It embeds queryExecutor, not db, so BeginTx is hidden and
-// withTransaction runs the statements on the recorder itself.
-type statementRecorder struct {
-	queryExecutor
-	statements []recordedStatement
-}
-
-type recordedStatement struct {
-	query string
-	args  []any
-}
-
-func (r *statementRecorder) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	r.statements = append(r.statements, recordedStatement{query: query, args: args})
-	return r.queryExecutor.Exec(ctx, query, args...)
-}
-
-func (r *statementRecorder) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	r.statements = append(r.statements, recordedStatement{query: query, args: args})
-	return r.queryExecutor.Query(ctx, query, args...)
-}
-
 // Ending a person's other sessions must seek the sessions by user, their
 // tokens by session and their scope rows by key, never walk a table.
 func TestSessionStatements_DeleteOtherUserSessions_Plan(t *testing.T) {
@@ -195,25 +171,14 @@ func TestSessionStatements_DeleteOtherUserSessions_Plan(t *testing.T) {
 	_, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 	require.NoError(t, err)
 
-	rec := &statementRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}}
+	rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}}
 	ended, err := newSessionStatements(rec).DeleteOtherUserSessions(t.Context(), projectID, "user_plan", "")
 	require.NoError(t, err)
 	require.Len(t, ended, 1)
 
 	var plans [][]string
 	for _, statement := range rec.statements {
-		rows, err := testPool.sqlDB.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+statement.query, statement.args...)
-		require.NoError(t, err)
-		var plan []string
-		for rows.Next() {
-			var id, parent, unused int
-			var detail string
-			require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
-			plan = append(plan, detail)
-		}
-		require.NoError(t, rows.Err())
-		require.NoError(t, rows.Close())
-		plans = append(plans, plan)
+		plans = append(plans, explainQueryPlan(t, statement))
 	}
 	keys := "LIST SUBQUERY 1"
 	list := "SCAN json_each VIRTUAL TABLE INDEX 1:"

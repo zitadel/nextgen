@@ -2414,7 +2414,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in, and for deleting the account,\nis the same: it needs a recent sign-in or the current password. A rename, an\nemail change, a session revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it. It emits `auth.factor.password.check_failed` with the\nuser and the session, never the password.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in, and for deleting the account,\nis the same: it needs a recent sign-in or the current password. A rename, an\nemail change, a session revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it. It emits `auth.factor.password.failed` with the\nuser and the session, never the password.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -3245,6 +3245,9 @@
           },
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/getFlowStep-forbidden"
           },
           "404": {
             "x-zitadel-error-codes": [
@@ -14710,10 +14713,10 @@
         }
       }
     },
-    "auth.factor.password.check_failed": {
+    "auth.factor.password.failed": {
       "post": {
-        "operationId": "authFactorPasswordCheckFailed",
-        "summary": "auth.factor.password.check_failed",
+        "operationId": "authFactorPasswordFailed",
+        "summary": "auth.factor.password.failed",
         "description": "A user's current password was wrong when they tried to change it. The\npassword is never recorded.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
@@ -14724,7 +14727,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/auth-factor-password-check_failed-event"
+                "$ref": "#/components/schemas/auth-factor-password-failed-event"
               }
             }
           }
@@ -17532,7 +17535,9 @@
           },
           "name": {
             "type": "string",
-            "description": "Label for the credential in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself.\n",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Label for the credential in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself. Surrounding spaces\nare removed, and a blank name is refused.\n",
             "example": "Work laptop"
           }
         }
@@ -17573,6 +17578,26 @@
               "code": {
                 "type": "string",
                 "const": "att.invalid_proof"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
               }
             },
             "required": [
@@ -17932,26 +17957,6 @@
           }
         ]
       },
-      "user-sign_in_required": {
-        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.sign_in_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "patch-my-user-request": {
         "title": "PatchMyUserRequest",
         "description": "A partial update of the caller's own attributes, merged into the current\nstate: an omitted key stays untouched, an object merges recursively,\n`null` deletes the attribute, and any other value replaces the stored one.\nThe merged result is validated as a whole against the user's schema.\n\nUnlike `updateUser` (`PATCH /users/{user_id}`), this request cannot move\nthe user to another schema: schema upgrades are a management operation.\n",
@@ -18215,7 +18220,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "The new label for the passkey in passkey management surfaces.",
+            "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
             "example": "Work laptop"
           }
         }
@@ -29309,9 +29314,9 @@
           }
         ]
       },
-      "auth-factor-password-check_failed-event": {
-        "title": "AuthFactorPasswordCheckFailedEvent",
-        "description": "An event of type auth.factor.password.check_failed, with the shared event fields and its own payload.\n",
+      "auth-factor-password-failed-event": {
+        "title": "AuthFactorPasswordFailedEvent",
+        "description": "An event of type auth.factor.password.failed, with the shared event fields and its own payload.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/event-base"
@@ -29325,7 +29330,7 @@
             "properties": {
               "event_type": {
                 "type": "string",
-                "const": "auth.factor.password.check_failed"
+                "const": "auth.factor.password.failed"
               },
               "payload": {
                 "$ref": "#/components/schemas/auth-factor-payload"
@@ -31887,7 +31892,7 @@
             "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
           },
           {
-            "$ref": "#/components/schemas/auth-factor-password-check_failed-event"
+            "$ref": "#/components/schemas/auth-factor-password-failed-event"
           },
           {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
@@ -32081,7 +32086,7 @@
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
             "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
-            "auth.factor.password.check_failed": "#/components/schemas/auth-factor-password-check_failed-event",
+            "auth.factor.password.failed": "#/components/schemas/auth-factor-password-failed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
@@ -33236,6 +33241,13 @@
           "message": "The proof or request is invalid."
         }
       },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
       "att-proof_rejected": {
         "summary": "att.proof_rejected",
         "value": {
@@ -33325,13 +33337,6 @@
         "value": {
           "code": "sess.project_mismatch",
           "message": "The session belongs to a different project."
-        }
-      },
-      "user-sign_in_required": {
-        "summary": "user.sign_in_required",
-        "value": {
-          "code": "user.sign_in_required",
-          "message": "Sign in again, then retry."
         }
       },
       "user-identity_link_not_found": {
@@ -35432,13 +35437,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -35448,6 +35457,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -35735,6 +35747,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -35744,7 +35759,8 @@
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -35763,6 +35779,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -38602,6 +38621,31 @@
           }
         }
       },
+      "getFlowStep-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
       "getFlowStep-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -38774,6 +38818,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -38782,7 +38829,8 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -38798,6 +38846,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }

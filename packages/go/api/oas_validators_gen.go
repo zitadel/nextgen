@@ -2266,7 +2266,7 @@ func (s AuthFactorPasskeyRenamedEventDelegationType) Validate() error {
 	}
 }
 
-func (s *AuthFactorPasswordCheckFailedEvent) Validate() error {
+func (s *AuthFactorPasswordFailedEvent) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}
@@ -2354,7 +2354,7 @@ func (s *AuthFactorPasswordCheckFailedEvent) Validate() error {
 	return nil
 }
 
-func (s AuthFactorPasswordCheckFailedEventActorType) Validate() error {
+func (s AuthFactorPasswordFailedEventActorType) Validate() error {
 	switch s {
 	case "human":
 		return nil
@@ -2369,7 +2369,7 @@ func (s AuthFactorPasswordCheckFailedEventActorType) Validate() error {
 	}
 }
 
-func (s AuthFactorPasswordCheckFailedEventCategory) Validate() error {
+func (s AuthFactorPasswordFailedEventCategory) Validate() error {
 	switch s {
 	case "request":
 		return nil
@@ -2392,7 +2392,7 @@ func (s AuthFactorPasswordCheckFailedEventCategory) Validate() error {
 	}
 }
 
-func (s AuthFactorPasswordCheckFailedEventDelegationType) Validate() error {
+func (s AuthFactorPasswordFailedEventDelegationType) Validate() error {
 	switch s {
 	case "direct":
 		return nil
@@ -9594,8 +9594,8 @@ func (s Event) Validate() error {
 			return err
 		}
 		return nil
-	case AuthFactorPasswordCheckFailedEventEvent:
-		if err := s.AuthFactorPasswordCheckFailedEvent.Validate(); err != nil {
+	case AuthFactorPasswordFailedEventEvent:
+		if err := s.AuthFactorPasswordFailedEvent.Validate(); err != nil {
 			return err
 		}
 		return nil
@@ -10376,6 +10376,48 @@ func (s FilterValue) Validate() error {
 	default:
 		return errors.Errorf("invalid type %q", s.Type)
 	}
+}
+
+func (s *FinishUserPasskeyRegistrationRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Name.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "name",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s *FlowAudience) Validate() error {

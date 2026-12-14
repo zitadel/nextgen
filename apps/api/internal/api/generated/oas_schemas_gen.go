@@ -8151,7 +8151,7 @@ func (s *AuthFactorPasskeyRenamedEventDelegationType) UnmarshalText(data []byte)
 
 // Merged schema.
 // Ref: #
-type AuthFactorPasswordCheckFailedEvent struct {
+type AuthFactorPasswordFailedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
 	ProjectID ProjectID `json:"project_id"`
@@ -8160,7 +8160,7 @@ type AuthFactorPasswordCheckFailedEvent struct {
 	// Merged property.
 	EventType string `json:"event_type"`
 	// The category of the event.
-	Category AuthFactorPasswordCheckFailedEventCategory `json:"category"`
+	Category AuthFactorPasswordFailedEventCategory `json:"category"`
 	// When the action happened, on the server's clock, to the millisecond.
 	OccurredAt time.Time `json:"occurred_at"`
 	// When the event was stored, on the server's clock, to the millisecond.
@@ -8168,7 +8168,7 @@ type AuthFactorPasswordCheckFailedEvent struct {
 	// The ID of the actor that triggered the event.
 	ActorID OptNilString `json:"actor_id"`
 	// The kind of actor that triggered the event.
-	ActorType OptNilAuthFactorPasswordCheckFailedEventActorType `json:"actor_type"`
+	ActorType OptNilAuthFactorPasswordFailedEventActorType `json:"actor_type"`
 	// The type of resource the event affected.
 	EntityType OptNilString `json:"entity_type"`
 	// The ID of the resource the event affected.
@@ -8182,9 +8182,9 @@ type AuthFactorPasswordCheckFailedEvent struct {
 	// The ID of the token in use when the event was emitted, when there was one.
 	TokenID OptString `json:"token_id"`
 	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthFactorPasswordCheckFailedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                                           `json:"delegation_id"`
-	Grantor        OptString                                           `json:"grantor"`
+	DelegationType OptAuthFactorPasswordFailedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                      `json:"delegation_id"`
+	Grantor        OptString                                      `json:"grantor"`
 	// A device fingerprint ID that correlates events from the same device.
 	Fingerprint OptString `json:"fingerprint"`
 	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
@@ -8206,274 +8206,274 @@ type AuthFactorPasswordCheckFailedEvent struct {
 }
 
 // GetID returns the value of ID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetID() string {
+func (s *AuthFactorPasswordFailedEvent) GetID() string {
 	return s.ID
 }
 
 // GetProjectID returns the value of ProjectID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetProjectID() ProjectID {
+func (s *AuthFactorPasswordFailedEvent) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
 // GetTeamID returns the value of TeamID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetTeamID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetTeamID() OptNilString {
 	return s.TeamID
 }
 
 // GetEventType returns the value of EventType.
-func (s *AuthFactorPasswordCheckFailedEvent) GetEventType() string {
+func (s *AuthFactorPasswordFailedEvent) GetEventType() string {
 	return s.EventType
 }
 
 // GetCategory returns the value of Category.
-func (s *AuthFactorPasswordCheckFailedEvent) GetCategory() AuthFactorPasswordCheckFailedEventCategory {
+func (s *AuthFactorPasswordFailedEvent) GetCategory() AuthFactorPasswordFailedEventCategory {
 	return s.Category
 }
 
 // GetOccurredAt returns the value of OccurredAt.
-func (s *AuthFactorPasswordCheckFailedEvent) GetOccurredAt() time.Time {
+func (s *AuthFactorPasswordFailedEvent) GetOccurredAt() time.Time {
 	return s.OccurredAt
 }
 
 // GetCreatedAt returns the value of CreatedAt.
-func (s *AuthFactorPasswordCheckFailedEvent) GetCreatedAt() time.Time {
+func (s *AuthFactorPasswordFailedEvent) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
 // GetActorID returns the value of ActorID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetActorID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetActorID() OptNilString {
 	return s.ActorID
 }
 
 // GetActorType returns the value of ActorType.
-func (s *AuthFactorPasswordCheckFailedEvent) GetActorType() OptNilAuthFactorPasswordCheckFailedEventActorType {
+func (s *AuthFactorPasswordFailedEvent) GetActorType() OptNilAuthFactorPasswordFailedEventActorType {
 	return s.ActorType
 }
 
 // GetEntityType returns the value of EntityType.
-func (s *AuthFactorPasswordCheckFailedEvent) GetEntityType() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetEntityType() OptNilString {
 	return s.EntityType
 }
 
 // GetEntityID returns the value of EntityID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetEntityID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetEntityID() OptNilString {
 	return s.EntityID
 }
 
 // GetUserID returns the value of UserID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetUserID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetUserID() OptNilString {
 	return s.UserID
 }
 
 // GetClientID returns the value of ClientID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetClientID() string {
+func (s *AuthFactorPasswordFailedEvent) GetClientID() string {
 	return s.ClientID
 }
 
 // GetTokenID returns the value of TokenID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetTokenID() OptString {
+func (s *AuthFactorPasswordFailedEvent) GetTokenID() OptString {
 	return s.TokenID
 }
 
 // GetDelegationType returns the value of DelegationType.
-func (s *AuthFactorPasswordCheckFailedEvent) GetDelegationType() OptAuthFactorPasswordCheckFailedEventDelegationType {
+func (s *AuthFactorPasswordFailedEvent) GetDelegationType() OptAuthFactorPasswordFailedEventDelegationType {
 	return s.DelegationType
 }
 
 // GetDelegationID returns the value of DelegationID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetDelegationID() OptString {
+func (s *AuthFactorPasswordFailedEvent) GetDelegationID() OptString {
 	return s.DelegationID
 }
 
 // GetGrantor returns the value of Grantor.
-func (s *AuthFactorPasswordCheckFailedEvent) GetGrantor() OptString {
+func (s *AuthFactorPasswordFailedEvent) GetGrantor() OptString {
 	return s.Grantor
 }
 
 // GetFingerprint returns the value of Fingerprint.
-func (s *AuthFactorPasswordCheckFailedEvent) GetFingerprint() OptString {
+func (s *AuthFactorPasswordFailedEvent) GetFingerprint() OptString {
 	return s.Fingerprint
 }
 
 // GetRequestID returns the value of RequestID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetRequestID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetRequestID() OptNilString {
 	return s.RequestID
 }
 
 // GetSessionID returns the value of SessionID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetSessionID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetSessionID() OptNilString {
 	return s.SessionID
 }
 
 // GetFlowID returns the value of FlowID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetFlowID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetFlowID() OptNilString {
 	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
-func (s *AuthFactorPasswordCheckFailedEvent) GetCorrelationID() OptNilString {
+func (s *AuthFactorPasswordFailedEvent) GetCorrelationID() OptNilString {
 	return s.CorrelationID
 }
 
 // GetMetadata returns the value of Metadata.
-func (s *AuthFactorPasswordCheckFailedEvent) GetMetadata() OptEventMetadata {
+func (s *AuthFactorPasswordFailedEvent) GetMetadata() OptEventMetadata {
 	return s.Metadata
 }
 
 // GetPayload returns the value of Payload.
-func (s *AuthFactorPasswordCheckFailedEvent) GetPayload() AuthFactorPayload {
+func (s *AuthFactorPasswordFailedEvent) GetPayload() AuthFactorPayload {
 	return s.Payload
 }
 
 // SetID sets the value of ID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetID(val string) {
+func (s *AuthFactorPasswordFailedEvent) SetID(val string) {
 	s.ID = val
 }
 
 // SetProjectID sets the value of ProjectID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetProjectID(val ProjectID) {
+func (s *AuthFactorPasswordFailedEvent) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
 // SetTeamID sets the value of TeamID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetTeamID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetTeamID(val OptNilString) {
 	s.TeamID = val
 }
 
 // SetEventType sets the value of EventType.
-func (s *AuthFactorPasswordCheckFailedEvent) SetEventType(val string) {
+func (s *AuthFactorPasswordFailedEvent) SetEventType(val string) {
 	s.EventType = val
 }
 
 // SetCategory sets the value of Category.
-func (s *AuthFactorPasswordCheckFailedEvent) SetCategory(val AuthFactorPasswordCheckFailedEventCategory) {
+func (s *AuthFactorPasswordFailedEvent) SetCategory(val AuthFactorPasswordFailedEventCategory) {
 	s.Category = val
 }
 
 // SetOccurredAt sets the value of OccurredAt.
-func (s *AuthFactorPasswordCheckFailedEvent) SetOccurredAt(val time.Time) {
+func (s *AuthFactorPasswordFailedEvent) SetOccurredAt(val time.Time) {
 	s.OccurredAt = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
-func (s *AuthFactorPasswordCheckFailedEvent) SetCreatedAt(val time.Time) {
+func (s *AuthFactorPasswordFailedEvent) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
 // SetActorID sets the value of ActorID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetActorID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetActorID(val OptNilString) {
 	s.ActorID = val
 }
 
 // SetActorType sets the value of ActorType.
-func (s *AuthFactorPasswordCheckFailedEvent) SetActorType(val OptNilAuthFactorPasswordCheckFailedEventActorType) {
+func (s *AuthFactorPasswordFailedEvent) SetActorType(val OptNilAuthFactorPasswordFailedEventActorType) {
 	s.ActorType = val
 }
 
 // SetEntityType sets the value of EntityType.
-func (s *AuthFactorPasswordCheckFailedEvent) SetEntityType(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetEntityType(val OptNilString) {
 	s.EntityType = val
 }
 
 // SetEntityID sets the value of EntityID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetEntityID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetEntityID(val OptNilString) {
 	s.EntityID = val
 }
 
 // SetUserID sets the value of UserID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetUserID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetUserID(val OptNilString) {
 	s.UserID = val
 }
 
 // SetClientID sets the value of ClientID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetClientID(val string) {
+func (s *AuthFactorPasswordFailedEvent) SetClientID(val string) {
 	s.ClientID = val
 }
 
 // SetTokenID sets the value of TokenID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetTokenID(val OptString) {
+func (s *AuthFactorPasswordFailedEvent) SetTokenID(val OptString) {
 	s.TokenID = val
 }
 
 // SetDelegationType sets the value of DelegationType.
-func (s *AuthFactorPasswordCheckFailedEvent) SetDelegationType(val OptAuthFactorPasswordCheckFailedEventDelegationType) {
+func (s *AuthFactorPasswordFailedEvent) SetDelegationType(val OptAuthFactorPasswordFailedEventDelegationType) {
 	s.DelegationType = val
 }
 
 // SetDelegationID sets the value of DelegationID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetDelegationID(val OptString) {
+func (s *AuthFactorPasswordFailedEvent) SetDelegationID(val OptString) {
 	s.DelegationID = val
 }
 
 // SetGrantor sets the value of Grantor.
-func (s *AuthFactorPasswordCheckFailedEvent) SetGrantor(val OptString) {
+func (s *AuthFactorPasswordFailedEvent) SetGrantor(val OptString) {
 	s.Grantor = val
 }
 
 // SetFingerprint sets the value of Fingerprint.
-func (s *AuthFactorPasswordCheckFailedEvent) SetFingerprint(val OptString) {
+func (s *AuthFactorPasswordFailedEvent) SetFingerprint(val OptString) {
 	s.Fingerprint = val
 }
 
 // SetRequestID sets the value of RequestID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetRequestID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetRequestID(val OptNilString) {
 	s.RequestID = val
 }
 
 // SetSessionID sets the value of SessionID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetSessionID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
 }
 
 // SetFlowID sets the value of FlowID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetFlowID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetFlowID(val OptNilString) {
 	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
-func (s *AuthFactorPasswordCheckFailedEvent) SetCorrelationID(val OptNilString) {
+func (s *AuthFactorPasswordFailedEvent) SetCorrelationID(val OptNilString) {
 	s.CorrelationID = val
 }
 
 // SetMetadata sets the value of Metadata.
-func (s *AuthFactorPasswordCheckFailedEvent) SetMetadata(val OptEventMetadata) {
+func (s *AuthFactorPasswordFailedEvent) SetMetadata(val OptEventMetadata) {
 	s.Metadata = val
 }
 
 // SetPayload sets the value of Payload.
-func (s *AuthFactorPasswordCheckFailedEvent) SetPayload(val AuthFactorPayload) {
+func (s *AuthFactorPasswordFailedEvent) SetPayload(val AuthFactorPayload) {
 	s.Payload = val
 }
 
-type AuthFactorPasswordCheckFailedEventActorType string
+type AuthFactorPasswordFailedEventActorType string
 
 const (
-	AuthFactorPasswordCheckFailedEventActorTypeHuman   AuthFactorPasswordCheckFailedEventActorType = "human"
-	AuthFactorPasswordCheckFailedEventActorTypeService AuthFactorPasswordCheckFailedEventActorType = "service"
-	AuthFactorPasswordCheckFailedEventActorTypeSystem  AuthFactorPasswordCheckFailedEventActorType = "system"
-	AuthFactorPasswordCheckFailedEventActorTypeAgent   AuthFactorPasswordCheckFailedEventActorType = "agent"
+	AuthFactorPasswordFailedEventActorTypeHuman   AuthFactorPasswordFailedEventActorType = "human"
+	AuthFactorPasswordFailedEventActorTypeService AuthFactorPasswordFailedEventActorType = "service"
+	AuthFactorPasswordFailedEventActorTypeSystem  AuthFactorPasswordFailedEventActorType = "system"
+	AuthFactorPasswordFailedEventActorTypeAgent   AuthFactorPasswordFailedEventActorType = "agent"
 )
 
-// AllValues returns all AuthFactorPasswordCheckFailedEventActorType values.
-func (AuthFactorPasswordCheckFailedEventActorType) AllValues() []AuthFactorPasswordCheckFailedEventActorType {
-	return []AuthFactorPasswordCheckFailedEventActorType{
-		AuthFactorPasswordCheckFailedEventActorTypeHuman,
-		AuthFactorPasswordCheckFailedEventActorTypeService,
-		AuthFactorPasswordCheckFailedEventActorTypeSystem,
-		AuthFactorPasswordCheckFailedEventActorTypeAgent,
+// AllValues returns all AuthFactorPasswordFailedEventActorType values.
+func (AuthFactorPasswordFailedEventActorType) AllValues() []AuthFactorPasswordFailedEventActorType {
+	return []AuthFactorPasswordFailedEventActorType{
+		AuthFactorPasswordFailedEventActorTypeHuman,
+		AuthFactorPasswordFailedEventActorTypeService,
+		AuthFactorPasswordFailedEventActorTypeSystem,
+		AuthFactorPasswordFailedEventActorTypeAgent,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s AuthFactorPasswordCheckFailedEventActorType) MarshalText() ([]byte, error) {
+func (s AuthFactorPasswordFailedEventActorType) MarshalText() ([]byte, error) {
 	switch s {
-	case AuthFactorPasswordCheckFailedEventActorTypeHuman:
+	case AuthFactorPasswordFailedEventActorTypeHuman:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventActorTypeService:
+	case AuthFactorPasswordFailedEventActorTypeService:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventActorTypeSystem:
+	case AuthFactorPasswordFailedEventActorTypeSystem:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventActorTypeAgent:
+	case AuthFactorPasswordFailedEventActorTypeAgent:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8481,19 +8481,19 @@ func (s AuthFactorPasswordCheckFailedEventActorType) MarshalText() ([]byte, erro
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthFactorPasswordCheckFailedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthFactorPasswordCheckFailedEventActorType(data) {
-	case AuthFactorPasswordCheckFailedEventActorTypeHuman:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeHuman
+func (s *AuthFactorPasswordFailedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasswordFailedEventActorType(data) {
+	case AuthFactorPasswordFailedEventActorTypeHuman:
+		*s = AuthFactorPasswordFailedEventActorTypeHuman
 		return nil
-	case AuthFactorPasswordCheckFailedEventActorTypeService:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeService
+	case AuthFactorPasswordFailedEventActorTypeService:
+		*s = AuthFactorPasswordFailedEventActorTypeService
 		return nil
-	case AuthFactorPasswordCheckFailedEventActorTypeSystem:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeSystem
+	case AuthFactorPasswordFailedEventActorTypeSystem:
+		*s = AuthFactorPasswordFailedEventActorTypeSystem
 		return nil
-	case AuthFactorPasswordCheckFailedEventActorTypeAgent:
-		*s = AuthFactorPasswordCheckFailedEventActorTypeAgent
+	case AuthFactorPasswordFailedEventActorTypeAgent:
+		*s = AuthFactorPasswordFailedEventActorTypeAgent
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8501,51 +8501,51 @@ func (s *AuthFactorPasswordCheckFailedEventActorType) UnmarshalText(data []byte)
 }
 
 // The category of the event.
-type AuthFactorPasswordCheckFailedEventCategory string
+type AuthFactorPasswordFailedEventCategory string
 
 const (
-	AuthFactorPasswordCheckFailedEventCategoryRequest AuthFactorPasswordCheckFailedEventCategory = "request"
-	AuthFactorPasswordCheckFailedEventCategoryAuth    AuthFactorPasswordCheckFailedEventCategory = "auth"
-	AuthFactorPasswordCheckFailedEventCategorySession AuthFactorPasswordCheckFailedEventCategory = "session"
-	AuthFactorPasswordCheckFailedEventCategoryAdmin   AuthFactorPasswordCheckFailedEventCategory = "admin"
-	AuthFactorPasswordCheckFailedEventCategoryEntity  AuthFactorPasswordCheckFailedEventCategory = "entity"
-	AuthFactorPasswordCheckFailedEventCategorySignal  AuthFactorPasswordCheckFailedEventCategory = "signal"
-	AuthFactorPasswordCheckFailedEventCategoryPolicy  AuthFactorPasswordCheckFailedEventCategory = "policy"
-	AuthFactorPasswordCheckFailedEventCategoryAuthz   AuthFactorPasswordCheckFailedEventCategory = "authz"
+	AuthFactorPasswordFailedEventCategoryRequest AuthFactorPasswordFailedEventCategory = "request"
+	AuthFactorPasswordFailedEventCategoryAuth    AuthFactorPasswordFailedEventCategory = "auth"
+	AuthFactorPasswordFailedEventCategorySession AuthFactorPasswordFailedEventCategory = "session"
+	AuthFactorPasswordFailedEventCategoryAdmin   AuthFactorPasswordFailedEventCategory = "admin"
+	AuthFactorPasswordFailedEventCategoryEntity  AuthFactorPasswordFailedEventCategory = "entity"
+	AuthFactorPasswordFailedEventCategorySignal  AuthFactorPasswordFailedEventCategory = "signal"
+	AuthFactorPasswordFailedEventCategoryPolicy  AuthFactorPasswordFailedEventCategory = "policy"
+	AuthFactorPasswordFailedEventCategoryAuthz   AuthFactorPasswordFailedEventCategory = "authz"
 )
 
-// AllValues returns all AuthFactorPasswordCheckFailedEventCategory values.
-func (AuthFactorPasswordCheckFailedEventCategory) AllValues() []AuthFactorPasswordCheckFailedEventCategory {
-	return []AuthFactorPasswordCheckFailedEventCategory{
-		AuthFactorPasswordCheckFailedEventCategoryRequest,
-		AuthFactorPasswordCheckFailedEventCategoryAuth,
-		AuthFactorPasswordCheckFailedEventCategorySession,
-		AuthFactorPasswordCheckFailedEventCategoryAdmin,
-		AuthFactorPasswordCheckFailedEventCategoryEntity,
-		AuthFactorPasswordCheckFailedEventCategorySignal,
-		AuthFactorPasswordCheckFailedEventCategoryPolicy,
-		AuthFactorPasswordCheckFailedEventCategoryAuthz,
+// AllValues returns all AuthFactorPasswordFailedEventCategory values.
+func (AuthFactorPasswordFailedEventCategory) AllValues() []AuthFactorPasswordFailedEventCategory {
+	return []AuthFactorPasswordFailedEventCategory{
+		AuthFactorPasswordFailedEventCategoryRequest,
+		AuthFactorPasswordFailedEventCategoryAuth,
+		AuthFactorPasswordFailedEventCategorySession,
+		AuthFactorPasswordFailedEventCategoryAdmin,
+		AuthFactorPasswordFailedEventCategoryEntity,
+		AuthFactorPasswordFailedEventCategorySignal,
+		AuthFactorPasswordFailedEventCategoryPolicy,
+		AuthFactorPasswordFailedEventCategoryAuthz,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s AuthFactorPasswordCheckFailedEventCategory) MarshalText() ([]byte, error) {
+func (s AuthFactorPasswordFailedEventCategory) MarshalText() ([]byte, error) {
 	switch s {
-	case AuthFactorPasswordCheckFailedEventCategoryRequest:
+	case AuthFactorPasswordFailedEventCategoryRequest:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategoryAuth:
+	case AuthFactorPasswordFailedEventCategoryAuth:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategorySession:
+	case AuthFactorPasswordFailedEventCategorySession:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategoryAdmin:
+	case AuthFactorPasswordFailedEventCategoryAdmin:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategoryEntity:
+	case AuthFactorPasswordFailedEventCategoryEntity:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategorySignal:
+	case AuthFactorPasswordFailedEventCategorySignal:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategoryPolicy:
+	case AuthFactorPasswordFailedEventCategoryPolicy:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventCategoryAuthz:
+	case AuthFactorPasswordFailedEventCategoryAuthz:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8553,31 +8553,31 @@ func (s AuthFactorPasswordCheckFailedEventCategory) MarshalText() ([]byte, error
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthFactorPasswordCheckFailedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthFactorPasswordCheckFailedEventCategory(data) {
-	case AuthFactorPasswordCheckFailedEventCategoryRequest:
-		*s = AuthFactorPasswordCheckFailedEventCategoryRequest
+func (s *AuthFactorPasswordFailedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthFactorPasswordFailedEventCategory(data) {
+	case AuthFactorPasswordFailedEventCategoryRequest:
+		*s = AuthFactorPasswordFailedEventCategoryRequest
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategoryAuth:
-		*s = AuthFactorPasswordCheckFailedEventCategoryAuth
+	case AuthFactorPasswordFailedEventCategoryAuth:
+		*s = AuthFactorPasswordFailedEventCategoryAuth
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategorySession:
-		*s = AuthFactorPasswordCheckFailedEventCategorySession
+	case AuthFactorPasswordFailedEventCategorySession:
+		*s = AuthFactorPasswordFailedEventCategorySession
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategoryAdmin:
-		*s = AuthFactorPasswordCheckFailedEventCategoryAdmin
+	case AuthFactorPasswordFailedEventCategoryAdmin:
+		*s = AuthFactorPasswordFailedEventCategoryAdmin
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategoryEntity:
-		*s = AuthFactorPasswordCheckFailedEventCategoryEntity
+	case AuthFactorPasswordFailedEventCategoryEntity:
+		*s = AuthFactorPasswordFailedEventCategoryEntity
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategorySignal:
-		*s = AuthFactorPasswordCheckFailedEventCategorySignal
+	case AuthFactorPasswordFailedEventCategorySignal:
+		*s = AuthFactorPasswordFailedEventCategorySignal
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategoryPolicy:
-		*s = AuthFactorPasswordCheckFailedEventCategoryPolicy
+	case AuthFactorPasswordFailedEventCategoryPolicy:
+		*s = AuthFactorPasswordFailedEventCategoryPolicy
 		return nil
-	case AuthFactorPasswordCheckFailedEventCategoryAuthz:
-		*s = AuthFactorPasswordCheckFailedEventCategoryAuthz
+	case AuthFactorPasswordFailedEventCategoryAuthz:
+		*s = AuthFactorPasswordFailedEventCategoryAuthz
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -8585,35 +8585,35 @@ func (s *AuthFactorPasswordCheckFailedEventCategory) UnmarshalText(data []byte) 
 }
 
 // The kind of delegation. Absent when unset.
-type AuthFactorPasswordCheckFailedEventDelegationType string
+type AuthFactorPasswordFailedEventDelegationType string
 
 const (
-	AuthFactorPasswordCheckFailedEventDelegationTypeDirect    AuthFactorPasswordCheckFailedEventDelegationType = "direct"
-	AuthFactorPasswordCheckFailedEventDelegationTypeDelegated AuthFactorPasswordCheckFailedEventDelegationType = "delegated"
-	AuthFactorPasswordCheckFailedEventDelegationTypePatShared AuthFactorPasswordCheckFailedEventDelegationType = "pat_shared"
-	AuthFactorPasswordCheckFailedEventDelegationTypeExchanged AuthFactorPasswordCheckFailedEventDelegationType = "exchanged"
+	AuthFactorPasswordFailedEventDelegationTypeDirect    AuthFactorPasswordFailedEventDelegationType = "direct"
+	AuthFactorPasswordFailedEventDelegationTypeDelegated AuthFactorPasswordFailedEventDelegationType = "delegated"
+	AuthFactorPasswordFailedEventDelegationTypePatShared AuthFactorPasswordFailedEventDelegationType = "pat_shared"
+	AuthFactorPasswordFailedEventDelegationTypeExchanged AuthFactorPasswordFailedEventDelegationType = "exchanged"
 )
 
-// AllValues returns all AuthFactorPasswordCheckFailedEventDelegationType values.
-func (AuthFactorPasswordCheckFailedEventDelegationType) AllValues() []AuthFactorPasswordCheckFailedEventDelegationType {
-	return []AuthFactorPasswordCheckFailedEventDelegationType{
-		AuthFactorPasswordCheckFailedEventDelegationTypeDirect,
-		AuthFactorPasswordCheckFailedEventDelegationTypeDelegated,
-		AuthFactorPasswordCheckFailedEventDelegationTypePatShared,
-		AuthFactorPasswordCheckFailedEventDelegationTypeExchanged,
+// AllValues returns all AuthFactorPasswordFailedEventDelegationType values.
+func (AuthFactorPasswordFailedEventDelegationType) AllValues() []AuthFactorPasswordFailedEventDelegationType {
+	return []AuthFactorPasswordFailedEventDelegationType{
+		AuthFactorPasswordFailedEventDelegationTypeDirect,
+		AuthFactorPasswordFailedEventDelegationTypeDelegated,
+		AuthFactorPasswordFailedEventDelegationTypePatShared,
+		AuthFactorPasswordFailedEventDelegationTypeExchanged,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s AuthFactorPasswordCheckFailedEventDelegationType) MarshalText() ([]byte, error) {
+func (s AuthFactorPasswordFailedEventDelegationType) MarshalText() ([]byte, error) {
 	switch s {
-	case AuthFactorPasswordCheckFailedEventDelegationTypeDirect:
+	case AuthFactorPasswordFailedEventDelegationTypeDirect:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventDelegationTypeDelegated:
+	case AuthFactorPasswordFailedEventDelegationTypeDelegated:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventDelegationTypePatShared:
+	case AuthFactorPasswordFailedEventDelegationTypePatShared:
 		return []byte(s), nil
-	case AuthFactorPasswordCheckFailedEventDelegationTypeExchanged:
+	case AuthFactorPasswordFailedEventDelegationTypeExchanged:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8621,19 +8621,19 @@ func (s AuthFactorPasswordCheckFailedEventDelegationType) MarshalText() ([]byte,
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthFactorPasswordCheckFailedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthFactorPasswordCheckFailedEventDelegationType(data) {
-	case AuthFactorPasswordCheckFailedEventDelegationTypeDirect:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypeDirect
+func (s *AuthFactorPasswordFailedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasswordFailedEventDelegationType(data) {
+	case AuthFactorPasswordFailedEventDelegationTypeDirect:
+		*s = AuthFactorPasswordFailedEventDelegationTypeDirect
 		return nil
-	case AuthFactorPasswordCheckFailedEventDelegationTypeDelegated:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypeDelegated
+	case AuthFactorPasswordFailedEventDelegationTypeDelegated:
+		*s = AuthFactorPasswordFailedEventDelegationTypeDelegated
 		return nil
-	case AuthFactorPasswordCheckFailedEventDelegationTypePatShared:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypePatShared
+	case AuthFactorPasswordFailedEventDelegationTypePatShared:
+		*s = AuthFactorPasswordFailedEventDelegationTypePatShared
 		return nil
-	case AuthFactorPasswordCheckFailedEventDelegationTypeExchanged:
-		*s = AuthFactorPasswordCheckFailedEventDelegationTypeExchanged
+	case AuthFactorPasswordFailedEventDelegationTypeExchanged:
+		*s = AuthFactorPasswordFailedEventDelegationTypeExchanged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -22575,6 +22575,7 @@ type CompleteUserPasskeyRegistrationForbidden struct {
 	Type                 CompleteUserPasskeyRegistrationForbiddenType
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
+	UserSignInRequired   UserSignInRequired
 }
 
 // CompleteUserPasskeyRegistrationForbiddenType is oneOf type of CompleteUserPasskeyRegistrationForbidden.
@@ -22584,6 +22585,7 @@ type CompleteUserPasskeyRegistrationForbiddenType string
 const (
 	UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden CompleteUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCompleteUserPasskeyRegistrationForbidden    CompleteUserPasskeyRegistrationForbiddenType = "user.root_protected"
+	UserSignInRequiredCompleteUserPasskeyRegistrationForbidden   CompleteUserPasskeyRegistrationForbiddenType = "user.sign_in_required"
 )
 
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationForbidden is UserPermissionDenied.
@@ -22594,6 +22596,11 @@ func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool 
 // IsUserRootProtected reports whether CompleteUserPasskeyRegistrationForbidden is UserRootProtected.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedCompleteUserPasskeyRegistrationForbidden
+}
+
+// IsUserSignInRequired reports whether CompleteUserPasskeyRegistrationForbidden is UserSignInRequired.
+func (s CompleteUserPasskeyRegistrationForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
 }
 
 // SetUserPermissionDenied sets CompleteUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -22635,6 +22642,27 @@ func (s CompleteUserPasskeyRegistrationForbidden) GetUserRootProtected() (v User
 func NewUserRootProtectedCompleteUserPasskeyRegistrationForbidden(v UserRootProtected) CompleteUserPasskeyRegistrationForbidden {
 	var s CompleteUserPasskeyRegistrationForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets CompleteUserPasskeyRegistrationForbidden to UserSignInRequired.
+func (s *CompleteUserPasskeyRegistrationForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if CompleteUserPasskeyRegistrationForbidden is UserSignInRequired.
+func (s CompleteUserPasskeyRegistrationForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredCompleteUserPasskeyRegistrationForbidden returns new CompleteUserPasskeyRegistrationForbidden from UserSignInRequired.
+func NewUserSignInRequiredCompleteUserPasskeyRegistrationForbidden(v UserSignInRequired) CompleteUserPasskeyRegistrationForbidden {
+	var s CompleteUserPasskeyRegistrationForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -37533,7 +37561,7 @@ type Event struct {
 	AuthFactorPasskeyEnrolledEvent      AuthFactorPasskeyEnrolledEvent
 	AuthFactorPasskeyRemovedEvent       AuthFactorPasskeyRemovedEvent
 	AuthFactorPasskeyRenamedEvent       AuthFactorPasskeyRenamedEvent
-	AuthFactorPasswordCheckFailedEvent  AuthFactorPasswordCheckFailedEvent
+	AuthFactorPasswordFailedEvent       AuthFactorPasswordFailedEvent
 	AuthFactorPasswordSetEvent          AuthFactorPasswordSetEvent
 	AuthRequestCreatedEvent             AuthRequestCreatedEvent
 	AuthRequestExchangeFailedEvent      AuthRequestExchangeFailedEvent
@@ -37611,7 +37639,7 @@ const (
 	AuthFactorPasskeyEnrolledEventEvent      EventType = "auth.factor.passkey.enrolled"
 	AuthFactorPasskeyRemovedEventEvent       EventType = "auth.factor.passkey.removed"
 	AuthFactorPasskeyRenamedEventEvent       EventType = "auth.factor.passkey.renamed"
-	AuthFactorPasswordCheckFailedEventEvent  EventType = "auth.factor.password.check_failed"
+	AuthFactorPasswordFailedEventEvent       EventType = "auth.factor.password.failed"
 	AuthFactorPasswordSetEventEvent          EventType = "auth.factor.password.set"
 	AuthRequestCreatedEventEvent             EventType = "auth.request.created"
 	AuthRequestExchangeFailedEventEvent      EventType = "auth.request.exchange.failed"
@@ -37714,9 +37742,9 @@ func (s Event) IsAuthFactorPasskeyRenamedEvent() bool {
 	return s.Type == AuthFactorPasskeyRenamedEventEvent
 }
 
-// IsAuthFactorPasswordCheckFailedEvent reports whether Event is AuthFactorPasswordCheckFailedEvent.
-func (s Event) IsAuthFactorPasswordCheckFailedEvent() bool {
-	return s.Type == AuthFactorPasswordCheckFailedEventEvent
+// IsAuthFactorPasswordFailedEvent reports whether Event is AuthFactorPasswordFailedEvent.
+func (s Event) IsAuthFactorPasswordFailedEvent() bool {
+	return s.Type == AuthFactorPasswordFailedEventEvent
 }
 
 // IsAuthFactorPasswordSetEvent reports whether Event is AuthFactorPasswordSetEvent.
@@ -38145,24 +38173,24 @@ func NewAuthFactorPasskeyRenamedEventEvent(v AuthFactorPasskeyRenamedEvent) Even
 	return s
 }
 
-// SetAuthFactorPasswordCheckFailedEvent sets Event to AuthFactorPasswordCheckFailedEvent.
-func (s *Event) SetAuthFactorPasswordCheckFailedEvent(v AuthFactorPasswordCheckFailedEvent) {
-	s.Type = AuthFactorPasswordCheckFailedEventEvent
-	s.AuthFactorPasswordCheckFailedEvent = v
+// SetAuthFactorPasswordFailedEvent sets Event to AuthFactorPasswordFailedEvent.
+func (s *Event) SetAuthFactorPasswordFailedEvent(v AuthFactorPasswordFailedEvent) {
+	s.Type = AuthFactorPasswordFailedEventEvent
+	s.AuthFactorPasswordFailedEvent = v
 }
 
-// GetAuthFactorPasswordCheckFailedEvent returns AuthFactorPasswordCheckFailedEvent and true boolean if Event is AuthFactorPasswordCheckFailedEvent.
-func (s Event) GetAuthFactorPasswordCheckFailedEvent() (v AuthFactorPasswordCheckFailedEvent, ok bool) {
-	if !s.IsAuthFactorPasswordCheckFailedEvent() {
+// GetAuthFactorPasswordFailedEvent returns AuthFactorPasswordFailedEvent and true boolean if Event is AuthFactorPasswordFailedEvent.
+func (s Event) GetAuthFactorPasswordFailedEvent() (v AuthFactorPasswordFailedEvent, ok bool) {
+	if !s.IsAuthFactorPasswordFailedEvent() {
 		return v, false
 	}
-	return s.AuthFactorPasswordCheckFailedEvent, true
+	return s.AuthFactorPasswordFailedEvent, true
 }
 
-// NewAuthFactorPasswordCheckFailedEventEvent returns new Event from AuthFactorPasswordCheckFailedEvent.
-func NewAuthFactorPasswordCheckFailedEventEvent(v AuthFactorPasswordCheckFailedEvent) Event {
+// NewAuthFactorPasswordFailedEventEvent returns new Event from AuthFactorPasswordFailedEvent.
+func NewAuthFactorPasswordFailedEventEvent(v AuthFactorPasswordFailedEvent) Event {
 	var s Event
-	s.SetAuthFactorPasswordCheckFailedEvent(v)
+	s.SetAuthFactorPasswordFailedEvent(v)
 	return s
 }
 
@@ -41314,7 +41342,7 @@ type FinishUserPasskeyRegistrationRequest struct {
 	// The WebAuthn AttestationResponse object from `navigator.credentials.create()`.
 	Attestation FinishUserPasskeyRegistrationRequestAttestation `json:"attestation"`
 	// Label for the credential in passkey management surfaces. Optional: when omitted, a name is derived
-	// from the credential itself.
+	// from the credential itself. Surrounding spaces are removed, and a blank name is refused.
 	Name OptString `json:"name"`
 }
 
@@ -48607,6 +48635,49 @@ func (*GetFlowStepBadRequest) getFlowStepRes() {}
 type GetFlowStepConflict ErrorDetails
 
 func (*GetFlowStepConflict) getFlowStepRes() {}
+
+// GetFlowStepForbidden represents sum type.
+type GetFlowStepForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               GetFlowStepForbiddenType
+	UserSignInRequired UserSignInRequired
+}
+
+// GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
+type GetFlowStepForbiddenType string
+
+// Possible values for GetFlowStepForbiddenType.
+const (
+	UserSignInRequiredGetFlowStepForbidden GetFlowStepForbiddenType = "user.sign_in_required"
+)
+
+// IsUserSignInRequired reports whether GetFlowStepForbidden is UserSignInRequired.
+func (s GetFlowStepForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredGetFlowStepForbidden
+}
+
+// SetUserSignInRequired sets GetFlowStepForbidden to UserSignInRequired.
+func (s *GetFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredGetFlowStepForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if GetFlowStepForbidden is UserSignInRequired.
+func (s GetFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredGetFlowStepForbidden returns new GetFlowStepForbidden from UserSignInRequired.
+func NewUserSignInRequiredGetFlowStepForbidden(v UserSignInRequired) GetFlowStepForbidden {
+	var s GetFlowStepForbidden
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+func (*GetFlowStepForbidden) getFlowStepRes() {}
 
 type GetFlowStepGone ErrorDetails
 
@@ -67841,38 +67912,38 @@ func (o OptAuthFactorPasskeyRenamedEventDelegationType) Or(d AuthFactorPasskeyRe
 	return d
 }
 
-// NewOptAuthFactorPasswordCheckFailedEventDelegationType returns new OptAuthFactorPasswordCheckFailedEventDelegationType with value set to v.
-func NewOptAuthFactorPasswordCheckFailedEventDelegationType(v AuthFactorPasswordCheckFailedEventDelegationType) OptAuthFactorPasswordCheckFailedEventDelegationType {
-	return OptAuthFactorPasswordCheckFailedEventDelegationType{
+// NewOptAuthFactorPasswordFailedEventDelegationType returns new OptAuthFactorPasswordFailedEventDelegationType with value set to v.
+func NewOptAuthFactorPasswordFailedEventDelegationType(v AuthFactorPasswordFailedEventDelegationType) OptAuthFactorPasswordFailedEventDelegationType {
+	return OptAuthFactorPasswordFailedEventDelegationType{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptAuthFactorPasswordCheckFailedEventDelegationType is optional AuthFactorPasswordCheckFailedEventDelegationType.
-type OptAuthFactorPasswordCheckFailedEventDelegationType struct {
-	Value AuthFactorPasswordCheckFailedEventDelegationType
+// OptAuthFactorPasswordFailedEventDelegationType is optional AuthFactorPasswordFailedEventDelegationType.
+type OptAuthFactorPasswordFailedEventDelegationType struct {
+	Value AuthFactorPasswordFailedEventDelegationType
 	Set   bool
 }
 
-// IsSet returns true if OptAuthFactorPasswordCheckFailedEventDelegationType was set.
-func (o OptAuthFactorPasswordCheckFailedEventDelegationType) IsSet() bool { return o.Set }
+// IsSet returns true if OptAuthFactorPasswordFailedEventDelegationType was set.
+func (o OptAuthFactorPasswordFailedEventDelegationType) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptAuthFactorPasswordCheckFailedEventDelegationType) Reset() {
-	var v AuthFactorPasswordCheckFailedEventDelegationType
+func (o *OptAuthFactorPasswordFailedEventDelegationType) Reset() {
+	var v AuthFactorPasswordFailedEventDelegationType
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptAuthFactorPasswordCheckFailedEventDelegationType) SetTo(v AuthFactorPasswordCheckFailedEventDelegationType) {
+func (o *OptAuthFactorPasswordFailedEventDelegationType) SetTo(v AuthFactorPasswordFailedEventDelegationType) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptAuthFactorPasswordCheckFailedEventDelegationType) Get() (v AuthFactorPasswordCheckFailedEventDelegationType, ok bool) {
+func (o OptAuthFactorPasswordFailedEventDelegationType) Get() (v AuthFactorPasswordFailedEventDelegationType, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -67880,7 +67951,7 @@ func (o OptAuthFactorPasswordCheckFailedEventDelegationType) Get() (v AuthFactor
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptAuthFactorPasswordCheckFailedEventDelegationType) Or(d AuthFactorPasswordCheckFailedEventDelegationType) AuthFactorPasswordCheckFailedEventDelegationType {
+func (o OptAuthFactorPasswordFailedEventDelegationType) Or(d AuthFactorPasswordFailedEventDelegationType) AuthFactorPasswordFailedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -77329,57 +77400,57 @@ func (o OptNilAuthFactorPasskeyRenamedEventActorType) Or(d AuthFactorPasskeyRena
 	return d
 }
 
-// NewOptNilAuthFactorPasswordCheckFailedEventActorType returns new OptNilAuthFactorPasswordCheckFailedEventActorType with value set to v.
-func NewOptNilAuthFactorPasswordCheckFailedEventActorType(v AuthFactorPasswordCheckFailedEventActorType) OptNilAuthFactorPasswordCheckFailedEventActorType {
-	return OptNilAuthFactorPasswordCheckFailedEventActorType{
+// NewOptNilAuthFactorPasswordFailedEventActorType returns new OptNilAuthFactorPasswordFailedEventActorType with value set to v.
+func NewOptNilAuthFactorPasswordFailedEventActorType(v AuthFactorPasswordFailedEventActorType) OptNilAuthFactorPasswordFailedEventActorType {
+	return OptNilAuthFactorPasswordFailedEventActorType{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptNilAuthFactorPasswordCheckFailedEventActorType is optional nullable AuthFactorPasswordCheckFailedEventActorType.
-type OptNilAuthFactorPasswordCheckFailedEventActorType struct {
-	Value AuthFactorPasswordCheckFailedEventActorType
+// OptNilAuthFactorPasswordFailedEventActorType is optional nullable AuthFactorPasswordFailedEventActorType.
+type OptNilAuthFactorPasswordFailedEventActorType struct {
+	Value AuthFactorPasswordFailedEventActorType
 	Set   bool
 	Null  bool
 }
 
-// IsSet returns true if OptNilAuthFactorPasswordCheckFailedEventActorType was set.
-func (o OptNilAuthFactorPasswordCheckFailedEventActorType) IsSet() bool { return o.Set }
+// IsSet returns true if OptNilAuthFactorPasswordFailedEventActorType was set.
+func (o OptNilAuthFactorPasswordFailedEventActorType) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptNilAuthFactorPasswordCheckFailedEventActorType) Reset() {
-	var v AuthFactorPasswordCheckFailedEventActorType
+func (o *OptNilAuthFactorPasswordFailedEventActorType) Reset() {
+	var v AuthFactorPasswordFailedEventActorType
 	o.Value = v
 	o.Set = false
 	o.Null = false
 }
 
 // SetTo sets value to v.
-func (o *OptNilAuthFactorPasswordCheckFailedEventActorType) SetTo(v AuthFactorPasswordCheckFailedEventActorType) {
+func (o *OptNilAuthFactorPasswordFailedEventActorType) SetTo(v AuthFactorPasswordFailedEventActorType) {
 	o.Set = true
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o OptNilAuthFactorPasswordCheckFailedEventActorType) IsNull() bool { return o.Null }
+func (o OptNilAuthFactorPasswordFailedEventActorType) IsNull() bool { return o.Null }
 
 // SetToNull sets value to null.
-func (o *OptNilAuthFactorPasswordCheckFailedEventActorType) SetToNull() {
+func (o *OptNilAuthFactorPasswordFailedEventActorType) SetToNull() {
 	o.Set = true
 	o.Null = true
-	var v AuthFactorPasswordCheckFailedEventActorType
+	var v AuthFactorPasswordFailedEventActorType
 	o.Value = v
 }
 
 // IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthFactorPasswordCheckFailedEventActorType) IsEmpty() bool {
+func (o OptNilAuthFactorPasswordFailedEventActorType) IsEmpty() bool {
 	return !o.Set && !o.Null
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthFactorPasswordCheckFailedEventActorType) Get() (v AuthFactorPasswordCheckFailedEventActorType, ok bool) {
+func (o OptNilAuthFactorPasswordFailedEventActorType) Get() (v AuthFactorPasswordFailedEventActorType, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -77390,7 +77461,7 @@ func (o OptNilAuthFactorPasswordCheckFailedEventActorType) Get() (v AuthFactorPa
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptNilAuthFactorPasswordCheckFailedEventActorType) Or(d AuthFactorPasswordCheckFailedEventActorType) AuthFactorPasswordCheckFailedEventActorType {
+func (o OptNilAuthFactorPasswordFailedEventActorType) Or(d AuthFactorPasswordFailedEventActorType) AuthFactorPasswordFailedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -115438,6 +115509,7 @@ type SetUserPasswordForbidden struct {
 	ProjPreviewNotLive    ProjPreviewNotLive
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
+	UserSignInRequired    UserSignInRequired
 }
 
 // SetUserPasswordForbiddenType is oneOf type of SetUserPasswordForbidden.
@@ -115450,6 +115522,7 @@ const (
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
 	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
+	UserSignInRequiredSetUserPasswordForbidden    SetUserPasswordForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordForbidden is AuthScopeInsufficient.
@@ -115475,6 +115548,11 @@ func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
 func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSetUserPasswordForbidden
+}
+
+// IsUserSignInRequired reports whether SetUserPasswordForbidden is UserSignInRequired.
+func (s SetUserPasswordForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredSetUserPasswordForbidden
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordForbidden to AuthScopeInsufficient.
@@ -115579,6 +115657,27 @@ func (s SetUserPasswordForbidden) GetUserRootProtected() (v UserRootProtected, o
 func NewUserRootProtectedSetUserPasswordForbidden(v UserRootProtected) SetUserPasswordForbidden {
 	var s SetUserPasswordForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets SetUserPasswordForbidden to UserSignInRequired.
+func (s *SetUserPasswordForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredSetUserPasswordForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if SetUserPasswordForbidden is UserSignInRequired.
+func (s SetUserPasswordForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredSetUserPasswordForbidden returns new SetUserPasswordForbidden from UserSignInRequired.
+func NewUserSignInRequiredSetUserPasswordForbidden(v UserSignInRequired) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -116865,6 +116964,7 @@ type SubmitFlowStepForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	UserRootProtected    UserRootProtected
+	UserSignInRequired   UserSignInRequired
 }
 
 // SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
@@ -116876,6 +116976,7 @@ const (
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
+	UserSignInRequiredSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "user.sign_in_required"
 )
 
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
@@ -116896,6 +116997,11 @@ func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 // IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
 func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSubmitFlowStepForbidden
+}
+
+// IsUserSignInRequired reports whether SubmitFlowStepForbidden is UserSignInRequired.
+func (s SubmitFlowStepForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredSubmitFlowStepForbidden
 }
 
 // SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
@@ -116979,6 +117085,27 @@ func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok
 func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets SubmitFlowStepForbidden to UserSignInRequired.
+func (s *SubmitFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredSubmitFlowStepForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if SubmitFlowStepForbidden is UserSignInRequired.
+func (s SubmitFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserSignInRequired.
+func NewUserSignInRequiredSubmitFlowStepForbidden(v UserSignInRequired) SubmitFlowStepForbidden {
+	var s SubmitFlowStepForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -121282,7 +121409,8 @@ func (*UpdateMyPasskeyNotFound) updateMyPasskeyRes() {}
 // The request body for renaming one of the signed-in user's passkeys.
 // Ref: #
 type UpdateMyPasskeyRequest struct {
-	// The new label for the passkey in passkey management surfaces.
+	// The new label for the passkey in passkey management surfaces. Surrounding spaces are removed, and a
+	// blank name is refused.
 	Name string `json:"name"`
 }
 
@@ -130723,7 +130851,7 @@ func (*WebhookDelivered) authConsentGrantedRes()             {}
 func (*WebhookDelivered) authFactorPasskeyEnrolledRes()      {}
 func (*WebhookDelivered) authFactorPasskeyRemovedRes()       {}
 func (*WebhookDelivered) authFactorPasskeyRenamedRes()       {}
-func (*WebhookDelivered) authFactorPasswordCheckFailedRes()  {}
+func (*WebhookDelivered) authFactorPasswordFailedRes()       {}
 func (*WebhookDelivered) authFactorPasswordSetRes()          {}
 func (*WebhookDelivered) authRequestCreatedRes()             {}
 func (*WebhookDelivered) authRequestExchangeFailedRes()      {}
@@ -130810,7 +130938,7 @@ func (*WebhookNotDelivered) authConsentGrantedRes()             {}
 func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()      {}
 func (*WebhookNotDelivered) authFactorPasskeyRemovedRes()       {}
 func (*WebhookNotDelivered) authFactorPasskeyRenamedRes()       {}
-func (*WebhookNotDelivered) authFactorPasswordCheckFailedRes()  {}
+func (*WebhookNotDelivered) authFactorPasswordFailedRes()       {}
 func (*WebhookNotDelivered) authFactorPasswordSetRes()          {}
 func (*WebhookNotDelivered) authRequestCreatedRes()             {}
 func (*WebhookNotDelivered) authRequestExchangeFailedRes()      {}
