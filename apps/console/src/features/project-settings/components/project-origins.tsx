@@ -392,8 +392,8 @@ function OriginForm({
             />
           ))}
         </RadioGroup>
-        {/* A refusal makes the field invalid and takes the hint's place, and
-          `aria-describedby` carries it: `Field` wires up no description of
+        {/* A refusal makes the field invalid and reads under the hint, and
+          `aria-describedby` carries both: `Field` wires up no description of
           its own. */}
         <Field data-invalid={error ? true : undefined}>
           <FieldLabel htmlFor={inputId}>URL</FieldLabel>
@@ -405,7 +405,7 @@ function OriginForm({
             spellCheck={false}
             placeholder={KIND_PLACEHOLDER[kind]}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : hintId}
+            aria-describedby={error ? `${hintId} ${errorId}` : hintId}
             value={pattern}
             onChange={(event) => {
               setPattern(event.target.value);
@@ -414,11 +414,8 @@ function OriginForm({
               save.clearError();
             }}
           />
-          {error ? (
-            <FieldError id={errorId}>{error}</FieldError>
-          ) : (
-            <FieldDescription id={hintId}>{KIND_HINT[kind]}</FieldDescription>
-          )}
+          <FieldDescription id={hintId}>{KIND_HINT[kind]}</FieldDescription>
+          {error && <FieldError id={errorId}>{error}</FieldError>}
         </Field>
         {issuer?.state === "on" && dirty && (
           <IssuerLossAlert

@@ -14,6 +14,12 @@ describe("CopyableLink", () => {
     const link = screen.getByRole("link", { name: URL });
     expect(link).toHaveAttribute("href", URL);
     expect(link).toHaveAttribute("target", "_blank");
+    // Muted at rest, foreground while the pair is hovered or focused.
+    expect(link).toHaveClass(
+      "text-muted-foreground",
+      "group-hover:text-foreground",
+      "group-has-[:focus-visible]:text-foreground",
+    );
 
     const copy = screen.getByRole("button", { name: `Copy ${URL}` });
     // Hidden at rest, shown on the pair's hover or keyboard focus.
@@ -33,7 +39,8 @@ describe("CopyableLink", () => {
     render(<CopyableLink url={pattern} href={null} />);
 
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText(pattern)).toBeInTheDocument();
+    // A value, not a link: foreground at rest.
+    expect(screen.getByText(pattern).parentElement).toHaveClass("text-foreground");
     expect(screen.getByRole("button", { name: `Copy ${pattern}` })).toBeInTheDocument();
   });
 });

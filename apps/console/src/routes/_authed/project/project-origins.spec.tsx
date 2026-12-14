@@ -229,6 +229,10 @@ describe("project origins", () => {
       await form.dialog.findByText("Enter a valid origin URL, e.g. https://app.example.com."),
     ).toBeInTheDocument();
     expect(form.pattern).toHaveAttribute("aria-invalid", "true");
+    // The hint stays over the refusal, and the field is described by both.
+    expect(form.pattern).toHaveAccessibleDescription(
+      "The exact URL your app is served from, with no path. Enter a valid origin URL, e.g. https://app.example.com.",
+    );
 
     await userEvent.click(form.preview);
     await userEvent.type(form.pattern, "x");
