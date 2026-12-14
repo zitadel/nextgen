@@ -331,3 +331,46 @@ func TestStatementsUserRefResolver_MissingSchemaURLReloadsOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "u_imp", refs["u_imp"].UserID)
 }
+
+// A cold ResolveUserRefs loads the schemas before it lists the users, so a
+// schema published in between must not be remembered as absent: the next
+// call reloads once and resolves the user through it.
+func TestStatementsUserRefResolver_ColdLoadDoesNotMarkAbsent(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := mocks.NewMockPool(ctrl)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+
+	schemaCache, err := cache.NewMeteredLRU[string, service.ProjectUserSchemas](cache.NameUserSchemaDesignations, 16)
+	require.NoError(t, err)
+	resolver := service.StatementsUserRefResolver{Pool: service.NewPool(pool), Cache: schemaCache}
+
+	fresh := &domain.JSONSchema{
+		ProjectID: "proj",
+		URL:       "https://s/new",
+		Kind:      domain.JSONSchemaKindUserSchema,
+		Schema:    []byte(`{"x-identifier":"email"}`),
+	}
+	user := &domain.User{
+		ProjectID: "proj", SchemaURL: "https://s/new", ID: "u1",
+		Attributes: domain.AttributesFromMap(map[string]any{"email": "ada@example.com"}),
+	}
+	gomock.InOrder(
+		// Cold load: the schema is not published yet.
+		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.JSONSchema]{}, nil).Times(1),
+		// The next call's cache hit misses the URL and reloads.
+		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{fresh}}, nil).Times(1),
+	)
+	stmts.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(&database.ListResult[*domain.User]{Items: []*domain.User{user}}, nil).Times(3)
+
+	refs, err := resolver.ResolveUserRefs(t.Context(), "proj", []string{"u1"})
+	require.NoError(t, err)
+	assert.Empty(t, refs["u1"].Identifier)
+
+	refs, err = resolver.ResolveUserRefs(t.Context(), "proj", []string{"u1"})
+	require.NoError(t, err)
+	assert.Equal(t, "ada@example.com", refs["u1"].Identifier)
+}
