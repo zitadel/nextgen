@@ -1,0 +1,148 @@
+name: Cloudflare deployment
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'zitadel/nextgen' && github.event_name == 'pull_request' &&
+      github.event.pull_request.number == 4042 && github.head_ref == 'codex/pgx-do-preview' &&
+      github.event.action != 'closed' && vars.CF_PREVIEWS_ENABLED == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["MEMBER","OWNER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    environment:
+      name: cloudflare-preview
+    concurrency:
+      group: cf-4042
+      cancel-in-progress: false
+    env:
+      TARGET: preview
+      PR: 4042
+      CF_SUBDOMAIN: ${{ vars.CF_SUBDOMAIN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ce12df6f35d8bbe99977c7af4e2a10de173721ce
+          persist-credentials: false
+      - uses: ./tools/cf-deploy
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache: false
+      - name: Build the pinned preview launcher
+        run: go -C apps/api build -tags noconsole -o "$RUNNER_TEMP/launcher" ./cmd/cloud-launcher
+      - name: Verify the open draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(gh api repos/zitadel/nextgen/pulls/4042 --jq 'select(.state=="open" and .draft==true and .head.ref=="codex/pgx-do-preview") | .head.sha')" = "$EXPECTED"
+      - name: Migrate only the numbered database before Cloudflare verifies the origin
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+          CLOUD_PREVIEW_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+          CF_PREVIEW_KEY_SEED: ${{ secrets.CF_PREVIEW_KEY_SEED }}
+        run: |
+          set -euo pipefail
+          cd tools/cf-deploy
+          node --input-type=module <<'JS'
+          import { randomBytes } from "node:crypto";
+          import { checkName, previewMigrator } from "./database.mjs";
+          import { plan, need, previewKey, run } from "./lifecycle.mjs";
+          const pr=need("PR"), launcher=need("RUNNER_TEMP")+"/launcher";
+          const release=plan({target:"preview",pr,subdomain:need("CF_SUBDOMAIN"),sha:need("SHA"),run:need("GITHUB_RUN_ID"),attempt:need("GITHUB_RUN_ATTEMPT")});
+          const migrator=previewMigrator(),pooled=new URL(migrator);
+          pooled.port="6432";
+          const ref=release.launcher.VERCEL_GIT_COMMIT_REF;
+          if(pr!=="4042" || ref!=="cf:pr:4042" || checkName(launcher,pr,migrator)!=="preview_cf_pr_4042_114c7267") throw Error("Invalid PGX-PREVIEW-4 scope");
+          run(launcher,["migrate"],{quiet:true,env:{
+            ...release.launcher, CLOUD_MIGRATOR_DATABASE_URL:migrator.href,CLOUD_DATABASE_URL:pooled.href,
+            MASTER_KEY_PEM_B64:previewKey(need("CF_PREVIEW_KEY_SEED"),ref),
+            NEXTGEN_SERVER_DATA_DIR:need("RUNNER_TEMP"),CRON_SECRET:randomBytes(42).toString("base64url")
+          }});
+          console.log("Verified and migrated the numbered preview database");
+          JS
+
+  discover:
+    if: >-
+      github.repository == 'zitadel/nextgen' && github.event.pull_request.number == 4042 && vars.CF_PREVIEWS_ENABLED == 'true' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'pull_request' && github.event.action == 'closed' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.actor != 'dependabot[bot]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: cloudflare-preview
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      # Only needed on the PR introducing the controller. Once main has
+      # the tools, even a stale bootstrap pin has no effect.
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request' && hashFiles('tools/cf-deploy/action.yml') == '' && vars.CF_PREVIEW_BOOTSTRAP_SHA != ''
+        with:
+          ref: ${{ vars.CF_PREVIEW_BOOTSTRAP_SHA }}
+          persist-credentials: false
+      - uses: ./tools/cf-deploy
+      - id: list
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PLANETSCALE_SERVICE_TOKEN: ${{ secrets.PLANETSCALE_SERVICE_TOKEN }}
+          PLANETSCALE_SERVICE_TOKEN_ID: ${{ secrets.PLANETSCALE_SERVICE_TOKEN_ID }}
+        run: node tools/cf-deploy/cleanup.mjs list
+
+  cleanup:
+    needs: discover
+    if: needs.discover.outputs.prs != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        pr: ${{ fromJSON(needs.discover.outputs.prs) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: cf-${{ matrix.pr }}
+      cancel-in-progress: false
+    environment: cloudflare-preview
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      # Only needed on the PR introducing the controller. Once main has
+      # the tools, even a stale bootstrap pin has no effect.
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request' && hashFiles('tools/cf-deploy/action.yml') == '' && vars.CF_PREVIEW_BOOTSTRAP_SHA != ''
+        with:
+          ref: ${{ vars.CF_PREVIEW_BOOTSTRAP_SHA }}
+          persist-credentials: false
+      - uses: ./tools/cf-deploy
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache: false
+      - run: go -C apps/api build -tags noconsole -o "$RUNNER_TEMP/launcher" ./cmd/cloud-launcher
+      - name: Recheck and retire the numbered preview
+        env:
+          PR: ${{ matrix.pr }}
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PLANETSCALE_SERVICE_TOKEN: ${{ secrets.PLANETSCALE_SERVICE_TOKEN }}
+          PLANETSCALE_SERVICE_TOKEN_ID: ${{ secrets.PLANETSCALE_SERVICE_TOKEN_ID }}
+          CLOUD_PREVIEW_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+        run: node tools/cf-deploy/cleanup.mjs delete
