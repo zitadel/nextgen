@@ -18072,7 +18072,7 @@
         ]
       },
       "user-last_sign_in_method": {
-        "description": "This is the only way the user can sign in. Set a password or add a passkey first.\n\nError code: user.last_sign_in_method\n",
+        "description": "This is the only way the user can sign in. Add a passkey or another sign-in method first.\n\nError code: user.last_sign_in_method\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -18193,7 +18193,7 @@
         }
       },
       "user-password_invalid": {
-        "description": "The password is not correct.\n\nError code: user.password_invalid\n",
+        "description": "The password provided is invalid.\n\nError code: user.password_invalid\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -33271,7 +33271,7 @@
         "summary": "user.last_sign_in_method",
         "value": {
           "code": "user.last_sign_in_method",
-          "message": "This is the only way the user can sign in. Set a password or add a passkey first."
+          "message": "This is the only way the user can sign in. Add a passkey or another sign-in method first."
         }
       },
       "user-passkey_disabled": {
@@ -33306,7 +33306,7 @@
         "summary": "user.password_invalid",
         "value": {
           "code": "user.password_invalid",
-          "message": "The password is not correct."
+          "message": "The password provided is invalid."
         }
       },
       "user-password_disabled": {

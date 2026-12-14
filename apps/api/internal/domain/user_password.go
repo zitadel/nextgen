@@ -20,10 +20,9 @@ const MaxPasswordLength = 64
 const UserPasswordHistoryDepth = 4
 
 // ErrUserPasswordInvalid answers a password that does not match the stored hash,
-// or a stored hash that cannot be read. It is refused before the hash is compared
-// to any limit, so a wrong current password counts against no one.
+// or a stored hash that cannot be read.
 func ErrUserPasswordInvalid() Error {
-	return newError("user.password_invalid", "The password is not correct.", nil, nil)
+	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
 }
 
 // ErrUserIdentityLinkNotFound answers an unlink of a link the user does not
@@ -34,7 +33,7 @@ func ErrUserIdentityLinkNotFound() Error {
 
 // ErrUserLastSignInMethod refuses removing the only way the user can sign in.
 func ErrUserLastSignInMethod() Error {
-	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Set a password or add a passkey first.", nil, nil)
+	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Add a passkey or another sign-in method first.", nil, nil)
 }
 
 // ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
