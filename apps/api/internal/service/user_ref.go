@@ -112,8 +112,12 @@ func (r StatementsUserRefResolver) ResolveUserRefs(ctx context.Context, projectI
 			}
 		}
 		schemas = reloaded
+		// Only a snapshot loaded after the users were read can prove a URL
+		// absent: a cold load ran before the user list, and a schema published
+		// in between would otherwise be marked absent until the entry expires.
+		// The next call then takes this reload branch once and records it.
+		r.rememberAbsent(projectID, schemas, listed.Items)
 	}
-	r.rememberAbsent(projectID, schemas, listed.Items)
 
 	refs := make(map[string]domain.UserRef, len(listed.Items))
 	for _, user := range listed.Items {
