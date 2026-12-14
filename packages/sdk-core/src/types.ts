@@ -391,7 +391,9 @@ export interface ZitadelProfileUpdateDetail {
    */
   readonly section: string;
   /**
-   * What changed, such as `update` for the profile or `change` for the password.
+   * What the visitor did, such as `update` for the details, `change` for the password, `add`,
+   * `remove` or `rename` for a passkey, `revoke` for a session or an app, `unlink` for a linked
+   * account, and `delete` for the account.
    */
   readonly action: string;
 }
@@ -1090,7 +1092,8 @@ export type ZitadelSessionProps = ZitadelSessionConfig & ZitadelSessionHandlers;
 /**
  * The full prop set of a `ZitadelMyProfile` wrapper.
  *
- * It combines the configuration props with the `onSessionError` callback prop.
+ * It combines the configuration props with the `onSignout`, `onSessionError` and `onProfileUpdate`
+ * callback props.
  */
 export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
 
