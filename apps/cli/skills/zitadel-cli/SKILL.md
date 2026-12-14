@@ -1226,6 +1226,8 @@ handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
 (naming one policy limits that to its own files).
+A case the server refuses as invalid ends the run with `E_VALIDATION` and no
+results; the message names the case and its policy.
 A third policy is one `project create` does not write: `client_admission`,
 whose `document_hosts` lists the hosts an authorization server admits OAuth
 clients from by their client ID metadata document. A case of its test file
@@ -1238,9 +1240,17 @@ Two more policies are ones `project create` does not write: `authentication`
 (`mfa_enabled`: `true` or `false`) and `factor_enrollment`
 (`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
 2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
-carries both and the release pins them, but the server does not evaluate
-either yet, so deploying them changes no sign-in and no enrollment.
-`policy test` takes no test file for either.
+carries both and the release pins them, but no sign-in and no enrollment
+evaluates them yet, so deploying them changes neither.
+`policy test` takes `authentication.test.json`, and no test file for
+`factor_enrollment`. An authentication case has no `input`: it names an
+`operation` (`auth.attempt.hand_off`, `token.refresh` or `session.read`) and
+states the checks in `facts.completed_factors`, each
+`{"method": "password", "verified_at": "<RFC 3339>"}`, a passkey with
+`"payload": {"method": "passkey", "credential_id": "…", "user_verified": true}`.
+With `mfa_enabled: true` a password and a passkey together are allowed, and so
+is a passkey with `user_verified: true`. Anything else is refused with the
+violation `mfa` and no `code`.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables

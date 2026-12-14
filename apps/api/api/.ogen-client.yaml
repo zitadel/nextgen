@@ -58,7 +58,9 @@ generator:
 
   # Not implemented functions to skip during generation. "all" means skip all not-implemented generation errors. Default is empty list.
   ignore_not_implemented: ["all"]
-  # Controls convenient error helper generation. See https://ogen.dev/docs/concepts/convenient_errors. Default is "auto".
-  convenient_errors: "auto"
+  # On for the public client: every operation shares one default error
+  # response, which the client then returns as a Go error. "on" fails
+  # generation if an operation ever stops sharing it.
+  convenient_errors: "on"
   # Default encoding to use for wildcard content types (e.g. */* or application/*). If empty, wildcard content types are treated as unsupported. Default is empty string.
   wildcard_content_type_default: "application/json"

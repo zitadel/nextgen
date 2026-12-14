@@ -43,8 +43,9 @@ import type {
   GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
+import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
@@ -77,7 +78,7 @@ export async function submitStep(
   try {
     return await submitFlowStep(client, id, body, apiRequestInit);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 400 && isFlowResponse(error.body)) {
+    if (error instanceof HttpBadRequestError && isFlowResponse(error.body)) {
       return error.body;
     }
     throw error;
@@ -116,6 +117,12 @@ export async function exchangeSession(
  * same server, which the server refuses (`403 sess.project_mismatch`) or a
  * server that predates the parameter answers for, resolves to `null`: it is
  * live, but not this app's. Any other failure rejects.
+ *
+ * @param client - The API client to send the read with.
+ * @param projectId - The project whose session to read; empty reads any.
+ * @returns The session, or `null` when it belongs to another project.
+ * @throws When the read fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
  */
 export async function getSession(
   client: ZitadelClient,
@@ -128,7 +135,7 @@ export async function getSession(
     const session = await getMySession(client, { project_id: projectId }, apiRequestInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
-    if (apiErrorCode(error) === "sess.project_mismatch") {
+    if (error instanceof SessProjectMismatchError) {
       return null;
     }
     throw error;
@@ -147,8 +154,15 @@ export async function getSession(
  * out in another tab or expired (`401 auth.unauthorized`), and a session of
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
+ *
+ * @param client - The API client to send the calls with.
+ * @param projectId - The project whose session to revoke.
+ * @returns `true` once this call revoked a session, `false` when there was
+ *   none to revoke or the cookie holds another project's session, which stays.
+ * @throws When the revoke fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
  */
-export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
+export async function revokeSession(client: ZitadelClient, projectId: string): Promise<boolean> {
   const params = projectId ? { project_id: projectId } : undefined;
   try {
     const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
@@ -156,10 +170,10 @@ export async function revokeSession(client: ZitadelClient, projectId: string): P
       ...apiRequestInit,
       headers: { [CSRF_HEADER]: csrf_token },
     });
+    return true;
   } catch (error) {
-    const code = apiErrorCode(error);
-    if (code === "auth.unauthorized" || code === "sess.project_mismatch") {
-      return;
+    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
+      return false;
     }
     throw error;
   }

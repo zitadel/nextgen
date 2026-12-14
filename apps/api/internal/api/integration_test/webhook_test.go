@@ -81,7 +81,7 @@ func TestWebhooks(t *testing.T) {
 		}, api.CreateWebhookParams{ProjectID: projectID})
 		require.NoError(t, err)
 		require.IsType(t, &api.CreateWebhookBadRequest{}, res, helpers.MustMarshal(t, res))
-		assert.Equal(t, api.ErrorCode("webhook.invalid"), res.(*api.CreateWebhookBadRequest).Code)
+		assert.Equal(t, api.ErrorCode("webhook.invalid"), api.ErrorCode(res.(*api.CreateWebhookBadRequest).Type))
 	})
 
 	t.Run("get returns it without the secret", func(t *testing.T) {
@@ -142,7 +142,7 @@ func TestWebhooks(t *testing.T) {
 		got, err := client.GetWebhook(t.Context(), api.GetWebhookParams{WebhookID: created.ID, ProjectID: projectID})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetWebhookNotFound{}, got, helpers.MustMarshal(t, got))
-		assert.Equal(t, api.ErrorCode("webhook.not_found"), got.(*api.GetWebhookNotFound).Code)
+		assert.Equal(t, api.ErrorCode("webhook.not_found"), api.ErrorCode(got.(*api.GetWebhookNotFound).Type))
 
 		again, err := client.DeleteWebhook(t.Context(), api.DeleteWebhookParams{WebhookID: created.ID, ProjectID: projectID})
 		require.NoError(t, err)
