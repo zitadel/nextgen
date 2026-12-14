@@ -39,8 +39,9 @@ to the control plane, a project's to the project's cell.
 
 There is no third form: no query parameter that names a project, no region
 or cell in a client's path, and, before 1.0, no legacy form kept beside
-these. A server finds a project's place itself, from its region's copy of
-the registry (ADR 097 §2).
+these. A server finds a project's place itself: a cell from its own
+registry entries, and the control plane, which a cell asks about any other
+project, from the registry (ADR 097 §2, ADR 098 §7).
 
 ### 2. Every project operation has a platform twin
 
