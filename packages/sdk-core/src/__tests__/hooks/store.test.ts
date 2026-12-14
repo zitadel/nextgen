@@ -219,6 +219,25 @@ describe("createStore()", () => {
     expect(reads).toHaveLength(2);
   });
 
+  test("reads again on a profile update when its definition opts out of sign-out reads", async ({
+    releasable,
+    reads,
+    events,
+  }) => {
+    const unsubscribe = releasable.subscribe(() => {});
+    await started(reads, 1);
+    reads[0]?.("alice");
+    await releasable.settled();
+
+    events.dispatchEvent(new Event("zitadel-profile-update"));
+    await started(reads, 2);
+    reads[1]?.("alice renamed");
+    await releasable.settled();
+    unsubscribe();
+
+    expect(reads).toHaveLength(2);
+  });
+
   test("reads nothing on a sign-out when its definition opts out", async ({
     releasable,
     reads,

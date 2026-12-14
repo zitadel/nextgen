@@ -159,9 +159,9 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    */
   readonly published?: (previous: S, next: S) => S;
   /**
-   * Whether the store reads again on `zitadel-signout` and on `zitadel-profile-update`. Unset, it
-   * does, as the session store does.
-   * A store that follows the session store instead sets it to `false`.
+   * Whether the store reads again on `zitadel-signout`. Unset, it does, as the session store does.
+   * A store that follows the session store instead sets it to `false`. Every store reads again on
+   * `zitadel-profile-update`, since a profile change the page saved changes what the store holds.
    *
    * @defaultValue `true`
    */
@@ -428,8 +428,8 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     lifecycle.started = true;
     if (readsOnSignOut) {
       source.events.addEventListener("zitadel-signout", read);
-      source.events.addEventListener(ZITADEL_PROFILE_UPDATE_EVENT, read);
     }
+    source.events.addEventListener(ZITADEL_PROFILE_UPDATE_EVENT, read);
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
   }
 
