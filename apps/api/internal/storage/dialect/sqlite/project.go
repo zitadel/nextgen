@@ -34,6 +34,12 @@ RETURNING id`
 	projectOriginsColumn = `COALESCE((SELECT json_group_array(json_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)
 FROM project_origins o WHERE o.project_id = projects.id), '[]')`
 
+	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
+	// project read with its owning team as an extra column: the owning-team
+	// subquery goes between them, the project id after.
+	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
+	projectWithOwningTeamFrom   = `) FROM projects WHERE id = `
+
 	// No FOR UPDATE: the dialect begins every transaction with
 	// _txlock=immediate (BEGIN IMMEDIATE) on a single connection, so the
 	// database write lock is already held from BEGIN and a second writer waits
@@ -228,9 +234,9 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + ", (")
+	c.WriteString(projectWithOwningTeamSelect)
 	authz.WriteActiveOwningTeamID(c, sqliteAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
-	c.WriteString(") FROM projects WHERE id = ")
+	c.WriteString(projectWithOwningTeamFrom)
 	c.WriteArg(id)
 }
 
