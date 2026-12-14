@@ -11,6 +11,9 @@ export type RenderAttributes = (
   props: Readonly<Record<string, unknown>>,
 ) => Promise<Record<string, string>>;
 
+/**
+ * One row of the server-rendered markup contract: the props a widget gets, and the markup each SDK draws for them.
+ */
 type ServerRenderCase = {
   readonly title: string;
   readonly widget: ZitadelWidgetName;
@@ -21,12 +24,18 @@ type ServerRenderCase = {
   readonly gaps?: readonly Sdk[];
 };
 
+/**
+ * The project handle that the handle rows use in place of a project ID.
+ */
 const SERVER_RENDER_HANDLE = {
   projectId: "proj-handle",
   proxyPath: "/__handle",
   url: "https://auth.example.com",
 };
 
+/**
+ * The account widgets, each of which gets the same generated rows.
+ */
 const MY_WIDGET_NAMES: readonly ZitadelWidgetName[] = [
   "myProfile",
   "myDetails",
@@ -171,6 +180,9 @@ function myWidgetCases(widget: ZitadelWidgetName): readonly ServerRenderCase[] {
   ];
 }
 
+/**
+ * Every row of the server-rendered markup contract, run against each SDK.
+ */
 const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
   {
     title: "puts the discrete project props into the login markup",

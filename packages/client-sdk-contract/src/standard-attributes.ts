@@ -53,6 +53,9 @@ type NoneOf<Offending extends Record<ZitadelWidgetName, PropertyKey>> = [
  */
 type Named<Forwarded, T> = unknown extends Forwarded ? never : T;
 
+/**
+ * What an SDK gives the shared standard-attribute cases: how to mount a widget and how to remove it.
+ */
 export interface StandardAttributeGlue<Forwarded, Props extends Record<ZitadelWidgetName, object>> {
   /**
    * The test function the cases register with. An SDK passes its fixture-extended `it`, so each case

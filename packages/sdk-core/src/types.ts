@@ -1164,6 +1164,9 @@ export type ZitadelMyDeletionProps = ZitadelMyConfig & ZitadelMyHandlers;
  * The names that every framework applies to an element itself, so none of them takes a prefix.
  */
 const NATIVE_NAMES = ["class", "className", "style"] as const;
+/**
+ * One of the prop names that cannot pass to the element as they are, because the element already has an attribute of that name.
+ */
 type NativeName = (typeof NATIVE_NAMES)[number];
 
 /**
@@ -1299,7 +1302,13 @@ export function standardAttributes<Props extends object, Prefix extends string =
   props: Props,
   prefix?: Prefix,
 ): ZitadelStandardAttributes<Props, Prefix>;
-// The one place the record is typed loosely: the overload above is the type callers get.
+/**
+ * Builds the attribute record of the standard widget attributes, for any props object.
+ *
+ * @param props - The props of the widget.
+ * @param prefix - The prefix the attribute names carry.
+ * @returns The attribute record.
+ */
 export function standardAttributes(props: object, prefix = ""): Record<string, unknown> {
   const record: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(props)) {

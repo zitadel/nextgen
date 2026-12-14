@@ -174,6 +174,9 @@ export class ZlCheckbox extends FormAtom {
   }
 }
 
+/**
+ * The manifest of `<zl--checkbox>`: its attributes, parts, slots and events.
+ */
 export const zlCheckboxManifest: AtomManifest = {
   tag: "zl-checkbox",
   attrs: [

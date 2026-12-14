@@ -14,6 +14,9 @@
  */
 import type { Locale } from "./en.js";
 
+/**
+ * The German texts of the orchestrator, keyed like the English ones.
+ */
 export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   // Step: identifier (E-Mail-Eingabe — erster Bildschirm)

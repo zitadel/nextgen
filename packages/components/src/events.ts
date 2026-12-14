@@ -17,4 +17,7 @@ export const DISPATCHED_EVENTS = [
   "zitadel-signout",
 ] as const;
 
+/**
+ * One name in DISPATCHED_EVENTS.
+ */
 export type DispatchedEvent = (typeof DISPATCHED_EVENTS)[number];

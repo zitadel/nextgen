@@ -319,6 +319,9 @@ export class ZlPasskey extends LitElement {
   }
 }
 
+/**
+ * The manifest of `<zl--passkey>`: its attributes, parts, slots and events.
+ */
 export const zlPasskeyManifest: AtomManifest = {
   tag: "zl-passkey",
   consumes: {},

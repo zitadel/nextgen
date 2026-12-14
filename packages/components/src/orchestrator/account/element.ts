@@ -20,6 +20,9 @@ import type {
 
 import "../../atoms/index.js";
 
+/**
+ * The locale key of the message a failed write shows when the server gives no reason of its own.
+ */
 const WRITE_FAILED_KEY = "account.write.error";
 
 /**
@@ -37,6 +40,9 @@ interface SectionState {
   readonly signIn: boolean;
 }
 
+/**
+ * The state of a section before its first read.
+ */
 const INITIAL_SECTION_STATE: SectionState = {
   status: "loading",
   data: null,

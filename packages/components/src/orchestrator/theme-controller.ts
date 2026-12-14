@@ -13,6 +13,9 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { publishedSides } from "./branding.js";
 import type { Branding } from "./branding.js";
 
+/**
+ * The theme the page draws: light or dark.
+ */
 export type ResolvedTheme = "light" | "dark";
 
 /** Theme inputs a caller may express, before resolution. */
@@ -20,6 +23,9 @@ export type ThemeMode = "light" | "dark" | "auto";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
+/**
+ * Keeps the theme of an element in step with the theme mode and the system setting.
+ */
 export class ThemeController implements ReactiveController {
   private readonly host: ReactiveControllerHost;
 

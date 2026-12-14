@@ -534,4 +534,7 @@ export const en: Record<string, string> = {
   "account.details.no": "No",
 };
 
+/**
+ * The texts of one language, keyed by locale key.
+ */
 export type Locale = Record<string, string>;

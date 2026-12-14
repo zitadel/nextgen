@@ -579,6 +579,9 @@ export class ZlField extends FormAtom {
   }
 }
 
+/**
+ * The manifest of `<zl--field>`: its attributes, parts, slots and events.
+ */
 export const zlFieldManifest: AtomManifest = {
   tag: "zl-field",
   consumes: { field: { required: true } },

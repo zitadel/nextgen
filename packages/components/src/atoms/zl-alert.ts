@@ -82,6 +82,9 @@ const ICON_FOR_SEVERITY: Record<NonNullable<ZlAlert["severity"]>, IconName> = {
   info: "info",
 };
 
+/**
+ * The manifest of `<zl--alert>`: its attributes, parts, slots and events.
+ */
 export const zlAlertManifest: AtomManifest = {
   tag: "zl-alert",
   attrs: ["severity", "heading", "dismissible"],

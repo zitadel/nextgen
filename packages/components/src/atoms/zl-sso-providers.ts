@@ -209,6 +209,9 @@ function brandIconFor(template: string | undefined): BrandIconName | undefined {
     : undefined;
 }
 
+/**
+ * The manifest of `<zl--sso-providers>`: its attributes, parts, slots and events.
+ */
 export const zlSsoProvidersManifest: AtomManifest = {
   tag: "zl-sso-providers",
   attrs: ["providers", "label-format", "divider-label", "disabled", "data-testid"],

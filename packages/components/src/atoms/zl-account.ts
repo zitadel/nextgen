@@ -78,6 +78,9 @@ export class ZlAccount extends LitElement {
   }
 }
 
+/**
+ * The manifest of `<zl--account>`: its attributes, parts, slots and events.
+ */
 export const zlAccountManifest: AtomManifest = {
   tag: "zl-account",
   attrs: ["identifier", "action", "label", "avatar"],

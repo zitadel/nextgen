@@ -109,6 +109,13 @@ export const apiRequestInit: RequestInit = { credentials: "include" };
  */
 export type SessionIdentity = GetMySession200;
 
+/**
+ * Starts a login flow on the server.
+ *
+ * @param client - The client that calls the API.
+ * @param input - The body of the request that creates the flow.
+ * @returns The first step of the flow.
+ */
 export async function startFlow(
   client: ZitadelClient,
   input: CreateFlowBody,
@@ -119,6 +126,14 @@ export async function startFlow(
 // Field validation errors come back as 400 with the step echoed and
 // `step.error` set. Unwrap that shape so it flows through like a 200;
 // everything else bubbles.
+/**
+ * Submits the answers of a step of a flow.
+ *
+ * @param client - The client that calls the API.
+ * @param id - The ID of the flow.
+ * @param body - The answers of the step.
+ * @returns The next step, including a step that refuses the answers with its errors.
+ */
 export async function submitStep(
   client: ZitadelClient,
   id: string,
@@ -138,6 +153,13 @@ function isFlowResponse(body: unknown): body is CreateFlow201 {
   return typeof body === "object" && body !== null && "step" in body;
 }
 
+/**
+ * Reads the step a flow is on now.
+ *
+ * @param client - The client that calls the API.
+ * @param id - The ID of the flow.
+ * @returns The current step.
+ */
 export async function getCurrentStep(client: ZitadelClient, id: string): Promise<CreateFlow201> {
   return getFlowStep(client, id, apiRequestInit);
 }

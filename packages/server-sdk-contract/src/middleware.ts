@@ -199,14 +199,23 @@ function signOutBackend(
   return calls;
 }
 
+/**
+ * The options of the server handler, which are the middleware options.
+ */
 export type ServeOptions = ZitadelMiddlewareOptions;
 
+/**
+ * The request details an SDK passes when it serves a request.
+ */
 export interface ServeInit {
   readonly method?: string;
   readonly headers?: Record<string, string>;
   readonly clientIp?: string;
 }
 
+/**
+ * What serving a request gives back: whether the SDK answered it itself, and the response it made.
+ */
 export interface Served {
   /** The SDK ended the request itself (proxy, redirect or refusal). */
   readonly answered: boolean;

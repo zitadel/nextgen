@@ -14,6 +14,9 @@
  */
 import type { Locale } from "./en.js";
 
+/**
+ * The Italian texts of the orchestrator, keyed like the English ones.
+ */
 export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   // Step: identifier (inserimento e-mail — prima schermata)

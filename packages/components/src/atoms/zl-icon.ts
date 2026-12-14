@@ -254,6 +254,9 @@ function nodeToSvgMarkup(node: IconNode): string {
     .join("");
 }
 
+/**
+ * The manifest of `<zl--icon>`: its attributes, parts, slots and events.
+ */
 export const zlIconManifest: AtomManifest = {
   tag: "zl-icon",
   attrs: ["name", "size", "tone", "spin", "decorative", "label"],

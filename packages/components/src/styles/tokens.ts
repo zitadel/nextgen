@@ -36,4 +36,7 @@ function wrap(node: unknown): CssNode {
   return out;
 }
 
+/**
+ * The design tokens as CSS values, which a component puts in its styles.
+ */
 export const t = wrap(raw) as unknown as CssTree;

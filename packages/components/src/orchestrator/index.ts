@@ -61,7 +61,13 @@ export {
 import defaultTemplateSource from "./templates/default.liquid";
 import layoutChromeCssSource from "./templates/layout-chrome.css?inline";
 export { createSanitiser } from "./sanitiser/index.js";
+/**
+ * The default template of the login page, as HTML.
+ */
 export const defaultTemplate: string = defaultTemplateSource;
+/**
+ * The CSS of the page chrome that wraps a flow.
+ */
 export const layoutChromeCss: string = layoutChromeCssSource;
 export { startFlow, submitStep, getCurrentStep } from "./api-client.js";
 export { solveSignupPow } from "./signup-pow.js";

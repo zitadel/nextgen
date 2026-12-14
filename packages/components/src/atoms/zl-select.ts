@@ -346,6 +346,9 @@ export class ZlSelect extends FormAtom {
   }
 }
 
+/**
+ * The manifest of `<zl--select>`: its attributes, parts, slots and events.
+ */
 export const zlSelectManifest: AtomManifest = {
   tag: "zl-select",
   attrs: [

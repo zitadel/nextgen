@@ -214,6 +214,9 @@ export class ZlButton extends LitElement {
   }
 }
 
+/**
+ * The manifest of `<zl--button>`: its attributes, parts, slots and events.
+ */
 export const zlButtonManifest: AtomManifest = {
   tag: "zl-button",
   consumes: { action: { kind: "submit", required: false } },
