@@ -4,6 +4,7 @@ package stmttest
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -18,9 +19,16 @@ import (
 // foothold does not read the catalog and is unchanged.
 //
 // It retires the system catalog for the whole database, so it runs alone and
-// puts the catalog back before any other test resumes.
+// puts the catalog back before any other test resumes. forEachDialectAlone
+// only keeps it apart from this package's tests: on a database that other
+// packages share (ZITADEL_TEST_POSTGRES_URL) their authz checks would deny
+// while it runs, so the Postgres arm skips there. CI starts a container per
+// package and runs it.
 func TestAuthzResolver_NoActiveCatalogDenies(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		if d.name == "postgres" && os.Getenv("ZITADEL_TEST_POSTGRES_URL") != "" {
+			t.Skip("retires the system catalog, which other packages sharing ZITADEL_TEST_POSTGRES_URL read concurrently")
+		}
 		ctx := t.Context()
 		g := seedForeignTeamGrant(t, d.stmts, true)
 		platform, schemaURL := ensureUserTestProject(t, d.stmts)
