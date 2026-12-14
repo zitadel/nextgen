@@ -69,6 +69,19 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 	noLinks := func(stmts *servicemocks.MockAllStatements) {
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 	}
+	// linksOf answers a link list from the links the list's filter admits, as the
+	// store does, so a query that reads a provider the schema disables counts it.
+	linksOf := func(links ...*domain.IDPIdentityLink) func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+		return func(_ context.Context, opts *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+			result := &database.ListResult[*domain.IDPIdentityLink]{}
+			for _, link := range links {
+				if admitsLink(opts.Filter, link) {
+					result.Items = append(result.Items, link)
+				}
+			}
+			return result, nil
+		}
+	}
 	action := func(passkeySignIn bool) *service.DeletePasskeyUserAction {
 		return service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Password: true, Passkey: passkeySignIn, SSOAll: true})
 	}
@@ -122,7 +135,8 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 	t.Run("a linked account of a provider the schema does not enable is no way in, so the passkey stays", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+		disabled := &domain.IDPIdentityLink{ID: "idplink_1", ProjectID: project, UserID: user, ConnectionID: "conn_disabled"}
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(linksOf(disabled))
 		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey), nil)
 		removal := service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Passkey: true, SSOConnectionIDs: []string{"conn_enabled"}})
 
@@ -141,4 +155,40 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		require.Len(t, *events, 2)
 		assert.JSONEq(t, `{"reason":"passkey_removed","type":"personal_access_token","count":2}`, string((*events)[0].Payload))
 	})
+}
+
+// admitsLink reports whether a link matches a list filter, field by field.
+func admitsLink(filter database.Filter[domain.IDPIdentityLinkField], link *domain.IDPIdentityLink) bool {
+	switch f := filter.(type) {
+	case nil:
+		return true
+	case database.AndFilter[domain.IDPIdentityLinkField]:
+		for _, sub := range f.Filters {
+			if !admitsLink(sub, link) {
+				return false
+			}
+		}
+		return true
+	case database.OrFilter[domain.IDPIdentityLinkField]:
+		for _, sub := range f.Filters {
+			if admitsLink(sub, link) {
+				return true
+			}
+		}
+		return false
+	case *database.CompareFilter[domain.IDPIdentityLinkField]:
+		for _, term := range f.Terms {
+			values := map[domain.IDPIdentityLinkField]any{
+				domain.IDPIdentityLinkFieldID:           link.ID,
+				domain.IDPIdentityLinkFieldProjectID:    link.ProjectID,
+				domain.IDPIdentityLinkFieldUserID:       link.UserID,
+				domain.IDPIdentityLinkFieldConnectionID: link.ConnectionID,
+			}
+			if values[term.Column.Field()] != term.Value {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
