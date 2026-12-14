@@ -279,7 +279,7 @@ export class ZitadelSession extends ZitadelSurface {
           }
 
           ${
-            signedIn || !this.identitySettled
+            !ended
               ? html`<zl-button
                   part="action"
                   hierarchy="primary"

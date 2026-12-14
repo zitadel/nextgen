@@ -285,14 +285,14 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
-  it("shows the error when the session cannot be read", async () => {
+  it("shows the error and still offers Sign out when the session cannot be read", async () => {
     sessionStatus = 500;
     const element = mount();
     await flush(element);
     expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
       "Could not load the session. Please try again.",
     );
-    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+    expect(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]')).not.toBeNull();
   });
 
   it("clears the load error once a later read succeeds", async () => {
