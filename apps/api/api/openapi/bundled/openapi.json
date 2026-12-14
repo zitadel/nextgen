@@ -1857,7 +1857,7 @@
         }
       }
     },
-    "/users/me/identity_links/{link_id}": {
+    "/users/me/identity_links/{identity_link_id}": {
       "delete": {
         "operationId": "deleteMyIdentityLink",
         "x-zitadel-self": true,
@@ -18193,7 +18193,7 @@
         }
       },
       "user-password_invalid": {
-        "description": "The password provided is invalid.\n\nError code: user.password_invalid\n",
+        "description": "The password is not correct.\n\nError code: user.password_invalid\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -33306,7 +33306,7 @@
         "summary": "user.password_invalid",
         "value": {
           "code": "user.password_invalid",
-          "message": "The password provided is invalid."
+          "message": "The password is not correct."
         }
       },
       "user-password_disabled": {
@@ -47505,7 +47505,7 @@
         "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "identity-link-id": {
-        "name": "link_id",
+        "name": "identity_link_id",
         "in": "path",
         "required": true,
         "description": "The ID of an identity link: the `id` that `listMyIdentityLinks`\n(`GET /users/me/identity_links`) returns.\n",

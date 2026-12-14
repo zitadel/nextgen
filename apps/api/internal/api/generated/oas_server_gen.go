@@ -689,7 +689,7 @@ type Handler interface {
 	// The root account is managed by configuration only, so the request is refused with
 	// `user.root_protected`, whoever asks.
 	//
-	// DELETE /users/me/identity_links/{link_id}
+	// DELETE /users/me/identity_links/{identity_link_id}
 	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
 	// DeleteMyPasskey implements deleteMyPasskey operation.
 	//

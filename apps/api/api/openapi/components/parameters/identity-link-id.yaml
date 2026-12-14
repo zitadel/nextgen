@@ -1,4 +1,4 @@
-name: link_id
+name: identity_link_id
 in: path
 required: true
 description: |

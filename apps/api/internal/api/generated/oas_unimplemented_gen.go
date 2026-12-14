@@ -772,7 +772,7 @@ func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantP
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
 //
-// DELETE /users/me/identity_links/{link_id}
+// DELETE /users/me/identity_links/{identity_link_id}
 func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (r DeleteMyIdentityLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

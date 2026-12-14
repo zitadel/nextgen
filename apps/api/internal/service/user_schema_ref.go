@@ -89,7 +89,7 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 // @param schemaURL the schema the user record names.
 // @param pins the schema pins of the release that serves the request.
 // @returns the pinned schema document, or nil when the release pins none.
-// @throws domain.ErrJSONSchemaNotFound when the schema or its objectType is unknown, or an internal error when a pinned revision cannot be read.
+// @throws domain.ErrInternal when the schema or its objectType cannot be read, or a pinned revision cannot be read or parsed.
 func pinnedUserSchemaDocument(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string, pins domain.ReleasePins) (*jsonschema.Schema, error) {
 	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
 	if err != nil {
@@ -216,7 +216,7 @@ type pinnedSignInStatements interface {
 // @param projectID the project the user lives in.
 // @param schemaURL the schema the user record names.
 // @returns the ways in the schema turns on.
-// @throws domain.ErrJSONSchemaNotFound when the schema is unknown, or an internal error when a pinned revision cannot be read.
+// @throws domain.ErrInternal when the schema, a pinned revision or a pinned identity provider cannot be read or parsed.
 func pinnedSignInMethods(ctx context.Context, stmts pinnedSignInStatements, projectID, schemaURL string) (PinnedSignIn, error) {
 	resolution := RuntimeResolutionFromContext(ctx)
 	if resolution == nil || resolution.Release == nil {

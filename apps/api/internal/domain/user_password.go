@@ -19,8 +19,11 @@ const MaxPasswordLength = 64
 
 const UserPasswordHistoryDepth = 4
 
+// ErrUserPasswordInvalid answers a password that does not match the stored hash,
+// or a stored hash that cannot be read. It is refused before the hash is compared
+// to any limit, so a wrong current password counts against no one.
 func ErrUserPasswordInvalid() Error {
-	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
+	return newError("user.password_invalid", "The password is not correct.", nil, nil)
 }
 
 // ErrUserIdentityLinkNotFound answers an unlink of a link the user does not

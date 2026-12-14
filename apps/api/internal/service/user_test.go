@@ -1522,8 +1522,16 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 
 		require.NoError(t, run(stmts, false, false))
 		require.Len(t, *events, 1)
-		assert.Equal(t, domain.EventTypeIDPIdentityLinkDeleted, (*events)[0].EventType)
-		assert.JSONEq(t, `{"connection_id":"conn_1","user_id":"user_1"}`, string((*events)[0].Payload))
+		event := (*events)[0]
+		assert.Equal(t, domain.EventTypeIDPIdentityLinkDeleted, event.EventType)
+		assert.Equal(t, project, event.ProjectID)
+		require.NotNil(t, event.UserID)
+		assert.Equal(t, user, *event.UserID)
+		require.NotNil(t, event.EntityType)
+		assert.Equal(t, "idp_identity_link", *event.EntityType)
+		require.NotNil(t, event.EntityID)
+		assert.Equal(t, link, *event.EntityID)
+		assert.JSONEq(t, `{"connection_id":"conn_1","user_id":"user_1"}`, string(event.Payload))
 	})
 
 	t.Run("a password the schema enables is a way in", func(t *testing.T) {

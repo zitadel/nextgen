@@ -5832,14 +5832,14 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
 //
-// DELETE /users/me/identity_links/{link_id}
+// DELETE /users/me/identity_links/{identity_link_id}
 func (s *Server) handleDeleteMyIdentityLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteMyIdentityLink"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/me/identity_links/{link_id}"),
+		semconv.HTTPRouteKey.String("/users/me/identity_links/{identity_link_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5972,9 +5972,9 @@ func (s *Server) handleDeleteMyIdentityLinkRequest(args [1]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
-					Name: "link_id",
+					Name: "identity_link_id",
 					In:   "path",
-				}: params.LinkID,
+				}: params.IdentityLinkID,
 				{
 					Name: "project_id",
 					In:   "query",

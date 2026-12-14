@@ -107,7 +107,7 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}

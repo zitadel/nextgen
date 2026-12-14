@@ -537,7 +537,7 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withPasswordStateRuntime(ctx, projectID)
+	ctx, err = h.withSignInMethodsRuntime(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +565,7 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -597,14 +597,14 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
 	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
 		Self:      self,
 		SessionID: requestSessionID(ctx),
-		LinkID:    params.LinkID,
+		LinkID:    params.IdentityLinkID,
 	})
 	if err != nil {
 		return nil, err
@@ -633,7 +633,7 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 	return &api.UpdateMyPasskeyNoContent{}, nil
 }
 
-// withPasswordStateRuntime puts the project's primary deployment on the context
+// withSignInMethodsRuntime puts the project's primary deployment on the context
 // for a request that depends on the user's sign-in methods. A project with no
 // primary deployment has no release that turns one off, so the request goes on
 // without one and reads them as on.
@@ -642,7 +642,7 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 // @param projectID the project whose release is read.
 // @returns the context to go on with.
 // @throws the resolution error, except domain.ErrReleaseNoDefault.
-func (h *Handler) withPasswordStateRuntime(ctx context.Context, projectID string) (context.Context, error) {
+func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string) (context.Context, error) {
 	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
 	if err == nil {
 		return resolved, nil

@@ -3088,7 +3088,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										break
 									}
 
-									// Param: "link_id"
+									// Param: "identity_link_id"
 									// Leaf parameter, slashes are prohibited
 									idx := strings.IndexByte(elem, '/')
 									if idx >= 0 {
@@ -6686,7 +6686,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										break
 									}
 
-									// Param: "link_id"
+									// Param: "identity_link_id"
 									// Leaf parameter, slashes are prohibited
 									idx := strings.IndexByte(elem, '/')
 									if idx >= 0 {
@@ -6703,7 +6703,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											r.summary = "Unlink a provider account from me"
 											r.operationID = "deleteMyIdentityLink"
 											r.operationGroup = ""
-											r.pathPattern = "/users/me/identity_links/{link_id}"
+											r.pathPattern = "/users/me/identity_links/{identity_link_id}"
 											r.args = args
 											r.count = 1
 											return r, true

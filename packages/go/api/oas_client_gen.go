@@ -710,7 +710,7 @@ type Invoker interface {
 	// The root account is managed by configuration only, so the request is refused with
 	// `user.root_protected`, whoever asks.
 	//
-	// DELETE /users/me/identity_links/{link_id}
+	// DELETE /users/me/identity_links/{identity_link_id}
 	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
 	// DeleteMyPasskey invokes deleteMyPasskey operation.
 	//
@@ -6915,7 +6915,7 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
 //
-// DELETE /users/me/identity_links/{link_id}
+// DELETE /users/me/identity_links/{identity_link_id}
 func (c *Client) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error) {
 	res, err := c.sendDeleteMyIdentityLink(ctx, params)
 	return res, err
@@ -6925,7 +6925,7 @@ func (c *Client) sendDeleteMyIdentityLink(ctx context.Context, params DeleteMyId
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteMyIdentityLink"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/users/me/identity_links/{link_id}"),
+		semconv.URLTemplateKey.String("/users/me/identity_links/{identity_link_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -6961,14 +6961,14 @@ func (c *Client) sendDeleteMyIdentityLink(ctx context.Context, params DeleteMyId
 	var pathParts [2]string
 	pathParts[0] = "/users/me/identity_links/"
 	{
-		// Encode "link_id" parameter.
+		// Encode "identity_link_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "link_id",
+			Param:   "identity_link_id",
 			Style:   uri.PathStyleSimple,
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.LinkID))
+			return e.EncodeValue(conv.StringToString(params.IdentityLinkID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}

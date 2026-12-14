@@ -164,6 +164,26 @@ func (f signInFixture) signedInAs(t *testing.T, done flowAnswer) *helpers.ApiCli
 	return client
 }
 
+// TestOAuthListsTheNameOfAConsentedApp is a person's list of consents naming
+// a registered client the way the application shows it, by the client's name
+// and, when the client has none, the application's.
+func TestOAuthListsTheNameOfAConsentedApp(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	request, cookie := authRequestFor(t, f, signInPartnerClient)
+	asked := signIn(t, f, request, cookie)
+	done := asked.next(t, "accept", map[string]any{"scopes": []string{"user.read", "project.read"}})
+	person := f.signedInAs(t, done.flowAnswer)
+
+	listed, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: api.NewOptProjectID(api.ProjectID(f.project.ID))})
+	require.NoError(t, err)
+	page, ok := listed.(*api.ListMyConsentsResponseHeaders)
+	require.True(t, ok, "%v", listed)
+	require.Len(t, page.Response.Consents, 1)
+	assert.Equal(t, signInPartnerClient, page.Response.Consents[0].ClientID)
+	assert.Equal(t, api.NewOptString("Acme Reports"), page.Response.Consents[0].ClientName)
+}
+
 // TestOAuthRevokingAConsent is a person ending a client's access from their
 // list of consents (ADR 082, amendment of 2026-12-02): the client's refresh
 // token stops working, and its next sign-in asks again.
@@ -201,6 +221,7 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 	consent := page.Response.Consents[0]
 	assert.Equal(t, client.clientID, consent.ClientID)
 	assert.False(t, consent.Resource.Set, "the request named no API")
+	assert.False(t, consent.ClientName.Set, "a client that identifies itself by its metadata document has no stored name")
 	assert.Equal(t, []string{"offline_access"}, consent.Scopes)
 	assert.Empty(t, consent.DeclinedScopes)
 	assert.True(t, consent.ExpiresAt.After(consent.UpdatedAt))
