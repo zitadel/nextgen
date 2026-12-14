@@ -198,6 +198,13 @@ jobs:
         env:
           # Each journey's work dir, with its diagnostics, under this one.
           JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
+          # A pull request compiles only this runner's server binary; the
+          # other four platform packages get a placeholder (scripts/release.mjs,
+          # writePlaceholderBinary). The four cross-compiles kept all cores
+          # busy while the journeys waited for them. The merge queue and the
+          # nightly run build all five, so a platform-only build break still
+          # stops the merge.
+          RELEASE_HOST_BINARY_ONLY: ${{ github.event_name == 'pull_request' && '1' || '' }}
           # Turbo's run and task metrics to Axiom (turbo.json,
           # `experimentalObservability`), only when the run has the ingest
           # token: forks and Dependabot get none and send nothing. A failed
