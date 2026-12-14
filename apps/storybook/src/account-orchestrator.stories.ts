@@ -58,7 +58,7 @@ const meta: Meta<AccountStoryArgs> = {
   },
   args: {
     variant: "page",
-    theme: "",
+    theme: "light",
     lang: "",
   },
   argTypes: {
