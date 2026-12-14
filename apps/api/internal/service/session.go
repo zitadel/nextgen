@@ -439,7 +439,11 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 // person changes their own password, so every browser that signed in with the
 // old one ends, and the one that made the change stays signed in. An empty
 // KeepSessionID ends every session, as a request holding no session of its own
-// has none to keep.
+// has none to keep. A sign-in begun with the old password can finish after the
+// change, but it cannot make changes that need a recent sign-in. This is
+// accepted: the full fix is a session-wide rule that ignores sign-ins older than
+// the password, which is future work (the session exchange and
+// endOtherSessionsAction).
 type endOtherSessionsAction struct {
 	ProjectID     string
 	UserID        string

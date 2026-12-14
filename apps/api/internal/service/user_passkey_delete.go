@@ -51,6 +51,8 @@ func (o *DeletePasskeyUserAction) Prepare(context.Context) error { return nil }
 
 // Apply implements [UserAction]. It locks the user as an unlink does, so two
 // removals cannot each count the other's credential as the way in that stays.
+// Removing a passkey does not sign any device out. This is accepted: end the
+// sessions of a lost device from the Sessions screen.
 func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	fail := func(err error) error {
 		return domain.ErrInternal(err).WithMessage("failed to remove the passkey")
