@@ -31,17 +31,22 @@ import {
 } from "./use-nav-items";
 import { useRootSearch } from "@/features/platform/access";
 import { usePlatformSelected } from "@/features/projects/project-scope";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { SIDEBAR_EXTENDED_QUERY } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { NavView } from "@/nav";
 import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
 
 /**
  * Console shell built on shadcn's `Sidebar` block. `collapsible="icon"` gives
- * the 256px → icon-rail collapse with tooltips, ⌘/Ctrl+B, mobile off-canvas, and
- * rail — all from the component. The sidebar's header carries the logo and the
- * collapse toggle, and search heads its list; the context bar (project and
- * team switchers) sits at the top of the content column. Colours come from `@zitadel/design-tokens` via the shadcn utility names;
- * the sidebar surface uses `background` per the design (see `ui/sidebar.tsx`).
+ * the 256px → 48px icon-rail collapse with tooltips, ⌘/Ctrl+B, mobile
+ * off-canvas, and rail, all from the component. It starts extended from 1024px
+ * and as the rail below, until the person chooses (`useSidebarOpen`). The
+ * sidebar's header carries the logo and the collapse toggle, and search heads
+ * its list; the context bar (project and team switchers) sits at the top of
+ * the content column. Colours come from `@zitadel/design-tokens` via the
+ * shadcn utility names; the sidebar surface uses `background` per the design
+ * (see `ui/sidebar.tsx`).
  *
  * Every screen is drawn in this one frame (D27). What changes with where the
  * person is is the sidebar's list (`useShellView`) and the bar, never the
@@ -67,9 +72,10 @@ export function AppShell({
   // The platform project is the root, so its Events search above every project.
   const atPlatform = usePlatformSelected();
   const [searchOpen, setSearchOpen] = useSearchShortcut();
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
 
   return (
-    <SidebarProvider defaultOpen={readSidebarOpen()}>
+    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <SearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
@@ -150,33 +156,44 @@ function HomeLink({ className }: { className: string }) {
       aria-label="Home"
       className={`inline-flex items-center ${className}`}
     >
-      <ZitadelLogo className="h-[21px] w-auto" />
+      <ZitadelLogo className="h-auto w-20" />
     </Link>
   );
 }
 
-/** Restore the collapse state shadcn persists in the `sidebar_state` cookie. */
-function readSidebarOpen(): boolean {
-  if (typeof document === "undefined") return true;
+/**
+ * Whether the sidebar is extended. Until the person opens or closes it (the
+ * toggle, ⌘/Ctrl+B, or Events' button to its filters), the viewport decides,
+ * and follows a resize. Their choice then holds at every width: the component
+ * keeps it in the `sidebar_state` cookie, which is read back here.
+ */
+function useSidebarOpen(): [boolean, (open: boolean) => void] {
+  const wide = useMediaQuery(SIDEBAR_EXTENDED_QUERY);
+  const [chosen, setChosen] = useState(readSidebarChoice);
+  return [chosen ?? wide, setChosen];
+}
+
+function readSidebarChoice(): boolean | undefined {
+  if (typeof document === "undefined") return undefined;
   const match = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/);
-  return match ? match[1] === "true" : true;
+  return match ? match[1] === "true" : undefined;
 }
 
 /**
- * The sidebar's top band: the logo with the collapse toggle beside it, 56px
- * tall, level with the top bar. The logo starts 20px in, on the rows' glyphs.
- * In the icon rail the logo goes and the toggle centres — there is no room for
+ * The sidebar's top band: the logo with the collapse toggle beside it, 60px
+ * tall. The logo starts 16px in, on the rows' glyphs. In the icon rail the
+ * logo goes and the toggle stands on the rows' squares: there is no room for
  * both, and the toggle brings the logo back.
  */
 const BRAND_HEADER =
-  "h-14 shrink-0 flex-row items-center justify-between py-0 pr-3 pl-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0";
+  "h-15 shrink-0 flex-row items-center justify-between px-4 py-0 group-data-[collapsible=icon]:px-2.5";
 
 /** The design's `Sidebar / Header Button`: 28px square around a 16px glyph. */
 const HEADER_BUTTON = "size-7! text-sidebar-foreground";
 
 /**
  * The sidebar: the brand header, search, the list `view` names, and the
- * account in the footer. Every list collapses to the same 56px icon rail.
+ * account in the footer. Every list collapses to the same 48px icon rail.
  */
 function AppSidebar({
   view,
@@ -194,10 +211,10 @@ function AppSidebar({
       <BrandHeader />
 
       {/* Clips sideways so a list sliding in never draws a scrollbar. */}
-      <SidebarContent className="overflow-x-hidden">
+      <SidebarContent className="gap-0 overflow-x-hidden">
         {/* Search heads the list, as Vercel's `Find` does: in the top bar it
             sat a row above a list's own search (D27). */}
-        <SidebarGroup className="pt-4 pb-0">
+        <SidebarGroup className="py-0">
           <SidebarMenu>
             <SearchTrigger onOpen={onSearch} />
           </SidebarMenu>
@@ -260,9 +277,8 @@ const NAV_LABEL: Record<NavView, string> = {
  * (Console ADR 0005 §2). Their paths carry the team's id, which each row's
  * link keeps from the URL.
  *
- * Rows are Vercel's: 36px with a 1px gap, the glyph 12px in and the label 10px
- * after it. They keep that height in the rail, so collapsing moves nothing
- * vertically.
+ * Rows are 32px with no gap, the glyph 8px in and the label 8px after it.
+ * They keep that height in the rail, so collapsing moves nothing vertically.
  */
 function NavList({ view }: { view: NavView }) {
   const own = useNavItems(view);
@@ -278,8 +294,8 @@ function NavList({ view }: { view: NavView }) {
   return (
     // Keyed by the list, so a new one mounts and plays its entrance once.
     <div key={view} className={cn("flex flex-col gap-2", entrance)}>
-      <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="pt-2 pb-0">
-        <SidebarMenu className="gap-px">
+      <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="py-3">
+        <SidebarMenu className="gap-0">
           {/* Projects is the account list's first screen. */}
           {view === "settings" && <ListHeading name="Settings" to="/projects" back="Projects" />}
           {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
@@ -305,6 +321,7 @@ function NavList({ view }: { view: NavView }) {
                   (!project || atPlatform)
                 }
                 tooltip={name}
+                className={NAV_ROW}
               >
                 {/* A row of the root's that is the platform project's screen
                     selects that project (D42); every other row keeps the
@@ -334,6 +351,9 @@ function NavList({ view }: { view: NavView }) {
     </div>
   );
 }
+
+/** A row at rest is muted; the screen it is on is not, at the same weight. */
+const NAV_ROW = "text-muted-foreground data-[active=true]:font-normal";
 
 /**
  * How deep each list sits: Projects' and a project's are where the console
@@ -431,9 +451,9 @@ function ListHeading({
 
 /**
  * The top bar: the way from the root down to the project, and the team on a
- * team's page (D44). 56px and ruled underneath, level with the sidebar's brand
- * header. Search and the collapse toggle live in the sidebar and the theme in
- * the account menu, so the bar carries none of them.
+ * team's page (D44). 56px and ruled underneath. Search and the collapse toggle
+ * live in the sidebar and the theme in the account menu, so the bar carries
+ * none of them.
  */
 function ContextBar({ view, userId }: { view: NavView; userId?: string }) {
   // The root's screens: those above every project (Projects, Settings, the
@@ -449,6 +469,6 @@ function ContextBar({ view, userId }: { view: NavView; userId?: string }) {
   );
 }
 
-/** 56px, ruled underneath, level with the sidebar's brand header. */
+/** 56px, ruled underneath. */
 const TOP_BAR =
   "sticky top-0 z-10 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background px-2 md:px-4";

@@ -173,6 +173,9 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   override render() {
+    if (this.session.signedOut) {
+      return nothing;
+    }
     // Static template, so widget polarity is a plain binding — unlike
     // `<zitadel-login>`, whose `zl-page-shell` lives in unsafeHTML-parsed
     // markup and needs the imperative re-stamp loop.

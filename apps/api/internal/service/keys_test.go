@@ -285,7 +285,8 @@ func TestKeyService_GetCrypter_spans(t *testing.T) {
 	}
 }
 
-// The active key is read on every call; only its unwrap is cached.
+// With no project-encryption-key cache configured, the active key is read on
+// every call and only its unwrap is cached.
 func TestKeyService_GetProjectCrypter_spans(t *testing.T) {
 	svc, statements, masterKey := newMockedKeyService(t)
 	tokenKey, err := domain.NewEncryptionKey("proj-1", domain.EncryptionKeyPurposeToken, jose.A256GCM, masterKey)
@@ -299,12 +300,12 @@ func TestKeyService_GetProjectCrypter_spans(t *testing.T) {
 	}{
 		{name: "cold", want: []string{
 			"KeyService.GetProjectCrypter cache.hit=false",
-			"  KeyService.GetProjectEncryptionKey",
+			"  KeyService.GetProjectEncryptionKey cache.hit=false",
 			"  KeyService.unwrapKey key.kind=master",
 		}},
 		{name: "warm", want: []string{
 			"KeyService.GetProjectCrypter cache.hit=true",
-			"  KeyService.GetProjectEncryptionKey",
+			"  KeyService.GetProjectEncryptionKey cache.hit=false",
 		}},
 	} {
 		ctx := sampledRequest(t)
@@ -1077,4 +1078,43 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 		_, err = svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
 		assert.True(t, domain.IsServerFault(err))
 	})
+}
+
+func TestKeyService_GetProjectCrypter_CachesActiveProjectKey(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	statements := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(statements).AnyTimes()
+
+	masterKey := newMasterKey(t, "master-1", true)
+	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
+	require.NoError(t, err)
+	crypters, signingKeys := newKeyCaches(t)
+	projKeys, err := cache.NewMeteredLRU[service.ProjectEncryptionKeyCacheKey, domain.EncryptionKey](
+		cache.NameProjectEncryptionKey, testKeyCacheSize,
+	)
+	require.NoError(t, err)
+
+	svc := service.NewKeyService(
+		service.NewPool(pool),
+		*masterKeys,
+		crypters,
+		signingKeys,
+		cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{},
+		service.WithProjectEncryptionKeyCache(projKeys),
+	)
+
+	kek := newActiveKEK(t, "proj-1", masterKeys)
+	kek.ID = "encryption_key_proj_kek"
+
+	// Only one DB lookup across two GetProjectCrypter calls.
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
+
+	first, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeKEK)
+	require.NoError(t, err)
+	second, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeKEK)
+	require.NoError(t, err)
+	assert.Same(t, first, second)
 }
