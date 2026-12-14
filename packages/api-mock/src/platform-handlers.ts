@@ -1035,14 +1035,19 @@ const PublishPolicyLooseBody = z.discriminatedUnion("policy", [
   userCreatePolicyFileSchema.loose(),
 ]);
 
-const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody] =
-  EvaluatePolicyBody.options;
+const [
+  clientAdmitEvaluateBody,
+  passwordSetEvaluateBody,
+  userCreateEvaluateBody,
+  authenticationEvaluateBody,
+] = EvaluatePolicyBody.options;
 
 /**
  * The evaluate body as the server decodes it. The generated schema is not
  * strict (orval's `strict.body: false`), so it would drop an unknown key the
  * server refuses with `req.invalid`: `config`, `input` and `facts` are closed
  * here, per policy, while an extra top-level key is ignored, as on publish.
+ * The `authentication` branch is closed at the top level too, as its spec is.
  */
 const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
   clientAdmitEvaluateBody.extend({
@@ -1058,7 +1063,52 @@ const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
     config: userCreatePolicyFileSchema.shape.config,
     input: z.strictObject(userCreateEvaluateBody.shape.input.shape),
   }),
+  z.strictObject({
+    ...authenticationEvaluateBody.shape,
+    config: authenticationPolicyFileSchema.shape.config,
+    facts: z.strictObject(authenticationEvaluateBody.shape.facts.unwrap().shape).optional(),
+  }),
 ]);
+
+/**
+ * What `POST /policies/evaluate` answers for the checks of a sign-in: the
+ * server's `fromAPICompletedFactors` (internal/api/policy.go) and
+ * `domain.FactorTypes` (internal/domain/auth_check.go). A password and a
+ * passkey's user verification are knowledge, a passkey is possession, and
+ * `mfa_enabled` asks for both.
+ *
+ * @returns The decision, or `null` for a check the server refuses with
+ *   `req.invalid`: a passkey without a payload, or a payload of another method.
+ */
+function evaluateAuthentication(
+  config: { mfa_enabled?: boolean | undefined },
+  factors: readonly {
+    method: string;
+    payload?: { method: string; user_verified?: boolean | undefined } | undefined;
+  }[],
+): { allowed: boolean; violations?: Record<string, unknown> } | null {
+  let knowledge = false;
+  let possession = false;
+  for (const factor of factors) {
+    if (factor.payload !== undefined && factor.payload.method !== factor.method) {
+      return null;
+    }
+    if (factor.method === "password") {
+      knowledge = true;
+    }
+    if (factor.method === "passkey") {
+      if (factor.payload === undefined) {
+        return null;
+      }
+      possession = true;
+      knowledge ||= factor.payload.user_verified === true;
+    }
+  }
+  if (config.mfa_enabled !== true || (knowledge && possession)) {
+    return { allowed: true };
+  }
+  return { allowed: false, violations: { mfa: true } };
+}
 
 /**
  * What `POST /policies/evaluate` answers for a sign-up: the server's
@@ -4311,6 +4361,11 @@ export function setupPlatformHandlers() {
       }
       const decision = ((evaluation) => {
         switch (evaluation.policy) {
+          case "authentication":
+            return evaluateAuthentication(
+              evaluation.config,
+              evaluation.facts?.completed_factors ?? [],
+            );
           case "client_admission":
             return evaluateClientAdmit(evaluation.config, evaluation.input.client_id);
           case "sign_up":
@@ -4322,6 +4377,11 @@ export function setupPlatformHandlers() {
             });
         }
       })(body.data);
+      if (decision === null) {
+        return HttpResponse.json(errorBody("req.invalid", "The request is invalid."), {
+          status: 400,
+        });
+      }
       const out = parseOut(EvaluatePolicyResponse, decision);
       if (!out.ok) {
         return out.response;

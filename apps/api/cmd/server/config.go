@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -234,6 +235,32 @@ type PlatformConfig struct {
 	// an earlier list granted. Needs a
 	// platform project, from BootstrapProject or ProjectID.
 	Operators []string `mapstructure:"operators"`
+
+	// RootUserID names the root account (ADR 098 §2): the last-resort
+	// platform admin, a user of the platform project that the bootstrap
+	// import created. Configuration makes it a platform admin at every
+	// seeding, and only configuration manages it: the API deletes it,
+	// changes it or sets its credentials for no one, itself included. The seed checks that the
+	// platform project has it, and so does every server when it starts.
+	// Empty: the deployment has none. Needs a platform project.
+	RootUserID string `mapstructure:"root_user_id"`
+}
+
+// Admins are the users configuration makes platform admins: the listed
+// operators and the root account.
+func (c PlatformConfig) Admins() []string {
+	if c.RootUserID == "" || slices.Contains(c.Operators, c.RootUserID) {
+		return c.Operators
+	}
+	return append(slices.Clone(c.Operators), c.RootUserID)
+}
+
+// RootAccount is the root account RootUserID names, in the platform project.
+func (c PlatformConfig) RootAccount() domain.RootAccount {
+	if c.RootUserID == "" {
+		return domain.RootAccount{}
+	}
+	return domain.RootAccount{ProjectID: c.ResolvedProjectID(), UserID: c.RootUserID}
 }
 
 func (c PlatformConfig) Validate() error {
@@ -251,6 +278,15 @@ func (c PlatformConfig) Validate() error {
 	}
 	if len(c.Operators) > 0 && c.ResolvedProjectID() == "" {
 		return errors.New("platform.operators needs a platform project: set platform.bootstrap_project or platform.project_id")
+	}
+	if c.RootUserID != "" {
+		if !domain.PrefixUser.Matches(c.RootUserID) {
+			return fmt.Errorf("platform.root_user_id: %q must be a user id of the form %q",
+				c.RootUserID, domain.PrefixUser.IDPrefix("<id>"))
+		}
+		if c.ResolvedProjectID() == "" {
+			return errors.New("platform.root_user_id needs a platform project: set platform.bootstrap_project or platform.project_id")
+		}
 	}
 	return nil
 }
@@ -361,9 +397,21 @@ type ServerConfig struct {
 	// or less never closes an idle connection, for a server whose only client
 	// is such a proxy.
 	IdleTimeout time.Duration `mapstructure:"idle_timeout"`
+	// TrustedProxyHops is how many X-Forwarded-For entries the proxies in
+	// front of the server append, counted from the right. The caller's
+	// address is that entry, so an entry a client sent itself is ignored.
+	// 0, the default, takes the first entry, for an edge that overwrites the
+	// header, such as Vercel's. Behind a Google load balancer, which appends
+	// the client's address and its own, it is 2. A proxy the client runs in
+	// front of that balancer, such as an SDK's, appends one more: counted or
+	// not, the entry taken is then that proxy's address, not the client's.
+	TrustedProxyHops int `mapstructure:"trusted_proxy_hops"`
 }
 
 func (c ServerConfig) Validate() error {
+	if c.TrustedProxyHops < 0 {
+		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
+	}
 	// Checked here rather than at startup, so `migrate` refuses an entry the
 	// server could not serve with, before anything is written. It applies with
 	// the embedded console off too.

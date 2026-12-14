@@ -182,6 +182,58 @@ describe("policy test", () => {
         });
       });
 
+      it("tests the authentication policy on the checks each case states", async () => {
+        const app = await aSetUpApp();
+        const verified_at = "2026-04-28T15:32:00Z";
+        const cases = [
+          {
+            name: "password only",
+            operation: "auth.attempt.hand_off",
+            facts: { completed_factors: [{ method: "password", verified_at }] },
+            expect: { allowed: false, violations: ["mfa"] },
+          },
+          {
+            name: "passkey with user verification",
+            operation: "auth.attempt.hand_off",
+            facts: {
+              completed_factors: [
+                {
+                  method: "passkey",
+                  verified_at,
+                  payload: {
+                    method: "passkey",
+                    credential_id: "Y3JlZGVudGlhbDE",
+                    user_verified: true,
+                  },
+                },
+              ],
+            },
+            expect: { allowed: true },
+          },
+        ];
+        const writeTest = (content: object[]): Promise<void> =>
+          app.writeProjectFile(
+            ".zitadel/policies/authentication.test.json",
+            JSON.stringify({ policy: "authentication", cases: content }),
+          );
+        await app.writeProjectFile(
+          ".zitadel/policies/authentication.json",
+          JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }),
+        );
+
+        await writeTest(cases);
+        const passing = await app.testPolicies(["authentication", "--json"]);
+        await writeTest([{ ...cases[0], expect: { allowed: true } }, cases[1] as object]);
+        const failing = await app.testPolicies(["authentication", "--json"]);
+
+        expect(passing).toSucceed();
+        expect(app.envelopeOf<{ title: string }>(passing).data.title).toBe("2 passed");
+        expect(failing).toFailWith("E_VALIDATION");
+        expect(app.envelopeOf<{ message: string }>(failing)).toMatchObject({
+          message: "1 of 2 policy test cases failed",
+        });
+      });
+
       it("tests the policy a release pins, not the file", async () => {
         const app = await aSetUpApp();
         await app.writePasswordPolicy({ min_length: 12 });

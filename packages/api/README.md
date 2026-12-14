@@ -77,8 +77,9 @@ project, and `getClient(project)` its client.
 | `@zitadel/api/generated/endpoints/zitadelNextGen.zod` | Zod schemas per endpoint |
 | `@zitadel/api/generated/endpoints/zitadelNextGen.msw` | MSW handlers for tests |
 | `@zitadel/api/generated/operations` | Every operation as data: method, path, parameters, authentication, paging |
+| `@zitadel/api/generated/errors` | One error class per code the spec answers with, each extending its status's class; a bundle holds only the ones you import |
 | `@zitadel/api/runtime/base-url` | `API_PREFIX` and `apiBaseUrl()`, which put `/api/v1` after a base |
-| `@zitadel/api/runtime/fetch` | `customFetch`, the transport every operation sends through; `ApiError`, `NetworkError` |
+| `@zitadel/api/runtime/fetch` | `customFetch`, the transport every operation sends through; `createApiError`; `NetworkError`; and every error class below, re-exported |
 | `@zitadel/api/runtime/paging` | `Paging`, the cursor walk behind every paged function's `pages`, `items` and `all`: it reads a page's items and cursor, and walks and gathers a list's pages |
 
 ### Adding what only your app needs
@@ -105,6 +106,16 @@ destructive operation there, a test can record what was sent.
 
 `apiErrorCode(error)` from `@zitadel/api/runtime/fetch` reads the code of an
 `ApiError`.
+
+A failed call throws the class of its status. `ApiError` is the base.
+`HttpClientError` (a `4xx`) and `HttpServerError` (a `5xx`) extend it, and each
+status with a class extends one of those, such as `HttpNotFoundError` for `404`.
+Each code the spec names also has a class under its status, such as
+`ProjNotFoundError` for `proj.not_found`, and `instanceof` matches it when the
+status and the code both do. So `error instanceof HttpNotFoundError` holds
+exactly when `error.status` is `404`, whatever the code. Import the status
+classes from `@zitadel/api/runtime/fetch` and the code classes from
+`@zitadel/api/generated/errors`; a bundle holds only the code classes you import.
 
 The generated files come from the OpenAPI 3.1 source in the
 [`zitadel/nextgen`](https://github.com/zitadel/nextgen) repository — do not

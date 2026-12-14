@@ -70,7 +70,8 @@ second evaluator would drift. The server evaluates instead.
   reads and writes nothing of the project. It takes `policy`, `config`
   (required, checked exactly as a publish checks it), `input` and `facts`,
   and answers `allowed`, plus on a refusal the live operation's error `code`
-  and `violations`. The decision and the failed rules hold wherever the
+  and `violations`. The `authentication` policy takes `operation` and `facts`
+  and no `input`, and its refusal has `violations` and no `code`. The decision and the failed rules hold wherever the
   operation runs; `code` and `violations` are an API call's answer, while a
   login flow shows the same rules as field errors on the password field
   (`error.x-auth-methods#password_<rule>`, from `PasswordPolicyStepError`).
@@ -85,8 +86,8 @@ second evaluator would drift. The server evaluates instead.
 - Which policy applies is not the endpoint's question. A caller that wants
   to test what a release enforces reads the revision it pins and passes that
   config; a release that pins none enforces nothing.
-- `.zitadel/policies/<policy>.test.json` holds the cases (input, facts,
-  expected decision), against `.zitadel/meta/policy-test.json`.
+- `.zitadel/policies/<policy>.test.json` holds the cases (input or
+  operation, facts, expected decision), against `.zitadel/meta/policy-test.json`.
   `zitadel policy test` runs them against the sibling policy file or,
   with `--release`, against a built release
   ([#1445](https://github.com/zitadel/nextgen/issues/1445)). `deploy` does

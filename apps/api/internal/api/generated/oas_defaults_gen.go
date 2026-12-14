@@ -3,6 +3,14 @@
 package api
 
 // setDefaults set default value of fields.
+func (s *AuthenticationEvaluateFacts) setDefaults() {
+	{
+		var defaultVal0 []CompletedFactor
+		s.CompletedFactors = defaultVal0
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *Branding) setDefaults() {
 	{
 		val := BrandingLayout("centered")

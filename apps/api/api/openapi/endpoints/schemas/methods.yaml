@@ -62,8 +62,28 @@ post:
               summary: |
                 An example of the response to publishing a user schema.
               externalValue: examples/published-schema-example.yaml
+    '400':
+      $ref: errors/publishSchema-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/publishSchema-forbidden.yaml
+    '404':
+      $ref: errors/publishSchema-not-found.yaml
+    '409':
+      $ref: errors/publishSchema-conflict.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: publishSchema-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 
 get:
   operationId: listSchemas
@@ -146,5 +166,23 @@ get:
         application/json:
           schema:
             $ref: list-schemas-response.yaml
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/listSchemas-forbidden.yaml
+    '404':
+      $ref: errors/listSchemas-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: listSchemas-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
