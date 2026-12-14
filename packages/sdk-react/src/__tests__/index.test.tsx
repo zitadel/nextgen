@@ -12,6 +12,7 @@ import { businessLocales as componentsBusinessLocales } from "@zitadel/component
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
@@ -376,6 +377,43 @@ describe("ZitadelSession", () => {
     expect(ref.current).toBe(container.querySelector(widgetTags.session));
     expect(ref.current?.tagName.toLowerCase()).toBe(widgetTags.session);
   });
+});
+
+const ACCOUNT_WIDGETS = [
+  ["ZitadelMyProfile", ZitadelMyProfile, widgetTags.myProfile],
+  ["ZitadelMyDetails", ZitadelMyDetails, widgetTags.myDetails],
+  ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
+  ["ZitadelMyPassword", ZitadelMyPassword, widgetTags.myPassword],
+  ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
+  ["ZitadelMyPasskeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["ZitadelMyDeletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const;
+
+describe.each(ACCOUNT_WIDGETS)("%s", (_name, Widget, tag) => {
+  it("passes its children to the slots of the element", () => {
+    const { container } = render(
+      <Widget project={project}>
+        <a slot="actions" href="/help">
+          Help
+        </a>
+      </Widget>,
+    );
+
+    expect(container.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    (eventName, handlerProp) => {
+      const received: unknown[] = [];
+      const handler = (detail: unknown) => received.push(detail);
+      const { container } = render(<Widget project={project} {...{ [handlerProp]: handler }} />);
+      const detail = { probe: eventName };
+      container.querySelector(tag)?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(received).toContainEqual(detail);
+    },
+  );
 });
 
 describe("hydrating a server-rendered login", () => {

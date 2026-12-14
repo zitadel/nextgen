@@ -18,6 +18,7 @@ import { businessLocales as componentsBusinessLocales } from "@zitadel/component
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
@@ -356,6 +357,7 @@ describe("ZitadelLogin", () => {
 
 describe("the account section wrappers", () => {
   it.each([
+    ["zitadel-my-profile", ZitadelMyProfile],
     ["zitadel-my-details", ZitadelMyDetails],
     ["zitadel-my-sessions", ZitadelMySessions],
     ["zitadel-my-password", ZitadelMyPassword],
@@ -374,6 +376,39 @@ describe("the account section wrappers", () => {
 
     expect(host.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
   });
+});
+
+describe.each([
+  ["ZitadelMyProfile", ZitadelMyProfile, widgetTags.myProfile],
+  ["ZitadelMyDetails", ZitadelMyDetails, widgetTags.myDetails],
+  ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
+  ["ZitadelMyPassword", ZitadelMyPassword, widgetTags.myPassword],
+  ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
+  ["ZitadelMyPasskeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["ZitadelMyDeletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const)("%s account events", (_name, Widget, tag) => {
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const received: Record<string, unknown>[] = [];
+      const host = await renderWidget(
+        <Widget
+          project={project}
+          {...{
+            [`${handlerProp}$`]: $((detail: Record<string, unknown>) => {
+              received.push(detail);
+            }),
+          }}
+        />,
+      );
+      const el = host.querySelector(tag);
+      expect(el).not.toBeNull();
+      const detail = { probe: eventName };
+      await dispatchUntilForwarded(el!, eventName, detail, received);
+      expect(received).toContain(detail);
+    },
+  );
 });
 
 describe("ZitadelLogout", () => {

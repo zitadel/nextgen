@@ -26,6 +26,14 @@ import { businessLocales, configureZitadel } from "../../public-api";
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
 import { ZitadelLogout } from "../../lib/zitadel-logout.component";
 import { ZitadelSession } from "../../lib/zitadel-session.component";
+import { ZitadelMyProfile } from "../../lib/zitadel-my-profile.component";
+import { ZitadelMyDetails } from "../../lib/zitadel-my-details.component";
+import { ZitadelMySessions } from "../../lib/zitadel-my-sessions.component";
+import { ZitadelMyPassword } from "../../lib/zitadel-my-password.component";
+import { ZitadelMyAccounts } from "../../lib/zitadel-my-accounts.component";
+import { ZitadelMyApps } from "../../lib/zitadel-my-apps.component";
+import { ZitadelMyPasskeys } from "../../lib/zitadel-my-passkeys.component";
+import { ZitadelMyDeletion } from "../../lib/zitadel-my-deletion.component";
 
 import { describeServerRenderCases } from "@zitadel/client-sdk-contract/server-render";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
@@ -229,6 +237,49 @@ describe("ZitadelLogout", () => {
     expect(exposed!.tagName.toLowerCase()).toBe(widgetTags.logout);
     expect(exposed).toBe(el);
   });
+});
+
+describe.each([
+  ["zitadel-auth-my-profile", ZitadelMyProfile, widgetTags.myProfile],
+  ["zitadel-auth-my-details", ZitadelMyDetails, widgetTags.myDetails],
+  ["zitadel-auth-my-sessions", ZitadelMySessions, widgetTags.mySessions],
+  ["zitadel-auth-my-password", ZitadelMyPassword, widgetTags.myPassword],
+  ["zitadel-auth-my-accounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["zitadel-auth-my-apps", ZitadelMyApps, widgetTags.myApps],
+  ["zitadel-auth-my-passkeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["zitadel-auth-my-deletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const)("%s", (selector, Widget, tag) => {
+  it("passes its children to the slots of the element", async () => {
+    const { container } = await render(
+      `<${selector} [project]="project"><a slot="actions" href="/help">Help</a></${selector}>`,
+      {
+        imports: [Widget],
+        componentProperties: { project },
+      },
+    );
+
+    expect(container.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const output = document.createElement("output");
+      const detail = { probe: eventName };
+      const { container } = await render(Widget as typeof ZitadelMyProfile, {
+        inputs: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      container.querySelector(tag)?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
+    },
+  );
 });
 
 describe("ZitadelSession", () => {

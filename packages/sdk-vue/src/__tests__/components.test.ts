@@ -11,6 +11,7 @@ import { businessLocales as componentsBusinessLocales } from "@zitadel/component
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
@@ -383,6 +384,49 @@ describe("ZitadelLogout", () => {
     const el = widgetIn(container, widgetTags.logout);
     expect(el!.project).toBe(handle);
   });
+});
+
+describe.each([
+  ["ZitadelMyProfile", ZitadelMyProfile, widgetTags.myProfile],
+  ["ZitadelMyDetails", ZitadelMyDetails, widgetTags.myDetails],
+  ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
+  ["ZitadelMyPassword", ZitadelMyPassword, widgetTags.myPassword],
+  ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
+  ["ZitadelMyPasskeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["ZitadelMyDeletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const)("%s", (_name, Widget, tag) => {
+  it("passes its children to the slots of the element", () => {
+    const { container } = render(Widget, {
+      props: { project },
+      slots: {
+        default: () => {
+          return h("a", { slot: "actions", href: "/help" }, "Help");
+        },
+      },
+    });
+
+    expect(container.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    (eventName, handlerProp) => {
+      const output = document.createElement("output");
+      const detail = { probe: eventName };
+      const { container } = render(Widget, {
+        props: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      container.append(output);
+      container.querySelector(tag)?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
+    },
+  );
 });
 
 describe("ZitadelSession", () => {

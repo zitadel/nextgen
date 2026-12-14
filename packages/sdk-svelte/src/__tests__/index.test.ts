@@ -11,6 +11,7 @@ import { businessLocales as componentsBusinessLocales } from "@zitadel/component
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
@@ -21,6 +22,7 @@ import { commands } from "vitest/browser";
 import { describe, expect, expectTypeOf } from "vitest";
 
 import { businessLocales, configureZitadel } from "../lib/index";
+import AccountSlotHarness from "./lib/AccountSlotHarness.svelte";
 import SlotHarness from "./lib/SlotHarness.svelte";
 import type {
   ZitadelMyProfileProps,
@@ -52,7 +54,7 @@ import {
   cssProperties,
   describeStandardAttributes,
 } from "@zitadel/client-sdk-contract/standard-attributes";
-import type { ComponentProps } from "svelte";
+import type { Component, ComponentProps } from "svelte";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
 import * as sdk from "../lib/index";
 
@@ -348,6 +350,45 @@ describe("ZitadelLogout", () => {
     expect(el?.tagName.toLowerCase()).toBe(widgetTags.logout);
     expect(el).toBe(container.querySelector(widgetTags.logout));
   });
+});
+
+describe.each([
+  ["ZitadelMyProfile", ZitadelMyProfile, widgetTags.myProfile],
+  ["ZitadelMyDetails", ZitadelMyDetails, widgetTags.myDetails],
+  ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
+  ["ZitadelMyPassword", ZitadelMyPassword, widgetTags.myPassword],
+  ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
+  ["ZitadelMyPasskeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["ZitadelMyDeletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const)("%s", (_name, Widget, tag) => {
+  it("passes its children to the slots of the element", () => {
+    const { container } = render(AccountSlotHarness, {
+      props: { project, Widget: Widget as Component<ZitadelMyProfileProps> },
+    });
+
+    expect(container.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    (eventName, handlerProp) => {
+      const output = document.createElement("output");
+      const detail = { probe: eventName };
+      const { container } = render(Widget as Component<ZitadelMyProfileProps>, {
+        props: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      container.querySelector(tag)?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
+    },
+  );
 });
 
 describe("ZitadelSession", () => {
