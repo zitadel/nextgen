@@ -446,6 +446,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       return false;
     }
     const asked = this.stateOf(section).confirming;
+    const control = this.shadowRoot?.activeElement ?? null;
     this.patchState(section, {
       busy: true,
       writeError: "",
@@ -469,6 +470,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
           this.text(WRITE_FAILED_KEY),
         signIn: apiErrorCode(error) === "user.sign_in_required",
       });
+      await this.restoreFocus(control);
       if (options.reload === "always") {
         await this.load(section);
       }
@@ -482,6 +484,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       writeNotice: options.successMessage ?? "",
       confirming: "",
     });
+    await this.restoreFocus(control);
     void emit(this, "zitadel-profile-update", {
       section: section.id,
       action: options.action ?? "update",
@@ -493,6 +496,32 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       await this.moveFocus(this.stateOf(section).confirming, asked);
     }
     return true;
+  }
+
+  /**
+   * Gives the focus back to the control that started a write. A control is disabled while the
+   * write runs, and a disabled control loses the focus, so the visitor would land on the page. The
+   * focus stays where the visitor put it meanwhile, and nothing moves when the control is gone.
+   *
+   * @param control - The focused element when the write started, if any.
+   * @returns Once the focus has moved.
+   */
+  private async restoreFocus(control: Element | null): Promise<void> {
+    await this.updateComplete;
+    if (!(control instanceof HTMLElement) || !control.isConnected) {
+      return;
+    }
+    const outside = document.activeElement;
+    if (
+      this.shadowRoot?.activeElement ||
+      (outside && outside !== document.body && outside !== this)
+    ) {
+      return;
+    }
+    if ("updateComplete" in control) {
+      await control.updateComplete;
+    }
+    control.focus();
   }
 
   /**

@@ -164,11 +164,36 @@ describe("the passkeys section (chromium)", () => {
     );
     await expect.poll(() => node("[data-add-form] [data-name]")).not.toBeNull();
 
-    node("[data-add]")?.click();
+    await userEvent.click(node("[data-add]") as HTMLElement);
 
     await expect
       .poll(() => node('section [role="alert"]')?.textContent?.trim())
       .toBe("Could not save your changes. Please try again.");
+    await expect.poll(() => focused()?.hasAttribute("data-add")).toBe(true);
+  });
+
+  it("keeps the focus on the Add button after a passkey is added", async ({ worker }) => {
+    servePasskeys(worker);
+    const session = cdp();
+    await session.send("WebAuthn.enable");
+    const { authenticatorId } = await session.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+      },
+    });
+    await expect.poll(() => node("[data-add-form] [data-name]")).not.toBeNull();
+
+    await userEvent.click(node("[data-add]") as HTMLElement);
+
+    await expect
+      .poll(() => node('section [role="status"]')?.textContent?.trim())
+      .toBe("Your passkey was added.");
+    await expect.poll(() => focused()?.hasAttribute("data-add")).toBe(true);
+    await session.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
   });
 
   it("moves into the rename form and back to Rename on cancel", async ({ worker }) => {
