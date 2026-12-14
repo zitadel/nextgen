@@ -1,6 +1,13 @@
 import { Link, useMatch, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import {
+  ApiError,
+  HttpForbiddenError,
+  HttpNotFoundError,
+  HttpServerError,
+  HttpUnauthorizedError,
+} from "@zitadel/api/runtime/fetch";
 import { Loader2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -114,7 +121,7 @@ function useGone(error: unknown): { resource: string; list: NavLink } | undefine
   // A root page's resource leads back to its row of the root's list (D42).
   const items = [...useNavItems(), ...useNavItems("account")];
   const resource = match?.staticData.resource;
-  if (!match || !resource || !(error instanceof ApiError) || error.status !== 404) {
+  if (!match || !resource || !(error instanceof HttpNotFoundError)) {
     return undefined;
   }
   const path = withoutTrailingSlash(match.fullPath);
@@ -136,7 +143,7 @@ export function PendingState() {
 }
 
 /**
- * Shared error boundary. Reads `ApiError.status` so HTTP failures get
+ * Shared error boundary. Reads the status class of `ApiError` so HTTP failures get
  * status-specific copy while other throws fall back to a generic message.
  *
  * A data-load 401 has two distinct causes (Console ADR 0003), told apart by
@@ -159,8 +166,7 @@ export function ErrorState({ error }: ErrorComponentProps) {
   const router = useRouter();
   const gone = useGone(error);
   const unauthenticated =
-    error instanceof ApiError &&
-    (error.status === 401 || apiErrorCode(error) === "sess.project_mismatch");
+    error instanceof HttpUnauthorizedError || error instanceof SessProjectMismatchError;
   // null = probing, true = signed in (render copy), false = redirecting.
   const [sessionAlive, setSessionAlive] = useState<boolean | null>(null);
 
@@ -267,21 +273,21 @@ export function NotFoundState() {
  */
 function describeBoundaryError(error: unknown): { title: string; message: string; retry: boolean } {
   if (error instanceof ApiError) {
-    if (error.status === 403) {
+    if (error instanceof HttpForbiddenError) {
       return {
         title: "No access",
         message: describeError(error, "You are signed in, but this account cannot open this page."),
         retry: false,
       };
     }
-    if (error.status === 404) {
+    if (error instanceof HttpNotFoundError) {
       return {
         title: "Not found",
         message: describeError(error, "What this page shows does not exist, or no longer does."),
         retry: false,
       };
     }
-    if (error.status >= 500) {
+    if (error instanceof HttpServerError) {
       return {
         title: "Something went wrong",
         message: describeError(
