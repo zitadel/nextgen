@@ -909,6 +909,15 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Use a passphrase.");
   });
 
+  it("fieldRuleHint says singular for a minimum of one", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale, language: "en" });
+    expect(
+      engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
+        f: { type: "password", validation: { min_length: 1 } },
+      }),
+    ).toBe("At least 1 character.");
+  });
+
   it.each([
     ["a password with no minimum", { type: "password", validation: { max_length: 64 } }],
     ["a password with a zero minimum", { type: "password", validation: { min_length: 0 } }],
@@ -1188,6 +1197,45 @@ describe("localiseFlowErrorKeys", () => {
     expect(
       localiseFlowErrorKeys("error.x-auth-methods#password_max_length", { ...ctx, validations }),
     ).toEqual([{ message: "Password must be at most 64 characters." }]);
+  });
+
+  it("says singular when the bound is one, in a language whose plural rules do", () => {
+    const validations = { "x-auth-methods#password": { min_length: 1 } };
+    expect(
+      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+        ...ctx,
+        language: "en",
+        validations,
+      }),
+    ).toEqual([{ message: "Password must be at least 1 character." }]);
+  });
+
+  it("keeps the plural wording for any bound but one", () => {
+    const validations = { "x-auth-methods#password": { min_length: 2 } };
+    expect(
+      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+        ...ctx,
+        language: "en",
+        validations,
+      }),
+    ).toEqual([{ message: "Password must be at least 2 characters." }]);
+  });
+
+  it("falls back to the host's rules for a malformed language tag instead of throwing", () => {
+    const validations = { "x-auth-methods#password": { min_length: 1 } };
+    expect(
+      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+        ...ctx,
+        language: "en_US",
+        validations,
+      }),
+    ).toEqual([{ message: "Password must be at least 1 character." }]);
+  });
+
+  it("upper-cases the sentence's first letter in the language's rules", () => {
+    expect(localiseFlowErrorKeys("error.isim_required", { ...ctx, language: "tr" })).toEqual([
+      { message: "İsim is required." },
+    ]);
   });
 
   it("keeps the generic length message when the field carries no such bound", () => {

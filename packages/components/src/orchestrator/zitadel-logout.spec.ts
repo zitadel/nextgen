@@ -1,5 +1,9 @@
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import {
+  configureZitadel,
+  _resetConfigForTesting,
+  ZITADEL_SESSION_CHANGED_EVENT,
+} from "@zitadel/api/config";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -146,6 +150,14 @@ describe("<zitadel-logout>", () => {
     expect(trigger.textContent?.trim()).toBe("U");
   });
 
+  it("shows an initial made of a whole emoji, not half of one", async () => {
+    signIn({ userId: "user_01ABC", display: "🦊 Fox" });
+    const element = mount();
+    await flush(element);
+    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
+    expect(trigger.textContent?.trim()).toBe("🦊");
+  });
+
   it("renders nothing when there is no active session", async () => {
     clearSession();
     const element = mount();
@@ -190,6 +202,57 @@ describe("<zitadel-logout>", () => {
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
+  it("shows the menu closed once another tab signs out and back in", async () => {
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    clearSession();
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+    signIn();
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("shows the menu closed once another tab signs in another user", async () => {
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    signIn({ userId: "user_bob", display: "Bob Builder" });
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("keeps the projected template once another tab signs the same user in again", async () => {
+    signIn({ display: "Bob Builder" });
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    const button = element.querySelector("button[data-action='logout']");
+
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(button?.isConnected).toBe(true);
+  });
+
   it("renders nothing once signed out without a post-sign-out-url", async () => {
     signIn({ display: "Alice Liddell" });
     const element = mount();
@@ -215,6 +278,25 @@ describe("<zitadel-logout>", () => {
     (element.querySelector("button[data-action='logout']") as HTMLButtonElement).click();
     await flush(element);
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
+  });
+
+  it("hides the avatar after sign-out to an empty-fragment post-sign-out-url", async () => {
+    signIn({ display: "Alice Liddell" });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "#";
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await vi.waitFor(() => expect(window.location.href).toBe("#"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
   it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {

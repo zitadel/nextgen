@@ -1,9 +1,9 @@
+import { GrantNotFoundError } from "@zitadel/api/generated/errors";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { MemberRow, RowAction } from "@/features/project-settings/members";
-import { errorCode } from "@/lib/api-error";
 import { formatDate } from "@/lib/date";
 import { joinAnd } from "@/lib/text";
 
@@ -53,7 +53,7 @@ export function RemoveMemberDialog({
         // so only a delete that went through claims success; the reload shows
         // the rest.
         const gone = (result: PromiseSettledResult<unknown>) =>
-          result.status === "fulfilled" || errorCode(result.reason) === "grant.not_found";
+          result.status === "fulfilled" || result.reason instanceof GrantNotFoundError;
         const failed = results.find((result) => !gone(result));
         if (failed?.status === "rejected") {
           // A grant that went is gone whatever happened to the others, so the

@@ -2354,6 +2354,59 @@ describe("api-mock releases and deployments", () => {
     expect(listed.policies).toEqual([]);
   });
 
+  test("evaluates an authentication policy on the stated checks, as the server counts them", async () => {
+    const project = await newProject("policy-evaluate-authentication");
+    const evaluate = (body: object): Promise<Response> =>
+      fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          policy: "authentication",
+          config: { mfa_enabled: true },
+          operation: "auth.attempt.hand_off",
+          ...body,
+        }),
+      });
+    const verified_at = "2026-04-28T15:32:00Z";
+    const password = { method: "password", verified_at };
+    const passkey = (user_verified: boolean): object => ({
+      method: "passkey",
+      verified_at,
+      payload: { method: "passkey", credential_id: "Y3JlZGVudGlhbDE", user_verified },
+    });
+    const decision = async (...completed_factors: object[]): Promise<unknown> =>
+      (await evaluate({ facts: { completed_factors } })).json();
+    const denied = { allowed: false, violations: { mfa: true } };
+
+    expect(await decision()).toEqual(denied);
+    expect(await decision(password)).toEqual(denied);
+    expect(await decision(passkey(false))).toEqual(denied);
+    expect(await decision({ method: "sso", verified_at }, passkey(false))).toEqual(denied);
+    expect(await decision(passkey(true))).toEqual({ allowed: true });
+    expect(await decision(password, passkey(false))).toEqual({ allowed: true });
+    expect(
+      await (await evaluate({ config: {}, facts: { completed_factors: [password] } })).json(),
+    ).toEqual({ allowed: true });
+
+    for (const malformed of [
+      { operation: undefined },
+      { operation: "user.create" },
+      { completed_factors: [] },
+      { facts: { completed_factors: [{ method: "passkey", verified_at }] } },
+      {
+        facts: {
+          completed_factors: [
+            { ...password, payload: (passkey(true) as { payload: object }).payload },
+          ],
+        },
+      },
+    ]) {
+      const res = await evaluate(malformed);
+      expect(res.status, JSON.stringify(malformed)).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
+    }
+  });
+
   test("evaluates a client admission policy as the OAuth server would, fetching nothing", async () => {
     const project = await newProject("policy-evaluate-client");
     const evaluate = (body: object): Promise<Response> =>

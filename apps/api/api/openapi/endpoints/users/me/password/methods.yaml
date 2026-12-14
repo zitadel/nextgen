@@ -38,15 +38,26 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
+      $ref: errors/getMyPasswordState-forbidden.yaml
       description: |
         `sess.project_mismatch`: the session or the token belongs to a
         different project than `project_id`.
 
         `auth.scope_insufficient`: the token was not issued with `user.read`.
         Ask the person for it.
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '404':
+      $ref: errors/getMyPasswordState-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: getMyPasswordState-error-response.yaml

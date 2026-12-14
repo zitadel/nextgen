@@ -5,6 +5,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  ProjOriginNotAllowedError,
   UnauthorizedError,
   UnavailableError,
   type UnavailableReason,
@@ -418,7 +419,7 @@ function fromBackendError(error: BackendError): ZitadelError {
   // correct. A 429 is the server asking for less traffic, so it joins the
   // failures worth retrying rather than the ones to fix, which is what
   // `E_NETWORK` says and what its exit code means to a script.
-  const originRefused = error.status === 403 && error.serverCode === "proj.origin_not_allowed";
+  const originRefused = error.cause instanceof ProjOriginNotAllowedError;
   const code: ZitadelErrorCode = originRefused
     ? "E_VALIDATION"
     : error.status === 401 || error.status === 403
