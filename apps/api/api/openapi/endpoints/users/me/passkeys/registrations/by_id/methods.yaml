@@ -19,7 +19,8 @@ post:
     that project. The request carries the `X-Zitadel-CSRF` header that
     `GET /sessions/me/csrf` returns.
 
-    The root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.
+    The root account is managed by configuration only, so the request is refused with
+    `user.root_protected`, whoever asks.
   tags:
     - Users
   parameters:
@@ -51,7 +52,8 @@ post:
       $ref: errors/completeMyPasskeyRegistration-forbidden.yaml
       description: |
         `user.sign_in_required`: sign in again. `user.passkey_disabled` when the
-        user's schema turns passkey sign-in off in the project's newest primary deployment. Otherwise the session belongs to a different project than
+        user's schema turns passkey sign-in off in the project's newest primary deployment.
+        Otherwise the session belongs to a different project than
         `project_id`, or the CSRF token is missing.
     '404':
       $ref: errors/completeMyPasskeyRegistration-not-found.yaml

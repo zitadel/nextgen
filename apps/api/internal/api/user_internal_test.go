@@ -293,6 +293,11 @@ func TestUserErrorResponseStatus(t *testing.T) {
 		{"a disabled password is forbidden", domain.ErrUserPasswordDisabled(), http.StatusForbidden},
 		{"a disabled passkey is forbidden", domain.ErrUserPasskeyDisabled(), http.StatusForbidden},
 		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
+		{"a missing identity link is not found", domain.ErrUserIdentityLinkNotFound(), http.StatusNotFound},
+		{"a missing passkey is not found", domain.ErrUserPasskeyNotFound(), http.StatusNotFound},
+		{"the last way in is a conflict", domain.ErrUserLastSignInMethod(), http.StatusConflict},
+		{"a stale sign-in is forbidden", domain.ErrUserSignInRequired(), http.StatusForbidden},
+		{"the root account is forbidden", domain.ErrUserRootProtected(), http.StatusForbidden},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
