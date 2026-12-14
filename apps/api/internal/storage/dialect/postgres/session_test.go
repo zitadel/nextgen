@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -268,4 +269,60 @@ func TestSessionStatements_Exchange_explicitTTL(t *testing.T) {
 		_ = testPool.DeleteSessionByID(context.Background(), projectID, sess.ID)
 	})
 	assert.Equal(t, ttl, sess.TimeToLive)
+}
+
+// statementRecorder keeps every query a method sends, so a test explains the
+// real ones.
+type statementRecorder struct {
+	queryExecutor
+	queries []string
+	args    [][]any
+}
+
+func (r *statementRecorder) Query(ctx context.Context, query string, args ...any) (pgx.Rows, error) {
+	r.queries = append(r.queries, query)
+	r.args = append(r.args, args)
+	return r.queryExecutor.Query(ctx, query, args...)
+}
+
+// Ending a person's other sessions must seek the sessions by user, and their
+// tokens and scope rows by the ids it deleted, not walk the project's rows.
+func TestSessionStatements_DeleteOtherUserSessions_Plan(t *testing.T) {
+	rec := &statementRecorder{queryExecutor: testPool.pool}
+	_, err := newSessionStatements(rec).DeleteOtherUserSessions(t.Context(), "proj-plan", "user-plan", "sess-plan")
+	require.NoError(t, err)
+	require.Len(t, rec.queries, 1)
+
+	tx, err := testPool.pool.Begin(t.Context())
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(t.Context()) }()
+	// An empty table is cheapest to scan; this asks for the plan of a full one.
+	_, err = tx.Exec(t.Context(), "SET LOCAL enable_seqscan = off")
+	require.NoError(t, err)
+	rows, err := tx.Query(t.Context(), "EXPLAIN (COSTS OFF) "+rec.queries[0], rec.args[0]...)
+	require.NoError(t, err)
+	plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		`Sort`,
+		`  Sort Key: deleted.id COLLATE "C"`,
+		`  CTE deleted`,
+		`    ->  Delete on sessions`,
+		`          ->  Index Scan using idx_sessions_user on sessions`,
+		`                Index Cond: ((project_id = 'proj-plan'::text) AND (user_id = 'user-plan'::text))`,
+		`                Filter: (id <> 'sess-plan'::text)`,
+		`  CTE revoked`,
+		`    ->  Delete on tokens`,
+		`          InitPlan 2`,
+		`            ->  CTE Scan on deleted deleted_1`,
+		`          ->  Index Scan using idx_tokens_session on tokens`,
+		`                Index Cond: ((project_id = 'proj-plan'::text) AND (session_id = ANY ((InitPlan 2).col1)))`,
+		`  CTE unscoped`,
+		`    ->  Delete on resource_scope_index`,
+		`          InitPlan 4`,
+		`            ->  CTE Scan on deleted deleted_2`,
+		`          ->  Index Scan using resource_scope_index_pkey on resource_scope_index`,
+		`                Index Cond: ((resource_kind = 'session'::text) AND (project_id = 'proj-plan'::text) AND (resource_id = ANY ((InitPlan 4).col1)))`,
+		`  ->  CTE Scan on deleted`,
+	}, plan)
 }

@@ -27,9 +27,9 @@ VALUES ($1, $2, $3, $4::INTERVAL, $5) RETURNING created_at, updated_at, expires_
 	deleteOtherUserSessionsStmt = `WITH deleted AS (
 	DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 AND id <> $3 RETURNING id
 ), revoked AS (
-	DELETE FROM zitadel_nextgen.tokens WHERE project_id = $1 AND session_id IN (SELECT id FROM deleted)
+	DELETE FROM zitadel_nextgen.tokens WHERE project_id = $1 AND session_id = ANY(ARRAY(SELECT id FROM deleted))
 ), unscoped AS (
-	DELETE FROM zitadel_nextgen.resource_scope_index WHERE resource_kind = $4 AND project_id = $1 AND resource_id IN (SELECT id FROM deleted)
+	DELETE FROM zitadel_nextgen.resource_scope_index WHERE resource_kind = $4 AND project_id = $1 AND resource_id = ANY(ARRAY(SELECT id FROM deleted))
 )
 SELECT id FROM deleted ORDER BY id`
 	// The inner subquery filters, orders and limits the sessions; user agents
