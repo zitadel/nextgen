@@ -3,16 +3,17 @@ import { html } from "lit";
 import { http, HttpResponse } from "msw";
 
 import "@zitadel/components";
+import { userEvent } from "storybook/test";
 
 import {
   accountBase,
   accountParameters,
   accountRender,
   type AccountStoryArgs,
-  clickIn,
+  drawn,
+  shadowOf,
   signedOut,
   SIGN_IN_URL,
-  typeDeletionPhrase,
 } from "./account-shared.js";
 
 const meta: Meta<AccountStoryArgs> = {
@@ -31,16 +32,42 @@ export const Default: Story = {};
 /** The deletion element with the question open, before the visitor types the phrase. */
 export const Confirming: Story = {
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-my-deletion", "[data-ask]");
+    const ask = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector<HTMLElement>(
+        "[data-ask]",
+      );
+    });
+    await userEvent.click(ask);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector("[data-phrase]");
+    });
   },
 };
 
 /** The deletion element with the phrase typed, so the confirm button is enabled. */
 export const TypedPhrase: Story = {
   name: "Typed phrase",
-  play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-my-deletion", "[data-ask]");
-    await typeDeletionPhrase(canvasElement);
+  play: async ({ canvasElement, step }) => {
+    await step("Ask before deleting", async () => {
+      const ask = await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector<HTMLElement>(
+          "[data-ask]",
+        );
+      });
+      await userEvent.click(ask);
+    });
+    await step("Type the phrase", async () => {
+      const field = await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector<HTMLElement>(
+          "[data-phrase]",
+        );
+      });
+      const phrase = /["„](.+?)["“]/.exec(field.getAttribute("label") ?? "")?.[1] ?? "";
+      const input = await drawn(() => {
+        return field.shadowRoot?.querySelector<HTMLInputElement>("input");
+      });
+      await userEvent.type(input, phrase);
+    });
   },
 };
 
@@ -63,10 +90,35 @@ export const SignInAgain: Story = {
       sign-in-url=${SIGN_IN_URL}
     ></zitadel-my-deletion>
   `,
-  play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-my-deletion", "[data-ask]");
-    await typeDeletionPhrase(canvasElement);
-    await clickIn(canvasElement, "zitadel-my-deletion", "[data-confirm]");
+  play: async ({ canvasElement, step }) => {
+    await step("Ask before deleting", async () => {
+      const ask = await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector<HTMLElement>(
+          "[data-ask]",
+        );
+      });
+      await userEvent.click(ask);
+    });
+    await step("Type the phrase", async () => {
+      const field = await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector<HTMLElement>(
+          "[data-phrase]",
+        );
+      });
+      const phrase = /["„](.+?)["“]/.exec(field.getAttribute("label") ?? "")?.[1] ?? "";
+      const input = await drawn(() => {
+        return field.shadowRoot?.querySelector<HTMLInputElement>("input");
+      });
+      await userEvent.type(input, phrase);
+    });
+    await step("Confirm the deletion", async () => {
+      const confirm = await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-deletion")?.querySelector<HTMLElement>(
+          "[data-confirm]",
+        );
+      });
+      await userEvent.click(confirm);
+    });
   },
 };
 

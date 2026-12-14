@@ -3,10 +3,12 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 
 import "@zitadel/components";
+import { userEvent } from "storybook/test";
 
 import {
   accountParameters,
-  clickIn,
+  drawn,
+  shadowOf,
   failingRead,
   pendingRead,
   STORY_IDENTIFIER,
@@ -102,7 +104,15 @@ export const Closed: Story = {};
 /** The user menu open, with the signed-in user at the top and the account and sign-out actions. */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-logout", '[part="trigger"]');
+    const target = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-logout")?.querySelector<HTMLElement>(
+        '[part="trigger"]',
+      );
+    });
+    await userEvent.click(target);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-logout")?.querySelector('[part="sign-out"]');
+    });
   },
 };
 
@@ -138,7 +148,15 @@ export const LongIdentifier: Story = {
     });
   },
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-logout", '[part="trigger"]');
+    const target = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-logout")?.querySelector<HTMLElement>(
+        '[part="trigger"]',
+      );
+    });
+    await userEvent.click(target);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-logout")?.querySelector('[part="sign-out"]');
+    });
   },
 };
 
@@ -163,6 +181,14 @@ export const Customization: Story = {
     </zitadel-logout>
   `,
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-logout", '[part="trigger"]');
+    const target = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-logout")?.querySelector<HTMLElement>(
+        '[part="trigger"]',
+      );
+    });
+    await userEvent.click(target);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-logout")?.querySelector('[part="sign-out"]');
+    });
   },
 };

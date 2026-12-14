@@ -2,18 +2,19 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { http, HttpResponse } from "msw";
 
 import "@zitadel/components";
+import { userEvent } from "storybook/test";
 
 import {
   accountBase,
   accountParameters,
   accountRender,
   type AccountStoryArgs,
-  clickIn,
+  drawn,
+  shadowOf,
   failingRead,
   pendingRead,
   signedOut,
   stubPasskeyRegistration,
-  submitIn,
 } from "./account-shared.js";
 
 const meta: Meta<AccountStoryArgs> = {
@@ -56,14 +57,30 @@ export const SignedOut: Story = {
 /** The passkeys element with the inline form open to rename the first passkey. */
 export const Renaming: Story = {
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-my-passkeys", '[data-rename="upk_story"]');
+    const rename = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-passkeys")?.querySelector<HTMLElement>(
+        '[data-rename="upk_story"]',
+      );
+    });
+    await userEvent.click(rename);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-passkeys")?.querySelector("[data-rename-cancel]");
+    });
   },
 };
 
 /** The passkeys element while the visitor is asked to confirm removing a passkey. */
 export const Confirming: Story = {
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-my-passkeys", '[data-ask="upk_story"]');
+    const ask = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-passkeys")?.querySelector<HTMLElement>(
+        '[data-ask="upk_story"]',
+      );
+    });
+    await userEvent.click(ask);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-passkeys")?.querySelector("[data-confirm]");
+    });
   },
 };
 
@@ -73,7 +90,21 @@ export const Added: Story = {
   beforeEach: () => {
     return stubPasskeyRegistration();
   },
-  play: async ({ canvasElement }) => {
-    await submitIn(canvasElement, "zitadel-my-passkeys", "[data-add-form]");
+  play: async ({ canvasElement, step }) => {
+    await step("Add a passkey", async () => {
+      const add = await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-passkeys")?.querySelector<HTMLElement>(
+          "[data-add]",
+        );
+      });
+      await userEvent.click(add);
+    });
+    await step("List the new passkey", async () => {
+      await drawn(() => {
+        return shadowOf(canvasElement, "zitadel-my-passkeys")?.querySelector(
+          '[data-passkey="upk_story_added"]',
+        );
+      });
+    });
   },
 };

@@ -2,13 +2,15 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { http, HttpResponse } from "msw";
 
 import "@zitadel/components";
+import { userEvent } from "storybook/test";
 
 import {
   accountBase,
   accountParameters,
   accountRender,
   type AccountStoryArgs,
-  clickIn,
+  drawn,
+  shadowOf,
   failingRead,
   pendingRead,
   signedOut,
@@ -54,6 +56,14 @@ export const SignedOut: Story = {
 /** The accounts element while the visitor is asked to confirm unlinking an account. */
 export const Confirming: Story = {
   play: async ({ canvasElement }) => {
-    await clickIn(canvasElement, "zitadel-my-accounts", "[data-ask]");
+    const target = await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-accounts")?.querySelector<HTMLElement>(
+        "[data-ask]",
+      );
+    });
+    await userEvent.click(target);
+    await drawn(() => {
+      return shadowOf(canvasElement, "zitadel-my-accounts")?.querySelector("[data-confirm]");
+    });
   },
 };

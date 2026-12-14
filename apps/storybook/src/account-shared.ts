@@ -9,9 +9,9 @@ import type { Meta } from "@storybook/web-components-vite";
 import { withActions } from "storybook/actions/decorator";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { delay, http, HttpResponse, type HttpHandler } from "msw";
+import { expect, waitFor } from "storybook/test";
 
 import { brandingPresets } from "./branding-presets.js";
-import { waitFor } from "./orchestrator-shared.js";
 
 export const SIGN_IN_URL = "https://login.example.com/ui/login/loginname";
 
@@ -306,64 +306,33 @@ export function accountParameters(...overrides: HttpHandler[]) {
 }
 
 /**
- * Clicks an element inside the shadow root of an account element, once it is drawn.
+ * The shadow root of an account element, or nothing while the element is not drawn.
  *
  * @param canvasElement - The story's root element.
- * @param host - The tag of the account element that holds the target.
- * @param selector - The selector of the target inside that element's shadow root.
- * @returns A promise that resolves once the click is dispatched.
- * @throws {Error} When the target is not drawn within the wait limit.
+ * @param host - The tag of the account element.
+ * @returns The element's open shadow root.
  */
-export async function clickIn(
-  canvasElement: HTMLElement,
-  host: string,
-  selector: string,
-): Promise<void> {
-  const target = await waitFor(() => {
-    return canvasElement.querySelector(host)?.shadowRoot?.querySelector<HTMLElement>(selector);
-  });
-  target.click();
+export function shadowOf(canvasElement: HTMLElement, host: string): ShadowRoot | null | undefined {
+  return canvasElement.querySelector(host)?.shadowRoot;
 }
 
 /**
- * Submits the form of an account element, once it is drawn, as the visitor pressing its button.
+ * Waits until the probe finds an element, then returns it. The play functions probe inside shadow
+ * roots, which the testing-library queries cannot reach, so the probe does the lookup.
  *
- * @param canvasElement - The story's root element.
- * @param host - The tag of the account element that holds the form.
- * @param selector - The selector of the form inside that element's shadow root.
- * @returns A promise that resolves once the submit is dispatched.
- * @throws {Error} When the form is not drawn within the wait limit.
+ * @param probe - Looks the element up; returns nothing while it is not drawn.
+ * @returns The element once it is drawn.
+ * @throws {Error} When the element is not drawn within the wait limit.
  */
-export async function submitIn(
-  canvasElement: HTMLElement,
-  host: string,
-  selector: string,
-): Promise<void> {
-  const form = await waitFor(() => {
-    return canvasElement.querySelector(host)?.shadowRoot?.querySelector<HTMLFormElement>(selector);
-  });
-  form.requestSubmit();
-}
-
-/**
- * Types the deletion phrase into the confirmation field of `<zitadel-my-deletion>`, reading the
- * phrase from the field's label so the story works in every language.
- *
- * @param canvasElement - The story's root element.
- * @returns A promise that resolves once the phrase is typed.
- * @throws {Error} When the confirmation field is not drawn within the wait limit.
- */
-export async function typeDeletionPhrase(canvasElement: HTMLElement): Promise<void> {
-  const field = await waitFor(() => {
-    return canvasElement
-      .querySelector("zitadel-my-deletion")
-      ?.shadowRoot?.querySelector<HTMLElement>("[data-phrase]");
-  });
-  const phrase = /["„](.+?)["“]/.exec(field.getAttribute("label") ?? "")?.[1] ?? "";
-  const input = await waitFor(() => field.shadowRoot?.querySelector<HTMLInputElement>("input"));
-  input.value = phrase;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+export function drawn<T extends Element>(probe: () => T | null | undefined): Promise<T> {
+  return waitFor(
+    () => {
+      const element = probe();
+      expect(element).toBeTruthy();
+      return element as T;
+    },
+    { timeout: 4000 },
+  );
 }
 
 const accountArgTypes: Meta<AccountStoryArgs>["argTypes"] = {
