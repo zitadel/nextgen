@@ -368,14 +368,14 @@ export default class Start extends Telemetered(
     };
     const next: NextSteps<SuggestedCommand> = {
       actions: [
-        "Create an app with authentication. Run setup in this directory or a subdirectory.",
-        "Setup asks for a framework and sign-in method, creates or updates your app, and installs its dependencies.",
+        "Add sign-in to an app: in its directory, or one below this one, create a project with the URL the app is served from, then deploy its configuration.",
+        "An agent connected to Zitadel does it with the zitadel-add-login skill, and wires the app with its framework's SDK skill.",
         new Guidance(this.suggest).serverLog(),
       ],
       commands: [
         this.suggest({
-          id: "setup",
-          flags: { server: "local" },
+          id: "project:create",
+          flags: { origin: "<url>", server: "local" },
         }),
       ],
     };

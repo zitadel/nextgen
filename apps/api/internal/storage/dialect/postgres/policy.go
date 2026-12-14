@@ -50,7 +50,7 @@ JOIN zitadel_nextgen.policy_revisions r
 type policyStatements struct{ statement }
 
 func newPolicyStatements(client queryExecutor) policyStatements {
-	return policyStatements{statement: statement{client: client}}
+	return policyStatements{client: client}
 }
 
 // CreatePolicy implements [service.PolicyStatements].

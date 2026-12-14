@@ -23,9 +23,9 @@ import { story as LoginStory } from "@/components/examples/login.story";
 
 ## Prerequisites
 
-- A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in).
-- The project ID. Setup writes it to `.env.local` as `ZITADEL_PROJECT_ID`.
-- A same-origin proxy at `/__nextgen` that forwards to Zitadel. Setup configures one for local development, and a framework SDK provides it ([SDK proxy](/docs/sdks/proxy)).
+- A Zitadel project for the app, from `npx @zitadel/cli@latest project create --origin <your app's URL>` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#create-the-project).
+- The project ID. `project create` writes it to `.env.local` as `ZITADEL_PROJECT_ID`.
+- A same-origin proxy at `/__nextgen` that forwards to Zitadel. A framework SDK provides it, and an SPA's dev server forwards it in local development ([SDK proxy](/docs/sdks/proxy)).
 
 ## Install the package
 
@@ -78,7 +78,7 @@ The login builds every step from atoms, and an ejected design's template uses th
 
 ## Use the login component
 
-Configure the project once, then render the element. This is the package's own quick start. Setup writes the project ID to `.env.local`; replace `proj_123` with it:
+Configure the project once, then render the element. This is the package's own quick start. `project create` writes the project ID to `.env.local`; replace `proj_123` with it:
 
 ```html
 <script type="module">
@@ -101,7 +101,7 @@ Configure the project once, then render the element. This is the package's own q
   <Step>The component calls the flow API, renders each step, manages focus, and submits with native form semantics.</Step>
 </Steps>
 
-The components speak to the configured API base, usually the same-origin `/__nextgen` proxy path in generated apps.
+The components speak to the configured API base, usually the same-origin `/__nextgen` proxy path.
 
 In browser automation, the native controls live inside shadow roots. Prefer Playwright-style shadow-DOM-aware locators when available.
 

@@ -18,7 +18,7 @@ type StringHandleField = {
 export type AppEnvTemplate = Record<string, StringHandleField>;
 
 /**
- * The env shape `@zitadel/sdk-next` apps read, as `zitadel setup` writes it.
+ * The env shape `@zitadel/sdk-next` apps read, as `zitadel project create` writes it.
  * The server reads `ZITADEL_PROJECT_ID` to hold sessions to the project, the
  * widgets the public copy. Other frameworks pass their own template — the
  * console maps the same handle fields to `VITE_*`/`CONSOLE_*` names, for
@@ -33,9 +33,9 @@ export const nextAppEnv: AppEnvTemplate = {
 
 /**
  * The env shape a Vite app reads — React, Vue, Solid, Svelte and Qwik — as
- * `zitadel setup` writes it: its dev proxy reaches the server at `ZITADEL_URL`
- * with the secret and names the session cookie after `ZITADEL_PROJECT_ID`,
- * and the widgets read the public copy Vite exposes to the browser.
+ * the SDK docs show it: its dev proxy reaches the server at `ZITADEL_URL`,
+ * and the widgets read the project id and publishable key Vite exposes to the
+ * browser.
  */
 export const viteAppEnv: AppEnvTemplate = {
   ZITADEL_URL: "baseUrl",

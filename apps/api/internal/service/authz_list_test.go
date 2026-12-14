@@ -14,9 +14,7 @@ func TestAuthzListUnrestrictedClearsInheritedFilter(t *testing.T) {
 	t.Parallel()
 
 	filter := AuthzListFilter{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			ProjectID: "proj_1", ObjectType: "project", Relation: "viewer",
-		},
+		ProjectID: "proj_1", ObjectType: "project", Relation: "viewer",
 		ResourceKind: domain.ResourceKindTeam,
 	}
 	ctx := WithAuthzListFilter(context.Background(), filter)

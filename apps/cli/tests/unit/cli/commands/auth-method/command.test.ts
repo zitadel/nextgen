@@ -31,6 +31,7 @@ import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { asOneLine } from "@tests/helpers/one-line";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * The CLI's configuration, for running the command classes from source: the
@@ -177,7 +178,7 @@ function aNewSchema(read: SchemaTarget): Change {
  */
 function target(cwd: string, flags: { schema?: string } = {}): Promise<SchemaTarget> {
   return readSchemaTarget({
-    cwd,
+    folder: Folder.of(cwd),
     schema: flags.schema,
   });
 }
@@ -945,14 +946,16 @@ describe("readSchemaTarget", () => {
       expect(error).toMatchObject({ code: "E_NOT_FOUND" });
     });
 
-    it("suggests setting the Project up", async ({ dir }) => {
+    it("suggests creating the Project", async ({ dir }) => {
       const cwd = await makeProject(dir);
 
       const error = await rejectionOf(() => {
         return target(cwd);
       });
 
-      expect(error).toMatchObject({ nextCommands: [{ id: "setup" }] });
+      expect(error).toMatchObject({
+        nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
+      });
     });
   });
 

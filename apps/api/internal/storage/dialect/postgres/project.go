@@ -20,9 +20,7 @@ type projectStatements struct{ statement }
 
 func newProjectStatements(client queryExecutor) projectStatements {
 	return projectStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

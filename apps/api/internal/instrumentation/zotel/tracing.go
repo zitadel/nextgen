@@ -141,7 +141,7 @@ func traceGrpcExporter(ctx context.Context, cfg ExporterConfig) (trace.SpanExpor
 }
 
 func traceHttpExporter(ctx context.Context, cfg ExporterConfig) (trace.SpanExporter, error) {
-	var httpOpts []otlptracehttp.Option
+	httpOpts := []otlptracehttp.Option{otlptracehttp.WithHTTPClient(exportClient("TRACES"))}
 	if cfg.Endpoint != "" {
 		httpOpts = append(httpOpts, otlptracehttp.WithEndpoint(cfg.Endpoint))
 	}

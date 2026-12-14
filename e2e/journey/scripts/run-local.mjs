@@ -1,6 +1,5 @@
 import { createWriteStream, existsSync } from "node:fs";
 import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,10 +55,10 @@ if (options.help) {
   process.exit(0);
 }
 
-// A "journey variant" is one unit of work: a suite/preset/pre-existing-app
-// posture and the frameworks it runs. Non-CI derives a single variant from the
-// parsed options; `--ci` runs the fixed CI set (fresh-app matrix, passkey
-// preset, pre-existing app, testkit, remote https) in this one process so they
+// A "journey variant" is one unit of work: a preset/remote posture and the
+// frameworks it runs. Non-CI derives a single variant from the parsed
+// options; `--ci` runs the fixed CI set (fresh-app matrix, passkey preset,
+// remote https) in this one process so they
 // share the module-level `usedPorts` and never need cross-process port juggling.
 //
 // `--ci --only <variant>/<framework>` runs one journey of that set, as a turbo
@@ -192,7 +191,7 @@ try {
   ).finally(reportTimings);
 
   success = true;
-  log("customer local setup journey matrix passed");
+  log("customer local journey matrix passed");
 } catch (error) {
   await collectRegistryLogs();
   console.error("");
@@ -229,28 +228,21 @@ function printUsage() {
 
 Options:
   --framework <id>         Run one framework: next, nuxt, react, vue, or angular
-  --suite <id>             frameworks (default) or testkit: scaffold one next app,
-                           install @zitadel/testing from the journey registry, and
-                           run the checked-in consumer suite inside it
   --ci                     Run the full CI journey set (fresh-app matrix,
-                           passkey preset, pre-existing app, testkit, remote
-                           https) in one process; incompatible with
-                           --framework/--suite/--preset/--preexisting-app/--remote
+                           passkey preset, remote https) in one process;
+                           incompatible with --framework/--preset/--remote
   --matrix <single|full>   Fresh-app framework scope under --ci (default: full)
   --only <variant>/<fw>    With --ci, run one journey of the set (e.g.
                            fresh-app/vue) in its own slice of the port block
   --concurrency <n>        Number of framework journeys to run in parallel (default: 5)
   --runtime <binary|docker> Local runtime backend (default: binary)
   --image <docker-tag>     Use an existing local runtime image instead of building one
-  --preset <id>            Pass a sign-in preset to setup (e.g. passkey-first)
-  --preexisting-app        Seed a minimal pre-existing app before setup so the
-                           scaffolded pages take the widget posture (ADR 044);
-                           defaults the matrix to next and nuxt
-  --remote                 Set up against a local https edge for zitadel.test
-                           (scripts/https-edge.mjs) in front of the local
-                           runtime, instead of --server local: the generated
-                           app then reaches its server the way it reaches a
-                           hosted deployment
+  --preset <id>            Pass a sign-in preset to project create (e.g. passkey-first)
+  --remote                 Create the project on a local https edge for
+                           zitadel.test (scripts/https-edge.mjs) in front of the
+                           local runtime, instead of --server local: the app
+                           then reaches its server the way it reaches a hosted
+                           deployment
   --tarballs-dir <path>    Use prebuilt release npm tarballs
   --packed                 Pack only what these journeys install, from builds
                            turbo ran before; as a journey:<id> task, copy what
@@ -273,9 +265,7 @@ function buildJourneyVariants() {
     return [
       {
         id: "journey",
-        suite: options.suite,
         preset: options.preset,
-        preexistingApp: options.preexistingApp,
         remote: options.remote,
         frameworkIds: options.frameworkIds,
       },
@@ -308,21 +298,13 @@ async function createJourneyContext(variant, framework) {
   // disk or in Playwright output.
   const frameworkWorkDir = join(workDir, variant.id, framework.id);
   const contextDiagnosticsDir = join(diagnosticsDir, variant.id, framework.id);
-  // The testkit suite hands the port to Playwright's webServer readiness
-  // check, which refuses a port that already answers — and 3000 is the most
-  // commonly squatted developer port (an IPv6-wildcard listener also slips
-  // past canListen's IPv4 probe). Prefer a fresh ephemeral port there. Under
-  // --only another journey's process may probe 3000 at the same moment.
-  const appPort = await resolveFrameworkPort(
-    "JOURNEY_APP_PORT",
-    variant.suite === "testkit" || options.only ? undefined : 3000,
-  );
+  // Under --only another journey's process may probe 3000 at the same moment.
+  const appPort = await resolveFrameworkPort("JOURNEY_APP_PORT", options.only ? undefined : 3000);
   const zitadelPort = await resolveFrameworkPort("JOURNEY_ZITADEL_PORT");
   const edgePort = variant.remote ? await resolveFrameworkPort("JOURNEY_EDGE_PORT") : undefined;
-  // The testkit lane boots its own instance and never talks to the mock. A
-  // docker runtime cannot reach a mock that listens on the host only.
+  // A docker runtime cannot reach a mock that listens on the host only.
   const oidcMockPort =
-    variant.suite !== "testkit" && options.runtime !== "docker" && existsSync(oidcMockBinary)
+    options.runtime !== "docker" && existsSync(oidcMockBinary)
       ? await resolveFrameworkPort("JOURNEY_OIDC_MOCK_PORT")
       : undefined;
   const appUrl = `http://localhost:${appPort}`;
@@ -340,10 +322,8 @@ async function createJourneyContext(variant, framework) {
     oidcMockPort,
     playwrightOutputDir: join(playwrightRoot, "output"),
     playwrightReportDir: join(playwrightRoot, "report"),
-    preexistingApp: variant.preexistingApp,
     preset: variant.preset,
     remote: variant.remote,
-    suite: variant.suite,
     // The lane's row in the closing timing table, filled in as it runs.
     timing: { id: `${variant.id}/${framework.id}`, phases: [] },
     variantId: variant.id,
@@ -377,7 +357,7 @@ async function runJourney(context) {
   const { timing } = context;
   timing.began = performance.now();
   try {
-    await (context.suite === "testkit" ? runTestkitJourney(context) : runFrameworkJourney(context));
+    await runFrameworkJourney(context);
   } catch (error) {
     timing.failed = true;
     throw error;
@@ -399,7 +379,7 @@ async function runFrameworkJourney(context) {
     if (context.oidcMockPort) {
       await timed("oidc-mock", () => startLaneOidcMock(context, prefix));
     }
-    log(`[${prefix}] preparing fresh ${framework.displayName} app`);
+    log(`[${prefix}] preparing the ${framework.displayName} app`);
     await runPrepareApp(context, {
       ...process.env,
       // The CLI reaches the edge by name: preloaded resolver, trusted cert.
@@ -411,14 +391,10 @@ async function runFrameworkJourney(context) {
       JOURNEY_APP_DIR: context.appDir,
       JOURNEY_APP_URL: context.appUrl,
       JOURNEY_FRAMEWORK: framework.id,
-      // Always explicit ("" = scaffold fresh) for the same GITHUB_ENV
-      // leak-proofing as JOURNEY_PRESET above.
-      JOURNEY_PREEXISTING_APP: context.preexistingApp ? "1" : "",
       JOURNEY_PRESET: context.preset,
-      JOURNEY_SUITE: context.suite,
-      // What setup's --server points at: the local runtime, or the remote
-      // lane's https edge in front of it.
-      JOURNEY_SETUP_SERVER: edge?.url ?? "local",
+      // What project create's --server points at: the local runtime, or the
+      // remote lane's https edge in front of it.
+      JOURNEY_SERVER: edge?.url ?? "local",
       JOURNEY_ZITADEL_PORT: String(context.zitadelPort),
       JOURNEY_REGISTRY_URL: registryUrl,
       JOURNEY_RUNTIME: options.runtime,
@@ -431,16 +407,16 @@ async function runFrameworkJourney(context) {
       // the server through prepare-app's `start` step env.
       NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT: "true",
       // The server's egress client refuses loopback hosts by default, and the
-      // mock OIDC provider runs on localhost. The testkit lane does not set it.
+      // mock OIDC provider runs on localhost.
       NEXTGEN_HTTPCLIENT_ALLOW_LIST: "localhost,127.0.0.0/8,::1/128",
       // The web application spec signs in through the project's OAuth
       // authorization server, which the server mounts only with this on, as
-      // the hosted cloud does. The testkit lane does not set it.
+      // the hosted cloud does.
       NEXTGEN_OAUTH_ENABLED: "true",
       ...(localRuntimeImage ? { ZITADEL_LOCAL_IMAGE: localRuntimeImage } : {}),
     });
 
-    log(`[${prefix}] starting generated app at ${context.appUrl}`);
+    log(`[${prefix}] starting the app at ${context.appUrl}`);
     await timed("app", () => {
       const appProcess = startChild("npm", framework.devServerArgs(context.appPort), {
         cwd: context.appDir,
@@ -451,7 +427,7 @@ async function runFrameworkJourney(context) {
       context.appProcess = appProcess;
       return waitForHttp(
         `${context.appUrl}${framework.readyPath}`,
-        `generated ${framework.displayName} app`,
+        `${framework.displayName} app`,
         appProcess,
         (message) => log(`[${prefix}] ${message}`),
       );
@@ -483,9 +459,7 @@ async function runFrameworkJourney(context) {
             // The claim spec spawns the CLI through the journey registry, which
             // needs the same npmrc the prepare-app steps used.
             NPM_CONFIG_USERCONFIG: registryPaths.npmrcPath,
-            // Always explicit ("" = default preset / fresh scaffold): see the
-            // prepare-app note.
-            JOURNEY_PREEXISTING_APP: context.preexistingApp ? "1" : "",
+            // Always explicit ("" = default preset): see the prepare-app note.
             JOURNEY_PRESET: context.preset,
             // Always explicit ("" = no mock in this lane): the specs that
             // sign in through the mock skip without it.
@@ -569,134 +543,6 @@ async function startLaneOidcMock(context, prefix) {
     "mock OIDC provider",
     child,
     (message) => log(`[${prefix}] ${message}`),
-  );
-}
-
-/**
- * The customer-configuration proof for @zitadel/testing: scaffold a fresh app
- * exactly like the framework journey, let `zitadel tests add` write and
- * install the starter suite, and run it with the script it adds. The suite is
- * the CLI's own output, so this lane is where a framework's suite is proven.
- * No ZITADEL_SERVER_BINARY, no NEXTGEN_* env: the CLI resolves the published
- * binary and its embedded login UI on its own.
- */
-async function runTestkitJourney(context) {
-  const { framework } = context;
-  const prefix = `${context.variantId}/${framework.id}`;
-  const timed = (phase, fn) => timePhase(context.timing.phases, phase, fn);
-  try {
-    await mkdir(context.diagnosticsDir, { recursive: true });
-    log(`[${prefix}] preparing fresh ${framework.displayName} app`);
-    await runPrepareApp(context, {
-      ...scrubRepoOverrides(process.env),
-      JOURNEY_APP_DIR: context.appDir,
-      JOURNEY_APP_URL: context.appUrl,
-      JOURNEY_FRAMEWORK: framework.id,
-      // The testkit suite always scaffolds fresh; pin the flag off so a
-      // preceding CI journey step's GITHUB_ENV export cannot leak in.
-      JOURNEY_PREEXISTING_APP: "",
-      JOURNEY_PRESET: context.preset,
-      // Skips the scaffold checks only the journey specs read.
-      JOURNEY_SUITE: context.suite,
-      JOURNEY_ZITADEL_PORT: String(context.zitadelPort),
-      JOURNEY_REGISTRY_URL: registryUrl,
-      JOURNEY_RUNTIME: options.runtime,
-      JOURNEY_WORK_DIR: context.frameworkWorkDir,
-      NPM_CONFIG_USERCONFIG: registryPaths.npmrcPath,
-    });
-
-    // Setup booted an instance to scaffold against; the kit suite boots its
-    // own ephemeral one, so stop it and let the suite reuse the port.
-    log(`[${prefix}] stopping the setup instance`);
-    await timed("stop", () =>
-      runCapture("npx", cliArgs(context, ["stop"]), {
-        cwd: context.appDir,
-        env: scrubRepoOverrides(npxEnv(context)),
-      }),
-    );
-
-    // Pinned before `tests add`, which leaves a declared Playwright alone, so
-    // the suite reuses the Chromium ensurePlaywrightBrowsers installed.
-    const playwrightVersion = workspacePlaywrightVersion();
-    log(`[${prefix}] pinning @playwright/test@${playwrightVersion}`);
-    await timed("install", () =>
-      run(
-        "npm",
-        [
-          "install",
-          "--save-dev",
-          "--save-exact",
-          "--no-audit",
-          "--no-fund",
-          `@playwright/test@${playwrightVersion}`,
-        ],
-        { cwd: context.appDir, env: scrubRepoOverrides(npxEnv(context)) },
-      ),
-    );
-
-    log(`[${prefix}] adding the starter suite with tests add`);
-    const added = await timed("tests-add", () =>
-      runCapture("npx", cliArgs(context, ["tests", "add"]), {
-        cwd: context.appDir,
-        env: scrubRepoOverrides(npxEnv(context)),
-      }),
-    );
-    await writeFile(join(context.diagnosticsDir, "tests-add.json"), added.stdout);
-
-    log(`[${prefix}] running the suite tests add wrote`);
-    await timed("playwright", () =>
-      run("npm", ["run", "test:e2e"], {
-        cwd: context.appDir,
-        env: {
-          ...scrubRepoOverrides(npxEnv(context)),
-          ZITADEL_TEST_APP_PORT: String(context.appPort),
-          ZITADEL_TEST_SERVER_PORT: String(context.zitadelPort),
-        },
-      }),
-    );
-    log(`[${prefix}] consumer suite passed`);
-  } catch (error) {
-    await collectTestkitDiagnostics(context);
-    throw new Error(`${prefix}: ${errorMessage(error)}`, { cause: error });
-  }
-}
-
-/**
- * The testkit lane's contract is "the published binary works unconfigured":
- * a developer's ZITADEL_SERVER_BINARY or NEXTGEN_* exports leaking into the
- * scaffold or the inner suite would silently turn it back into an in-repo
- * run, so strip them instead of trusting the environment.
- */
-function scrubRepoOverrides(env) {
-  const scrubbed = { ...env };
-  delete scrubbed.ZITADEL_SERVER_BINARY;
-  for (const key of Object.keys(scrubbed)) {
-    if (key.startsWith("NEXTGEN_")) {
-      delete scrubbed[key];
-    }
-  }
-  return scrubbed;
-}
-
-/**
- * Pin the app-local Playwright to the workspace's exact version so the inner
- * suite reuses the Chromium that ensurePlaywrightBrowsers already installed
- * instead of downloading a different revision mid-journey.
- */
-function workspacePlaywrightVersion() {
-  const require = createRequire(join(projectRoot, "package.json"));
-  return require("@playwright/test/package.json").version;
-}
-
-async function collectTestkitDiagnostics(context) {
-  await collectDiagnostics(context);
-  await copyIfExists(
-    join(context.appDir, "playwright-report"),
-    join(context.diagnosticsDir, "testkit-playwright-report"),
-  );
-  await copyIfExists(
-    join(context.appDir, "test-results"),
-    join(context.diagnosticsDir, "testkit-test-results"),
   );
 }
 
@@ -918,12 +764,24 @@ async function collectDiagnostics(context) {
     join(context.diagnosticsDir, "start.stderr.log"),
   );
   await copyIfExists(
-    join(context.frameworkWorkDir, "setup.json"),
-    join(context.diagnosticsDir, "setup.json"),
+    join(context.frameworkWorkDir, "project-create.json"),
+    join(context.diagnosticsDir, "project-create.json"),
   );
   await copyIfExists(
-    join(context.frameworkWorkDir, "setup.stderr.log"),
-    join(context.diagnosticsDir, "setup.stderr.log"),
+    join(context.frameworkWorkDir, "project-create.stderr.log"),
+    join(context.diagnosticsDir, "project-create.stderr.log"),
+  );
+  await copyIfExists(
+    join(context.frameworkWorkDir, "deploy.json"),
+    join(context.diagnosticsDir, "deploy.json"),
+  );
+  await copyIfExists(
+    join(context.frameworkWorkDir, "deploy.stderr.log"),
+    join(context.diagnosticsDir, "deploy.stderr.log"),
+  );
+  await copyIfExists(
+    join(context.frameworkWorkDir, "install.log"),
+    join(context.diagnosticsDir, "install.log"),
   );
   // npm's debug logs, one per npm and npx run, from the lane's own cache
   // (npm_config_cache): the stderr above holds only npm's last error, these
@@ -953,18 +811,18 @@ async function collectDiagnostics(context) {
     join(context.appDir, ".zitadel/local/server.log"),
     join(context.diagnosticsDir, "server.log"),
   );
-  await mkdir(join(context.diagnosticsDir, "generated-app"), { recursive: true });
+  await mkdir(join(context.diagnosticsDir, "app"), { recursive: true });
   await copyIfExists(
     join(context.appDir, "package.json"),
-    join(context.diagnosticsDir, "generated-app", "package.json"),
+    join(context.diagnosticsDir, "app", "package.json"),
   );
   await copyIfExists(
     join(context.appDir, "package-lock.json"),
-    join(context.diagnosticsDir, "generated-app", "package-lock.json"),
+    join(context.diagnosticsDir, "app", "package-lock.json"),
   );
   await copyIfExists(
     join(context.appDir, "pnpm-lock.yaml"),
-    join(context.diagnosticsDir, "generated-app", "pnpm-lock.yaml"),
+    join(context.diagnosticsDir, "app", "pnpm-lock.yaml"),
   );
   await copyIfExists(
     context.playwrightReportDir,

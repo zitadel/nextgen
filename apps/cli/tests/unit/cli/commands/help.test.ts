@@ -26,11 +26,8 @@ Usage
 Run a command below. Use \`zitadel <command> --help\` to see its options.
 
 Getting started
-  setup                  Create a Zitadel project and scaffold local auth
   claim                  Claim this project to make it permanent
   doctor                 Verify local runtime and project state
-  skills                 Give coding agents the Zitadel skills
-  tests                  Add end-to-end tests of the sign-in
 
 Local server
   start                  Start a local Zitadel server
@@ -39,13 +36,13 @@ Local server
   logs                   Show local Zitadel server logs
   console                Open the console of the server the project uses
   reset                  Delete the local Zitadel server runtime and data
-  eject                  Remove managed files and local Zitadel state
 
 Users and access
   user                   Create and manage users
   team                   Create and manage teams
   grant                  Manage access grants
   session                View and revoke sessions
+  delegation             View and revoke what agents may do for users
   invitation             Invite people into the project with a link
   login                  Sign in to a Zitadel server as yourself, in the browser
   personal-access-token  Create, list and revoke your personal access tokens
@@ -61,7 +58,7 @@ Sign-in
   application            Create and view applications
 
 Project settings
-  project                View and update projects
+  project                Create, view and update projects
   env                    Show and bind environments
   origin                 Manage the project's allowed origins
   variable               Manage project variables
@@ -92,8 +89,8 @@ Flags
   --version   Show zitadel version
 
 Examples
-  $ zitadel setup --framework next
   $ zitadel start
+  $ zitadel project create --origin http://localhost:3000
   $ zitadel doctor
 `;
 
@@ -261,17 +258,17 @@ describe("root help from the published manifest", () => {
     const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
       commands: Record<string, { group?: string; groupOrder?: number }>;
     };
-    expect(manifest.commands.setup).toMatchObject({ group: "Getting started", groupOrder: 1 });
+    expect(manifest.commands.claim).toMatchObject({ group: "Getting started" });
     // A manifest that lost the statics is what a regression would ship; the
     // screen must visibly change, proving the manifest is what was rendered.
-    delete manifest!.commands.setup!.group;
-    delete manifest!.commands.setup!.groupOrder;
+    delete manifest!.commands.claim!.group;
+    delete manifest!.commands.claim!.groupOrder;
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
 
     const { stdout } = await runCliForTest(["--help"], {}, root);
 
     const text = stripAnsi(stdout);
-    expect(text).not.toContain("Getting started\n  setup ");
-    expect(text).toMatch(/CLI\n(?:.*\n)* {2}setup {2}/);
+    expect(text).not.toContain("Getting started\n  claim ");
+    expect(text).toMatch(/CLI\n(?:.*\n)* {2}claim {2}/);
   });
 });

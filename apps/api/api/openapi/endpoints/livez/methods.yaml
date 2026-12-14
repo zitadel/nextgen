@@ -28,5 +28,13 @@ get:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
     default:
-      $ref: getLive-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

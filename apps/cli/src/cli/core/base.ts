@@ -1,8 +1,10 @@
+import { resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { Command, Flags, type Interfaces, ux } from "@oclif/core";
 import type { ReadonlyDeep } from "type-fest";
 
+import { Folder } from "@/lib/folder";
 import { byName, type ByName } from "@/lib/names";
 import { nonBlankString } from "./flags";
 import { inputFlag } from "./input";
@@ -26,7 +28,6 @@ import {
   type SuggestedCommand,
 } from "@/lib/suggestion";
 import { Runtime } from "@/lib/runtime";
-import { Skills } from "@/lib/skills";
 import type { Presentation } from "@/lib/ui";
 import { Ui } from "@/lib/ui";
 import { DrawnSpinner } from "@/lib/ui/spinner";
@@ -111,7 +112,7 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
    * asked, whatever it warned about, and whether or not `--force` spared it a
    * question. See {@link Presentation}.
    *
-   * {@link Presentation} names the one that sets it, `setup`. A command that merely
+   * No command sets it since the scaffolding commands were removed. A command that merely
    * *does* something — `variable rm`, `user delete` — is not one of them,
    * however much it asks on the way.
    */
@@ -173,15 +174,25 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
     this.presentation(),
   );
 
-  /**
-   * Whether this run may offer the Zitadel skills, resolved while the command
-   * works so the summary can be built without waiting on a filesystem scan.
-   */
-  private skillsOffered = false;
-
   /** The project directory this run is about: `--cwd`, else where it was run. */
   protected get cwd(): string {
     return this.meta.cwd;
+  }
+
+  /** The folder {@link cwd} names, made once and handed down so a path stays confined to it. */
+  private projectFolder: Folder | undefined;
+
+  /**
+   * The project folder this run is about, as a {@link Folder} every file access is confined to.
+   * It is built once per run from {@link cwd}.
+   *
+   * @returns The folder `--cwd` names, else where the command was run.
+   */
+  protected get folder(): Folder {
+    if (this.projectFolder === undefined || this.projectFolder.rootDir !== resolve(this.cwd)) {
+      this.projectFolder = Folder.of(this.cwd);
+    }
+    return this.projectFolder;
   }
 
   /** The process environment, read through the run so a test can stand it in. */
@@ -588,10 +599,6 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
       debug: this.meta.debug,
       silent: json,
     });
-    this.skillsOffered =
-      this.summarises() && !this.meta.dryRun
-        ? await new Skills(process.env, !this.meta.nonInteractive).eligible()
-        : false;
     this.settled = true;
     return this.meta;
   }
@@ -624,7 +631,6 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
       ui: this.ui,
       version: this.config.version,
       wizard: (this.constructor as typeof BaseCommand).wizard === true,
-      skillsOffered: this.skillsOffered,
       dryRun: this.meta.dryRun,
       suggest: this.suggest,
       log: (text) => {
@@ -639,11 +645,6 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
   /** Which of the two shapes this command draws. See {@link BaseCommand.wizard}. */
   private presentation(): Presentation {
     return (this.constructor as typeof BaseCommand).wizard === true ? "wizard" : "plain";
-  }
-
-  /** Whether this command ends on a summary box, which only a wizard does. */
-  private summarises(): boolean {
-    return this.presentation() === "wizard";
   }
 
   /**

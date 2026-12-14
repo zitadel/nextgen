@@ -406,3 +406,35 @@ func mustURL(t *testing.T, raw string) url.URL {
 	require.NoError(t, err)
 	return *u
 }
+
+func TestResolveSchemaError_MapsUnavailable(t *testing.T) {
+	t.Parallel()
+	err := service.ResolveSchemaErrorForTest(database.NewUnavailableError(errors.New("db down")))
+	require.ErrorIs(t, err, domain.ErrUnavailable())
+}
+
+func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	objectType := "human-user"
+	schema := &domain.JSONSchema{
+		ProjectID:  "proj_1",
+		URL:        "https://schemas.example.com/schemas/user.json",
+		Kind:       domain.JSONSchemaKindUserSchema,
+		ObjectType: &objectType,
+		Schema:     []byte(`{}`),
+	}
+	var events []*domain.Event
+	stmts.EXPECT().CreateJSONSchema(gomock.Any(), schema).Return(nil)
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		events = append(events, ev)
+		return nil
+	})
+
+	require.NoError(t, service.EmitThroughRecordingSchemaStoreForTest(t.Context(), stmts, schema))
+	require.Len(t, events, 1)
+	assert.Equal(t, domain.EventTypeSchemaCreated, events[0].EventType)
+	require.NotNil(t, events[0].EntityID)
+	assert.Equal(t, schema.URL, *events[0].EntityID)
+}

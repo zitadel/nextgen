@@ -1,10 +1,9 @@
 ---
 name: zitadel-sdk-qwik-router
 description: >-
-  Integrate Zitadel authentication into an existing or custom Qwik Router app with
-  @zitadel/sdk-qwik-router. Use when the user wants login, logout, session
-  handling, or protected routes in a Qwik 2 (Qwik Router) app and is wiring the
-  SDK by hand rather than letting the CLI scaffold a fresh project — adding the
+  Integrate Zitadel authentication into an existing or custom Qwik Router app
+  with @zitadel/sdk-qwik-router. Use when the user wants login, logout, session
+  handling, or protected routes in a Qwik 2 (Qwik Router) app — adding the
   request handler, reading auth state in a `routeLoader$`, or rendering the
   `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -19,22 +18,29 @@ routes. It also re-exports the widgets from `/components`, so one package is eno
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework qwik-router`) scaffolds the handler
-plugin, login/register/profile routes, and `.env.local` into a fresh or detected
-Qwik Router project — prefer it for greenfield work. Reach for **this skill** when
-you are adding auth to an **existing or custom** Qwik Router app by hand, or
-adjusting a scaffolded wiring.
+Use this skill to wire Zitadel sign-in into a Qwik Router app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Qwik Router part.
 
 ## Install
 
 ```bash
-pnpm add -D @zitadel/sdk-qwik-router@latest
+pnpm add -D @zitadel/sdk-qwik-router@latest @zitadel/sdk-qwik@latest
 ```
 
 Install both as **dev dependencies**: Qwik bundles `devDependencies` into the
-server build and leaves `dependencies` external. Peer deps: `@qwik.dev/core` and
+server build and leaves `dependencies` external, and its optimizer compiles the
+widgets of `@zitadel/sdk-qwik` (which `/components` re-exports) only when the app
+lists the package itself. Peer deps: `@qwik.dev/core` and
 `@qwik.dev/router`, both `^2.0.0-beta.45`. A Qwik 1 app (`@builder.io/qwik-city`)
 must migrate to `@qwik.dev/*` first.
+
+The project admits the app by its origin, so run the dev server on that port
+and keep it there: add `--strictPort` to the `dev` script (`vite dev --port 5173
+--strictPort`), or a server that finds the port taken moves to another one,
+whose origin sign-in refuses.
 
 ## Integrate
 

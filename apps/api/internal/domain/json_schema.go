@@ -377,8 +377,7 @@ func (r *JSONSchemaResolver) resolveRecursively(
 	schema, err := compileSchema(schemaURL, schemaData, depth, r.maxResolveDepth, cache, loader)
 	if err != nil {
 		if loadErr != nil {
-			var domErr Error
-			if errors.As(loadErr, &domErr) {
+			if domErr, ok := errors.AsType[Error](loadErr); ok {
 				return nil, domErr
 			}
 			// A nested lookup that observed the envelope's deadline must
@@ -504,8 +503,7 @@ func (r *JSONSchemaResolver) getFromDatabase(ctx context.Context, store JSONSche
 	if err == nil {
 		return dbSchema.Schema, nil
 	}
-	var noRowFoundError *database.NoRowFoundError
-	if !errors.As(err, &noRowFoundError) {
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return nil, err
 	}
 	if r.httpClient == nil {

@@ -1,11 +1,11 @@
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
-import type { ScaffoldManifest, StoredState } from "./types.js";
+import type { StoredState } from "./types.js";
 
-export type { StoredState, ZitadelState } from "./types.js";
+export type { StoredState } from "./types.js";
 
 /**
  * Where the state file lives, relative to the project root.
@@ -16,17 +16,16 @@ const STATE_PATH = ".zitadel/state.json";
  * Read and parse `.zitadel/state.json`.
  *
  * @remarks
- * Callers run `zitadel setup` first to bring the file into existence. Only
- * the root is checked here: each section is narrowed by the code that reads
+ * Only the root is checked here: each section is narrowed by the code that reads
  * it, so a section this CLI does not know survives a rewrite.
  *
- * @param cwd - The project root.
+ * @param folder - The project folder.
  * @returns The file's sections, unchecked.
  * @throws {@link Error} When the file is missing, is not JSON, or does not
  *   hold an object.
  */
-export async function readState(cwd: string): Promise<StoredState> {
-  const raw = await Folder.of(cwd).readIfExists(STATE_PATH);
+export async function readState(folder: Folder): Promise<StoredState> {
+  const raw = await folder.readIfExists(STATE_PATH);
   if (raw === undefined) {
     throw Object.assign(new Error(`ENOENT: no such file or directory, open '${STATE_PATH}'`), {
       code: "ENOENT",
@@ -37,26 +36,6 @@ export async function readState(cwd: string): Promise<StoredState> {
     throw new Error(`${STATE_PATH} does not hold an object`);
   }
   return parsed;
-}
-
-/**
- * Replace the scaffold manifest section wholesale, preserving the rest of the
- * file.
- *
- * @remarks
- * Setup owns the full manifest (it knows exactly what it wrote); `doctor --fix`
- * re-writes it after restoring files. Kept here so state.json retains a single
- * writer module.
- *
- * @param cwd - The project root.
- * @param scaffold - The manifest to record.
- * @returns Nothing, once the file is written.
- * @throws {@link Error} When the file cannot be read or written.
- */
-export async function updateScaffold(cwd: string, scaffold: ScaffoldManifest): Promise<void> {
-  const current = await readState(cwd);
-  const updated: StoredState = { ...current, scaffold };
-  await Folder.of(cwd).writeText(STATE_PATH, JSON.stringify(updated, null, 2));
 }
 
 /**
@@ -73,18 +52,18 @@ export async function updateScaffold(cwd: string, scaffold: ScaffoldManifest): P
  * which could pick one bound to another schema. Saying so beats editing the
  * wrong flow quietly.
  *
- * @param cwd - The project root.
+ * @param folder - The project folder.
  * @param paths - The project-relative paths of the files to look up.
  * @returns The ids, by path; a path with none is left out.
  * @throws {@link ZitadelError} With `E_VALIDATION` when the state file cannot
  *   be read or parsed, or an entry it holds for one of the paths is malformed.
  */
 export async function publishedIds(
-  cwd: string,
+  folder: Folder,
   paths: readonly string[],
 ): Promise<ReadonlyMap<string, readonly string[]>> {
   try {
-    const state = await readState(cwd);
+    const state = await readState(folder);
     const resources = state.resources;
     if (resources === undefined) {
       return new Map();

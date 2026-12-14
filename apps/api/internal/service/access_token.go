@@ -30,6 +30,11 @@ const AccessTokenSessionClaim = "sid"
 // (ADR 082, amendment of 2026-12-03).
 const AccessTokenGrantClaim = "grant_id"
 
+// AccessTokenDelegationClaim names the delegation a token issued on an
+// identity assertion (ID-JAG) stands on: such a token names no session, and
+// ends when its delegation does.
+const AccessTokenDelegationClaim = "delegation_id"
+
 // AccessToken is a verified access token a client presents for a person.
 type AccessToken struct {
 	// ProjectID is the project whose issuer signed the token: the person's
@@ -47,8 +52,13 @@ type AccessToken struct {
 	// GrantID is the refresh grant the token was issued from, empty for a
 	// token issued without one.
 	GrantID string
+	// DelegationID is the id_jag delegation a token issued on an identity
+	// assertion (ID-JAG) stands on, empty for any other token. No person
+	// signed in for such a token: it has no session.
+	DelegationID string
 	// Session is the session the token was issued in while it is active. It
-	// is nil for a token from a grant whose session has ended.
+	// is nil for a token from a grant whose session has ended, and for one
+	// issued on an identity assertion.
 	Session *domain.Session
 }
 
@@ -86,8 +96,11 @@ type AccessTokenVerifier interface {
 	// Verify checks token's signature, type, issuer and expiry, and that the
 	// grant it names still stands and its subject is active, or, for a token
 	// issued without a grant, that the session it names is active and belongs
-	// to its subject. A token it refuses is [domain.ErrInvalidToken], and one
-	// whose grant or session ended is [domain.ErrTokenRevoked]. Any other error is a server fault: the
+	// to its subject. A token issued on an identity assertion names neither:
+	// its id_jag delegation must stand, its subject be active and still an
+	// active member of the delegation's team. A token it refuses is
+	// [domain.ErrInvalidToken], and one whose grant, session or delegation
+	// ended is [domain.ErrTokenRevoked]. Any other error is a server fault: the
 	// verifier could not decide.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
 }
@@ -120,6 +133,9 @@ type accessTokenClaims struct {
 	Scope     string           `json:"scope"`
 	SessionID string           `json:"sid"`
 	GrantID   string           `json:"grant_id"`
+	// DelegationID is set, in place of sid, on a token issued on an
+	// identity assertion.
+	DelegationID string `json:"delegation_id"`
 }
 
 // accessTokenAlgorithms are the algorithms a project's token signing key may
@@ -164,7 +180,9 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	switch {
 	case claims.Issuer != v.issuer,
 		claims.Subject == "",
-		claims.SessionID == "",
+		// A token stands on a session, or on a delegation, never both.
+		(claims.SessionID == "") == (claims.DelegationID == ""),
+		claims.DelegationID != "" && claims.GrantID != "",
 		claims.Expiry == nil || !now.Before(claims.Expiry.Time()):
 		return nil, domain.ErrInvalidToken()
 	}
@@ -172,9 +190,12 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
 	var session *domain.Session
-	if claims.GrantID != "" {
+	switch {
+	case claims.DelegationID != "":
+		err = v.assertionStands(ctx, claims, now)
+	case claims.GrantID != "":
 		session, err = v.grantSession(ctx, claims, now)
-	} else {
+	default:
 		session, err = v.session(ctx, claims, now)
 	}
 	// err is checked first: building the sentinel captures a stack where
@@ -197,7 +218,36 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		Scopes:    strings.Fields(claims.Scope),
 		GrantID:   claims.GrantID,
 		Session:   session,
+
+		DelegationID: claims.DelegationID,
 	}, nil
+}
+
+// assertionStands checks what a token issued on an identity assertion stands
+// on, on every call: its delegation is an id_jag one of its user and client,
+// neither revoked nor expired, and its user is active. A new revision of
+// the Cross App Access connection it was granted on revokes the delegation.
+func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims accessTokenClaims, now time.Time) error {
+	stmts := v.db.Statements()
+	delegation, err := stmts.GetDelegation(ctx, v.projectID, claims.DelegationID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return domain.ErrTokenRevoked()
+	}
+	if err != nil {
+		return verifierFault(err, "failed to read the token's delegation")
+	}
+	if delegation.Type != domain.DelegationTypeIDJAG || delegation.UserID != claims.Subject ||
+		delegation.ClientID != claims.ClientID || !delegation.Active(now) {
+		return domain.ErrTokenRevoked()
+	}
+	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	if err != nil {
+		return verifierFault(err, "failed to read the token's user")
+	}
+	if user == nil {
+		return domain.ErrTokenRevoked()
+	}
+	return nil
 }
 
 // session checks the session a token issued without a grant names: it ends

@@ -13,7 +13,13 @@
   },
   "oneOf": [
     {
+      "$ref": "#/$defs/AuthenticationPolicyInput"
+    },
+    {
       "$ref": "#/$defs/ClientAdmitPolicyInput"
+    },
+    {
+      "$ref": "#/$defs/FactorEnrollmentPolicyInput"
     },
     {
       "$ref": "#/$defs/PasswordSetPolicyInput"
@@ -24,6 +30,44 @@
   ],
   "unevaluatedProperties": false,
   "$defs": {
+    "AuthenticationPolicyInput": {
+      "title": "AuthenticationPolicyInput",
+      "type": "object",
+      "description": "A publish of the authentication policy, which sets what a session has to\nprove.\n",
+      "required": [
+        "policy",
+        "config"
+      ],
+      "properties": {
+        "policy": {
+          "description": "The name of the policy.",
+          "$ref": "#/$defs/AuthenticationPolicyName"
+        },
+        "config": {
+          "$ref": "#/$defs/AuthenticationConfig"
+        }
+      }
+    },
+    "AuthenticationPolicyName": {
+      "title": "AuthenticationPolicyName",
+      "type": "string",
+      "description": "The name of the authentication policy.",
+      "enum": [
+        "authentication"
+      ]
+    },
+    "AuthenticationConfig": {
+      "title": "AuthenticationPolicyConfig",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The settings of an `authentication` policy: what every session in the\nproject has to prove. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+      "properties": {
+        "mfa_enabled": {
+          "type": "boolean",
+          "description": "Whether a session has to prove at least two different factor types.\n"
+        }
+      }
+    },
     "ClientAdmitPolicyInput": {
       "title": "ClientAdmitPolicyInput",
       "type": "object",
@@ -68,6 +112,53 @@
             "x-zitadel-pattern-message": "must be a host in lower case, such as client.example.com, with :port only when its client IDs name one"
           },
           "description": "The hosts whose client documents are admitted. A client is admitted\nwhen the host of its client ID is one of them, spelled as the client\nID spells it: lower case, with `:port` when the URL names one, for\nexample `claude.ai`. A host is matched whole: `claude.ai` does not\nadmit `sub.claude.ai`. An empty list admits no such client. A document\non a host not listed is never fetched.\n"
+        }
+      }
+    },
+    "FactorEnrollmentPolicyInput": {
+      "title": "FactorEnrollmentPolicyInput",
+      "type": "object",
+      "description": "A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.",
+      "required": [
+        "policy",
+        "config"
+      ],
+      "properties": {
+        "policy": {
+          "description": "The name of the policy.",
+          "$ref": "#/$defs/FactorEnrollmentPolicyName"
+        },
+        "config": {
+          "$ref": "#/$defs/FactorEnrollmentConfig"
+        }
+      }
+    },
+    "FactorEnrollmentPolicyName": {
+      "title": "FactorEnrollmentPolicyName",
+      "type": "string",
+      "description": "The name of the factor enrollment policy.",
+      "enum": [
+        "factor_enrollment"
+      ]
+    },
+    "FactorEnrollmentConfig": {
+      "title": "FactorEnrollmentPolicyConfig",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The settings of a `factor_enrollment` policy: how a user enrolls an\nauthentication method. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+      "properties": {
+        "first_enrollment": {
+          "type": "string",
+          "enum": [
+            "none"
+          ],
+          "description": "Whether a user needs an administrator to enroll the first method of a\nfactor type. `none`: the user needs no administrator.\n"
+        },
+        "factor_enrollment_link_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "How many seconds an enrollment link is valid after an administrator\nissues it.\n"
         }
       }
     },

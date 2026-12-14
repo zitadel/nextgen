@@ -18,7 +18,7 @@ const RepositoryURL = "https://github.com/zitadel/nextgen"
 // that ships many builds of one release can name each build instead, so a
 // backend tells its deployments apart. The commit goes on as
 // vcs.ref.head.revision, with the repository as vcs.repository.url.full: the
-// attributes Datadog links a span or an error to its source code by. A binary
+// attributes a backend links a span or an error to its source code by. A binary
 // built without a commit stamped in names neither.
 func CreateResource(serviceName, serviceVersion string) (*resource.Resource, error) {
 	return resource.Merge(
@@ -46,19 +46,20 @@ func resourceAttributes(serviceName, serviceVersion, release, commit string) []a
 	return attributes
 }
 
-// MetricResource is res without service.version, the resource metrics are
-// exported with. A backend such as Datadog makes the version a tag of every
-// metric, so each deployment would start a new series of every instrument:
-// with one version per commit, previews alone made it ~95% of the series.
-// Spans and logs keep the version, which is where a backend compares one
-// deployment with the one before it.
+// MetricResource is res without service.version and vcs.ref.head.revision,
+// the resource metrics are exported with. A backend that turns resource
+// attributes into tags puts both on every metric, so each deployment would
+// start a new series of every instrument: with one version per commit,
+// previews alone made it ~95% of the series. Spans and logs keep both, which
+// is where a backend compares one deployment with the one before it and
+// links a signal to its source.
 func MetricResource(res *resource.Resource) *resource.Resource {
 	if res == nil {
 		return nil
 	}
 	kept := make([]attribute.KeyValue, 0, res.Len())
 	for _, kv := range res.Attributes() {
-		if kv.Key != semconv.ServiceVersionKey {
+		if kv.Key != semconv.ServiceVersionKey && kv.Key != semconv.VCSRefHeadRevisionKey {
 			kept = append(kept, kv)
 		}
 	}

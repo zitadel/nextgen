@@ -33,7 +33,7 @@ func passwordContext(length int, historyMatches ...bool) map[string]any {
 func TestEmbeddedCatalog(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
-	assert.Equal(t, []string{clientAdmit, passwordSet, userCreate}, e.Names())
+	assert.Equal(t, []string{authentication, clientAdmit, factorEnrollment, passwordSet, userCreate}, e.Names())
 }
 
 // The template's bounds are the server's technical limits. Raising one in the

@@ -38,7 +38,7 @@ const port = Number((process.env.NEXTGEN_SERVER_ADDRESS || ":8080").split(":").a
 const server = http.createServer((req, res) => {
   res.writeHead(req.url === "/readyz" ? 200 : 404).end("ok");
 });
-server.listen(port, "localhost");
+server.listen(port, "127.0.0.1");
 process.on("SIGTERM", () => server.close(() => process.exit(0)));
 process.on("SIGINT", () => server.close(() => process.exit(0)));
 `;

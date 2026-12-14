@@ -1,18 +1,19 @@
 import { SquareTerminal } from "lucide-react";
 
+import { InlineCode } from "@/components/ui/inline-code";
 import { avatarVars } from "@/components/user-avatar";
 
-import { SetupCommand } from "./setup-command";
+import { ProjectCreateCommand } from "./project-create-command";
 
 /**
  * How to create a first project: what Projects shows in place of an empty
  * list (decisions log D27).
  *
- * A project is created from the app it signs people in to: the CLI's `setup`
- * creates it and connects the app in one step, and the console holds nothing
- * that could do the second half. So the card hands over that command rather
- * than a button or a form. Once there is a project the same command sits
- * behind `New project` (`NewProjectSheet`).
+ * A project is created from the app it signs people in to: the CLI's
+ * `project create` creates it and writes its keys into the app's folder, and
+ * the console holds nothing that could do the second half. So the card hands
+ * over that command rather than a button or a form. Once there is a project
+ * the same command sits behind `New project` (`NewProjectSheet`).
  */
 export function NewProjectCard() {
   return (
@@ -37,11 +38,13 @@ export function NewProjectCard() {
           </h2>
         </div>
         <p className="text-sm text-muted-foreground">
-          A project is created from the app it signs people in to. Run this in your app’s folder:
+          A project is created from the app it signs people in to. Run this in your app’s folder,
+          with your app’s own URL as the origin:
         </p>
-        <SetupCommand />
+        <ProjectCreateCommand />
         <p className="text-xs text-muted-foreground">
-          It creates the project and connects your app. Follow the steps it prints to finish.
+          It creates the project and writes its keys to your app’s folder. Run the{" "}
+          <InlineCode>deploy</InlineCode> it prints next, then add the SDK for your framework.
         </p>
       </div>
     </section>
