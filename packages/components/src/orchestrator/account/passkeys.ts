@@ -217,9 +217,9 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
  * @returns The list entry.
  */
 function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountSectionContext) {
+  const name = passkey.name || context.text("account.passkeys.default_name");
   if (context.confirming === `rename:${passkey.id}`) {
-    const name = passkey.name || context.text("account.passkeys.default_name");
-  return html`
+    return html`
       <li part="item" class="account-item" data-passkey=${passkey.id}>${renderRename(passkey, context)}</li>
     `;
   }
