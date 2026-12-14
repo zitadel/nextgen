@@ -233,31 +233,24 @@ describe("deploy", () => {
     });
 
     describe("--json", () => {
-      it("deploys without asking while carrying the MFA warning", async () => {
-        const app = await aSetUpApp(["--preset", "password-passkey"]);
-        await app.requireMfa();
-        await app.addPrimaryOrigin();
+      it.each([
+        ["deploy", (app: ScaffoldedApp) => app.deploy()],
+        ["deploy --dry-run", (app: ScaffoldedApp) => app.deployDryRun()],
+      ])(
+        "warns without asking about a route mfa_enabled would refuse on %s",
+        async (_name, run) => {
+          const app = await aSetUpApp(["--preset", "password-passkey"]);
+          await app.requireMfa();
+          await app.addPrimaryOrigin();
 
-        const result = await app.deploy();
+          const result = await run(app);
 
-        expect(app.envelopeOf(result)).toMatchObject({
-          status: "ok",
-          warnings: [expect.stringContaining("default-login.json")],
-        });
-      });
-
-      it("warns about a sign-in that mfa_enabled would refuse", async () => {
-        const app = await aSetUpApp(["--preset", "password-passkey"]);
-        await app.requireMfa();
-        await app.addPrimaryOrigin();
-
-        const result = await app.deployDryRun();
-
-        expect(app.envelopeOf(result)).toMatchObject({
-          status: "ok",
-          warnings: [expect.stringContaining("default-login.json")],
-        });
-      });
+          expect(app.envelopeOf(result)).toMatchObject({
+            status: "ok",
+            warnings: [expect.stringContaining("default-login.json")],
+          });
+        },
+      );
 
       it("deploys the config to every primary origin", async () => {
         const app = await aSetUpApp();
