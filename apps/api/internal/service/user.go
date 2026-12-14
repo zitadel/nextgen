@@ -461,7 +461,9 @@ func (s *userService) DeleteUser(ctx context.Context, input DeleteUserInput) (er
 	return s.ApplyActions(ctx, action)
 }
 
-// DeleteMyUser implements [UserService].
+// DeleteMyUser implements [UserService]. A known limit: a user whose lifecycle a
+// team manages can still delete their own account. This is accepted; an app
+// that does not want it leaves the delete section off.
 func (s *userService) DeleteMyUser(ctx context.Context, input DeleteMyUserInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.DeleteMyUser")
 	defer end(&err)
