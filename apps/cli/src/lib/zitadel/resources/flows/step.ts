@@ -100,6 +100,15 @@ export class Step {
   }
 
   /**
+   * Whether leaving this step creates the user, from a form or a provider.
+   *
+   * @returns True when `on_success` creates one.
+   */
+  get createsUser(): boolean {
+    return this.value.on_success === "create_user" || this.createsUserFromSso;
+  }
+
+  /**
    * Every transition out of the step.
    *
    * @returns One per outcome, in the order written; none when there are none.

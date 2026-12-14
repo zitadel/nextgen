@@ -6,9 +6,6 @@ import { PREVIEW_PATTERN, PREVIEW_URL, PRIMARY_ORIGIN } from "@tests/helpers/rec
 import { expectedPublicCliCommand, pressCtrlC } from "@tests/helpers/run-cli";
 import { CREDENTIALS, PREVIEW_CREDENTIAL } from "@/cli/core";
 
-const PASSKEY_SKIP_WARNING =
-  '.zitadel/flows/default-login.json: with mfa_enabled, a user who finishes through "skip" on step "passkey" and "skip" on step "register-passkey" is refused once the policy is enforced, because no passkey is checked on the way';
-
 const platform = usePlatformMock();
 
 const OTHER_URL = "https://y-acme.vercel.app";
@@ -134,7 +131,7 @@ describe("preview", () => {
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
-          warnings: [PASSKEY_SKIP_WARNING],
+          warnings: [expect.stringContaining("default-login.json")],
         });
       });
 

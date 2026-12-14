@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 
+import { AUTHENTICATION_POLICY_NAME } from "@/lib/zitadel/resources/policies/types";
 import type { BrokenFile } from "@/lib/zitadel/resources/broken";
 import { Change } from "@/lib/zitadel/change";
 import { Collection } from "@/lib/zitadel/resources/collection";
@@ -97,7 +98,7 @@ export class Policies extends Collection<Policy> {
   get requiresMfa(): boolean {
     return this.all.some((policy) => {
       return (
-        policy.name === "authentication" &&
+        policy.name === AUTHENTICATION_POLICY_NAME &&
         "mfa_enabled" in policy.config &&
         policy.config.mfa_enabled === true
       );

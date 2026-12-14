@@ -2,7 +2,6 @@ import { ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import type { Step, StepContext, StepResult } from "@/lib/publish/pipeline";
 import { CONFIG_DIRECTORIES, type Issue, type RuleId, UserSchema } from "@/lib/zitadel";
-import { MfaRoutes } from "@/lib/zitadel/rules/mfa-routes";
 
 import { validateApplications } from "./application-checks";
 import { brandingAssetWarnings } from "./asset-probe";
@@ -52,8 +51,7 @@ export const validateStep: Step = {
       .map((issue) => {
         return `${issue.file}: ${issue.message}`;
       });
-    const mfaWarnings = new MfaRoutes(ctx.config).warnings;
-    return { warnings: [...warnings, ...mfaWarnings, ...assetWarnings] };
+    return { warnings: [...warnings, ...ctx.config.mfaWarnings, ...assetWarnings] };
   },
 };
 

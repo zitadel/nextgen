@@ -26,11 +26,10 @@ import type { UserSchema } from "@/lib/zitadel/resources/schemas";
 const SIGN_IN_PURPOSES = ["login", "register"] as const;
 
 /**
- * The outcomes only the engine raises once it knows who is signing in.
+ * The outcomes only the engine raises once a user has an account.
  */
 const IDENTIFYING_OUTCOMES: ReadonlySet<string> = new Set([
   "sso_authenticated",
-  "sso_user_not_found",
   "user_already_exists",
 ]);
 
@@ -81,7 +80,8 @@ export class MfaRoutes {
     return this.config.flows.all.flatMap((flow) => {
       const schema = this.config.flows.findSchemaOf(flow);
       // A schema only the server holds cannot be read, so its flow is judged.
-      if (schema !== undefined && !MfaRoutes.signsAnyoneIn(schema)) {
+      const readable = schema !== undefined && !schema.isExternal;
+      if (readable && !MfaRoutes.signsAnyoneIn(schema)) {
         return [];
       }
       const routes = MfaRoutes.routesWithoutPasskey(flow, schema?.identifier);
@@ -154,7 +154,8 @@ export class MfaRoutes {
         const identified =
           position.identified ||
           IDENTIFYING_OUTCOMES.has(transition.outcome) ||
-          (action?.kind === "submit" && MfaRoutes.collectsIdentifier(position.step, identifier));
+          (action?.kind === "submit" &&
+            (position.step.createsUser || MfaRoutes.collectsIdentifier(position.step, identifier)));
         if (target.isTerminal) {
           if (identified) {
             ending.add(`"${transition.outcome}" on step "${position.step.name}"`);

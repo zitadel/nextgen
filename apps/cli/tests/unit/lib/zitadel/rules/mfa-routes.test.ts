@@ -106,7 +106,9 @@ describe("MfaRoutes.warnings", () => {
 
   it("says nothing for a schema that signs nobody in", () => {
     const config = aConfig({
-      schemas: { "human-user.json": aUserSchema({ "x-auth-methods": {} }) },
+      schemas: {
+        "human-user.json": aUserSchema({ "x-auth-methods": { password: { enabled: false } } }),
+      },
       flows: { "default-login.json": aLoginFlow() },
       policies: { "authentication.json": anAuthenticationPolicy() },
     });
@@ -150,5 +152,72 @@ describe("MfaRoutes.warnings", () => {
     const warnings = new MfaRoutes(aProject(preset, rerouted)).warnings;
 
     expect(warnings).toEqual([`${PREFIX}${routes}${SUFFIX}`]);
+  });
+
+  it("judges a flow whose schema is a pointer to one held elsewhere", () => {
+    const config = aConfig({
+      schemas: {
+        "human-user.json": {
+          kind: "schema-url",
+          $id: "https://example.com/schemas/human-user.json",
+          url: "https://example.com/schemas/human-user.json",
+        },
+      },
+      flows: {
+        "default-login.json": aLoginFlow({
+          userSchema: "https://example.com/schemas/human-user.json",
+        }),
+      },
+      policies: { "authentication.json": anAuthenticationPolicy() },
+    });
+
+    const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual([
+      `${PREFIX}"submit" on step "password" and "submit" on step "register-password"${SUFFIX}`,
+    ]);
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "an unknown email goes on to create a password",
+      "user_not_found",
+      '"submit" on step "register-password"',
+    ],
+    ["a provider account that is not found ends the flow", "sso_user_not_found", ""],
+  ])("follows the account when %s", (_name, outcome, route) => {
+    const collected = outcome === "user_not_found" ? ["email"] : [];
+    const config = aConfig({
+      flows: {
+        "default-login.json": {
+          name: "default-login",
+          user_schema: "human-user",
+          purposes: { login: "identifier" },
+          steps: [
+            {
+              name: "identifier",
+              fields: collected,
+              actions: [],
+              transitions: {
+                [outcome]: outcome === "user_not_found" ? "register-password" : "done",
+              },
+            },
+            {
+              name: "register-password",
+              fields: ["x-auth-methods#password"],
+              on_success: "create_user",
+              actions: [{ name: "submit", kind: "submit" }],
+              transitions: { submit: "done" },
+            },
+            { name: "done", complete: "show" },
+          ],
+        },
+      },
+      policies: { "authentication.json": anAuthenticationPolicy() },
+    });
+
+    const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual(route === "" ? [] : [`${PREFIX}${route}${SUFFIX}`]);
   });
 });
