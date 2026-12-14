@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"syscall/js"
+
+	"github.com/zitadel/nextgen/internal/workerhost"
 )
 
 func (h *PasswapHasher) offload(ctx context.Context, op, encoded, target string) (string, error) {
@@ -21,7 +23,7 @@ func (h *PasswapHasher) offload(ctx context.Context, op, encoded, target string)
 	ch := make(chan string, 1)
 	cb := js.FuncOf(func(_ js.Value, args []js.Value) any { ch <- args[0].String(); return nil })
 	defer cb.Release()
-	js.Global().Call("ngHash", string(payload), cb)
+	workerhost.Host.Call("ngHash", string(payload), cb)
 	var result struct{ State, Value string }
 	if json.Unmarshal([]byte(<-ch), &result) != nil {
 		return "", ErrHashingBusy

@@ -52,6 +52,7 @@ edit("cmd/server/server.go",
     (("httpServer := &http.Server{", "// startJobsEngine builds"),
      'return serveWorker(handler)\n}\n\n'),
     ("pinger.Start()", "// No periodic service ping in a request-scoped runtime."))
+inject("internal/workerhost/host.go", "host.go.inc")
 inject("cmd/server/worker.go", "handler.go.inc")
 edit("cmd/cloud-launcher/main.go",
     (("func main() {","// errPrepareFailed"), """

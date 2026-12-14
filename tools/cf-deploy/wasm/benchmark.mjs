@@ -12,7 +12,7 @@ if (
   !/^[a-f0-9]{40}$/.test(sha) ||
   !/^[a-f0-9]{64}$/.test(token) ||
   !modes.length ||
-  modes.some((m) => !["container", "wasm", "hyperdrive"].includes(m))
+  modes.some((m) => !["container", "wasm", "hyperdrive", "durable"].includes(m))
 )
   throw Error("Expected a release SHA and engine names");
 const browser = await chromium.launch({ headless: true });
@@ -24,7 +24,7 @@ try {
       await ctx.addCookies([
         {
           name: "__Host-ng4022",
-          value: mode === "hyperdrive" ? `hd.${token}` : token,
+          value: mode === "hyperdrive" ? `hd.${token}` : mode === "durable" ? `do.${token}` : token,
           url: `${base}/`,
           secure: true,
           httpOnly: true,
@@ -70,12 +70,13 @@ try {
           h["cf-placement"],
           h["x-nextgen-wasm-error"],
           (h["x-nextgen-wasm-timing"] || h["server-timing"])
-            ?.match(/(?:boot|tcp|pg|hash|hash_failed);dur=[0-9.]+/g)
+            ?.match(/(?:boot|tcp|pg|hash|hash_failed|queue);dur=[0-9.]+/g)
             ?.join(", "),
           Number(h["x-nextgen-wasm-memory"]) || null,
           h["x-nextgen-trace"] || null,
           h["x-nextgen-span"] || null,
           Number(h["x-nextgen-wall"]) || null,
+          h["x-nextgen-wasm-pool"] || null,
         ]);
       }
       return out;

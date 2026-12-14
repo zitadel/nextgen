@@ -6,7 +6,7 @@ out="$tools/dist/wasm"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out/image"
-cp "$lab"/{cloudflare.config.ts,worker.mjs,restore.mjs} "$tools"/{package.json,vite.config.ts} "$out/"
+cp "$lab"/{cloudflare.config.ts,worker.mjs,restore.mjs,runtime.mjs} "$tools"/{package.json,vite.config.ts} "$out/"
 cp "$tools/dist/api/release.json" "$out/release.json"
 cp "$lab/Dockerfile" "$out/image/"
 ln -sfn ../../node_modules "$out/node_modules"

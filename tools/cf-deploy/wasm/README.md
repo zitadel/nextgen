@@ -86,3 +86,27 @@ travel and time between requests.
 After the experiment unset the variable, redeploy without the binding and
 retire only the temporary pool and role by their recorded IDs. The preview
 deployment token does not need Hyperdrive management permissions.
+
+## Warm direct connection in a Durable Object
+
+Use `durable` as an engine name. The runner prefixes the opt-in cookie with
+`do.`. After verifying and stripping the cookie, the API Worker sends the
+request through the private Wasm Worker to one EU Login object per release.
+The first lookup hints at Western Europe. Check the observed placement and
+database latency before interpreting results. The ordinary native route,
+direct Wasm and Hyperdrive modes remain available.
+
+The object owns the Go instance, callbacks and direct pgx pool. The pool
+verifies TLS, the preview database and role on connect. It allows two
+connections, checks for idle clients every 15 seconds and retires them
+after a minute idle or ten minutes of age. An eviction or disconnect can
+force a new connection. Each object serializes requests while its Go
+callbacks are active. The queue is separate from the ordinary Worker.
+The object writes no persistent state.
+
+Check `X-Nextgen-Wasm-Pool` on the four login POSTs. A warm-capable runtime
+sets `warm` to 1. A request using an existing connection reports zero
+`opened`. Check pgx acquisitions and queries alongside these counts.
+`queue` measures time before dispatch using the Worker clock. Exclude the
+initial warmup and report reconnects separately. A fast sequential login
+does not establish concurrent throughput.

@@ -7,6 +7,9 @@ import (
 	"errors"
 	"net"
 	"syscall/js"
+	"time"
+
+	"github.com/zitadel/nextgen/internal/workerhost"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,7 +26,7 @@ func ResetWorkerPool() {
 func configureWorker(p *pgxpool.Config) error {
 	c := p.ConnConfig
 	ca := x509.NewCertPool()
-	if !ca.AppendCertsFromPEM([]byte(js.Global().Get("ngCA").String())) {
+	if !ca.AppendCertsFromPEM([]byte(workerhost.Host.Get("ngCA").String())) {
 		return errors.New("no CA bundle")
 	}
 	c.TLSConfig = &tls.Config{RootCAs: ca, ServerName: c.Host, MinVersion: tls.VersionTLS12}
@@ -31,6 +34,12 @@ func configureWorker(p *pgxpool.Config) error {
 	c.DialFunc = dial
 	c.LookupFunc = func(context.Context, string) ([]string, error) { return []string{"127.0.0.1"}, nil }
 	p.MinConns = 0
+	if workerhost.Warm {
+		p.MaxConns = 2
+		p.MaxConnIdleTime = time.Minute
+		p.HealthCheckPeriod = 15 * time.Second
+		p.MaxConnLifetime = 10 * time.Minute
+	}
 	before := p.BeforeConnect
 	p.BeforeConnect = func(ctx context.Context, cfg *pgx.ConnConfig) error {
 		if before != nil {
@@ -38,11 +47,11 @@ func configureWorker(p *pgxpool.Config) error {
 				return err
 			}
 		}
-		hd := js.Global().Get("ngHyper")
+		hd := workerhost.Host.Get("ngHyper")
 		if hd.IsNull() || hd.IsUndefined() {
 			return nil
 		}
-		if cfg.Database != "preview_cf_pr_4022_454ae7bf" {
+		if workerhost.Warm || cfg.Database != "preview_cf_pr_4022_454ae7bf" {
 			return errors.New("unexpected Hyperdrive target")
 		}
 		// These credentials work only on the local binding socket. Hyperdrive
@@ -56,11 +65,11 @@ func configureWorker(p *pgxpool.Config) error {
 	}
 	after := p.AfterConnect
 	p.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
-		// The binding describes the local endpoint. Check the actual origin
-		// before handing a Hyperdrive connection to the application.
+		// Check the actual origin of a warm direct or Hyperdrive connection
+		// before handing it to the application.
 		// Use the extended protocol here. The simple protocol failed during
 		// connection setup on the live Hyperdrive binding.
-		if hd := js.Global().Get("ngHyper"); !hd.IsNull() && !hd.IsUndefined() {
+		if hd := workerhost.Host.Get("ngHyper"); workerhost.Warm || (!hd.IsNull() && !hd.IsUndefined()) {
 			var ok bool
 			err := conn.QueryRow(ctx, `SELECT current_database() = 'preview_cf_pr_4022_454ae7bf'
 				AND NOT pg_has_role(current_user, 'postgres', 'MEMBER')
@@ -69,7 +78,7 @@ func configureWorker(p *pgxpool.Config) error {
 				AND NOT has_schema_privilege(current_user, 'zitadel_nextgen', 'CREATE')`,
 				pgx.QueryExecModeExec).Scan(&ok)
 			if err != nil || !ok {
-				return errors.New("unexpected Hyperdrive origin or privileges")
+				return errors.New("unexpected origin or privileges")
 			}
 		}
 		if after != nil {
@@ -77,7 +86,7 @@ func configureWorker(p *pgxpool.Config) error {
 				return err
 			}
 		}
-		js.Global().Call("ngConnected")
+		workerhost.Host.Call("ngConnected")
 		return nil
 	}
 	return nil
@@ -103,7 +112,7 @@ func dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	return openWorkerSocket(false)
 }
 func openWorkerSocket(hyperdrive bool) (net.Conn, error) {
-	jsConn, err := await(js.Global().Call("ngConnect", hyperdrive))
+	jsConn, err := await(workerhost.Host.Call("ngConnect", hyperdrive))
 	if err != nil {
 		return nil, err
 	}

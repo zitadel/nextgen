@@ -34,12 +34,14 @@ export default defineConfig({
       ...(release.experiment?.id
         ? { HYPERDRIVE: bindings.hyperdrive({ id: release.experiment?.id }) }
         : {}),
+      LOGIN: bindings.durableObject({ worker: name, exportName: "Login" }),
       HASH: bindings.durableObject({ worker: name, exportName: "Hasher" }),
       CLOUD_DATABASE_URL: bindings.secret(),
       MASTER_KEY_PEM_B64: bindings.secret(),
       CRON_SECRET: bindings.secret(),
     },
     exports: {
+      Login: exports.durableObject({ storage: "sqlite" }),
       Hasher: exports.durableObject({ storage: "sqlite", container: hasher }),
     },
   },

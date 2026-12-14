@@ -1,6 +1,7 @@
 import { connect } from "cloudflare:sockets";
 import { DurableObject } from "cloudflare:workers";
 import { restore } from "./restore.mjs";
+import { LoginRuntime } from "./runtime.mjs";
 import roots from "./roots.bin";
 import release from "./release.json" with { type: "json" };
 
@@ -45,14 +46,13 @@ export class Hasher extends DurableObject {
   }
 }
 
-let runtime,
-  queue = Promise.resolve();
-async function boot(env) {
+async function boot(env, host, key) {
   // pgx uses the bundled roots in socket.go. There is no system trust store on js/wasm.
   const dsn = new URL(env.CLOUD_DATABASE_URL);
   dsn.searchParams.delete("sslrootcert");
   const { go, local } = await restore({
     ...release.launcher,
+    NG_WASM_HOST: key,
     PORT: "8080",
     NEXTGEN_SERVER_DATA_DIR: "/tmp",
     NEXTGEN_PLATFORM_ROOT_USER_ID: "user_platformadmin",
@@ -62,10 +62,10 @@ async function boot(env) {
     MASTER_KEY_PEM_B64: env.MASTER_KEY_PEM_B64,
     CRON_SECRET: env.CRON_SECRET,
   });
-  globalThis.ngCA = new TextDecoder().decode(roots);
+  host.ngCA = new TextDecoder().decode(roots);
   const ready = new Promise((resolve, reject) => {
-    globalThis.ngReady = resolve;
-    globalThis.ngFail = (stage) => reject(new Error(stage));
+    host.ngReady = resolve;
+    host.ngFail = (stage) => reject(new Error(stage));
   });
   await Promise.race([
     ready,
@@ -76,22 +76,23 @@ async function boot(env) {
   return local;
 }
 
-async function execute(req, env) {
+async function execute(req, env, runtime, wait) {
+  const { host } = runtime;
   const db = new URL(env.CLOUD_DATABASE_URL);
   if (!db.hostname.endsWith(".psdb.cloud") || db.port !== "6432") throw Error("target");
   const pooled = req.headers.get("X-Nextgen-Database") === "hyperdrive";
   const hd = pooled ? env.HYPERDRIVE : null;
   if (pooled && (!hd?.database || !hd.user || !hd.password)) throw Error("binding");
-  globalThis.ngHyper = hd;
-  const timings = [];
+  host.ngHyper = hd;
+  const timings = [`queue;dur=${wait}`];
   const sockets = new Set();
   // First socket dial to first usable pgx connection, including TLS and authentication.
   let dialStart;
-  globalThis.ngConnected = () => {
+  host.ngConnected = () => {
     if (typeof dialStart === "number") timings.push(`pg;dur=${Date.now() - dialStart}`);
     dialStart = false;
   };
-  globalThis.ngConnect = async (usePool) => {
+  host.ngConnect = async (usePool) => {
     if (usePool !== pooled) throw Error("target");
     dialStart ??= Date.now();
     const start = Date.now();
@@ -110,7 +111,7 @@ async function execute(req, env) {
       close: () => socket.close().catch(() => {}),
     };
   };
-  globalThis.ngHash = async (payload, done) => {
+  host.ngHash = async (payload, done) => {
     const start = Date.now();
     let answer = "";
     try {
@@ -130,16 +131,16 @@ async function execute(req, env) {
     }
   };
   try {
-    if (!runtime) {
+    if (!runtime.instance) {
       const start = Date.now();
-      runtime = await boot(env);
+      await runtime.start((key) => boot(env, host, key));
       timings.push(`boot;dur=${Date.now() - start}`);
     }
     const headers = Object.fromEntries([...req.headers].map(([k, v]) => [k, [v]]));
     delete headers["x-nextgen-database"];
     const body = new Uint8Array(await req.arrayBuffer());
     const { status, raw, data } = await new Promise((resolve) => {
-      globalThis.ngHandle(req.method, req.url, JSON.stringify(headers), body, (status, raw, data) =>
+      host.ngHandle(req.method, req.url, JSON.stringify(headers), body, (status, raw, data) =>
         resolve({ status, raw, data }),
       );
     });
@@ -148,49 +149,67 @@ async function execute(req, env) {
       if (/^(?:content-length|transfer-encoding|connection)$/i.test(k)) continue;
       for (const value of values) output.append(k, value);
     }
+    output.set(
+      "X-Nextgen-Wasm-Pool",
+      JSON.stringify({ warm: Number(host.warm), opened: sockets.size }),
+    );
     output.set("Server-Timing", timings.join(", "));
     output.set("X-Nextgen-Wasm-Timing", timings.join(", "));
-    output.set("X-Nextgen-Wasm-Memory", String(runtime.exports.mem.buffer.byteLength));
+    output.set("X-Nextgen-Wasm-Memory", String(runtime.instance.exports.mem.buffer.byteLength));
     return new Response([204, 205, 304].includes(status) || req.method === "HEAD" ? null : data, {
       status,
       headers: output,
     });
   } finally {
-    await Promise.allSettled([...sockets].map((socket) => socket.close()));
-    globalThis.ngHyper = null;
-    globalThis.ngHash = globalThis.ngConnect = globalThis.ngConnected = undefined;
+    // Warm sockets live inside the object. pgx closes them on idle timeout,
+    // expiry or failure. Other Workers must finish all I/O in this request.
+    if (!host.warm || !runtime.instance) {
+      await Promise.allSettled([...sockets].map((socket) => socket.close()));
+    }
+    host.ngHyper = null;
+    host.ngHash = host.ngConnect = host.ngConnected = undefined;
   }
 }
 
+async function serve(req, env, runtime) {
+  try {
+    return await runtime.run((wait) => execute(req, env, runtime, wait));
+  } catch (e) {
+    const stage = [
+      "target",
+      "binding",
+      "configuration",
+      "config",
+      "key",
+      "server",
+      "exit",
+    ].includes(e.message)
+      ? e.message
+      : "runtime";
+    return new Response(null, { status: 503, headers: { "X-Nextgen-Wasm-Error": stage } });
+  }
+}
+
+// Only reachable through the private Worker after the API verified the
+// benchmark cookie. The object name changes with the code and credentials.
+export class Login extends DurableObject {
+  runtime = new LoginRuntime(true);
+
+  fetch(req) {
+    if (req.headers.get("X-Nextgen-Database") !== "durable") {
+      return new Response(null, { status: 403 });
+    }
+    return serve(req, this.env, this.runtime);
+  }
+}
+
+const plain = new LoginRuntime(false);
 export default {
   async fetch(req, env) {
-    // This benchmark runs one journey at a time. Never reuse request I/O in another invocation.
-    const previous = queue;
-    let release;
-    queue = new Promise((resolve) => {
-      release = resolve;
-    });
-    await previous;
-    try {
-      return await execute(req, env);
-    } catch (e) {
-      const stage = [
-        "target",
-        "binding",
-        "configuration",
-        "config",
-        "key",
-        "server",
-        "exit",
-      ].includes(e.message)
-        ? e.message
-        : "runtime";
-      return new Response(null, {
-        status: 503,
-        headers: { "X-Nextgen-Wasm-Error": stage },
-      });
-    } finally {
-      release();
+    if (req.headers.get("X-Nextgen-Database") === "durable") {
+      const ns = env.LOGIN.jurisdiction("eu");
+      return ns.get(ns.idFromName(release.slot), { locationHint: "weur" }).fetch(req);
     }
+    return serve(req, env, plain);
   },
 };

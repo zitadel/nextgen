@@ -87,7 +87,8 @@ async function serve(req: Request, env: Env) {
       if (choice.length) {
         const value = choice[0].slice("__Host-ng4022=".length);
         const hyperdrive = value.startsWith("hd.");
-        const token = hyperdrive ? value.slice(3) : value;
+        const durable = value.startsWith("do.");
+        const token = hyperdrive || durable ? value.slice(3) : value;
         if (
           (hyperdrive && !release.experiment) ||
           choice.length !== 1 ||
@@ -101,11 +102,17 @@ async function serve(req: Request, env: Env) {
         const remaining = cookies.filter((c) => c !== choice[0]).join("; ");
         if (remaining) next.headers.set("Cookie", remaining);
         else next.headers.delete("Cookie");
-        next.headers.set("X-Nextgen-Database", hyperdrive ? "hyperdrive" : "direct");
+        next.headers.set(
+          "X-Nextgen-Database",
+          hyperdrive ? "hyperdrive" : durable ? "durable" : "direct",
+        );
         const res = await env.WASM.fetch(next);
         const result = new Response(res.body, res);
         result.headers.set("Cache-Control", "no-store");
-        result.headers.set("X-Nextgen-Engine", hyperdrive ? "hyperdrive" : "wasm");
+        result.headers.set(
+          "X-Nextgen-Engine",
+          hyperdrive ? "hyperdrive" : durable ? "durable" : "wasm",
+        );
         return result;
       }
     }

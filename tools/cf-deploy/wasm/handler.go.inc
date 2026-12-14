@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"syscall/js"
 
+	"github.com/zitadel/nextgen/internal/workerhost"
+
 	"github.com/zitadel/nextgen/internal/storage/dialect/postgres"
 )
 
 var WorkerConfig string
 
-func FailWorker(stage string) { js.Global().Call("ngFail", stage) }
+func FailWorker(stage string) { workerhost.Host.Call("ngFail", stage) }
 
 func StartWorker() {
 	cfg, err := readConfig("")
@@ -32,7 +34,7 @@ func StartWorker() {
 }
 
 func serveWorker(handler http.Handler) error {
-	js.Global().Set("ngHandle", js.FuncOf(func(_ js.Value, a []js.Value) any {
+	workerhost.Host.Set("ngHandle", js.FuncOf(func(_ js.Value, a []js.Value) any {
 		go func() {
 			done := a[4]
 			defer func() {
@@ -55,7 +57,9 @@ func serveWorker(handler http.Handler) error {
 			}
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
-			postgres.ResetWorkerPool()
+			if !workerhost.Warm {
+				postgres.ResetWorkerPool()
+			}
 			res := rec.Result()
 			defer res.Body.Close()
 			out, _ := json.Marshal(res.Header)
@@ -65,6 +69,6 @@ func serveWorker(handler http.Handler) error {
 		}()
 		return nil
 	}))
-	js.Global().Call("ngReady")
+	workerhost.Host.Call("ngReady")
 	select {}
 }
