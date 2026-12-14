@@ -78,6 +78,8 @@ var runtimePlaneOperations = []runtimeRow{
 // should end with the user is undecided.
 var selfServiceOperations = []string{
 	"UpdateMyPassword",
+	"DeleteMyPasskey",
+	"UpdateMyPasskey",
 	"GetMySession",
 	"GetMySessionCsrfToken",
 	"RevokeMySession",

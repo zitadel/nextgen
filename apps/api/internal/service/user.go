@@ -101,6 +101,21 @@ type PatchMyUserInput struct {
 	Attributes map[string]any
 }
 
+// DeleteMyPasskeyInput is a user removing one of their own passkeys.
+type DeleteMyPasskeyInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self      domain.Self
+	PasskeyID string
+}
+
+// RenameMyPasskeyInput is a user renaming one of their own passkeys.
+type RenameMyPasskeyInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self      domain.Self
+	PasskeyID string
+	Name      string
+}
+
 // ChangeMyPasswordInput is a user changing their own password.
 type ChangeMyPasswordInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
@@ -237,6 +252,11 @@ type UserService interface {
 	// ChangeMyPassword sets the caller's own password, after checking the one
 	// they have now when they have one, and ends the user's other sessions.
 	ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) error
+	// DeleteMyPasskey removes one of the caller's passkeys, unless it is the
+	// only way they can sign in. It needs a recent sign-in.
+	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
+	// RenameMyPasskey changes the name of one of the caller's own passkeys.
+	RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (*domain.UserPasskey, error)
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -301,13 +321,10 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 	defer end(&err)
 
 	for _, action := range actions {
-		// Every password set runs through here, whoever built its action, so
-		// this is where it learns whose tokens a new password ends.
-		if setPassword, ok := action.(*SetPasswordUserAction); ok {
-			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
-		}
-		if deleteUser, ok := action.(*DeleteUserAction); ok {
-			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
+		// Every password set and passkey removal runs through here, whoever
+		// built its action, so this is where it learns whose tokens it ends.
+		if ender, ok := action.(interface{ EndPersonalAccessTokensIn(string) }); ok {
+			ender.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
 		err = action.Prepare(ctx)
 		if err != nil {
@@ -1303,6 +1320,54 @@ func (s *userService) verifyCurrentPassword(ctx context.Context, projectID strin
 	}
 	endVerify(&verifyErr)
 	return verifyErr
+}
+
+// DeleteMyPasskey implements [UserService]. The schema the release pins is
+// read before the transaction: it decides what else counts as a way in.
+func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.DeleteMyPasskey")
+	defer end(&err)
+
+	user, err := s.ownUser(ctx, input.Self)
+	if err != nil {
+		return err
+	}
+	methods, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
+	if err != nil {
+		return err
+	}
+	return s.ApplyActions(ctx, NewDeletePasskeyUserAction(
+		input.Self.ProjectID(),
+		input.Self.UserID(),
+		input.Self.SessionID(),
+		input.PasskeyID,
+		methods,
+	))
+}
+
+// RenameMyPasskey renames the caller's passkey by its ID, in the caller's project
+// and user. A passkey they do not have answers user.passkey_not_found, as one that
+// does not exist does.
+//
+// @param input carries the caller and the passkey ID and the new name.
+// @returns the renamed passkey, read back after the write, or an error when the passkey is not the caller's or the write fails.
+func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (_ *domain.UserPasskey, err error) {
+	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
+	defer end(&err)
+
+	err = s.ApplyActions(ctx, NewRenamePasskeyUserAction(input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID(), input.PasskeyID, input.Name))
+	if err != nil {
+		return nil, err
+	}
+	passkey, err := s.v2Pool.Statements().GetUserPasskey(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), input.Self.ProjectID()),
+		database.Equal(database.Col(domain.UserPasskeyFieldUserID), input.Self.UserID()),
+		database.Equal(database.Col(domain.UserPasskeyFieldID), input.PasskeyID),
+	))
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the renamed passkey")
+	}
+	return passkey, nil
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {

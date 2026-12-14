@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
@@ -391,6 +392,24 @@ func VerifyPasskeyRegistration(challenge *PasskeyRegistrationChallenge, attestat
 		Name:            name,
 		VerifiedAt:      &now,
 	}, nil
+}
+
+// PasskeyNameMaxLength is the longest name a passkey can carry, in characters.
+const PasskeyNameMaxLength = 64
+
+// NormalizePasskeyName is the rule of a passkey rename: the name
+// without its surrounding spaces, which is 1 to [PasskeyNameMaxLength]
+// characters long. A blank name, or a longer one, is refused.
+//
+// @param name the name as the caller sent it.
+// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank or
+// too long.
+func NormalizePasskeyName(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || utf8.RuneCountInString(trimmed) > PasskeyNameMaxLength {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must be 1 to 64 characters, not blank.")
+	}
+	return trimmed, nil
 }
 
 // Fallback passkey names, used when registration carries no caller-supplied

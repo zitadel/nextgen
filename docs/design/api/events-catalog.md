@@ -168,7 +168,8 @@ event's payload equals its `correlation_id`.
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.password.failed`,
-  `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
+  `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
+  `auth.factor.passkey.renamed`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
@@ -249,7 +250,7 @@ tracked below.
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | `ExchangeSession` replaced a previous session token (revoked token id from the exchange outcome) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set)_ |
-| A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
+| A password set or a passkey removal ended a person's personal access tokens (`SetPasswordUserAction`, `DeletePasskeyUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set` or `passkey_removed`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
 | A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), someone else set their password (`setUserPassword`), or the user was deleted (`deleteUser`); none when it ended none, except an administrator's, which is written whatever it ended | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked`, `password_set` or `user_deleted`), `count` (the grants that ended; absent when none did); `user_id` column set, `entity_id` empty |
 | A person disconnected one app (`revokeMyConsent`, `RevokeConsent`): its consent, refresh grants and unredeemed codes end | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`app_disconnected`); `user_id` and `client_id` columns set, `entity_id` empty |
 | `DeleteUserByID` ended the user's personal access tokens (none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`user_deleted`), `type` (`personal_access_token`), `count`; `user_id` column set, `entity_id` empty |
@@ -312,6 +313,8 @@ tracked below.
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | A user changes their own password with a wrong current password (`ChangeMyPassword`; written before the request is refused, `entity_id` / `factor_id` = the password row id; the password is not recorded) | `auth.factor.password.failed` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = credential id) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = credential id, the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

@@ -247,6 +247,14 @@ func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.Change
 	return errors.New("unexpected ChangeMyPassword")
 }
 
+func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
+	return errors.New("unexpected DeleteMyPasskey")
+}
+
+func (s *stubQueryUsersService) RenameMyPasskey(context.Context, service.RenameMyPasskeyInput) (*domain.UserPasskey, error) {
+	return nil, errors.New("unexpected RenameMyPasskey")
+}
+
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
 	return nil, errors.New("unexpected SearchUsers")
 }
@@ -270,6 +278,8 @@ func TestUserErrorResponseStatus(t *testing.T) {
 		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
 		{"a stale sign-in is forbidden", domain.ErrUserSignInRequired(), http.StatusForbidden},
 		{"the root account is forbidden", domain.ErrUserRootProtected(), http.StatusForbidden},
+		{"a missing passkey is not found", domain.ErrUserPasskeyNotFound(), http.StatusNotFound},
+		{"the last way in is a conflict", domain.ErrUserLastSignInMethod(), http.StatusConflict},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

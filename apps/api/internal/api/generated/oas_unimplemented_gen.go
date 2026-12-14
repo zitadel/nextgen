@@ -694,6 +694,35 @@ func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantP
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteMyPasskey implements deleteMyPasskey operation.
+//
+// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
+// password the project lets them use and no linked account, the request answers `409`
+// `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count as a
+// way in here. A passkey that does not exist, or belongs to another user, answers `404`
+// `user.passkey_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `auth.factor.passkey.removed`. Their sessions stay open. The browser or password manager still holds
+// its copy of the passkey.
+//
+// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// DELETE /users/me/passkeys/{passkey_id}
+func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (r DeleteMyPasskeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteTeamMembership implements deleteTeamMembership operation.
 //
 // Removes a user from a team, and revokes the user's grants that are limited to that team.
@@ -2558,6 +2587,27 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 //
 // POST /flows/{flow_id}/submit
 func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (r SubmitFlowStepRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateMyPasskey implements updateMyPasskey operation.
+//
+// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+// transports and its last-used time stay as they are. The answer is the renamed passkey, as
+// `listMyPasskeys` shows it.
+//
+// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+// and changes nothing. No recent sign-in is required.
+//
+// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// PATCH /users/me/passkeys/{passkey_id}
+func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (r UpdateMyPasskeyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

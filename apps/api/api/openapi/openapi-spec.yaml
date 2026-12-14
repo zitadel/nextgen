@@ -208,6 +208,8 @@ paths:
     $ref: endpoints/users/me/identity_links/methods.yaml
   /users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
+  /users/me/passkeys/{passkey_id}:
+    $ref: endpoints/users/me/passkeys/by_id/methods.yaml
   /users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
   /users/me/personal_access_tokens:
@@ -406,6 +408,10 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
+  auth.factor.passkey.removed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-removed.yaml
+  auth.factor.passkey.renamed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-renamed.yaml
   auth.factor.password.failed:
     $ref: endpoints/events/webhooks/auth-factor-password-failed.yaml
   auth.factor.password.set:
