@@ -29552,7 +29552,7 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password, unlinking a provider\naccount or removing a passkey ended their personal access tokens, one event\nstands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password, unlinking a provider\naccount or removing a passkey ended their personal access tokens, one event\nstands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n\nA `password_set` event looks the same for a session and for a personal access\ntoken. For a session, the payload carries only `reason`, and the event names\nthe session that ended with `session_id`. For personal access tokens, `type`\nis `personal_access_token` and `count` says how many ended.\n",
         "properties": {
           "reason": {
             "type": "string",

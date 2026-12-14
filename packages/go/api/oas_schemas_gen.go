@@ -12984,6 +12984,10 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 // When setting a person's password, unlinking a provider account or removing a passkey ended their
 // personal access tokens, one event stands for all of them and says so. When a refresh grant ended
 // because someone revoked it, `reason` says who.
+//
+// A `password_set` event looks the same for a session and for a personal access token. For a session,
+// the payload carries only `reason`, and the event names the session that ended with `session_id`. For
+// personal access tokens, `type` is `personal_access_token` and `count` says how many ended.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
