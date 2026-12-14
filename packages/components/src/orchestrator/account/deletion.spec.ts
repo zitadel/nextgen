@@ -3,6 +3,7 @@ import { describe, expect, vi } from "vitest";
 
 import type { ZlButton } from "../../atoms/zl-button.js";
 import type { ZlField } from "../../atoms/zl-field.js";
+import { otherTab, type OtherTabFixtures } from "../../../tests/other-tab.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 import type { ZitadelMyElement } from "./element.js";
 
@@ -79,6 +80,8 @@ async function confirmDeletion(element: Element): Promise<void> {
   await enabled(element);
   await press(element, "[data-confirm]");
 }
+
+const deletionTest = accountTest.extend<OtherTabFixtures>({ otherTab });
 
 describe("the deletion section", () => {
   accountTest("asks before deleting, and can be cancelled", async ({ api, mount }) => {
@@ -157,6 +160,18 @@ describe("the deletion section", () => {
       expect(signedOut).toMatchObject([{ display: "", identifier: "alice@acme.com" }]);
     });
   });
+
+  deletionTest(
+    "tells the other tabs once the account is deleted",
+    async ({ api, mount, otherTab }) => {
+      api.use(accepted());
+      const element = mount("zitadel-my-deletion");
+
+      await confirmDeletion(element);
+
+      await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
+    },
+  );
 
   accountTest("deletes on Return in the typed field", async ({ api, mount }) => {
     api.use(accepted());

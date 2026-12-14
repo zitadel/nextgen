@@ -3,6 +3,7 @@ import { state } from "lit/decorators.js";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
+import { SessionBroadcast } from "../../session/broadcast.js";
 import { baseHostStyles, t } from "../../styles/index.js";
 import { LocaleController } from "../locale-controller.js";
 import type { Locale } from "../locales/index.js";
@@ -194,6 +195,7 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
   protected async signedOut(deleted = false): Promise<void> {
     const detail = { display: this.session.display, identifier: this.session.identifier, deleted };
     this.sessionEnded(deleted);
+    SessionBroadcast.shared()?.announce("signed-out");
     await emit(this, "zitadel-signout", detail, { waitForListeners: true });
   }
 }
