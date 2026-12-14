@@ -57,8 +57,8 @@ type SetPasswordInput struct {
 	// SelfService is true when the user sets their own password. Only then
 	// does the password policy compare it with the user's kept passwords: an
 	// administrator setting it, or a new user, has none to compare with, and an
-	// administrator must not learn whether a guess matches an old one. No
-	// caller sets it yet; the self-service change and reset journeys will.
+	// administrator must not learn whether a guess matches an old one.
+	// ChangeMyPassword sets it.
 	SelfService bool
 	// SessionID is the session of a self-service set, which its event records.
 	SessionID string
