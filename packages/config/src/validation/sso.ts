@@ -255,16 +255,6 @@ export function ssoRules(tree: ProjectTree): ProjectIssue[] {
       if (schema === undefined || sso === undefined || schemaPath === undefined) {
         continue;
       }
-      if (step.providers.length > 0 && !sso.enabled) {
-        onStep(
-          "sso/flow-enables-sso",
-          path,
-          "",
-          step.name,
-          (steps) =>
-            `${stepsText(steps)}: offers sso_providers but "sso" is not an enabled authentication method in ${schemaPath}. Enable it there, or remove sso_providers.`,
-        );
-      }
       for (const slug of step.providers) {
         if (sso.enabled && !sso.providers.includes(slug)) {
           onStep(

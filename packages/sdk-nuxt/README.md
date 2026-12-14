@@ -8,8 +8,8 @@ Nuxt module, Nitro middleware, and helpers for Zitadel.
 pnpm add @zitadel/sdk-nuxt@latest
 ```
 
-There are two ways to wire the SDK. **The module is what `zitadel setup`
-scaffolds** and the recommended path; the direct-middleware surface remains
+There are two ways to wire the SDK. **The module is the recommended
+path**; the direct-middleware surface remains
 for hand-rolled setups.
 
 ## Requirements
@@ -39,8 +39,8 @@ seeds server-side auth state, hydrates it on the client, and calls
 `configureZitadel()` from runtime config), and auto-imports the
 composables — no `server/middleware/auth.ts`, no manual plugin.
 
-It takes three settings. Nuxt itself loads only `.env`; `zitadel setup` writes
-all three to `.env.local` and the module registration to `nuxt.config.ts`.
+It takes three settings. Nuxt itself loads only `.env`; `zitadel project create`
+writes all three to `.env.local`, and you register the module in `nuxt.config.ts`.
 `nuxt dev` reads them from the environment, or from `.env.local` when the
 environment has none:
 
@@ -221,7 +221,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 `useSession` from `@zitadel/sdk-nuxt/components` is the hook that `sdk-vue` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```vue
 <script setup lang="ts">

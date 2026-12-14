@@ -199,6 +199,21 @@ describe("@zitadel/sdk-nuxt module", () => {
     expect(runtime.zitadel).toMatchObject(options);
   });
 
+  it("protects no route unless the app lists some", async () => {
+    const runtime = await install();
+
+    expect(runtime.zitadel.protectedRoutes).toEqual([]);
+  });
+
+  it("hands the server a copy of the protected routes, not the list from nuxt.config", async () => {
+    const protectedRoutes = ["/admin*"];
+
+    const runtime = await install({ zitadel: { protectedRoutes } });
+
+    expect(runtime.zitadel.protectedRoutes).toEqual(["/admin*"]);
+    expect(runtime.zitadel.protectedRoutes).not.toBe(protectedRoutes);
+  });
+
   it("declares the options it was not given, so NUXT_ZITADEL_* can set them at runtime", async () => {
     const runtime = await install();
 
@@ -324,7 +339,7 @@ describe("@zitadel/sdk-nuxt module", () => {
     const runtime = await install({
       dev: true,
       envLocal: [
-        "# written by zitadel setup",
+        "# written by zitadel project create",
         "ZITADEL_URL=",
         "export NUXT_PUBLIC_ZITADEL_PROJECT_ID='proj #1' # quoted",
         "ZITADEL_PROJECT_SECRET=sk_#1 # comment",

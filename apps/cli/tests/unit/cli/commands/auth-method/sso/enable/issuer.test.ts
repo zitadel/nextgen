@@ -9,6 +9,7 @@ import { ZitadelError } from "@/lib/errors";
 import { it } from "@tests/fixtures";
 import { makeProject, setUpProject } from "@tests/helpers/local-project";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * The origin a set-up Project's app serves from.
@@ -24,18 +25,18 @@ describe("ReadIssuer", () => {
     const cwd = await setUpProject(dir);
     await writeFile(join(cwd, ".env.local"), `ZITADEL_ISSUER=${ISSUER}\n`);
 
-    const { issuer } = await new ReadIssuer({ cwd, env: process.env }).run({
+    const { issuer } = await new ReadIssuer({ folder: Folder.of(cwd), env: process.env }).run({
       flags: { server: undefined, env: undefined, envFile: undefined },
     });
 
     expect(issuer).toBe(ISSUER);
   });
 
-  it("refuses a Project that was never set up, with the next move", async ({ dir }) => {
+  it("refuses a Project that was never created, with the next move", async ({ dir }) => {
     const cwd = await makeProject(dir);
 
     const error = await rejectionOf(() => {
-      return new ReadIssuer({ cwd, env: process.env }).run({
+      return new ReadIssuer({ folder: Folder.of(cwd), env: process.env }).run({
         flags: { server: undefined, env: undefined, envFile: undefined },
       });
     });
@@ -44,8 +45,8 @@ describe("ReadIssuer", () => {
     expect(error).toMatchObject({
       code: "E_VALIDATION",
       message: "This project has no development issuer",
-      hint: "Set the project up first, or set ZITADEL_ISSUER to the origin your app serves from.",
-      nextCommands: [{ id: "setup" }],
+      hint: "Create the project first, or set ZITADEL_ISSUER to the origin your app serves from.",
+      nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
     });
   });
 });

@@ -109,26 +109,6 @@ export async function stagedFiles(cwd: string): Promise<string[]> {
 }
 
 /**
- * The paths the repository has under version control, relative to `cwd`.
- *
- * @param cwd - A directory in the repository.
- * @returns The tracked paths under it.
- */
-export async function trackedFiles(cwd: string): Promise<string[]> {
-  return lines(await git(cwd, "ls-files", "-z"), "\0");
-}
-
-/**
- * The subject of every commit on the branch checked out in `cwd`, newest first.
- *
- * @param cwd - A directory in the repository.
- * @returns The subjects.
- */
-export async function commitSubjects(cwd: string): Promise<string[]> {
-  return lines(await git(cwd, "log", "--format=%s"), "\n");
-}
-
-/**
  * The paths git ignores in the repository at `cwd`, by `git check-ignore`,
  * which reads every ignore source the way `git add` does. Paths need not exist.
  *

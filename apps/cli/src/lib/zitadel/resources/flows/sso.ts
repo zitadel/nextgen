@@ -792,7 +792,7 @@ export class SsoGenerator {
   }
 
   /**
-   * Whether a password step is the one `setup` wrote, however many providers it
+   * Whether a password step is the one `project create` wrote, however many providers it
    * offers.
    *
    * @remarks

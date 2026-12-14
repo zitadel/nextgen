@@ -1,3 +1,4 @@
+import { ProjLastOwnerError } from "@zitadel/api/generated/errors";
 import type { CreateTeamMembership201, GetTeam200 } from "@zitadel/api/generated/model";
 
 import { ApiService } from "@/lib/backend/api-service";
@@ -124,7 +125,7 @@ export class TeamService extends ApiService {
       await this.client.deleteTeamMembership(teamId, userId);
       return { outcome: "removed" };
     } catch (error) {
-      if (error instanceof ConflictError && error.serverCode === "proj.last_owner") {
+      if (error instanceof ConflictError && error.cause instanceof ProjLastOwnerError) {
         return { outcome: "last-owner" };
       }
       throw error;

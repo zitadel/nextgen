@@ -224,7 +224,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await editBehindTheIndex(dir, "[]");
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).toContain("+[]");
   });
@@ -233,7 +233,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { ".zitadel/schemas/new.json": '{ "added": true }\n' });
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).toContain('+{ "added": true }');
   });
@@ -242,7 +242,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { [MARKER]: '{ "edited": true }\n' });
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).toContain(MARKER);
   });
@@ -251,7 +251,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { [MARKER]: '{ "edited": true }\n', "README.md": "# app\n\nedited\n" });
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).not.toContain("README.md");
   });
@@ -260,7 +260,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { "templates/login.liquid": "<p>edited</p>\n" });
 
-    const diff = await diffConfigAgainst(dir, sha, false, ["templates/login.liquid"]);
+    const diff = await diffConfigAgainst(dir, sha, ["templates/login.liquid"]);
 
     expect(diff).toContain("+<p>edited</p>");
   });
@@ -269,7 +269,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { "templates/login.liquid": "<p>edited</p>\n" });
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).not.toContain("login.liquid");
   });
@@ -278,7 +278,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { ".zitadel/secret": '{ "project_secret": "sk_live" }\n' });
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).not.toContain("sk_live");
   });
@@ -287,7 +287,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, { [POLICY]: '{ "config": { "min_length": 12 } }\n' });
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).toContain('+{ "config": { "min_length": 12 } }');
   });
@@ -303,7 +303,7 @@ describe("diffConfigAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, files);
 
-    const diff = await diffConfigAgainst(dir, sha, false);
+    const diff = await diffConfigAgainst(dir, sha);
 
     expect(diff).toBe("");
   });
@@ -311,7 +311,7 @@ describe("diffConfigAgainst", () => {
   it("returns null when the commit is not in this repository's history", async ({ dir }) => {
     await aCleanCommit(dir);
 
-    const diff = await diffConfigAgainst(dir, UNKNOWN_COMMIT, false);
+    const diff = await diffConfigAgainst(dir, UNKNOWN_COMMIT);
 
     expect(diff).toBeNull();
   });
@@ -419,7 +419,7 @@ describe("diffConfigFilesAgainst", () => {
       '.zitadel/flows/say "hi".json': "{}\n",
       ".zitadel/flows/émigré.json": "{}\n",
     });
-    const shown = await diffConfigAgainst(dir, sha, false);
+    const shown = await diffConfigAgainst(dir, sha);
 
     const files = await diffConfigFilesAgainst(dir, sha);
 

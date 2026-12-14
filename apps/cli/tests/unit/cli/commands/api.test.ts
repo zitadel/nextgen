@@ -11,6 +11,9 @@ import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { type Answer, answering } from "@tests/helpers/keyboard";
 import { runCliForTest, stripAnsi } from "@tests/helpers/run-cli";
 import { asTerminal } from "@tests/fixtures/terminal";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
+import { aSignIn } from "@tests/helpers/sign-in";
 
 // The prompts of `zitadel api` run without an operation. The specs run the
 // built CLI, which bundles its own prompts, so a prompt is answered only by
@@ -119,6 +122,119 @@ describe("zitadel api for an operation that needs no credential", () => {
   });
 });
 
+/**
+ * Signs the person in at the server every run here names, in the test's own
+ * config home.
+ *
+ * @param dir - The test's directory.
+ */
+async function signedIn(dir: string): Promise<void> {
+  vi.stubEnv("XDG_CONFIG_HOME", dir);
+  const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: dir });
+  if (configDir === undefined) {
+    throw new Error("the test's config home does not resolve");
+  }
+  await new SignInStore(signInsPath(configDir)).write("http://localhost:8080", aSignIn());
+}
+
+describe("zitadel api as the person signed in", () => {
+  it("calls an operation of another project as you", async ({ dir }) => {
+    await signedIn(dir);
+
+    const envelope = await api(dir, "getIdp", "idp_1", "--project", "proj_other", "--dry-run");
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_other" },
+    });
+  });
+
+  it("reads the person signed in, wherever the folder is linked", async ({ dir }) => {
+    await signedIn(dir);
+
+    const envelope = await api(dir, "getMyUser", "--dry-run");
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/users/me" },
+    });
+  });
+
+  it("calls your home project where no project was set up", async ({ dir }) => {
+    await signedIn(dir);
+
+    const envelope = await apiIn(await makeProject(dir), "getIdp", "idp_1", "--dry-run");
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_platform" },
+    });
+  });
+
+  it("changes your home project only once --project names it", async ({ dir }) => {
+    await signedIn(dir);
+    const cwd = await makeProject(dir);
+
+    expect(await failed(cwd, "deleteVariable", "FOO", "--dry-run")).toMatchObject({
+      status: "error",
+      code: "E_VALIDATION",
+      message:
+        "Nothing names the project to change on http://localhost:8080, and a change acts as you only on a project you name",
+    });
+    expect(
+      await apiIn(cwd, "deleteVariable", "FOO", "--project", "proj_platform", "--dry-run"),
+    ).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/variables/FOO?project_id=proj_platform" },
+    });
+  });
+
+  it("refuses --project on an operation that reads the person, which names no project", async ({
+    dir,
+  }) => {
+    await signedIn(dir);
+    const cwd = await makeProject(dir, { linked: true });
+
+    expect(await failed(cwd, "getMyUser", "--project", "proj_other", "--dry-run")).toMatchObject({
+      status: "error",
+      message:
+        "getMyUser reads the person who calls it, not a project, so --project has nothing to name",
+    });
+  });
+});
+
+/** Run `zitadel api` in `cwd` as a script does, and read the envelope it answers with. */
+async function failed(cwd: string, ...argv: string[]): Promise<unknown> {
+  const { stdout } = await runCliForTest([
+    "api",
+    ...argv,
+    "--cwd",
+    cwd,
+    "--no-telemetry",
+    "--server",
+    "http://localhost:8080",
+    "--json",
+  ]);
+  return JSON.parse(stdout) as unknown;
+}
+
+describe("zitadel api --project on an operation that needs no credential", () => {
+  it("fills the project --project names", async ({ dir }) => {
+    const envelope = await api(
+      dir,
+      "getProjectClaimWindow",
+      "--project",
+      "proj_other",
+      "--dry-run",
+    );
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/projects/proj_other/claim/window" },
+    });
+  });
+});
+
 describe("zitadel api, rendered for a terminal", () => {
   it("answers with the response and one footer, drawing no box", async ({ dir }) => {
     const cwd = await makeProject(dir, { linked: true });
@@ -151,7 +267,7 @@ describe("zitadel api for an operation the CLI cannot call", () => {
   it("suggests listing what it can call", () => {
     const error = ((): unknown => {
       try {
-        readOperation("getMyUser", undefined);
+        readOperation("getMySession", undefined);
       } catch (thrown) {
         return thrown;
       }

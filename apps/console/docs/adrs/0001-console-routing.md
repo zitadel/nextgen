@@ -231,7 +231,7 @@ the sidebar.
 > link with `project: undefined`, so `_authed` does not retain the selection
 > and the guard asks for a project as D22 has it.
 
-> **Amendment (2026-11-11, design decision D38):** a selected project stays
+> **Amendment (2026-11-11, design decision D36):** a selected project stays
 > selected above every project. This replaces D34's `project: undefined` links
 > and D27's pill: on Projects and `/settings` the account list's rows open in
 > the selected project, and the pill names it. With none selected the pill
@@ -263,7 +263,7 @@ the sidebar.
 > The pill's list offers the platform in a section of its own above the
 > projects and checks the row the pill stands for; choosing the platform keeps
 > a list screen the root has and otherwise opens Projects. This replaces
-> D36's kept selection, D38's pill on Projects and `/settings` and D42's
+> D36's kept selection and its pill on Projects and `/settings`, and D42's
 > `All projects` for the root.
 
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the
@@ -316,6 +316,13 @@ the sidebar.
 > beneath it shows that list under a heading row that leads back to the
 > project's landing, `/`. The root Settings are the platform project's and may
 > list other pages than a project's; only the way they open is shared.
+
+> **Amendment (2026-12-07, Console ADR 0005 §2):** an open team shows a list
+> of its own too. `/teams/$teamId` is a layout route
+> (`routes/_authed/teams/$teamId/route.tsx`) that reads the team and draws its
+> header; its pages are routes beneath it with `nav.view: "team"` (Overview,
+> Users). The list sits under a heading row that leads back to Teams. Its
+> rows' paths carry `$teamId`, which each link keeps from the URL.
 
 ## Consequences
 

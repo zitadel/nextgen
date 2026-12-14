@@ -4,14 +4,17 @@ description: |
   template. `config` is the policy to evaluate, checked exactly as a publish
   checks it. `input` is what the operation's request carries, in the
   operation's own terms. `facts` states what the operation would look up at
-  runtime. The policy catalog lists the fields each policy accepts.
+  runtime. A policy that several operations evaluate names the operation in
+  `operation`. The policy catalog lists the fields each policy accepts.
 oneOf:
   - $ref: client-admit-evaluate-request.yaml
   - $ref: password-set-evaluate-request.yaml
   - $ref: user-create-evaluate-request.yaml
+  - $ref: authentication-evaluate-request.yaml
 discriminator:
   propertyName: policy
   mapping:
     client_admission: client-admit-evaluate-request.yaml
     password: password-set-evaluate-request.yaml
     sign_up: user-create-evaluate-request.yaml
+    authentication: authentication-evaluate-request.yaml

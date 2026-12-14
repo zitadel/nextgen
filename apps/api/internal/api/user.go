@@ -20,6 +20,10 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 	if params.TeamID.IsSet() {
 		teamID = new(string(params.TeamID.Value))
 	}
+	var ownerTeamID *string
+	if params.LifecycleOwnerTeamID.IsSet() {
+		ownerTeamID = new(string(params.LifecycleOwnerTeamID.Value))
+	}
 
 	attributes, err := convertUsingJson[map[string]any](req.Attributes)
 	if err != nil {
@@ -32,12 +36,18 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 			return nil, err
 		}
 	}
+	if ownerTeamID != nil {
+		if err := h.requireLifecycleOwner(ctx, string(params.ProjectID)); err != nil {
+			return nil, err
+		}
+	}
 
 	user, err := h.userService.CreateUser(ctx, service.CreateUserInput{
-		ProjectID:  string(params.ProjectID),
-		TeamID:     teamID,
-		SchemaURL:  req.Schema,
-		Attributes: *attributes,
+		ProjectID:            string(params.ProjectID),
+		TeamID:               teamID,
+		LifecycleOwnerTeamID: ownerTeamID,
+		SchemaURL:            req.Schema,
+		Attributes:           *attributes,
 	})
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
@@ -54,6 +64,10 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 		if errors.Is(err, errResourceGone) {
 			return &api.DeleteUserNoContent{}, nil
 		}
+		return nil, err
+	}
+	// Not even the root account deletes itself: configuration names it.
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
@@ -373,6 +387,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 
 	input := service.PatchUserInput{
 		ProjectID: projectID,
@@ -411,6 +428,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
 
@@ -664,7 +684,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code:
+	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserPasswordHashingBusy().Code:
 		// Retry-After is set by OgenErrorHandler: no ResponseWriter reaches

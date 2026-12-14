@@ -62,7 +62,7 @@ export class Policies extends Collection<Policy> {
   }
 
   /**
-   * The password policy, which `setup` writes and keeps.
+   * The password policy, which `project create` writes and keeps.
    *
    * @returns The password policy at its file, or
    *   `undefined` when there is none.
@@ -76,7 +76,7 @@ export class Policies extends Collection<Policy> {
   }
 
   /**
-   * The sign-up policy, which `setup` writes and keeps.
+   * The sign-up policy, which `project create` writes and keeps.
    *
    * @returns The sign-up policy at its file, or
    *   `undefined` when there is none.

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"slices"
 )
 
 type ShutdownFunc func(context.Context) error
@@ -13,8 +14,8 @@ type ShutdownFuncs struct {
 
 func (sfs *ShutdownFuncs) Exec(ctx context.Context) error {
 	var err error
-	for i := len(sfs.funcs) - 1; i >= 0; i-- {
-		err = errors.Join(err, sfs.funcs[i](ctx))
+	for _, v := range slices.Backward(sfs.funcs) {
+		err = errors.Join(err, v(ctx))
 	}
 	return err
 }

@@ -50,9 +50,7 @@ type flowDefinitionStatements struct{ statement }
 
 func newFlowDefinitionStatements(client queryExecutor) flowDefinitionStatements {
 	return flowDefinitionStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

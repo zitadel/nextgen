@@ -59,7 +59,7 @@ type ProjectService interface {
 	// configuration error — otherwise the deployment's first-created
 	// project. Returns (nil, nil) while no project exists yet: the server
 	// never creates the default project, the customer's integration
-	// (`zitadel setup` → POST /projects) does.
+	// (`zitadel project create` → POST /projects) does.
 	DefaultProject(ctx context.Context, cfgProjectID string) (*domain.Project, error)
 
 	// Update applies the fields req names and leaves the rest of the project
@@ -172,7 +172,7 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
 		}
-		if err := emitAuthzGranted(ctx, stmts, asgn); err != nil {
+		if err := emitAuthzGranted(ctx, stmts, asgn, nil, nil); err != nil {
 			return err
 		}
 		project.OwningTeamID = team.ID
@@ -244,7 +244,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
 		}
-		if err := emitAuthzGranted(ctx, tx.Statements(), asgn); err != nil {
+		if err := emitAuthzGranted(ctx, tx.Statements(), asgn, nil, nil); err != nil {
 			return err
 		}
 		if own != nil {
@@ -275,8 +275,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		err = mapStorageError(err)
 		// Callback failures are already domain errors (create/schema/flow). Only
 		// wrap unexpected commit/infrastructure failures as commit errors.
-		var de domain.Error
-		if errors.As(err, &de) {
+		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")
@@ -338,7 +337,9 @@ func emitProjectCreated(ctx context.Context, stmts EventStatements, project *dom
 	})
 }
 
-func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment) error {
+// emitAuthzGranted records authz.granted. actorID and actorType are optional;
+// when set they name the actor in place of the request context.
+func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment, actorID *string, actorType *domain.EventActorType) error {
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthzGranted,
 		Category:   domain.EventCategoryAdmin,
@@ -346,6 +347,8 @@ func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.Auth
 		EntityType: "authz_assignment",
 		EntityID:   a.ID,
 		UserID:     a.PrincipalUserID(),
+		ActorID:    actorID,
+		ActorType:  actorType,
 		Payload: domain.AuthzGrantedPayload{
 			PrincipalType: a.PrincipalType.String(),
 			PrincipalID:   a.PrincipalID,
@@ -405,7 +408,7 @@ func (s *projectService) DefaultProject(ctx context.Context, cfgProjectID string
 	// The deployment's first-created project is the default. Deterministic
 	// (created_at ascending) so every replica answers the same, and cheap
 	// enough to resolve per runtime.json request — no cached state to
-	// invalidate when `zitadel setup` creates the first project.
+	// invalidate when `zitadel project create` creates the first project.
 	//
 	// The platform project is skipped: it is infrastructure (the claiming
 	// humans and their personal teams, ADR 046 §2), never the deployment's

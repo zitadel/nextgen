@@ -86,3 +86,20 @@ func EvaluateThroughGate(ctx context.Context, engine *policy.Engine, resolver Po
 	}
 	return bound.evaluate(ctx, decisionSubject{userID: in.UserID, confirmed: in.Confirmed}, in.Recording, in.Context)
 }
+
+// ResolveSchemaErrorForTest exposes resolveSchemaError for Unavailable mapping tests.
+func ResolveSchemaErrorForTest(err error) error {
+	return resolveSchemaError(err)
+}
+
+// EmitThroughRecordingSchemaStoreForTest runs CreateJSONSchema through the
+// store that wraps schema inserts with schema.created (CreateSchemaByUrl path).
+func EmitThroughRecordingSchemaStoreForTest(ctx context.Context, stmts AllStatements, schema *domain.JSONSchema) error {
+	return recordingSchemaStore{stmts}.CreateJSONSchema(ctx, schema)
+}
+
+// FlowAuthAttemptsWithRoot sets the root account NewFlowEngine passes on.
+func FlowAuthAttemptsWithRoot(a *FlowAuthAttempts, root domain.RootAccount) *FlowAuthAttempts {
+	a.root = root
+	return a
+}

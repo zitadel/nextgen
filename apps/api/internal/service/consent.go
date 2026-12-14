@@ -106,12 +106,34 @@ func (s *consentService) RevokeMine(ctx context.Context, input RevokeMyConsentIn
 	ctx, end := startSpan(ctx, "ConsentService.RevokeMine")
 	defer end(&err)
 
-	if _, err := s.db.Statements().RevokeConsent(ctx, input.ProjectID, input.UserID, input.ConsentID); err != nil {
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		revoked, err := tx.Statements().RevokeConsent(ctx, input.ProjectID, input.UserID, input.ConsentID)
+		if err != nil {
+			return err
+		}
+		// The consent goes with its client's grants and unredeemed codes for
+		// the person, so the revoke is recorded like the one that ends every
+		// app's: one auth.token.revoked for the person, naming the client.
+		// It is written whether or not a grant ended, since the consent did.
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthTokenRevoked,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  input.ProjectID,
+			EntityType: refreshGrantEntity,
+			UserID:     input.UserID,
+			ClientID:   revoked.ClientID,
+			Payload:    domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonAppDisconnected},
+		})
+	})
+	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrConsentNotFound()
 		}
 		if mapped := mapStorageError(err); mapped != err {
 			return mapped
+		}
+		if _, ok := errors.AsType[domain.Error](err); ok {
+			return err
 		}
 		return domain.ErrInternal(err).WithMessage("failed to revoke the consent")
 	}

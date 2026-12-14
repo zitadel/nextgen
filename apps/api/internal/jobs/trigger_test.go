@@ -123,7 +123,7 @@ func TestTrigger_OutcomeWriteErrorWhileDrainLiveIsHard(t *testing.T) {
 func TestTrigger_StopsAtDeadline(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		store.enqueue(&domain.Job{
 			ID:     fmtJobID(i),
 			Name:   "slow",

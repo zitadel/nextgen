@@ -35,7 +35,7 @@ WHERE project_id = ? AND name = ? AND kind = ?`
 type variableStatements struct{ statement }
 
 func newVariableStatements(client queryExecutor) variableStatements {
-	return variableStatements{statement: statement{client: client}}
+	return variableStatements{client: client}
 }
 
 // GetVariables implements [service.VariableStatements].

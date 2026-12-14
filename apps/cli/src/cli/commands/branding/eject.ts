@@ -14,7 +14,6 @@ import { BRANDING_FILE_SCHEMA_REF, META_SCHEMA_DIR } from "@zitadel/config/meta-
 
 import { ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
@@ -81,8 +80,7 @@ function isBrandingDesign(value: string): value is BrandingDesign {
  * outdated (set up before the dialect existed or changed).
  * Purely local — nothing is uploaded; the first `zitadel deploy` publishes
  * revision 1. Ejecting the template is the last rung of the branding
- * override ladder (docs/design/branding/override-ladder.md); unrelated to
- * `zitadel eject`, which removes the Zitadel integration.
+ * override ladder (docs/design/branding/override-ladder.md).
  */
 export default class BrandingEject extends Telemetered(Promptable(Previewable(BaseCommand))) {
   static override description =
@@ -233,7 +231,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     if (flags.design !== undefined && !isBrandingDesign(flags.design)) {
       throw refusalError(RETIRED_DESIGN_REFUSAL, { design: flags.design });
     }
-    await refuseOutsideProject(this.cwd, "branding files live under .zitadel/.");
+    await refuseOutsideProject(this.folder, "branding files live under .zitadel/.");
     const design =
       flags.design ??
       (this.nonInteractive
@@ -256,7 +254,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     });
     const { branding, template } = getDefaultBrandingConfig(design);
 
-    const folder = Folder.of(this.cwd);
+    const folder = this.folder;
     const filesWritten: string[] = [];
     /**
      * Writes one file of the design, or notes that it would be written on a dry run.
@@ -330,7 +328,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     const brandingMeta = MetaSchemas.of(this.cliVersion).only((file) => {
       return file.path === `${META_SCHEMA_DIR}/branding.json`;
     });
-    const metaWrites = await brandingMeta.write(this.cwd, { dryRun: dryRun });
+    const metaWrites = await brandingMeta.write(this.folder, { dryRun: dryRun });
     for (const artifact of metaWrites.written) {
       if (artifact.kind === "file") {
         filesWritten.push(artifact.path);

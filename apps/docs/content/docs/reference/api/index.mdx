@@ -24,7 +24,7 @@ The API lives under `/api/v1` on the server's origin, and an operation's path fo
 | The hosted preview, the CLI's default | `https://preview.zitadel.com/api/v1` |
 | A server [`zitadel start`](/docs/guides/local-runtime) runs on your machine | `http://localhost:8080/api/v1`, or the next free port for a second directory |
 
-Setup writes the server your app uses to `.env.local` as `ZITADEL_URL`, its origin without the prefix, which the SDKs and the samples on these pages read.
+`project create` writes the server your app uses to `.env.local` as `ZITADEL_URL`, its origin without the prefix, which the SDKs and the samples on these pages read.
 
 The health probes stay at the root of the origin, `/livez` and `/readyz`, where orchestrators look for them; they answer under `/api/v1` too. The OpenAPI document for that deployment is `GET /api/v1/openapi.json`.
 
@@ -44,7 +44,7 @@ Authorization: Bearer <project secret>
 
 The document declares this scheme as OAuth 2.0, with authorization-code and client-credentials flows and their scopes; today the server accepts a project secret for it and no other token.
 
-[`zitadel setup`](/docs/get-started/quickstart) creates your project and writes its secret to `.env.local` as `ZITADEL_PROJECT_SECRET`, and to `.zitadel/secret`. [Create project](/docs/reference/api/projects) (`POST /projects`), which needs no credential, returns it as `project_secret`; no other operation returns it. Keep the secret on a server, out of source control and out of the browser ([Configuration as code](/docs/concepts/repo-config#what-stays-out-of-source-control)).
+[`zitadel project create`](/docs/get-started/quickstart#create-the-project) creates your project and writes its secret to `.env.local` as `ZITADEL_PROJECT_SECRET`, and to `.zitadel/secret`. [Create project](/docs/reference/api/projects) (`POST /projects`), which needs no credential, returns it as `project_secret`; no other operation returns it. Keep the secret on a server, out of source control and out of the browser ([Configuration as code](/docs/concepts/repo-config#what-stays-out-of-source-control)).
 
 ### Session cookie (`sessionCookie`)
 

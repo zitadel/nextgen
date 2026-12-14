@@ -30,7 +30,7 @@ RETURNING pattern, kind`
 type originStatements struct{ statement }
 
 func newOriginStatements(client queryExecutor) originStatements {
-	return originStatements{statement: statement{client: client}}
+	return originStatements{client: client}
 }
 
 // GetOrigin implements [service.OriginStatements].
@@ -110,8 +110,7 @@ func (s originStatements) DeleteOriginByPattern(ctx context.Context, projectID, 
 	err := s.client.QueryRow(ctx, deleteOriginByPatternStmt, projectID, pattern).Scan(&patternOut, &kind)
 	if err != nil {
 		wrapped := wrapError(err)
-		var noRow *database.NoRowFoundError
-		if errors.As(wrapped, &noRow) {
+		if _, ok := errors.AsType[*database.NoRowFoundError](wrapped); ok {
 			return false, nil, nil
 		}
 		return false, nil, wrapped
