@@ -30,6 +30,7 @@ type Row struct {
 	OriginKind string
 	Metadata   []byte
 	DeployedAt time.Time
+	Targets    []byte
 }
 
 // MarshalMetadata converts the deployment metadata into JSON for the metadata
@@ -47,8 +48,8 @@ func MarshalMetadata(m domain.DeploymentMetadata) ([]byte, error) {
 	return json.Marshal(encoded)
 }
 
-// ToDomain converts a scanned row into a domain.Deployment without origins;
-// AttachTargets fills them.
+// ToDomain converts a scanned row into a domain.Deployment, including any
+// inline-aggregated targets.
 func ToDomain(row Row) (*domain.Deployment, error) {
 	var encoded metadata
 	if len(row.Metadata) > 0 {
@@ -76,6 +77,11 @@ func ToDomain(row Row) (*domain.Deployment, error) {
 		actorType = new(domain.EventActorType(*encoded.DeployedByType))
 	}
 
+	targets, err := DecodeTargets(row.Targets)
+	if err != nil {
+		return nil, fmt.Errorf("deployment %q targets: %w", row.ID, err)
+	}
+
 	return &domain.Deployment{
 		ProjectID:  row.ProjectID,
 		ID:         row.ID,
@@ -89,7 +95,30 @@ func ToDomain(row Row) (*domain.Deployment, error) {
 			DeployedByType: actorType,
 		},
 		DeployedAt: row.DeployedAt,
+		Targets:    targets,
 	}, nil
+}
+
+// DecodeTargets decodes the targets column the dialects' deployment reads
+// select beside the deployment row: a JSON array of origin strings. Empty or
+// NULL decodes to nil, matching AttachTargets.
+func DecodeTargets(raw []byte) ([]domain.DeploymentTarget, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var origins []string
+	if err := json.Unmarshal(raw, &origins); err != nil {
+		return nil, err
+	}
+	if len(origins) == 0 {
+		return nil, nil
+	}
+	targets := make([]domain.DeploymentTarget, len(origins))
+	for i, origin := range origins {
+		targets[i] = domain.DeploymentTarget{Origin: origin}
+	}
+	slices.SortFunc(targets, func(a, b domain.DeploymentTarget) int { return cmp.Compare(a.Origin, b.Origin) })
+	return targets, nil
 }
 
 // AttachTargets sets each deployment's targets from rows, sorted by origin.
