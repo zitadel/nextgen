@@ -24,6 +24,9 @@ import type { IconName } from "./zl-icon.js";
  */
 export type ZlFieldType = CreateFlow201StepFieldsItemType;
 
+/** What the field says when its native input holds text the browser cannot read as a value. */
+const BAD_INPUT_MESSAGE = "Enter a complete value.";
+
 /** The HTML input for a wire type: the same name, except for `date_time`. */
 function nativeInputType(type: ZlFieldType): string {
   return type === "date_time" ? "datetime-local" : type;
@@ -201,7 +204,8 @@ export class ZlField extends FormAtom {
     const errorId = `${this.inputId}-error`;
     const successId = `${this.inputId}-success`;
     const helpId = `${this.inputId}-help`;
-    const showError = Boolean(this.error);
+    const errorText = this.displayedError;
+    const showError = Boolean(errorText);
     const showSuccess = Boolean(this.success) && !showError && !this.invalid;
     // The error takes the help text's place while it shows, so the field
     // carries one message under it at a time.
@@ -271,6 +275,8 @@ export class ZlField extends FormAtom {
             aria-describedby=${describedBy || nothing}
             @input=${this.handleInput}
             @change=${this.handleChange}
+            @keyup=${this.revalidate}
+            @focusout=${this.revalidate}
             @keydown=${this.handleKeyDown}
           />
           <slot name="suffix" @slotchange=${this.handleSuffixSlotChange}></slot>
@@ -289,7 +295,7 @@ export class ZlField extends FormAtom {
           ${this.success}
         </div>
         <div class="zr-field__error zr-inline-error" part="error" id=${errorId} role="alert" ?hidden=${!showError}>
-          ${this.error}
+          ${errorText}
         </div>
       </div>
     `;
@@ -327,7 +333,7 @@ export class ZlField extends FormAtom {
     let tone: "default" | "error" | "success" = "default";
     let clearable = true;
 
-    if (this.invalid || this.error) {
+    if (this.invalid || this.displayedError) {
       iconName = "alert-circle";
       tone = "error";
       clearable = false;
@@ -415,12 +421,27 @@ export class ZlField extends FormAtom {
     }
   };
 
+  /** Whether the native input holds text the browser cannot read, such as a partly typed date. */
+  private get hasBadInput(): boolean {
+    return this.inputEl?.validity.badInput === true;
+  }
+
+  /** The error the field shows: the one the host set, else the bad-input message. */
+  private get displayedError(): string {
+    if (this.error) {
+      return this.error;
+    }
+    return this.hasBadInput ? BAD_INPUT_MESSAGE : "";
+  }
+
   private syncFormState(): void {
-    this.internals.setFormValue?.(this.value);
+    this.internals.setFormValue?.(this.hasBadInput ? null : this.value);
     if (this.required && !this.value) {
       this.internals.setValidity?.({ valueMissing: true }, "Please fill out this field.");
     } else if (this.error) {
       this.internals.setValidity?.({ customError: true }, this.error);
+    } else if (this.hasBadInput) {
+      this.internals.setValidity?.({ badInput: true }, BAD_INPUT_MESSAGE);
     } else {
       this.internals.setValidity?.({});
     }
@@ -465,6 +486,7 @@ export class ZlField extends FormAtom {
     const input = event.target as HTMLInputElement;
     this.value = input.value;
     this.syncFormState();
+    this.requestUpdate();
     emit<ZlFieldInputDetail>(
       this,
       "zl-input",
@@ -479,7 +501,17 @@ export class ZlField extends FormAtom {
     const input = event.target as HTMLInputElement;
     this.value = input.value;
     this.syncFormState();
+    this.requestUpdate();
     this.dispatchNativeChange();
+  };
+
+  /**
+   * A partly typed date fires no input event, since its value stays empty, so the
+   * validity of the native input is read again after each key and when focus leaves it.
+   */
+  private revalidate = (): void => {
+    this.syncFormState();
+    this.requestUpdate();
   };
 
   private handleKeyDown = (event: KeyboardEvent): void => {
