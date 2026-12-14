@@ -256,8 +256,10 @@ export class SessionController implements ReactiveController {
    */
   private async loadIdentity({ client, project }: Resolved, signal: AbortSignal): Promise<void> {
     try {
+      let noSession = false;
       const session = await getSession(client, project.projectId).catch((error: unknown) => {
         if (isNoSession(error)) {
+          noSession = true;
           return null;
         }
         throw error;
@@ -277,7 +279,7 @@ export class SessionController implements ReactiveController {
       this.display = display;
       this.identifier = identifier;
       this.userId = userId;
-      this.signedOut = session === null;
+      this.signedOut = noSession;
       this.host.requestUpdate();
       if (changed) {
         this.onIdentityChanged?.();
