@@ -22,6 +22,10 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
 	if err := h.requirePasskeySignIn(ctx, self); err != nil {
 		return nil, err
 	}
@@ -68,6 +72,10 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 		return nil, err
 	}
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
+	if err != nil {
 		return nil, err
 	}
 	if err := h.requirePasskeySignIn(ctx, self); err != nil {

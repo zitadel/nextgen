@@ -161,7 +161,7 @@ func TestMyPasskeys(t *testing.T) {
 		require.NoError(t, err)
 		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
 			ProjectID:  deployed.ID,
-			SchemaURL:  deployPasswordless(t, deployed),
+			SchemaURL:  deployWithout(t, deployed, "password"),
 			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "passkey.deployed@example.com"),
 		})
 		require.NoError(t, err)
@@ -183,6 +183,50 @@ func TestMyPasskeys(t *testing.T) {
 
 		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
 		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
+	})
+
+	t.Run("a registration is refused when the deployed release turns passkey sign-in off", func(t *testing.T) {
+		t.Parallel()
+		deployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		createdUnder := deployWithout(t, deployed, "passkey")
+		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "passkey.off.begin@example.com"),
+		})
+		require.NoError(t, err)
+		client := clientOf(t, harness.CreateActiveSession(t, deployed.ID, user.ID))
+
+		refused := begin(t, client, origin)
+
+		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyDisabled().Code), api.ErrorCode(refused.(*api.CreateMyPasskeyRegistrationForbidden).Type))
+	})
+
+	t.Run("a registration begun before the release turns passkey sign-in off is refused on finish", func(t *testing.T) {
+		t.Parallel()
+		deployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		createdUnder := signInRevision(t, deployed, "passkey", true)
+		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "passkey.off.finish@example.com"),
+		})
+		require.NoError(t, err)
+		client := clientOf(t, harness.CreateActiveSession(t, deployed.ID, user.ID))
+		begun := begin(t, client, origin)
+		require.IsType(t, &api.BeginUserPasskeyRegistrationResponse{}, begun, helpers.MustMarshal(t, begun))
+		deployRevision(t, deployed, signInRevision(t, deployed, "passkey", false))
+
+		refused, err := client.CompleteMyPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{}, api.CompleteMyPasskeyRegistrationParams{
+			RegistrationID: api.AttemptID(begun.(*api.BeginUserPasskeyRegistrationResponse).RegistrationID),
+		})
+
+		require.NoError(t, err)
+		require.IsType(t, &api.CompleteMyPasskeyRegistrationForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyDisabled().Code), api.ErrorCode(refused.(*api.CompleteMyPasskeyRegistrationForbidden).Type))
 	})
 
 	t.Run("a session that signed in long ago can neither add nor remove one", func(t *testing.T) {

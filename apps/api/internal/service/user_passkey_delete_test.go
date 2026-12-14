@@ -119,6 +119,16 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		require.NoError(t, action(false).Apply(t.Context(), stmts))
 	})
 
+	t.Run("a linked account of a provider the schema does not enable is no way in, so the passkey stays", func(t *testing.T) {
+		t.Parallel()
+		stmts := found(t)
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey), nil)
+		removal := service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Passkey: true, SSOConnectionIDs: []string{"conn_enabled"}})
+
+		assert.ErrorIs(t, removal.Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
+	})
+
 	t.Run("the platform project's person loses their personal access tokens", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
