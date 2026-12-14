@@ -8637,13 +8637,6 @@
             },
             {
               "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy"
-            },
-            {
-              "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
               "description": "The visitor signed out in this section, or deleted the account.",
@@ -8663,6 +8656,9 @@
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
               }
+            },
+            {
+              "name": "account-section-busy"
             },
             {
               "name": "zl-session-ended",
@@ -16605,17 +16601,6 @@
             },
             {
               "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
-              "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
               "description": "The visitor signed out in this section, or deleted the account.",
@@ -16623,6 +16608,13 @@
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "name": "account-section-busy",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
               }
             },
             {
@@ -17647,17 +17639,6 @@
             },
             {
               "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
-              "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
               "description": "The visitor signed out in this section, or deleted the account.",
@@ -17665,6 +17646,13 @@
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "name": "account-section-busy",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
               }
             },
             {
@@ -18675,11 +18663,7 @@
               }
             },
             {
-              "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
+              "name": "account-section-busy",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -19681,11 +19665,7 @@
               }
             },
             {
-              "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
+              "name": "account-section-busy",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -20713,17 +20693,6 @@
             },
             {
               "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
-              "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
               "description": "The visitor signed out in this section, or deleted the account.",
@@ -20731,6 +20700,13 @@
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "name": "account-section-busy",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
               }
             },
             {
@@ -21741,11 +21717,7 @@
               }
             },
             {
-              "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
+              "name": "account-section-busy",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -22112,7 +22084,7 @@
               "description": "Follows the busy state of the sections, so the tabs of the others are disabled while one writes.",
               "parameters": [
                 {
-                  "description": "The `zitadel-section-busy` event of a section.",
+                  "description": "The `account-section-busy` event of a section.",
                   "name": "event"
                 }
               ]
@@ -23591,11 +23563,7 @@
               }
             },
             {
-              "type": {
-                "text": "CustomEvent<ZitadelSectionBusyDetail>"
-              },
-              "description": "The section started or finished a write or a sign-out.",
-              "name": "zitadel-section-busy",
+              "name": "account-section-busy",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"

@@ -162,7 +162,7 @@ describe("<zitadel-my-profile>", () => {
     const first = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="first"]');
 
     element.dispatchEvent(
-      new CustomEvent("zitadel-section-busy", {
+      new CustomEvent("account-section-busy", {
         bubbles: true,
         composed: true,
         detail: { section: "first", busy: true },
@@ -173,7 +173,7 @@ describe("<zitadel-my-profile>", () => {
     expect(first()?.disabled).toBe(false);
 
     element.dispatchEvent(
-      new CustomEvent("zitadel-section-busy", {
+      new CustomEvent("account-section-busy", {
         bubbles: true,
         composed: true,
         detail: { section: "first", busy: false },

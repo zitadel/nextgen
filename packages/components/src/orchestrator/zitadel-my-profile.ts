@@ -230,7 +230,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.addEventListener("zitadel-section-busy", this.onSectionBusy);
+    this.addEventListener("account-section-busy", this.onSectionBusy);
     if (typeof window !== "undefined") {
       this.selectFromHash();
       window.addEventListener("hashchange", this.onHashChange);
@@ -239,7 +239,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("zitadel-section-busy", this.onSectionBusy);
+    this.removeEventListener("account-section-busy", this.onSectionBusy);
     if (typeof window !== "undefined") {
       window.removeEventListener("hashchange", this.onHashChange);
     }
@@ -248,7 +248,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   /**
    * Follows the busy state of the sections, so the tabs of the others are disabled while one writes.
    *
-   * @param event - The `zitadel-section-busy` event of a section.
+   * @param event - The `account-section-busy` event of a section.
    */
   private readonly onSectionBusy = (event: Event): void => {
     const detail = (event as CustomEvent<ZitadelSectionBusyDetail>).detail;

@@ -49,7 +49,10 @@ const INITIAL_SECTION_STATE: SectionState = {
 };
 
 /**
- * The detail of `zitadel-section-busy`: which section started or stopped a write, or a sign-out.
+ * The detail of `account-section-busy`, an internal event between an account section and its page:
+ * which section started or stopped a write, or a sign-out.
+ *
+ * @internal
  */
 export interface ZitadelSectionBusyDetail {
   /**
@@ -107,7 +110,6 @@ export interface ZitadelProfileUpdateDetail {
  * @cssstate signed-out - Nobody is signed in.
  * @cssstate confirming - A question or an inline edit is open.
  * @fires {CustomEvent<ZitadelProfileUpdateDetail>} zitadel-profile-update - A write of the section succeeded.
- * @fires {CustomEvent<ZitadelSectionBusyDetail>} zitadel-section-busy - The section started or finished a write or a sign-out.
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The visitor signed out in this section, or deleted the account.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
@@ -351,7 +353,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       ...patch,
     });
     if (patch.busy !== undefined && patch.busy !== wasBusy) {
-      void emit(this, "zitadel-section-busy", { section: section.id, busy: patch.busy });
+      void emit(this, "account-section-busy", { section: section.id, busy: patch.busy });
     }
     this.requestUpdate();
   }
