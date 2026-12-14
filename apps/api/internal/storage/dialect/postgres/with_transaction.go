@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"errors"
+	"github.com/jackc/pgx/v5"
+	"github.com/zitadel/nextgen/internal/pgxbench"
 )
 
 // withTransaction runs fn in a transaction when client can Begin.
@@ -13,6 +15,10 @@ func withTransaction(ctx context.Context, client queryExecutor, fn func(ctx cont
 	b, ok := untraced(client).(beginner)
 	if !ok {
 		return fn(ctx, client)
+	}
+	if _, nested := b.(pgx.Tx); !nested {
+		ctx = pgxbench.Start(ctx, "tx")
+		defer pgxbench.End(ctx, "tx")
 	}
 	ctx, end := startTransaction(ctx, b)
 	defer end(&err)

@@ -27,6 +27,14 @@ const unreleased = import.meta.env.CLOUD_STAGE !== "production";
 // while the functions' check answers human outside Vercel anyway.
 if (import.meta.env.CLOUD_STAGE === "preview") startBotCheck();
 
+// Cloudflare has no cloud functions yet. Keep the built-in preview states
+// and let the console's normal sign-in go directly to the same-origin API.
+const previewScreens = () =>
+  [billingScreen, supportScreen].map((screen) => ({
+    ...screen,
+    load: async () => ({ live: false }),
+  }));
+
 /**
  * The hosted cloud's add-on to the console (Console ADR 0006): what only the
  * cloud's console build carries, through the slots of the console's contract.
@@ -34,17 +42,20 @@ if (import.meta.env.CLOUD_STAGE === "preview") startBotCheck();
  * Support and Email in Settings; the sign-up page; and the sign-in widget's
  * calls through the functions' bot check. All backed by `apps/cloud-functions`.
  */
-export const addon: ConsoleAddon = unreleased
-  ? {
-      Root: CloudRoot,
-      track,
-      screens: [billingScreen, supportScreen, emailScreen],
-      signedOutScreens: [signUpScreen],
-      signInApiBase: SIGN_IN_PREFIX,
-    }
-  : {
-      Root: CloudRoot,
-      track,
-      screens: [billingScreen, supportScreen],
-      signedOutScreens: [signUpScreen],
-    };
+export const addon: ConsoleAddon =
+  import.meta.env.CLOUD_STAGE === "cloudflare-preview"
+    ? { screens: previewScreens() }
+    : unreleased
+      ? {
+          Root: CloudRoot,
+          track,
+          screens: [billingScreen, supportScreen, emailScreen],
+          signedOutScreens: [signUpScreen],
+          signInApiBase: SIGN_IN_PREFIX,
+        }
+      : {
+          Root: CloudRoot,
+          track,
+          screens: [billingScreen, supportScreen],
+          signedOutScreens: [signUpScreen],
+        };

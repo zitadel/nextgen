@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"github.com/zitadel/nextgen/internal/pgxbench"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/zitadel/nextgen/internal/service"
@@ -18,6 +19,8 @@ type beginner interface {
 }
 
 func executeTransaction(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
+	ctx = pgxbench.Start(ctx, "tx")
+	defer pgxbench.End(ctx, "tx")
 	ctx, end := startTransaction(ctx, begin)
 	defer end(&err)
 	tx, err := begin.Begin(ctx)
