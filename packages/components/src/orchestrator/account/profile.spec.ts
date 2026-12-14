@@ -67,7 +67,7 @@ describe("profileFields", () => {
       {},
     );
 
-    expect(plan.options).toEqual(["free", "pro"]);
+    expect(plan?.options).toEqual(["free", "pro"]);
   });
 
   it("keeps the numeric and boolean choices of an enum and drops only null", () => {
@@ -80,8 +80,8 @@ describe("profileFields", () => {
       {},
     );
 
-    expect(level.options).toEqual([1, 2]);
-    expect(flag.options).toEqual([true, false]);
+    expect(level?.options).toEqual([1, 2]);
+    expect(flag?.options).toEqual([true, false]);
   });
 
   it("lists required fields first and the others by name, whatever order the document has", () => {

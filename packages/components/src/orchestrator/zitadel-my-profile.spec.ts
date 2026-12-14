@@ -116,6 +116,7 @@ describe("<zitadel-my-profile>", () => {
     _resetConfigForTesting();
     configureZitadel({ proxyPath: API_BASE, projectId: "test" });
     tabs = [];
+    writerContext = undefined;
     window.history.replaceState(window.history.state, "", window.location.pathname);
     signIn();
     host = document.createElement("div");
@@ -132,9 +133,9 @@ describe("<zitadel-my-profile>", () => {
     server.close();
   });
 
-  function mount(markup = "<test-my-profile></test-my-profile>"): ZitadelMyProfile {
+  function mount(markup = "<test-my-profile></test-my-profile>"): TestProfile {
     host.innerHTML = markup;
-    return host.firstElementChild as ZitadelMyProfile;
+    return host.firstElementChild as TestProfile;
   }
 
   /** Waits until the element shows `expected` in the node `selector` finds. */
@@ -398,8 +399,9 @@ describe("<zitadel-my-profile>", () => {
     });
   });
   it("disables the other tabs while a nested section's real write runs", async () => {
-    server.use(http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })));
-    writerContext = undefined;
+    server.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })),
+    );
     tabs = undefined;
     const element = mount(
       "<test-my-profile><test-my-writer></test-my-writer><test-my-reader></test-my-reader></test-my-profile>",
@@ -407,8 +409,10 @@ describe("<zitadel-my-profile>", () => {
     await vi.waitFor(() => {
       expect(writerContext).toBeDefined();
     });
-    const reader = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="reader"]');
-    const writer = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="writer"]');
+    const reader = () =>
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="reader"]');
+    const writer = () =>
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="writer"]');
     let release: () => void = () => undefined;
     const pending = new Promise<void>((resolve) => {
       release = resolve;
@@ -426,10 +430,11 @@ describe("<zitadel-my-profile>", () => {
   });
 
   it("keeps a nested section's busy signal away from the document", async () => {
-    server.use(http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })));
-    writerContext = undefined;
+    server.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })),
+    );
     tabs = undefined;
-    const element = mount(
+    mount(
       "<test-my-profile><test-my-writer></test-my-writer><test-my-reader></test-my-reader></test-my-profile>",
     );
     await vi.waitFor(() => {

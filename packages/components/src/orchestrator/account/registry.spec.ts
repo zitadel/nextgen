@@ -21,7 +21,8 @@ const UNSET_PROPS: MyTabProps = {
 describe("the embedded tabs of the account page", () => {
   it("does not write an empty lang attribute on an embedded section", () => {
     const host = document.createElement("div");
-    render(MY_TABS[0].render(UNSET_PROPS), host);
+    const details = MY_TABS.find((tab) => tab.id === "details");
+    render(details?.render(UNSET_PROPS), host);
 
     expect(host.firstElementChild?.hasAttribute("lang")).toBe(false);
   });

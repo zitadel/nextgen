@@ -79,6 +79,7 @@ describe("saving a partly typed date (chromium)", () => {
     await expect.poll(() => node('[data-path="birthday"]')).not.toBeNull();
     const field = node('[data-path="birthday"]') as HTMLElement & {
       updateComplete: Promise<boolean>;
+      error: string;
     };
     const native = field.shadowRoot?.querySelector("input") as HTMLInputElement;
     await userEvent.click(native);

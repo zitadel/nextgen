@@ -279,7 +279,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
    */
   override willUpdate(): void {
     super.willUpdate();
-    const gone =!this.tabs.some((tab) => tab.id === this.busySection);
+    const gone = !this.tabs.some((tab) => tab.id === this.busySection);
     if (this.busySection !== "" && (!this.session.userId || gone)) {
       this.busySection = "";
     }
