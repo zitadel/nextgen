@@ -1,7 +1,7 @@
 import { bindings, defineConfig, defineContainer, exports } from "cf/config";
 import * as entrypoint from "./worker.mjs" with { type: "cf-worker" };
 import release from "./release.json" with { type: "json" };
-const name = release.name + "-wasm";
+const name = `${release.name}-wasm`;
 if (name !== "nextgen-cf-pr-4022-wasm" || release.target !== "preview")
   throw Error("Unexpected experiment");
 const hasher = defineContainer({

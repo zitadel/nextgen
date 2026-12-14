@@ -14,9 +14,12 @@ cd "$SOURCE/apps/api"
 python3 "$lab/overlay.py" "$work"
 export CGO_ENABLED=0
 flags=(-trimpath -buildvcs=false -ldflags="-s -w")
+# A virtual package has no directory for go test's chdir or go vet.
+go test -vet=off -c -overlay="$work/native.json" -o "$work/policy.test" ./cmd/benchmark-hash
+"$work/policy.test" -test.v
 GOOS=linux GOARCH=amd64 go build "${flags[@]}" -overlay="$work/native.json" -o "$out/image/hasher" ./cmd/benchmark-hash
 GOOS=js GOARCH=wasm go build "${flags[@]}" -overlay="$work/overlay.json" -tags noconsole -o "$work/full.wasm" ./cmd/cloud-launcher
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/"
+cp -f "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/"
 cp "${CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}" "$out/roots.bin"
 if [[ -z "${WASMOPT:-}" ]]; then
   arch=binaryen-version_134.a-x86_64-linux.tar.gz

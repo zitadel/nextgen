@@ -1,0 +1,64 @@
+# Wasm login experiment on PR 4022
+
+The normal preview serves the console as static assets. A request to the API
+goes through the gateway and the private API Worker. With no benchmark cookie
+that Worker calls its usual Go Container. With the correct cookie it strips
+the cookie and calls a second private Worker, `nextgen-cf-pr-4022-wasm`,
+with a placement hint for Frankfurt.
+
+```text
+                           ┌─ Go Container ───────────────────┐
+Browser → gateway → API ───┤                                  ├→ PlanetScale
+                           └─ Go Wasm Worker ─────────────────┘
+                                    │
+                              private EU object
+                                    │
+                              Go verifier Container
+```
+
+Both engines use the same application role, master key and seeded preview
+database. Only the native launcher migrates and seeds. The verifier has no
+database credentials, no public endpoint and no outbound internet. Its private
+request contains a password, a stored hash where applicable and the policy
+selected by Go. Keep request bodies out of logs. It uses the native
+`HasherFactory` to hash, verify or upgrade under that policy. Transport errors
+map to the existing hashing-busy response. A busy verifier never approves a
+login or doubles as a password-mismatch signal.
+
+## Run a comparison
+
+1. Generate a random 32-byte token as 64 lowercase hex characters. Keep the
+   token file local and private. Set the GitHub environment variable
+   `CF_WASM_BENCH_SHA256` on `cloudflare-preview` to its SHA-256 digest
+   computed over the hex text without a newline. Only this PR reads the switch.
+2. Deploy the PR and wait for the gateway checks. Without that variable a
+   redeploy restores native-only routing. PR cleanup removes both Containers,
+   their Workers and image tags.
+3. Use the repository's e2e Playwright installation. Point
+   `PREVIEW_ADMIN_FILE` at the preview-only email/password JSON and
+   `BENCHMARK_TOKEN_FILE` at the token file. From the repository root run
+
+   ```sh
+   node tools/cf-deploy/wasm/benchmark.mjs "$(git rev-parse HEAD)" container wasm wasm container
+   ```
+
+Each run opens a fresh Chromium context. The host and revision are checked
+before login. The runner measures navigation to the email form, signed-in
+account menu, then a successful explicit projects read. It separately reports
+the four authentication POSTs, checks routing and signs out. Keep warmups
+separate and alternate order. The client blocks other origins.
+
+## Scope
+
+A Go build overlay adapts this revision's launcher and HTTP handler for
+js/wasm. It skips SQLite, embedded console, periodic ping and telemetry
+exporters. Binaryen reduces the code. The build splits out constant data,
+compresses it, and verifies the restored initial memory against the optimized
+module. Cloudflare compiles the code at deploy time.
+
+The Wasm API opens TLS connections to the configured PlanetScale pooler
+through Workers sockets. pgx verifies the server certificate against a
+bundled CA store. Each isolate serializes requests and closes sockets between
+requests. Linear memory measurements exclude JS and runtime overhead.
+This is a single-user latency experiment. It does not establish throughput,
+cold-start frequency, or suitability for serving other workloads.

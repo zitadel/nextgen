@@ -59,7 +59,7 @@ function project() {
       placement: { region: "aws:eu-central-1" },
       env: {
         ...(release.benchmarkHash
-          ? { WASM: bindings.worker({ worker: release.name + "-wasm" }) }
+          ? { WASM: bindings.worker({ worker: `${release.name}-wasm` }) }
           : {}),
         API: bindings.durableObject({
           worker: workers.api,

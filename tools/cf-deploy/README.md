@@ -29,10 +29,13 @@ or zero-downtime guarantee.
 | `-console` | `/console/`, its client-side routes and assets | Console static assets with the console CSP |
 | `-api` | `/console/runtime.json`, Go endpoints, sign-in and readiness | EU Durable Object, on-demand Go Container and runtime secrets |
 
-The gateway drops credentials on requests to both frontend Workers. Only
-the API Worker requests placement near Frankfurt. Each Go deployment starts
+The [optional Wasm experiment](wasm/README.md) on PR 4022 adds one private
+API Worker and its own password verification Container.
+
+The gateway drops credentials on requests to both frontend Workers.
+The API Workers request placement near Frankfurt. Each Go deployment starts
 a fresh Durable Object and the previous Container idles out after three
-minutes. All three backing Workers have workers.dev and preview URLs disabled.
+minutes. All backing Workers have workers.dev and preview URLs disabled.
 
 - Export both Next apps in disposable copies. The public Worker serves the
   exports under their original paths and handles Markdown negotiation, moved

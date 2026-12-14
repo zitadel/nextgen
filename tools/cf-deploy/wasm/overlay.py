@@ -90,4 +90,5 @@ save(z+"metrics.go", "package zotel\n"+(lab/"telemetry.go.inc").read_text()+
 
 (d / "overlay.json").write_text(json.dumps({"Replace": overlay}))
 hash_target = r / "cmd/benchmark-hash/main.go"
-(d / "native.json").write_text(json.dumps({"Replace": {str(hash_target): str(lab/"hash.go.inc")}}))
+(d / "native.json").write_text(json.dumps({"Replace": {str(hash_target): str(lab/"hash.go.inc"),
+ str(hash_target.with_name("main_test.go")):str(lab/"hash_test.go.inc")}}))

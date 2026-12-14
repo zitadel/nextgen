@@ -81,7 +81,14 @@ async function execute(req, env) {
   if (!db.hostname.endsWith(".psdb.cloud") || db.port !== "6432") throw Error("target");
   const timings = [];
   const sockets = new Set();
+  // First socket dial to first usable pgx connection, including TLS and authentication.
+  let dialStart;
+  globalThis.ngConnected = () => {
+    if (typeof dialStart === "number") timings.push(`pg;dur=${Date.now() - dialStart}`);
+    dialStart = false;
+  };
   globalThis.ngConnect = async () => {
+    dialStart ??= Date.now();
     const start = Date.now();
     const socket = connect({ hostname: db.hostname, port: Number(db.port) });
     sockets.add(socket);
@@ -89,7 +96,7 @@ async function execute(req, env) {
     await socket.opened;
     const reader = socket.readable.getReader(),
       writer = socket.writable.getWriter();
-    timings.push("tcp;dur=" + (Date.now() - start));
+    timings.push(`tcp;dur=${Date.now() - start}`);
     return {
       read: () => reader.read(),
       write: (bytes) => writer.write(bytes),
@@ -111,7 +118,7 @@ async function execute(req, env) {
       if (response.ok) answer = await response.text();
     } catch {
     } finally {
-      timings.push((answer ? "hash" : "hash_failed") + ";dur=" + (Date.now() - start));
+      timings.push(`${answer ? "hash" : "hash_failed"};dur=${Date.now() - start}`);
       done(answer);
     }
   };
@@ -119,7 +126,7 @@ async function execute(req, env) {
     if (!runtime) {
       const start = Date.now();
       runtime = await boot(env);
-      timings.push("boot;dur=" + (Date.now() - start));
+      timings.push(`boot;dur=${Date.now() - start}`);
     }
     const headers = Object.fromEntries([...req.headers].map(([k, v]) => [k, [v]]));
     const body = new Uint8Array(await req.arrayBuffer());
@@ -134,6 +141,7 @@ async function execute(req, env) {
       for (const value of values) output.append(k, value);
     }
     output.set("Server-Timing", timings.join(", "));
+    output.set("X-Nextgen-Wasm-Timing", timings.join(", "));
     output.set("X-Nextgen-Wasm-Memory", String(runtime.exports.mem.buffer.byteLength));
     return new Response([204, 205, 304].includes(status) || req.method === "HEAD" ? null : data, {
       status,
@@ -141,7 +149,7 @@ async function execute(req, env) {
     });
   } finally {
     await Promise.allSettled([...sockets].map((socket) => socket.close()));
-    globalThis.ngHash = globalThis.ngConnect = undefined;
+    globalThis.ngHash = globalThis.ngConnect = globalThis.ngConnected = undefined;
   }
 }
 

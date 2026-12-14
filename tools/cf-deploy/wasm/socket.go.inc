@@ -5,9 +5,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"net"
 	"syscall/js"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var workerPool *pgxpool.Pool
@@ -29,6 +31,16 @@ func configureWorker(p *pgxpool.Config) error {
 	c.DialFunc = dial
 	c.LookupFunc = func(context.Context, string) ([]string, error) { return []string{"127.0.0.1"}, nil }
 	p.MinConns = 0
+	after := p.AfterConnect
+	p.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		if after != nil {
+			if err := after(ctx, conn); err != nil {
+				return err
+			}
+		}
+		js.Global().Call("ngConnected")
+		return nil
+	}
 	return nil
 }
 
