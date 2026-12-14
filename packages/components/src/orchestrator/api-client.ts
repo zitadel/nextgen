@@ -120,7 +120,8 @@ export async function exchangeSession(
  * @param client - The API client to send the read with.
  * @param projectId - The project whose session to read; empty reads any.
  * @returns The session, or `null` when it belongs to another project.
- * @throws {ApiError} When the read fails for any other reason.
+ * @throws When the read fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
  */
 export async function getSession(
   client: ZitadelClient,
@@ -157,7 +158,8 @@ export async function getSession(
  * @param projectId - The project whose session to revoke.
  * @returns `true` once this call revoked a session, `false` when there was
  *   none to revoke or the cookie holds another project's session, which stays.
- * @throws {ApiError} When the revoke fails for any other reason.
+ * @throws When the revoke fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
  */
 export async function revokeSession(client: ZitadelClient, projectId: string): Promise<boolean> {
   const params = projectId ? { project_id: projectId } : undefined;

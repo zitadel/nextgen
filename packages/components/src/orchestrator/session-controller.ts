@@ -189,10 +189,10 @@ export class SessionController implements ReactiveController {
    * told only when this call revoked a session. Once revoked, a
    * read still running is stopped, so its answer cannot show the user again.
    *
-   * @param onRevoked - Called once the session is revoked, before
+   * @param onRevoked - Called once the revoke call has resolved, before
    *   `zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu.
-   * @returns `true` once the session is revoked, `false` when sign-out failed or the host was
-   *   removed first.
+   * @returns `true` when the host is still attached after the sign-out, including when there was
+   *   no session left to revoke; `false` when the revoke failed or the host was removed first.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
     this.loading = true;

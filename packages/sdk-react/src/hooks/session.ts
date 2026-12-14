@@ -11,10 +11,8 @@ import type { ZitadelSessionResult } from "./types.js";
  * read that the {@link ZitadelSession} card performs, and every component that is on the page
  * shares that one read, so a header, a menu and a profile link cause one request. The project comes
  * from `configureZitadel()`. The answer is kept for the rest of the page's life, so a component
- * that mounts later reuses it instead of asking again; the store reads again on refresh, on
- * sign-out, when another tab of the site signs in or out with the components, when the Back button
- * restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept
- * until one of these reads again.
+ * that mounts later reuses it instead of asking again; the store reads again as
+ * {@link sessionStore} describes.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.

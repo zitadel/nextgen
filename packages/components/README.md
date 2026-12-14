@@ -381,8 +381,8 @@ the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
 Console's on `localhost`, is left signed in. A session that already ended, in
 another tab or by expiring, signs out without an error. It renders only once
-the read names a user: while it loads, when there is no session or it cannot
-be read, and once signed out without a `post-sign-out-url`, it renders
+the read names a user: while it loads, when there is no session, or when the
+first read fails, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
 another tab of the site signs in or out with the components, when it is attached again, and when
 the Back button restores the page. It updates in place: a sign-in elsewhere
@@ -500,9 +500,10 @@ case, check the session again before you decide, for example with your SDK's
 session hook.
 
 With an SDK, watch its session hook instead, which reads again on the same
-event. A sign-in is announced when `<zitadel-login>` finishes it itself, with
-a `post-sign-in-url`; an app that takes the handoff from `zitadel-flow-complete`
-does not announce one. Only tabs of the same origin (scheme, host and port)
+event. A sign-in is announced when `<zitadel-login>` exchanges the
+handoff itself, either for `post-sign-in-url` or before it returns an
+authorization request to the client; an app that takes the handoff from
+`zitadel-flow-complete` does not announce one. Only tabs of the same origin (scheme, host and port)
 hear each other, so `example.com` and `www.example.com` do not. A browser
 without `BroadcastChannel`, or one that blocks the site's storage, does not hear
 other tabs.
