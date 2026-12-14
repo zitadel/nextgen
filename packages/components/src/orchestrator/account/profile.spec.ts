@@ -61,6 +61,15 @@ describe("profileFields", () => {
     ]);
   });
 
+  it("offers no null choice for a nullable enum", () => {
+    const [plan] = profileFields(
+      { properties: { plan: { type: ["string", "null"], enum: ["free", "pro", null] } } },
+      {},
+    );
+
+    expect(plan.options).toEqual(["free", "pro"]);
+  });
+
   it("lists required fields first and the others by name, whatever order the document has", () => {
     const paths = profileFields(
       {

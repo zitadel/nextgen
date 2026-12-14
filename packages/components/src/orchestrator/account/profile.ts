@@ -98,6 +98,20 @@ function jsonType(property: JsonObject): unknown {
 }
 
 /**
+ * The values a choice offers. A nullable enum lists `null` too, which the server means as unset;
+ * the choice never shows it as a value.
+ *
+ * @param property - The property's schema.
+ * @returns The string values of the enum, or none when the property has no enum.
+ */
+function enumChoices(property: JsonObject): readonly string[] {
+  if (!Array.isArray(property.enum)) {
+    return [];
+  }
+  return property.enum.filter((option): option is string => typeof option === "string");
+}
+
+/**
  * Picks the input of a property from its keywords, as the sign-up flow does.
  *
  * @param property - The property's schema.
@@ -200,7 +214,7 @@ export function profileFields(
             : capitaliseFirst(humaniseFieldName(name)),
         control: control ?? "text",
         value: inputValue(stored, control ?? "text"),
-        options: Array.isArray(property.enum) ? property.enum : [],
+        options: enumChoices(property),
         required: required.includes(name),
         readOnly: readOnly || control === undefined,
       },
