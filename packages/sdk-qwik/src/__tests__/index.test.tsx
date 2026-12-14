@@ -354,6 +354,28 @@ describe("ZitadelLogin", () => {
   });
 });
 
+describe("the account section wrappers", () => {
+  it.each([
+    ["zitadel-my-details", ZitadelMyDetails],
+    ["zitadel-my-sessions", ZitadelMySessions],
+    ["zitadel-my-password", ZitadelMyPassword],
+    ["zitadel-my-accounts", ZitadelMyAccounts],
+    ["zitadel-my-apps", ZitadelMyApps],
+    ["zitadel-my-passkeys", ZitadelMyPasskeys],
+    ["zitadel-my-deletion", ZitadelMyDeletion],
+  ] as const)("passes the children of %s to its slots", async (tag, Section) => {
+    const host = await renderWidget(
+      <Section project={project}>
+        <a slot="actions" href="/help">
+          Help
+        </a>
+      </Section>,
+    );
+
+    expect(host.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+});
+
 describe("ZitadelLogout", () => {
   it("passes its children to the slots of the element", async () => {
     const host = await renderWidget(

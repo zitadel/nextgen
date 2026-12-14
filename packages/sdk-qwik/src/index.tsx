@@ -1145,7 +1145,9 @@ export const ZitadelMyDetails = component$<ZitadelMyDetailsProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-details>
   );
 });
 
@@ -1181,7 +1183,9 @@ export const ZitadelMySessions = component$<ZitadelMySessionsProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-sessions>
   );
 });
 
@@ -1217,7 +1221,9 @@ export const ZitadelMyPassword = component$<ZitadelMyPasswordProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-password>
   );
 });
 
@@ -1253,7 +1259,9 @@ export const ZitadelMyAccounts = component$<ZitadelMyAccountsProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-accounts>
   );
 });
 
@@ -1289,7 +1297,9 @@ export const ZitadelMyApps = component$<ZitadelMyAppsProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-apps>
   );
 });
 
@@ -1325,7 +1335,9 @@ export const ZitadelMyPasskeys = component$<ZitadelMyPasskeysProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-passkeys>
   );
 });
 
@@ -1361,6 +1373,8 @@ export const ZitadelMyDeletion = component$<ZitadelMyDeletionProps>((props) => {
       onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
       ref={ref}
       {...config}
-    />
+    >
+      <Slot />
+    </zitadel-my-deletion>
   );
 });
