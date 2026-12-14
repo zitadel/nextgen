@@ -2,4 +2,4 @@
 "@zitadel/server": patch
 ---
 
-A sign-in or sign-up step that sets or checks a password no longer reads the project a second time to find its password hashing method: it uses the project the request already read.
+Sign-in/sign-up steps and OAuth issuer requests now reuse the already-loaded project on the request context instead of reading the project from the database a second time.
