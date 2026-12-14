@@ -603,5 +603,29 @@ describe("<zitadel-my-profile>", () => {
         expect(window.location.hash).toBe("#/account");
       },
     );
+
+    urlIt(
+      "keeps the tab on screen when the hash names another tab during a write",
+      async ({ mount }) => {
+        tabs = [tab("first"), tab("second")];
+        window.history.replaceState(null, "", "/account#first");
+        const element = mount();
+        await shows(element, "[data-body]", "Body of first");
+        element.shadowRoot?.querySelector<HTMLElement>(".panel")?.dispatchEvent(
+          new CustomEvent("account-section-busy", {
+            bubbles: true,
+            composed: false,
+            detail: { section: "first", busy: true },
+          }),
+        );
+        await element.updateComplete;
+
+        window.history.replaceState(null, "", "/account#second");
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+        await element.updateComplete;
+
+        expect(text(element, "[data-body]")).toBe("Body of first");
+      },
+    );
   });
 });

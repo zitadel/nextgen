@@ -592,7 +592,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     }
     const id = window.location.hash.slice(1);
     const tab = this.tabs.find((candidate) => candidate.id === id);
-    if (tab) {
+    if (tab && !this.isTabDisabled(tab)) {
       this.selected = tab.id;
     }
   }
