@@ -927,7 +927,12 @@ type Invoker interface {
 	// GetMyPasswordState invokes getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
+	// deployment that serves the request, turns password sign-in on; a UI hides its password section when
+	// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+	// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+	// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+	// refused with `rel.not_deployed`.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1150,6 +1155,8 @@ type Invoker interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` is read from the project's newest primary deployment, and a primary release that was
+	// revoked answers `409` with `rel.revoked`.
 	//
 	// GET /users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -2216,6 +2223,50 @@ type Invoker interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UpdateMyPassword invokes updateMyPassword operation.
+	//
+	// Replaces the signed-in user's password. The request carries the current password when the user has
+	// one, and a wrong one answers `user.password_invalid` without changing anything.
+	//
+	// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+	// a first one without a current password. That request needs a recent sign-in, as adding a passkey
+	// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
+	// changes. Such a request needs no `current_password`, and any value it carries is ignored.
+	//
+	// The rule for every change of a way to sign in, and for deleting the account, is the same: it needs a
+	// recent sign-in or the current password. A rename, an email change, a session revoke or an app
+	// disconnect needs neither.
+	//
+	// The new password goes through the same password policy as every other way of setting one, and
+	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+	// A refusal answers `user.password_policy_violation`.
+	//
+	// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+	// the request is refused with `user.password_disabled` before the current password is checked and
+	// nothing changes.
+	//
+	// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens, as
+	// `setUserPassword` does. It ends no client grant: the apps the person connected stay connected. It
+	// also ends every other session of the user, in the same transaction: a browser that signed in before
+	// the change is signed out, and the session that made the request stays signed in. A wrong current
+	// password is not counted against any limit, as at sign-in, so the session cookie is the only thing
+	// that guards it. It emits `auth.factor.password.failed` with the user and the session, never the
+	// password.
+	//
+	// The session that made the request stays signed in, but a password it set or changed is newer than
+	// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
+	// Until it does, such a change is refused with `user.sign_in_required`.
+	//
+	// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+	// `GET /sessions/me/csrf` returns.
+	//
+	// The policy is the one in the release that serves the caller's `Origin`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// PUT /users/me/password
+	UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -9431,7 +9482,12 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // GetMyPasswordState invokes getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
+// deployment that serves the request, turns password sign-in on; a UI hides its password section when
+// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+// refused with `rel.not_deployed`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -12059,6 +12115,8 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+// `enabled` is read from the project's newest primary deployment, and a primary release that was
+// revoked answers `409` with `rel.revoked`.
 //
 // GET /users/{user_id}/password
 func (c *Client) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error) {
@@ -23114,6 +23172,201 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeSubmitFlowStepResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateMyPassword invokes updateMyPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password when the user has
+// one, and a wrong one answers `user.password_invalid` without changing anything.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+// a first one without a current password. That request needs a recent sign-in, as adding a passkey
+// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
+// changes. Such a request needs no `current_password`, and any value it carries is ignored.
+//
+// The rule for every change of a way to sign in, and for deleting the account, is the same: it needs a
+// recent sign-in or the current password. A rename, an email change, a session revoke or an app
+// disconnect needs neither.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+// the request is refused with `user.password_disabled` before the current password is checked and
+// nothing changes.
+//
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens, as
+// `setUserPassword` does. It ends no client grant: the apps the person connected stay connected. It
+// also ends every other session of the user, in the same transaction: a browser that signed in before
+// the change is signed out, and the session that made the request stays signed in. A wrong current
+// password is not counted against any limit, as at sign-in, so the session cookie is the only thing
+// that guards it. It emits `auth.factor.password.failed` with the user and the session, never the
+// password.
+//
+// The session that made the request stays signed in, but a password it set or changed is newer than
+// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
+// Until it does, such a change is refused with `user.sign_in_required`.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// PUT /users/me/password
+func (c *Client) UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error) {
+	res, err := c.sendUpdateMyPassword(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (res UpdateMyPasswordRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateMyPassword"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/users/me/password"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMyPasswordOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/password"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateMyPasswordRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.URLToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UpdateMyPasswordOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateMyPasswordResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

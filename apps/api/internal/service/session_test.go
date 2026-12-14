@@ -831,3 +831,47 @@ func TestSessionService_List_ValidationErrors(t *testing.T) {
 		})
 	}
 }
+
+// A person's own password change ends their other sessions, which is
+// endOtherSessionsAction.
+func TestEndOtherSessionsAction(t *testing.T) {
+	t.Parallel()
+
+	current := &domain.UserPassword{ID: "pw_current", EncodedHash: "hashed:current"}
+
+	t.Run("every session but the caller's ends, and each is recorded", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		events := f.ends("sess_other")
+
+		require.NoError(t, f.change(t))
+
+		require.Len(t, *events, 3)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, (*events)[0].EventType)
+		assert.Equal(t, domain.EventTypeAuthTokenRevoked, (*events)[1].EventType)
+		assert.JSONEq(t, `{"reason":"password_set"}`, string((*events)[1].Payload))
+		assert.Equal(t, domain.EventTypeSessionDeleted, (*events)[2].EventType)
+		assert.JSONEq(t, `{"reason":"revoked"}`, string((*events)[2].Payload))
+	})
+
+	t.Run("with no other session left, only the password is recorded", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		events := f.ends()
+
+		require.NoError(t, f.change(t))
+
+		require.Len(t, *events, 1)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, (*events)[0].EventType)
+	})
+
+	t.Run("sessions that cannot be ended fail the change", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Times(0)
+		f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return(nil, errors.New("database is gone"))
+		f.records()
+
+		assert.ErrorIs(t, f.change(t), domain.ErrInternal(nil))
+	})
+}

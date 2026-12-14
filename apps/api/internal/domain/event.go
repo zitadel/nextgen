@@ -202,6 +202,7 @@ const (
 	EventTypeInvitationCancelled EventType = "invitation.cancelled"
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
+	EventTypeAuthFactorPasswordFailed  EventType = "auth.factor.password.failed"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
 
 	// A project's claim started: a challenge the person claiming it answers

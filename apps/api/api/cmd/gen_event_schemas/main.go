@@ -121,6 +121,7 @@ var payloadByEventType = map[string]string{
 	"invitation.cancelled": "invitation-cancelled-payload.yaml",
 
 	"auth.factor.password.set":     "auth-factor-payload.yaml",
+	"auth.factor.password.failed":  "auth-factor-payload.yaml",
 	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
@@ -301,6 +302,7 @@ var webhookByEventType = map[string]webhookDoc{
 		"or an unaccepted one was deleted by its replacement."},
 
 	"auth.factor.password.set":     {description: "A user's password was set."},
+	"auth.factor.password.failed":  {description: "A user's current password was wrong when they tried to change it. The password is never recorded."},
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +

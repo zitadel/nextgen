@@ -48,6 +48,10 @@ Authority (do not duplicate payload rules or the catalog table here):
   ([ADR 095 §3](../../../../docs/adrs/095-personal-access-tokens.md#3-lifetime)).
 - Set a password only through `SetPasswordUserAction`, which does.
 
+## A recent sign-in is checked under the user's lock
+
+- A write that needs a recent sign-in (a passkey stored, a first password set, a link or passkey removed) takes `LockUserSignInMethods` and then checks the session inside its own transaction, before any write, as `user_identity_unlink.go` does.
+
 ## A carrier hands on its chain
 
 An event's `correlation_id` and `flow_id` come from the request's

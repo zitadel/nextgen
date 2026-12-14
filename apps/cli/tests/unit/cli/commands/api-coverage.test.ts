@@ -67,6 +67,7 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  * is drift.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
+  updateMyPassword: "the end user's own password, on their own session cookie",
   // Bootstrap and the claim flow belong to their own commands.
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",

@@ -92,9 +92,10 @@ policy later.
   got in, and a PAT created in the meantime must not outlive that.
   - Every password set for a user who exists goes through one action
     (`SetPasswordUserAction`), and that action ends them. The person's own
-    change and the reset through a login flow are not built; they will set
-    the password through the same action and so end PATs without further
-    work.
+    change is built (`PUT /users/me/password`, on the session cookie, with
+    the current password) and sets the password through the same action, so
+    it ends PATs. The reset through a login flow is not built; it will do
+    the same.
   - **On a default deployment nothing triggers it yet.** `setUserPassword`
     is the only operation that replaces a password, and it takes a project
     secret only: no session, no person's token and no PAT. The reserved

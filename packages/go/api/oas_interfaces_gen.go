@@ -45,6 +45,10 @@ type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
 
+type AuthFactorPasswordFailedRes interface {
+	authFactorPasswordFailedRes()
+}
+
 type AuthFactorPasswordSetRes interface {
 	authFactorPasswordSetRes()
 }
@@ -711,6 +715,10 @@ type TeamMembershipUpdatedRes interface {
 
 type TeamUpdatedRes interface {
 	teamUpdatedRes()
+}
+
+type UpdateMyPasswordRes interface {
+	updateMyPasswordRes()
 }
 
 type UpdateMyUserRes interface {
