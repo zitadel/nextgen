@@ -2780,10 +2780,7 @@
             }
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -2792,7 +2789,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -2927,10 +2924,7 @@
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -2939,7 +2933,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -12937,10 +12931,6 @@
             }
           },
           "400": {
-            "x-zitadel-error-codes": [
-              "evt.invalid",
-              "var.document_too_deep"
-            ],
             "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.",
             "content": {
               "application/json": {
@@ -19861,6 +19851,45 @@
             ]
           }
         ]
+      },
+      "flow-rate_limited": {
+        "description": "Signup request limit reached; retry after one minute\n\nError code: flow.rate_limited\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.rate_limited"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-too-many-requests": {
+        "title": "FlowTooManyRequests",
+        "description": "Why the server refused a flow request for now, told apart by `code`: it is\nhashing as many passwords as it allows, or the flow spent its sign-up budget.\nRetry after the number of seconds in the `Retry-After` header.\n",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/user-password_hashing_busy"
+          },
+          {
+            "$ref": "#/components/schemas/flow-rate_limited"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
+            "flow.rate_limited": "#/components/schemas/flow-rate_limited"
+          }
+        }
       },
       "idp-endpoint_cleartext": {
         "description": "Identity provider connection: an endpoint is not https\n\nError code: idp.endpoint_cleartext\n",
@@ -31873,6 +31902,26 @@
           }
         }
       },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-deployment-bad-request": {
         "title": "CreateDeploymentBadRequest",
         "description": "The deployment cannot be made, told apart by `code`; `req.invalid` is a\nrequest the schema rejects.\n",
@@ -31888,6 +31937,12 @@
           },
           {
             "$ref": "#/components/schemas/req-invalid"
+          },
+          {
+            "$ref": "#/components/schemas/evt-invalid"
+          },
+          {
+            "$ref": "#/components/schemas/var-document_too_deep"
           }
         ],
         "discriminator": {
@@ -31896,7 +31951,9 @@
             "dep.invalid": "#/components/schemas/dep-invalid",
             "dep.variables_missing": "#/components/schemas/deployment-variables-missing",
             "dep.variables_not_secret": "#/components/schemas/deployment-variables-not-secret",
-            "req.invalid": "#/components/schemas/req-invalid"
+            "req.invalid": "#/components/schemas/req-invalid",
+            "evt.invalid": "#/components/schemas/evt-invalid",
+            "var.document_too_deep": "#/components/schemas/var-document_too_deep"
           }
         }
       },
@@ -32047,26 +32104,6 @@
               "code": {
                 "type": "string",
                 "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
               }
             },
             "required": [

@@ -22035,6 +22035,8 @@ type CreateDeploymentBadRequest struct {
 	DeploymentVariablesMissing   DeploymentVariablesMissing
 	DeploymentVariablesNotSecret DeploymentVariablesNotSecret
 	ReqInvalid                   ReqInvalid
+	EvtInvalid                   EvtInvalid
+	VarDocumentTooDeep           VarDocumentTooDeep
 }
 
 // CreateDeploymentBadRequestType is oneOf type of CreateDeploymentBadRequest.
@@ -22046,6 +22048,8 @@ const (
 	DeploymentVariablesMissingCreateDeploymentBadRequest   CreateDeploymentBadRequestType = "dep.variables_missing"
 	DeploymentVariablesNotSecretCreateDeploymentBadRequest CreateDeploymentBadRequestType = "dep.variables_not_secret"
 	ReqInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "req.invalid"
+	EvtInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "evt.invalid"
+	VarDocumentTooDeepCreateDeploymentBadRequest           CreateDeploymentBadRequestType = "var.document_too_deep"
 )
 
 // IsDepInvalid reports whether CreateDeploymentBadRequest is DepInvalid.
@@ -22066,6 +22070,16 @@ func (s CreateDeploymentBadRequest) IsDeploymentVariablesNotSecret() bool {
 // IsReqInvalid reports whether CreateDeploymentBadRequest is ReqInvalid.
 func (s CreateDeploymentBadRequest) IsReqInvalid() bool {
 	return s.Type == ReqInvalidCreateDeploymentBadRequest
+}
+
+// IsEvtInvalid reports whether CreateDeploymentBadRequest is EvtInvalid.
+func (s CreateDeploymentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateDeploymentBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether CreateDeploymentBadRequest is VarDocumentTooDeep.
+func (s CreateDeploymentBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepCreateDeploymentBadRequest
 }
 
 // SetDepInvalid sets CreateDeploymentBadRequest to DepInvalid.
@@ -22149,6 +22163,48 @@ func (s CreateDeploymentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRequest {
 	var s CreateDeploymentBadRequest
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateDeploymentBadRequest to EvtInvalid.
+func (s *CreateDeploymentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateDeploymentBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateDeploymentBadRequest is EvtInvalid.
+func (s CreateDeploymentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from EvtInvalid.
+func NewEvtInvalidCreateDeploymentBadRequest(v EvtInvalid) CreateDeploymentBadRequest {
+	var s CreateDeploymentBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets CreateDeploymentBadRequest to VarDocumentTooDeep.
+func (s *CreateDeploymentBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepCreateDeploymentBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if CreateDeploymentBadRequest is VarDocumentTooDeep.
+func (s CreateDeploymentBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepCreateDeploymentBadRequest(v VarDocumentTooDeep) CreateDeploymentBadRequest {
+	var s CreateDeploymentBadRequest
+	s.SetVarDocumentTooDeep(v)
 	return s
 }
 
@@ -38376,6 +38432,59 @@ func (s *FlowProofInvalidDetails) init() FlowProofInvalidDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type FlowRateLimited struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowRateLimitedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowRateLimited) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowRateLimited) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowRateLimited) GetDetails() OptFlowRateLimitedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowRateLimited) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowRateLimited) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowRateLimited) SetDetails(val OptFlowRateLimitedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowRateLimitedDetails map[string]jx.Raw
+
+func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The state of a flow, with its handle, its session and the step to render.
 // Ref: #
 type FlowResponse struct {
@@ -40751,6 +40860,108 @@ func (s *FlowSubmitRequestGateProofs) init() FlowSubmitRequestGateProofs {
 	}
 	return m
 }
+
+// Why the server refused a flow request for now, told apart by `code`: it is hashing as many passwords
+// as it allows, or the flow spent its sign-up budget. Retry after the number of seconds in the
+// `Retry-After` header.
+// Ref: #
+// FlowTooManyRequests represents sum type.
+type FlowTooManyRequests struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    FlowTooManyRequestsType
+	UserPasswordHashingBusy UserPasswordHashingBusy
+	FlowRateLimited         FlowRateLimited
+}
+
+// FlowTooManyRequestsType is oneOf type of FlowTooManyRequests.
+type FlowTooManyRequestsType string
+
+// Possible values for FlowTooManyRequestsType.
+const (
+	UserPasswordHashingBusyFlowTooManyRequests FlowTooManyRequestsType = "user.password_hashing_busy"
+	FlowRateLimitedFlowTooManyRequests         FlowTooManyRequestsType = "flow.rate_limited"
+)
+
+// IsUserPasswordHashingBusy reports whether FlowTooManyRequests is UserPasswordHashingBusy.
+func (s FlowTooManyRequests) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyFlowTooManyRequests
+}
+
+// IsFlowRateLimited reports whether FlowTooManyRequests is FlowRateLimited.
+func (s FlowTooManyRequests) IsFlowRateLimited() bool {
+	return s.Type == FlowRateLimitedFlowTooManyRequests
+}
+
+// SetUserPasswordHashingBusy sets FlowTooManyRequests to UserPasswordHashingBusy.
+func (s *FlowTooManyRequests) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyFlowTooManyRequests
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if FlowTooManyRequests is UserPasswordHashingBusy.
+func (s FlowTooManyRequests) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyFlowTooManyRequests returns new FlowTooManyRequests from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyFlowTooManyRequests(v UserPasswordHashingBusy) FlowTooManyRequests {
+	var s FlowTooManyRequests
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+// SetFlowRateLimited sets FlowTooManyRequests to FlowRateLimited.
+func (s *FlowTooManyRequests) SetFlowRateLimited(v FlowRateLimited) {
+	s.Type = FlowRateLimitedFlowTooManyRequests
+	s.FlowRateLimited = v
+}
+
+// GetFlowRateLimited returns FlowRateLimited and true boolean if FlowTooManyRequests is FlowRateLimited.
+func (s FlowTooManyRequests) GetFlowRateLimited() (v FlowRateLimited, ok bool) {
+	if !s.IsFlowRateLimited() {
+		return v, false
+	}
+	return s.FlowRateLimited, true
+}
+
+// NewFlowRateLimitedFlowTooManyRequests returns new FlowTooManyRequests from FlowRateLimited.
+func NewFlowRateLimitedFlowTooManyRequests(v FlowRateLimited) FlowTooManyRequests {
+	var s FlowTooManyRequests
+	s.SetFlowRateLimited(v)
+	return s
+}
+
+// FlowTooManyRequestsHeaders wraps FlowTooManyRequests with response headers.
+type FlowTooManyRequestsHeaders struct {
+	RetryAfter OptInt
+	Response   FlowTooManyRequests
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *FlowTooManyRequestsHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *FlowTooManyRequestsHeaders) GetResponse() FlowTooManyRequests {
+	return s.Response
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *FlowTooManyRequestsHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *FlowTooManyRequestsHeaders) SetResponse(val FlowTooManyRequests) {
+	s.Response = val
+}
+
+func (*FlowTooManyRequestsHeaders) getFlowStepRes()    {}
+func (*FlowTooManyRequestsHeaders) submitFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -67069,6 +67280,52 @@ func (o OptFlowProofInvalidDetails) Get() (v FlowProofInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowProofInvalidDetails) Or(d FlowProofInvalidDetails) FlowProofInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowRateLimitedDetails returns new OptFlowRateLimitedDetails with value set to v.
+func NewOptFlowRateLimitedDetails(v FlowRateLimitedDetails) OptFlowRateLimitedDetails {
+	return OptFlowRateLimitedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowRateLimitedDetails is optional FlowRateLimitedDetails.
+type OptFlowRateLimitedDetails struct {
+	Value FlowRateLimitedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowRateLimitedDetails was set.
+func (o OptFlowRateLimitedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowRateLimitedDetails) Reset() {
+	var v FlowRateLimitedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowRateLimitedDetails) SetTo(v FlowRateLimitedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowRateLimitedDetails) Get() (v FlowRateLimitedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowRateLimitedDetails) Or(d FlowRateLimitedDetails) FlowRateLimitedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -114750,9 +115007,7 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 }
 
 func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
-func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
 func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
-func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
 func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
 
 // UnauthorizedResponse represents sum type.

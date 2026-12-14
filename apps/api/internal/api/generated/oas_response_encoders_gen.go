@@ -5594,7 +5594,7 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *TooManyRequestsHeaders:
+	case *FlowTooManyRequestsHeaders:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -16917,7 +16917,7 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 
 		return nil
 
-	case *TooManyRequestsHeaders:
+	case *FlowTooManyRequestsHeaders:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
