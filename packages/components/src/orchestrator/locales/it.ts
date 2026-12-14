@@ -359,8 +359,7 @@ export const it: Locale = {
   "account.password.mismatch": "Le due nuove password non coincidono.",
   "account.password.set": "Imposta password",
   "account.password.set_done": "La tua password è stata impostata.",
-  "account.password.change_question":
-    "Gli altri dispositivi verranno disconnessi e tutte le app collegate verranno scollegate.",
+  "account.password.change_question": "Gli altri dispositivi verranno disconnessi.",
   "account.password.current": "Password attuale",
   "account.password.new": "Nuova password",
   "account.password.change": "Cambia password",

@@ -10,8 +10,8 @@ import type { AccountSection } from "./account/section.js";
  *
  * Standalone it draws the page shell and a card with the heading "Password". Embedded, it draws
  * only the form, as the password tab of `<zitadel-my-profile>` does. The form asks for the new
- * password twice, and asks the visitor to confirm the change, since it signs out other devices and
- * disconnects connected apps. When password sign-in is off for the user, the element says so and
+ * password twice, and asks the visitor to confirm the change, since it signs out other devices.
+ * Connected apps stay connected. When password sign-in is off for the user, the element says so and
  * draws no form.
  *
  * @csspart heading - The section's title, standalone only.

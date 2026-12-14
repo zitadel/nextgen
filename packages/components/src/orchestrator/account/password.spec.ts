@@ -176,11 +176,7 @@ describe("the password section", () => {
 
       await submit(element, "new secret", "new secret", "old secret");
 
-      await shows(
-        element,
-        "section .account-confirm > span",
-        "Other devices will be signed out and all connected apps will be disconnected.",
-      );
+      await shows(element, "section .account-confirm > span", "Other devices will be signed out.");
     },
   );
 

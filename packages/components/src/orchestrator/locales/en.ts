@@ -393,8 +393,7 @@ export const en: Record<string, string> = {
   "account.password.mismatch": "The two new passwords do not match.",
   "account.password.set": "Set password",
   "account.password.set_done": "Your password was set.",
-  "account.password.change_question":
-    "Other devices will be signed out and all connected apps will be disconnected.",
+  "account.password.change_question": "Other devices will be signed out.",
   "account.password.current": "Current password",
   "account.password.new": "New password",
   "account.password.change": "Change password",
