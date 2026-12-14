@@ -199,7 +199,7 @@ describe("MfaRoutes.warnings", () => {
               fields: collected,
               actions: [],
               transitions: {
-                [outcome]: outcome === "user_not_found" ? "register-password" : "done",
+                [outcome]: { target: outcome === "user_not_found" ? "register-password" : "done" },
               },
             },
             {
@@ -207,7 +207,7 @@ describe("MfaRoutes.warnings", () => {
               fields: ["x-auth-methods#password"],
               on_success: "create_user",
               actions: [{ name: "submit", kind: "submit" }],
-              transitions: { submit: "done" },
+              transitions: { submit: { target: "done" } },
             },
             { name: "done", complete: "show" },
           ],
@@ -218,6 +218,7 @@ describe("MfaRoutes.warnings", () => {
 
     const warnings = new MfaRoutes(config).warnings;
 
+    expect(config.flows.all).toHaveLength(1);
     expect(warnings).toEqual(route === "" ? [] : [`${PREFIX}${route}${SUFFIX}`]);
   });
 });
