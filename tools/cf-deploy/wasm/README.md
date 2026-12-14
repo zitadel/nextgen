@@ -70,6 +70,9 @@ same local token with an `hd.` prefix. The private API Worker selects the
 path after verifying that token. The same Wasm module calls the binding's
 local socket using its transient credentials. Hyperdrive owns the encrypted
 upstream connection. The direct variant still verifies TLS with pgx.
+The Hyperdrive path checks the upstream database and restricted role
+privileges in PostgreSQL before using each new connection. This extra
+round trip is included in its connection timing.
 
 The temporary comparison uses a separate cache-disabled pool on
 `preview_cf_pr_4022_454ae7bf` with a four-hour application role and five

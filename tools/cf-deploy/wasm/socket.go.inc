@@ -42,11 +42,12 @@ func configureWorker(p *pgxpool.Config) error {
 		if hd.IsNull() || hd.IsUndefined() {
 			return nil
 		}
-		if hd.Get("database").String() != cfg.Database {
+		if cfg.Database != "preview_cf_pr_4022_454ae7bf" {
 			return errors.New("unexpected Hyperdrive target")
 		}
 		// These credentials work only on the local binding socket. Hyperdrive
 		// owns the TLS connection to the origin. Never fall back to direct TCP.
+		cfg.Database = hd.Get("database").String()
 		cfg.User = hd.Get("user").String()
 		cfg.Password = hd.Get("password").String()
 		cfg.TLSConfig = nil
@@ -55,6 +56,20 @@ func configureWorker(p *pgxpool.Config) error {
 	}
 	after := p.AfterConnect
 	p.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		// The binding describes the local endpoint. Check the actual origin
+		// before handing a Hyperdrive connection to the application.
+		if hd := js.Global().Get("ngHyper"); !hd.IsNull() && !hd.IsUndefined() {
+			var ok bool
+			err := conn.QueryRow(ctx, `SELECT current_database() = 'preview_cf_pr_4022_454ae7bf'
+				AND NOT pg_has_role(current_user, 'postgres', 'MEMBER')
+				AND NOT pg_has_role(current_user, 'pg_read_all_data', 'MEMBER')
+				AND NOT pg_has_role(current_user, 'pg_write_all_data', 'MEMBER')
+				AND NOT has_schema_privilege(current_user, 'zitadel_nextgen', 'CREATE')`,
+				pgx.QueryExecModeSimpleProtocol).Scan(&ok)
+			if err != nil || !ok {
+				return errors.New("unexpected Hyperdrive origin or privileges")
+			}
+		}
 		if after != nil {
 			if err := after(ctx, conn); err != nil {
 				return err

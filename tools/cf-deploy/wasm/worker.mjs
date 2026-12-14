@@ -81,7 +81,7 @@ async function execute(req, env) {
   if (!db.hostname.endsWith(".psdb.cloud") || db.port !== "6432") throw Error("target");
   const pooled = req.headers.get("X-Nextgen-Database") === "hyperdrive";
   const hd = pooled ? env.HYPERDRIVE : null;
-  if (pooled && hd?.database !== "preview_cf_pr_4022_454ae7bf") throw Error("target");
+  if (pooled && (!hd?.database || !hd.user || !hd.password)) throw Error("binding");
   globalThis.ngHyper = hd;
   const timings = [];
   const sockets = new Set();
@@ -174,9 +174,15 @@ export default {
     try {
       return await execute(req, env);
     } catch (e) {
-      const stage = ["target", "configuration", "config", "key", "server", "exit"].includes(
-        e.message,
-      )
+      const stage = [
+        "target",
+        "binding",
+        "configuration",
+        "config",
+        "key",
+        "server",
+        "exit",
+      ].includes(e.message)
         ? e.message
         : "runtime";
       return new Response(null, {
