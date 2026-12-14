@@ -6,7 +6,7 @@ import { syncStates } from "../internal/states.js";
 import { t } from "../styles/index.js";
 
 import { accountBaseStyles, ZitadelMyBase } from "./account/base.js";
-import { ZitadelMyElement } from "./account/element.js";
+import { ZitadelMyElement, type ZitadelSectionBusyDetail } from "./account/element.js";
 import { MY_TABS, type MyTab, type MyTabProps } from "./account/registry.js";
 import { apiRequestInit, readMyPasswordState } from "./api-client.js";
 import { stampExportparts } from "./exportparts.js";
@@ -64,7 +64,9 @@ function panelId(tab: MyTab): string {
  *
  * The page does not re-dispatch what its elements fire: `zitadel-signout`, `zitadel-profile-update`
  * and `zitadel-session-error` already bubble out of the page. It listens for a signed-out event
- * from its elements, to switch its own identity to the signed-out state.
+ * from its elements, to switch its own identity to the signed-out state. While a section writes,
+ * the other tabs are disabled. A change of tab or a Back step during a write is not handled: the
+ * write runs to its end on its own, and the page does not wait for it.
  *
  * `lang`, `locales`, `variant`, `theme`, `suppress-header`, `sign-in-url` and the project attributes
  * behave as on the other orchestrator elements.
@@ -177,6 +179,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   @state() private accessor selected = "";
 
   @state() private accessor nested: readonly ZitadelMyElement[] = [];
+  /** The section whose write or sign-out is running, or empty. Its tab stays open; the others wait. */
+  @state() private accessor busySection = "";
 
   private readonly passedSettings = new WeakMap<ZitadelMyElement, HandedSettings>();
 
@@ -226,6 +230,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener("zitadel-section-busy", this.onSectionBusy);
     if (typeof window !== "undefined") {
       this.selectFromHash();
       window.addEventListener("hashchange", this.onHashChange);
@@ -234,10 +239,25 @@ export class ZitadelMyProfile extends ZitadelMyBase {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.removeEventListener("zitadel-section-busy", this.onSectionBusy);
     if (typeof window !== "undefined") {
       window.removeEventListener("hashchange", this.onHashChange);
     }
   }
+
+  /**
+   * Follows the busy state of the sections, so the tabs of the others are disabled while one writes.
+   *
+   * @param event - The `zitadel-section-busy` event of a section.
+   */
+  private readonly onSectionBusy = (event: Event): void => {
+    const detail = (event as CustomEvent<ZitadelSectionBusyDetail>).detail;
+    if (detail.busy) {
+      this.busySection = detail.section;
+    } else if (this.busySection === detail.section) {
+      this.busySection = "";
+    }
+  };
 
   override updated(): void {
     this.revealSelectedTab();
@@ -407,6 +427,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
                 aria-selected=${isCurrent ? "true" : "false"}
                 aria-current=${isCurrent ? "true" : "false"}
                 tabindex=${isCurrent ? "0" : "-1"}
+                ?disabled=${this.busySection !== "" && this.busySection !== tab.id}
                 part=${isCurrent ? "nav-item nav-item-current" : "nav-item"}
                 class="nav-item"
                 data-tab=${tab.id}

@@ -153,6 +153,36 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelectorAll("[data-body]")).toHaveLength(1);
   });
 
+  it("disables the other tabs while a section writes, and enables them when it finishes", async () => {
+    tabs = [tab("first"), tab("second")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    const second = () =>
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]');
+    const first = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="first"]');
+
+    element.dispatchEvent(
+      new CustomEvent("zitadel-section-busy", {
+        bubbles: true,
+        composed: true,
+        detail: { section: "first", busy: true },
+      }),
+    );
+    await element.updateComplete;
+    expect(second()?.disabled).toBe(true);
+    expect(first()?.disabled).toBe(false);
+
+    element.dispatchEvent(
+      new CustomEvent("zitadel-section-busy", {
+        bubbles: true,
+        composed: true,
+        detail: { section: "first", busy: false },
+      }),
+    );
+    await element.updateComplete;
+    expect(second()?.disabled).toBe(false);
+  });
+
   it("moves the selection and the focus with the arrow keys", async () => {
     tabs = [tab("first"), tab("second"), tab("third")];
     const element = mount();
