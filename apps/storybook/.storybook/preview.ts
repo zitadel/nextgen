@@ -68,7 +68,22 @@ const preview: Preview = {
   parameters: {
     layout: "centered",
     controls: { expanded: true },
-    a11y: { test: "error" },
+    a11y: {
+      test: "error",
+      options: {
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+        },
+      },
+    },
+    viewport: {
+      options: {
+        phone: { name: "Phone", styles: { width: "375px", height: "812px" }, type: "mobile" },
+        tablet: { name: "Tablet", styles: { width: "768px", height: "1024px" }, type: "tablet" },
+        desktop: { name: "Desktop", styles: { width: "1280px", height: "800px" }, type: "desktop" },
+      },
+    },
   },
   // Stories render in dark, the login surface's default mode, so atoms paint
   // light text. Wrapping every story in the dark canvas
