@@ -1,17 +1,17 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { applySession } from "@zitadel/api-mock";
-import { it } from "@zitadel/api-mock/vitest-browser";
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import "../zitadel-my-details.js";
+
+import { accountBrowserTest } from "../__tests__/account-browser-fixture.js";
+
+const it = accountBrowserTest("zitadel-my-details");
 
 /**
  * Real-browser checks of a profile save with an input the browser cannot read, which only a real
  * date input can hold.
  */
-const PROJECT_ID = "proj_demo";
 
 const SCHEMA = {
   properties: {
@@ -19,24 +19,6 @@ const SCHEMA = {
     birthday: { type: "string", format: "date" },
   },
 };
-
-beforeEach(() => {
-  _resetConfigForTesting();
-  applySession({
-    project_id: PROJECT_ID,
-    user_id: "user_test",
-  });
-  const element = document.createElement("zitadel-my-details");
-  element.project = configureZitadel({
-    proxyPath: "/__nextgen",
-    projectId: PROJECT_ID,
-  });
-  document.body.appendChild(element);
-});
-
-afterEach(() => {
-  document.querySelector("zitadel-my-details")?.remove();
-});
 
 /**
  * A node in the shadow root of the element under test.

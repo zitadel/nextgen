@@ -1,13 +1,14 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { applySession } from "@zitadel/api-mock";
-import { it } from "@zitadel/api-mock/vitest-browser";
 import { HttpResponse, http } from "msw";
 import type { SetupWorker } from "msw/browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 
 import "bowser";
 
 import "../zitadel-my-sessions.js";
+
+import { accountBrowserTest } from "../__tests__/account-browser-fixture.js";
+
+const it = accountBrowserTest("zitadel-my-sessions");
 
 /**
  * Real-browser checks of where the focus goes when an account section asks a question, and of the
@@ -63,25 +64,6 @@ function serveSessions(worker: SetupWorker): void {
     }),
   );
 }
-
-beforeEach(() => {
-  _resetConfigForTesting();
-  applySession({
-    project_id: PROJECT_ID,
-    user_id: "user_test",
-  });
-  const element = document.createElement("zitadel-my-sessions");
-  element.project = configureZitadel({
-    proxyPath: "/__nextgen",
-    projectId: PROJECT_ID,
-  });
-  document.body.appendChild(element);
-});
-
-afterEach(() => {
-  document.querySelector("zitadel-my-sessions")?.remove();
-  document.querySelector("style[data-test]")?.remove();
-});
 
 /**
  * Adds a stylesheet of the embedding page.

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as baseIt, vi } from "vitest";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -105,39 +105,37 @@ function text(element: Element, selector: string): string | undefined {
   return element.shadowRoot?.querySelector(selector)?.textContent?.trim();
 }
 
-describe("<zitadel-my-profile>", () => {
-  let host: HTMLDivElement;
-
-  beforeAll(() => {
+const it = baseIt.extend<{
+  server: typeof server;
+  mount: (markup?: string) => TestProfile;
+}>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest reads a fixture's dependencies from this.
+  server: async ({}, use) => {
     server.listen({ onUnhandledRequest: "error" });
-  });
-
-  beforeEach(() => {
+    await use(server);
+    server.resetHandlers();
+    server.close();
+  },
+  mount: async ({ server: mocked }, use) => {
     _resetConfigForTesting();
     configureZitadel({ proxyPath: API_BASE, projectId: "test" });
     tabs = [];
     writerContext = undefined;
     window.history.replaceState(window.history.state, "", window.location.pathname);
     signIn();
-    host = document.createElement("div");
+    const host = document.createElement("div");
     document.body.appendChild(host);
-  });
-
-  afterEach(() => {
+    await use((markup = "<test-my-profile></test-my-profile>") => {
+      host.innerHTML = markup;
+      return host.firstElementChild as TestProfile;
+    });
     host.remove();
     clearSession();
-    server.resetHandlers();
-  });
+    mocked.resetHandlers();
+  },
+});
 
-  afterAll(() => {
-    server.close();
-  });
-
-  function mount(markup = "<test-my-profile></test-my-profile>"): TestProfile {
-    host.innerHTML = markup;
-    return host.firstElementChild as TestProfile;
-  }
-
+describe("<zitadel-my-profile>", () => {
   /** Waits until the element shows `expected` in the node `selector` finds. */
   async function shows(element: Element, selector: string, expected: string): Promise<void> {
     await vi.waitFor(() => {
@@ -145,7 +143,7 @@ describe("<zitadel-my-profile>", () => {
     });
   }
 
-  it("shows who is signed in and nothing else when there are no tabs", async () => {
+  it("shows who is signed in and nothing else when there are no tabs", async ({ mount }) => {
     const element = mount();
 
     await shows(element, ".identity-name", "alice@acme.com");
@@ -154,7 +152,7 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelector(".panel")).toBeNull();
   });
 
-  it("says that nobody is signed in", async () => {
+  it("says that nobody is signed in", async ({ mount }) => {
     clearSession();
     const element = mount();
 
@@ -163,14 +161,14 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
-  it("shows the error when the session cannot be read", async () => {
+  it("shows the error when the session cannot be read", async ({ server, mount }) => {
     server.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 500 })));
     const element = mount();
 
     await shows(element, '[role="alert"]', "Could not load the session. Please try again.");
   });
 
-  it("lists the tabs as a tab list and draws the first tab's element", async () => {
+  it("lists the tabs as a tab list and draws the first tab's element", async ({ mount }) => {
     tabs = [tab("first"), tab("second")];
     const element = mount();
 
@@ -187,7 +185,7 @@ describe("<zitadel-my-profile>", () => {
     ]);
   });
 
-  it("draws the tab picked in the navigation, and only that one", async () => {
+  it("draws the tab picked in the navigation, and only that one", async ({ mount }) => {
     tabs = [tab("first"), tab("second")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -198,7 +196,9 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelectorAll("[data-body]")).toHaveLength(1);
   });
 
-  it("disables the other tabs while a section writes, and enables them when it finishes", async () => {
+  it("disables the other tabs while a section writes, and enables them when it finishes", async ({
+    mount,
+  }) => {
     tabs = [tab("first"), tab("second")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -228,7 +228,7 @@ describe("<zitadel-my-profile>", () => {
     expect(second()?.disabled).toBe(false);
   });
 
-  it("moves the selection and the focus with the arrow keys", async () => {
+  it("moves the selection and the focus with the arrow keys", async ({ mount }) => {
     tabs = [tab("first"), tab("second"), tab("third")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -240,7 +240,9 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.activeElement?.getAttribute("data-tab")).toBe("second");
   });
 
-  it("keeps the arrow, Home and End keys on the busy tab while a section writes", async () => {
+  it("keeps the arrow, Home and End keys on the busy tab while a section writes", async ({
+    mount,
+  }) => {
     tabs = [tab("first"), tab("second"), tab("third")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -261,7 +263,7 @@ describe("<zitadel-my-profile>", () => {
     }
   });
 
-  it("wraps from the last tab to the first with the arrow keys", async () => {
+  it("wraps from the last tab to the first with the arrow keys", async ({ mount }) => {
     tabs = [tab("first"), tab("second")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -272,7 +274,7 @@ describe("<zitadel-my-profile>", () => {
     await shows(element, "[data-body]", "Body of second");
   });
 
-  it("frees the other tabs when the section that writes leaves the page", async () => {
+  it("frees the other tabs when the section that writes leaves the page", async ({ mount }) => {
     tabs = [tab("first"), tab("second"), tab("third")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -294,7 +296,7 @@ describe("<zitadel-my-profile>", () => {
     ).toBe(false);
   });
 
-  it("frees the other tabs when the session ends during a write", async () => {
+  it("frees the other tabs when the session ends during a write", async ({ mount }) => {
     tabs = [tab("first"), tab("second")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -313,7 +315,9 @@ describe("<zitadel-my-profile>", () => {
     expect(element.busySectionOf()).toBe("");
   });
 
-  it("answers a child's signed-out event by switching to the signed-out state", async () => {
+  it("answers a child's signed-out event by switching to the signed-out state", async ({
+    mount,
+  }) => {
     tabs = [tab("first")];
     const element = mount();
     await shows(element, "[data-body]", "Body of first");
@@ -326,7 +330,7 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelector('[role="status"]')).toBe(status);
   });
 
-  it("keeps the password tab while password sign-in is on", async () => {
+  it("keeps the password tab while password sign-in is on", async ({ mount }) => {
     const element = mount("<zitadel-my-profile></zitadel-my-profile>");
 
     await vi.waitFor(() => {
@@ -335,7 +339,7 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelector('[data-tab="password"]')).toBeTruthy();
   });
 
-  it("hides the password tab while password sign-in is off", async () => {
+  it("hides the password tab while password sign-in is off", async ({ server, mount }) => {
     server.use(
       http.get("*/users/me/password", () => {
         return HttpResponse.json({
@@ -354,7 +358,7 @@ describe("<zitadel-my-profile>", () => {
     });
   });
 
-  it("hands the sign-in address to every tab", async () => {
+  it("hands the sign-in address to every tab", async ({ mount }) => {
     tabs = [
       {
         id: "first",
@@ -373,7 +377,7 @@ describe("<zitadel-my-profile>", () => {
     });
   });
 
-  it("applies the theme the page was given to its own surface", async () => {
+  it("applies the theme the page was given to its own surface", async ({ mount }) => {
     const element = mount('<test-my-profile theme="light"></test-my-profile>');
 
     await vi.waitFor(() => {
@@ -382,7 +386,7 @@ describe("<zitadel-my-profile>", () => {
     expect(element.hasAttribute("data-theme-dark")).toBe(false);
   });
 
-  it("hands every tab the theme the page resolved", async () => {
+  it("hands every tab the theme the page resolved", async ({ mount }) => {
     tabs = [
       {
         id: "first",
@@ -398,7 +402,10 @@ describe("<zitadel-my-profile>", () => {
       );
     });
   });
-  it("disables the other tabs while a nested section's real write runs", async () => {
+  it("disables the other tabs while a nested section's real write runs", async ({
+    server,
+    mount,
+  }) => {
     server.use(
       http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })),
     );
@@ -429,7 +436,7 @@ describe("<zitadel-my-profile>", () => {
     expect(reader()?.disabled).toBe(false);
   });
 
-  it("keeps a nested section's busy signal away from the document", async () => {
+  it("keeps a nested section's busy signal away from the document", async ({ server, mount }) => {
     server.use(
       http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })),
     );
@@ -460,26 +467,36 @@ describe("<zitadel-my-profile>", () => {
   });
 
   describe("the URL of the selected tab", () => {
-    afterEach(() => {
-      document.querySelector("base")?.remove();
-      window.history.replaceState(null, "", "/");
+    const urlIt = it.extend({
+      urlCleanup: [
+        // biome-ignore lint/correctness/noEmptyPattern: Vitest reads a fixture's dependencies from this.
+        async ({}, use) => {
+          await use(undefined);
+          document.querySelector("base")?.remove();
+          window.history.replaceState(null, "", "/");
+        },
+        { auto: true },
+      ],
     });
 
-    it("writes the picked tab into an empty hash and keeps the path and query", async () => {
-      tabs = [tab("first"), tab("second")];
-      window.history.replaceState(null, "", "/account/settings?view=full");
-      const element = mount();
-      await shows(element, "[data-body]", "Body of first");
+    urlIt(
+      "writes the picked tab into an empty hash and keeps the path and query",
+      async ({ mount }) => {
+        tabs = [tab("first"), tab("second")];
+        window.history.replaceState(null, "", "/account/settings?view=full");
+        const element = mount();
+        await shows(element, "[data-body]", "Body of first");
 
-      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+        element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
 
-      await shows(element, "[data-body]", "Body of second");
-      expect(window.location.pathname + window.location.search + window.location.hash).toBe(
-        "/account/settings?view=full#second",
-      );
-    });
+        await shows(element, "[data-body]", "Body of second");
+        expect(window.location.pathname + window.location.search + window.location.hash).toBe(
+          "/account/settings?view=full#second",
+        );
+      },
+    );
 
-    it("keeps the path when the page has a base address", async () => {
+    urlIt("keeps the path when the page has a base address", async ({ mount }) => {
       tabs = [tab("first"), tab("second")];
       const base = document.createElement("base");
       base.href = "/app/";
@@ -495,7 +512,7 @@ describe("<zitadel-my-profile>", () => {
       expect(window.location.hash).toBe("#second");
     });
 
-    it("replaces the hash of another tab with the picked one", async () => {
+    urlIt("replaces the hash of another tab with the picked one", async ({ mount }) => {
       tabs = [tab("first"), tab("second")];
       window.history.replaceState(null, "", "/account#first");
       const element = mount();
@@ -507,16 +524,19 @@ describe("<zitadel-my-profile>", () => {
       expect(window.location.hash).toBe("#second");
     });
 
-    it("leaves a hash that names no tab alone, such as a hash router's route", async () => {
-      tabs = [tab("first"), tab("second")];
-      window.history.replaceState(null, "", "/account#/account");
-      const element = mount();
-      await shows(element, "[data-body]", "Body of first");
+    urlIt(
+      "leaves a hash that names no tab alone, such as a hash router's route",
+      async ({ mount }) => {
+        tabs = [tab("first"), tab("second")];
+        window.history.replaceState(null, "", "/account#/account");
+        const element = mount();
+        await shows(element, "[data-body]", "Body of first");
 
-      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+        element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
 
-      await shows(element, "[data-body]", "Body of second");
-      expect(window.location.hash).toBe("#/account");
-    });
+        await shows(element, "[data-body]", "Body of second");
+        expect(window.location.hash).toBe("#/account");
+      },
+    );
   });
 });

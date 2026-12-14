@@ -1,20 +1,20 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { applySession } from "@zitadel/api-mock";
-import { it } from "@zitadel/api-mock/vitest-browser";
 import { HttpResponse, http } from "msw";
 import type { SetupWorker } from "msw/browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
 import type { ZlField } from "../../atoms/zl-field.js";
 
 import "../zitadel-my-passkeys.js";
 
+import { accountBrowserTest } from "../__tests__/account-browser-fixture.js";
+
+const it = accountBrowserTest("zitadel-my-passkeys");
+
 /**
  * Real-browser checks of the passkeys section: adding a passkey with a virtual authenticator, and
  * the focus of the rename form, which needs the atoms to delegate it into their shadow roots.
  */
-const PROJECT_ID = "proj_demo";
 
 /**
  * Serves one passkey, and accepts a registration.
@@ -62,24 +62,6 @@ function servePasskeys(worker: SetupWorker): void {
     }),
   );
 }
-
-beforeEach(() => {
-  _resetConfigForTesting();
-  applySession({
-    project_id: PROJECT_ID,
-    user_id: "user_test",
-  });
-  const element = document.createElement("zitadel-my-passkeys");
-  element.project = configureZitadel({
-    proxyPath: "/__nextgen",
-    projectId: PROJECT_ID,
-  });
-  document.body.appendChild(element);
-});
-
-afterEach(() => {
-  document.querySelector("zitadel-my-passkeys")?.remove();
-});
 
 /**
  * A node in the shadow root of the element under test.

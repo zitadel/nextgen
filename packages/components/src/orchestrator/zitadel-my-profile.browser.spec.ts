@@ -1,14 +1,16 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { applySession } from "@zitadel/api-mock";
-import { it } from "@zitadel/api-mock/vitest-browser";
 import { HttpResponse, http } from "msw";
 import type { SetupWorker } from "msw/browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { configureZitadel } from "@zitadel/api/config";
+import { describe, expect } from "vitest";
 import { page } from "vitest/browser";
 
 import "bowser";
 
 import "./zitadel-my-profile.js";
+
+import { accountBrowserTest } from "./__tests__/account-browser-fixture.js";
+
+const it = accountBrowserTest(undefined, { hash: "#sessions" });
 
 /**
  * Real-browser checks of the hooks an app styles and fills `<zitadel-my-profile>` with: jsdom has
@@ -60,21 +62,6 @@ function mount(children: string): HTMLElement {
   document.body.appendChild(profile);
   return profile;
 }
-
-beforeEach(() => {
-  _resetConfigForTesting();
-  applySession({
-    project_id: PROJECT_ID,
-    user_id: "user_test",
-  });
-  window.history.replaceState(null, "", "#sessions");
-});
-
-afterEach(() => {
-  document.querySelector("zitadel-my-profile")?.remove();
-  document.querySelector("style[data-test]")?.remove();
-  window.history.replaceState(null, "", window.location.pathname);
-});
 
 describe("the styling hooks of the account page (chromium)", () => {
   it("re-exports the parts and the state of a tab through the page", async ({ worker }) => {

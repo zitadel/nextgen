@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as baseIt, vi } from "vitest";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -73,37 +73,35 @@ function text(element: Element, selector: string): string | undefined {
   return element.shadowRoot?.querySelector(selector)?.textContent?.trim();
 }
 
-describe("<zitadel-my-*> element", () => {
-  let host: HTMLDivElement;
-
-  beforeAll(() => {
+const it = baseIt.extend<{
+  server: typeof server;
+  mount: (markup?: string) => TestAccountElement;
+}>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest reads a fixture's dependencies from this.
+  server: async ({}, use) => {
     server.listen({ onUnhandledRequest: "error" });
-  });
-
-  beforeEach(() => {
+    await use(server);
+    server.resetHandlers();
+    server.close();
+  },
+  mount: async ({ server: mocked }, use) => {
     _resetConfigForTesting();
     configureZitadel({ proxyPath: API_BASE, projectId: "test" });
     section = listSection("first", async () => ["a"]);
     signIn();
-    host = document.createElement("div");
+    const host = document.createElement("div");
     document.body.appendChild(host);
-  });
-
-  afterEach(() => {
+    await use((markup = "<test-my-element></test-my-element>") => {
+      host.innerHTML = markup;
+      return host.firstElementChild as TestAccountElement;
+    });
     host.remove();
     clearSession();
-    server.resetHandlers();
-  });
+    mocked.resetHandlers();
+  },
+});
 
-  afterAll(() => {
-    server.close();
-  });
-
-  function mount(markup = "<test-my-element></test-my-element>"): TestAccountElement {
-    host.innerHTML = markup;
-    return host.firstElementChild as TestAccountElement;
-  }
-
+describe("<zitadel-my-*> element", () => {
   /** Waits until the element shows `expected` in the node `selector` finds. */
   async function shows(element: Element, selector: string, expected: string): Promise<void> {
     await vi.waitFor(() => {
@@ -111,7 +109,7 @@ describe("<zitadel-my-*> element", () => {
     });
   }
 
-  it("draws the section in a card, under its title as the heading", async () => {
+  it("draws the section in a card, under its title as the heading", async ({ mount }) => {
     const element = mount();
 
     await shows(element, '[data-list="first"]', "a");
@@ -120,7 +118,7 @@ describe("<zitadel-my-*> element", () => {
     expect(text(element, '[part="heading"]')).toBe("Title of first");
   });
 
-  it("draws only the section when embedded, under an h2 of its own", async () => {
+  it("draws only the section when embedded, under an h2 of its own", async ({ mount }) => {
     const element = mount('<test-my-element embedded=""></test-my-element>');
 
     await shows(element, '[data-list="first"]', "a");
@@ -129,7 +127,7 @@ describe("<zitadel-my-*> element", () => {
     expect(text(element, "h2")).toBe("Title of first");
   });
 
-  it("names an embedded section after its heading", async () => {
+  it("names an embedded section after its heading", async ({ mount }) => {
     const element = mount('<test-my-element embedded=""></test-my-element>');
 
     await shows(element, '[data-list="first"]', "a");
@@ -140,7 +138,7 @@ describe("<zitadel-my-*> element", () => {
     );
   });
 
-  it("names a standalone section after the heading it shows", async () => {
+  it("names a standalone section after the heading it shows", async ({ mount }) => {
     const element = mount("<test-my-element></test-my-element>");
 
     await shows(element, '[data-list="first"]', "a");
@@ -152,39 +150,42 @@ describe("<zitadel-my-*> element", () => {
     expect(element.shadowRoot?.querySelector("h1")?.id).toBeTruthy();
   });
 
-  it.each([
+  it.for([
     ["alert", "Could not save your changes. Please try again.", true],
     ["status", "Saved.", false],
-  ])("fills the %s region that was already on screen", async (role, expected, refuse) => {
-    server.use(csrfAnswers());
-    let context: AccountSectionContext | undefined;
-    section = listSection(
-      "first",
-      async () => ["a"],
-      (current) => {
-        context = current;
-      },
-    );
-    const element = mount();
-    await shows(element, '[data-list="first"]', "a");
-    const region = element.shadowRoot?.querySelector(`section [role="${role}"]`);
-    expect(region?.textContent).toBe("");
+  ])(
+    "fills the %s region that was already on screen",
+    async ([role, expected, refuse], { server, mount }) => {
+      server.use(csrfAnswers());
+      let context: AccountSectionContext | undefined;
+      section = listSection(
+        "first",
+        async () => ["a"],
+        (current) => {
+          context = current;
+        },
+      );
+      const element = mount();
+      await shows(element, '[data-list="first"]', "a");
+      const region = element.shadowRoot?.querySelector(`section [role="${role}"]`);
+      expect(region?.textContent).toBe("");
 
-    await context?.write(
-      async () => {
-        if (refuse) {
-          throw new Error("refused");
-        }
-      },
-      { successMessage: "Saved." },
-    );
+      await context?.write(
+        async () => {
+          if (refuse) {
+            throw new Error("refused");
+          }
+        },
+        { successMessage: "Saved." },
+      );
 
-    await vi.waitFor(() => {
-      expect(region?.textContent?.trim()).toBe(expected);
-    });
-  });
+      await vi.waitFor(() => {
+        expect(region?.textContent?.trim()).toBe(expected);
+      });
+    },
+  );
 
-  it("says that nobody is signed in", async () => {
+  it("says that nobody is signed in", async ({ mount }) => {
     clearSession();
     const element = mount();
 
@@ -193,7 +194,9 @@ describe("<zitadel-my-*> element", () => {
     expect(element.shadowRoot?.querySelector('[data-section="first"]')).toBeNull();
   });
 
-  it("puts the signed-out message in a status region that is already on screen", async () => {
+  it("puts the signed-out message in a status region that is already on screen", async ({
+    mount,
+  }) => {
     clearSession();
     const element = mount();
     await element.updateComplete;
@@ -204,21 +207,21 @@ describe("<zitadel-my-*> element", () => {
     expect(element.shadowRoot?.querySelector('[role="status"]')).toBe(status);
   });
 
-  it("shows the error when the session cannot be read", async () => {
+  it("shows the error when the session cannot be read", async ({ server, mount }) => {
     server.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 500 })));
     const element = mount();
 
     await shows(element, '[role="alert"]', "Could not load the session. Please try again.");
   });
 
-  it("shows the section's empty message", async () => {
+  it("shows the section's empty message", async ({ mount }) => {
     section = listSection("first", async () => []);
     const element = mount();
 
     await shows(element, "section .state", "No first yet.");
   });
 
-  it("offers to read a failed section again", async () => {
+  it("offers to read a failed section again", async ({ mount }) => {
     let failures = 1;
     section = listSection("first", async () => {
       if (failures > 0) {
@@ -235,7 +238,10 @@ describe("<zitadel-my-*> element", () => {
     await shows(element, '[data-list="first"]', "a");
   });
 
-  it("sends a write with the session cookie and the CSRF token, then reads again", async () => {
+  it("sends a write with the session cookie and the CSRF token, then reads again", async ({
+    server,
+    mount,
+  }) => {
     server.use(csrfAnswers());
     let context: AccountSectionContext | undefined;
     const given = listSection(
@@ -260,7 +266,10 @@ describe("<zitadel-my-*> element", () => {
     expect(given.reads()).toBe(2);
   });
 
-  it("reports a successful write to the app with its section and action", async () => {
+  it("reports a successful write to the app with its section and action", async ({
+    server,
+    mount,
+  }) => {
     server.use(csrfAnswers());
     let context: AccountSectionContext | undefined;
     section = listSection(
@@ -282,35 +291,38 @@ describe("<zitadel-my-*> element", () => {
     expect(reported).toEqual([{ section: "first", action: "change" }]);
   });
 
-  it.each([
+  it.for<[string, ((error: Error) => string | undefined) | undefined, string]>([
     ["the general text", undefined, "Could not save your changes. Please try again."],
     ["the section's own text", () => "That name is taken.", "That name is taken."],
-  ])("shows %s when a write is refused", async (_label, errorMessage, expected) => {
-    server.use(csrfAnswers());
-    let context: AccountSectionContext | undefined;
-    section = listSection(
-      "first",
-      async () => ["a"],
-      (current) => {
-        context = current;
-      },
-    );
-    const element = mount();
-    await shows(element, '[data-list="first"]', "a");
+  ])(
+    "shows %s when a write is refused",
+    async ([_label, errorMessage, expected], { server, mount }) => {
+      server.use(csrfAnswers());
+      let context: AccountSectionContext | undefined;
+      section = listSection(
+        "first",
+        async () => ["a"],
+        (current) => {
+          context = current;
+        },
+      );
+      const element = mount();
+      await shows(element, '[data-list="first"]', "a");
 
-    const succeeded = await context?.write(
-      async () => {
-        throw new Error("refused");
-      },
-      { errorMessage },
-    );
+      const succeeded = await context?.write(
+        async () => {
+          throw new Error("refused");
+        },
+        { errorMessage },
+      );
 
-    expect(succeeded).toBe(false);
-    await shows(element, 'section [role="alert"]', expected);
-    expect(text(element, '[data-list="first"]')).toBe("a");
-  });
+      expect(succeeded).toBe(false);
+      await shows(element, 'section [role="alert"]', expected);
+      expect(text(element, '[data-list="first"]')).toBe("a");
+    },
+  );
 
-  it("switches to signed out when a write finds the session gone", async () => {
+  it("switches to signed out when a write finds the session gone", async ({ mount }) => {
     let context: AccountSectionContext | undefined;
     section = listSection(
       "first",
@@ -328,7 +340,7 @@ describe("<zitadel-my-*> element", () => {
     expect(succeeded).toBe(false);
     await shows(element, ".state", "You are not signed in.");
   });
-  it("keeps the busy signal of a write away from the document", async () => {
+  it("keeps the busy signal of a write away from the document", async ({ server, mount }) => {
     server.use(csrfAnswers());
     let context: AccountSectionContext | undefined;
     section = listSection(

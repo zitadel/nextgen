@@ -1,33 +1,15 @@
-import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { applySession } from "@zitadel/api-mock";
-import { it } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 
 import "../zitadel-my-deletion.js";
+
+import { accountBrowserTest } from "../__tests__/account-browser-fixture.js";
+
+const it = accountBrowserTest("zitadel-my-deletion");
 
 /**
  * Real-browser checks of the focus around the deletion question, which needs the atoms to delegate
  * the focus into their shadow roots.
  */
-const PROJECT_ID = "proj_demo";
-
-beforeEach(() => {
-  _resetConfigForTesting();
-  applySession({
-    project_id: PROJECT_ID,
-    user_id: "user_test",
-  });
-  const element = document.createElement("zitadel-my-deletion");
-  element.project = configureZitadel({
-    proxyPath: "/__nextgen",
-    projectId: PROJECT_ID,
-  });
-  document.body.appendChild(element);
-});
-
-afterEach(() => {
-  document.querySelector("zitadel-my-deletion")?.remove();
-});
 
 /**
  * A node in the shadow root of the element under test.
