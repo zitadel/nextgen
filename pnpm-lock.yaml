@@ -393,8 +393,8 @@ catalogs:
       specifier: ^4.0.2
       version: 4.0.2
     dompurify:
-      specifier: ^3.4.16
-      version: 3.4.17
+      specifier: ^3.5.1
+      version: 3.5.1
     dot-prop:
       specifier: ^10.2.0
       version: 10.2.0
@@ -624,6 +624,7 @@ overrides:
   tsconfck>typescript: ^6.0.3
   '@angular/build>rolldown': ^1.2.12
   unrun>rolldown: ^1.2.12
+  '@mapbox/node-pre-gyp@2.0.3>tar': '-'
   '@vercel/analytics>nuxt': '-'
   '@vercel/speed-insights>nuxt': '-'
   launch-editor: ^2.14.2
@@ -631,6 +632,7 @@ overrides:
   '@hono/node-server@>=1.0.0 <2.0.12': ^2.0.12
   '@modelcontextprotocol/sdk@>=1.0.0 <1.30.0': ^1.30.0
   '@nuxt/devtools@>=3.0.0 <3.4.3': ^3.4.3
+  '@verdaccio/core@>=8.0.0 <8.4.2': ^8.4.2
   baseline-browser-mapping@>=2.0.0 <2.11.0: ^2.11.0
   body-parser@>=1.0.0 <1.20.6: ^1.20.6
   brace-expansion@>=1.0.0 <1.1.17: ^1.1.17
@@ -639,6 +641,7 @@ overrides:
   brace-expansion@>=3.0.0 <5.0.12: ^5.0.12
   browserslist@>=4.0.0 <4.28.7: ^4.28.7
   compression@>=1.0.0 <1.8.2: ^1.8.2
+  css-what@>=7.0.0 <8.1.0: ^8.1.0
   devalue@>=5.0.0 <5.9.3: ^5.9.3
   fast-uri@>=3.0.0 <3.1.9: ^3.1.9
   glob@>=9.0.0 <14.0.2: ^14.0.2
@@ -649,9 +652,7 @@ overrides:
   js-yaml@>=4.0.0 <4.3.0: ^4.3.0
   linkify-it@>=5.0.0 <5.0.2: ^5.0.2
   markdown-it@>=14.0.0 <14.3.3: ^14.3.3
-  minimatch@>=9.0.0 <11.0.8: ^11.0.8
-  '@verdaccio/core>minimatch': 10.2.6
-  typedoc>minimatch: 10.2.6
+  minimatch@>=9.0.0 <11.0.12: ^11.0.12
   nanoid@>=5.0.0 <5.1.16: ^5.1.16
   node-forge@<1.4.4: ^1.4.4
   postcss@>=8.0.0 <8.5.18: ^8.5.18
@@ -663,13 +664,15 @@ overrides:
   shell-quote@>=1.0.0 <1.11.0: ^1.11.0
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
   svgo@>=4.0.0 <4.1.0: ^4.1.0
-  tar@>=7.0.0 <7.5.19: 7.5.21
   terser@>=5.0.0 <5.51.3: ^5.51.3
   undici@>=7.0.0 <7.30.1: ^7.30.1
   undici@>=8.0.0 <8.12.2: ^8.12.2
   uuid@<11.1.1: ^11.1.1
   vite@>=8.3.0 <8.3.3: ^8.3.3
   zod@>=4.0.0 <4.6.6: ^4.6.6
+
+patchedDependencies:
+  typedoc@0.28.20: 73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b
 
 importers:
 
@@ -716,7 +719,7 @@ importers:
         version: 2.11.10
       typedoc:
         specifier: 'catalog:'
-        version: 0.28.20(typescript@6.0.3)
+        version: 0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1382,7 +1385,7 @@ importers:
         version: link:../../packages/vitest-config
       dompurify:
         specifier: 'catalog:'
-        version: 3.4.17
+        version: 3.5.1
       liquidjs:
         specifier: 'catalog:'
         version: 10.30.1
@@ -2029,7 +2032,7 @@ importers:
         version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       orval:
         specifier: 'catalog:'
-        version: 8.48.0(@faker-js/faker@10.6.0)(@modelcontextprotocol/server@2.3.1)(@tanstack/react-query@5.100.6(react@19.3.1))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(prettier@3.9.10)(swr@2.5.1(react@19.3.1))(typedoc-plugin-markdown@4.11.0(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7)
+        version: 8.48.0(@faker-js/faker@10.6.0)(@modelcontextprotocol/server@2.3.1)(@tanstack/react-query@5.100.6(react@19.3.1))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(prettier@3.9.10)(swr@2.5.1(react@19.3.1))(typedoc-plugin-markdown@4.11.0(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)))(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7)
       tsdown:
         specifier: 'catalog:'
         version: 0.23.0(@arethetypeswrong/core@0.18.5)(@tsdown/css@0.23.0)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)(unrun@0.2.37(synckit@0.11.12))(vue-tsc@3.3.14(typescript@6.0.3))
@@ -2133,7 +2136,7 @@ importers:
         version: link:../config
       dompurify:
         specifier: 'catalog:'
-        version: 3.4.17
+        version: 3.5.1
       liquidjs:
         specifier: 'catalog:'
         version: 10.30.1
@@ -4946,10 +4949,6 @@ packages:
 
   '@ioredis/commands@1.10.0':
     resolution: {integrity: sha512-UmeW7z4LfctwoQ5wkhVzgq8tXkreED2xZGpX+Bg+zA+WJFZCT6c062AfCK/Dfk81xZnnwdhJCUMkitihRaoC2Q==}
-
-  '@isaacs/fs-minipass@4.0.1':
-    resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
-    engines: {node: '>=18.0.0'}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -10292,8 +10291,8 @@ packages:
     resolution: {integrity: sha512-rF7IxJjoPLKpp+FWs/k4v4sOcIKuuAlEWW69+sZiQfEpjBXRqXoUuYw0FjSwcmNrRs8+U1KYiegcM0MHgl2+5A==}
     engines: {node: '>=22'}
 
-  '@verdaccio/core@8.4.0':
-    resolution: {integrity: sha512-+0Fug/ilB+LmTgh1oO4vum054ADtJM1gGgZtUUwz6nxbtvnCmRK/kKl8Wa3d2UtySYkTAQOtET1WJwlkzzQ4DA==}
+  '@verdaccio/core@8.4.2':
+    resolution: {integrity: sha512-ELXB2kR85E/mbvg28Gsev/Pgekh5jeNbsdFbNj3IvYWYcCmEzkYZtoSzk+4BEN0WG70gdQQ6UC0rJhT5c5pWpA==}
     engines: {node: '>=22'}
 
   '@verdaccio/file-locking@13.1.0':
@@ -11675,10 +11674,6 @@ packages:
     resolution: {integrity: sha512-Ec2Z7wpcKBiMpR7DxteoqS/sq5G5d2A4fpxzPv6+fD7xNNdrTghn7L11YwV5EN1B3i72Erc3XVT5FkWIDx90+A==}
     engines: {node: '>= 22.22'}
 
-  chownr@3.0.0:
-    resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
-    engines: {node: '>=18'}
-
   chrome-trace-event@1.0.4:
     resolution: {integrity: sha512-rNjApaLzuwaOTjCiT8lSDdGN1APCiqkChLMJxJPWLunPAt5fy8xgU9/jNOchV84wfIxrA0lRQB7oCT8jrn/wrQ==}
     engines: {node: '>=6.0'}
@@ -12023,12 +12018,8 @@ packages:
     resolution: {integrity: sha512-X7sjQzceUhu1u7Y/ylrRZFU2FS6LRiFVp6rKLPg23y3x3c3DOKAwuXGDp+PAGjh6CSnCjYeAul8pcT8bAl+lSA==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0}
 
-  css-what@7.0.0:
-    resolution: {integrity: sha512-wD5oz5xibMOPHzy13CyGmogB3phdvcDaB5t0W/Nr5Z2O/agcB8YwOz6e2Lsp10pNDzBoDO9nVa3RGs/2BttpHQ==}
-    engines: {node: '>= 6'}
-
-  css-what@8.0.0:
-    resolution: {integrity: sha512-DH0Bqq3DNp5tdOReuNyAA+Ev4Y2GS5FMbZpeTLP6C4CDi0h5nL0BmUPChXw3o/qbHLDWHl49sbNqQVY7bMSDdw==}
+  css-what@8.1.0:
+    resolution: {integrity: sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==}
     engines: {node: '>=20.19.0'}
 
   css.escape@1.5.1:
@@ -12287,8 +12278,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.1:
+    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
 
   domutils@3.2.2:
     resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
@@ -14669,12 +14660,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
-    engines: {node: 18 || 20 || >=22}
-
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.12:
+    resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
     engines: {node: 20 || >=22}
 
   minimatch@5.1.9:
@@ -14687,10 +14674,6 @@ packages:
   minipass@7.1.3:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
-
-  minizlib@3.1.0:
-    resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
-    engines: {node: '>= 18'}
 
   mixpanel@0.24.0:
     resolution: {integrity: sha512-R3auZjj9ldYfAH35A+7GMPJaUWcQ4eIjPDprv023fDH1M7OZuA6RZRGE2vj0MRyOWueH/PkjuHdVmDfvtVniLA==}
@@ -16867,10 +16850,6 @@ packages:
   tar-stream@3.2.2:
     resolution: {integrity: sha512-+8NeqHRjQWH9nYlwo2gamAMImZCVzI4UoEgDpWorBt9OEfppiZn+uSkskzQKPWIZyji/C8fpWO7u69G0DX0tbg==}
 
-  tar@7.5.21:
-    resolution: {integrity: sha512-XdhtCvlMywwxpCW8YEq3lOXBJpUPTR2OHHcwLPO3HwsJqOHa2Ok/oJ7ruGzp+JrKoRPVCzJwAdEjqLW/vNRPHA==}
-    engines: {node: '>=18'}
-
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
 
@@ -18338,10 +18317,6 @@ packages:
 
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
-
-  yallist@5.0.0:
-    resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
-    engines: {node: '>=18'}
 
   yaml-ast-parser@0.0.43:
     resolution: {integrity: sha512-2PTINUwsRqSd+s8XxKaJWQlUuEMHJQyEuh2edBbW8KNJz0SJPwUSD2zRWqezFEdN7IzAgeuYHFUCF7o8zRdZ0A==}
@@ -20054,7 +20029,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.9
+      minimatch: 11.0.12
     transitivePeerDependencies:
       - supports-color
     optional: true
@@ -20063,7 +20038,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.9
+      minimatch: 11.0.12
     transitivePeerDependencies:
       - supports-color
     optional: true
@@ -20688,10 +20663,6 @@ snapshots:
   '@ioredis/commands@1.10.0':
     optional: true
 
-  '@isaacs/fs-minipass@4.0.1':
-    dependencies:
-      minipass: 7.1.3
-
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -20981,7 +20952,6 @@ snapshots:
       node-fetch: 2.7.0(encoding@0.1.13)
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 7.5.21
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -20994,7 +20964,6 @@ snapshots:
       node-fetch: 2.7.0(encoding@0.1.13)
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 7.5.21
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -21081,7 +21050,7 @@ snapshots:
       '@rushstack/terminal': 0.24.0(@types/node@24.19.2)
       '@rushstack/ts-command-line': 5.3.10(@types/node@24.19.2)
       diff: 8.0.4
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       resolve: 1.22.12
       semver: 7.7.4
       source-map: 0.6.1
@@ -22745,7 +22714,7 @@ snapshots:
       indent-string: 4.0.0
       is-wsl: 2.2.0
       lilconfig: 3.1.3
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       semver: 7.8.6
       string-width: 4.2.3
       supports-color: 8.1.1
@@ -22765,7 +22734,7 @@ snapshots:
       get-package-type: 0.1.0
       indent-string: 4.0.0
       lilconfig: 3.1.3
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       semver: 7.8.6
       string-width: 4.2.3
       supports-color: 8.1.1
@@ -25722,7 +25691,7 @@ snapshots:
       '@swc/counter': 0.1.3
       '@xhmikosr/bin-wrapper': 14.5.2(supports-color@8.1.1)
       commander: 8.3.0
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       piscina: 4.9.4
       semver: 7.8.6
       slash: 3.0.0
@@ -27039,7 +27008,7 @@ snapshots:
   '@vercel/queue@0.10.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@vercel/oidc': 3.8.10
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       mixpart: 0.0.6
       picocolors: 1.1.1
     optionalDependencies:
@@ -27055,7 +27024,7 @@ snapshots:
   '@verdaccio/auth@8.1.7(supports-color@10.2.2)':
     dependencies:
       '@verdaccio/config': 8.4.0(supports-color@10.2.2)
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/loaders': 8.1.7(supports-color@10.2.2)
       '@verdaccio/signature': 8.1.7(supports-color@10.2.2)
       debug: 4.4.3(supports-color@10.2.2)
@@ -27066,22 +27035,22 @@ snapshots:
 
   '@verdaccio/config@8.4.0(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       debug: 4.4.3(supports-color@10.2.2)
       js-yaml: 5.5.0
       lodash: 4.18.1
     transitivePeerDependencies:
       - supports-color
 
-  '@verdaccio/core@8.4.0':
+  '@verdaccio/core@8.4.2':
     dependencies:
       ajv: 8.20.0
       http-errors: 2.0.1
       http-status-codes: 2.3.0
       lodash: 4.18.1
-      minimatch: 10.2.6
+      minimatch: 11.0.12
       process-warning: 1.0.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@verdaccio/file-locking@13.1.0':
     dependencies:
@@ -27089,7 +27058,7 @@ snapshots:
 
   '@verdaccio/hooks@8.1.8(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/logger': 8.1.7(supports-color@10.2.2)
       debug: 4.4.3(supports-color@10.2.2)
       got: 15.1.0
@@ -27099,7 +27068,7 @@ snapshots:
 
   '@verdaccio/loaders@8.1.7(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       debug: 4.4.3(supports-color@10.2.2)
       lodash: 4.18.1
     transitivePeerDependencies:
@@ -27107,7 +27076,7 @@ snapshots:
 
   '@verdaccio/local-storage-legacy@11.4.7(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/file-locking': 13.1.0
       '@verdaccio/streams': 10.3.0
       debug: 4.4.3(supports-color@10.2.2)
@@ -27121,7 +27090,7 @@ snapshots:
 
   '@verdaccio/logger-commons@8.1.7(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/logger-prettify': 8.1.1
       colorette: 2.0.20
       debug: 4.4.3(supports-color@10.2.2)
@@ -27147,7 +27116,7 @@ snapshots:
   '@verdaccio/middleware@8.2.0(supports-color@10.2.2)':
     dependencies:
       '@verdaccio/config': 8.4.0(supports-color@10.2.2)
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/url': 13.1.7(supports-color@10.2.2)
       debug: 4.4.3(supports-color@10.2.2)
       express: 4.22.3(supports-color@10.2.2)
@@ -27159,7 +27128,7 @@ snapshots:
 
   '@verdaccio/package-filter@13.2.5(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       debug: 4.4.3(supports-color@10.2.2)
       semver: 7.8.5
     transitivePeerDependencies:
@@ -27175,7 +27144,7 @@ snapshots:
   '@verdaccio/signature@8.1.7(supports-color@10.2.2)':
     dependencies:
       '@verdaccio/config': 8.4.0(supports-color@10.2.2)
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       debug: 4.4.3(supports-color@10.2.2)
       jsonwebtoken: 9.0.3
     transitivePeerDependencies:
@@ -27185,7 +27154,7 @@ snapshots:
 
   '@verdaccio/tarball@13.1.7(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/url': 13.1.7(supports-color@10.2.2)
       debug: 4.4.3(supports-color@10.2.2)
       gunzip-maybe: 1.4.2
@@ -27204,7 +27173,7 @@ snapshots:
 
   '@verdaccio/url@13.1.7(supports-color@10.2.2)':
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       debug: 4.4.3(supports-color@10.2.2)
       validator: 13.15.35
     transitivePeerDependencies:
@@ -28602,7 +28571,7 @@ snapshots:
   beasties@0.5.4:
     dependencies:
       css-select: 7.0.0
-      css-what: 8.0.0
+      css-what: 8.1.0
       dom-serializer: 3.1.1
       domhandler: 6.0.1
       htmlparser2: 12.0.0
@@ -28904,8 +28873,6 @@ snapshots:
   chokidar@6.0.0:
     dependencies:
       readdirp: 5.1.1
-
-  chownr@3.0.0: {}
 
   chrome-trace-event@1.0.4:
     optional: true
@@ -29212,7 +29179,7 @@ snapshots:
   css-select@6.0.0:
     dependencies:
       boolbase: 1.0.0
-      css-what: 7.0.0
+      css-what: 8.1.0
       domhandler: 5.0.3
       domutils: 3.2.2
       nth-check: 2.1.1
@@ -29220,7 +29187,7 @@ snapshots:
   css-select@7.0.0:
     dependencies:
       boolbase: 2.0.0
-      css-what: 8.0.0
+      css-what: 8.1.0
       domhandler: 6.0.1
       domutils: 4.0.2
       nth-check: 3.0.1
@@ -29235,9 +29202,7 @@ snapshots:
       mdn-data: 2.27.1
       source-map-js: 1.3.0
 
-  css-what@7.0.0: {}
-
-  css-what@8.0.0: {}
+  css-what@8.1.0: {}
 
   css.escape@1.5.1: {}
 
@@ -29470,7 +29435,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  dompurify@3.4.17:
+  dompurify@3.5.1:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -29539,7 +29504,7 @@ snapshots:
     dependencies:
       '@one-ini/wasm': 0.1.1
       commander: 10.0.1
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       semver: 7.8.6
 
   ee-first@1.1.1: {}
@@ -29749,7 +29714,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -29787,7 +29752,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -30432,7 +30397,7 @@ snapshots:
 
   glob@14.0.7:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -32737,11 +32702,7 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@10.2.6:
-    dependencies:
-      brace-expansion: 5.0.12
-
-  minimatch@11.0.9:
+  minimatch@11.0.12:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -32753,10 +32714,6 @@ snapshots:
   minimist@1.2.8: {}
 
   minipass@7.1.3: {}
-
-  minizlib@3.1.0:
-    dependencies:
-      minipass: 7.1.3
 
   mixpanel@0.24.0(supports-color@8.1.1):
     dependencies:
@@ -34112,7 +34069,7 @@ snapshots:
   ordered-binary@1.6.1:
     optional: true
 
-  orval@8.48.0(@faker-js/faker@10.6.0)(@modelcontextprotocol/server@2.3.1)(@tanstack/react-query@5.100.6(react@19.3.1))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(prettier@3.9.10)(swr@2.5.1(react@19.3.1))(typedoc-plugin-markdown@4.11.0(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7):
+  orval@8.48.0(@faker-js/faker@10.6.0)(@modelcontextprotocol/server@2.3.1)(@tanstack/react-query@5.100.6(react@19.3.1))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(prettier@3.9.10)(swr@2.5.1(react@19.3.1))(typedoc-plugin-markdown@4.11.0(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)))(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7):
     dependencies:
       '@commander-js/extra-typings': 15.0.0(commander@15.0.0)
       '@orval/angular': 8.48.0(@faker-js/faker@10.6.0)(@modelcontextprotocol/server@2.3.1)
@@ -34142,8 +34099,8 @@ snapshots:
       string-argv: 0.3.2
     optionalDependencies:
       prettier: 3.9.10
-      typedoc: 0.28.20(typescript@6.0.3)
-      typedoc-plugin-markdown: 4.11.0(typedoc@0.28.20(typescript@6.0.3))
+      typedoc: 0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)
+      typedoc-plugin-markdown: 4.11.0(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))
     transitivePeerDependencies:
       - '@faker-js/faker'
       - '@modelcontextprotocol/server'
@@ -35089,7 +35046,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.12
 
   readdirp@3.6.0:
     dependencies:
@@ -36345,7 +36302,7 @@ snapshots:
       commander: 11.1.0
       css-select: 6.0.0
       css-tree: 3.2.1
-      css-what: 7.0.0
+      css-what: 8.1.0
       csso: 5.0.5
       picocolors: 1.1.1
       sax: 1.6.1
@@ -36418,14 +36375,6 @@ snapshots:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
-
-  tar@7.5.21:
-    dependencies:
-      '@isaacs/fs-minipass': 4.0.1
-      chownr: 3.0.0
-      minipass: 7.1.3
-      minizlib: 3.1.0
-      yallist: 5.0.0
 
   teex@1.0.1:
     dependencies:
@@ -36687,17 +36636,17 @@ snapshots:
 
   type-level-regexp@0.1.17: {}
 
-  typedoc-plugin-markdown@4.11.0(typedoc@0.28.20(typescript@6.0.3)):
+  typedoc-plugin-markdown@4.11.0(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)):
     dependencies:
-      typedoc: 0.28.20(typescript@6.0.3)
+      typedoc: 0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)
     optional: true
 
-  typedoc@0.28.20(typescript@6.0.3):
+  typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3):
     dependencies:
       '@gerrit0/mini-shiki': 3.23.0
       lunr: 2.3.9
       markdown-it: 14.3.3
-      minimatch: 10.2.6
+      minimatch: 11.0.12
       typescript: 6.0.3
       yaml: 2.9.1
 
@@ -37354,7 +37303,7 @@ snapshots:
   verdaccio-audit@13.1.8(encoding@0.1.13)(supports-color@10.2.2):
     dependencies:
       '@verdaccio/config': 8.4.0(supports-color@10.2.2)
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       express: 4.22.3(supports-color@10.2.2)
       https-proxy-agent: 5.0.1(supports-color@10.2.2)
       node-fetch: 2.6.7(encoding@0.1.13)
@@ -37364,7 +37313,7 @@ snapshots:
 
   verdaccio-htpasswd@13.1.7(supports-color@10.2.2):
     dependencies:
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/file-locking': 13.1.0
       apache-md5: 1.1.8
       bcryptjs: 2.4.3
@@ -37379,7 +37328,7 @@ snapshots:
       '@cypress/request': 4.0.1
       '@verdaccio/auth': 8.1.7(supports-color@10.2.2)
       '@verdaccio/config': 8.4.0(supports-color@10.2.2)
-      '@verdaccio/core': 8.4.0
+      '@verdaccio/core': 8.4.2
       '@verdaccio/hooks': 8.1.8(supports-color@10.2.2)
       '@verdaccio/loaders': 8.1.7(supports-color@10.2.2)
       '@verdaccio/local-storage-legacy': 11.4.7(supports-color@10.2.2)
@@ -38164,8 +38113,6 @@ snapshots:
   y18n@5.0.8: {}
 
   yallist@3.1.1: {}
-
-  yallist@5.0.0: {}
 
   yaml-ast-parser@0.0.43: {}
 
