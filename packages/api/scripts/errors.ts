@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { statusErrors } from "../src/runtime/api-error.ts";
+import { errorClassName, statusErrors } from "../src/runtime/api-error.ts";
 import { loadSpec } from "./spec.ts";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -118,20 +118,6 @@ function schemaCodes(schema: Schema | undefined, seen = new Set<Schema>()): stri
   const own = code?.const !== undefined ? [code.const] : (code?.enum ?? []);
   const branches = [...(schema.oneOf ?? []), ...(schema.anyOf ?? []), ...(schema.allOf ?? [])];
   return [...own.filter(isString), ...branches.flatMap((branch) => schemaCodes(branch, seen))];
-}
-
-/**
- * The class a code becomes: its words, capitalised, then `Error`, so
- * `proj.not_found` is `ProjNotFoundError`.
- *
- * @param code - An error code of the spec.
- * @returns The class name, which may not be a valid identifier; {@link errorsSource} checks it.
- */
-export function errorClassName(code: string): string {
-  return `${code
-    .split(/[._-]/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join("")}Error`;
 }
 
 /**

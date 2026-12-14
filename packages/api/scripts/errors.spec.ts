@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorClassName, errorSites, errorsSource } from "./errors";
+import { errorSites, errorsSource } from "./errors";
 import { loadSpec } from "./spec";
 
 /** An operation whose `404` response answers with the given content schema. */
@@ -17,17 +17,6 @@ function notFound(schema: unknown) {
     },
   };
 }
-
-describe("errorClassName", () => {
-  it.each([
-    ["proj.not_found", "ProjNotFoundError"],
-    ["claim_challenge.not_found", "ClaimChallengeNotFoundError"],
-    ["internal", "InternalError"],
-    ["proj.claim-expired", "ProjClaimExpiredError"],
-  ])("makes %s the class %s", (code, name) => {
-    expect(errorClassName(code)).toBe(name);
-  });
-});
 
 describe("errorSites", () => {
   it("finds a code in a response's schema, its oneOf, anyOf and allOf branches, once, sorted", () => {

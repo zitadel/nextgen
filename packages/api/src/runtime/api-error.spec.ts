@@ -7,6 +7,8 @@ import {
   HttpNotFoundError,
   HttpServerError,
   HttpServiceUnavailableError,
+  errorClassName,
+  errorCodeClass,
   statusErrors,
 } from "./api-error";
 
@@ -53,5 +55,38 @@ describe("status classes", () => {
       }
       expect(new Class(Number(status), "u", undefined, "m").status).toBe(Number(status));
     }
+  });
+});
+
+describe("errorClassName", () => {
+  it.each([
+    ["proj.not_found", "ProjNotFoundError"],
+    ["claim_challenge.not_found", "ClaimChallengeNotFoundError"],
+    ["internal", "InternalError"],
+    ["proj.claim-expired", "ProjClaimExpiredError"],
+  ])("makes %s the class %s", (code, name) => {
+    expect(errorClassName(code)).toBe(name);
+  });
+});
+
+describe("errorCodeClass", () => {
+  const ProjNotFound = errorCodeClass(HttpNotFoundError, "proj.not_found");
+
+  it("matches an error built from the class without a body", () => {
+    expect(new ProjNotFound(404, "u", undefined, "m")).toBeInstanceOf(ProjNotFound);
+  });
+
+  it("gives an error built from the class its code", () => {
+    expect(new ProjNotFound(404, "u", undefined, "m").code).toBe("proj.not_found");
+  });
+
+  it("names the class after the code", () => {
+    expect(ProjNotFound.name).toBe("ProjNotFoundError");
+  });
+
+  it("keeps another error with the code out of a subclass", () => {
+    class Mine extends ProjNotFound {}
+
+    expect(new ProjNotFound(404, "u", undefined, "m")).not.toBeInstanceOf(Mine);
   });
 });

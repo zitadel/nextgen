@@ -172,24 +172,49 @@ export type ApiErrorCodeClass<E extends ApiError, C extends string> = (new (
 ) => E & { readonly code: C }) & { readonly status: number };
 
 /**
+ * The class name of an error code: its words, capitalised, then `Error`, so
+ * `proj.not_found` is `ProjNotFoundError`.
+ *
+ * @param code - An error code of the spec.
+ * @returns The class name.
+ */
+export function errorClassName(code: string): string {
+  return `${code
+    .split(/[._-]/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("")}Error`;
+}
+
+/**
  * Makes the class of one error code. It matches by status class and `code`, so
  * `customFetch` throws only the status classes and never references a code
- * class: a bundle holds just the ones an app imports.
+ * class: a bundle holds just the ones an app imports. An error built from the
+ * class itself carries the class's code, whatever its body says.
  *
  * @param Status - The class of the status the code is answered with.
  * @param code - The error code.
  * @returns A subclass of `Status` that `instanceof` matches against any
- * instance of `Status` carrying the code.
+ * instance of `Status` carrying the code. A subclass of it matches only its own
+ * instances.
  */
 export function errorCodeClass<E extends ApiError, C extends string>(
   Status: ApiErrorConstructor & { new (...args: ConstructorParameters<ApiErrorConstructor>): E },
   code: C,
 ): ApiErrorCodeClass<E, C> {
-  return class extends (Status as ApiErrorConstructor) {
+  class ErrorCodeClass extends (Status as ApiErrorConstructor) {
+    override readonly code: string = code;
+
     static override [Symbol.hasInstance](value: unknown): boolean {
+      // biome-ignore lint/complexity/noThisInStatic: `this` is the subclass being tested.
+      if (this !== ErrorCodeClass) {
+        // biome-ignore lint/complexity/noThisInStatic: `this` is the subclass being tested.
+        return Function.prototype[Symbol.hasInstance].call(this, value);
+      }
       return value instanceof Status && (value as ApiError).code === code;
     }
-  } as unknown as ApiErrorCodeClass<E, C>;
+  }
+  Object.defineProperty(ErrorCodeClass, "name", { value: errorClassName(code) });
+  return ErrorCodeClass as unknown as ApiErrorCodeClass<E, C>;
 }
 
 /**
