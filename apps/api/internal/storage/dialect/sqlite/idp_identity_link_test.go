@@ -86,3 +86,52 @@ func TestListIDPIdentityLinks_Plan(t *testing.T) {
 		})
 	}
 }
+
+// A sign-in reads one link by its provider pair and an unlink by its user and
+// id. Both seek the link and nothing else.
+func TestGetIDPIdentityLink_Plan(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		filter database.Filter[domain.IDPIdentityLinkField]
+		plan   []string
+	}{
+		{
+			name: "by provider pair",
+			filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), "proj-plan"),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldConnectionID), "conn-plan"),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), "subject-plan"),
+			),
+			plan: []string{"SEARCH l USING INDEX uq_idp_identity_links_connection_subject (project_id=? AND connection_id=? AND subject=?)"},
+		},
+		{
+			name: "by user and id",
+			filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), "proj-plan"),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), "user-plan"),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldID), "link-plan"),
+			),
+			plan: []string{"SEARCH l USING INDEX sqlite_autoindex_idp_identity_links_1 (project_id=? AND id=?)"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &identityLinkRecordingExecutor{db: db{sqlDB: testPool.sqlDB}}
+			_, err := newIDPIdentityLinkStatements(rec).GetIDPIdentityLink(t.Context(), tt.filter)
+			require.Error(t, err, "nothing is stored, only the statement is wanted")
+			require.NotEmpty(t, rec.query)
+
+			rows, err := testPool.sqlDB.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+rec.query, rec.args...)
+			require.NoError(t, err)
+			defer rows.Close()
+			var plan []string
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+				plan = append(plan, detail)
+			}
+			require.NoError(t, rows.Err())
+			assert.Equal(t, tt.plan, plan)
+		})
+	}
+}
