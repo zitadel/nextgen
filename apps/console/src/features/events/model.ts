@@ -269,10 +269,7 @@ void EVERY_EVENT_TYPE;
  * index, so the preset fills its pages.
  */
 export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
-  (type) =>
-    /\.failed$/.test(type) ||
-    type === "auth.factor.password.failed" ||
-    type === "policy.evaluate.denied",
+  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",
 );
 
 /** Whether an event records a failure: a failure type, or a request the server answered with 5xx. */
