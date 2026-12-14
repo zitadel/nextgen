@@ -7,6 +7,7 @@ import { ZitadelError } from "@/lib/errors";
 import { validateStep } from "@/lib/publish/steps/validate";
 import {
   aBranding,
+  anAuthenticationPolicy,
   aConfig,
   aLoginFlow,
   anOidcConnection,
@@ -87,7 +88,7 @@ describe("validateStep", () => {
       schemas: { "human-user.json": aUserSchema() },
       flows: { "default-login.json": aLoginFlow() },
       policies: {
-        "authentication.json": { policy: "authentication", config: { mfa_enabled: true } },
+        "authentication.json": anAuthenticationPolicy(),
       },
     });
 

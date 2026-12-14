@@ -6,6 +6,9 @@ import { PREVIEW_PATTERN, PREVIEW_URL, PRIMARY_ORIGIN } from "@tests/helpers/rec
 import { expectedPublicCliCommand, pressCtrlC } from "@tests/helpers/run-cli";
 import { CREDENTIALS, PREVIEW_CREDENTIAL } from "@/cli/core";
 
+const PASSKEY_SKIP_WARNING =
+  '.zitadel/flows/default-login.json: with mfa_enabled, a user who finishes through "skip" on step "passkey" and "skip" on step "register-passkey" is refused once the policy is enforced, because no passkey is checked on the way';
+
 const platform = usePlatformMock();
 
 const OTHER_URL = "https://y-acme.vercel.app";
@@ -123,13 +126,15 @@ describe("preview", () => {
 
     describe("--json", () => {
       it("warns about a sign-in that mfa_enabled would refuse", async () => {
-        const app = await aSetUpApp();
+        const app = await aSetUpApp(["--preset", "password-passkey"]);
         await app.requireMfa();
+        await app.addOrigin(PREVIEW_PATTERN, "preview");
 
-        const result = await app.run(["preview", "--origin", "https://pr-1.example.com", "--json"]);
+        const result = await app.run(["preview", "--origin", PREVIEW_URL, "--json"]);
 
         expect(app.envelopeOf(result)).toMatchObject({
-          warnings: expect.arrayContaining([expect.stringContaining("with mfa_enabled")]),
+          status: "ok",
+          warnings: [PASSKEY_SKIP_WARNING],
         });
       });
 

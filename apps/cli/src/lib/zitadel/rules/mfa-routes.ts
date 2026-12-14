@@ -54,11 +54,18 @@ type Position = {
  */
 export class MfaRoutes {
   /**
+   * The configuration judged.
+   */
+  private readonly config: ZitadelConfig;
+
+  /**
    * Hold the configuration to judge.
    *
    * @param config - The configuration.
    */
-  constructor(private readonly config: ZitadelConfig) {}
+  constructor(config: ZitadelConfig) {
+    this.config = config;
+  }
 
   /**
    * One warning per flow that has such a route, when the configuration
@@ -134,7 +141,10 @@ export class MfaRoutes {
         const action = position.step.actions.find((candidate) => {
           return candidate.name === transition.outcome;
         });
-        if (PASSKEY_ACTION_KINDS.some((kind) => kind === action?.kind)) {
+        const checksPasskey = PASSKEY_ACTION_KINDS.some((kind) => {
+          return kind === action?.kind;
+        });
+        if (checksPasskey) {
           continue;
         }
         const target = steps.get(MfaRoutes.targetOf(flow, transition) ?? "");

@@ -6,18 +6,8 @@ import { MfaRoutes } from "@/lib/zitadel/rules/mfa-routes";
 import { Flow } from "@/lib/zitadel/resources/flows/flow";
 import type { JsonObject } from "@/lib/zitadel/types";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
-import { aConfig } from "@tests/helpers/config";
+import { aConfig, anAuthenticationPolicy } from "@tests/helpers/config";
 import { slug } from "@tests/helpers/idp-values";
-
-/**
- * The authentication policy that requires, or does not require, two factors.
- *
- * @param required - What `mfa_enabled` says.
- * @returns The policy file's body.
- */
-function anAuthenticationPolicy(required: boolean): JsonObject {
-  return { policy: "authentication", config: { mfa_enabled: required } };
-}
 
 /**
  * The project a preset scaffolds, with the authentication policy.
@@ -79,6 +69,37 @@ describe("MfaRoutes.warnings", () => {
     const config = aProject("password-passkey", undefined, false);
 
     const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual([]);
+  });
+
+  it("says nothing when there is no authentication policy", () => {
+    const config = aConfig({
+      flows: {
+        "default-login.json": toJsonObject(
+          getDefaultLoginFlow({ preset: "password-passkey" }),
+          "flow",
+        ),
+      },
+    });
+
+    const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual([]);
+  });
+
+  it("says nothing when the skip actions are removed", () => {
+    const flow = toJsonObject(getDefaultLoginFlow({ preset: "password-passkey" }), "flow");
+    const withoutSkip: JsonObject = JSON.parse(
+      JSON.stringify(flow, (key, value) => {
+        if (key === "skip") {
+          return undefined;
+        }
+        return value;
+      }),
+    );
+
+    const warnings = new MfaRoutes(aProject("password-passkey", withoutSkip)).warnings;
 
     expect(warnings).toEqual([]);
   });

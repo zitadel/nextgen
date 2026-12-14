@@ -22,6 +22,9 @@ const SERVERS = [
   ["a local server", "http://localhost:8112"],
 ];
 
+const PASSKEY_SKIP_WARNING =
+  '.zitadel/flows/default-login.json: with mfa_enabled, a user who finishes through "skip" on step "passkey" and "skip" on step "register-passkey" is refused once the policy is enforced, because no passkey is checked on the way';
+
 const platform = usePlatformMock();
 
 const GOOGLE = {
@@ -233,15 +236,29 @@ describe("deploy", () => {
     });
 
     describe("--json", () => {
+      it("deploys without asking while carrying the MFA warning", async () => {
+        const app = await aSetUpApp(["--preset", "password-passkey"]);
+        await app.requireMfa();
+        await app.addPrimaryOrigin();
+
+        const result = await app.deploy();
+
+        expect(app.envelopeOf(result)).toMatchObject({
+          status: "ok",
+          warnings: [PASSKEY_SKIP_WARNING],
+        });
+      });
+
       it("warns about a sign-in that mfa_enabled would refuse", async () => {
-        const app = await aSetUpApp();
+        const app = await aSetUpApp(["--preset", "password-passkey"]);
         await app.requireMfa();
         await app.addPrimaryOrigin();
 
         const result = await app.deployDryRun();
 
         expect(app.envelopeOf(result)).toMatchObject({
-          warnings: expect.arrayContaining([expect.stringContaining("with mfa_enabled")]),
+          status: "ok",
+          warnings: [PASSKEY_SKIP_WARNING],
         });
       });
 
