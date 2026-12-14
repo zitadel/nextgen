@@ -1444,217 +1444,6 @@ func TestUserService_SearchUsers(t *testing.T) {
 	})
 }
 
-// Unlinking a provider account must leave the user a way to sign in, and only
-// a method their schema enables counts as one (ADR 095 §3 for the tokens).
-func TestUnlinkIdentityUserAction(t *testing.T) {
-	t.Parallel()
-
-	const (
-		project = "proj_1"
-		user    = "user_1"
-		link    = "idplink_1"
-		session = "sess_1"
-	)
-	ownLink := &domain.IDPIdentityLink{ID: link, ConnectionID: "conn_1"}
-	links := func(ids ...string) *database.ListResult[*domain.IDPIdentityLink] {
-		result := &database.ListResult[*domain.IDPIdentityLink]{}
-		for _, id := range ids {
-			result.Items = append(result.Items, &domain.IDPIdentityLink{ID: id})
-		}
-		return result
-	}
-	noRow := database.NewNoRowFoundError(errors.New("no rows"))
-	// asking is the statement mock of a locked user whose session signed in ago.
-	asking := func(t *testing.T, ago time.Duration) *servicemocks.MockAllStatements {
-		t.Helper()
-		stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
-		owner := user
-		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), project, user).Return(nil)
-		stmts.EXPECT().GetSessionByID(gomock.Any(), project, session).Return(&domain.Session{
-			ProjectID: project,
-			ID:        session,
-			UserID:    &owner,
-			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
-		}, nil)
-		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, noRow).MaxTimes(1)
-		return stmts
-	}
-	// found is asking with a recent sign-in, for a user who holds link.
-	found := func(t *testing.T) *servicemocks.MockAllStatements {
-		t.Helper()
-		stmts := asking(t, time.Minute)
-		stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(ownLink, nil)
-		return stmts
-	}
-	unlinks := func(stmts *servicemocks.MockAllStatements) *[]*domain.Event {
-		events := &[]*domain.Event{}
-		stmts.EXPECT().DeleteIDPIdentityLink(gomock.Any(), project, user, link).Return(nil)
-		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-			*events = append(*events, ev)
-			return nil
-		})
-		return events
-	}
-	run := func(stmts *servicemocks.MockAllStatements, password, passkey bool) error {
-		return service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{Password: password, Passkey: passkey, SSOAll: true}).Apply(t.Context(), stmts)
-	}
-
-	t.Run("a sign-in outside the window is refused before the link is read", func(t *testing.T) {
-		t.Parallel()
-		stmts := asking(t, domain.PersonalAccessTokenSignInWindow+time.Minute)
-
-		assert.ErrorIs(t, run(stmts, true, true), domain.ErrUserSignInRequired())
-	})
-
-	t.Run("a link the user does not have is not found", func(t *testing.T) {
-		t.Parallel()
-		stmts := asking(t, time.Minute)
-		stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(nil, noRow)
-
-		assert.ErrorIs(t, run(stmts, true, true), domain.ErrUserIdentityLinkNotFound())
-	})
-
-	t.Run("another linked account is a way in", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link, "idplink_2"), nil)
-		events := unlinks(stmts)
-
-		require.NoError(t, run(stmts, false, false))
-		require.Len(t, *events, 1)
-		event := (*events)[0]
-		assert.Equal(t, domain.EventTypeIDPIdentityLinkDeleted, event.EventType)
-		assert.Equal(t, project, event.ProjectID)
-		require.NotNil(t, event.UserID)
-		assert.Equal(t, user, *event.UserID)
-		require.NotNil(t, event.EntityType)
-		assert.Equal(t, "idp_identity_link", *event.EntityType)
-		require.NotNil(t, event.EntityID)
-		assert.Equal(t, link, *event.EntityID)
-		assert.JSONEq(t, `{"connection_id":"conn_1","user_id":"user_1"}`, string(event.Payload))
-	})
-
-	t.Run("a password the schema enables is a way in", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link), nil)
-		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{}, nil)
-		unlinks(stmts)
-
-		require.NoError(t, run(stmts, true, false))
-	})
-
-	t.Run("a password the schema disables is not, and nothing is recorded", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link), nil)
-
-		assert.ErrorIs(t, run(stmts, false, false), domain.ErrUserLastSignInMethod())
-	})
-
-	t.Run("a user with no password has none to fall back on", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link), nil)
-		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, noRow)
-
-		assert.ErrorIs(t, run(stmts, true, false), domain.ErrUserLastSignInMethod())
-	})
-
-	t.Run("a passkey the schema enables is a way in", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link), nil)
-		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{Items: []*domain.UserPasskey{{ID: "pk_1"}}}, nil)
-		unlinks(stmts)
-
-		require.NoError(t, run(stmts, false, true))
-	})
-
-	t.Run("a passkey the schema disables is not", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link), nil)
-
-		assert.ErrorIs(t, run(stmts, false, false), domain.ErrUserLastSignInMethod())
-	})
-
-	t.Run("a user with no passkey has none to fall back on", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link), nil)
-		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
-
-		assert.ErrorIs(t, run(stmts, false, true), domain.ErrUserLastSignInMethod())
-	})
-
-	t.Run("a linked account whose provider the schema does not enable is no way in", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-
-		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
-	})
-
-	t.Run("only the links of a provider the schema enables are read, and one of them counts", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
-			assert.True(t, opts.Filter.Restricts(database.Col(domain.IDPIdentityLinkFieldConnectionID)))
-			return &database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{ID: "idplink_2", ConnectionID: "conn_2"}}}, nil
-		})
-		unlinks(stmts)
-
-		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_2"}}).Apply(t.Context(), stmts))
-	})
-
-	t.Run("a provider the schema enables with no account left is not a way in", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
-
-		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOConnectionIDs: []string{"conn_2"}}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
-	})
-
-	t.Run("the platform project's person loses their personal access tokens", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link, "idplink_2"), nil)
-		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), project, user, gomock.Any()).Return(int64(2), nil)
-		events := &[]*domain.Event{}
-		stmts.EXPECT().DeleteIDPIdentityLink(gomock.Any(), project, user, link).Return(nil)
-		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-			*events = append(*events, ev)
-			return nil
-		}).Times(2)
-
-		action := service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOAll: true})
-		action.EndPersonalAccessTokensIn(project)
-		require.NoError(t, action.Apply(t.Context(), stmts))
-		require.Len(t, *events, 2)
-		assert.Equal(t, domain.EventTypeAuthTokenRevoked, (*events)[0].EventType)
-		assert.JSONEq(t, `{"reason":"identity_unlinked","type":"personal_access_token","count":2}`, string((*events)[0].Payload))
-	})
-
-	t.Run("a person of another project keeps none to lose", func(t *testing.T) {
-		t.Parallel()
-		stmts := found(t)
-		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(links(link, "idplink_2"), nil)
-		unlinks(stmts)
-
-		action := service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{SSOAll: true})
-		action.EndPersonalAccessTokensIn("proj_platform")
-		require.NoError(t, action.Apply(t.Context(), stmts))
-	})
-}
-
-// changePasswordFixture is a user service around one person who asks to change
-// their own password from the session sess_own.
-type changePasswordFixture struct {
-	svc   service.UserService
-	stmts *servicemocks.MockAllStatements
-	self  domain.Self
-}
-
 // newChangePasswordFixture wires the fixture. The current password reads as
 // current, or as none when current is nil, and verifying it answers verifyErr.
 // The write replaces the password replaced, empty when the user had none.
@@ -1704,7 +1493,7 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	hasher.EXPECT().VerifyAndRehash(gomock.Any(), gomock.Any(), gomock.Any()).Return("", verifyErr).MaxTimes(1)
 	hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hashed:new", nil).MaxTimes(1)
 
-	self, err := domain.SelfFromSession(&domain.Token{ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_own")}, time.Now())
+	self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeSessionToken, ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_own")}, time.Now())
 	require.NoError(t, err)
 
 	return changePasswordFixture{
@@ -1815,13 +1604,48 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
 	})
 
+	t.Run("a session already gone when the others end records nothing, while the live ones do", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixtureSignedInAgo(t, current, nil, "pw_current", time.Minute)
+		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
+		listed := &database.ListResult[*domain.Session]{Items: []*domain.Session{{ID: "sess_own"}, {ID: "sess_gone"}, {ID: "sess_other"}}}
+		f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(listed, nil)
+		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_gone").Return(domain.ErrSessionNotFound())
+		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_gone").Return(nil)
+		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(nil)
+		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_other").Return(nil)
+		events := []*domain.Event{}
+		f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+			events = append(events, event)
+			return nil
+		}).AnyTimes()
+
+		require.NoError(t, f.change(t))
+
+		revoked := eventsOfType(events, domain.EventTypeAuthTokenRevoked)
+		require.Len(t, revoked, 1)
+		assert.Equal(t, "sess_other", *revoked[0].SessionID)
+		deleted := eventsOfType(events, domain.EventTypeSessionDeleted)
+		require.Len(t, deleted, 1)
+		assert.Equal(t, "sess_other", *deleted[0].EntityID)
+	})
+
 	t.Run("the other sessions end with their tokens, and the grants and personal access tokens end with them", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixtureSignedInAgo(t, current, nil, "pw_current", time.Minute, service.WithPersonalAccessTokenProject("proj_1"))
 		f.stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		listed := &database.ListResult[*domain.Session]{Items: []*domain.Session{{ID: "sess_own"}, {ID: "sess_other"}}}
-		f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(listed, nil)
+		f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error) {
+			var users []any
+			for _, filter := range opts.Filter.(database.AndFilter[domain.SessionField]).Filters {
+				if compare, ok := filter.(*database.CompareFilter[domain.SessionField]); ok && compare.Terms[0].Column.Field() == domain.SessionFieldUserID {
+					users = append(users, compare.Terms[0].Value)
+				}
+			}
+			assert.Equal(t, []any{"user_1"}, users)
+			return listed, nil
+		})
 		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(nil)
 		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_other").Return(nil)
 		events := []*domain.Event{}
@@ -1904,7 +1728,7 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
 
 	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
-	self, err := domain.SelfFromSession(&domain.Token{ProjectID: "proj_1", UserID: "user_1"}, time.Now())
+	self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeSessionToken, ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_1")}, time.Now())
 	require.NoError(t, err)
 	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: []domain.ReleasePointer{{
 		Kind:       domain.ReleasePointerKindSchema,
@@ -1912,7 +1736,7 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 		RevisionID: pinned,
 	}}}})
 
-	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, SessionID: "sess_1", LinkID: "idplink_1"})
+	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, LinkID: "idplink_1"})
 
 	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
 }

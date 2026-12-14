@@ -121,7 +121,6 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	}
 	err = h.userService.DeleteMyPasskey(ctx, service.DeleteMyPasskeyInput{
 		Self:      self,
-		SessionID: requestSessionID(ctx),
 		PasskeyID: string(params.PasskeyID),
 	})
 	if err != nil {
@@ -148,7 +147,7 @@ func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header
 // requirePasskeySignIn refuses a passkey change while the user's schema, in the
 // release that serves the request, turns passkey sign-in off.
 func (h *Handler) requirePasskeySignIn(ctx context.Context, self domain.Self) error {
-	enabled, err := h.userService.PasskeySignInEnabled(ctx, service.GetPasswordInput{ProjectID: self.ProjectID(), UserID: self.UserID()})
+	enabled, err := h.userService.PasskeySignInEnabled(ctx, service.GetPasskeySignInInput{ProjectID: self.ProjectID(), UserID: self.UserID()})
 	if err != nil {
 		return err
 	}
@@ -162,17 +161,6 @@ func (h *Handler) requirePasskeySignIn(ctx context.Context, self domain.Self) er
 // signed in recently.
 func (h *Handler) requireRecentSignIn(ctx context.Context, self domain.Self) error {
 	return h.userService.RequireRecentSignIn(ctx, service.RecentSignInInput{
-		Self:      self,
-		SessionID: requestSessionID(ctx),
+		Self: self,
 	})
-}
-
-// requestSessionID is the session the request's cookie stands for, or an
-// empty string, which no sign-in check accepts.
-func requestSessionID(ctx context.Context) string {
-	token, ok := sessionTokenFromContext(ctx)
-	if !ok || token.Type != domain.TokenTypeSessionToken || token.SessionID == nil {
-		return ""
-	}
-	return *token.SessionID
 }

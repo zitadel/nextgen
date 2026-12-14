@@ -230,7 +230,7 @@ func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPas
 func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
 	return false, errors.New("unexpected PasswordSignInEnabled")
 }
-func (s *stubQueryUsersService) PasskeySignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+func (s *stubQueryUsersService) PasskeySignInEnabled(context.Context, service.GetPasskeySignInInput) (bool, error) {
 	return false, errors.New("unexpected PasskeySignInEnabled")
 }
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {

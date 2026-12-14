@@ -17,7 +17,7 @@ import (
 
 // A person renames a passkey of theirs, and the rename is recorded with the
 // passkey's ID and never with its name.
-func TestRenameUserPasskeyAction(t *testing.T) {
+func TestRenamePasskeyUserAction(t *testing.T) {
 	t.Parallel()
 
 	const (
@@ -27,9 +27,9 @@ func TestRenameUserPasskeyAction(t *testing.T) {
 		passkey = "upk_1"
 	)
 	noRow := database.NewNoRowFoundError(nil)
-	rename := func(t *testing.T) *service.RenameUserPasskeyAction {
+	rename := func(t *testing.T) *service.RenamePasskeyUserAction {
 		t.Helper()
-		return service.NewRenameUserPasskeyAction(project, user, session, passkey, "Work laptop")
+		return service.NewRenamePasskeyUserAction(project, user, session, passkey, "Work laptop")
 	}
 
 	t.Run("a passkey the user does not have is not found", func(t *testing.T) {

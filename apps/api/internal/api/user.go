@@ -96,8 +96,7 @@ func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParam
 		return nil, err
 	}
 	err = h.userService.DeleteMyUser(ctx, service.DeleteMyUserInput{
-		Self:      self,
-		SessionID: requestSessionID(ctx),
+		Self: self,
 	})
 	if err != nil {
 		return nil, err
@@ -602,9 +601,8 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 		return nil, err
 	}
 	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
-		Self:      self,
-		SessionID: requestSessionID(ctx),
-		LinkID:    string(params.IdentityLinkID),
+		Self:   self,
+		LinkID: string(params.IdentityLinkID),
 	})
 	if err != nil {
 		return nil, err

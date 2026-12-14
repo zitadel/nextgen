@@ -475,11 +475,17 @@ func (a *endOtherSessionsAction) Apply(ctx context.Context, stmts AllStatements)
 		if session.ID == a.KeepSessionID {
 			continue
 		}
-		if err := stmts.DeleteSessionByID(ctx, a.ProjectID, session.ID); err != nil && !errors.Is(err, domain.ErrSessionNotFound()) {
+		err := stmts.DeleteSessionByID(ctx, a.ProjectID, session.ID)
+		if err != nil && !errors.Is(err, domain.ErrSessionNotFound()) {
 			return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")
 		}
 		if err := stmts.DeleteTokensBySessionID(ctx, a.ProjectID, session.ID); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to end the person's session tokens")
+		}
+		// Gone since the list was read, as sessionService.Delete finds it: it
+		// ended nothing here, so nothing is recorded for it.
+		if errors.Is(err, domain.ErrSessionNotFound()) {
+			continue
 		}
 		if err := a.emitEnded(ctx, stmts, session.ID); err != nil {
 			return err

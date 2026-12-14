@@ -33,7 +33,7 @@ func SelfFromSession(token *Token, now time.Time) (Self, error) {
 		return Self{}, ErrSessionTokenInvalid()
 	}
 	self := Self{projectID: token.ProjectID, userID: token.UserID}
-	if token.SessionID != nil {
+	if token.Type == TokenTypeSessionToken && token.SessionID != nil {
 		self.sessionID = *token.SessionID
 	}
 	return self, nil

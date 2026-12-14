@@ -58,10 +58,6 @@ func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMet
 		),
 		Pagination: database.Page[domain.UserPasskeyField]{
 			Limit: 2,
-			OrderBy: database.OrderBy[domain.UserPasskeyField]{
-				Columns:   []database.Column[domain.UserPasskeyField]{database.Col(domain.UserPasskeyFieldCreatedAt)},
-				Direction: database.OrderDesc,
-			},
 		},
 	})
 	if err != nil {
@@ -97,13 +93,6 @@ func hasAnotherLinkedAccount(ctx context.Context, stmts AllStatements, methods s
 		Filter: database.And(filter...),
 		Pagination: database.Page[domain.IDPIdentityLinkField]{
 			Limit: 2,
-			OrderBy: database.OrderBy[domain.IDPIdentityLinkField]{
-				Columns: []database.Column[domain.IDPIdentityLinkField]{
-					database.Col(domain.IDPIdentityLinkFieldCreatedAt),
-					database.Col(domain.IDPIdentityLinkFieldID),
-				},
-				Direction: database.OrderAsc,
-			},
 		},
 	})
 	if err != nil {
