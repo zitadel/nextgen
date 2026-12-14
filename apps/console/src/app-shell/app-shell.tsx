@@ -1,6 +1,6 @@
 import { Link, useMatch, useMatchRoute } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import {
   Sidebar,
@@ -15,10 +15,12 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 import { EventFilters, EventViewPicker } from "@/features/events/components/events-nav";
 
+import { useBackToApp, useRememberApp, useReturnFocusToAccountRow } from "./back-to-app";
 import { ContextSwitcher } from "./context-switcher";
 import { ZitadelLogo } from "./logo";
 import { SearchDialog, SearchTrigger, useSearchShortcut } from "./search";
@@ -35,7 +37,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { SIDEBAR_EXTENDED_QUERY } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { NavView } from "@/nav";
-import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
+import { BACK_TO_APP, SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
 
 /**
  * Console shell built on shadcn's `Sidebar` block. `collapsible="icon"` gives
@@ -48,14 +50,17 @@ import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
  * shadcn utility names; the sidebar surface uses `background` per the design
  * (see `ui/sidebar.tsx`).
  *
- * Every screen is drawn in this one frame (D27). What changes with where the
- * person is is the sidebar's list (`useShellView`) and the bar, never the
- * frame, so going from a project to Projects, and from there into Settings,
- * moves nothing else. Those are the root's, which holds the root as the
- * selection, never the project left behind (D44). Settings and Project settings
- * each open a list of their own: the root's settings, and that project's (D40).
+ * Every screen of the app is drawn in this one frame (D27). What changes with
+ * where the person is is the sidebar's list (`useShellView`) and the bar,
+ * never the frame, so going from a project to Projects moves nothing else.
+ * Projects is the root's, which holds the root as the selection, never the
+ * project left behind (D44). Project settings opens a list of its own (D40).
  * Opening a list from a row of another slides it in from the right, and the
  * way back from the left (`useListEntrance`).
+ *
+ * Account settings, which the account menu opens, is apart from the app: its
+ * sidebar is Back to app and its pages, it has no bar, and it replaces the
+ * app's sidebar without a slide.
  */
 export function AppShell({
   children,
@@ -72,10 +77,14 @@ export function AppShell({
   // The platform project is the root, so its Events search above every project.
   const atPlatform = usePlatformSelected();
   const [searchOpen, setSearchOpen] = useSearchShortcut();
-  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
+  // Account settings has no toggle: the viewport alone decides there.
+  const fixed = view === "settings";
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen(fixed);
+  useRememberApp(view, user?.userId);
+  useReturnFocusToAccountRow(view);
 
   return (
-    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
+    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} toggleable={!fixed}>
       <SearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
@@ -93,8 +102,10 @@ export function AppShell({
           letting that content scroll. Without it a table wider than the viewport
           stretches the whole page and the window scrolls sideways, rather than
           the table scrolling inside its own card. */}
-      <SidebarInset className="min-w-0">
-        <ContextBar view={view} userId={user?.userId} />
+      <SidebarInset className={cn("min-w-0", view === "settings" && "pt-8")}>
+        {/* Account settings is apart from every project: no bar names one, and
+            its pages start 32px lower in the bar's place. */}
+        {view !== "settings" && <ContextBar view={view} userId={user?.userId} />}
         {children}
       </SidebarInset>
     </SidebarProvider>
@@ -104,7 +115,7 @@ export function AppShell({
 /** The console's home: Projects, the list of every project. */
 const HOME_ROUTE = "/_authed/projects/";
 
-/** The person's profile, which the account menu opens (D42). */
+/** The person's profile, Account settings' first page. */
 const ACCOUNT_ROUTE = "/_authed/account/";
 
 /** Events, whose list replaces the project's on the screen and under an event's drawer. */
@@ -115,10 +126,10 @@ const EVENTS_PATH = "/events";
  * and whether the project it is drawn for is the reserved platform project,
  * whose screens are the root's (D42).
  *
- * Projects is above every project, so it lists the root's screens, and so do
- * the person's profile (`/account`) and any screen of the platform project;
- * `/settings` with anything beneath it lists Settings' pages (D29), and so do
- * the platform project's own Settings pages, which are the root's; `/project`
+ * Projects is above every project, so it lists the root's screens, and so
+ * does any screen of the platform project; the person's profile (`/account`)
+ * and `/settings` with anything beneath it list Account settings' pages, and
+ * so do the platform project's own Settings pages, which are the root's; `/project`
  * with anything beneath it lists the selected project's Settings pages (D40);
  * `/events` with anything beneath it lists Events' views and filters (D30);
  * a team with anything beneath it lists the team's pages (Console ADR 0005 §2);
@@ -130,17 +141,17 @@ const EVENTS_PATH = "/events";
 function useShellView(): NavView {
   const matchRoute = useMatchRoute();
   const atHome = !!useMatch({ from: HOME_ROUTE, shouldThrow: false });
-  // The person's profile is above every project too (D42), with no row of its own.
   const atAccount = !!useMatch({ from: ACCOUNT_ROUTE, shouldThrow: false });
   // So is every screen drawn for the platform project: it is the root's.
   const atPlatform = usePlatformSelected();
-  if (matchRoute({ to: SETTINGS_PATH, fuzzy: true })) return "settings";
+  // Account settings: the person's profile, and what Settings lists beside it.
+  if (atAccount || matchRoute({ to: SETTINGS_PATH, fuzzy: true })) return "settings";
   if (matchRoute({ to: PROJECT_SETTINGS_PATH, fuzzy: true })) {
     return atPlatform ? "settings" : "project-settings";
   }
   if (matchRoute({ to: EVENTS_PATH, fuzzy: true })) return "events";
   if (matchRoute({ to: TEAM_PATH, fuzzy: true })) return "team";
-  return atHome || atAccount || atPlatform ? "account" : "portal";
+  return atHome || atPlatform ? "account" : "portal";
 }
 
 /**
@@ -169,12 +180,13 @@ function HomeLink({ className }: { className: string }) {
  * Whether the sidebar is extended. Until the person opens or closes it (the
  * toggle, ⌘/Ctrl+B, or Events' button to its filters), the viewport decides,
  * and follows a resize. Their choice then holds at every width: the component
- * keeps it in the `sidebar_state` cookie, which is read back here.
+ * keeps it in the `sidebar_state` cookie, which is read back here. With
+ * `viewportOnly` the choice is set aside and kept as it was.
  */
-function useSidebarOpen(): [boolean, (open: boolean) => void] {
+function useSidebarOpen(viewportOnly: boolean): [boolean, (open: boolean) => void] {
   const wide = useMediaQuery(SIDEBAR_EXTENDED_QUERY);
   const [chosen, setChosen] = useState(readSidebarChoice);
-  return [chosen ?? wide, setChosen];
+  return [viewportOnly ? wide : (chosen ?? wide), setChosen];
 }
 
 function readSidebarChoice(): boolean | undefined {
@@ -198,6 +210,9 @@ const HEADER_BUTTON = "size-7! text-sidebar-foreground";
 /**
  * The sidebar: the brand header, search, the list `view` names, and the
  * account in the footer. Every list collapses to the same 48px icon rail.
+ *
+ * Account settings is apart from the app: Back to app heads its list, and it
+ * has no logo, toggle, search or account row.
  */
 function AppSidebar({
   view,
@@ -210,6 +225,8 @@ function AppSidebar({
   onSignOut?: () => void;
   onSearch: () => void;
 }) {
+  if (view === "settings") return <AccountSettingsSidebar userId={user?.userId} />;
+
   return (
     <Sidebar collapsible="icon">
       <BrandHeader />
@@ -237,6 +254,27 @@ function AppSidebar({
   );
 }
 
+/**
+ * Account settings' sidebar: Back to app, then its pages. On a phone it is the
+ * rail alone, so the sheet the account menu was opened from closes.
+ */
+function AccountSettingsSidebar({ userId }: { userId?: string }) {
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => setOpenMobile(false), [setOpenMobile]);
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <BackToApp userId={userId} />
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent className="gap-0 overflow-x-hidden">
+        <NavList view="settings" />
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
 /** Logo lockup, linking home, and the collapse toggle; the toggle alone in the rail. */
 function BrandHeader() {
   return (
@@ -251,7 +289,7 @@ function BrandHeader() {
 const NAV_LABEL: Record<NavView, string> = {
   portal: "Primary",
   account: "Account",
-  settings: "Settings",
+  settings: "Account settings",
   "project-settings": "Project settings",
   events: "Events",
   team: "Team",
@@ -265,9 +303,9 @@ const NAV_LABEL: Record<NavView, string> = {
  * (D42, `useAccountListItems`). Those screens are a project's own, drawn for
  * the platform project, which their rows select; a customer's project is
  * reached by choosing it.
- * Settings is that row's own list, under a heading that leads back: the
- * platform project's Settings pages, then what an add-on lists
- * (`useSettingsListItems`). A row stays marked on the screens
+ * Account settings' list is the person's Profile, the platform project's
+ * Settings pages, then what an add-on lists (`useSettingsListItems`), under
+ * Back to app in the sidebar's header. A row stays marked on the screens
  * beneath it, so a resource's detail keeps its list marked. The project's
  * Project settings row opens a list the same way, under a heading that leads
  * back to the project: its General and Members pages (D40).
@@ -298,10 +336,13 @@ function NavList({ view }: { view: NavView }) {
   return (
     // Keyed by the list, so a new one mounts and plays its entrance once.
     <div key={view} className={cn("flex flex-col gap-2", entrance)}>
-      <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="py-3">
+      <SidebarGroup
+        role="navigation"
+        aria-label={NAV_LABEL[view]}
+        // Account settings' rows start 8px under its Back to app band.
+        className={view === "settings" ? "py-2" : "py-3"}
+      >
         <SidebarMenu className="gap-0">
-          {/* Projects is the account list's first screen. */}
-          {view === "settings" && <ListHeading name="Settings" to="/projects" back="Projects" />}
           {view === "project-settings" && (
             <ListHeading name={NAV_LABEL["project-settings"]} to="/" back="the project" />
           )}
@@ -360,8 +401,9 @@ const NAV_ROW = "text-muted-foreground data-[active=true]:font-normal";
 
 /**
  * How deep each list sits: Projects' and a project's are where the console
- * starts; both Settings' and Events' open from a row of one (D29, D30, D40),
- * and a team's from a row of the Teams screen.
+ * starts; Project settings' and Events' open from a row of one (D30, D40),
+ * as Account settings' does from the root's Settings row, and a team's from
+ * a row of the Teams screen.
  */
 const LIST_DEPTH: Record<NavView, number> = {
   portal: 0,
@@ -385,9 +427,10 @@ function listOf(to: string): NavView | undefined {
 /**
  * Whether a row of the list `view` names swaps the sidebar for a list one
  * level down (Events and Project settings in a project's list, Settings in
- * the account's), rather than opening a screen beside it. Such a row carries an
- * arrow, so the swap is no surprise. A row of the list it is already in (Settings' Profile) does
- * not: the rule is the depth, so a new list needs no change here.
+ * the account's), rather than opening a screen beside it. Such a row carries
+ * an arrow, so the swap is no surprise. A row of the list it is already in
+ * (Account settings' Profile) does not: the rule is the depth, so a new list
+ * needs no change here.
  */
 function opensList(view: NavView, to: string): boolean {
   const target = listOf(to);
@@ -425,7 +468,7 @@ function useListEntrance(view: NavView): string | undefined {
 
 /**
  * Heads a list that a row of another list opened, as Vercel's does: the
- * list's name, and the way back up to the list it came from (D29, D30). It is
+ * list's name, and the way back up to the list it came from (D30, D40). It is
  * a row of the left nav, which is how the console moves up (D13). In the icon
  * rail it is the chevron alone.
  */
@@ -453,17 +496,35 @@ function ListHeading({
 }
 
 /**
+ * Heads Account settings: the way back to the screen it was opened from
+ * (`useBackToApp`). The arrow alone in the rail.
+ */
+function BackToApp({ userId }: { userId?: string }) {
+  const back = useBackToApp(userId);
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild tooltip="Back to app" className={`${NAV_ROW} font-light`}>
+        <Link {...back} {...{ [BACK_TO_APP]: "" }}>
+          <ArrowLeft aria-hidden strokeWidth={1.5} />
+          <span>Back to app</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/**
  * The top bar: the way from the root down to the project, and the team on a
  * team's page (D44). 56px and ruled underneath. Search and the collapse toggle
  * live in the sidebar and the theme in the account menu, so the bar carries
  * none of them.
  */
 function ContextBar({ view, userId }: { view: NavView; userId?: string }) {
-  // The root's screens: those above every project (Projects, Settings, the
-  // profile), and any drawn for the platform project (D42). The bar names the
-  // root on them, never a project (D44).
+  // The root's screens: Projects, above every project, and any drawn for the
+  // platform project (D42). The bar names the root on them, never a project
+  // (D44). Account settings has no bar.
   const atPlatform = usePlatformSelected();
-  const root = view === "account" || view === "settings" || atPlatform;
+  const root = view === "account" || atPlatform;
   return (
     <div className={TOP_BAR}>
       {/* The signed-in person, whose recent projects the switcher keeps. */}

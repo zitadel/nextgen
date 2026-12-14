@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -219,6 +219,10 @@ describe("landing routes", () => {
     await waitFor(() =>
       expect(router.state.resolvedLocation?.search).not.toHaveProperty("project"),
     );
+    // No add-on and no platform access: Account settings holds the profile
+    // alone, which the account menu opens, so the root's list has no Settings row.
+    const nav = within(screen.getByRole("navigation", { name: "Account" }));
+    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Projects"]);
   });
 
   it("asks for the person's projects once for the guard and the switcher", async () => {
@@ -306,15 +310,18 @@ describe("landing routes", () => {
     expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
   });
 
-  it("forwards Settings to its list's first page, and says so when it holds none", async () => {
-    // No add-on here, so the root's Settings hold nothing (D42); the person's
-    // profile is the account menu's, at /account.
+  it("forwards Settings to the profile when Account settings holds nothing else", async () => {
+    // No add-on and no platform access here, so the list is Profile alone.
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({ id: "user_test", state: "active", attributes: {} }),
+      ),
+    );
     const router = await renderAt("/settings");
 
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/settings"));
-    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByText("Nothing here is yours to set.")).toBeInTheDocument();
-    // A project's Members page is among its own Settings, not the root's.
-    expect(screen.queryByRole("link", { name: /Members/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/account"));
+    // A project's Members page is among its own Settings, not these.
+    const nav = await screen.findByRole("navigation", { name: "Account settings" });
+    expect(within(nav).queryByRole("link", { name: /Members/ })).not.toBeInTheDocument();
   });
 });

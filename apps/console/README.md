@@ -53,18 +53,18 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 - **Projects** (`/projects`), the root's home, and beside it the platform
   project's screens for someone who can act on it (D42): the project screens
   above, with that project selected.
-- **Settings** (`/settings`): the platform project's General and Members for
-  someone who can act on it, then what the hosted cloud adds (Billing,
-  Support, Email).
+- **Account settings** (`/account`, `/settings/…`), opened from the account
+  menu: Back to app, then Profile, the platform project's General and Members
+  for someone who can act on it, and what the hosted cloud adds (Billing,
+  Support, Email). It has no top bar, search row or account row.
 
 The sidebar is one level, in the order and with the icons of the design's
 "01 / Nav Level 1".
 
 **Not in the sidebar:**
 
-- `/` redirects to Users, `/settings` to its list's first page, and
+- `/` redirects to Users, `/settings` to its list's first page after Profile, and
   `/projects/$projectId` to `/project` with that project selected.
-- `/account` is your profile, opened from the account menu.
 - `/system` shows server health.
 - `/login` and `/claim` render outside the app shell.
 
@@ -77,7 +77,8 @@ empty). Attaching `staticData.nav` to a new route lists it.
 
 - Desktop expanded = 256px sidebar
 - Desktop collapsed / mobile = icon rail (48px), with a Sheet
-  overlay available for the expanded label view
+  overlay available for the expanded label view (Account settings has the
+  rail alone, and no toggle)
 - Context bar: the project switcher (on Projects it names the root), the team
   switcher on a team's page, and search (⌘K / Ctrl K). The theme lives in the
   account menu.

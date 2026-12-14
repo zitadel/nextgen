@@ -113,17 +113,17 @@ describe("profile", () => {
     expect(email).toHaveAttribute("placeholder", "No email address");
   });
 
-  it("is the account's, apart from the root Settings (D42)", async () => {
+  it("is Account settings' first page, its row marked", async () => {
     server.use(http.get(ME_URL, () => HttpResponse.json(me())));
     await renderAt("/account");
     await screen.findByRole("heading", { name: "Profile" });
 
-    // Drawn with the account list, no row marked: the account menu opens it,
-    // as Vercel's account settings open from the avatar.
-    const nav = screen.getByRole("navigation", { name: "Account" });
-    expect(within(nav).queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { current: "page" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Settings" })).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Account settings" });
+    expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(screen.queryByRole("navigation", { name: "Account" })).not.toBeInTheDocument();
   });
 
   it("offers the name the schema designates for display, and saves it", async () => {

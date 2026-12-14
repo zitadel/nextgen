@@ -31,7 +31,7 @@ vi.mock("@/addon", () => ({
     screens: [
       {
         path: "/settings/invoices",
-        nav: { label: "Invoices", view: "settings", order: 2, icon: Receipt },
+        nav: { label: "Invoices", view: "settings", order: 2, icon: Receipt, accountMenu: true },
         Screen: () => <h1>Invoices</h1>,
       },
     ],
@@ -82,12 +82,11 @@ const PLATFORM_ROOT_ORDER = [
   "Events",
   "Settings",
 ];
-// Settings' list: the heading that leads back, then what the add-on adds. The
-// profile is the account menu's, so it is not here.
-const SETTINGS_ORDER = ["Settings", "Invoices"];
+// Account settings' list: the person's Profile, then what the add-on adds.
+const SETTINGS_ORDER = ["Profile", "Invoices"];
 // For someone who may act on the platform project, its own Settings pages
-// come first: that project is the root (D42).
-const PLATFORM_SETTINGS_ORDER = ["Settings", "General", "Members", "Invoices"];
+// come after Profile: that project is the root (D42).
+const PLATFORM_SETTINGS_ORDER = ["Profile", "General", "Members", "Invoices"];
 // The project's settings list (D40): the heading that leads back, then its pages.
 const PROJECT_SETTINGS_ORDER = ["Project settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
@@ -286,7 +285,7 @@ describe("app shell navigation", () => {
     expect(screen.getByRole("searchbox", { name: "Search projects" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
-    expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
   });
 
   it("links the documentation from the account menu, in a new tab", async () => {
@@ -295,9 +294,9 @@ describe("app shell navigation", () => {
     const docs = await screen.findByRole("menuitem", { name: "Documentation" });
     expect(docs).toHaveAttribute("href", DOCS_URL);
     expect(docs).toHaveAttribute("target", "_blank");
-    // Last but one, above Log out.
+    // Last but one, above Sign out.
     const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-    expect(items.slice(-2)).toEqual(["Documentation", "Log out"]);
+    expect(items.slice(-2)).toEqual(["Documentation", "Sign out"]);
     expect(screen.getByRole("menu")).toHaveAttribute("data-side", "right");
   });
 
@@ -433,11 +432,10 @@ describe("app shell navigation", () => {
 });
 
 /**
- * The sidebar has three lists and the route picks between them, so a settings
- * URL restores Settings' list rather than dropping the operator back into the
- * project's. The account list's Settings row and the account dropdown are the
- * ways in; the list's heading leads back up, and the project pill back into a
- * project (D29).
+ * The route picks the sidebar's list, so a settings URL restores Account
+ * settings' rather than dropping the operator back into the project's. The
+ * account dropdown and the root list's Settings row are the ways in; Back to
+ * app leads out.
  */
 // The reserved platform project is the root (D42): for someone who may act on
 // it, its screens are the root's, drawn like any project's with that project
@@ -598,9 +596,22 @@ describe("platform root", () => {
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
   });
 
-  it("lists the platform project's Settings pages in the root's Settings, before the add-on's", async () => {
+  it("leads back to Projects, holding the platform, when Account settings was opened directly", async () => {
+    sessionStorage.clear();
     renderShell("/settings/invoices");
-    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
+    await screen.findByRole("navigation", { name: "Account settings" });
+    // The platform project has no Overview, so the way back is the logo's.
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute(
+        "href",
+        scopedPath("/projects", "proj_platform"),
+      ),
+    );
+  });
+
+  it("lists the platform project's Settings pages in Account settings, before the add-on's", async () => {
+    renderShell("/settings/invoices");
+    const nav = within(await screen.findByRole("navigation", { name: "Account settings" }));
     await waitFor(() =>
       expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
         PLATFORM_SETTINGS_ORDER,
@@ -614,10 +625,9 @@ describe("platform root", () => {
       "href",
       scopedPath("/project/members", "proj_platform"),
     );
-    expect(nav.getByRole("link", { name: "Settings: back to Projects" })).toBeInTheDocument();
   });
 
-  it("draws the platform project's Settings pages under the root's Settings list", async () => {
+  it("draws the platform project's Settings pages under Account settings' list", async () => {
     server.use(
       http.get("*/api/v1/variables", () => HttpResponse.json({ variables: [] })),
       http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
@@ -629,7 +639,7 @@ describe("platform root", () => {
     renderShell("/project/members?project=proj_platform");
 
     // Not the project's Settings list, whose heading leads back to a project.
-    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
+    const nav = within(await screen.findByRole("navigation", { name: "Account settings" }));
     await waitFor(() =>
       expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
         PLATFORM_SETTINGS_ORDER,
@@ -637,7 +647,6 @@ describe("platform root", () => {
     );
     expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute("data-active", "true");
     expect(screen.queryByRole("navigation", { name: "Project settings" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Platform");
   });
 
   it("opens the platform project's Events under a heading that leads back to Projects", async () => {
@@ -797,22 +806,26 @@ describe("settings view", () => {
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
-    expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
-    // The person heads the menu and opens their profile, apart from the root
-    // Settings (D42). The profile is the root's, so it holds the root, not
-    // the project (D44).
-    expect(screen.getByRole("menuitem", { name: /^Test User/ })).toHaveAttribute(
+    expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+    // Personal account opens the profile, named by what the person signs in
+    // with. Account settings is the root's, so it holds the root, not the
+    // project (D44).
+    expect(screen.getByText("Personal account")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "test.user@example.com" })).toHaveAttribute(
       "href",
       "/account",
     );
-    // Settings' own pages are not repeated beside it.
+    // Then the Account settings pages the add-on puts in the menu, and no other.
+    expect(screen.getByRole("menuitem", { name: "Invoices" })).toHaveAttribute(
+      "href",
+      "/settings/invoices",
+    );
     expect(screen.queryByRole("menuitem", { name: "Profile" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Test account" })).not.toBeInTheDocument();
   });
 
-  it("swaps the project's list for Settings' on a settings URL", async () => {
+  it("swaps the project's list for Account settings' on a settings URL", async () => {
     renderShell("/settings/invoices");
-    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
+    const nav = within(await screen.findByRole("navigation", { name: "Account settings" }));
     await waitFor(() =>
       expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
         SETTINGS_ORDER,
@@ -830,41 +843,78 @@ describe("settings view", () => {
     expect(screen.queryByRole("link", { name: /^Users/ })).not.toBeInTheDocument();
   });
 
-  it("goes back up to the account's list from the Settings heading", async () => {
-    const router = renderShell("/settings/invoices");
-    const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
-    // A row of the left nav (D13), named for where it leads. Settings holds
-    // the root, no project, even with one to choose (D44), and so does Projects.
-    const heading = nav.getByRole("link", { name: "Settings: back to Projects" });
-    expect(heading).toHaveAttribute("href", "/projects");
+  it("leads back to the screen Account settings was opened from, the project with it", async () => {
+    const router = renderShell("/users?project=proj_1");
+    await screen.findByRole("navigation", { name: "Primary" });
 
-    await userEvent.click(heading);
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    const account = within(await screen.findByRole("navigation", { name: "Account" }));
-    expect(account.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(
-      ACCOUNT_ORDER,
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Account:/ }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "test.user@example.com" }));
+    const nav = within(await screen.findByRole("navigation", { name: "Account settings" }));
+    expect(nav.getByRole("link", { name: "Profile" })).toHaveAttribute("data-active", "true");
+    // The account row went with the footer, so focus is on the row in its place.
+    await waitFor(() => expect(screen.getByRole("link", { name: "Back to app" })).toHaveFocus());
+
+    // Through another of its pages, which is not where the person came from.
+    await userEvent.click(nav.getByRole("link", { name: "Invoices" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/settings/invoices"));
+    const back = screen.getByRole("link", { name: "Back to app" });
+    expect(back).toHaveAttribute("href", scopedPath("/users", "proj_1"));
+
+    await userEvent.click(back);
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
+    expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
   });
 
-  it("keeps the bar in Settings, its pill on the root", async () => {
-    const router = renderShell("/settings/invoices");
-    await screen.findByRole("navigation", { name: "Settings" });
+  it("leads back to the landing when Account settings was opened directly", async () => {
+    sessionStorage.clear();
+    renderShell("/settings/invoices");
+    await screen.findByRole("navigation", { name: "Account settings" });
+    expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute("href", "/");
+  });
 
-    expect(screen.getByRole("button", { name: "Search…" })).toBeInTheDocument();
-    expect(document.querySelector('[data-sidebar="trigger"]')).toBeInTheDocument();
-    // Settings is the root's: it holds no project, and the pill names the
-    // root (D44); its list leads into the project.
-    const pill = screen.getByRole("button", { name: /^Switch project/ });
-    await waitFor(() => expect(pill).toHaveTextContent("All projects"));
-    expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
+  it("hands focus back to the account row on the way out", async () => {
+    renderShell("/settings/invoices");
+    await screen.findByRole("navigation", { name: "Account settings" });
+    await userEvent.click(screen.getByRole("link", { name: "Back to app" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Account:/ })).toHaveFocus());
+  });
 
-    await userEvent.click(pill);
-    const list = within(await screen.findByRole("listbox", { name: "Projects" }));
-    await userEvent.click(await list.findByRole("option", { name: /^console-dev/ }));
+  it("draws Account settings apart from the app: no bar, logo, search, toggle or account row", async () => {
+    renderShell("/settings/invoices");
+    await screen.findByRole("navigation", { name: "Account settings" });
 
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
-    await waitFor(() => expect(pill).toHaveTextContent("console-dev"));
+    expect(screen.queryByRole("button", { name: /^Switch project/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Home" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search…" })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-sidebar="trigger"]')).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Account:/ })).not.toBeInTheDocument();
+  });
+
+  it("follows the viewport alone in Account settings, whatever the person chose elsewhere", async () => {
+    // The person extended the sidebar; the viewport is under 1024px.
+    // biome-ignore lint/suspicious/noDocumentCookie: the sidebar keeps the choice in this cookie
+    document.cookie = "sidebar_state=true; path=/";
+    const matchMedia = window.matchMedia;
+    const narrow = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: false,
+    }));
+    onTestFinished(() => {
+      narrow.mockRestore();
+      // biome-ignore lint/suspicious/noDocumentCookie: as above
+      document.cookie = "sidebar_state=; path=/; max-age=0";
+    });
+    renderShell("/settings/invoices");
+    await screen.findByRole("navigation", { name: "Account settings" });
+    const sidebar = document.querySelector('[data-slot="sidebar"]');
+    expect(sidebar).toHaveAttribute("data-state", "collapsed");
+
+    // The shortcut changes nothing, and leaves the person's choice as it was.
+    await userEvent.keyboard("{Control>}b{/Control}");
+    expect(sidebar).toHaveAttribute("data-state", "collapsed");
+    expect(document.cookie).toContain("sidebar_state=true");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -1870,9 +1920,9 @@ describe("search", () => {
     expect(screen.queryByRole("dialog", { name: "Go to" })).not.toBeInTheDocument();
   });
 
-  it("toggles with the keyboard shortcut, in Settings too", async () => {
+  it("toggles with the keyboard shortcut, in Account settings too", async () => {
     renderShell("/settings/invoices");
-    await screen.findByRole("navigation", { name: "Settings" });
+    await screen.findByRole("navigation", { name: "Account settings" });
     await userEvent.keyboard("{Control>}k{/Control}");
     expect(await screen.findByRole("dialog", { name: "Go to" })).toBeInTheDocument();
     await userEvent.keyboard("{Control>}k{/Control}");
@@ -1963,7 +2013,7 @@ describe("search", () => {
       ]),
     );
 
-    // Profile is the account's, apart from Settings (D42).
+    // Profile is found under its own name.
     await userEvent.clear(field);
     await userEvent.type(field, "prof");
     const profile = await dialog.findByRole("option", { name: /^Profile/ });

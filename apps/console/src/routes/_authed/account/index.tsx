@@ -1,3 +1,4 @@
+import { CircleUserRound } from "lucide-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { DETAIL_CARD, DETAIL_TITLE } from "@/components/detail-page";
 import { Page, SettingsColumn } from "@/components/layout";
@@ -54,9 +55,11 @@ import {
  * those personal access tokens.
  */
 export const Route = createFileRoute("/_authed/account/")({
-  staticData: { view: "none" },
-  // No sidebar row: the account menu's first row opens it, as Vercel's account
-  // settings open from the avatar, apart from the team's Settings (D42).
+  // Account settings' first row, which the account menu's Personal account opens.
+  staticData: {
+    view: "none",
+    nav: { label: "Profile", view: "settings", order: 0, icon: CircleUserRound },
+  },
   loader: async () => {
     // A failed schema read leaves the identifier alone (below), and a failed
     // sign-in method read costs its list, never the screen.
