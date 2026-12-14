@@ -26,7 +26,14 @@ VALUES (?, ?, ?, ?, ?, ?, ?)`
 	createUserMembershipStmt = `INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)`
 
-	userQuery = `SELECT project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at FROM users`
+	userColumns = `project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at`
+
+	userQuery = `SELECT ` + userColumns + ` FROM users`
+
+	// userAttributesColumn selects a single user's attributes in the same
+	// statement as its header row so GetUser takes one round trip.
+	userAttributesColumn = `COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua` +
+		` WHERE ua.project_id = users.project_id AND ua.user_id = users.id), '[]')`
 
 	// userSearchIndexArm opens one range of a user search across projects,
 	// which carries the project and property its rows answer for.
@@ -263,22 +270,126 @@ func (us userStatements) PatchUser(ctx context.Context, user *domain.PatchUser) 
 }
 
 // GetUser implements [service.UserStatements].
-// By-id lookup is compileRead-shaped (#839): WithAuthzListUnrestricted skips
-// the #838 tripwire and ignores an inherited list filter. HTTP ListUsers is
-// the management path that must fail closed.
+// By-id lookup is compileRead-shaped (#839): it skips the #838 list tripwire
+// and reads the user's attributes inline in the same statement so a single-user
+// read takes one round trip when teams and owner team are not requested.
 func (us userStatements) GetUser(ctx context.Context, filter database.Filter[domain.UserField], opts service.UserQueryOptions) (*domain.User, error) {
-	result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
-	if err != nil {
+	if opts.Search != nil {
+		result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
+		if err != nil {
+			return nil, err
+		}
+		switch len(result.Items) {
+		case 0:
+			return nil, database.NewNoRowFoundError(nil)
+		case 1:
+			return result.Items[0], nil
+		default:
+			return nil, database.NewMultipleRowsFoundError(nil)
+		}
+	}
+
+	var compiler statementCompiler
+	if len(opts.AttributeKeys) == 0 {
+		compiler.WriteString("SELECT " + userColumns + ", " + userAttributesColumn + " FROM users")
+	} else {
+		keysJSON, err := json.Marshal(opts.AttributeKeys)
+		if err != nil {
+			return nil, err
+		}
+		compiler.WriteString("SELECT " + userColumns + ", COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua WHERE ua.project_id = users.project_id AND ua.user_id = users.id AND ua.key IN (SELECT value FROM json_each(")
+		compiler.WriteArg(string(keysJSON))
+		compiler.WriteString("))), '[]') FROM users")
+	}
+	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
 	}
-	switch len(result.Items) {
+	compileLimit(&compiler, 2)
+
+	rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	users, err := collectRows(rows, scanUserWithAttributes)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	switch len(users) {
 	case 0:
 		return nil, database.NewNoRowFoundError(nil)
 	case 1:
-		return result.Items[0], nil
+		user := users[0]
+		if opts.IncludeTeams || opts.IncludeLifecycleOwnerTeam {
+			group := v2user.ProjectGroup{
+				ProjectID: user.ProjectID,
+				IDs:       []string{user.ID},
+				ByID:      map[string]*domain.User{user.ID: user},
+			}
+			if opts.IncludeTeams {
+				if err := us.hydrateUserGroupTeams(ctx, group, opts); err != nil {
+					return nil, err
+				}
+			}
+			if opts.IncludeLifecycleOwnerTeam {
+				if err := us.hydrateUserGroupOwnerTeams(ctx, group); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return user, nil
 	default:
 		return nil, database.NewMultipleRowsFoundError(nil)
 	}
+}
+
+func writeUserQueryBody(compiler *statementCompiler, readFilter database.Filter[domain.UserField], opts service.UserQueryOptions) (bool, error) {
+	if opts.UniqueAttributesOnly {
+		for i, a := range opts.Attributes {
+			hash, err := domain.UniqueValueHash(a.Value)
+			if err != nil {
+				return false, fmt.Errorf("hash attribute %q: %w", a.Key, err)
+			}
+			// A join, not IN: under a filter on an indexed users column
+			// (schema_url) SQLite walks those users and probes the attributes
+			// per row. The subquery renames its columns so the unqualified
+			// users filter stays unambiguous; SQLite pushes the outer
+			// project_id equality into it. A user holds one row per key, so
+			// the join keeps one row per user and LIMIT counts users.
+			alias := fmt.Sprintf("ua%d", i)
+			compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM user_attributes WHERE key = ")
+			compiler.WriteArg(string(a.Key))
+			compiler.WriteString(" AND value_hash = ")
+			compiler.WriteArg(hash[:])
+			if opts.UniqueTeamID != nil {
+				compiler.WriteString(" AND unique_team_id = ")
+				compiler.WriteArg(*opts.UniqueTeamID)
+			}
+			compiler.WriteString(") " + alias + " ON " + alias + ".ua_project_id = users.project_id AND " + alias + ".ua_user_id = users.id")
+		}
+	}
+
+	hasWhere := false
+	if readFilter != nil {
+		writeConjunct(compiler, &hasWhere)
+		compileFilter(compiler, readFilter, userSchema)
+	}
+	if !opts.UniqueAttributesOnly {
+		for _, a := range opts.Attributes {
+			writeConjunct(compiler, &hasWhere)
+			raw, err := json.Marshal(a.Value)
+			if err != nil {
+				return false, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
+			}
+			compiler.WriteString("EXISTS (SELECT 1 FROM user_attributes a WHERE a.project_id = users.project_id AND a.user_id = users.id AND a.key = ")
+			compiler.WriteArg(string(a.Key))
+			compiler.WriteString(" AND a.value = ")
+			compiler.WriteArg(string(raw))
+			compiler.WriteString(")")
+		}
+	}
+	writeMembershipConjunct(compiler, &hasWhere, opts.MembershipTeamID)
+	return hasWhere, nil
 }
 
 // ListUsers implements [service.UserStatements].
@@ -302,51 +413,10 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 		}
 		var compiler statementCompiler
 		compiler.WriteString(userQuery)
-		if opts.UniqueAttributesOnly {
-			for i, a := range opts.Attributes {
-				hash, err := domain.UniqueValueHash(a.Value)
-				if err != nil {
-					return nil, fmt.Errorf("hash attribute %q: %w", a.Key, err)
-				}
-				// A join, not IN: under a filter on an indexed users column
-				// (schema_url) SQLite walks those users and probes the attributes
-				// per row. The subquery renames its columns so the unqualified
-				// users filter stays unambiguous; SQLite pushes the outer
-				// project_id equality into it. A user holds one row per key, so
-				// the join keeps one row per user and LIMIT counts users.
-				alias := fmt.Sprintf("ua%d", i)
-				compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM user_attributes WHERE key = ")
-				compiler.WriteArg(string(a.Key))
-				compiler.WriteString(" AND value_hash = ")
-				compiler.WriteArg(hash[:])
-				if opts.UniqueTeamID != nil {
-					compiler.WriteString(" AND unique_team_id = ")
-					compiler.WriteArg(*opts.UniqueTeamID)
-				}
-				compiler.WriteString(") " + alias + " ON " + alias + ".ua_project_id = users.project_id AND " + alias + ".ua_user_id = users.id")
-			}
+		hasWhere, err := writeUserQueryBody(&compiler, readFilter, opts)
+		if err != nil {
+			return nil, err
 		}
-
-		hasWhere := false
-		if readFilter != nil {
-			writeConjunct(&compiler, &hasWhere)
-			compileFilter(&compiler, readFilter, userSchema)
-		}
-		if !opts.UniqueAttributesOnly {
-			for _, a := range opts.Attributes {
-				writeConjunct(&compiler, &hasWhere)
-				raw, err := json.Marshal(a.Value)
-				if err != nil {
-					return nil, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
-				}
-				compiler.WriteString("EXISTS (SELECT 1 FROM user_attributes a WHERE a.project_id = users.project_id AND a.user_id = users.id AND a.key = ")
-				compiler.WriteArg(string(a.Key))
-				compiler.WriteString(" AND a.value = ")
-				compiler.WriteArg(string(raw))
-				compiler.WriteString(")")
-			}
-		}
-		writeMembershipConjunct(&compiler, &hasWhere, opts.MembershipTeamID)
 		maybeWriteAuthzListPredicate(ctx, &compiler, &hasWhere, "users", "id")
 
 		compileOrderBy(&compiler, filter.Pagination.OrderBy, userSchema)
@@ -652,6 +722,20 @@ func (us userStatements) hydrateUserGroup(ctx context.Context, group v2user.Proj
 func scanUserHeader(rows *sql.Rows) (*domain.User, error) {
 	user := new(domain.User)
 	return user, scanUserColumns(rows, user)
+}
+
+func scanUserWithAttributes(rows *sql.Rows) (*domain.User, error) {
+	user := new(domain.User)
+	var rawAttrs string
+	if err := scanUserColumns(rows, user, &rawAttrs); err != nil {
+		return nil, err
+	}
+	attrs, err := v2user.DecodeAttributes([]byte(rawAttrs))
+	if err != nil {
+		return nil, err
+	}
+	user.Attributes = attrs
+	return user, nil
 }
 
 // scanUserSearchHeader scans a search read's row: the user header, then the
