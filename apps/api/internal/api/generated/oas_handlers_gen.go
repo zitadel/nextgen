@@ -6232,7 +6232,7 @@ func (s *Server) handleDeleteMyPasskeyRequest(args [1]string, argsEscaped bool, 
 
 // handleDeleteMyUserRequest handles deleteMyUser operation.
 //
-// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does: their sessions end,
+// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does. Their sessions end,
 // their credentials, memberships and grants go, and it cannot be undone. The response clears the
 // session cookie.
 //
@@ -23769,7 +23769,7 @@ func (s *Server) handleRevokeDelegationRequest(args [1]string, argsEscaped bool,
 // handleRevokeMyConsentRequest handles revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+// (`GET /users/me/consents`) lists. It also ends every refresh token its client holds for the user.
 //
 // The client is asked for consent again at its next sign-in. An access token the client was issued
 // with a refresh token is refused from its next call; one issued without stays valid until it expires,
@@ -23970,9 +23970,9 @@ func (s *Server) handleRevokeMyConsentRequest(args [1]string, argsEscaped bool, 
 
 // handleRevokeMyConsentsRequest handles revokeMyConsents operation.
 //
-// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
-// token any client holds for the user, including the project's own clients that never asked for
-// consent, and every authorization code not redeemed yet.
+// Disconnects every app at once. It revokes all of the signed-in user's consents and ends every
+// refresh token any client holds for the user, including the project's own clients that never asked
+// for consent, and every authorization code not redeemed yet.
 //
 // Signing out leaves a connected app working, so this is the action for a user who fears someone else
 // connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
@@ -25022,8 +25022,8 @@ func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w 
 // handleRevokeUserConsentsRequest handles revokeUserConsents operation.
 //
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
-// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
-// holds for them, including the project's own clients that never asked for consent, and every
+// for the signed-in user. It revokes all of the user's consents and ends every refresh token any
+// client holds for them, including the project's own clients that never asked for consent, and every
 // authorization code not redeemed yet.
 //
 // A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in

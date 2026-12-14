@@ -740,7 +740,7 @@ type Invoker interface {
 	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
 	// DeleteMyUser invokes deleteMyUser operation.
 	//
-	// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does: their sessions end,
+	// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does. Their sessions end,
 	// their credentials, memberships and grants go, and it cannot be undone. The response clears the
 	// session cookie.
 	//
@@ -1967,7 +1967,7 @@ type Invoker interface {
 	// RevokeMyConsent invokes revokeMyConsent operation.
 	//
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+	// (`GET /users/me/consents`) lists. It also ends every refresh token its client holds for the user.
 	//
 	// The client is asked for consent again at its next sign-in. An access token the client was issued
 	// with a refresh token is refused from its next call; one issued without stays valid until it expires,
@@ -1983,9 +1983,9 @@ type Invoker interface {
 	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
 	// RevokeMyConsents invokes revokeMyConsents operation.
 	//
-	// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
-	// token any client holds for the user, including the project's own clients that never asked for
-	// consent, and every authorization code not redeemed yet.
+	// Disconnects every app at once. It revokes all of the signed-in user's consents and ends every
+	// refresh token any client holds for the user, including the project's own clients that never asked
+	// for consent, and every authorization code not redeemed yet.
 	//
 	// Signing out leaves a connected app working, so this is the action for a user who fears someone else
 	// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
@@ -2072,8 +2072,8 @@ type Invoker interface {
 	// RevokeUserConsents invokes revokeUserConsents operation.
 	//
 	// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
-	// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
-	// holds for them, including the project's own clients that never asked for consent, and every
+	// for the signed-in user. It revokes all of the user's consents and ends every refresh token any
+	// client holds for them, including the project's own clients that never asked for consent, and every
 	// authorization code not redeemed yet.
 	//
 	// A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
@@ -7259,7 +7259,7 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 
 // DeleteMyUser invokes deleteMyUser operation.
 //
-// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does: their sessions end,
+// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does. Their sessions end,
 // their credentials, memberships and grants go, and it cannot be undone. The response clears the
 // session cookie.
 //
@@ -21906,7 +21906,7 @@ func (c *Client) sendRevokeDelegation(ctx context.Context, params RevokeDelegati
 // RevokeMyConsent invokes revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+// (`GET /users/me/consents`) lists. It also ends every refresh token its client holds for the user.
 //
 // The client is asked for consent again at its next sign-in. An access token the client was issued
 // with a refresh token is refused from its next call; one issued without stays valid until it expires,
@@ -22074,9 +22074,9 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 
 // RevokeMyConsents invokes revokeMyConsents operation.
 //
-// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
-// token any client holds for the user, including the project's own clients that never asked for
-// consent, and every authorization code not redeemed yet.
+// Disconnects every app at once. It revokes all of the signed-in user's consents and ends every
+// refresh token any client holds for the user, including the project's own clients that never asked
+// for consent, and every authorization code not redeemed yet.
 //
 // Signing out leaves a connected app working, so this is the action for a user who fears someone else
 // connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
@@ -22867,8 +22867,8 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 // RevokeUserConsents invokes revokeUserConsents operation.
 //
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
-// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
-// holds for them, including the project's own clients that never asked for consent, and every
+// for the signed-in user. It revokes all of the user's consents and ends every refresh token any
+// client holds for them, including the project's own clients that never asked for consent, and every
 // authorization code not redeemed yet.
 //
 // A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
