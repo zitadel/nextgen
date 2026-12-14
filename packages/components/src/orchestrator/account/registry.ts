@@ -102,7 +102,7 @@ function sectionTab(id: string, titleKey: string, tag: StaticValue): MyTab {
       url=${props.url}
       publishable-key=${props.publishableKey}
       theme=${props.theme}
-      lang=${props.lang}
+      .lang=${props.lang}
       sign-in-url=${props.signInUrl}
       .locales=${props.locales}
     ></${tag}>`,
