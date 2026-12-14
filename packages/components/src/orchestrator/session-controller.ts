@@ -1,10 +1,12 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
+import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 import { getSession, revokeSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
+import { SessionBroadcast } from "../session/broadcast.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -61,8 +63,9 @@ function sessionErrorDetail(
 
 /**
  * The signed-in identity and the sign-out call shared by `<zitadel-session>`,
- * `<zitadel-logout>` and `<zitadel-my-profile>`: one `GET /sessions/me` once a project is resolvable,
- * and `DELETE /sessions/me` that fires `zitadel-signout` on success.
+ * `<zitadel-logout>` and `<zitadel-my-profile>`: `GET /sessions/me` once a project is resolvable,
+ * again on re-attach and on `zitadel-session-changed`, and `DELETE /sessions/me` that fires
+ * `zitadel-signout` on success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
@@ -78,40 +81,97 @@ export class SessionController implements ReactiveController {
 
   private errorKey = "";
 
-  // One-shot guard: the fetch runs once config is resolvable, at connect time
-  // or after a framework assigns `project` post-mount.
-  private identityRequested = false;
+  /**
+   * The read of who is signed in for this attachment of the host. A stopped read drops its answer,
+   * and no other starts until it is reset. A read waits until a project resolves, at connect time
+   * or once a framework assigns `project` after mounting.
+   */
+  private currentRead?: AbortController;
 
   /**
-   * @param resolve Returns the host's project and API handle, throwing while no
-   *   project is resolvable.
-   * @param text The text of a locale key in the language of the host.
-   * @param onIdentitySettled Runs after the identity fetch resolves or fails.
+   * Drops the error shown and reads the identity again once another tab has changed the session.
+   *
+   * @returns Nothing; the read runs in the background.
+   */
+  private readonly onSessionChanged = (): void => {
+    this.errorKey = "";
+    this.currentRead?.abort();
+    this.currentRead = undefined;
+    this.startRead();
+  };
+
+  /**
+   * The element the controller reads the session for.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
-  private readonly resolve: () => Resolved;
+
+  /**
+   * The text of a locale key in the language of the host.
+   */
   private readonly text: (key: string) => string;
+
+  /**
+   * Runs after a read of the identity has answered or failed.
+   */
   private readonly onIdentitySettled?: () => void;
 
+  /**
+   * Returns the host's project and API handle, throwing while no project is resolvable.
+   */
+  private readonly resolve: () => Resolved;
+
+  /**
+   * Runs once a read shows a different identity than the one shown.
+   */
+  private readonly onIdentityChanged?: () => void;
+
+  /**
+   * Attaches the controller to its host.
+   *
+   * @param host - The element the controller reads the session for.
+   * @param resolve - Returns the host's project and API handle, throwing while no
+   *   project is resolvable.
+   * @param onIdentityChanged - Runs once a read shows a different identity than
+   *   the one shown.
+   */
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     resolve: () => Resolved,
     text: (key: string) => string,
+    onIdentityChanged?: () => void,
     onIdentitySettled?: () => void,
   ) {
     this.host = host;
     this.resolve = resolve;
     this.text = text;
+    this.onIdentityChanged = onIdentityChanged;
     this.onIdentitySettled = onIdentitySettled;
     host.addController(this);
   }
 
+  /**
+   * Reads the identity and starts hearing other tabs' session changes.
+   */
   hostConnected(): void {
-    this.maybeLoadIdentity();
+    this.startRead();
+    document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
+  /**
+   * Stops hearing other tabs and drops the answer of a read still running. Attaching it again reads
+   * afresh.
+   */
+  hostDisconnected(): void {
+    this.currentRead?.abort();
+    this.currentRead = undefined;
+    document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+  }
+
+  /**
+   * Starts the read once a project resolves after the host first rendered.
+   */
   hostUpdated(): void {
-    this.maybeLoadIdentity();
+    this.startRead();
   }
 
   /** Single identity line: human-readable name, then identifier, then user id. */
@@ -163,16 +223,26 @@ export class SessionController implements ReactiveController {
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
-   * sign-out completes and the other project's session stays.
+   * sign-out completes and the other project's session stays. Other tabs are
+   * told only when this call revoked a session. Once revoked, a
+   * read still running is stopped, so its answer cannot show the user again.
+   *
+   * @param onRevoked - Called once the revoke call has resolved, before
+   *   `zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu.
+   * @returns `true` when the host is still attached after the sign-out, including when there was
+   *   no session left to revoke; `false` when the revoke failed or the host was removed first.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
     this.loading = true;
     this.errorKey = "";
     this.host.requestUpdate();
+    // Another tab's change can clear the identity while the revoke runs.
+    const signedOut = { display: this.display, identifier: this.identifier };
 
+    let ended: boolean;
     try {
       const { client, project } = this.resolve();
-      await revokeSession(client, project.projectId);
+      ended = await revokeSession(client, project.projectId);
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout", this.text(FAILURE_KEY.signout));
       this.errorKey = FAILURE_KEY[detail.phase];
@@ -182,48 +252,80 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    this.loading = false;
-    this.host.requestUpdate();
+    // Stopped, not reset: no other read starts, and an earlier answer cannot show the user again.
+    this.currentRead?.abort();
     const attached = this.host.isConnected;
     onRevoked?.();
-    await emit(
-      this.host,
-      "zitadel-signout",
-      { display: this.display, identifier: this.identifier },
-      { waitForListeners: true },
-    );
+    if (ended) {
+      SessionBroadcast.shared()?.announce("signed-out");
+    }
+    await emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
+    this.loading = false;
+    this.host.requestUpdate();
     return attached;
   }
 
-  private maybeLoadIdentity(): void {
-    if (this.identityRequested) return;
+  /**
+   * Starts a read unless one is running or the host is detached; a host whose project does not
+   * resolve yet waits for its next update.
+   */
+  private startRead(): void {
+    if (!this.host.isConnected || this.currentRead) {
+      return;
+    }
     let resolved: Resolved;
     try {
       resolved = this.resolve();
     } catch {
       return;
     }
-    this.identityRequested = true;
-    void this.loadIdentity(resolved);
+    this.currentRead = new AbortController();
+    void this.loadIdentity(resolved, this.currentRead.signal);
   }
 
-  private async loadIdentity({ client, project }: Resolved): Promise<void> {
+  /**
+   * Reads who is signed in and shows it. A read that was stopped drops its answer.
+   *
+   * @param resolved - The host's API client and project.
+   * @param signal - Aborts once the read is stopped.
+   * @returns Once the read has settled.
+   */
+  private async loadIdentity({ client, project }: Resolved, signal: AbortSignal): Promise<void> {
     try {
-      const session = await getSession(client, project.projectId);
-      // A live session of another project: nobody to show here.
-      if (session === null) return;
-      this.display = session.user?.display ?? "";
-      this.identifier = session.user?.identifier ?? "";
-      this.userId = session.user_id ?? "";
-      this.host.requestUpdate();
-    } catch (error) {
-      if (!isNoSession(error)) {
-        const detail = sessionErrorDetail(error, "load", this.text(FAILURE_KEY.load));
-        this.errorKey = FAILURE_KEY[detail.phase];
-        this.host.requestUpdate();
-        void emit(this.host, "zitadel-session-error", detail);
+      const session = await getSession(client, project.projectId).catch((error: unknown) => {
+        if (isNoSession(error)) {
+          return null;
+        }
+        throw error;
+      });
+      if (signal.aborted) {
+        return;
       }
-    } finally {
+      if (this.errorKey === FAILURE_KEY.load) {
+        this.errorKey = "";
+      }
+      // No session, or a live session of another project, leaves nobody to show here.
+      const display = session?.user?.display ?? "";
+      const identifier = session?.user?.identifier ?? "";
+      const userId = session?.user_id ?? "";
+      const changed =
+        userId !== this.userId || display !== this.display || identifier !== this.identifier;
+      this.display = display;
+      this.identifier = identifier;
+      this.userId = userId;
+      this.host.requestUpdate();
+      if (changed) {
+        this.onIdentityChanged?.();
+      }
+      this.onIdentitySettled?.();
+    } catch (error) {
+      if (signal.aborted) {
+        return;
+      }
+      const detail = sessionErrorDetail(error, "load", this.text(FAILURE_KEY.load));
+      this.errorKey = FAILURE_KEY[detail.phase];
+      this.host.requestUpdate();
+      void emit(this.host, "zitadel-session-error", detail);
       this.onIdentitySettled?.();
     }
   }

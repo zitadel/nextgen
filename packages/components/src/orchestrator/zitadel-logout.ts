@@ -7,6 +7,7 @@ import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { LocaleController } from "./locale-controller.js";
 import type { Locale } from "./locales/index.js";
 import { resolveApi } from "./resolve-api.js";
+import { leavesDocument } from "../internal/leaves-document.js";
 import { webAddress } from "./return-path.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
@@ -36,8 +37,13 @@ import "../atoms/zl-icon.js";
  * and optionally navigates to `post-sign-out-url`.
  *
  * It renders only once `GET /sessions/me` names a user: while the request is
- * in flight, when there is no session or it cannot be read, and once signed
- * out without a `post-sign-out-url`, it renders nothing.
+ * in flight, when there is no session, or when the first read cannot be read,
+ * and once signed out without a `post-sign-out-url`, it renders nothing.
+ *
+ * When another tab of the site signs in or out with the components, the element
+ * reads the session again and updates in place. The page stays where it is; an
+ * app that wants to leave it listens for `zitadel-session-changed` on
+ * `document`. A read that fails keeps the user shown.
  *
  * ## Template-slot mode
  *
@@ -267,14 +273,18 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   private readonly themeController = new ThemeController(this);
 
-  // Re-projects once identity settles so template-mode markup shows it.
+  // A menu left open would show the new user's Sign out, and template markup
+  // rebuilt on an unchanged identity would lose its open state and focus.
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
     (key) => this.i18n.text(key),
     () => {
-      this.identitySettled = true;
+      this.open = false;
       this.projectTemplate();
+    },
+    () => {
+      this.identitySettled = true;
     },
   );
 
@@ -568,25 +578,6 @@ export class ZitadelLogout extends ZitadelConfigured {
       }
     `;
   }
-}
-
-/**
- * Whether a sign-out target unloads the page: another origin, path or query, or no fragment at
- * all, since assigning the current URL without one reloads it. A target that differs only by its
- * fragment, such as `#/login`, stays on the same document.
- *
- * @param target - The app-supplied URL the sign-out navigates to.
- * @returns Whether navigating to the target leaves the current page.
- */
-function leavesDocument(target: string): boolean {
-  const next = new URL(target, document.baseURI);
-  const current = new URL(document.URL);
-  return (
-    next.origin !== current.origin ||
-    next.pathname !== current.pathname ||
-    next.search !== current.search ||
-    next.hash === ""
-  );
 }
 
 /**

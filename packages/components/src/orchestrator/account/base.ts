@@ -144,6 +144,7 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
     this,
     () => this.resolve(),
     (key) => this.text(key),
+    undefined,
     () => {
       this.identitySettled = true;
     },

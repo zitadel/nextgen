@@ -1,3 +1,5 @@
+export type { SessionChange, SessionChangeDetail } from "./session/broadcast.js";
+
 /**
  * Every widget event the `@zitadel/components` elements dispatch.
  *
@@ -5,6 +7,10 @@
  * dispatches a `zitadel-*` event missing here, or one listed here is no longer
  * dispatched. `@zitadel/sdk-core` checks its SPA event contract against this
  * list, so a new event fails there until every SDK wires it.
+ *
+ * `zitadel-session-changed` is not listed: it fires on `document`, not on an
+ * element, so no SDK wires it as a widget event. Its detail is
+ * {@link SessionChangeDetail}.
  */
 export const DISPATCHED_EVENTS = [
   "zitadel-flow-complete",

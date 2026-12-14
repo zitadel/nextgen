@@ -355,8 +355,6 @@ A visitor who navigates away or presses Back while a request is running still se
 
 "Sign in again" returns the visitor only when the `sign-in-url` is on the same origin as the page. The login component returns only to a path on its own origin, so a sign-in page on another origin ends on that origin and does not come back to your app.
 
-The `<zitadel-session>` card can still show the visitor as signed in when its `post-sign-out-url` is refused. The sign-out has already happened, and the card shows the refusal beside the identity.
-
 A linked account whose provider the user schema lists but no sign-in step offers still counts as a way in, so removing the last such account is refused.
 
 The email of a linked account is future work. The server does not send it yet, so the accounts section shows the provider and the date only.

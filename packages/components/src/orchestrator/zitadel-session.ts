@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { leavesDocument } from "../internal/leaves-document.js";
 import { property } from "../internal/property.js";
 import { syncStates } from "../internal/states.js";
 
@@ -40,9 +41,9 @@ import "../atoms/index.js";
  *   authenticates it. The card shows `name`, then `email`, then the
  *   always-present `user_id`. NOTE: the current server response includes only
  *   the `user_id`, so the card displays the raw id until the backend returns a
- *   human-readable `name`/`email` on `/sessions/me`. A failed or
- *   unauthenticated request renders the card without an identity line rather
- *   than throwing.
+ *   human-readable `name`/`email` on `/sessions/me`. With nobody to show (no
+ *   session, or a first read that fails) the card renders without the heading and identity line
+ *   rather than throwing.
  * - **Sign out** calls the typed `revokeMySession` operation
  *   (`DELETE /sessions/me`); the server clears the session cookie. On success
  *   the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the
@@ -61,6 +62,11 @@ import "../atoms/index.js";
  * @cssstate loading - The identity is being read, or the sign-out is in flight.
  * @cssstate error - Loading the session or signing out failed.
  * @cssstate signed-out - Nobody is signed in.
+ *
+ * When another tab of the site signs in or out with the components, the card
+ * reads the session again and updates in place. The page stays where it is; an
+ * app that wants to leave it listens for `zitadel-session-changed` on
+ * `document`. A read that fails keeps the user and shows the load error.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 
@@ -164,6 +170,7 @@ export class ZitadelSession extends ZitadelSurface {
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
     (key) => this.i18n.text(key),
+    undefined,
     () => {
       this.identitySettled = true;
     },
@@ -194,8 +201,8 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   /**
-   * Signs out, then optionally navigates to `postSignOutUrl` and forgets the identity. A failed
-   * sign-out or a refused address keeps the card, which shows why.
+   * Signs out, then optionally navigates to `postSignOutUrl`. A failed sign-out keeps the card. A
+   * page that is not left stops showing the identity, and a refused address shows why.
    *
    * @returns Once the sign-out has settled and any navigation has started.
    */
@@ -205,7 +212,7 @@ export class ZitadelSession extends ZitadelSurface {
     }
     if (this.postSignOutUrl && typeof window !== "undefined") {
       const navigated = this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
-      if (!navigated) {
+      if (navigated && leavesDocument(this.postSignOutUrl)) {
         return;
       }
     }
@@ -219,7 +226,7 @@ export class ZitadelSession extends ZitadelSurface {
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
-   * @returns Whether the navigation went ahead.
+   * @returns Whether the navigation was started.
    */
   private navigateTo(target: string, assign: (url: string) => void): boolean {
     let allowed = false;
@@ -272,7 +279,7 @@ export class ZitadelSession extends ZitadelSurface {
           }
 
           ${
-            signedIn
+            signedIn || !this.identitySettled
               ? html`<zl-button
                   part="action"
                   hierarchy="primary"
