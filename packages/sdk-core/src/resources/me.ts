@@ -1,4 +1,4 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpUnauthorizedError } from "@zitadel/api/runtime/fetch";
 
 import { getApi, getZitadelConfig, type ZitadelApi, type ZitadelProject } from "../config.js";
 import {
@@ -134,7 +134,7 @@ const loading: ZitadelResourceSnapshot<never> = Object.freeze({
  * @returns `true` when the server answered 401.
  */
 function signedOut(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
+  return error instanceof HttpUnauthorizedError;
 }
 
 /**

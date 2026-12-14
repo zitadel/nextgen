@@ -385,7 +385,7 @@ describe("invitation page", () => {
       HttpResponse.json(
         // The server's own wording, which starts in lower case.
         { code: "inv.self_accept", message: "the inviter cannot accept their own invitation" },
-        { status: 409 },
+        { status: 403 },
       ),
     );
     await openLink();
@@ -463,7 +463,7 @@ describe("invitation page", () => {
           code: "inv.inviter_not_admin",
           message: "the inviter no longer administers the project",
         },
-        { status: 409 },
+        { status: 403 },
       ),
     );
     await openLink();

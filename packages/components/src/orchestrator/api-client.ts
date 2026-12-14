@@ -43,8 +43,9 @@ import type {
   GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
+import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
@@ -77,7 +78,7 @@ export async function submitStep(
   try {
     return await submitFlowStep(client, id, body, apiRequestInit);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 400 && isFlowResponse(error.body)) {
+    if (error instanceof HttpBadRequestError && isFlowResponse(error.body)) {
       return error.body;
     }
     throw error;
@@ -134,7 +135,7 @@ export async function getSession(
     const session = await getMySession(client, { project_id: projectId }, apiRequestInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
-    if (apiErrorCode(error) === "sess.project_mismatch") {
+    if (error instanceof SessProjectMismatchError) {
       return null;
     }
     throw error;
@@ -171,8 +172,7 @@ export async function revokeSession(client: ZitadelClient, projectId: string): P
     });
     return true;
   } catch (error) {
-    const code = apiErrorCode(error);
-    if (code === "auth.unauthorized" || code === "sess.project_mismatch") {
+    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
       return false;
     }
     throw error;
