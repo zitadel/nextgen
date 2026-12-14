@@ -6,7 +6,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 export default defineConfig({
   define: { "process.env.CF_SITE_ORIGIN": JSON.stringify(process.env.CF_SITE_ORIGIN) },
   plugins: [
-    fumadocsMdx({ forcedConfig: {}, index: false, macro: { include: /lib\/source\.ts$/ } }),
+    fumadocsMdx({ forcedConfig: {}, index: false, macro: { include: "**/lib/source.ts" } }),
     story(),
     vinext(),
     cloudflare({

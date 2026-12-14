@@ -57,7 +57,11 @@ function buildApi() {
   cpSync(join(source, "apps/docs/app/docs/api"), join(cwd, "app/docs/api"), { recursive: true });
   cpSync(join(import.meta.dirname, "docs-api"), cwd, { recursive: true });
   writeFileSync(join(cwd, "docs-worker.json"), JSON.stringify({ docsWorker }));
-  execFileSync(join(cwd, "node_modules/.bin/vite"), ["build"], { cwd, env, stdio: "inherit" });
+  execFileSync(join(cwd, "node_modules/.bin/vite"), ["build", "--config", "vinext.config.ts"], {
+    cwd,
+    env,
+    stdio: "inherit",
+  });
   cpSync(join(cwd, ".cloudflare/output"), join(dir, "docs-api/.cloudflare/output"), {
     recursive: true,
   });
