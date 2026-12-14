@@ -17735,6 +17735,26 @@
         "x-zitadel-pattern-message": "must be a passkey ID: upk_ followed by letters, digits, _ or -",
         "example": "upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "user-passkey_not_found": {
         "description": "The user has no such passkey.\n\nError code: user.passkey_not_found\n",
         "allOf": [
@@ -17841,26 +17861,6 @@
               "code": {
                 "type": "string",
                 "const": "user.password_disabled"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-sign_in_required": {
-        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.sign_in_required"
               }
             },
             "required": [
@@ -32897,6 +32897,13 @@
           "message": "The session belongs to a different project."
         }
       },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
       "user-passkey_not_found": {
         "summary": "user.passkey_not_found",
         "value": {
@@ -32923,13 +32930,6 @@
         "value": {
           "code": "user.password_disabled",
           "message": "Password sign-in is turned off for this user."
-        }
-      },
-      "user-sign_in_required": {
-        "summary": "user.sign_in_required",
-        "value": {
-          "code": "user.sign_in_required",
-          "message": "Sign in again, then retry."
         }
       },
       "user-password_hashing_busy": {
