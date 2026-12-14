@@ -82,6 +82,24 @@ describe("validateStep", () => {
     expect(result).toEqual(ACCEPTED);
   });
 
+  it("warns when mfa_enabled leaves a sign-in without a passkey check", async () => {
+    const config = aConfig({
+      schemas: { "human-user.json": aUserSchema() },
+      flows: { "default-login.json": aLoginFlow() },
+      policies: {
+        "authentication.json": { policy: "authentication", config: { mfa_enabled: true } },
+      },
+    });
+
+    const result = await validateStep.run(aStepContext({ config }));
+
+    expect(result).toEqual({
+      warnings: [
+        '.zitadel/flows/default-login.json: with mfa_enabled, a user who finishes through "submit" on step "password" and "submit" on step "register-password" is refused once the policy is enforced, because no passkey is checked on the way',
+      ],
+    });
+  });
+
   it("refuses a resource naming an environment variable the env lacks", async () => {
     const config = aConfig({
       schemas: { "human-user.json": aUserSchema({ $comment: "${MISSING_VAR}" }) },

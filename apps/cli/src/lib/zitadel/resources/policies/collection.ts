@@ -90,6 +90,21 @@ export class Policies extends Collection<Policy> {
   }
 
   /**
+   * Whether the authentication policy requires more than one factor.
+   *
+   * @returns True when it sets `mfa_enabled`.
+   */
+  get requiresMfa(): boolean {
+    return this.all.some((policy) => {
+      return (
+        policy.name === "authentication" &&
+        "mfa_enabled" in policy.config &&
+        policy.config.mfa_enabled === true
+      );
+    });
+  }
+
+  /**
    * Remove the policy or the test file at a path, which saving the change
    * deletes.
    *

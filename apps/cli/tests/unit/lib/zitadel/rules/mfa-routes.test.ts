@@ -1,0 +1,85 @@
+import { getDefaultHumanUserSchemaBody, getDefaultLoginFlow } from "@zitadel/config/defaults";
+import type { SetupPreset } from "@zitadel/config/defaults";
+import { describe, expect, it } from "vitest";
+
+import { MfaRoutes } from "@/lib/zitadel/rules/mfa-routes";
+import { Flow } from "@/lib/zitadel/resources/flows/flow";
+import type { JsonObject } from "@/lib/zitadel/types";
+import { toJsonObject } from "@/lib/zitadel/utils/json";
+import { aConfig } from "@tests/helpers/config";
+import { slug } from "@tests/helpers/idp-values";
+
+/**
+ * The authentication policy that requires, or does not require, two factors.
+ *
+ * @param required - What `mfa_enabled` says.
+ * @returns The policy file's body.
+ */
+function anAuthenticationPolicy(required: boolean): JsonObject {
+  return { policy: "authentication", config: { mfa_enabled: required } };
+}
+
+/**
+ * The project a preset scaffolds, with the authentication policy.
+ *
+ * @param preset - The preset.
+ * @param flow - The login flow, the preset's own by default.
+ * @param required - What `mfa_enabled` says.
+ * @returns The configuration.
+ */
+function aProject(
+  preset: SetupPreset,
+  flow = toJsonObject(getDefaultLoginFlow({ preset }), "flow"),
+  required = true,
+) {
+  return aConfig({
+    schemas: {
+      "human-user.json": toJsonObject(getDefaultHumanUserSchemaBody({ preset }), "schema"),
+    },
+    flows: { "default-login.json": flow },
+    policies: { "authentication.json": anAuthenticationPolicy(required) },
+  });
+}
+
+/**
+ * The start of every warning.
+ */
+const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, a user who finishes through ";
+
+/**
+ * The end of every warning.
+ */
+const SUFFIX = " is refused once the policy is enforced, because no passkey is checked on the way";
+
+describe("MfaRoutes.warnings", () => {
+  it.each<[SetupPreset, string]>([
+    ["password-passkey", '"skip" on step "passkey" and "skip" on step "register-passkey"'],
+    ["passkey-first", '"submit" on step "password" and "submit" on step "register-password"'],
+  ])("names the routes of %s that check no passkey", (preset, routes) => {
+    const warnings = new MfaRoutes(aProject(preset)).warnings;
+
+    expect(warnings).toEqual([`${PREFIX}${routes}${SUFFIX}`]);
+  });
+
+  it("names every provider route of passkey-first with a provider", () => {
+    const preset = "passkey-first";
+    const flow = Flow.create({
+      path: ".zitadel/flows/default-login.json",
+      body: toJsonObject(getDefaultLoginFlow({ preset }), "flow"),
+    }).withProvider(slug("google"), { password: true, passkey: true }).document;
+
+    const warnings = new MfaRoutes(aProject(preset, flow.body)).warnings;
+
+    expect(warnings).toEqual([
+      `${PREFIX}"sso_authenticated" on step "passkey-first", "sso_authenticated" on step "identifier", "submit" on step "password", "sso_authenticated" on step "password", "sso_authenticated" on step "register", "submit" on step "register-password", "submit" on step "register-sso", "submit" on step "sso-conflict", and "sso_authenticated" on step "sso-conflict"${SUFFIX}`,
+    ]);
+  });
+
+  it("says nothing when the policy does not require MFA", () => {
+    const config = aProject("password-passkey", undefined, false);
+
+    const warnings = new MfaRoutes(config).warnings;
+
+    expect(warnings).toEqual([]);
+  });
+});

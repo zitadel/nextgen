@@ -122,6 +122,17 @@ describe("preview", () => {
     });
 
     describe("--json", () => {
+      it("warns about a sign-in that mfa_enabled would refuse", async () => {
+        const app = await aSetUpApp();
+        await app.requireMfa();
+
+        const result = await app.run(["preview", "--origin", "https://pr-1.example.com", "--json"]);
+
+        expect(app.envelopeOf(result)).toMatchObject({
+          warnings: expect.arrayContaining([expect.stringContaining("with mfa_enabled")]),
+        });
+      });
+
       it("deploys to the preview URL it is given", async () => {
         const app = await anAppAdmittingPreviews();
 

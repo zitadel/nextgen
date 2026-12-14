@@ -46,6 +46,15 @@ export class Step {
   }
 
   /**
+   * Whether the flow ends at the step.
+   *
+   * @returns True when it declares `complete`.
+   */
+  get isTerminal(): boolean {
+    return this.value.complete !== undefined;
+  }
+
+  /**
    * The providers `sso_providers` lists.
    *
    * @returns The slugs, in order; none when the step lists none.

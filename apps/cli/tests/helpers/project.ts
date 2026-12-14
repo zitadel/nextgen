@@ -2222,6 +2222,19 @@ export class ScaffoldedApp {
     );
   }
 
+  /** Requires MFA with both policy files, as a developer turning it on would. */
+  async requireMfa(): Promise<void> {
+    await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
+    await this.writeProjectFile(
+      ".zitadel/policies/authentication.json",
+      `${JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }, null, 2)}\n`,
+    );
+    await this.writeProjectFile(
+      ".zitadel/policies/factor_enrollment.json",
+      `${JSON.stringify({ policy: "factor_enrollment", config: { first_enrollment: "none" } }, null, 2)}\n`,
+    );
+  }
+
   /** Runs `zitadel policy test` with `args`. */
   testPolicies(args: string[] = []): Promise<CliResult> {
     return this.run(["policy", "test", "--non-interactive", ...args]);

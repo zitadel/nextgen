@@ -233,6 +233,18 @@ describe("deploy", () => {
     });
 
     describe("--json", () => {
+      it("warns about a sign-in that mfa_enabled would refuse", async () => {
+        const app = await aSetUpApp();
+        await app.requireMfa();
+        await app.addPrimaryOrigin();
+
+        const result = await app.deployDryRun();
+
+        expect(app.envelopeOf(result)).toMatchObject({
+          warnings: expect.arrayContaining([expect.stringContaining("with mfa_enabled")]),
+        });
+      });
+
       it("deploys the config to every primary origin", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);

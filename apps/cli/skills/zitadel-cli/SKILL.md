@@ -1251,6 +1251,11 @@ states the checks in `facts.completed_factors`, each
 With `mfa_enabled: true` a password and a passkey together are allowed, and so
 is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa` and no `code`.
+With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
+`release create` add a `warnings` entry per flow that lets a user finish
+without a passkey action, naming each step and the action or outcome that ends
+the route. The command still succeeds, but those users are refused once the
+policy is enforced: change the named routes and deploy again.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
