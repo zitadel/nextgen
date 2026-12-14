@@ -326,7 +326,7 @@ function NavList({ view }: { view: NavView }) {
                     selects that project (D42); every other row keeps the
                     selection, which `_authed` retains. */}
                 <Link to={to} search={project ? { project } : undefined} title={name}>
-                  <Icon aria-hidden />
+                  <Icon aria-hidden strokeWidth={1.5} />
                   {/* Cut short itself: with the arrow after it, it is no
                       longer the button's last child, which is what the
                       button truncates. */}
@@ -336,6 +336,7 @@ function NavList({ view }: { view: NavView }) {
                     // as this row opens a list. Not drawn in the rail.
                     <ChevronRight
                       aria-hidden
+                      strokeWidth={1.5}
                       data-opens-list
                       className="text-sidebar-foreground ml-auto group-data-[collapsible=icon]:hidden"
                     />
@@ -440,7 +441,7 @@ function ListHeading({
       <SidebarMenuButton asChild tooltip={`Back to ${back}`} className={NAV_ROW}>
         {/* The name keeps the visible label and says where the row leads. */}
         <Link to={to} aria-label={`${name}: back to ${back}`}>
-          <ChevronLeft aria-hidden />
+          <ChevronLeft aria-hidden strokeWidth={1.5} />
           <span>{name}</span>
         </Link>
       </SidebarMenuButton>

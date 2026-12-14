@@ -10,6 +10,7 @@ import type { ComponentType } from "react";
 /** A sidebar glyph. Lucide icons satisfy this. */
 export type NavIcon = ComponentType<{
   size?: number | string;
+  strokeWidth?: number | string;
   className?: string;
   "aria-hidden"?: boolean;
 }>;

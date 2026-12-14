@@ -91,7 +91,7 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
         aria-keyshortcuts="Meta+K Control+K"
         className={SEARCH_FIELD}
       >
-        <Search aria-hidden />
+        <Search aria-hidden strokeWidth={1.5} />
         <span className="truncate">Search…</span>
         {/* The shortcut reaches assistive tech through `aria-keyshortcuts`, so the key cap is hidden and the name is the label. */}
         <Kbd aria-hidden className="ml-auto group-data-[collapsible=icon]:hidden">
