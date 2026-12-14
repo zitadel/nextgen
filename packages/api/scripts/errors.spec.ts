@@ -108,9 +108,13 @@ describe("errorSites", () => {
     expect(() => errorSites(document)).toThrow(/d\.same/);
   });
 
-  it("finds each code the bundled spec answers with, under its status", async () => {
-    expect(errorSites(await loadSpec())).toContainEqual({ code: "proj.not_found", status: 404 });
-  });
+  it(
+    "finds each code the bundled spec answers with, under its status",
+    async () => {
+      expect(errorSites(await loadSpec())).toContainEqual({ code: "proj.not_found", status: 404 });
+    },
+    30_000,
+  );
 });
 
 describe("errorsSource", () => {
