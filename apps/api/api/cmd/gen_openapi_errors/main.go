@@ -431,7 +431,7 @@ func writeErrorResponses(
 		byStatus := map[int][]ErrorCode{}
 		handWrittenCodes := map[int][]string{}
 		for _, errorCode := range errorCodes {
-			status := errorstatus.For(statuses, errorCode.Code)
+			status := responseStatus(statuses, endpoint.operationID, errorCode.Code)
 			if handWritten, ok := customized[status]; ok {
 				if !handWritten.admits(errorCode.Code) {
 					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
@@ -1310,6 +1310,22 @@ var remappedErrors = []string{
 	"domain.ErrUserAttributesInvalid",
 	// A finished invitation answers inv.not_found, so its state stays hidden.
 	"domain.ErrInvitationNotPending",
+}
+
+// operationStatuses names the codes an operation's handler answers with a status
+// of its own, which the server-wide mapping does not say.
+var operationStatuses = map[string]map[string]int{
+	// A connection the server could not sign in with is the author's mistake
+	// here, and a server fault at sign-in.
+	"publishIdp": {"idp.endpoints_partial": http.StatusBadRequest},
+}
+
+// responseStatus is the status an operation answers a code with.
+func responseStatus(statuses map[string]int, operationID, code string) int {
+	if status, ok := operationStatuses[operationID][code]; ok {
+		return status
+	}
+	return errorstatus.For(statuses, code)
 }
 
 // operationExcludedErrors drops internal sentinels from the generated default

@@ -13052,7 +13052,7 @@ func encodePublishIdpResponse(response PublishIdpRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *PublishIdpInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))

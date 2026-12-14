@@ -32043,7 +32043,7 @@ func decodePublishIdpResponse(resp *http.Response) (res PublishIdpRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishIdpInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

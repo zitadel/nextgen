@@ -7732,6 +7732,7 @@
           "400": {
             "x-zitadel-error-codes": [
               "evt.invalid",
+              "idp.endpoints_partial",
               "idp.field_immutable",
               "req.invalid"
             ],
@@ -7761,7 +7762,7 @@
             "$ref": "#/components/responses/publishIdp-conflict"
           },
           "500": {
-            "$ref": "#/components/responses/publishIdp-internal-server-error"
+            "$ref": "#/components/responses/internal-server-error-response"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -40701,38 +40702,6 @@
               },
               "idp.issuer_taken": {
                 "$ref": "#/components/examples/idp-issuer_taken"
-              }
-            }
-          }
-        }
-      },
-      "publishIdp-internal-server-error": {
-        "description": "Internal Server Error",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/idp-endpoints_partial"
-                },
-                {
-                  "$ref": "#/components/schemas/internal"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
-                  "internal": "#/components/schemas/internal"
-                }
-              }
-            },
-            "examples": {
-              "idp.endpoints_partial": {
-                "$ref": "#/components/examples/idp-endpoints_partial"
-              },
-              "internal": {
-                "$ref": "#/components/examples/internal"
               }
             }
           }

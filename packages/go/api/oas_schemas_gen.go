@@ -50586,6 +50586,7 @@ func (*InternalServerErrorResponse) listVariablesRes()                   {}
 func (*InternalServerErrorResponse) lookupInvitationRes()                {}
 func (*InternalServerErrorResponse) publishApplicationRes()              {}
 func (*InternalServerErrorResponse) publishBrandingRes()                 {}
+func (*InternalServerErrorResponse) publishIdpRes()                      {}
 func (*InternalServerErrorResponse) publishPolicyRes()                   {}
 func (*InternalServerErrorResponse) publishSchemaRes()                   {}
 func (*InternalServerErrorResponse) queryApplicationsRes()               {}
@@ -93967,77 +93968,6 @@ func NewIdpPermissionDeniedPublishIdpForbidden(v IdpPermissionDenied) PublishIdp
 }
 
 func (*PublishIdpForbidden) publishIdpRes() {}
-
-// PublishIdpInternalServerError represents sum type.
-type PublishIdpInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                PublishIdpInternalServerErrorType
-	IdpEndpointsPartial IdpEndpointsPartial
-	Internal            Internal
-}
-
-// PublishIdpInternalServerErrorType is oneOf type of PublishIdpInternalServerError.
-type PublishIdpInternalServerErrorType string
-
-// Possible values for PublishIdpInternalServerErrorType.
-const (
-	IdpEndpointsPartialPublishIdpInternalServerError PublishIdpInternalServerErrorType = "idp.endpoints_partial"
-	InternalPublishIdpInternalServerError            PublishIdpInternalServerErrorType = "internal"
-)
-
-// IsIdpEndpointsPartial reports whether PublishIdpInternalServerError is IdpEndpointsPartial.
-func (s PublishIdpInternalServerError) IsIdpEndpointsPartial() bool {
-	return s.Type == IdpEndpointsPartialPublishIdpInternalServerError
-}
-
-// IsInternal reports whether PublishIdpInternalServerError is Internal.
-func (s PublishIdpInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishIdpInternalServerError
-}
-
-// SetIdpEndpointsPartial sets PublishIdpInternalServerError to IdpEndpointsPartial.
-func (s *PublishIdpInternalServerError) SetIdpEndpointsPartial(v IdpEndpointsPartial) {
-	s.Type = IdpEndpointsPartialPublishIdpInternalServerError
-	s.IdpEndpointsPartial = v
-}
-
-// GetIdpEndpointsPartial returns IdpEndpointsPartial and true boolean if PublishIdpInternalServerError is IdpEndpointsPartial.
-func (s PublishIdpInternalServerError) GetIdpEndpointsPartial() (v IdpEndpointsPartial, ok bool) {
-	if !s.IsIdpEndpointsPartial() {
-		return v, false
-	}
-	return s.IdpEndpointsPartial, true
-}
-
-// NewIdpEndpointsPartialPublishIdpInternalServerError returns new PublishIdpInternalServerError from IdpEndpointsPartial.
-func NewIdpEndpointsPartialPublishIdpInternalServerError(v IdpEndpointsPartial) PublishIdpInternalServerError {
-	var s PublishIdpInternalServerError
-	s.SetIdpEndpointsPartial(v)
-	return s
-}
-
-// SetInternal sets PublishIdpInternalServerError to Internal.
-func (s *PublishIdpInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishIdpInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishIdpInternalServerError is Internal.
-func (s PublishIdpInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishIdpInternalServerError returns new PublishIdpInternalServerError from Internal.
-func NewInternalPublishIdpInternalServerError(v Internal) PublishIdpInternalServerError {
-	var s PublishIdpInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*PublishIdpInternalServerError) publishIdpRes() {}
 
 // PublishIdpNotFound represents sum type.
 type PublishIdpNotFound struct {
