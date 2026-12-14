@@ -198345,23 +198345,16 @@ func (s *UserIdentityLink) encodeFields(e *jx.Encoder) {
 		e.Str(s.ConnectionName)
 	}
 	{
-		if s.Email.Set {
-			e.FieldStart("email")
-			s.Email.Encode(e)
-		}
-	}
-	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
 }
 
-var jsonFieldsNameOfUserIdentityLink = [5]string{
+var jsonFieldsNameOfUserIdentityLink = [4]string{
 	0: "id",
 	1: "connection_id",
 	2: "connection_name",
-	3: "email",
-	4: "created_at",
+	3: "created_at",
 }
 
 // Decode decodes UserIdentityLink from json.
@@ -198409,18 +198402,8 @@ func (s *UserIdentityLink) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"connection_name\"")
 			}
-		case "email":
-			if err := func() error {
-				s.Email.Reset()
-				if err := s.Email.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"email\"")
-			}
 		case "created_at":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -198441,7 +198424,7 @@ func (s *UserIdentityLink) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

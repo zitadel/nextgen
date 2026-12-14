@@ -316,9 +316,6 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 			ConnectionName: link.ConnectionName,
 			CreatedAt:      link.CreatedAt,
 		}
-		if link.Email != "" {
-			res.IdentityLinks[i].Email = api.NewOptString(link.Email)
-		}
 	}
 	return res
 }

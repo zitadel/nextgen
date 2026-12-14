@@ -295,8 +295,7 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 	if in.Password != "" {
 		actions = append(actions, NewSetUserPasswordAction(SetPasswordInput{ProjectID: in.ProjectID, UserID: userID, Password: in.Password, NewUser: true}, r.hashers, r.passwords))
 	}
-	email, _ := in.Attributes["email"].(string)
-	actions = append(actions, &ssoLinkAction{subject: in.Subject, email: email, bind: bind})
+	actions = append(actions, &ssoLinkAction{subject: in.Subject, bind: bind})
 	if err := r.users.ApplyActions(ctx, actions...); err != nil {
 		if unique, ok := errors.AsType[*database.UniqueError](err); ok {
 			// Audited like a create through the user API.
@@ -335,7 +334,6 @@ var _ UserAction = (*ssoClaimAction)(nil)
 // transaction, then binds the attempt with the link id the insert minted.
 type ssoLinkAction struct {
 	subject string
-	email   string
 	bind    flowengine.SSOBindInput
 }
 
@@ -346,7 +344,6 @@ func (a *ssoLinkAction) Apply(ctx context.Context, stmts AllStatements) error {
 		ProjectID:    a.bind.ProjectID,
 		ConnectionID: a.bind.ConnectionID,
 		Subject:      a.subject,
-		Email:        a.email,
 		UserID:       a.bind.UserID,
 	}
 	if err := stmts.CreateIDPIdentityLink(ctx, link); err != nil {
