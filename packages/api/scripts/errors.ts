@@ -162,7 +162,7 @@ export function errorsSource(sites: readonly ErrorSite[]): string {
     }
     names.set(name, code);
     statusClasses.add(parent);
-    return `/**\n * The server answered \`${code}\` with ${status}.\n */\nexport class ${name} extends ${parent} {\n  override readonly name: string = ${JSON.stringify(name)};\n  readonly code = ${JSON.stringify(code)};\n}`;
+    return `/**\n * The server answered \`${code}\` with ${status}.\n */\nexport class ${name} extends ${parent} {\n  readonly code = ${JSON.stringify(code)};\n}`;
   });
   const imports =
     statusClasses.size > 0

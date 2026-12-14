@@ -38,8 +38,8 @@ describe("status families", () => {
 });
 
 describe("status classes", () => {
-  it("names each class after itself", () => {
-    expect(new HttpNotFoundError(404, "u", undefined, "m").name).toBe("HttpNotFoundError");
+  it("keeps the name ApiError on a subclass", () => {
+    expect(new HttpNotFoundError(404, "u", undefined, "m").name).toBe("ApiError");
   });
 
   it("gives each class the status it is for", () => {

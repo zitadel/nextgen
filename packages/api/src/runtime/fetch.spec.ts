@@ -426,7 +426,7 @@ describe("customFetch throws the class the response names", () => {
     );
 
     expect(error).toBeInstanceOf(HttpNotFoundError);
-    expect(error).toMatchObject({ name: "HttpNotFoundError", status: 404 });
+    expect(error).toMatchObject({ name: "ApiError", status: 404 });
   });
 
   it("throws the server family for a 502 whose body is not the envelope", async () => {
@@ -437,6 +437,6 @@ describe("customFetch throws the class the response names", () => {
     );
 
     expect(error).toBeInstanceOf(HttpServerError);
-    expect(error).toMatchObject({ name: "HttpServerError", status: 502 });
+    expect(error).toMatchObject({ name: "ApiError", status: 502 });
   });
 });

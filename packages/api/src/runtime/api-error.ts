@@ -5,6 +5,9 @@
  * returned one), and the request URL — enough for callers to map to
  * their own error taxonomy without re-implementing the fetch layer.
  *
+ * Every subclass keeps the `name` `"ApiError"`, so code that matches on it keeps
+ * working; tell the classes apart with `instanceof`.
+ *
  * Callers that don't care about the distinction can catch `ApiError`
  * generically; callers that do (the CLI's `toZitadelError`) read
  * `status` and decide.
@@ -47,25 +50,20 @@ export type ApiErrorConstructor = new (
  * handle every client-side refusal at once; catch a status class such as
  * {@link HttpNotFoundError} to handle one.
  */
-export class HttpClientError extends ApiError {
-  override readonly name: string = "HttpClientError";
-}
+export class HttpClientError extends ApiError {}
 
 /**
  * A response with a `5xx` status: the server failed to fulfil a request it
  * accepted. Catch it to handle every server-side failure at once; catch a status
  * class such as {@link HttpServiceUnavailableError} to handle one.
  */
-export class HttpServerError extends ApiError {
-  override readonly name: string = "HttpServerError";
-}
+export class HttpServerError extends ApiError {}
 
 /**
  * A `400` response: the request is malformed or invalid as sent.
  */
 export class HttpBadRequestError extends HttpClientError {
   static readonly status = 400 as const;
-  override readonly name: string = "HttpBadRequestError";
 }
 
 /**
@@ -73,7 +71,6 @@ export class HttpBadRequestError extends HttpClientError {
  */
 export class HttpUnauthorizedError extends HttpClientError {
   static readonly status = 401 as const;
-  override readonly name: string = "HttpUnauthorizedError";
 }
 
 /**
@@ -81,7 +78,6 @@ export class HttpUnauthorizedError extends HttpClientError {
  */
 export class HttpForbiddenError extends HttpClientError {
   static readonly status = 403 as const;
-  override readonly name: string = "HttpForbiddenError";
 }
 
 /**
@@ -89,7 +85,6 @@ export class HttpForbiddenError extends HttpClientError {
  */
 export class HttpNotFoundError extends HttpClientError {
   static readonly status = 404 as const;
-  override readonly name: string = "HttpNotFoundError";
 }
 
 /**
@@ -97,7 +92,6 @@ export class HttpNotFoundError extends HttpClientError {
  */
 export class HttpMethodNotAllowedError extends HttpClientError {
   static readonly status = 405 as const;
-  override readonly name: string = "HttpMethodNotAllowedError";
 }
 
 /**
@@ -105,7 +99,6 @@ export class HttpMethodNotAllowedError extends HttpClientError {
  */
 export class HttpConflictError extends HttpClientError {
   static readonly status = 409 as const;
-  override readonly name: string = "HttpConflictError";
 }
 
 /**
@@ -113,7 +106,6 @@ export class HttpConflictError extends HttpClientError {
  */
 export class HttpGoneError extends HttpClientError {
   static readonly status = 410 as const;
-  override readonly name: string = "HttpGoneError";
 }
 
 /**
@@ -121,7 +113,6 @@ export class HttpGoneError extends HttpClientError {
  */
 export class HttpUnprocessableEntityError extends HttpClientError {
   static readonly status = 422 as const;
-  override readonly name: string = "HttpUnprocessableEntityError";
 }
 
 /**
@@ -129,7 +120,6 @@ export class HttpUnprocessableEntityError extends HttpClientError {
  */
 export class HttpTooManyRequestsError extends HttpClientError {
   static readonly status = 429 as const;
-  override readonly name: string = "HttpTooManyRequestsError";
 }
 
 /**
@@ -137,7 +127,6 @@ export class HttpTooManyRequestsError extends HttpClientError {
  */
 export class HttpInternalServerError extends HttpServerError {
   static readonly status = 500 as const;
-  override readonly name: string = "HttpInternalServerError";
 }
 
 /**
@@ -145,7 +134,6 @@ export class HttpInternalServerError extends HttpServerError {
  */
 export class HttpNotImplementedError extends HttpServerError {
   static readonly status = 501 as const;
-  override readonly name: string = "HttpNotImplementedError";
 }
 
 /**
@@ -153,7 +141,6 @@ export class HttpNotImplementedError extends HttpServerError {
  */
 export class HttpServiceUnavailableError extends HttpServerError {
   static readonly status = 503 as const;
-  override readonly name: string = "HttpServiceUnavailableError";
 }
 
 /**
