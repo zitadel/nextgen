@@ -1253,9 +1253,9 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // password gives it first, so a session left open on a shared screen cannot
 // change it; a user with none sets a first one without it. The change ends the
 // user's other sessions in the same transaction and keeps the caller's own.
-// A password change keeps the caller's session token, so a stolen copy of that
-// cookie keeps working until the session ends. This is accepted: renewing the
-// token is future work.
+// A password change keeps the caller's session token. A stolen copy of that
+// cookie keeps working until the session ends. This is accepted, because
+// renewing the token is future work.
 //
 // @param ctx the request context.
 // @param input the caller and the passwords; CurrentPassword is ignored when the
@@ -1974,9 +1974,9 @@ func (o *UnlinkIdentityUserAction) EndPersonalAccessTokensIn(projectID string) {
 
 func (o *UnlinkIdentityUserAction) Prepare(context.Context) error { return nil }
 
-// Apply implements [UserAction]. Removing a linked account does not sign any
-// device out. This is accepted: end the sessions of a lost device from the
-// Sessions screen.
+// Apply implements [UserAction]. Removing a passkey or a linked account does not
+// sign any device out. This is accepted, because you can end a lost device's
+// sessions on the Sessions screen.
 func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
