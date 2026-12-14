@@ -125,6 +125,9 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 // With `project_id`, the passkey is stored only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // POST /users/me/passkeys/registrations/{registration_id}
 func (UnimplementedHandler) CompleteMyPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (r CompleteMyPasskeyRegistrationRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -438,6 +441,9 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // and the project must admit. With `project_id`, the registration starts only when the session belongs
 // to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
 // returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // POST /users/me/passkeys/registrations
 func (UnimplementedHandler) CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (r CreateMyPasskeyRegistrationRes, _ error) {
@@ -763,6 +769,9 @@ func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantP
 // With `project_id`, the link is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // DELETE /users/me/identity_links/{link_id}
 func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (r DeleteMyIdentityLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -789,6 +798,9 @@ func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params Del
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // DELETE /users/me/passkeys/{passkey_id}
 func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (r DeleteMyPasskeyRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -808,6 +820,9 @@ func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMy
 //
 // With `project_id`, the user is deleted only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // DELETE /users/me
 func (UnimplementedHandler) DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (r DeleteMyUserRes, _ error) {
@@ -2693,6 +2708,9 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // With `project_id`, the passkey is renamed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // PATCH /users/me/passkeys/{passkey_id}
 func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (r UpdateMyPasskeyRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -2725,6 +2743,9 @@ func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPa
 // `GET /sessions/me/csrf` returns.
 //
 // The policy is the one in the release that serves the caller's `Origin`.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // PUT /users/me/password
 func (UnimplementedHandler) UpdateMyPassword(ctx context.Context, req *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (r UpdateMyPasswordRes, _ error) {

@@ -19,6 +19,9 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
 	if err := h.requirePasskeySignIn(ctx, self); err != nil {
 		return nil, err
 	}
@@ -64,6 +67,9 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
 	if err := h.requirePasskeySignIn(ctx, self); err != nil {
 		return nil, err
 	}
@@ -96,6 +102,9 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasskeyParams) (api.DeleteMyPasskeyRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
 	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())

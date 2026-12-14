@@ -945,6 +945,9 @@ func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool,
 // With `project_id`, the passkey is stored only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // POST /users/me/passkeys/registrations/{registration_id}
 func (s *Server) handleCompleteMyPasskeyRegistrationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -3180,6 +3183,9 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 // and the project must admit. With `project_id`, the registration starts only when the session belongs
 // to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
 // returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // POST /users/me/passkeys/registrations
 func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5823,6 +5829,9 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 // With `project_id`, the link is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // DELETE /users/me/identity_links/{link_id}
 func (s *Server) handleDeleteMyIdentityLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -6031,6 +6040,9 @@ func (s *Server) handleDeleteMyIdentityLinkRequest(args [1]string, argsEscaped b
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // DELETE /users/me/passkeys/{passkey_id}
 func (s *Server) handleDeleteMyPasskeyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -6232,6 +6244,9 @@ func (s *Server) handleDeleteMyPasskeyRequest(args [1]string, argsEscaped bool, 
 //
 // With `project_id`, the user is deleted only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // DELETE /users/me
 func (s *Server) handleDeleteMyUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26659,6 +26674,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 // With `project_id`, the passkey is renamed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // PATCH /users/me/passkeys/{passkey_id}
 func (s *Server) handleUpdateMyPasskeyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
@@ -26888,6 +26906,9 @@ func (s *Server) handleUpdateMyPasskeyRequest(args [1]string, argsEscaped bool, 
 // `GET /sessions/me/csrf` returns.
 //
 // The policy is the one in the release that serves the caller's `Origin`.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // PUT /users/me/password
 func (s *Server) handleUpdateMyPasswordRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

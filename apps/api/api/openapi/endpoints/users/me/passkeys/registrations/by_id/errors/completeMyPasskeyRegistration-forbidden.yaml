@@ -7,6 +7,7 @@ content:
         - $ref: '../../../../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../../../../components/schemas/errors/sess-project_mismatch.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-passkey_disabled.yaml'
+        - $ref: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-sign_in_required.yaml'
       discriminator:
         propertyName: code
@@ -14,6 +15,7 @@ content:
           auth.csrf_invalid: '../../../../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           sess.project_mismatch: '../../../../../../../components/schemas/errors/sess-project_mismatch.yaml'
           user.passkey_disabled: '../../../../../../../components/schemas/errors/user-passkey_disabled.yaml'
+          user.root_protected: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
           user.sign_in_required: '../../../../../../../components/schemas/errors/user-sign_in_required.yaml'
     examples:
       auth.csrf_invalid:
@@ -22,5 +24,7 @@ content:
         $ref: '../../../../../../../components/examples/errors/sess-project_mismatch.yaml'
       user.passkey_disabled:
         $ref: '../../../../../../../components/examples/errors/user-passkey_disabled.yaml'
+      user.root_protected:
+        $ref: '../../../../../../../components/examples/errors/user-root_protected.yaml'
       user.sign_in_required:
         $ref: '../../../../../../../components/examples/errors/user-sign_in_required.yaml'

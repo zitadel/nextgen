@@ -92,6 +92,9 @@ func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParam
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
 	err = h.userService.DeleteMyUser(ctx, service.DeleteMyUserInput{
 		Self:      self,
 		SessionID: requestSessionID(ctx),
@@ -510,6 +513,9 @@ func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswor
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
 	origin := ""
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
@@ -591,6 +597,9 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
 	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
@@ -611,6 +620,9 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyRequest, params api.UpdateMyPasskeyParams) (api.UpdateMyPasskeyRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
 	err = h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{

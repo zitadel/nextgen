@@ -34313,6 +34313,22 @@ func (s CompleteMyPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedCompleteMyPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserSignInRequiredCompleteMyPasskeyRegistrationForbidden:
 		e.FieldStart("code")
 		e.Str("user.sign_in_required")
@@ -34364,6 +34380,9 @@ func (s *CompleteMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.passkey_disabled":
 					s.Type = UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedCompleteMyPasskeyRegistrationForbidden
+					found = true
 				case "user.sign_in_required":
 					s.Type = UserSignInRequiredCompleteMyPasskeyRegistrationForbidden
 					found = true
@@ -34391,6 +34410,10 @@ func (s *CompleteMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden:
 		if err := s.UserPasskeyDisabled.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedCompleteMyPasskeyRegistrationForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	case UserSignInRequiredCompleteMyPasskeyRegistrationForbidden:
@@ -44350,6 +44373,22 @@ func (s CreateMyPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedCreateMyPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserSignInRequiredCreateMyPasskeyRegistrationForbidden:
 		e.FieldStart("code")
 		e.Str("user.sign_in_required")
@@ -44407,6 +44446,9 @@ func (s *CreateMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.passkey_disabled":
 					s.Type = UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedCreateMyPasskeyRegistrationForbidden
+					found = true
 				case "user.sign_in_required":
 					s.Type = UserSignInRequiredCreateMyPasskeyRegistrationForbidden
 					found = true
@@ -44442,6 +44484,10 @@ func (s *CreateMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden:
 		if err := s.UserPasskeyDisabled.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedCreateMyPasskeyRegistrationForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	case UserSignInRequiredCreateMyPasskeyRegistrationForbidden:
@@ -52142,6 +52188,22 @@ func (s DeleteMyIdentityLinkForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedDeleteMyIdentityLinkForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserSignInRequiredDeleteMyIdentityLinkForbidden:
 		e.FieldStart("code")
 		e.Str("user.sign_in_required")
@@ -52196,6 +52258,9 @@ func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchDeleteMyIdentityLinkForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedDeleteMyIdentityLinkForbidden
+					found = true
 				case "user.sign_in_required":
 					s.Type = UserSignInRequiredDeleteMyIdentityLinkForbidden
 					found = true
@@ -52227,6 +52292,10 @@ func (s *DeleteMyIdentityLinkForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchDeleteMyIdentityLinkForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedDeleteMyIdentityLinkForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	case UserSignInRequiredDeleteMyIdentityLinkForbidden:
@@ -52759,6 +52828,22 @@ func (s DeleteMyPasskeyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedDeleteMyPasskeyForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserSignInRequiredDeleteMyPasskeyForbidden:
 		e.FieldStart("code")
 		e.Str("user.sign_in_required")
@@ -52813,6 +52898,9 @@ func (s *DeleteMyPasskeyForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchDeleteMyPasskeyForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedDeleteMyPasskeyForbidden
+					found = true
 				case "user.sign_in_required":
 					s.Type = UserSignInRequiredDeleteMyPasskeyForbidden
 					found = true
@@ -52844,6 +52932,10 @@ func (s *DeleteMyPasskeyForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchDeleteMyPasskeyForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedDeleteMyPasskeyForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	case UserSignInRequiredDeleteMyPasskeyForbidden:
@@ -53275,6 +53367,22 @@ func (s DeleteMyUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedDeleteMyUserForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserSignInRequiredDeleteMyUserForbidden:
 		e.FieldStart("code")
 		e.Str("user.sign_in_required")
@@ -53323,6 +53431,9 @@ func (s *DeleteMyUserForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchDeleteMyUserForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedDeleteMyUserForbidden
+					found = true
 				case "user.sign_in_required":
 					s.Type = UserSignInRequiredDeleteMyUserForbidden
 					found = true
@@ -53346,6 +53457,10 @@ func (s *DeleteMyUserForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchDeleteMyUserForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedDeleteMyUserForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	case UserSignInRequiredDeleteMyUserForbidden:
@@ -190759,6 +190874,22 @@ func (s UpdateMyPasskeyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedUpdateMyPasskeyForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -190791,6 +190922,9 @@ func (s *UpdateMyPasskeyForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchUpdateMyPasskeyForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedUpdateMyPasskeyForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -190811,6 +190945,10 @@ func (s *UpdateMyPasskeyForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchUpdateMyPasskeyForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedUpdateMyPasskeyForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -191474,6 +191612,22 @@ func (s UpdateMyPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedUpdateMyPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -191515,6 +191669,9 @@ func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "user.password_disabled":
 					s.Type = UserPasswordDisabledUpdateMyPasswordForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedUpdateMyPasswordForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -191547,6 +191704,10 @@ func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserPasswordDisabledUpdateMyPasswordForbidden:
 		if err := s.UserPasswordDisabled.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedUpdateMyPasswordForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:

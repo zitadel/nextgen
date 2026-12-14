@@ -102,6 +102,8 @@ put:
     header that `GET /sessions/me/csrf` returns.
 
     The policy is the one in the release that serves the caller's `Origin`.
+
+    The root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.
   tags:
     - Users
   parameters:

@@ -129,6 +129,9 @@ type Invoker interface {
 	// With `project_id`, the passkey is stored only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// POST /users/me/passkeys/registrations/{registration_id}
 	CompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (CompleteMyPasskeyRegistrationRes, error)
 	// CompleteProjectClaim invokes completeProjectClaim operation.
@@ -412,6 +415,9 @@ type Invoker interface {
 	// and the project must admit. With `project_id`, the registration starts only when the session belongs
 	// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
 	// returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
 	//
 	// POST /users/me/passkeys/registrations
 	CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (CreateMyPasskeyRegistrationRes, error)
@@ -701,6 +707,9 @@ type Invoker interface {
 	// With `project_id`, the link is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// DELETE /users/me/identity_links/{link_id}
 	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
 	// DeleteMyPasskey invokes deleteMyPasskey operation.
@@ -724,6 +733,9 @@ type Invoker interface {
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// DELETE /users/me/passkeys/{passkey_id}
 	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
 	// DeleteMyUser invokes deleteMyUser operation.
@@ -740,6 +752,9 @@ type Invoker interface {
 	//
 	// With `project_id`, the user is deleted only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
 	//
 	// DELETE /users/me
 	DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (DeleteMyUserRes, error)
@@ -2340,6 +2355,9 @@ type Invoker interface {
 	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// PATCH /users/me/passkeys/{passkey_id}
 	UpdateMyPasskey(ctx context.Context, request *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error)
 	// UpdateMyPassword invokes updateMyPassword operation.
@@ -2369,6 +2387,9 @@ type Invoker interface {
 	// `GET /sessions/me/csrf` returns.
 	//
 	// The policy is the one in the release that serves the caller's `Origin`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
 	//
 	// PUT /users/me/password
 	UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error)
@@ -3185,6 +3206,9 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 //
 // With `project_id`, the passkey is stored only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // POST /users/me/passkeys/registrations/{registration_id}
 func (c *Client) CompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (CompleteMyPasskeyRegistrationRes, error) {
@@ -4880,6 +4904,9 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 // and the project must admit. With `project_id`, the registration starts only when the session belongs
 // to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
 // returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // POST /users/me/passkeys/registrations
 func (c *Client) CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (CreateMyPasskeyRegistrationRes, error) {
@@ -6880,6 +6907,9 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 // With `project_id`, the link is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // DELETE /users/me/identity_links/{link_id}
 func (c *Client) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error) {
 	res, err := c.sendDeleteMyIdentityLink(ctx, params)
@@ -7052,6 +7082,9 @@ func (c *Client) sendDeleteMyIdentityLink(ctx context.Context, params DeleteMyId
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // DELETE /users/me/passkeys/{passkey_id}
 func (c *Client) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error) {
 	res, err := c.sendDeleteMyPasskey(ctx, params)
@@ -7217,6 +7250,9 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 //
 // With `project_id`, the user is deleted only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // DELETE /users/me
 func (c *Client) DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (DeleteMyUserRes, error) {
@@ -24145,6 +24181,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // With `project_id`, the passkey is renamed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
 // PATCH /users/me/passkeys/{passkey_id}
 func (c *Client) UpdateMyPasskey(ctx context.Context, request *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error) {
 	res, err := c.sendUpdateMyPasskey(ctx, request, params)
@@ -24335,6 +24374,9 @@ func (c *Client) sendUpdateMyPasskey(ctx context.Context, request *UpdateMyPassk
 // `GET /sessions/me/csrf` returns.
 //
 // The policy is the one in the release that serves the caller's `Origin`.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
 //
 // PUT /users/me/password
 func (c *Client) UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error) {

@@ -21055,6 +21055,7 @@ type CompleteMyPasskeyRegistrationForbidden struct {
 	AuthCsrfInvalid     AuthCsrfInvalid
 	SessProjectMismatch SessProjectMismatch
 	UserPasskeyDisabled UserPasskeyDisabled
+	UserRootProtected   UserRootProtected
 	UserSignInRequired  UserSignInRequired
 }
 
@@ -21066,6 +21067,7 @@ const (
 	AuthCsrfInvalidCompleteMyPasskeyRegistrationForbidden     CompleteMyPasskeyRegistrationForbiddenType = "auth.csrf_invalid"
 	SessProjectMismatchCompleteMyPasskeyRegistrationForbidden CompleteMyPasskeyRegistrationForbiddenType = "sess.project_mismatch"
 	UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden CompleteMyPasskeyRegistrationForbiddenType = "user.passkey_disabled"
+	UserRootProtectedCompleteMyPasskeyRegistrationForbidden   CompleteMyPasskeyRegistrationForbiddenType = "user.root_protected"
 	UserSignInRequiredCompleteMyPasskeyRegistrationForbidden  CompleteMyPasskeyRegistrationForbiddenType = "user.sign_in_required"
 )
 
@@ -21082,6 +21084,11 @@ func (s CompleteMyPasskeyRegistrationForbidden) IsSessProjectMismatch() bool {
 // IsUserPasskeyDisabled reports whether CompleteMyPasskeyRegistrationForbidden is UserPasskeyDisabled.
 func (s CompleteMyPasskeyRegistrationForbidden) IsUserPasskeyDisabled() bool {
 	return s.Type == UserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden
+}
+
+// IsUserRootProtected reports whether CompleteMyPasskeyRegistrationForbidden is UserRootProtected.
+func (s CompleteMyPasskeyRegistrationForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCompleteMyPasskeyRegistrationForbidden
 }
 
 // IsUserSignInRequired reports whether CompleteMyPasskeyRegistrationForbidden is UserSignInRequired.
@@ -21149,6 +21156,27 @@ func (s CompleteMyPasskeyRegistrationForbidden) GetUserPasskeyDisabled() (v User
 func NewUserPasskeyDisabledCompleteMyPasskeyRegistrationForbidden(v UserPasskeyDisabled) CompleteMyPasskeyRegistrationForbidden {
 	var s CompleteMyPasskeyRegistrationForbidden
 	s.SetUserPasskeyDisabled(v)
+	return s
+}
+
+// SetUserRootProtected sets CompleteMyPasskeyRegistrationForbidden to UserRootProtected.
+func (s *CompleteMyPasskeyRegistrationForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCompleteMyPasskeyRegistrationForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CompleteMyPasskeyRegistrationForbidden is UserRootProtected.
+func (s CompleteMyPasskeyRegistrationForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCompleteMyPasskeyRegistrationForbidden returns new CompleteMyPasskeyRegistrationForbidden from UserRootProtected.
+func NewUserRootProtectedCompleteMyPasskeyRegistrationForbidden(v UserRootProtected) CompleteMyPasskeyRegistrationForbidden {
+	var s CompleteMyPasskeyRegistrationForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -27517,6 +27545,7 @@ type CreateMyPasskeyRegistrationForbidden struct {
 	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
 	UserPasskeyDisabled  UserPasskeyDisabled
+	UserRootProtected    UserRootProtected
 	UserSignInRequired   UserSignInRequired
 }
 
@@ -27530,6 +27559,7 @@ const (
 	ProjPreviewNotLiveCreateMyPasskeyRegistrationForbidden   CreateMyPasskeyRegistrationForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchCreateMyPasskeyRegistrationForbidden  CreateMyPasskeyRegistrationForbiddenType = "sess.project_mismatch"
 	UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden  CreateMyPasskeyRegistrationForbiddenType = "user.passkey_disabled"
+	UserRootProtectedCreateMyPasskeyRegistrationForbidden    CreateMyPasskeyRegistrationForbiddenType = "user.root_protected"
 	UserSignInRequiredCreateMyPasskeyRegistrationForbidden   CreateMyPasskeyRegistrationForbiddenType = "user.sign_in_required"
 )
 
@@ -27556,6 +27586,11 @@ func (s CreateMyPasskeyRegistrationForbidden) IsSessProjectMismatch() bool {
 // IsUserPasskeyDisabled reports whether CreateMyPasskeyRegistrationForbidden is UserPasskeyDisabled.
 func (s CreateMyPasskeyRegistrationForbidden) IsUserPasskeyDisabled() bool {
 	return s.Type == UserPasskeyDisabledCreateMyPasskeyRegistrationForbidden
+}
+
+// IsUserRootProtected reports whether CreateMyPasskeyRegistrationForbidden is UserRootProtected.
+func (s CreateMyPasskeyRegistrationForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateMyPasskeyRegistrationForbidden
 }
 
 // IsUserSignInRequired reports whether CreateMyPasskeyRegistrationForbidden is UserSignInRequired.
@@ -27665,6 +27700,27 @@ func (s CreateMyPasskeyRegistrationForbidden) GetUserPasskeyDisabled() (v UserPa
 func NewUserPasskeyDisabledCreateMyPasskeyRegistrationForbidden(v UserPasskeyDisabled) CreateMyPasskeyRegistrationForbidden {
 	var s CreateMyPasskeyRegistrationForbidden
 	s.SetUserPasskeyDisabled(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateMyPasskeyRegistrationForbidden to UserRootProtected.
+func (s *CreateMyPasskeyRegistrationForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateMyPasskeyRegistrationForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateMyPasskeyRegistrationForbidden is UserRootProtected.
+func (s CreateMyPasskeyRegistrationForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateMyPasskeyRegistrationForbidden returns new CreateMyPasskeyRegistrationForbidden from UserRootProtected.
+func NewUserRootProtectedCreateMyPasskeyRegistrationForbidden(v UserRootProtected) CreateMyPasskeyRegistrationForbidden {
+	var s CreateMyPasskeyRegistrationForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -32323,6 +32379,7 @@ type DeleteMyIdentityLinkForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
+	UserRootProtected    UserRootProtected
 	UserSignInRequired   UserSignInRequired
 }
 
@@ -32335,6 +32392,7 @@ const (
 	ProjOriginNotAllowedDeleteMyIdentityLinkForbidden DeleteMyIdentityLinkForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveDeleteMyIdentityLinkForbidden   DeleteMyIdentityLinkForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchDeleteMyIdentityLinkForbidden  DeleteMyIdentityLinkForbiddenType = "sess.project_mismatch"
+	UserRootProtectedDeleteMyIdentityLinkForbidden    DeleteMyIdentityLinkForbiddenType = "user.root_protected"
 	UserSignInRequiredDeleteMyIdentityLinkForbidden   DeleteMyIdentityLinkForbiddenType = "user.sign_in_required"
 )
 
@@ -32356,6 +32414,11 @@ func (s DeleteMyIdentityLinkForbidden) IsProjPreviewNotLive() bool {
 // IsSessProjectMismatch reports whether DeleteMyIdentityLinkForbidden is SessProjectMismatch.
 func (s DeleteMyIdentityLinkForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchDeleteMyIdentityLinkForbidden
+}
+
+// IsUserRootProtected reports whether DeleteMyIdentityLinkForbidden is UserRootProtected.
+func (s DeleteMyIdentityLinkForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteMyIdentityLinkForbidden
 }
 
 // IsUserSignInRequired reports whether DeleteMyIdentityLinkForbidden is UserSignInRequired.
@@ -32444,6 +32507,27 @@ func (s DeleteMyIdentityLinkForbidden) GetSessProjectMismatch() (v SessProjectMi
 func NewSessProjectMismatchDeleteMyIdentityLinkForbidden(v SessProjectMismatch) DeleteMyIdentityLinkForbidden {
 	var s DeleteMyIdentityLinkForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteMyIdentityLinkForbidden to UserRootProtected.
+func (s *DeleteMyIdentityLinkForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteMyIdentityLinkForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteMyIdentityLinkForbidden is UserRootProtected.
+func (s DeleteMyIdentityLinkForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from UserRootProtected.
+func NewUserRootProtectedDeleteMyIdentityLinkForbidden(v UserRootProtected) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -32808,6 +32892,7 @@ type DeleteMyPasskeyForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
+	UserRootProtected    UserRootProtected
 	UserSignInRequired   UserSignInRequired
 }
 
@@ -32820,6 +32905,7 @@ const (
 	ProjOriginNotAllowedDeleteMyPasskeyForbidden DeleteMyPasskeyForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchDeleteMyPasskeyForbidden  DeleteMyPasskeyForbiddenType = "sess.project_mismatch"
+	UserRootProtectedDeleteMyPasskeyForbidden    DeleteMyPasskeyForbiddenType = "user.root_protected"
 	UserSignInRequiredDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "user.sign_in_required"
 )
 
@@ -32841,6 +32927,11 @@ func (s DeleteMyPasskeyForbidden) IsProjPreviewNotLive() bool {
 // IsSessProjectMismatch reports whether DeleteMyPasskeyForbidden is SessProjectMismatch.
 func (s DeleteMyPasskeyForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchDeleteMyPasskeyForbidden
+}
+
+// IsUserRootProtected reports whether DeleteMyPasskeyForbidden is UserRootProtected.
+func (s DeleteMyPasskeyForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteMyPasskeyForbidden
 }
 
 // IsUserSignInRequired reports whether DeleteMyPasskeyForbidden is UserSignInRequired.
@@ -32929,6 +33020,27 @@ func (s DeleteMyPasskeyForbidden) GetSessProjectMismatch() (v SessProjectMismatc
 func NewSessProjectMismatchDeleteMyPasskeyForbidden(v SessProjectMismatch) DeleteMyPasskeyForbidden {
 	var s DeleteMyPasskeyForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteMyPasskeyForbidden to UserRootProtected.
+func (s *DeleteMyPasskeyForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteMyPasskeyForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteMyPasskeyForbidden is UserRootProtected.
+func (s DeleteMyPasskeyForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteMyPasskeyForbidden returns new DeleteMyPasskeyForbidden from UserRootProtected.
+func NewUserRootProtectedDeleteMyPasskeyForbidden(v UserRootProtected) DeleteMyPasskeyForbidden {
+	var s DeleteMyPasskeyForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -33207,6 +33319,7 @@ type DeleteMyUserForbidden struct {
 	Type                DeleteMyUserForbiddenType
 	AuthCsrfInvalid     AuthCsrfInvalid
 	SessProjectMismatch SessProjectMismatch
+	UserRootProtected   UserRootProtected
 	UserSignInRequired  UserSignInRequired
 }
 
@@ -33217,6 +33330,7 @@ type DeleteMyUserForbiddenType string
 const (
 	AuthCsrfInvalidDeleteMyUserForbidden     DeleteMyUserForbiddenType = "auth.csrf_invalid"
 	SessProjectMismatchDeleteMyUserForbidden DeleteMyUserForbiddenType = "sess.project_mismatch"
+	UserRootProtectedDeleteMyUserForbidden   DeleteMyUserForbiddenType = "user.root_protected"
 	UserSignInRequiredDeleteMyUserForbidden  DeleteMyUserForbiddenType = "user.sign_in_required"
 )
 
@@ -33228,6 +33342,11 @@ func (s DeleteMyUserForbidden) IsAuthCsrfInvalid() bool {
 // IsSessProjectMismatch reports whether DeleteMyUserForbidden is SessProjectMismatch.
 func (s DeleteMyUserForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchDeleteMyUserForbidden
+}
+
+// IsUserRootProtected reports whether DeleteMyUserForbidden is UserRootProtected.
+func (s DeleteMyUserForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteMyUserForbidden
 }
 
 // IsUserSignInRequired reports whether DeleteMyUserForbidden is UserSignInRequired.
@@ -33274,6 +33393,27 @@ func (s DeleteMyUserForbidden) GetSessProjectMismatch() (v SessProjectMismatch, 
 func NewSessProjectMismatchDeleteMyUserForbidden(v SessProjectMismatch) DeleteMyUserForbidden {
 	var s DeleteMyUserForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteMyUserForbidden to UserRootProtected.
+func (s *DeleteMyUserForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteMyUserForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteMyUserForbidden is UserRootProtected.
+func (s DeleteMyUserForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteMyUserForbidden returns new DeleteMyUserForbidden from UserRootProtected.
+func NewUserRootProtectedDeleteMyUserForbidden(v UserRootProtected) DeleteMyUserForbidden {
+	var s DeleteMyUserForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -120305,6 +120445,7 @@ type UpdateMyPasskeyForbidden struct {
 	Type                UpdateMyPasskeyForbiddenType
 	AuthCsrfInvalid     AuthCsrfInvalid
 	SessProjectMismatch SessProjectMismatch
+	UserRootProtected   UserRootProtected
 }
 
 // UpdateMyPasskeyForbiddenType is oneOf type of UpdateMyPasskeyForbidden.
@@ -120314,6 +120455,7 @@ type UpdateMyPasskeyForbiddenType string
 const (
 	AuthCsrfInvalidUpdateMyPasskeyForbidden     UpdateMyPasskeyForbiddenType = "auth.csrf_invalid"
 	SessProjectMismatchUpdateMyPasskeyForbidden UpdateMyPasskeyForbiddenType = "sess.project_mismatch"
+	UserRootProtectedUpdateMyPasskeyForbidden   UpdateMyPasskeyForbiddenType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyPasskeyForbidden is AuthCsrfInvalid.
@@ -120324,6 +120466,11 @@ func (s UpdateMyPasskeyForbidden) IsAuthCsrfInvalid() bool {
 // IsSessProjectMismatch reports whether UpdateMyPasskeyForbidden is SessProjectMismatch.
 func (s UpdateMyPasskeyForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchUpdateMyPasskeyForbidden
+}
+
+// IsUserRootProtected reports whether UpdateMyPasskeyForbidden is UserRootProtected.
+func (s UpdateMyPasskeyForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateMyPasskeyForbidden
 }
 
 // SetAuthCsrfInvalid sets UpdateMyPasskeyForbidden to AuthCsrfInvalid.
@@ -120365,6 +120512,27 @@ func (s UpdateMyPasskeyForbidden) GetSessProjectMismatch() (v SessProjectMismatc
 func NewSessProjectMismatchUpdateMyPasskeyForbidden(v SessProjectMismatch) UpdateMyPasskeyForbidden {
 	var s UpdateMyPasskeyForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateMyPasskeyForbidden to UserRootProtected.
+func (s *UpdateMyPasskeyForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateMyPasskeyForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateMyPasskeyForbidden is UserRootProtected.
+func (s UpdateMyPasskeyForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateMyPasskeyForbidden returns new UpdateMyPasskeyForbidden from UserRootProtected.
+func NewUserRootProtectedUpdateMyPasskeyForbidden(v UserRootProtected) UpdateMyPasskeyForbidden {
+	var s UpdateMyPasskeyForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -120754,6 +120922,7 @@ type UpdateMyPasswordForbidden struct {
 	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
 	UserPasswordDisabled UserPasswordDisabled
+	UserRootProtected    UserRootProtected
 }
 
 // UpdateMyPasswordForbiddenType is oneOf type of UpdateMyPasswordForbidden.
@@ -120766,6 +120935,7 @@ const (
 	ProjPreviewNotLiveUpdateMyPasswordForbidden   UpdateMyPasswordForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchUpdateMyPasswordForbidden  UpdateMyPasswordForbiddenType = "sess.project_mismatch"
 	UserPasswordDisabledUpdateMyPasswordForbidden UpdateMyPasswordForbiddenType = "user.password_disabled"
+	UserRootProtectedUpdateMyPasswordForbidden    UpdateMyPasswordForbiddenType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyPasswordForbidden is AuthCsrfInvalid.
@@ -120791,6 +120961,11 @@ func (s UpdateMyPasswordForbidden) IsSessProjectMismatch() bool {
 // IsUserPasswordDisabled reports whether UpdateMyPasswordForbidden is UserPasswordDisabled.
 func (s UpdateMyPasswordForbidden) IsUserPasswordDisabled() bool {
 	return s.Type == UserPasswordDisabledUpdateMyPasswordForbidden
+}
+
+// IsUserRootProtected reports whether UpdateMyPasswordForbidden is UserRootProtected.
+func (s UpdateMyPasswordForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateMyPasswordForbidden
 }
 
 // SetAuthCsrfInvalid sets UpdateMyPasswordForbidden to AuthCsrfInvalid.
@@ -120895,6 +121070,27 @@ func (s UpdateMyPasswordForbidden) GetUserPasswordDisabled() (v UserPasswordDisa
 func NewUserPasswordDisabledUpdateMyPasswordForbidden(v UserPasswordDisabled) UpdateMyPasswordForbidden {
 	var s UpdateMyPasswordForbidden
 	s.SetUserPasswordDisabled(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateMyPasswordForbidden to UserRootProtected.
+func (s *UpdateMyPasswordForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateMyPasswordForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateMyPasswordForbidden is UserRootProtected.
+func (s UpdateMyPasswordForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateMyPasswordForbidden returns new UpdateMyPasswordForbidden from UserRootProtected.
+func NewUserRootProtectedUpdateMyPasswordForbidden(v UserRootProtected) UpdateMyPasswordForbidden {
+	var s UpdateMyPasswordForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 

@@ -108,6 +108,9 @@ type Handler interface {
 	// With `project_id`, the passkey is stored only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// POST /users/me/passkeys/registrations/{registration_id}
 	CompleteMyPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (CompleteMyPasskeyRegistrationRes, error)
 	// CompleteProjectClaim implements completeProjectClaim operation.
@@ -391,6 +394,9 @@ type Handler interface {
 	// and the project must admit. With `project_id`, the registration starts only when the session belongs
 	// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
 	// returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
 	//
 	// POST /users/me/passkeys/registrations
 	CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (CreateMyPasskeyRegistrationRes, error)
@@ -680,6 +686,9 @@ type Handler interface {
 	// With `project_id`, the link is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// DELETE /users/me/identity_links/{link_id}
 	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
 	// DeleteMyPasskey implements deleteMyPasskey operation.
@@ -703,6 +712,9 @@ type Handler interface {
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// DELETE /users/me/passkeys/{passkey_id}
 	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
 	// DeleteMyUser implements deleteMyUser operation.
@@ -719,6 +731,9 @@ type Handler interface {
 	//
 	// With `project_id`, the user is deleted only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
 	//
 	// DELETE /users/me
 	DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (DeleteMyUserRes, error)
@@ -2319,6 +2334,9 @@ type Handler interface {
 	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
 	// PATCH /users/me/passkeys/{passkey_id}
 	UpdateMyPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error)
 	// UpdateMyPassword implements updateMyPassword operation.
@@ -2348,6 +2366,9 @@ type Handler interface {
 	// `GET /sessions/me/csrf` returns.
 	//
 	// The policy is the one in the release that serves the caller's `Origin`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
 	//
 	// PUT /users/me/password
 	UpdateMyPassword(ctx context.Context, req *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error)
