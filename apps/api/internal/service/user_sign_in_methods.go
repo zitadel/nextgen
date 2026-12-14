@@ -27,7 +27,9 @@ type removedSignInMethod struct {
 // hasAnotherWayIn reports whether the user can still sign in once removing is
 // gone: with another linked account whose provider counts, a password or
 // another passkey. It reads inside the caller's transaction, after the caller
-// took LockUserSignInMethods.
+// took LockUserSignInMethods. The check counts a passkey whatever domain it was
+// made for. A passkey made for another domain can let someone remove their only
+// method that works here. This is accepted, because an admin can restore access.
 func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMethods, removing removedSignInMethod) (bool, error) {
 	linked, err := hasAnotherLinkedAccount(ctx, stmts, methods, removing)
 	if err != nil || linked {
