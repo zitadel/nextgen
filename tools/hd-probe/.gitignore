@@ -1,0 +1,6 @@
+probe.wasm
+wasm_exec.js
+roots.pem
+node_modules/
+.dev.vars
+.wrangler/

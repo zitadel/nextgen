@@ -1,0 +1,17 @@
+{
+  "name": "nextgen-hd-probe",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Same hint as PR 4022's API and Wasm Workers.
+  "placement": { "region": "aws:eu-central-1" },
+  "limits": { "cpu_ms": 300000 },
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "7d36756ba08f40b391d3218a5635f53b" }],
+  "rules": [
+    { "type": "Text", "globs": ["**/*.pem"], "fallthrough": true },
+    { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }
+  ],
+  "observability": { "enabled": false }
+  // Secrets: PROBE_TOKEN, DIRECT_URL (postgres://user:pass@host:5432/db, TLS is always on)
+}
