@@ -62,22 +62,25 @@ post:
                 created_at: '2026-11-11T10:00:00Z'
                 secret: whsec_9bWm2xkq0n4OZ1p5cFh3TtYJ8sVdR7uEaLwGyPqHf6I=
     '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '403':
+      $ref: errors/rotateWebhookSecret-forbidden.yaml
       description: The caller cannot change the project's webhooks.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '404':
+      $ref: errors/rotateWebhookSecret-not-found.yaml
       description: Webhook or project not found.
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: rotateWebhookSecret-error-response.yaml

@@ -44,25 +44,28 @@ get:
                 previous_secret_expires_at: null
                 created_at: '2026-11-11T10:00:00Z'
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/getWebhook-forbidden.yaml
       description: The caller cannot read the project's webhooks.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/getWebhook-not-found.yaml
       description: Webhook or project not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getWebhook-error-response.yaml
 
 patch:
   operationId: updateWebhook
@@ -138,31 +141,29 @@ patch:
                 previous_secret_expires_at: null
                 created_at: '2026-11-11T10:00:00Z'
     '400':
+      $ref: errors/updateWebhook-bad-request.yaml
       description: The body is empty, the `url` or an entry of `event_types` is not valid, or `*` is listed beside another entry.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/updateWebhook-forbidden.yaml
       description: The caller cannot change the project's webhooks.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/updateWebhook-not-found.yaml
       description: Webhook or project not found.
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: updateWebhook-error-response.yaml
 
 delete:
   operationId: deleteWebhook
@@ -191,22 +192,25 @@ delete:
     '204':
       description: The webhook was deleted.
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/deleteWebhook-forbidden.yaml
       description: The caller cannot delete the project's webhooks.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/deleteWebhook-not-found.yaml
       description: Webhook or project not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: deleteWebhook-error-response.yaml

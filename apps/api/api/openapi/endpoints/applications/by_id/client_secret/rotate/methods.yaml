@@ -82,41 +82,36 @@ post:
                   secret: sk_client_9Rt4nWq2vX7kL3mB8zY5hJ6fD1sA0eC4
                 previous_secrets_end_at: '2026-12-03T09:14:00Z'
     '400':
+      $ref: errors/rotateApplicationClientSecret-bad-request.yaml
       description: |
         The body is not valid, or the client is public and holds no secret
         (`app.invalid`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '403':
+      $ref: errors/rotateApplicationClientSecret-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '404':
+      $ref: errors/rotateApplicationClientSecret-not-found.yaml
       description: |
         No application with this ID exists in the project (`app.not_found`),
         or none of its clients has the slug in `client`
         (`app.client_not_found`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '409':
+      $ref: errors/rotateApplicationClientSecret-conflict.yaml
       description: |
         A release declares the application (`app.declared`). Set a new value
         for the variable its client's `secret` names, then deploy.
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    default:
-      $ref: rotateApplicationClientSecret-error-response.yaml
