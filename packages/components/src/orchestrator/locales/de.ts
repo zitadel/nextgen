@@ -382,7 +382,6 @@ export const de: Locale = {
   "account.accounts.title": "Konten",
   "account.accounts.empty": "Es sind keine Konten verknüpft.",
   "account.accounts.linked": "Verknüpft am {time}",
-  "account.accounts.linked_email": "{email}, verknüpft am {time}",
   "account.accounts.unlink": "Verknüpfung lösen",
   "account.accounts.unlink_question":
     "{provider} trennen? Sie können sich mit diesem Konto nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",

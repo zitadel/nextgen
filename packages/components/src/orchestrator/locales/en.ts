@@ -405,7 +405,6 @@ export const en: Record<string, string> = {
   "account.accounts.title": "Accounts",
   "account.accounts.empty": "No accounts are linked.",
   "account.accounts.linked": "Linked {time}",
-  "account.accounts.linked_email": "{email}, linked {time}",
   "account.accounts.unlink": "Unlink",
   "account.accounts.unlink_question":
     "Unlink {provider}? You can no longer sign in with this account, and your personal access tokens stop working.",

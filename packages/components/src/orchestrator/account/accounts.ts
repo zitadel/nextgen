@@ -30,7 +30,7 @@ function unlinkRefusal(context: AccountSectionContext, error: unknown): string |
  * Draws one linked account with its Unlink button.
  *
  * The title is the display name of the identity provider connection, or its ID when the name is
- * empty. The detail line adds the email the provider reported, when it sent one.
+ * empty. The detail line says when the account was linked.
  *
  * @param link - The link.
  * @param context - The helpers for calling the API.
@@ -44,14 +44,7 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
       <div part="item-body" class="account-item-body">
         <span part="item-title">${provider}</span>
         <span part="item-detail" class="account-item-detail">
-          ${
-            link.email
-              ? context.text("account.accounts.linked_email", {
-                  email: link.email,
-                  time,
-                })
-              : context.text("account.accounts.linked", { time })
-          }
+          ${context.text("account.accounts.linked", { time })}
         </span>
       </div>
       ${renderConfirmed(context, {

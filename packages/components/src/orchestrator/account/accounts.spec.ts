@@ -10,11 +10,6 @@ const LINK = {
   created_at: "2026-10-12T14:05:00Z",
 };
 
-const LINK_WITH_EMAIL = {
-  ...LINK,
-  email: "jane@example.com",
-};
-
 /** The list of linked accounts. */
 function links(list: () => readonly (typeof LINK)[]) {
   return http.get("*/users/me/identity_links", () => {
@@ -117,29 +112,20 @@ describe("the accounts section", () => {
     await shows(element, '[data-link="idl_1"] .account-item-body > span:first-child', "google");
   });
 
-  accountTest("shows the email the provider reported", async ({ api, mount }) => {
-    api.use(
-      links(() => {
-        return [LINK_WITH_EMAIL];
-      }),
-    );
-    const element = mount("zitadel-my-accounts");
+  accountTest(
+    "says when the account was linked, and never shows an email",
+    async ({ api, mount }) => {
+      api.use(
+        links(() => {
+          return [LINK];
+        }),
+      );
+      const element = mount("zitadel-my-accounts");
 
-    const detail = await found(element, '[data-link="idl_1"] .account-item-detail');
-    expect(detail.textContent).toContain("jane@example.com");
-  });
-
-  accountTest("leaves the email out when none was recorded", async ({ api, mount }) => {
-    api.use(
-      links(() => {
-        return [LINK];
-      }),
-    );
-    const element = mount("zitadel-my-accounts");
-
-    const detail = await found(element, '[data-link="idl_1"] .account-item-detail');
-    expect(detail.textContent).not.toContain("@");
-  });
+      const detail = await found(element, '[data-link="idl_1"] .account-item-detail');
+      expect(detail.textContent).not.toContain("@");
+    },
+  );
 
   accountTest("names the provider in the unlink question", async ({ api, mount }) => {
     api.use(
