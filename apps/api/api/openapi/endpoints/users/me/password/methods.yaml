@@ -83,9 +83,9 @@ put:
     changes. Such a request needs no `current_password`, and any value it
     carries is ignored.
 
-    The rule for every change of a way to sign in or of the account itself is
-    the same: it needs a recent sign-in or the current password. A rename, a
-    session revoke or an app disconnect needs neither.
+    The rule for every change of a way to sign in, and for deleting the account,
+    is the same: it needs a recent sign-in or the current password. A rename, an
+    email change, a session revoke or an app disconnect needs neither.
 
     The new password goes through the same password policy as every other way
     of setting one, and because the user sets their own, the policy's

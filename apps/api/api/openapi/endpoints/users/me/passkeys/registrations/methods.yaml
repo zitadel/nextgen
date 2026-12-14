@@ -14,8 +14,7 @@ post:
     set. Otherwise the request answers `403 user.sign_in_required`: sign in
     again and retry. `details.details.reason` says which rule failed.
 
-    When the user's schema turns passkey sign-in off in the release that serves
-    the request, the request is refused with `user.passkey_disabled` before the
+    When the user's schema turns passkey sign-in off in the project's newest primary deployment, the request is refused with `user.passkey_disabled` before the
     sign-in check, and nothing changes.
 
     The relying party is the host of the request's `Origin` header, which
@@ -60,8 +59,7 @@ post:
       $ref: errors/createMyPasskeyRegistration-forbidden.yaml
       description: |
         `user.sign_in_required`: sign in again. `user.passkey_disabled` when the
-        user's schema turns passkey sign-in off in the release that serves the
-        request. Otherwise the session belongs to a different project than
+        user's schema turns passkey sign-in off in the project's newest primary deployment. Otherwise the session belongs to a different project than
         `project_id`, the CSRF token is missing, or the project does not admit
         the `Origin`.
     '500':

@@ -191,7 +191,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
 		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
-		"or unlinking one of their provider accounts ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"or unlinking one of their provider accounts or removing a passkey ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
 		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
 		"app names it in `client_id`, with the `reason` `app_disconnected`."},
 
