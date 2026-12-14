@@ -109,6 +109,20 @@ describe("the passkeys section", () => {
     expect(element.shadowRoot?.querySelector("[data-confirm]")).toBeNull();
   });
 
+  accountTest("hides Rename while the row asks to remove it", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-ask="upk_1"]');
+    await found(element, "[data-confirm]");
+
+    expect(element.shadowRoot?.querySelector('[data-rename="upk_1"]')).toBeNull();
+  });
+
   accountTest("removes once confirmed", async ({ api, mount }) => {
     let list = [PASSKEY];
     api.use(

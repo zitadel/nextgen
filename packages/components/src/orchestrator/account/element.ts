@@ -170,13 +170,14 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         ${focusVisibleStyles};
         outline-offset: ${t.spacing["2"]};
       }
-      .retry:focus-visible {
-        ${focusVisibleStyles};
-      }
       .sign-in {
-        color: ${t.theme.foreground};
-        font-weight: ${t.font.weight.semibold};
+        font: inherit;
+        color: ${t.theme.link};
         text-decoration: underline;
+        text-underline-offset: ${t.spacing["1"]};
+      }
+      .sign-in:hover {
+        color: ${t.theme.foreground};
       }
       .sign-in:focus-visible {
         ${focusVisibleStyles};
@@ -348,17 +349,16 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     }
     if (current.status === "error") {
       return html`
-        <button
-          type="button"
+        <zl-button
           part="retry"
-          class="retry"
+          hierarchy="outline"
+          size="small"
+          label=${this.text("account.section.retry")}
           @click=${() => {
             this.patchState(section, { status: "loading" });
             void this.load(section);
           }}
-        >
-          ${this.text("account.section.retry")}
-        </button>
+        ></zl-button>
       `;
     }
     if (section.isEmpty?.(current.data)) {

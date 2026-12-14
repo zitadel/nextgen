@@ -259,9 +259,21 @@ describe("<zitadel-my-*> element", () => {
     const element = mount();
     await shows(element, 'section [role="alert"]', "Could not load this section.");
 
-    element.shadowRoot?.querySelector<HTMLButtonElement>(".retry")?.click();
+    element.shadowRoot?.querySelector<HTMLElement>('[part="retry"]')?.click();
 
     await shows(element, '[data-list="first"]', "a");
+  });
+
+  it("draws the retry as a small outline zl-button", async ({ mount }) => {
+    section = listSection("first", async () => {
+      throw new Error("unavailable");
+    });
+    const element = mount();
+    await shows(element, 'section [role="alert"]', "Could not load this section.");
+
+    const retry = element.shadowRoot?.querySelector('zl-button[part="retry"]');
+    expect(retry?.getAttribute("hierarchy")).toBe("outline");
+    expect(retry?.getAttribute("size")).toBe("small");
   });
 
   it("sends a write with the session cookie and the CSRF token, then reads again", async ({

@@ -3,7 +3,7 @@ import { state } from "lit/decorators.js";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
-import { baseHostStyles, focusVisibleStyles, t } from "../../styles/index.js";
+import { baseHostStyles, t } from "../../styles/index.js";
 import { LocaleController } from "../locale-controller.js";
 import type { Locale } from "../locales/index.js";
 import { resolveApi } from "../resolve-api.js";
@@ -65,23 +65,6 @@ export const accountBaseStyles: CSSResult[] = [
     }
     .state[role="alert"] {
       color: ${t.theme.destructive};
-    }
-    .retry {
-      all: unset;
-      box-sizing: border-box;
-      cursor: pointer;
-      align-self: flex-start;
-      min-height: 2.75rem;
-      padding: 0 ${t.spacing["3"]};
-      border: 1px solid ${t.theme.border};
-      border-radius: ${t.radius.md};
-      font-family: ${t.font.family.sans};
-      font-size: ${t.text.sm.size};
-      font-weight: ${t.font.weight.medium};
-      color: ${t.theme.foreground};
-    }
-    .retry:focus-visible {
-      ${focusVisibleStyles};
     }
     zl-card {
       max-width: var(--zl-container-settings);

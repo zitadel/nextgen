@@ -175,6 +175,20 @@ describe("the sessions section", () => {
     await shows(element, "section .state", "Other sessions signed out.");
   });
 
+  accountTest("puts signing the other sessions out below the list", async ({ api, mount }) => {
+    api.use(
+      ...sessionReads(() => {
+        return BOTH;
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+
+    const list = await found(element, '[part="list"]');
+    const others = await found(element, '[data-ask="others"]');
+
+    expect(list.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   accountTest("signs this browser out and announces it", async ({ api, mount }) => {
     api.use(
       ...sessionReads(() => {

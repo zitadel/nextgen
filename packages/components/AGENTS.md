@@ -55,6 +55,7 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   from `manifestRegistry`, so an unlisted part is unreachable.
 - Never mutate `innerHTML`; only the orchestrator renders Liquid output, with
   `unsafeHTML` inside `render()`.
+- Account actions use `<zl-button>` with `hierarchy` and `size`, never a hand-styled native `<button>`.
 - Coordinate before adding a `template` accessor to `<zitadel-login>`: it
   changes the public surface.
 - `src/server.ts` is what the package root resolves to on edge runtimes

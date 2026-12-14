@@ -170,7 +170,6 @@ export const sessionsSection: AccountSection<SessionsData> = {
           </div>`
         : nothing;
     return html`
-      ${signOutOthers}
       <ul part="list" class="account-list">
         ${data.sessions.map((session) => {
           return renderSession(
@@ -181,6 +180,7 @@ export const sessionsSection: AccountSection<SessionsData> = {
           );
         })}
       </ul>
+      ${signOutOthers}
     `;
   },
 };

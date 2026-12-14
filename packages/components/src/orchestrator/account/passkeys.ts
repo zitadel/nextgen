@@ -187,15 +187,13 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
       <zl-button
         part="action"
         type="submit"
-        size="small"
         label=${context.text("account.passkeys.save")}
         .disabled=${context.busy}
       ></zl-button>
       <zl-button
         part="action"
         type="button"
-        size="small"
-        hierarchy="secondary"
+        hierarchy="outline"
         data-rename-cancel
         label=${context.text("action.cancel")}
         @click=${() => {
@@ -237,19 +235,23 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
         </span>
       </div>
       <div part="actions" class="account-actions">
-        <zl-button
+        ${
+          context.confirming === passkey.id
+            ? nothing
+            : html`<zl-button
           part="action"
           data-rename=${passkey.id}
           data-ask=${`rename:${passkey.id}`}
           size="small"
-          hierarchy="secondary"
+          hierarchy="outline"
           label=${context.text("account.passkeys.rename")}
           .accessibleName=${context.text("account.row_action", { action: context.text("account.passkeys.rename"), item: passkey.name })}
           .disabled=${context.busy}
           @click=${() => {
             context.confirm(`rename:${passkey.id}`);
           }}
-        ></zl-button>
+        ></zl-button>`
+        }
         ${renderConfirmed(context, {
           key: passkey.id,
           label: context.text("account.passkeys.remove"),
@@ -346,7 +348,6 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
           part="action"
           type="submit"
           data-add
-          size="small"
           label=${context.text("account.passkeys.add")}
           .disabled=${context.busy}
         ></zl-button>
