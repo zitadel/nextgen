@@ -114,6 +114,11 @@ that administer every project, which its seeding grants. The cell layer adds:
 
 ## Databases
 
+> [!NOTE]
+> Decided on 2026-12-14 (ADR 098, D97): cells will ask the control plane
+> over HTTP and need no copy of its database and no login on it. This
+> section describes the code as it runs today, on the copy.
+
 - **The control plane** needs its writer and, in each cell's region, a
   read-only copy (an Aurora Global Database secondary, or a Postgres
   streaming replica). In the writer's own region the copy is the cluster's

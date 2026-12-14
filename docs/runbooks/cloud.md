@@ -301,6 +301,11 @@ deployments overlap, each sends the control plane's requests to its own lead.
 
 ### Platform reads in every region
 
+> [!NOTE]
+> Decided on 2026-12-14 (ADR 097 §5, D97): this goes with the copy of the
+> control plane's database; every region will relay the control plane's
+> requests to the lead. It describes the code as it runs today.
+
 A function that is not the lead's and has its region's copy of the control
 plane's database (`CLOUD_<CELL>_PLATFORM_DSN`) also runs the control plane's
 read side: the control plane's handlers, built from the same configuration

@@ -1,6 +1,7 @@
 # ADR 097: Platform and Projects — Storage and Trust Boundary
 
-> **Status:** Proposed
+> **Status:** Proposed. Amended 2026-12-14: cells ask the control plane
+> over HTTP, and no cell region holds a copy of its database (§4–§7).
 > **Date:** 2026-12-08
 > **Context:** Where the platform's data and a customer project's data live
 > when a deployment runs a control plane and regional cells, which of the two
@@ -17,7 +18,7 @@
 > [ADR 033](033-internal-permission-management.md),
 > [ADR 046](046-claim-lifecycle-v2.md),
 > [ADR 075](075-platform-operators.md),
-> [ADR 094](094-project-permission-model.md), decisions D93, D94 and D95.
+> [ADR 094](094-project-permission-model.md), decisions D93, D94, D95 and D97.
 
 ## Context
 
@@ -28,8 +29,10 @@ project live in the same tables, and nothing in this ADR changes that case.
 The hosted cloud adds data residency. A customer picks a residency when
 creating a project, and the project's data is stored in a cell inside that
 jurisdiction: a server with a database of its own. A control plane owns the
-platform. Its database is replicated read-only to every region, so a cell
-can check a platform account's credential and access next to the request.
+platform. A cell asks the control plane over HTTP who a platform account is
+and whether it may act on a project (ADR 098). The first build replicated
+the control plane's database read-only to every region instead, so a cell
+could check that next to the request; that was given up on 2026-12-14.
 
 The first build of that shape answered three questions without recording
 them:
@@ -110,7 +113,7 @@ They answer different questions and must never read as one:
 | Question         | Which platform account or team may administer this project            | What may a user of the customer's application do                      |
 | Used by          | The customer's developers and operators, in the console, CLI and MCP  | The customer's application, at run time                               |
 | Words            | Members (the read-only list of who can act on a project) and roles (what is added or removed), invitations, claim | Grants, policies, permission checks                    |
-| Lives in         | The control plane, replicated to every region                         | The project's cell                                                    |
+| Lives in         | The control plane; a cell asks it (ADR 098)                           | The project's cell                                                    |
 
 The vocabulary is a product decision of 2026-12-08: "members" stays the
 read-only list, and what is added or removed is a role. The API, the
@@ -120,9 +123,9 @@ authorization, the product customers build on.
 ### 4. Platform access lives in the control plane
 
 The roles, invitations and claim of a project, cell or not, are written in
-the control plane's database, replicated to every region, and decided by
-each cell from its region's copy (ADR 098). A cell never writes them; a
-write that enters a cell is relayed to the control plane. Their paths stay
+the control plane's database, and a cell asks the control plane whether a
+platform account may act (ADR 098). A cell never writes them; a write that
+enters a cell is relayed to the control plane. Their paths stay
 under the project, `/api/v1/projects/{project_id}/...` (ADR 099 §3).
 
 Reasons: an account's projects are listed from one place, there is one
@@ -157,9 +160,12 @@ control plane cannot start, and the control plane's requests get 503 while
 it is built again. The other way round as well: while a cell cannot start
 (its database down), the control plane serves and the cell routes what is
 the control plane's or another cell's; the cell's own projects get 503
-until it is built. Every other region answers the control plane's reads
-from its copy and sends writes to the lead (runbook: [Platform reads in
-every region](../runbooks/cloud.md#platform-reads-in-every-region)).
+until it is built. Every other region relays the control plane's requests
+to the lead. No region answers the platform's reads from a copy: that was
+built (runbook: [Platform reads in every
+region](../runbooks/cloud.md#platform-reads-in-every-region)) and goes with
+the copy (decided 2026-12-14), together with the queue that carried those
+reads' events to the lead.
 
 A separate deployment per component, and a lead that follows the database
 writer, wait for production cells.
@@ -168,11 +174,9 @@ writer, wait for production cells.
 
 The boundary between the control plane and a cell is:
 
-- **Reads.** A cell's checks read only what a credential and access check
-  needs, but its login on the control plane's copy is not restricted to
-  that: a role limited to those tables was removed, since the same process
-  answers the platform's reads with the same login (ADR 098 §2). A
-  restricted read is part of per-component secrets below.
+- **Reads.** A cell has no login on the control plane's database. It asks
+  the control plane, which answers only about the credentials it is shown
+  and the projects the registry places in that cell (ADR 098).
 - **Keys.** A cell's platform side holds no platform key. A platform
   session token is opaque and checked by its row, and a signing key's public
   half is stored in the clear, so a cell verifies without unsealing anything
@@ -191,9 +195,8 @@ The boundary between the control plane and a cell is:
 ### 7. Residency of platform data
 
 A project's residency covers the project's data: what its cell stores.
-Platform data is the platform's, and it is replicated to every region the
-control plane has a copy in, whatever the residency of the projects it
-concerns. That includes the platform accounts' emails and profiles, the
+Platform data is the platform's, and it is stored where the control plane
+is, whatever the residency of the projects it concerns. That includes the platform accounts' emails and profiles, the
 email addresses invitations are sent to, and each registry entry's project
 name and origins.
 
@@ -203,10 +206,11 @@ project's cell stores. What cells may read of the platform stays narrow
 (ADR 098). Where customers read about residency, it should say that it
 covers end-user data in projects and not the platform's data.
 
-The control plane stays in Frankfurt with its current copies. A second EU
-region (Paris, or another region close to both Vercel and Aurora) may be
-added later as its failover target; until then a failover of the control
-plane leaves the EU.
+The control plane stays in Frankfurt. Since cells no longer read a copy
+(ADR 098), its database needs a copy only to recover from: no cell region
+holds one. That recovery copy should sit in a second EU region (Paris, or
+another region close to both Vercel and Aurora); until it does, a failover
+of the control plane leaves the EU.
 
 ### 8. One server stays the simple case
 
@@ -220,15 +224,16 @@ that shape, never a fork of it.
 
 - A cell holds no platform row, so a cell cannot be used to sign in to the
   platform or to read the platform's accounts.
-- The control plane is the single writer of who may act on a project. A
-  cell that cannot reach it can still authorize from its copy, within the
-  bounds of ADR 098.
+- The control plane is the single writer of who may act on a project, and
+  the only one who answers it. A cell that cannot reach it serves the
+  answers it keeps for up to 30 s, then answers platform accounts 503 (ADR
+  098).
 - A project's events in a cell are not, by themselves, a complete record of
   who could administer the project. Until the open question below is
   settled, that record is the platform's events.
-- EU customers' administrative data is stored outside the EU, in the
-  control plane's copies, since residency covers end-user data in
-  projects and not the platform's data.
+- Platform data, EU customers' administrative data included, stays with
+  the control plane and its recovery copy. Residency still promises nothing
+  for it.
 - Until secrets are scoped per component in the hosted cloud, a compromise
   of one region's function exposes every region's secrets.
 

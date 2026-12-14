@@ -1,147 +1,211 @@
 # ADR 098: How a Cell Checks Platform Credentials
 
-> **Status:** Proposed (§1 and §2 implemented)
-> **Date:** 2026-12-08
-> **Context:** How a cell checks a platform account's credential and access
-> on the control plane's database, what it reads there, how fresh the copy
-> must be, and what happens after a failover.
+> **Status:** Proposed. §1 (opaque tokens, no key in a cell) is implemented.
+> The transport (§2–§8) was decided on 2026-12-14 and is not built: the
+> cells branch still checks on a copy of the control plane's database.
+> **Date:** 2026-12-08, rewritten 2026-12-14
+> **Context:** How a cell learns who a platform account is and whether it
+> may act on one of the cell's projects, what that costs, and what happens
+> when the control plane cannot be reached.
 > **Amends:** [ADR 037](037-token-lifecycle.md) §Opaque tokens, for platform
 > session tokens (as decision D95 did).
 > **Related:** [ADR 097](097-platform-and-projects-storage-and-trust.md),
 > [ADR 029](029-cryptography-secrets-and-key-lifecycle.md), amendment of
-> 2026-12-08, [ADR 053](053-cross-project-principals.md),
-> [ADR 095](095-personal-access-tokens.md), decisions D94 and D95 in the
-> [design decisions log](../design/decisions.md), runbooks
-> [cloud](../runbooks/cloud.md) and
-> [AWS databases](../runbooks/aws-databases.md).
+> 2026-12-08, [ADR 034](034-external-permission-management.md),
+> [ADR 053](053-cross-project-principals.md),
+> [ADR 082](082-oauth-and-oidc-server.md),
+> [ADR 095](095-personal-access-tokens.md), decisions D94, D95 and D97 in the
+> [design decisions log](../design/decisions.md).
 
 ## Context
 
 In a deployment with cells (ADR 097), a platform account's request to a
-customer project is answered by the project's cell. The cell has to know
-who is asking and whether they may: it checks the credential and the
-account's platform access on its region's read-only copy of the control
-plane's database, so the request does not cross to the control plane's
-region.
+customer project is answered by the project's cell: the console, the CLI
+or MCP acting on a project. The cell has to know who is asking and whether
+they may. A customer project's end users never need the platform: they
+sign in to the project, inside its cell.
 
-The first build read that copy with `pg_read_all_data` and held the
-platform's master key: a platform session token was a JWE sealed with a
-platform key, and a signing key's public half came from unsealing its
-private half. Every cell could therefore read every platform account's
-profile and secrets, and mint any platform credential.
+The first build answered this on a read-only copy of the control plane's
+database in every region (an Aurora global database's secondaries). Around
+the copy it needed a heartbeat and a lag measurement, a fallback to the
+control plane's writer when the copy was more than 5 s behind, a fail-closed
+rule once it was 120 s behind with the writer unreachable, confirmations of
+refusals on the writer with their own rate limits, and an epoch each cell
+kept after an unplanned failover. A cell's login could read the whole
+control plane schema, profiles and sealed keys included, because the same
+process also answered the platform's own reads in its region from the copy
+(a narrower role was built and removed as no boundary on 2026-12-09). And
+every table a check read was a contract with every cell, changed only over
+two releases.
+
+Earlier still, for a day on 2026-12-07, a cell asked the control plane's
+Check over HTTP and kept an allow for 30 s. It was removed when cells moved
+to the copy.
 
 ## Decision
 
 ### 1. A cell checks credentials without a key
 
+Unchanged from D95, and implemented:
+
 - **Session tokens** of the platform are opaque,
   `zst_<project>.<token id>_<secret><checksum>`; the token's row keeps the
-  secret's hash. A cell checks the row, so a revoked or ended session is
-  refused on the next request. A JWE session token is refused everywhere,
-  with no fallback: everyone signs in once after the upgrade.
-- **Personal access tokens** are checked by their row the same way
-  (ADR 095).
-- **Access tokens** are verified with the public half of the signing key,
-  stored in the clear in `signing_keys.public_key`, then the session they
-  stand in and the account's row are checked.
-- A cell's platform side holds no master key, and a token sealed with a
-  platform key is refused there unread.
+  secret's hash. A JWE session token is refused everywhere, with no
+  fallback.
+- **Personal access tokens** are opaque and checked by their row (ADR 095).
+- **Access tokens** are JWTs signed by the platform; the public half of a
+  signing key is stored in the clear (`signing_keys.public_key`) and
+  published in the platform's JWKS.
+- A cell holds no platform key, and a token sealed with a platform key is
+  refused there unread.
 
-### 2. What a cell reads, and why it is not restricted
+### 2. A cell asks the control plane; it does not read its database
 
-A cell's checks read the registry, the copy's heartbeat and epoch, the
-rows of a credential check (tokens, the public halves of signing keys,
-sessions with their user agents and factors, refresh grants, a person's
-row without its attributes) and the authorization rows. They read them with
-the cell's login on the copy, which may read the whole schema.
+A cell has no login on the control plane's database, and no region but the
+control plane's holds a copy of it. A cell asks the control plane over
+HTTP, and learns only about the credentials it is shown and the projects it
+holds.
 
-A narrower read was built and removed on 2026-12-09: a role, `cell_auth`,
-granted only those tables, which a cell's checks took on their
-connections. It was no boundary. In a region that is not the lead, the same
-process answers the platform's own reads from the copy with the same login
-(runbook: Platform reads in every region), and in the hosted cloud every
-region's function holds every secret (ADR 097 §6). It only guarded against
-a check reading a table it should not, at the cost of an operator step per
-environment and 503s when the grants were missing.
+The seams stay where they are: the resolver's `Remote` (the grant questions
+of a Check) and the function that finds a request's person. Only what
+answers them changes. Where the control plane runs in the cell's own
+process (the lead region of the hosted cloud), they are answered in memory,
+with no HTTP and no cache.
 
-A restricted read comes back when a cell's process holds only a cell's
-secrets and logins: then a login of its own, granted only what its checks
-read (or views of it), is a boundary.
+### 3. Credentials
 
-### 3. How fresh the copy must be
+| Credential                         | Checked in the cell                                  | Asked of the control plane                               |
+| ---------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| Session token (`zst_`)             | Its form and checksum                                | Introspection: is it active, whose, until when           |
+| Personal access token              | Its form and checksum                                | Introspection, as a session token                        |
+| Access token (JWT)                 | Its signature against the platform's JWKS, its expiry | Introspection of the session it stands in                |
 
-| Condition                                                                 | What a cell does                                                                  |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| The copy is at most 5 s behind                                             | Checks on the copy                                                                |
-| The copy is more than 5 s behind, or unreachable                           | Checks on the control plane's writer                                              |
-| The writer is unreachable too, and the copy is more than 120 s behind      | A request a platform credential authenticates fails closed (503); customers' traffic goes on |
-| The lag is unknown (no heartbeat, such as a preview's branch database)     | Not counted as lag                                                                |
+Introspection answers in one call what a request needs: whether the
+credential is active, the person (user and home project), the session, its
+expiry, and whether the person is a platform operator, since nearly every
+request asks that. A malformed credential, or one with a wrong checksum, is
+refused in the cell without a call.
 
-An instance that has not probed the writer yet (a cold or thawed one)
-counts it as reachable until its probe says otherwise.
+An access token is not trusted for its whole life on its signature alone:
+that would let a revoked session act on a cell for up to five minutes. The
+session it stands in is introspected like any other.
 
-The lag is read from a heartbeat row the database writes every second
-(with `pg_cron`; otherwise the control plane writes it, and it takes over
-a `pg_cron` beat that is 2 s old), measured on the database's own clock. 120 s is the default of
-`NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER`.
+### 4. Access
 
-The 120 s also bounds two things a customer may ask about: how long a
-revocation can take to reach a cell that is cut off from the writer, and
-how long platform accounts keep working on projects from a copy while the
-writer is down. Recommended: keep 120 s as a recorded bound, with an alert on it.
-Open until confirmed.
+The grant questions of a Check (`check`, `batch_check`, `platform_operator`,
+`grant_scopes`) are sent as they are shaped today: an OpenFGA-shaped
+`CheckQuestion` (a tuple of user, relation and object, and the context a
+Check of ours needs), answered by the control plane's own Check code.
+Several questions go in one call, so the first request of a console page
+does not wait for one round trip per question.
 
-A database that cannot be read gives 503, never 401 or 403, so an outage
-does not sign anyone out of the console. So does a hop a cell cannot verify
-(a secret rotating, a hop expired on its way).
+The control plane answers a cell only about projects its registry places in
+that cell, as it does for claim questions today.
 
-A refusal the copy gives is confirmed once on the writer, because the copy
-may not have a new credential or grant yet: a confirmed refusal is kept 2 s,
-and confirmations are limited to 20 per second per instance, and a
-credential's to 2 per second (10 at once) per client address, so one caller
-sending made-up credentials does not spend the others'. Above either the
-answer is 503. An access token that fails on a signing key the copy has is
-refused without a confirmation: only an unknown key, grant or session may
-be newer than the copy. A check the copy cannot answer goes to the writer within the
-same limit, and neither goes to a writer the last probe found down: 503. A
-confirmation, and any check read on the writer while the copy is behind,
-waits at most 800 ms for the writer, and a
-cell's lookup of which cell holds a project at most 800 ms for both
-databases together; one that fails is not tried again for 5 s, and the
-placement read before is served meanwhile. A project this instance never
-placed is served when the cell's own database holds it (asked within
-another 800 ms), else answered 503. A customer's end user never
-waits on the control plane's databases for longer. The review of 2026-12-08 recommends answering a refusal from
-the copy without confirming it, with a short retry hint; open.
+### 5. What a cell keeps, and the revocation bound
 
-### 4. The epoch after an unplanned failover
+- A **yes** (an active credential, an allowed question) is kept 30 s per
+  instance, keyed by a keyed hash of the credential or by the question.
+- An **inactive credential** is final and kept 30 s, so a dead token sent
+  again does not reach the control plane.
+- A **denied question** is never kept, so a role assigned a moment ago
+  works on the next request.
 
-An unplanned promotion of a copy may lose the last writes of the old
-writer, a revocation among them. After one, an operator raises the
-platform epoch (`cell_platform_epoch`, runbook
-[AWS databases](../runbooks/aws-databases.md)). A cell, the control plane
-and the control plane's read side in each region refuse every platform
-session token and personal access token created before it, so platform
-accounts sign in again, and no new credential is minted for an older one.
-A cell keeps the highest epoch it has read on the copy or the writer; one
-that has read none yet reads it on the writer, and answers a platform
-credential 503 while neither can be read.
+The recorded bound: a revoked credential, an ended session or a removed
+role is refused by every cell within 30 s. It replaces the copy's 5 s, 120 s
+and 2 s figures and its confirmation budgets.
 
-Open gaps: access tokens are not covered, so a refresh grant from before the
-epoch keeps getting new ones until it ends, and role assignments made just
-before the failover are not re-checked. The failover procedure should raise
-the epoch itself rather than rely on an operator.
+A cache shared between instances (a table, or the regional cache of ADR
+097's open question) is not part of this. It comes only if a measurement
+shows the per-instance cache misses too often.
 
-### 5. One server has none of this
+### 6. When the control plane cannot be reached
 
-A server without cells checks credentials and access on its own database.
-There is no copy and no epoch, and nothing here applies.
+A call waits at most 800 ms. One that fails is not tried again for 5 s.
+Answers already kept are served until they expire; after that a request a
+platform credential authenticates gets 503, never 401 or 403, so an outage
+signs nobody out of the console.
+
+Misses are limited per client address, so a caller sending made-up
+credentials spends its own budget and not the control plane's.
+
+A customer's end users never wait on the control plane: their requests do
+not cross to it (§7).
+
+### 7. Placement
+
+Every database keeps the registry entries of the projects it holds (D94). A
+cell places a project it holds from its own database, with the
+jurisdiction and edge cache policy the control plane sends on create and on
+change. A project id the cell does not hold is relayed to the control
+plane, which places it. A placement found is kept: a project does not move.
+
+### 8. How a cell is known to the control plane
+
+For now, a cell signs each call with its own key, binding the purpose, the
+body and the time, as it signs a claim question today; ADR 029's amendment
+moves that to Ed25519 keys per component.
+
+These calls have the shape of the product's own APIs on purpose: a cell is
+a resource server that accepts the platform's tokens and asks an
+authorization service. When the platform's OAuth server offers token
+introspection and client credentials with `private_key_jwt` (ADR 082, steps
+5 and 6) and a public Check (ADR 034), each cell becomes a service
+application of the platform project and calls those, and the private
+endpoints go. Until then they are private, in the public shape.
+
+### 9. The epoch stays in the control plane
+
+After an unplanned failover of the control plane's database, an operator
+raises the platform epoch, and the control plane's introspection refuses
+every credential created before it. Cells keep no epoch: within 30 s they
+stop accepting what the control plane refuses.
+
+### 10. One server has none of this
+
+A server without cells checks credentials and access on its own database,
+in process. There is no call, no cache and no epoch to carry.
 
 ## Consequences
 
-- A cell's checks unseal nothing and cannot mint a platform credential.
-- A cell's login can still read every table of the control plane's copy,
-  profiles and sealed keys included. That ends only with secrets and logins
-  per region (ADR 097 §6).
-- Table and column changes to what a cell's checks read need two releases,
-  because a cell may run one release behind the control plane's schema.
+- A compromised cell learns only about credentials it is shown and its own
+  projects. It cannot read platform accounts, token hashes, sealed keys or
+  the access of other cells' projects.
+- Platform data stays in the control plane's region and its recovery copy
+  (ADR 097 §7).
+- The control plane's schema is no longer a contract with cells; the
+  introspection and Check calls are, and they are versioned as an API.
+- Revocation reaches a cell within 30 s, where the copy took about a second.
+- Admin calls on a cell depend on the control plane's servers as well as
+  its database: a control plane broken by a deploy stops them after 30 s.
+  With the copy they went on. With the control plane's database down, the
+  copy gave 120 s and this gives 30 s.
+- A request the control plane relays to a cell in another region makes that
+  cell call the control plane back for its checks, one more round trip.
+- Gone with the copy: the heartbeat and its `pg_cron` job, the lag rule and
+  the writer fallback, the confirmations and their budgets, a cell's epoch,
+  the cell's login on the control plane's database, the secondaries in
+  cell regions, and the settings `NEXTGEN_CELL_PLATFORM_DSN`,
+  `NEXTGEN_CELL_PLATFORM_PRIMARY_DSN` and
+  `NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER`.
+
+## Open
+
+- **Measure before production.** Time a signed call from a US cell to the
+  control plane, warm, after idle and against a cold control plane, and
+  count platform-credential requests per instance. Expected: a warm p95
+  under 200 ms, and a 30 s per-instance cache absorbing most calls. If the
+  p95 after idle is over a second, keep instances warm or share the cache.
+
+## Alternatives considered
+
+- **A copy of the control plane's database in every region.** The first
+  build (2026-12-07 to 2026-12-14). It saved about one round trip on admin
+  traffic, and paid for it with the machinery in the Context, a cell that
+  could read the whole platform, platform data in every region, and a
+  schema contract with every cell. Rejected on 2026-12-14.
+- **HTTP with the copy as a fallback.** Keeps every cost of the copy.
+  Rejected.
+- **Access tokens verified on their signature alone.** No call, but a
+  revoked session acts on cells for up to five minutes. Rejected; this
+  stays what a customer's own app may choose.
