@@ -29,7 +29,7 @@ type AuthAttemptService interface {
 	//
 	// If input.RequiredChecks are nil, the project's default required checks are used.
 	//
-	// errors: domain.ErrAuthAttemptInvalidRequest, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptInvalidRequest, domain.ErrEventInvalid, domain.ErrInternal
 	Create(ctx context.Context, input CreateAuthAttemptInput) (*domain.AuthAttempt, error)
 
 	// GetByID retrieves an auth attempt including all factors and challenges by its ID.
@@ -53,7 +53,7 @@ type AuthAttemptService interface {
 	// the verifier as ciphertext and the OIDC nonce as issued. A record from
 	// an earlier submission on the same attempt is replaced.
 	//
-	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrEncryptionFailed, domain.ErrInternal
 	IssueSSOState(ctx context.Context, input IssueSSOStateInput) (*domain.SSOState, error)
 
 	// ConsumeSSOState consumes the single-use SSO state record. It returns
@@ -75,7 +75,7 @@ type AuthAttemptService interface {
 	// does not say. The bind later emits auth.check.succeeded for the user
 	// factor it adds.
 	//
-	// errors: domain.ErrSSOStateInvalid, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrSSOStateInvalid, domain.ErrEventInvalid, domain.ErrInternal
 	SetSSOCallbackResult(ctx context.Context, projectID string, check *domain.SSOCallbackCheck, result *domain.SSOCallbackResult, eventType domain.EventType) error
 
 	// VerifyProof verifies the submitted proof against the challenge identified by ChallengeID.
@@ -88,7 +88,7 @@ type AuthAttemptService interface {
 	// The ChallengeID must match the ID returned by IssueChallenge to prevent use of
 	// stale proofs after a challenge is re-issued.
 	//
-	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptStaleChallenge, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptProofRejected, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptStaleChallenge, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptProofRejected, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrEventInvalid, domain.ErrJSONSchemaNotFound, domain.ErrUserAlreadyExists, domain.ErrUserAttributesInvalid, domain.ErrUserInvalid, domain.ErrUserPasswordHashingBusy, domain.ErrInternal
 	VerifyProof(ctx context.Context, input VerifyProofInput) (*domain.AuthAttempt, error)
 
 	// Handoff mints a single-use handoff token for a completed attempt.
@@ -98,7 +98,7 @@ type AuthAttemptService interface {
 	//
 	// The attempt must be in a completed state and not expired.
 	//
-	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptNotCompleted, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptNotCompleted, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrEventInvalid, domain.ErrInternal
 	Handoff(ctx context.Context, input HandoffInput) (*domain.AuthAttempt, error)
 
 	// BeginPasskeyEnrollment starts a management-plane enrollment ceremony on
@@ -107,7 +107,7 @@ type AuthAttemptService interface {
 	// internal attempt's id, but the attempt is invisible on the attempt
 	// surface — internal attempts cannot be read, handed off, or exchanged.
 	//
-	// errors: domain.ErrAuthAttemptInvalidRequest, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrEventInvalid, domain.ErrInternal
 	BeginPasskeyEnrollment(ctx context.Context, input BeginPasskeyEnrollmentInput) (*BeginPasskeyEnrollmentOutput, error)
 
 	// FinishPasskeyEnrollment verifies the attestation against the ceremony
@@ -115,7 +115,7 @@ type AuthAttemptService interface {
 	// same transaction, so a completed ceremony cannot be replayed and no
 	// best-effort cleanup is needed.
 	//
-	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptStaleChallenge, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptProofRejected, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptStaleChallenge, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptProofRejected, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrAuthAttemptInvalidState, domain.ErrEventInvalid, domain.ErrJSONSchemaNotFound, domain.ErrUnavailable, domain.ErrUserAttributesInvalid, domain.ErrUserInvalid, domain.ErrUserPasswordHashingBusy, domain.ErrUserSignInRequired, domain.ErrInternal
 	FinishPasskeyEnrollment(ctx context.Context, input FinishPasskeyEnrollmentInput) (*FinishPasskeyEnrollmentOutput, error)
 }
 
