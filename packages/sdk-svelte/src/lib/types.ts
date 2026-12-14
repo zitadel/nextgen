@@ -112,7 +112,10 @@ export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetA
  * <ZitadelMyDetails project={project} variant="widget" class="details" />
  * ```
  */
-export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMySessions}: the widget's own props and event callbacks plus the standard
@@ -125,7 +128,10 @@ export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetA
  * <ZitadelMySessions project={project} variant="widget" class="sessions" />
  * ```
  */
-export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyPassword}: the widget's own props and event callbacks plus the standard
@@ -138,7 +144,10 @@ export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidget
  * <ZitadelMyPassword project={project} variant="widget" class="password" />
  * ```
  */
-export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyAccounts}: the widget's own props and event callbacks plus the standard
@@ -151,7 +160,10 @@ export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidget
  * <ZitadelMyAccounts project={project} variant="widget" class="accounts" />
  * ```
  */
-export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyApps}: the widget's own props and event callbacks plus the standard
@@ -164,7 +176,10 @@ export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidget
  * <ZitadelMyApps project={project} variant="widget" class="apps" />
  * ```
  */
-export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyPasskeys}: the widget's own props and event callbacks plus the standard
@@ -177,7 +192,10 @@ export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttr
  * <ZitadelMyPasskeys project={project} variant="widget" class="passkeys" />
  * ```
  */
-export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelMyDeletion}: the widget's own props and event callbacks plus the standard
@@ -190,4 +208,7 @@ export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps & ZitadelWidget
  * <ZitadelMyDeletion project={project} variant="widget" class="deletion" />
  * ```
  */
-export type ZitadelMyDeletionProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyDeletionProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    children?: Snippet;
+  };

@@ -993,7 +993,8 @@ export type ZitadelSessionProps = CoreSessionProps &
  * ```
  */
 export type ZitadelMyProfileProps = CoreMyProfileProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-profile>` element, either as a variable or through a
      * callback.
@@ -1023,7 +1024,8 @@ export type ZitadelMyProfileProps = CoreMyProfileProps &
  * ```
  */
 export type ZitadelMyDetailsProps = CoreMyDetailsProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-details>` element, either as a variable or through a
      * callback.
@@ -1053,7 +1055,8 @@ export type ZitadelMyDetailsProps = CoreMyDetailsProps &
  * ```
  */
 export type ZitadelMySessionsProps = CoreMySessionsProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-sessions>` element, either as a variable or through a
      * callback.
@@ -1083,7 +1086,8 @@ export type ZitadelMySessionsProps = CoreMySessionsProps &
  * ```
  */
 export type ZitadelMyPasswordProps = CoreMyPasswordProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-password>` element, either as a variable or through a
      * callback.
@@ -1113,7 +1117,8 @@ export type ZitadelMyPasswordProps = CoreMyPasswordProps &
  * ```
  */
 export type ZitadelMyAccountsProps = CoreMyAccountsProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-accounts>` element, either as a variable or through a
      * callback.
@@ -1143,7 +1148,8 @@ export type ZitadelMyAccountsProps = CoreMyAccountsProps &
  * ```
  */
 export type ZitadelMyAppsProps = CoreMyAppsProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-apps>` element, either as a variable or through a
      * callback.
@@ -1173,7 +1179,8 @@ export type ZitadelMyAppsProps = CoreMyAppsProps &
  * ```
  */
 export type ZitadelMyPasskeysProps = CoreMyPasskeysProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-passkeys>` element, either as a variable or through a
      * callback.
@@ -1203,7 +1210,8 @@ export type ZitadelMyPasskeysProps = CoreMyPasskeysProps &
  * ```
  */
 export type ZitadelMyDeletionProps = CoreMyDeletionProps &
-  ZitadelWidgetAttributes & {
+  ZitadelWidgetAttributes &
+  ParentProps & {
     /**
      * Receives the underlying `<zitadel-my-deletion>` element, either as a variable or through a
      * callback.

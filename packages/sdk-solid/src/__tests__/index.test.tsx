@@ -305,6 +305,18 @@ describe("ZitadelSession", () => {
     expect(container.querySelector(`${widgetTags.session} > [slot="actions"]`)).not.toBeNull();
   });
 
+  it("passes the children of an account section to its slots", () => {
+    const { container } = render(() => (
+      <ZitadelMyDetails project={project}>
+        <a slot="actions" href="/help">
+          Help
+        </a>
+      </ZitadelMyDetails>
+    ));
+
+    expect(container.querySelector(`${widgetTags.myDetails} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", () => {
     const { container } = render(() => <ZitadelSession project={project} />);
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
