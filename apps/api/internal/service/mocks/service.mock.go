@@ -5736,6 +5736,46 @@ func (c *MockAllStatementsGetTokenForVerificationCall) DoAndReturn(f func(contex
 	return c
 }
 
+// GetTokenWithSession mocks base method.
+func (m *MockAllStatements) GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, service.SessionTokenStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTokenWithSession", ctx, projectID, tokenID)
+	ret0, _ := ret[0].(*domain.Token)
+	ret1, _ := ret[1].(service.SessionTokenStatus)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetTokenWithSession indicates an expected call of GetTokenWithSession.
+func (mr *MockAllStatementsMockRecorder) GetTokenWithSession(ctx, projectID, tokenID any) *MockAllStatementsGetTokenWithSessionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTokenWithSession", reflect.TypeOf((*MockAllStatements)(nil).GetTokenWithSession), ctx, projectID, tokenID)
+	return &MockAllStatementsGetTokenWithSessionCall{Call: call}
+}
+
+// MockAllStatementsGetTokenWithSessionCall wrap *gomock.Call
+type MockAllStatementsGetTokenWithSessionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetTokenWithSessionCall) Return(arg0 *domain.Token, arg1 service.SessionTokenStatus, arg2 error) *MockAllStatementsGetTokenWithSessionCall {
+	c.Call = c.Call.Return(arg0, arg1, arg2)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetTokenWithSessionCall) Do(f func(context.Context, string, string) (*domain.Token, service.SessionTokenStatus, error)) *MockAllStatementsGetTokenWithSessionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetTokenWithSessionCall) DoAndReturn(f func(context.Context, string, string) (*domain.Token, service.SessionTokenStatus, error)) *MockAllStatementsGetTokenWithSessionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetUser mocks base method.
 func (m *MockAllStatements) GetUser(ctx context.Context, filter database.Filter[domain.UserField], opts service.UserQueryOptions) (*domain.User, error) {
 	m.ctrl.T.Helper()
@@ -8724,6 +8764,45 @@ func (c *MockAllStatementsLockUserForDeleteCall) Do(f func(context.Context, stri
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsLockUserForDeleteCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsLockUserForDeleteCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// LookupResourceScopeInProject mocks base method.
+func (m *MockAllStatements) LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LookupResourceScopeInProject", ctx, preferredKind, projectID, resourceID)
+	ret0, _ := ret[0].(*domain.ResourceScope)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LookupResourceScopeInProject indicates an expected call of LookupResourceScopeInProject.
+func (mr *MockAllStatementsMockRecorder) LookupResourceScopeInProject(ctx, preferredKind, projectID, resourceID any) *MockAllStatementsLookupResourceScopeInProjectCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LookupResourceScopeInProject", reflect.TypeOf((*MockAllStatements)(nil).LookupResourceScopeInProject), ctx, preferredKind, projectID, resourceID)
+	return &MockAllStatementsLookupResourceScopeInProjectCall{Call: call}
+}
+
+// MockAllStatementsLookupResourceScopeInProjectCall wrap *gomock.Call
+type MockAllStatementsLookupResourceScopeInProjectCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsLookupResourceScopeInProjectCall) Return(arg0 *domain.ResourceScope, arg1 error) *MockAllStatementsLookupResourceScopeInProjectCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsLookupResourceScopeInProjectCall) Do(f func(context.Context, domain.ResourceKind, string, string) (*domain.ResourceScope, error)) *MockAllStatementsLookupResourceScopeInProjectCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsLookupResourceScopeInProjectCall) DoAndReturn(f func(context.Context, domain.ResourceKind, string, string) (*domain.ResourceScope, error)) *MockAllStatementsLookupResourceScopeInProjectCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -12812,6 +12891,46 @@ func (c *MockTokenStatementsGetTokenForVerificationCall) DoAndReturn(f func(cont
 	return c
 }
 
+// GetTokenWithSession mocks base method.
+func (m *MockTokenStatements) GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, service.SessionTokenStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTokenWithSession", ctx, projectID, tokenID)
+	ret0, _ := ret[0].(*domain.Token)
+	ret1, _ := ret[1].(service.SessionTokenStatus)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetTokenWithSession indicates an expected call of GetTokenWithSession.
+func (mr *MockTokenStatementsMockRecorder) GetTokenWithSession(ctx, projectID, tokenID any) *MockTokenStatementsGetTokenWithSessionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTokenWithSession", reflect.TypeOf((*MockTokenStatements)(nil).GetTokenWithSession), ctx, projectID, tokenID)
+	return &MockTokenStatementsGetTokenWithSessionCall{Call: call}
+}
+
+// MockTokenStatementsGetTokenWithSessionCall wrap *gomock.Call
+type MockTokenStatementsGetTokenWithSessionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTokenStatementsGetTokenWithSessionCall) Return(arg0 *domain.Token, arg1 service.SessionTokenStatus, arg2 error) *MockTokenStatementsGetTokenWithSessionCall {
+	c.Call = c.Call.Return(arg0, arg1, arg2)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTokenStatementsGetTokenWithSessionCall) Do(f func(context.Context, string, string) (*domain.Token, service.SessionTokenStatus, error)) *MockTokenStatementsGetTokenWithSessionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTokenStatementsGetTokenWithSessionCall) DoAndReturn(f func(context.Context, string, string) (*domain.Token, service.SessionTokenStatus, error)) *MockTokenStatementsGetTokenWithSessionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // IsStatements mocks base method.
 func (m *MockTokenStatements) IsStatements() {
 	m.ctrl.T.Helper()
@@ -16512,6 +16631,45 @@ func (c *MockResourceScopeStatementsIsStatementsCall) Do(f func()) *MockResource
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockResourceScopeStatementsIsStatementsCall) DoAndReturn(f func()) *MockResourceScopeStatementsIsStatementsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// LookupResourceScopeInProject mocks base method.
+func (m *MockResourceScopeStatements) LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LookupResourceScopeInProject", ctx, preferredKind, projectID, resourceID)
+	ret0, _ := ret[0].(*domain.ResourceScope)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LookupResourceScopeInProject indicates an expected call of LookupResourceScopeInProject.
+func (mr *MockResourceScopeStatementsMockRecorder) LookupResourceScopeInProject(ctx, preferredKind, projectID, resourceID any) *MockResourceScopeStatementsLookupResourceScopeInProjectCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LookupResourceScopeInProject", reflect.TypeOf((*MockResourceScopeStatements)(nil).LookupResourceScopeInProject), ctx, preferredKind, projectID, resourceID)
+	return &MockResourceScopeStatementsLookupResourceScopeInProjectCall{Call: call}
+}
+
+// MockResourceScopeStatementsLookupResourceScopeInProjectCall wrap *gomock.Call
+type MockResourceScopeStatementsLookupResourceScopeInProjectCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockResourceScopeStatementsLookupResourceScopeInProjectCall) Return(arg0 *domain.ResourceScope, arg1 error) *MockResourceScopeStatementsLookupResourceScopeInProjectCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockResourceScopeStatementsLookupResourceScopeInProjectCall) Do(f func(context.Context, domain.ResourceKind, string, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsLookupResourceScopeInProjectCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockResourceScopeStatementsLookupResourceScopeInProjectCall) DoAndReturn(f func(context.Context, domain.ResourceKind, string, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsLookupResourceScopeInProjectCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

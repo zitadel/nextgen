@@ -39,6 +39,15 @@ FROM tokens t
 LEFT JOIN users u
 	ON u.project_id = t.project_id AND u.id = t.user_id
 WHERE t.project_id = ? AND t.token_id = ?`
+
+	getTokenWithSessionStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
+	t.session_id, t.oidc_session_id, t.saml_session_id,
+	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
+	s.id, s.token_id, s.expires_at
+FROM tokens t
+LEFT JOIN sessions s
+	ON s.project_id = t.project_id AND s.id = t.session_id
+WHERE t.project_id = ? AND t.token_id = ?`
 )
 
 type tokenStatements struct{ statement }
@@ -185,6 +194,45 @@ func (ts tokenStatements) GetTokenForVerification(ctx context.Context, projectID
 		return nil, false, wrapError(err)
 	}
 	return got.token, got.ownerActive, nil
+}
+
+// GetTokenWithSession implements [service.TokenStatements].
+func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, service.SessionTokenStatus, error) {
+	rows, err := ts.client.Query(ctx, getTokenWithSessionStmt, projectID, tokenID)
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	defer rows.Close()
+	type result struct {
+		token  *domain.Token
+		status service.SessionTokenStatus
+	}
+	got, err := collectExactlyOneRow(rows, func(rows *sql.Rows) (result, error) {
+		var (
+			sessionID        sql.NullString
+			sessionTokenID   sql.NullString
+			sessionExpiresAt sql.NullInt64
+		)
+		token, err := scanTokenWith(rows, &sessionID, &sessionTokenID, &sessionExpiresAt)
+		if err != nil {
+			return result{}, err
+		}
+		var status service.SessionTokenStatus
+		if sessionID.Valid {
+			status.Exists = true
+			if sessionTokenID.Valid {
+				status.CurrentTokenID = sessionTokenID.String
+			}
+			if sessionExpiresAt.Valid {
+				status.ExpiresAt = timeFromUnixNano(sessionExpiresAt.Int64)
+			}
+		}
+		return result{token: token, status: status}, nil
+	})
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	return got.token, got.status, nil
 }
 
 func scanToken(rows *sql.Rows) (*domain.Token, error) {

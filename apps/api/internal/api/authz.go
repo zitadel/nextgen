@@ -398,20 +398,7 @@ func lookupResourceScope(ctx context.Context, stmts resourceAccessStmts, project
 			home = cred.ProjectID
 		}
 		if home != "" {
-			scope, err := stmts.GetResourceScopeInProject(ctx, res.kind, home, resourceID)
-			if err == nil {
-				return scope, nil
-			}
-			if !errors.Is(err, new(database.NoRowFoundError)) {
-				return nil, err
-			}
-			// Same-project row under a different kind (e.g. schema id on a user route).
-			if same, gerr := stmts.GetResourceScopeByIDInProject(ctx, home, resourceID); gerr == nil {
-				return same, nil
-			} else if !errors.Is(gerr, new(database.NoRowFoundError)) {
-				return nil, gerr
-			}
-			return nil, new(database.NoRowFoundError)
+			return stmts.LookupResourceScopeInProject(ctx, res.kind, home, resourceID)
 		}
 	}
 	return stmts.GetResourceScope(ctx, resourceID)
