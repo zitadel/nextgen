@@ -190,6 +190,20 @@ export const it: Locale = {
   "passkey-first.action.passkey": "Continua con passkey",
   "passkey-first.action.email_fallback": "Accedi in un altro modo",
 
+  // --- Step: passkey (dopo la password nel preset password-passkey) ---
+  "passkey.title": "Continua con una passkey",
+  "passkey.description": "Usa la tua passkey o creane una per questo account",
+  "passkey.action.passkey": "Usa una passkey",
+  "passkey.action.passkey_register": "Crea una passkey",
+  "passkey.action.skip": "Salta per ora",
+
+  // --- Step: register-passkey (dopo la password alla registrazione) ---
+  "register-passkey.title": "Configura una passkey",
+  "register-passkey.description":
+    "Accedi più velocemente la prossima volta con una passkey su questo dispositivo",
+  "register-passkey.action.passkey_register": "Crea una passkey",
+  "register-passkey.action.skip": "Salta per ora",
+
   // --- Recupero password ---
   "recover.title": "Controlla la tua e-mail",
   "recover.description":
@@ -236,6 +250,8 @@ export const it: Locale = {
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",
+  "error.flow_cookie_missing":
+    "Non è stato possibile proseguire l'accesso perché questo browser non ha inviato il cookie di accesso. Ricarica la pagina oppure apri la pagina di accesso in una scheda a parte. Se continua a succedere, consenti i cookie per questo sito.",
   "error.passkey_registration_invalid":
     "Non è stato possibile verificare la nuova passkey. Riprova a registrarla.",
   "error.sso_user_schema_mismatch":
@@ -281,11 +297,14 @@ export const it: Locale = {
   "error.field_min_length": "{0} è troppo corto.",
   "error.field_max_length": "{0} è troppo lungo.",
   "error.field_min_length_value": "{0} deve contenere almeno {1} caratteri.",
+  "error.field_min_length_value.one": "{0} deve contenere almeno {1} carattere.",
   "error.field_max_length_value": "{0} può contenere al massimo {1} caratteri.",
+  "error.field_max_length_value.one": "{0} può contenere al massimo {1} carattere.",
   "error.field_invalid": "Controlla {0}.",
 
   // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) ---
   "hint.field_min_length": "Almeno {0} caratteri.",
+  "hint.field_min_length.one": "Almeno {0} carattere.",
 
   // --- Alert a livello di modulo ---
   "error.sign_in_server.title": "Non è stato possibile completare l'accesso.",

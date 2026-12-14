@@ -15,7 +15,7 @@ import {
 } from "./frameworks.mjs";
 import { journeyBuildTasks, journeyPackageDirs, sharedPackageDirs } from "./journey-packages.mjs";
 
-test("the CI matrix skips the meta-frameworks whose scaffolders track upstream releases", () => {
+test("the CI matrix skips the meta-frameworks, which the conformance lane covers", () => {
   assert.deepEqual(ciExcludedFrameworkIds, [
     "sveltekit",
     "tanstack-start",
@@ -65,6 +65,25 @@ test("framework registry lists every CLI journey target", () => {
     assert.equal(framework.readyPath, "/login");
     assert.deepEqual(framework.devServerArgs(3100).slice(0, 3), ["run", "dev", "--"]);
   }
+});
+
+// What `project create --public-prefix` writes is what the app's browser
+// code reads: the conformance lane hands each app the same names.
+test.each([
+  ["next", "NEXT_PUBLIC_"],
+  ["nuxt", "NUXT_PUBLIC_"],
+  ["react", "VITE_"],
+  ["vue", "VITE_"],
+  ["angular", undefined],
+  ["solid", "VITE_"],
+  ["svelte", "VITE_"],
+  ["qwik", "VITE_"],
+  ["sveltekit", "VITE_"],
+  ["tanstack-start", "VITE_"],
+  ["solid-start", "VITE_"],
+  ["qwik-router", "PUBLIC_"],
+])("framework registry gives %s the public prefix %s", (id, expected) => {
+  assert.equal(frameworkForId(id).publicPrefix, expected);
 });
 
 // Every framework with a server SDK guards /profile; the SPA families have no

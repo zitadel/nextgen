@@ -1,3 +1,6 @@
+import { rename, symlink } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
 import { SignedInUser } from "@/cli/telemetry/signed-in-user";
@@ -41,6 +44,18 @@ describe("SignedInUser", () => {
 
     expect(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id()).toBeUndefined();
   });
+
+  it.skipIf(process.platform === "win32")(
+    "is undefined when the sign-in file is a link to another file",
+    async ({ dir, signIns }) => {
+      await signIns.write(SERVER, aSignIn({ user_id: USER_ID }));
+      const path = signInsPath(telemetryConfigDir({ XDG_CONFIG_HOME: dir }) ?? dir);
+      await rename(path, join(dir, "elsewhere.json"));
+      await symlink(join(dir, "elsewhere.json"), path);
+
+      expect(SignedInUser.at(SERVER, { XDG_CONFIG_HOME: dir }).id()).toBeUndefined();
+    },
+  );
 
   it("is undefined when the stored user id is only whitespace", async ({ dir, signIns }) => {
     await signIns.write(SERVER, aSignIn({ user_id: "   " }));

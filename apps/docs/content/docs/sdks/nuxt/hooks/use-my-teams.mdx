@@ -1,0 +1,41 @@
+---
+title: useMyTeams
+description: Read the teams the signed-in user belongs to from Nuxt components.
+---
+
+`useMyTeams()` reads the teams the signed-in user belongs to, for your own account UI. It calls `GET /users/me/teams`. Components that call it with the same options share one read.
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { useMyTeams } from "@zitadel/sdk-nuxt/components";
+
+const { status, data } = useMyTeams();
+</script>
+
+<template>
+  <p v-if="status === 'error'" role="alert">Could not load your teams.</p>
+  <ul v-else-if="status === 'ready'">
+    <li v-for="team in data?.teams" :key="team.id">{{ team.name }}</li>
+  </ul>
+</template>
+```
+
+`status`, `data` and `error` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
+
+## Options
+
+The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/nuxt/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `teams`, each with `id`, `name`, `membership_status`, `created_at` and `updated_at`, and `next_page_token`.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Server and hydration](/docs/sdks/hooks#server-and-hydration) explains. To check the session while rendering on the server, use `useAuth()`. Enforce access on the server as well.

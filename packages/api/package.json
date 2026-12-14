@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/api",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Generated TypeScript API client for the pre-release Zitadel preview.",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/api#readme",
   "bugs": {
@@ -46,6 +46,11 @@
       "@zitadel/source": "./src/generated/operations.ts",
       "types": "./dist/generated/operations.d.mts",
       "import": "./dist/generated/operations.mjs"
+    },
+    "./generated/errors": {
+      "@zitadel/source": "./src/generated/errors.ts",
+      "types": "./dist/generated/errors.d.mts",
+      "import": "./dist/generated/errors.mjs"
     },
     "./runtime/base-url": {
       "@zitadel/source": "./src/runtime/base-url.ts",

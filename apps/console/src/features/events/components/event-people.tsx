@@ -1,4 +1,5 @@
 import { IdText } from "@/components/id-text";
+import { MONO_VALUE } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,8 @@ export function UserName({
   className?: string;
 }) {
   const name = names.get(id);
-  if (!name) return <IdText id={id} title={id} className={cn("text-foreground", className)} />;
+  if (!name)
+    return <IdText id={id} title={id} className={cn("text-foreground", className, MONO_VALUE)} />;
   return (
     <span className={cn("text-foreground truncate", className)} title={id}>
       {name}

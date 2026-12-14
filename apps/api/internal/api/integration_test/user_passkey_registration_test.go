@@ -199,8 +199,11 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 
 	t.Run("registration_id_is_invisible_on_the_attempt_surface", func(t *testing.T) {
 		t.Parallel()
-		_, userID, client := seedMgmtPasskeyUser(t)
+		projectID, userID, client := seedMgmtPasskeyUser(t)
 		begun := beginMgmtRegistration(t, client, userID)
+		stmts := harness.EnsureServiceDB(t).Statements()
+		before, err := stmts.GetAuthAttemptByID(t.Context(), projectID, string(begun.RegistrationID))
+		require.NoError(t, err)
 
 		// The internal ceremony attempt can neither be read as an attempt...
 		got, err := client.GetAuthAttempt(t.Context(), api.GetAuthAttemptParams{
@@ -218,13 +221,25 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		assert.Contains(t, helpers.MustMarshal(t, handedOff), "att.not_found",
 			"an internal ceremony attempt must never hand off")
 
-		// ...nor take sign-in challenges or proofs.
-		issued, err := client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{Method: api.ChallengeMethodPassword},
-			api.CreateAuthAttemptChallengeParams{AttemptID: api.AttemptID(begun.RegistrationID)})
-		require.NoError(t, err)
-		assert.Contains(t, helpers.MustMarshal(t, issued), "att.not_found",
-			"an internal ceremony attempt must not take a challenge")
+		// ...nor be challenged...
+		rp := helpers.PasskeyRelyingParty
+		for _, req := range []*api.IssueChallengeRequest{
+			{Method: api.ChallengeMethodIdentifier},
+			{Method: api.ChallengeMethodPassword},
+			{Method: api.ChallengeMethodPasskey, PasskeyOptions: api.NewOptIssueChallengeRequestPasskeyOptions(api.IssueChallengeRequestPasskeyOptions{
+				RpID:      api.NewOptString(rp.ID),
+				RpOrigins: []url.URL{*mustParseURL(t, rp.Origin)},
+			})},
+		} {
+			issued, err := client.CreateAuthAttemptChallenge(t.Context(), req, api.CreateAuthAttemptChallengeParams{
+				AttemptID: api.AttemptID(begun.RegistrationID),
+			})
+			require.NoError(t, err)
+			assert.Contains(t, helpers.MustMarshal(t, issued), "att.not_found",
+				"an internal ceremony attempt must never be challenged (%s)", req.Method)
+		}
 
+		// ...nor be verified.
 		verified, err := client.VerifyAuthAttemptChallenge(t.Context(), &api.VerifyChallengeRequest{
 			OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: "irrelevant"}),
 		}, api.VerifyAuthAttemptChallengeParams{
@@ -233,9 +248,14 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Contains(t, helpers.MustMarshal(t, verified), "att.not_found",
-			"an internal ceremony attempt must not take a proof")
+			"an internal ceremony attempt must never be verified")
 
-		// The refusals leave the ceremony intact for its own finish.
+		// The refused calls wrote nothing onto the internal attempt...
+		after, err := stmts.GetAuthAttemptByID(t.Context(), projectID, string(begun.RegistrationID))
+		require.NoError(t, err)
+		assert.Equal(t, before.Checks, after.Checks, "a refused call must not change the internal attempt's checks")
+
+		// ...and the enrollment still finishes.
 		finished, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{

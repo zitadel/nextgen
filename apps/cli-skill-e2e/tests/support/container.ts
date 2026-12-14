@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
+import type { SkillSource } from "../../scenarios.ts";
 import { packageRoot } from "../../src/paths.ts";
 import { type AgentClient, createAgentClient } from "./agent-client.ts";
 import { settings } from "./settings.ts";
@@ -20,8 +21,8 @@ export interface ContainerOptions {
   readonly workDir: string;
   /** Host directory mounted as `/out`, where the container leaves its logs. */
   readonly outDir: string;
-  /** Whether the agent has the zitadel-cli skill installed. */
-  readonly skill: boolean;
+  /** Which skills the agent has installed, if any. */
+  readonly skills: SkillSource | "none";
 }
 
 export interface RunningAgent {
@@ -57,24 +58,37 @@ function credentialArguments(): ReadonlyArray<string> {
  * as well as the deeper `zitadel-cli` (`apps/cli/skills/zitadel-cli`), and
  * without it `skills add` stops at the shallowest skill it finds.
  */
-function skillInstall(skill: boolean): string {
-  if (!skill) {
+function skillInstall(skills: SkillSource | "none"): string {
+  if (skills === "none") {
     return "echo 'baseline: no skill'";
+  }
+  if (skills === "mcp") {
+    return mcpSkillInstall;
   }
   const source = settings.localSkill ? "/skill-src" : `${settings.repo}#${settings.branch}`;
   return `npx -y skills@latest add '${source}' --full-depth --skill zitadel-cli --agent claude-code -g -y --copy >/out/skill-install.log 2>&1`;
 }
 
 /**
+ * Install what the MCP endpoint serves as the agent's own skills. The agent in
+ * the container cannot sign in to the MCP endpoint, which takes a person's
+ * token from a browser, so the eval gives it the same files the server embeds:
+ * it measures what the skills say, and the server's own tests cover serving
+ * them.
+ */
+const mcpSkillInstall =
+  "mkdir -p /root/.claude/skills && cp -r /mcp-skills/. /root/.claude/skills/ && ls /root/.claude/skills >/out/skill-install.log 2>&1";
+
+/**
  * Install the skill and Claude Code, then hand over to the agent server. The
  * machine gets a git identity, as a developer's has: without one every
  * `git commit` the agent runs fails.
  */
-const bootstrap = (skill: boolean): string => `set -e
+const bootstrap = (skills: SkillSource | "none"): string => `set -e
 git config --global user.name "Developer" && git config --global user.email "dev@example.com"
 git config --global --add safe.directory /ws/work
 mkdir -p /ws/work && cd /ws/work
-${skillInstall(skill)}
+${skillInstall(skills)}
 ( ls -R /root/.claude/skills 2>/dev/null || echo "no global skills" ) > /out/skills-present.txt
 TOK="\${ANTHROPIC_API_KEY:-}"; case "$TOK" in sk-ant-oat*) export CLAUDE_CODE_OAUTH_TOKEN="$TOK"; unset ANTHROPIC_API_KEY ;; esac
 npm i -g @anthropic-ai/claude-code@latest >/out/claude-install.log 2>&1 || true
@@ -112,10 +126,13 @@ const runArguments = (options: ContainerOptions, name: string, token: string) =>
   "-v",
   `${join(packageRoot, "container")}:/harness/container:ro`,
   ...(settings.localSkill ? ["-v", `${join(packageRoot, "../cli/skills")}:/skill-src:ro`] : []),
+  ...(options.skills === "mcp"
+    ? ["-v", `${join(packageRoot, "../api/internal/mcp/skills")}:/mcp-skills:ro`]
+    : []),
   settings.image,
   "bash",
   "-lc",
-  bootstrap(options.skill),
+  bootstrap(options.skills),
 ];
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

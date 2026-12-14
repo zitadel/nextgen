@@ -320,8 +320,8 @@ ceremony rides the same attempt + checks machinery (ADR 056).
 
 ### `FlowDefinitionStatements`
 
-Postgres, Spanner, and SQLite implementations live under
-`internal/storage/dialect/{postgres,spanner,sqlite}/flow_definition.go` and back
+Postgres and SQLite implementations live under
+`internal/storage/dialect/{postgres,sqlite}/flow_definition.go` and back
 `FlowService.Resolve` (list pinned definitions) and `FlowService.Submit` /
 `GetStep` (look up by id through `flowengine.Definitions`). Migrations ship
 `flow_definitions` SQL per dialect.

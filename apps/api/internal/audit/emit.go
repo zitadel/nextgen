@@ -17,7 +17,10 @@ type EmitSpec struct {
 	EntityID   string
 	// UserID is the user the event concerns, whoever acted
 	// (domain.Event.UserID). Empty when it concerns none.
-	UserID    string
+	UserID string
+	// TeamID, when set, names the team the event concerns in place of the
+	// request's (domain.Event.TeamID).
+	TeamID    *string
 	Payload   any
 	SessionID *string
 	// ActorID and ActorType, when set, name the event's actor in place of the
@@ -30,6 +33,14 @@ type EmitSpec struct {
 	// whose code or refresh token it is. The OAuth endpoints authenticate no
 	// bearer, so the request's own is empty there (ADR 048 §5).
 	ClientID string
+}
+
+// EmitSystem is [Emit] with the system as actor: configuration, not a
+// request, made the change (bootstrap, platform-operator reconcile).
+func EmitSystem(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
+	system := domain.EventActorTypeSystem
+	spec.ActorType = &system
+	return Emit(ctx, stmts, spec)
 }
 
 // Emit builds and inserts a Path B event. Empty ProjectID skips the insert
@@ -45,6 +56,9 @@ func Emit(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 	if spec.UserID != "" {
 		userID := spec.UserID
 		ev.UserID = &userID
+	}
+	if spec.TeamID != nil {
+		ev.TeamID = spec.TeamID
 	}
 	if spec.SessionID != nil {
 		ev.SessionID = spec.SessionID

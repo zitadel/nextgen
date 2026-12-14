@@ -7,8 +7,6 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -b",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -26,7 +24,6 @@
   "conformance": {
     "framework": "qwik",
     "appPort": 3215,
-    "zitadelPort": 8215,
-    "generatePort": 8315
+    "zitadelPort": 8215
   }
 }

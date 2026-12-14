@@ -232,7 +232,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to create otel metrics: %w", err)
 	}
 	sfs.Add(telemetry.Shutdown)
-
 	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
@@ -367,6 +366,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	// The same origins are the ones whose X-Forwarded-Host the server believes
+	// without a project's say: past a load balancer any caller sends one.
+	httputil.SetKnownOrigins(consoleHosts)
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
@@ -417,6 +419,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return err
 		}
 	}
+	// After the seeding, which imports the root account and makes it a
+	// platform admin, and as well on a start that does not seed: no server
+	// serves with a root id that names nobody (ADR 098 §2).
+	if err := platform.CheckRoot(ctx, serviceDBPool, cfg.Platform.RootAccount()); err != nil {
+		return err
+	}
 	if !do.serve {
 		slog.Info("database seeded")
 		return nil
@@ -464,7 +472,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	// ── Flow engine ──────────────────
-	// The sign-up guard asks the project's user.create policy which challenge
+	// The sign-up guard asks the project's sign_up policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
 	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
 	if err != nil {
@@ -488,6 +496,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, for an issuer a Cross App Access connection trusts only, within the bounds
+	// of those documents.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -495,7 +513,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
-	// Which of those clients a project admits is its auth.client.admit
+	// Which of those clients a project admits is its client_admission
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
@@ -529,6 +547,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Passwords:      passwordPolicy,
 		Protection:     signupProtection,
 		HTTPClient:     egressClient,
+		Root:           cfg.Platform.RootAccount(),
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
@@ -538,7 +557,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Default project resolution ──
 	// Console ADR 0004 §2's cutover rule: until a human-usable seed transport
 	// ships, the console's sign-in project is the explicitly pinned one, or
-	// else the project the customer's integration (`zitadel setup`) created
+	// else the project the customer's integration (`zitadel project create`) created
 	// first. This is the transitional fallback, not a one-project ceiling —
 	// §1 is explicit that the data model does not enforce one. The server
 	// never creates it; it validates an explicitly pinned id up front and
@@ -562,7 +581,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by `zitadel project create`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────
@@ -651,7 +670,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
-			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
+			WithPlatformOperatorsNamed(len(cfg.Platform.Admins()) > 0).
+			WithRootAccount(cfg.Platform.RootAccount()).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -710,7 +730,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// An identity assertion (ID-JAG) of a Cross App Access connection's
+				// issuer gets a token for the MCP endpoint alone, with read
+				// scopes.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.AssertionScopes,
 			},
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -740,6 +767,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 
+	// Read by every client address the server records: sessions, events,
+	// rate limits.
+	httputil.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
 		withConsoleAnalytics(
@@ -1144,6 +1174,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("platform.bootstrap_project", false)
 	// Empty: nobody is a platform operator (ADR 075).
 	v.SetDefault("platform.operators", []string{})
+	// Empty: the deployment has no root account (ADR 098).
+	v.SetDefault("platform.root_user_id", "")
 	// Zero: a request does not wait for its event to be written.
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).
@@ -1295,7 +1327,7 @@ func stringToWeakSliceHookFunc(sep string) mapstructure.DecodeHookFunc {
 // stringToRegexpHookFunc compiles string config values into *regexp.Regexp
 // (including map values of that type). Bad patterns fail config load.
 func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
-	regexpPtr := reflect.TypeOf((*regexp.Regexp)(nil))
+	regexpPtr := reflect.TypeFor[*regexp.Regexp]()
 	return func(f reflect.Type, t reflect.Type, data any) (any, error) {
 		if f.Kind() != reflect.String || t != regexpPtr {
 			return data, nil
@@ -1468,8 +1500,14 @@ func buildHTTPMux(
 	// explicitly so the API's root catch-all does not swallow them. Outside
 	// the API's chain: an OAuth client's requests carry neither the CSRF
 	// token nor a session cookie, and the handlers start their own spans.
+	// A request a project admitted writes its request.api like the API's.
+	// WithUserAgentMiddleware is what fills metadata.client.ip on that event.
 	if oauthHandlers != nil {
-		oauthHandlers.Mount(mux, observe)
+		oauthHandlers.Mount(mux, func(h http.Handler) http.Handler {
+			return observe(middleware.WithUserAgentMiddleware(
+				audit.WithRequestEventMiddleware(requestEvents, h),
+			))
+		})
 	}
 	// What the configuration switched on beside the API, each at a path of
 	// its own, so the root catch-all does not swallow it.
@@ -1682,20 +1720,31 @@ func buildMasterKey(keyConfigs map[string]*MasterKeyConfig) (*domain.MasterKeys,
 			raw = string(bs)
 		}
 
-		key, err := crypto.ParseRSAKey(raw)
+		material, err := crypto.ParseMasterKey(raw)
 		if err != nil {
-			return nil, fmt.Errorf("server: %w", err)
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
 		}
-		ks = append(ks, domain.NewMasterKey(
-			id,
-			*key,
-			cfg.UseForEncryption,
-		))
+		if material.RSA != nil {
+			ks = append(ks, domain.NewMasterKey(id, *material.RSA, cfg.UseForEncryption))
+			continue
+		}
+		key, err := domain.NewAESMasterKey(id, material.AES, cfg.UseForEncryption)
+		if err != nil {
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
+		}
+		ks = append(ks, key)
 	}
 
 	masterKeys, err := domain.NewMasterKeys(ks)
 	if err != nil {
 		return nil, fmt.Errorf("server: %w", err)
+	}
+
+	// An RSA key that only decrypts is a rotation away from it in progress;
+	// one that still wraps new keys is what the warning is for.
+	if masterKeys.EncryptionKey.QuantumVulnerable() {
+		slog.Warn("the master key that wraps project keys is an RSA key, which a quantum computer could break; rotate to an AES-256 master key (docs/operations/encryption-keys.md, \"Rotating from an RSA master key\")",
+			slog.String("master_key_id", masterKeys.EncryptionKey.ID))
 	}
 
 	return masterKeys, nil
@@ -1740,10 +1789,7 @@ func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider)
 	handler := zlog.NewHandler(
 		cfg.Level,
 		cfg.Streams,
-		slog.NewMultiHandler(
-			otelHandler,
-			stdErrHandler,
-		),
+		slog.NewMultiHandler(otelHandler, stdErrHandler),
 	)
 	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)

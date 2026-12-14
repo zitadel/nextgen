@@ -8,8 +8,6 @@
   },
   "scripts": {
     "dev": "vite dev --port 3220 --strictPort",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -39,7 +37,6 @@
   "conformance": {
     "framework": "tanstack-start",
     "appPort": 3220,
-    "zitadelPort": 8220,
-    "generatePort": 8320
+    "zitadelPort": 8220
   }
 }

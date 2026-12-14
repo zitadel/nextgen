@@ -54,16 +54,13 @@ func newMockedKeyServiceWithCrypterCache(t testing.TB, crypters cache.Cache[serv
 	pool := servicemocks.NewMockPool(ctrl)
 	statements = servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(statements).AnyTimes()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
+	require.NoError(t, err)
+	masterKey, err := domain.NewAESMasterKey("master-key", material, true)
 	require.NoError(t, err)
 
-	pmasterKeys, err := domain.NewMasterKeys([]domain.MasterKey{
-		domain.NewMasterKey(
-			"master-key",
-			*key,
-			true,
-		),
-	})
+	pmasterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
 	require.NoError(t, err)
 
 	_, signingKeys := newKeyCaches(t)
@@ -393,9 +390,22 @@ func TestKeyService_GetProjectCrypter(t *testing.T) {
 	})
 }
 
-// newMasterKey builds a master key backed by a fresh RSA key. A 2048-bit key keeps
-// the test fast while remaining large enough to wrap a 256-bit content key.
+// newMasterKey builds an AES-256 master key, the default since master keys
+// went post-quantum.
 func newMasterKey(t *testing.T, id string, useForEncryption bool) domain.MasterKey {
+	t.Helper()
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
+	require.NoError(t, err)
+	key, err := domain.NewAESMasterKey(id, material, useForEncryption)
+	require.NoError(t, err)
+	return key
+}
+
+// newRSAMasterKey builds a legacy RSA master key, which deployments rotate
+// away from. A 2048-bit key keeps the test fast while remaining large enough
+// to wrap a 256-bit content key.
+func newRSAMasterKey(t *testing.T, id string, useForEncryption bool) domain.MasterKey {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
@@ -745,6 +755,42 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		assert.Equal(t, raw, decrypted)
 	})
 
+	t.Run("re-wraps a key from a legacy RSA master key to an AES one", func(t *testing.T) {
+		t.Parallel()
+
+		// ARRANGE
+		rsaMasterKey := newRSAMasterKey(t, "rsa-master-key", false)
+		aesMasterKey := newMasterKey(t, "aes-master-key", true)
+		svc, statements := newMigrationKeyService(t, rsaMasterKey, aesMasterKey)
+
+		kek, raw := newWrappedKEK(t, "project-kek-1", &rsaMasterKey)
+
+		statements.EXPECT().
+			ListEncryptionKeys(gomock.Any(), gomock.Any()).
+			Return(listResult(kek), nil)
+
+		var migratedKey string
+		statements.EXPECT().
+			UpdateKey(gomock.Any(), "project-kek-1", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ string, key string) error {
+				migratedKey = key
+				return nil
+			})
+
+		// ACT
+		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
+
+		// ASSERT: wrapped with AES key wrap under the new key, same material.
+		header, err := domain.DecodeJWEHeader(migratedKey)
+		require.NoError(t, err)
+		assert.Equal(t, "aes-master-key", header.KeyID)
+		assert.Equal(t, jose.A256KW, header.KeyAlgorithm)
+
+		decrypted, err := aesMasterKey.Decrypt(migratedKey)
+		require.NoError(t, err)
+		assert.Equal(t, raw, decrypted)
+	})
+
 	t.Run("skips a key already wrapped by the latest master key", func(t *testing.T) {
 		t.Parallel()
 
@@ -775,6 +821,7 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		// Wrapped by a project KEK crypter, so its kid is not a master key.
 		kekCrypter := op.NewAES256GCMCrypto([32]byte([]byte("MasterkeyNeedsToHave32Characters")), "some-kek-id")
 		key, _ := newWrappedKEK(t, "tek-1", kekCrypter)
+		key.Purpose = domain.EncryptionKeyPurposeToken
 
 		statements.EXPECT().
 			ListEncryptionKeys(gomock.Any(), gomock.Any()).
@@ -782,6 +829,39 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 
 		// ACT + ASSERT: no UpdateKey call expected.
 		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
+	})
+
+	// A project KEK under a master key that is no longer configured (say, a
+	// second rotation replaced the previous key before the first finished)
+	// is left behind, so the scan must fail rather than report it is done.
+	t.Run("fails on a project kek wrapped by an unconfigured master key", func(t *testing.T) {
+		t.Parallel()
+
+		// ARRANGE
+		oldMasterKey := newMasterKey(t, "old-master-key", false)
+		goneMasterKey := newMasterKey(t, "gone-master-key", false)
+		svc, statements := newMigrationKeyService(t, oldMasterKey, newMasterKey(t, "new-master-key", true))
+
+		stranded, _ := newWrappedKEK(t, "kek-stranded", &goneMasterKey)
+		migratable, _ := newWrappedKEK(t, "kek-old", &oldMasterKey)
+
+		statements.EXPECT().
+			ListEncryptionKeys(gomock.Any(), gomock.Any()).
+			Return(listResult(stranded, migratable), nil)
+		// The rest of the scan still runs.
+		statements.EXPECT().
+			UpdateKey(gomock.Any(), "kek-old", gomock.Any()).
+			Return(nil)
+
+		// ACT
+		err := svc.MigrateToLatestMasterKey(t.Context())
+
+		// ASSERT
+		require.Error(t, err)
+		var de domain.Error
+		require.ErrorAs(t, err, &de)
+		assert.ErrorContains(t, de.Parent, "kek-stranded")
+		assert.ErrorContains(t, de.Parent, `"gone-master-key"`)
 	})
 
 	// A key wrapped by a master key that is not configured cannot be

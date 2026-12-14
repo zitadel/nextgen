@@ -15,12 +15,12 @@
  * 1. **reachable and provisioned** — the document names a sign-in project;
  *    the console boots normally.
  * 2. **reachable and not provisioned** — a 2xx document without
- *    `console_project_id`; the login screen shows its `zitadel setup` hint.
+ *    `console_project_id`; the login screen shows its `project create` hint.
  * 3. **unreachable, non-2xx, or unreadable** — {@link initRuntime} reports a
  *    {@link ConsoleRuntimeFailure} and `main.tsx` renders a retryable
  *    connectivity error. Guessing `standalone` here would report a server
- *    outage as "no project yet" and send an operator to run `zitadel setup`
- *    against a problem setup cannot fix.
+ *    outage as "no project yet" and send an operator to run `project create`
+ *    against a problem it cannot fix.
  *
  * Builds that deliberately run without a runtime document — `vite preview`
  * with no backend — collapse state 3 into state 2 by opting in with
@@ -38,7 +38,7 @@ export interface ConsoleRuntime {
    * by ADR 0004 §2's cutover rule. The target in §3 is the reserved platform
    * project. It identifies the Console's sign-in identity plane, not the set
    * of customer projects that identity may manage. Absent while no project
-   * exists yet; the login screen then shows its setup hint.
+   * exists yet; the login screen then shows its `project create` hint.
    */
   console_project_id?: string;
   /**

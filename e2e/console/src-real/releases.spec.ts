@@ -179,7 +179,7 @@ test("revokes a release once nothing serves it, and refuses while one does", asy
   await page.goto(`/releases/${first.id}`);
   await page.getByRole("button", { name: `Actions for ${first.id}` }).click();
   await page.getByRole("menuitem", { name: "Revoke release" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Revoke release" });
+  const confirm = page.getByRole("alertdialog", { name: "Revoke release?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Revoke release" }).click();
 

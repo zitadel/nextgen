@@ -27,6 +27,7 @@ export {
   UnavailableError,
   type UnavailableReason,
 } from "./errors";
+export { ProjOriginNotAllowedError, ReqInvalidError } from "@zitadel/api/generated/errors";
 export { AuthAttemptService } from "./services/auth-attempt";
 export { BrandingService } from "./services/branding";
 export { ClaimService } from "./services/claim";
@@ -61,6 +62,7 @@ export {
   ReleaseService,
 } from "./services/release";
 export { SchemaService } from "./services/schema";
+export { TeamService } from "./services/team";
 export { type Credential, type QueriedUser, type UserQuery, UserService } from "./services/user";
 export {
   type Held,

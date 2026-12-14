@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { usePlatformMock } from "@tests/helpers/platform";
 import { aSetUpApp, asTerminal, MOCK_SERVER_URL } from "@tests/helpers/project";
-import { cliVersion, expectedPublicCliCommand } from "@tests/helpers/run-cli";
+import { cliVersion } from "@tests/helpers/run-cli";
 import { offTerminal } from "@tests/fixtures/terminal";
 
 const platform = usePlatformMock();
@@ -260,7 +260,7 @@ describe("env list", () => {
         });
       });
 
-      it("lists nothing, and suggests adding an environment, when none is bound", async () => {
+      it("lists nothing when none is bound", async () => {
         const app = await aSetUpApp();
         await app.deleteProjectFile(".env.development.local");
 
@@ -278,7 +278,6 @@ describe("env list", () => {
             truncated: false,
             next_page_token: null,
             resolved: { name: "development", source: "default" },
-            next_commands: [expectedPublicCliCommand(`env add '<name>' --cwd ${app.path}`)],
           },
           warnings: [],
         });
@@ -333,15 +332,6 @@ describe("env list", () => {
         expect(result).toPrint("No environments found");
       });
 
-      it("points an empty list at env add, with the directory it ran in", async () => {
-        const app = await aSetUpApp();
-        await app.deleteProjectFile(".env.development.local");
-
-        const result = await asTerminal(() => app.run(["env", "list"]));
-
-        expect(result).toSay(expectedPublicCliCommand(`env add '<name>' --cwd ${app.path}`));
-      });
-
       it("spells out a control character in a project id it read", async () => {
         const app = await aSetUpApp();
         await app.bindEnvironment("production", {
@@ -394,17 +384,14 @@ describe("env list", () => {
         );
       });
 
-      it("prints nothing on stdout, and the next step once on stderr, when none is bound", async () => {
+      it("prints nothing on stdout, and says so on stderr, when none is bound", async () => {
         const app = await aSetUpApp();
         await app.deleteProjectFile(".env.development.local");
 
         const result = await offTerminal(() => app.run(["env", "list", "--plain"]));
 
         expect(result.stdout).toBe("");
-        expect(result.stderr).toContain(
-          expectedPublicCliCommand(`env add '<name>' --cwd ${app.path}`),
-        );
-        expect(result).toSayOnce(expectedPublicCliCommand(`env add '<name>' --cwd ${app.path}`));
+        expect(result.stderr).toContain("No environments found");
       });
     });
   });

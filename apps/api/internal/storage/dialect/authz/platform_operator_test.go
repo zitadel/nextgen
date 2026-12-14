@@ -46,16 +46,14 @@ func TestWriteCheckPlatformOperator(t *testing.T) {
 func TestListPredicateAddsPlatformOperatorArm(t *testing.T) {
 	t.Parallel()
 	params := domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:              "cat_sys_1",
-			ProjectID:              "proj_customer",
-			PrincipalHomeProjectID: "proj_platform",
-			PrincipalType:          domain.AuthzPrincipalTypeUser,
-			PrincipalID:            "user_op",
-			ObjectType:             "project",
-			Relation:               "viewer",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		CatalogID:              "cat_sys_1",
+		ProjectID:              "proj_customer",
+		PrincipalHomeProjectID: "proj_platform",
+		PrincipalType:          domain.AuthzPrincipalTypeUser,
+		PrincipalID:            "user_op",
+		ObjectType:             "project",
+		Relation:               "viewer",
+		ResourceKind:           domain.ResourceKindUser,
 	}
 	write := func(p domain.AuthzListObjectsParams) string {
 		var w recordingWriter

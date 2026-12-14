@@ -1,4 +1,9 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import {
+  ApiError,
+  HttpBadRequestError,
+  HttpClientError,
+  HttpConflictError,
+} from "@zitadel/api/runtime/fetch";
 import { Check, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +18,7 @@ import {
   SHEET_SECTION,
 } from "@/components/form-sheet";
 import { IdText } from "@/components/id-text";
+import { MONO_VALUE } from "@/components/typography";
 import {
   REVISION_MENU,
   REVISION_TRIGGER,
@@ -54,7 +60,7 @@ const REMOVED_ROW =
   "flex items-center justify-between gap-3 rounded-md border border-input px-3 py-2 text-sm";
 
 /** What a moved user says. */
-export const REVISION_UPDATED_MESSAGE = "Schema revision updated";
+export const REVISION_UPDATED_MESSAGE = "User schema revision updated";
 
 /** A stored value on one line, as text where it is text. */
 function shownValue(value: unknown): string {
@@ -76,8 +82,8 @@ async function dryRunMove(
   } catch (cause) {
     const refused = errorFieldNames(cause);
     if (!(cause instanceof ApiError) || refused.length === 0) throw cause;
-    if (cause.status === 400) return { refused };
-    if (cause.status === 409) {
+    if (cause instanceof HttpBadRequestError) return { refused };
+    if (cause instanceof HttpConflictError) {
       return { refused, message: describeError(cause, "A value is already taken.") };
     }
     throw cause;
@@ -85,12 +91,14 @@ async function dryRunMove(
 }
 
 /**
- * The Update schema revision drawer: moves one user to another revision of their
- * schema, with what the move needs from their attributes in one request.
+ * The Update user schema revision drawer: moves one user to another revision
+ * of their schema, with what the move needs from their attributes in one
+ * request.
  *
- * It asks the server what the move needs, with a dry run for each revision picked,
- * so this form never judges a schema itself. The answer holds for that moment: a
- * refused move changes nothing, and a field the refusal names joins the form.
+ * It asks the server what the move needs, with a dry run for each revision
+ * picked, so this form never judges a schema itself. The answer holds for that
+ * moment: a refused move changes nothing, and a field the refusal names joins
+ * the form.
  */
 export function UserRevisionSheet({
   children,
@@ -239,7 +247,7 @@ function RevisionForm({
       });
     } catch (cause) {
       // A refusal changes nothing. Past that, such as a lost connection, it may have.
-      setLeftUnchanged(cause instanceof ApiError && cause.status < 500);
+      setLeftUnchanged(cause instanceof HttpClientError);
       const declared = new Set(root.fields.map((entry) => entry.key));
       setNamed(
         (previous) =>
@@ -315,7 +323,7 @@ function RevisionForm({
 
   return (
     <FormSheetForm
-      title="Update schema revision"
+      title="Update user schema revision"
       submitLabel="Update user"
       canSubmit={target !== undefined && unwritable.length === 0}
       pending={update.pending}
@@ -343,8 +351,12 @@ function RevisionForm({
           </Select>
           <FieldDescription>
             Currently on{" "}
-            <IdText id={currentId} title={currentId} className="inline-flex max-w-60" />. Moving
-            this user doesn&rsquo;t change the revision new registrations use.
+            <IdText
+              id={currentId}
+              title={currentId}
+              className={`inline-flex max-w-72 ${MONO_VALUE}`}
+            />
+            . Moving this user doesn&rsquo;t change the revision new registrations use.
           </FieldDescription>
         </Field>
 
@@ -470,7 +482,7 @@ function RemovedRow({
   return (
     <div className={REMOVED_ROW}>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate font-mono text-xs" title={attribute.name}>
+        <span className={`truncate ${MONO_VALUE}`} title={attribute.name}>
           {attribute.name}
         </span>
         <span className="text-muted-foreground truncate text-xs" title={value}>

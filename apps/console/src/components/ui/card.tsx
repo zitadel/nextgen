@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * The stroke is an outline pulled 1px inside the edge, not a border: the
  * design draws it inside the frame, so content padded 24px sits 24px from the
  * card's edge rather than 25px. An outline paints over the card's content, so
- * an edge-to-edge child (Branding's preview) does not cover it.
+ * an edge-to-edge child does not cover it.
  */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (

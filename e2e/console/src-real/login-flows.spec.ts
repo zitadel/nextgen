@@ -56,7 +56,7 @@ test("opens a flow and shows its steps and definition", async ({ page, zitadel, 
   await expectNoErrorBoundary(page);
 });
 
-test("draws the flow as a canvas and opens it full screen", async ({ page, zitadel, seed }) => {
+test("draws the flow as a diagram and opens it full screen", async ({ page, zitadel, seed }) => {
   await signIn(page, zitadel, await seed.user());
 
   await page.goto("/flow-definitions");
@@ -65,7 +65,7 @@ test("draws the flow as a canvas and opens it full screen", async ({ page, zitad
   // What a laid-out browser shows and the unit spec's DOM cannot: every step of
   // the stored definition is a measured card, and the canvas opens fitted, so
   // all of them are inside the viewport with nothing to pan.
-  const canvas = page.getByRole("region", { name: "Flow canvas" });
+  const canvas = page.getByRole("region", { name: "Flow diagram" });
   await canvas.scrollIntoViewIfNeeded();
   for (const step of ["identifier", "password", "register", "register-password", "done"]) {
     await expect(

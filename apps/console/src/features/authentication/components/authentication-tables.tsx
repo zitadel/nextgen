@@ -13,6 +13,8 @@ import {
   ResourceMenuHead,
   ResourceRow,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -137,14 +139,14 @@ export function IdentityProviders({
   const users = schemasBySsoProvider(schemas);
 
   return (
-    <div className={RESOURCE_TABLE_WRAP}>
+    <ResourceScrollCard>
       <Table className={RESOURCE_TABLE_FIXED}>
         <TableHeader>
           <ResourceHeaderRow>
             <ResourceHeadCell className={COLUMN}>Provider</ResourceHeadCell>
             <ResourceHeadCell>User schema</ResourceHeadCell>
             <ResourceHeadCell className="w-[18%]">Last change</ResourceHeadCell>
-            <ResourceMenuHead className="w-[7%]" />
+            <ResourceMenuHead narrow />
           </ResourceHeaderRow>
         </TableHeader>
         <TableBody>
@@ -158,7 +160,7 @@ export function IdentityProviders({
           )}
         </TableBody>
       </Table>
-    </div>
+    </ResourceScrollCard>
   );
 }
 
@@ -186,7 +188,7 @@ function IdpRow({ idp, users }: { idp: IdpConnection; users: IdpReference[] }) {
       {/* `updated_at` is when the newest revision was created: the last
           change to the connection. */}
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(idp.updated_at)}</TableCell>
-      <TableCell className={`${RESOURCE_CELL} text-right`}>
+      <ResourceMenuCell narrow>
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
             <Link to="/authentication/idps/$idpId" params={{ idpId: idp.id }}>
@@ -194,7 +196,7 @@ function IdpRow({ idp, users }: { idp: IdpConnection; users: IdpReference[] }) {
             </Link>
           </DropdownMenuItem>
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

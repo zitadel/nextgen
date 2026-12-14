@@ -28,7 +28,9 @@ export {
   type ZitadelHookLifecycle,
   type ZitadelResourceBinding,
   type ZitadelResourceKind,
+  type ZitadelResourceOptions,
   type ZitadelResourceRefresh,
   type ZitadelResourceResult,
   type ZitadelResourceSnapshots,
 } from "./hooks/resource-binding.js";
+export type { ZitadelResourceSnapshot, ZitadelResourceStatus } from "./resources/me.js";

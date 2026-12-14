@@ -423,8 +423,7 @@ func (f *frame) ret(s *ast.ReturnStmt, sig *types.Signature, out codeSet) bool {
 	// Naked return: the named error result carries the value.
 	if len(s.Results) == 0 {
 		changed := false
-		for i := range results.Len() {
-			v := results.At(i)
+		for v := range results.Variables() {
 			if v.Name() != "" && implementsError(v.Type()) {
 				changed = out.union(f.vars[v]) || changed
 			}
@@ -499,6 +498,14 @@ func (f *frame) callErrors(call *ast.CallExpr) codeSet {
 		// Not a resolvable function: it may still be a call through a func-typed
 		// struct field the call site bound for us.
 		codes.union(f.fieldCallCodes(call))
+		return codes
+	}
+
+	// A callee with no error result returns no error, whatever it calls. Walking
+	// it anyway is not only wasted: the http.ResponseWriter wrappers each call
+	// the next one's WriteHeader, so dispatch over every wrapper recurses
+	// through all of them, and as a cycle none of it is cached.
+	if !returnsError(fn) {
 		return codes
 	}
 
@@ -1030,6 +1037,22 @@ func unparen(e ast.Expr) ast.Expr {
 func containsType(list []types.Type, t types.Type) bool {
 	for _, existing := range list {
 		if types.Identical(existing, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// returnsError reports whether one of fn's results can carry an error, the
+// only place an error reaches a caller.
+func returnsError(fn *types.Func) bool {
+	sig, _ := fn.Type().(*types.Signature)
+	if sig == nil {
+		return true
+	}
+	results := sig.Results()
+	for v := range results.Variables() {
+		if implementsError(v.Type()) {
 			return true
 		}
 	}

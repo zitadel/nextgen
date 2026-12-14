@@ -2,6 +2,7 @@ import type {
   ZitadelAuthResult,
   ZitadelProxyRoute,
   ZitadelMiddlewareOptions,
+  ZitadelServerConnection,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -365,7 +366,6 @@ export async function handleZitadelRequest(
   options: ZitadelRequestOptions = {},
 ): Promise<ZitadelRequestResult> {
   const {
-    projectId = PROCESS_ENV.ZITADEL_PROJECT_ID || PROCESS_ENV.VITE_ZITADEL_PROJECT_ID,
     proxyPath = "/__nextgen",
     protectedRoutes = [],
     ignoredRoutes = [],
@@ -379,7 +379,7 @@ export async function handleZitadelRequest(
     opaqueTokenTimeoutMs = 5000,
     clientAddress,
   } = options;
-  const url = options.url || PROCESS_ENV.ZITADEL_URL || "http://localhost:8080";
+  const { url, projectId } = requestConnection(options);
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   // Guard against open-redirect: loginPath must be a relative path.
@@ -500,9 +500,10 @@ export interface ZitadelRequestMiddlewareContext {
    * Hands the request on to the rest of the app.
    *
    * Pass `context` to add values that server functions read from their own context. The
-   * handler adds `zitadelAuth`. TanStack Start returns the result with or without a promise,
-   * so the type accepts both, and the handler awaits the result either way. The type is
-   * hand-written, and not imported, so it stays free of TanStack's changing middleware generics.
+   * handler adds `zitadelAuth` and `zitadelConnection`. TanStack Start returns the result with or
+   * without a promise, so the type accepts both, and the handler awaits the result either way. The
+   * type is hand-written, and not imported, so it stays free of TanStack's changing middleware
+   * generics.
    */
   readonly next: (opts?: {
     /**
@@ -530,13 +531,38 @@ export interface ZitadelRequestMiddlewareContext {
 const CONTEXT_KEY = "zitadelAuth";
 
 /**
+ * The key under which the backend and the project the session was judged by are placed on the
+ * router context, beside the auth result, so `getMe` reads the signed-in user's data from the same
+ * backend for the same project.
+ */
+const CONNECTION_CONTEXT_KEY = "zitadelConnection";
+
+/**
+ * Resolves the backend and the project that {@link handleZitadelRequest} judges a session by.
+ *
+ * The project is `options.projectId`, else `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID`.
+ * The backend URL is `options.url`, else `ZITADEL_URL`, else `http://localhost:8080`, and an
+ * empty value counts as unset.
+ *
+ * @param options - The middleware configuration.
+ * @returns The backend URL and the project, which is `undefined` when none is configured.
+ */
+function requestConnection(options: ZitadelRequestOptions): ZitadelServerConnection {
+  const projectId =
+    options.projectId ?? (PROCESS_ENV.ZITADEL_PROJECT_ID || PROCESS_ENV.VITE_ZITADEL_PROJECT_ID);
+  const url = options.url || PROCESS_ENV.ZITADEL_URL || "http://localhost:8080";
+  return { url, projectId };
+}
+
+/**
  * Creates a TanStack Start request-middleware server handler that proxies auth traffic,
  * verifies the session, and protects routes.
  *
  * Register the handler as a global request middleware in the framework server entry,
  * `src/start.ts`. It wraps {@link handleZitadelRequest}: a proxy, redirect or refusal decision
  * is returned as the response, and a `continue` decision calls `next` with the result under the
- * `zitadelAuth` context key, so loaders and server functions read it with {@link getAuth}. When
+ * `zitadelAuth` context key, so loaders and server functions read it with {@link getAuth}, and
+ * the backend and project it was judged by under `zitadelConnection`, which `getMe` reads. When
  * the decision carries cookies to set, the handler copies the downstream response (its headers
  * may be immutable), appends them, and marks it `Cache-Control: private, no-store` so no shared
  * cache keeps them. The login redirect and the cookie rules are those of
@@ -580,7 +606,12 @@ export function createZitadelRequestMiddleware(
     const decision = await handleZitadelRequest(request, options);
 
     if (decision.type === "continue") {
-      const result = await next({ context: { [CONTEXT_KEY]: decision.auth } });
+      const result = await next({
+        context: {
+          [CONTEXT_KEY]: decision.auth,
+          [CONNECTION_CONTEXT_KEY]: requestConnection(options),
+        },
+      });
       if (!decision.setCookies?.length) {
         return result.response;
       }

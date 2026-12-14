@@ -1,6 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Layers3 } from "lucide-react";
 import { useState } from "react";
+import { IdText } from "@/components/id-text";
+import { MONO_VALUE } from "@/components/typography";
+import { cn } from "@/lib/utils";
 import { DeploySheet } from "@/features/deployments/components/deploy-sheet";
 import { DeploymentStatusBadge } from "@/features/deployments/components/deployment-status-badge";
 import { OriginLink } from "@/components/origin-link";
@@ -10,6 +13,8 @@ import {
   RESOURCE_CELL_MUTED,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
+  ROW_COPY,
+  ResourceMenuCell,
   ResourceRow,
   RowMenu,
 } from "@/components/resource-list";
@@ -57,16 +62,24 @@ export function DeploymentRowItem({
     <ResourceRow onOpen={() => void navigate({ to: "/releases/$releaseId", params })}>
       <TableCell className={RESOURCE_CELL}>
         <span className="flex min-w-0 items-center gap-1.5">
-          <Link to="/releases/$releaseId" params={params} className={RESOURCE_ROW_LINK}>
+          <Link
+            to="/releases/$releaseId"
+            params={params}
+            className={cn(RESOURCE_ROW_LINK, "min-w-0")}
+          >
             <Layers3 aria-hidden strokeWidth={1.5} className={RESOURCE_ROW_ICON} />
-            <span className="truncate">{deployment.release_id}</span>
+            <IdText
+              id={deployment.release_id}
+              title={deployment.release_id}
+              className={MONO_VALUE}
+            />
           </Link>
           {/* Sized under the row's text so the copy affordance never drives
               the row height. */}
           <CopyButton
             value={deployment.release_id}
             label={`Copy release ID ${deployment.release_id}`}
-            className="size-6 shrink-0"
+            className={cn("size-6", ROW_COPY)}
           />
         </span>
       </TableCell>
@@ -79,7 +92,7 @@ export function DeploymentRowItem({
       <TableCell className={RESOURCE_CELL_MUTED}>
         <time dateTime={deployment.deployed_at}>{formatRecent(deployment.deployed_at)}</time>
       </TableCell>
-      <TableCell className={`${RESOURCE_CELL} text-right`}>
+      <ResourceMenuCell narrow="phone">
         <RowMenu name={deployment.id}>
           <DropdownMenuItem asChild>
             <Link to="/releases/$releaseId" params={params}>
@@ -109,7 +122,7 @@ export function DeploymentRowItem({
           onOpenChange={setRollbackOpen}
           onRolledBack={onChanged}
         />
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

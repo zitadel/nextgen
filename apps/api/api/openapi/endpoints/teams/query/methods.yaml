@@ -32,29 +32,17 @@ post:
           schema:
             $ref: query-teams-response.yaml
     '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
       description: Invalid request, for example invalid query parameters.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/queryTeams-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/queryTeams-not-found.yaml
       description: Project not found.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '429':
       description: |
         Too many requests: the client sent too many in a given amount of time.
@@ -63,5 +51,15 @@ post:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: queryTeams-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

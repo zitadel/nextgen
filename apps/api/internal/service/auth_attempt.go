@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -231,8 +232,11 @@ func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 }
 
 // PasskeyChallenge carries the raw WebAuthn assertion response bytes.
+// UserSchemaURL is the user schema revision of the flow that asks; empty
+// outside a flow.
 type PasskeyChallenge struct {
 	UserVerification string
+	UserSchemaURL    string
 	RPID             string
 	RPOrigins        []url.URL
 }
@@ -470,19 +474,10 @@ func loadAuthAttempt(ctx context.Context, stmts AuthAttemptStatements, projectID
 func (s *authAttemptService) IssueChallenge(ctx context.Context, input IssueChallengeInput) (_ *domain.AuthAttempt, err error) {
 	ctx, end := startSpan(ctx, "AuthAttemptService.IssueChallenge")
 	defer end(&err)
-	return s.issueChallenge(ctx, input, false)
-}
 
-// issueChallenge issues the challenge on the attempt. An internal attempt
-// carries a management-plane enrollment and is refused like an unknown one,
-// unless the enrollment itself issues on it (internal).
-func (s *authAttemptService) issueChallenge(ctx context.Context, input IssueChallengeInput, internal bool) (*domain.AuthAttempt, error) {
 	attempt, err := loadAuthAttempt(ctx, s.stmts.Statements(), input.ProjectID, input.AttemptID)
 	if err != nil {
 		return nil, err
-	}
-	if attempt.Internal && !internal {
-		return nil, domain.ErrAuthAttemptNotFound()
 	}
 
 	challenge, err := s.buildChallenge(ctx, attempt, input.Challenge)
@@ -585,12 +580,6 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 	if err != nil {
 		return nil, err
 	}
-	if attempt.Internal {
-		// An internal attempt is verified only by FinishPasskeyEnrollment;
-		// here it stays invisible, as on the rest of the attempt surface.
-		return nil, domain.ErrAuthAttemptNotFound()
-	}
-
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, input.Proof, input.ChallengeID)
 	if err != nil {
 		userProof, ok := input.Proof.(UserProof)
@@ -618,6 +607,9 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 		// explicitly also puts user.already_exists into the generated error
 		// unions: erroranalysis cannot look into the txExtra closure.
 		if errors.Is(err, domain.ErrUserAlreadyExists()) {
+			if unique, ok := errors.AsType[*database.UniqueError](err); ok {
+				emitUserCreateFailedBestEffort(ctx, s.stmts.Statements(), input.ProjectID, unique)
+			}
 			return nil, domain.ErrUserAlreadyExists().WithParent(err)
 		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -769,6 +761,70 @@ func parseOrigins(raw []string) ([]url.URL, error) {
 	return origins, nil
 }
 
+// passkeyUserVerification is the user verification a passkey sign-in
+// challenge asks for: the caller's, unless the release the attempt was created
+// under sets mfa_enabled in its authentication policy. Then the user schema
+// decides, in the revision that release pins. The flow names its schema, and
+// otherwise the attempt's user does. The release is read even when revoked.
+func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attempt *domain.AuthAttempt, userID string, challenge PasskeyChallenge) (string, error) {
+	if attempt.ReleaseID == "" {
+		return challenge.UserVerification, nil
+	}
+	stmts := s.stmts.Statements()
+	release, err := stmts.GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to get the release of the auth attempt")
+	}
+	pin, ok := release.Pins(domain.ReleasePointerKindPolicy)[domain.PolicyAuthentication]
+	if !ok {
+		return challenge.UserVerification, nil
+	}
+	policy, err := stmts.GetPolicyRevision(ctx, attempt.ProjectID, pin.RevisionID)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to get the authentication policy")
+	}
+	mfaEnabled, err := domain.PolicyMFAEnabled(policy)
+	if err != nil {
+		return "", err
+	}
+	if !mfaEnabled {
+		return challenge.UserVerification, nil
+	}
+	schemaURL := challenge.UserSchemaURL
+	if schemaURL == "" && userID != "" {
+		user, err := stmts.GetUser(ctx, database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), attempt.ProjectID),
+			database.Equal(database.Col(domain.UserFieldID), userID),
+		), UserQueryOptions{})
+		// A user deleted after the identifier check has no schema to read:
+		// the challenge goes on as for a user not known yet.
+		switch {
+		case isNoRowFound(err):
+		case err != nil:
+			return "", domain.ErrInternal(err).WithMessage("failed to get user from database")
+		default:
+			schemaURL = user.SchemaURL
+		}
+	}
+	var document *jsonschema.Schema
+	if schemaURL != "" {
+		objectType, err := userSchemaObjectType(ctx, stmts, attempt.ProjectID, schemaURL)
+		if err != nil {
+			return "", domain.ErrInternal(err).WithMessage("failed to get the user schema")
+		}
+		if pin, ok := release.Pins(domain.ReleasePointerKindSchema)[objectType]; ok {
+			schema, err := stmts.GetJSONSchemaByID(ctx, attempt.ProjectID, pin.RevisionID)
+			if err != nil {
+				return "", domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+			}
+			if document, err = schema.Document(); err != nil {
+				return "", domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+			}
+		}
+	}
+	return domain.PasskeyUserVerificationUnderMFA(challenge.UserVerification, document)
+}
+
 // buildChallenge constructs the challenge for the given check type.
 func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain.AuthAttempt, challenge Challenge) (domain.AuthChallenge, error) {
 	switch typ := challenge.(type) {
@@ -796,7 +852,11 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		passkeyChallenge, err := domain.CreatePasskeyChallenge(userID, passkeys, typ.UserVerification, typ.RPID, typ.RPOrigins)
+		verification, err := s.passkeyUserVerification(ctx, attempt, userID, typ)
+		if err != nil {
+			return nil, err
+		}
+		passkeyChallenge, err := domain.CreatePasskeyChallenge(userID, passkeys, verification, typ.RPID, typ.RPOrigins)
 		if err != nil {
 			return nil, err
 		}
@@ -1153,7 +1213,7 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 		return nil, err
 	}
 
-	issued, err := s.issueChallenge(ctx, IssueChallengeInput{
+	issued, err := s.IssueChallenge(ctx, IssueChallengeInput{
 		ProjectID: input.ProjectID,
 		AttemptID: attempt.ID,
 		Challenge: PasskeyRegistrationChallenge{
@@ -1163,7 +1223,7 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 			RPID:        input.RPID,
 			RPOrigins:   input.RPOrigins,
 		},
-	}, true)
+	})
 	if err != nil {
 		return nil, err
 	}

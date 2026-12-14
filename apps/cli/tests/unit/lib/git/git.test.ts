@@ -131,7 +131,25 @@ describe("Git", () => {
   });
 
   it("does not take an empty path to exist", async () => {
-    expect(new Git(await scratch.directory()).exists("")).toBe(false);
+    expect(await new Git(await scratch.directory()).exists("")).toBe(false);
+  });
+
+  it("takes a file under the directory to exist", async () => {
+    const root = await scratch.committed({ "a.txt": "a\n" });
+
+    expect(await new Git(root).exists("a.txt")).toBe(true);
+  });
+
+  it("takes a path under the directory that is not there not to exist", async () => {
+    const root = await scratch.committed({ "a.txt": "a\n" });
+
+    expect(await new Git(root).exists("b.txt")).toBe(false);
+  });
+
+  it("takes a file above the directory to exist, as git names one in a worktree", async () => {
+    const root = await scratch.committed({ "a.txt": "a\n", "apps/web/b.txt": "b\n" });
+
+    expect(await new Git(join(root, "apps/web")).exists("../../a.txt")).toBe(true);
   });
 
   it("names git's message in its error", async () => {

@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/date";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -141,7 +142,11 @@ describe("deployments list", () => {
       "href",
       scopedPath("/releases/rel_2"),
     );
-    expect(first.getByRole("button", { name: "Copy release ID rel_2" })).toBeInTheDocument();
+    // Rests hidden and shows on the row's hover, as in every list.
+    expect(first.getByRole("button", { name: "Copy release ID rel_2" })).toHaveClass(
+      "opacity-0",
+      "group-hover:opacity-100",
+    );
     // The origins are counted, with the kind under the count.
     expect(first.getByRole("button", { name: "1 origin" })).toBeInTheDocument();
     expect(first.getByText("Preview")).toBeInTheDocument();
@@ -153,6 +158,11 @@ describe("deployments list", () => {
     expect(second.getByText("Inactive")).toBeInTheDocument();
     // Older than a day: the calendar date, not "ago".
     expect(second.getByText(formatDateTime(DEPLOYED_AT))).toBeInTheDocument();
+
+    expectPinnedMenu(
+      screen.getByRole("columnheader", { name: "Actions" }),
+      first.getByRole("button", { name: "Actions for dep_2" }),
+    );
   });
 
   it("counts the origins and lists them on demand, each opening and copying", async () => {

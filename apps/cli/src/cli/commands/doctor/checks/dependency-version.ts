@@ -53,7 +53,7 @@ export class DependencyVersionCheck implements SanityCheck {
         message: `CLI version ${ctx.cliVersion} is not an exact release; skipping the pin comparison`,
       };
     }
-    const dependencies = await Dependencies.read(ctx.cwd, ZITADEL_SCOPE).catch(() => {
+    const dependencies = await Dependencies.read(ctx.folder, ZITADEL_SCOPE).catch(() => {
       return undefined;
     });
     if (dependencies === undefined) {
@@ -89,7 +89,7 @@ export class DependencyVersionCheck implements SanityCheck {
           }),
         },
         remedy: suggestedCommandOf(
-          (await PM.detect(ctx.cwd)).addExact(
+          (await PM.detect(ctx.folder.rootDir)).addExact(
             mismatched.map((dependency) => {
               return `${dependency.name}@${ctx.cliVersion}`;
             }),

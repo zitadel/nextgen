@@ -1,0 +1,13 @@
+title: AuthenticationPolicyConfig
+type: object
+additionalProperties: false
+description: |
+  The settings of an `authentication` policy: what every session in the
+  project has to prove. Every setting is optional; a setting left out
+  switches its rule off, and `{}` switches every rule off. There are no
+  defaults.
+properties:
+  mfa_enabled:
+    type: boolean
+    description: |
+      Whether a session has to prove at least two different factor types.

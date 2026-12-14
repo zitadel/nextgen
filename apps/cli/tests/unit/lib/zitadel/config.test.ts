@@ -118,13 +118,13 @@ const KEPT_POLICY: ConfigDocuments = {
 /**
  * The name the sign-up policy's file must have under `.zitadel/policies/`.
  */
-const SIGNUP_POLICY_FILE = Policy.fileName(SignupPolicy.OPERATION);
+const SIGNUP_POLICY_FILE = Policy.fileName(SignupPolicy.NAME);
 
 /**
  * A sign-up policy the project already has, naming no challenge.
  */
 const KEPT_SIGNUP_POLICY: ConfigDocuments = {
-  policies: { [SIGNUP_POLICY_FILE]: { operation: SignupPolicy.OPERATION, config: {} } },
+  policies: { [SIGNUP_POLICY_FILE]: { policy: SignupPolicy.NAME, config: {} } },
 };
 
 /**
@@ -742,7 +742,7 @@ describe("ZitadelConfig.scaffold", () => {
 
     it("refuses one that is not a valid password policy", () => {
       const config = aConfig({
-        policies: { [PASSWORD_POLICY_FILE]: { operation: "auth.factor.other" } },
+        policies: { [PASSWORD_POLICY_FILE]: { policy: "other" } },
       });
 
       const error = thrownBy(() => {
@@ -758,7 +758,7 @@ describe("ZitadelConfig.scaffold", () => {
     it("is the default, which restates the server's own protection", () => {
       const { signupPolicy } = ZitadelConfig.empty().scaffold(MINIMAL);
 
-      expect(signupPolicy?.operation).toBe(SignupPolicy.OPERATION);
+      expect(signupPolicy?.name).toBe(SignupPolicy.NAME);
       expect(signupPolicy?.config).toEqual({ challenge: "zitadel_pow" });
     });
 
@@ -783,7 +783,7 @@ describe("ZitadelConfig.scaffold", () => {
 
     it("refuses one force keeps that is not a valid sign-up policy", () => {
       const config = aConfig({
-        policies: { [SIGNUP_POLICY_FILE]: { operation: SignupPolicy.OPERATION } },
+        policies: { [SIGNUP_POLICY_FILE]: { policy: SignupPolicy.NAME } },
       });
 
       const error = thrownBy(() => {

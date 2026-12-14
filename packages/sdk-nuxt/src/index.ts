@@ -10,8 +10,8 @@ import "@zitadel/components";
  */
 export { businessLocales } from "@zitadel/components";
 
-export { createZitadelMiddleware, getAuth } from "./server.js";
-export { useZitadelProject } from "./runtime/composables/useZitadelProject.js";
+export { createZitadelMiddleware, getAuth } from "./server.ts";
+export { useZitadelProject } from "./runtime/composables/useZitadelProject.ts";
 export type { ZitadelProject } from "@zitadel/sdk-core/config";
 export type {
   ZitadelMiddlewareOptions,

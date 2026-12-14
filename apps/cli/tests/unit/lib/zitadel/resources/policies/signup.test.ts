@@ -11,7 +11,7 @@ describe("SignupPolicy.PATH", () => {
   it("is where the policy syncer expects the sign-up policy", () => {
     const path = SignupPolicy.PATH;
 
-    expect(path).toBe(".zitadel/policies/user.create.json");
+    expect(path).toBe(".zitadel/policies/sign_up.json");
   });
 });
 
@@ -27,7 +27,7 @@ describe("SignupPolicy.initial", () => {
 
     expect(policy.body).toEqual({
       $schema: POINTER,
-      operation: "user.create",
+      policy: "sign_up",
       config: { challenge: "zitadel_pow" },
     });
   });

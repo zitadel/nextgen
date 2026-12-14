@@ -118,9 +118,7 @@ type authAttemptStatements struct{ statement }
 
 func newAuthAttemptStatements(client queryExecutor) authAttemptStatements {
 	return authAttemptStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

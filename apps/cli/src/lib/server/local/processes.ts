@@ -3,7 +3,7 @@ import { basename } from "node:path";
 import { type Run, systemRun } from "./ports";
 
 import { errorMessage } from "@/lib/errors";
-import { isFile } from "@/lib/fs";
+import { File } from "@/lib/folder";
 
 export type ManagedRuntimeProcess = Readonly<{
   command: string;
@@ -253,8 +253,14 @@ async function isOnePath(words: readonly string[], end: number): Promise<boolean
   for (const length of Array.from({ length: end + 1 }, (_, index) => {
     return index + 1;
   })) {
-    if (await isFile(words.slice(0, length).join(" "))) {
-      return length === end + 1;
+    const candidate = words.slice(0, length).join(" ");
+    try {
+      const entry = await File.of(candidate).stat();
+      if (entry?.isFile === true) {
+        return length === end + 1;
+      }
+    } catch {
+      // A path that cannot be looked at is not a file.
     }
   }
   return false;
@@ -273,6 +279,15 @@ function isServerBinary(command: string): boolean {
 }
 
 function extractDataDir(command: string): string | undefined {
+  // `ps eww` prints values unquoted, so a CLI data folder is read up to its own
+  // ending: a space in the path would otherwise end the value early. The value
+  // stops at the next ` NAME=`, so another variable's path is never read as it.
+  const local = command.match(
+    /NEXTGEN_SERVER_DATA_DIR=((?:(?!\s[A-Z_][A-Z0-9_]*=).)*?\/\.zitadel\/local\/nextgen-data)\/?(?:\s|$)/,
+  );
+  if (local?.[1]) {
+    return local[1];
+  }
   const match = command.match(/NEXTGEN_SERVER_DATA_DIR=("[^"]+"|'[^']+'|[^\s]+)/);
   const value = match?.[1];
   if (!value) {

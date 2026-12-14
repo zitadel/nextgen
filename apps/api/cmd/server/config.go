@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,7 +109,7 @@ type OAuthConfig struct {
 	// listed here, spelled as its client IDs spell it (`claude.ai`, with
 	// `:port` when they name one). Empty, the default, admits a document
 	// from any host. The list becomes the platform project's
-	// `auth.client.admit` policy, deployed with its release at start.
+	// `client_admission` policy, deployed with its release at start.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
 	// ConsentSkip lets a remembered consent skip the consent step for a
 	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
@@ -159,7 +160,7 @@ func (c OAuthConfig) validateFirstPartyClients() error {
 	return nil
 }
 
-// validateClientDocumentHosts holds the hosts to what the auth.client.admit
+// validateClientDocumentHosts holds the hosts to what the client_admission
 // policy takes, with the policy's own template, since the start makes that
 // policy of them. Checked here, a list the policy refuses stops the server
 // before it touches the database, and the error names the setting.
@@ -172,9 +173,9 @@ func (c OAuthConfig) validateClientDocumentHosts() error {
 		return fmt.Errorf("oauth.client_document_hosts: %w", err)
 	}
 	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
-		Kind:      policy.KindPolicy,
-		Operation: service.OperationClientAdmit,
-		Config:    service.ClientAdmissionConfig(c.ClientDocumentHosts),
+		Kind:   policy.KindPolicy,
+		Name:   domain.PolicyClientAdmission,
+		Config: service.ClientAdmissionConfig(c.ClientDocumentHosts),
 	}); err != nil {
 		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+
 			"with :port only when its client IDs name one; at most 64 hosts of at most 64 characters, none twice: %w",
@@ -232,6 +233,32 @@ type PlatformConfig struct {
 	// an earlier list granted. Needs a
 	// platform project, from BootstrapProject or ProjectID.
 	Operators []string `mapstructure:"operators"`
+
+	// RootUserID names the root account (ADR 098 §2): the last-resort
+	// platform admin, a user of the platform project that the bootstrap
+	// import created. Configuration makes it a platform admin at every
+	// seeding, and only configuration manages it: the API deletes it,
+	// changes it or sets its credentials for no one, itself included. The seed checks that the
+	// platform project has it, and so does every server when it starts.
+	// Empty: the deployment has none. Needs a platform project.
+	RootUserID string `mapstructure:"root_user_id"`
+}
+
+// Admins are the users configuration makes platform admins: the listed
+// operators and the root account.
+func (c PlatformConfig) Admins() []string {
+	if c.RootUserID == "" || slices.Contains(c.Operators, c.RootUserID) {
+		return c.Operators
+	}
+	return append(slices.Clone(c.Operators), c.RootUserID)
+}
+
+// RootAccount is the root account RootUserID names, in the platform project.
+func (c PlatformConfig) RootAccount() domain.RootAccount {
+	if c.RootUserID == "" {
+		return domain.RootAccount{}
+	}
+	return domain.RootAccount{ProjectID: c.ResolvedProjectID(), UserID: c.RootUserID}
 }
 
 func (c PlatformConfig) Validate() error {
@@ -249,6 +276,15 @@ func (c PlatformConfig) Validate() error {
 	}
 	if len(c.Operators) > 0 && c.ResolvedProjectID() == "" {
 		return errors.New("platform.operators needs a platform project: set platform.bootstrap_project or platform.project_id")
+	}
+	if c.RootUserID != "" {
+		if !domain.PrefixUser.Matches(c.RootUserID) {
+			return fmt.Errorf("platform.root_user_id: %q must be a user id of the form %q",
+				c.RootUserID, domain.PrefixUser.IDPrefix("<id>"))
+		}
+		if c.ResolvedProjectID() == "" {
+			return errors.New("platform.root_user_id needs a platform project: set platform.bootstrap_project or platform.project_id")
+		}
 	}
 	return nil
 }
@@ -358,9 +394,21 @@ type ServerConfig struct {
 	// or less never closes an idle connection, for a server whose only client
 	// is such a proxy.
 	IdleTimeout time.Duration `mapstructure:"idle_timeout"`
+	// TrustedProxyHops is how many X-Forwarded-For entries the proxies in
+	// front of the server append, counted from the right. The caller's
+	// address is that entry, so an entry a client sent itself is ignored.
+	// 0, the default, takes the first entry, for an edge that overwrites the
+	// header, such as Vercel's. Behind a Google load balancer, which appends
+	// the client's address and its own, it is 2. A proxy the client runs in
+	// front of that balancer, such as an SDK's, appends one more: counted or
+	// not, the entry taken is then that proxy's address, not the client's.
+	TrustedProxyHops int `mapstructure:"trusted_proxy_hops"`
 }
 
 func (c ServerConfig) Validate() error {
+	if c.TrustedProxyHops < 0 {
+		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
+	}
 	// Checked here rather than at startup, so `migrate` refuses an entry the
 	// server could not serve with, before anything is written. It applies with
 	// the embedded console off too.
@@ -424,8 +472,9 @@ func (c SchemaConfig) Validate() error {
 }
 
 type MasterKeyConfig struct {
-	// File is the path to a file which contains the RSA private key in either a
-	// JWK or a PEM file.
+	// File is the path to a file which contains the master key: an AES-256
+	// key as a JWK ({"kty":"oct",...}, the default), or a legacy RSA private
+	// key as a JWK or PEM.
 	//
 	// Not required when PrivateKey is provided.
 	// When PrivateKey is provided, File is ignored.
@@ -434,7 +483,11 @@ type MasterKeyConfig struct {
 	// encryption. Exactly one key must be marked for encryption, otherwise the
 	// application won't start.
 	UseForEncryption bool `mapstructure:"use_for_encryption"`
-	// PrivateKey is the RSA private key used to decrypt wrapped data.
-	// It may be provided as PEM (including OpenSSH) or as a private JWK.
+	// PrivateKey is the master key itself. An AES-256 key as a JWK
+	// ({"kty":"oct","k":...}) wraps with A256KW, which stays safe against a
+	// quantum computer, and is what generated keys use. A legacy RSA private
+	// key (PEM, including OpenSSH, or a private JWK) wraps with RSA-OAEP-256,
+	// which does not; the server warns while one encrypts. See
+	// docs/operations/encryption-keys.md.
 	PrivateKey string `mapstructure:"private_key"`
 }

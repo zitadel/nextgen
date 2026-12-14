@@ -211,12 +211,6 @@
       }
     },
     {
-      "source": "/telemetry/datadog/(.*)",
-      "destination": {
-        "service": "cloud-functions"
-      }
-    },
-    {
       "source": "/docs",
       "destination": {
         "service": "docs"
@@ -308,6 +302,10 @@
     },
     {
       "path": "/cron/jobs",
+      "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/cloud/cron/planetscale-metrics",
       "schedule": "*/1 * * * *"
     }
   ],

@@ -25,6 +25,8 @@ describe("Project.isSecret", () => {
     "apps/web/.env",
     ".zitadel/secret",
     "apps/web/.zitadel/secret",
+    ".zitadel/secret.tmp-1b2c3d",
+    "apps/web/.zitadel/secret.tmp-1b2c3d",
     ".zitadel/local",
     ".zitadel/local/admin.json",
     "nested/.zitadel/local/data/db",

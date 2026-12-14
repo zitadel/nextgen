@@ -7,11 +7,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// OperationUserCreate is the policy operation a sign-up is evaluated against
-// (ADR 088). It is named after `user.created`, the event it precedes.
-const OperationUserCreate = "user.create"
-
-// UserCreatePolicy is the gate for [OperationUserCreate] on the public plane:
+// UserCreatePolicy is the gate for [domain.OperationUserCreate] on the public plane:
 // which challenge a sign-up must solve, and whether the one it solved is that
 // challenge. The guard, the signup proof of work and its per-flow limits,
 // applies with or without a policy: a policy chooses among challenges and
@@ -23,10 +19,10 @@ type UserCreatePolicy struct {
 }
 
 // NewUserCreatePolicy builds the gate. It fails when the catalog has no
-// template for [OperationUserCreate], so a renamed template stops the server
+// template for [domain.PolicySignUp], so a renamed template stops the server
 // at startup instead of failing every sign-up.
 func NewUserCreatePolicy(gates *PolicyGates) (*UserCreatePolicy, error) {
-	gate, err := gates.Gate(OperationUserCreate)
+	gate, err := gates.Gate(domain.PolicySignUp, domain.OperationUserCreate)
 	if err != nil {
 		return nil, err
 	}

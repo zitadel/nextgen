@@ -99,6 +99,20 @@ func BindPublicRequest(ctx context.Context, projectID, flowID, sessionID string)
 	}
 }
 
+// BindPublicClient stamps the OAuth client that authenticated a public
+// request onto the actor slot so Path A request.api names it. No-op when
+// clientID is empty or there is no slot. Does not set Authenticated.
+func BindPublicClient(ctx context.Context, clientID string) {
+	if clientID == "" {
+		return
+	}
+	slot, ok := ActorSlotFromContext(ctx)
+	if !ok || slot == nil {
+		return
+	}
+	slot.ClientID = clientID
+}
+
 // BindFlow names the login flow of a request that names none itself: the
 // handoff exchange and the provider's callback, which reach their flow only
 // through the attempt. Every event the request writes from then on carries

@@ -94,9 +94,19 @@ export class PackageCommand {
     return [...this.leading.args, this.verb, ...this.operands];
   }
 
-  /** The command as the person reads and runs it. */
+  /**
+   * The command as the person reads and runs it. Each operand is quoted with
+   * {@link Cmd.quote}, since a package name can come from a project's own
+   * `package.json` and must never reach the reader's shell as syntax; the
+   * leading words are already quoted when they are made.
+   *
+   * @returns The command line, ready to paste into a shell.
+   */
   get display(): string {
-    return [this.manager, ...this.leading.shown, this.verb, ...this.operands].join(" ");
+    const operands = this.operands.map((operand) => {
+      return Cmd.quote(operand);
+    });
+    return [this.manager, ...this.leading.shown, this.verb, ...operands].join(" ");
   }
 
   /**

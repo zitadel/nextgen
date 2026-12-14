@@ -1,4 +1,4 @@
-import { CLI_VARIABLE_SET, CliCommand } from "@/components/cli-hint";
+import { CLI_VARIABLE_SET, CliHint } from "@/components/cli-hint";
 import { CopyableValue } from "@/components/copyable-value";
 import { DetailSection } from "@/components/detail-page";
 import {
@@ -54,15 +54,15 @@ export function ProjectVariables({ variables }: { variables: Variables }) {
       aria-labelledby="project-variables"
     >
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No variables have been set. Set one with <CliCommand>{CLI_VARIABLE_SET}</CliCommand>.
-        </p>
+        <CliHint command={CLI_VARIABLE_SET} className="text-sm leading-5">
+          Set a variable via CLI.
+        </CliHint>
       ) : (
         // Fixed columns in the design's proportions, so a long value widens
         // nothing: it truncates in its cell.
         <Table className={PANEL_TABLE_FIXED}>
           <TableHeader>
-            <TableRow className="border-border hover:bg-transparent">
+            <TableRow className="border-border">
               <TableHead className={cn(HEAD, "w-[26%]")}>Name</TableHead>
               <TableHead className={cn(HEAD, "w-[21%]")}>Type</TableHead>
               <TableHead className={cn(HEAD, "w-[21%]")}>Primary</TableHead>
@@ -72,7 +72,7 @@ export function ProjectVariables({ variables }: { variables: Variables }) {
           {/* The last row keeps its rule: the design closes the table with one. */}
           <TableBody className="[&_tr:last-child]:border-b">
             {rows.map((row) => (
-              <TableRow key={row.name} className="border-border hover:bg-transparent">
+              <TableRow key={row.name} className="border-border">
                 <TableCell className={cn(CELL, "text-foreground")}>
                   <CopyableValue text={row.name} label={`Copy ${row.name}`} />
                 </TableCell>

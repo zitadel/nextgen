@@ -234,6 +234,29 @@ describe("<zitadel-login> with identity providers", () => {
     expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
   });
 
+  it("does not leave for the provider when removed before the provider answers", async () => {
+    const element = await mountLogin();
+    const atom = providerAtom(element);
+    await atom.updateComplete;
+    const redirects: CustomEvent[] = [];
+    element.addEventListener("zitadel-flow-redirect", (e) => redirects.push(e as CustomEvent));
+    const stepped = new Promise((resolve) => {
+      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+    });
+
+    const navigations = await withStubbedNavigation(async () => {
+      atom.shadowRoot
+        ?.querySelectorAll("zl-button")[0]
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      element.remove();
+      await stepped;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+
+    expect(navigations).toEqual([]);
+    expect(redirects).toHaveLength(0);
+  });
+
   it("emits zitadel-flow-redirect rather than flow-complete on the way out", async () => {
     // A host listening for completion must not treat leaving for the provider
     // as a finished sign-in: the flow resumes at the callback.
@@ -595,38 +618,66 @@ describe("<zitadel-login> with identity providers", () => {
     });
   });
 
-  it.each(["flow.cookie_expired", "flow.cookie_invalid"])(
-    "starts a fresh flow and tells the user why when a submit answers %s",
-    async (code) => {
-      const element = await mountLogin();
-      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-      server.use(
-        http.post(
-          "*/flows/:id/submit",
-          () => HttpResponse.json({ code, message: "the flow cookie is gone" }, { status: 401 }),
-          { once: true },
+  it("starts a fresh flow and tells the user why when a submit answers flow.cookie_expired", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    server.use(
+      http.post(
+        "*/flows/:id/submit",
+        () =>
+          HttpResponse.json(
+            { code: "flow.cookie_expired", message: "the flow cookie expired" },
+            { status: 401 },
+          ),
+        { once: true },
+      ),
+    );
+
+    element.shadowRoot?.dispatchEvent(
+      new CustomEvent("zl-submit", {
+        bubbles: true,
+        composed: true,
+        detail: { action: "submit" },
+      }),
+    );
+
+    await waitFor(() =>
+      element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+        ? true
+        : null,
+    );
+
+    expect(element.shadowRoot?.textContent).toContain(
+      "Your sign-in could not be continued. Please start again.",
+    );
+  });
+
+  it("asks the user to reload instead of starting a fresh flow when a submit answers flow.cookie_invalid", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    server.use(
+      http.post("*/flows/:id/submit", () =>
+        HttpResponse.json(
+          { code: "flow.cookie_invalid", message: "the flow cookie is missing" },
+          { status: 401 },
         ),
-      );
+      ),
+    );
 
-      element.shadowRoot?.dispatchEvent(
-        new CustomEvent("zl-submit", {
-          bubbles: true,
-          composed: true,
-          detail: { action: "submit" },
-        }),
-      );
+    element.shadowRoot?.dispatchEvent(
+      new CustomEvent("zl-submit", {
+        bubbles: true,
+        composed: true,
+        detail: { action: "submit" },
+      }),
+    );
 
-      await waitFor(() =>
-        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
-          ? true
-          : null,
-      );
+    await waitFor(() =>
+      element.shadowRoot?.textContent?.includes("did not send its sign-in cookie") ? true : null,
+    );
 
-      expect(element.shadowRoot?.textContent).toContain(
-        "Your sign-in could not be continued. Please start again.",
-      );
-    },
-  );
+    expect(element.shadowRoot?.querySelector("zl-field")).toBeNull();
+  });
 
   // What the server answers when the browser holds no cookie for the flow.
   const notFound = { code: "flow.not_found", message: "flow not found" };

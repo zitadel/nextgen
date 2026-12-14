@@ -16,6 +16,7 @@ export {
   CONTAINER_DATA_DIR,
   DEFAULT_LOCAL_SERVER_PORT,
   DEFAULT_LOCAL_SERVER_URL,
+  LOCAL_DATA_DIR,
   LOCAL_RUNTIME_DIR,
   LOCAL_RUNTIME_FILE,
   PLATFORM_PROJECT_ID,
@@ -39,7 +40,6 @@ export {
   removeRuntimeMetadata,
   resolveRuntimeBackend,
   runtimeSummary,
-  sameLocalServer,
   writeRuntimeMetadata,
 } from "./runtime";
 export type { RuntimeBackend, RuntimeMetadata, WritablePathProbe } from "./runtime";

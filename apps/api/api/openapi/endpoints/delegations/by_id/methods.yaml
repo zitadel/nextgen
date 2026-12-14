@@ -1,0 +1,48 @@
+get:
+  operationId: getDelegation
+  x-zitadel-cli: delegation get
+  summary: Get a delegation by ID
+  description: |
+    Returns a delegation, revoked, expired or not.
+
+    Send `project_id` as well as the delegation ID; one of another project
+    answers `404`. Requires the `delegation.read` scope and the admin role on
+    the project.
+  tags:
+    - Delegations
+  security:
+    - oauth2:
+        - delegation.read
+  parameters:
+    - $ref: ../../../components/parameters/delegation-id.yaml
+    - $ref: ../../../components/parameters/project-id.yaml
+  responses:
+    '200':
+      description: The delegation.
+      content:
+        application/json:
+          schema:
+            $ref: ../delegation.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/getDelegation-forbidden.yaml
+      description: Insufficient permissions.
+    '404':
+      $ref: errors/getDelegation-not-found.yaml
+      description: Delegation not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

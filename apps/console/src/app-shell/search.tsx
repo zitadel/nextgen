@@ -816,7 +816,7 @@ const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(naviga
 
 /** 560px, 70px from the top rather than centred, so results grow downward. */
 const PALETTE =
-  "top-[70px] translate-y-0 gap-0 overflow-hidden rounded-lg border-border bg-popover p-0 sm:max-w-[560px]";
+  "top-[70px] translate-y-0 gap-0 overflow-hidden rounded-md border-border bg-popover p-0 sm:max-w-[560px]";
 
 /** Group captions: 11px uppercase, as the proposal draws them. */
 const GROUP =

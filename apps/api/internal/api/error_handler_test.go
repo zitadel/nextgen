@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/validate"
 	"github.com/stretchr/testify/require"
+	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -533,13 +535,13 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 		}
 		want []string
 	}{
-		{name: "an empty body", operation: "evaluatePolicy", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
-		{name: "no variant's value", operation: "evaluatePolicy", body: `{"operation":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
-		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"operation":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "an empty body", operation: "evaluatePolicy", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
+		{name: "no variant's value", operation: "evaluatePolicy", body: `{"policy":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
+		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"policy":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
 		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
 		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
 		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
-		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"operation":"user.create","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
+		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"policy":"sign_up","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
 		{name: "not the discriminator of a body cut short below the top", operation: "buildRelease", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -558,11 +560,11 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
 	t.Parallel()
 	found := bodyDiscriminators()
-	require.Equal(t, map[string]string{"": "operation"}, found["evaluatePolicy"])
-	require.Equal(t, map[string]string{"": "operation"}, found["publishPolicy"])
+	require.Equal(t, map[string]string{"": "policy", "facts.completed_factors.payload": "method"}, found["evaluatePolicy"])
+	require.Equal(t, map[string]string{"": "policy"}, found["publishPolicy"])
 	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
 	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
-	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "operation"}, found["buildRelease"])
+	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "policy"}, found["buildRelease"])
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because
@@ -1385,8 +1387,8 @@ func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
 	}
 }
 
-// Only the password-hashing busy 429 carries Retry-After: the wait in whole
-// seconds, rounded and floored at minRetryAfter. The outermost domain code
+// The password-hashing busy 429 carries Retry-After: the wait in whole
+// seconds, rounded and floored at minRetryAfter. A 503 carries a short one. The outermost domain code
 // decides, so a wrapped busy error still gets it and a fault that wraps one
 // does not.
 func TestOgenErrorHandlerRetryAfter(t *testing.T) {
@@ -1428,10 +1430,109 @@ func TestOgenErrorHandlerRetryAfter(t *testing.T) {
 		require.Empty(t, rec.Header().Get("Retry-After"))
 	})
 
+	t.Run("a 503 tells the client to retry shortly", func(t *testing.T) {
+		t.Parallel()
+		rec := serve(time.Second, domain.ErrUnavailable())
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+		require.Equal(t, unavailableRetryAfter, rec.Header().Get("Retry-After"))
+	})
+
 	t.Run("other errors are left alone", func(t *testing.T) {
 		t.Parallel()
 		rec := serve(time.Second, domain.ErrRequestInvalid())
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 		require.Empty(t, rec.Header().Get("Retry-After"))
 	})
+}
+
+// TestEveryErrorTheContractListsIsAnsweredWithItsStatus holds the contract to
+// the server: every error code the contract lists under an HTTP status code is
+// one the error mapping answers with that status. The generator writes the
+// contract from the mapping's source, so this catches a mapping it read wrong.
+func TestEveryErrorTheContractListsIsAnsweredWithItsStatus(t *testing.T) {
+	var document struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Responses map[string]contractResponse `json:"responses"`
+			Schemas   map[string]contractSchema   `json:"schemas"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&document))
+
+	checked := 0
+	for path, methods := range document.Paths {
+		for method, raw := range methods {
+			var operation struct {
+				OperationID string                      `json:"operationId"`
+				Responses   map[string]contractResponse `json:"responses"`
+			}
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+				continue
+			}
+			for key, response := range operation.Responses {
+				status, err := strconv.Atoi(key)
+				if err != nil || status < 400 {
+					continue
+				}
+				if response.Ref != "" {
+					response = document.Components.Responses[strings.TrimPrefix(response.Ref, "#/components/responses/")]
+				}
+				for _, code := range contractCodes(response, document.Components.Schemas) {
+					answered, _, _ := apiError(domain.Error{Code: code, Message: "m"})
+					require.Equal(t, status, answered, "%s %s (%s) lists %s under %d", method, path, operation.OperationID, code, status)
+					checked++
+				}
+			}
+		}
+	}
+	require.NotZero(t, checked, "the contract lists no error code under a status")
+}
+
+// contractResponse is a response of the bundled contract, as far as the error
+// codes it lists go.
+type contractResponse struct {
+	Ref     string `json:"$ref"`
+	Content map[string]struct {
+		Schema contractSchema `json:"schema"`
+	} `json:"content"`
+}
+
+// contractSchema is a schema of the bundled contract, as far as the error code
+// it fixes goes.
+type contractSchema struct {
+	Ref        string           `json:"$ref"`
+	OneOf      []contractSchema `json:"oneOf"`
+	AllOf      []contractSchema `json:"allOf"`
+	Properties struct {
+		Code struct {
+			Const string `json:"const"`
+		} `json:"code"`
+	} `json:"properties"`
+}
+
+// contractCodes is the error codes a response's body fixes: one for a schema
+// that fixes a code, each of a oneOf's for a union, none for a body that
+// leaves the code open.
+func contractCodes(response contractResponse, schemas map[string]contractSchema) []string {
+	var codes []string
+	var walk func(schema contractSchema)
+	walk = func(schema contractSchema) {
+		if schema.Ref != "" {
+			walk(schemas[strings.TrimPrefix(schema.Ref, "#/components/schemas/")])
+			return
+		}
+		if schema.Properties.Code.Const != "" {
+			codes = append(codes, schema.Properties.Code.Const)
+		}
+		for _, member := range schema.OneOf {
+			walk(member)
+		}
+		for _, part := range schema.AllOf {
+			walk(part)
+		}
+	}
+	for _, media := range response.Content {
+		walk(media.Schema)
+	}
+	return codes
 }

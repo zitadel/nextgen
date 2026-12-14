@@ -104,7 +104,7 @@ func TestSessionStatements_Exchange_deletesAttempt(t *testing.T) {
 	ensureSessionProject(t, projectID)
 	plain, attempt := handoffCompletedAttemptForSession(t, projectID, nil)
 
-	exchanged, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
+	exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 	require.NoError(t, err)
 	require.NotEmpty(t, exchanged.ID)
 	t.Cleanup(func() {
@@ -123,7 +123,7 @@ func TestSessionStatements_Exchange_conflictMissingSession(t *testing.T) {
 		a.SessionID = &missing
 	})
 
-	_, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
+	_, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 	require.ErrorIs(t, err, domain.ErrSessionExchangeConflict())
 }
 
@@ -131,7 +131,7 @@ func TestSessionStatements_Exchange_invalidToken(t *testing.T) {
 	projectID := uniqueSessionFixtureIDs(t)
 	ensureSessionProject(t, projectID)
 
-	_, err := testPool.ExchangeSession(t.Context(), projectID, "no-such-handoff", nil, 0)
+	_, _, err := testPool.ExchangeSession(t.Context(), projectID, "no-such-handoff", nil, 0)
 	require.ErrorIs(t, err, domain.ErrSessionInvalidHandoffToken())
 }
 
@@ -141,7 +141,7 @@ func TestSessionStatements_Exchange_rotatesToken(t *testing.T) {
 		ensureSessionProject(t, projectID)
 		plain, _ := handoffCompletedAttemptForSession(t, projectID, nil)
 
-		exchanged, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
+		exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 		require.NoError(t, err)
 		assert.NotEmpty(t, exchanged.TokenID)
 		t.Cleanup(func() {
@@ -168,7 +168,7 @@ func TestSessionStatements_Exchange_rotatesToken(t *testing.T) {
 		plain, _ := handoffCompletedAttemptForSession(t, projectID, func(a *domain.AuthAttempt) {
 			a.SessionID = &anonymous.ID
 		})
-		exchanged, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
+		exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 		require.NoError(t, err)
 		assert.Equal(t, anonymous.ID, exchanged.ID)
 		assert.NotEqual(t, oldTokenID, exchanged.TokenID)
@@ -190,7 +190,7 @@ func TestSessionStatements_Exchange_mergeChecks(t *testing.T) {
 		ensureSessionProject(t, projectID)
 		plain, attempt := handoffCompletedAttemptForSession(t, projectID, nil)
 
-		sess, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
+		sess, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_ = testPool.DeleteSessionByID(context.Background(), projectID, sess.ID)
@@ -243,7 +243,7 @@ func TestSessionStatements_Exchange_mergeChecks(t *testing.T) {
 			_ = testPool.DeleteAuthAttemptByID(context.Background(), projectID, attempt.ID)
 		})
 
-		sess, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
+		sess, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_ = testPool.DeleteSessionByID(context.Background(), projectID, sess.ID)
@@ -262,7 +262,7 @@ func TestSessionStatements_Exchange_explicitTTL(t *testing.T) {
 	plain, _ := handoffCompletedAttemptForSession(t, projectID, nil)
 	ttl := 2 * time.Hour
 
-	sess, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, ttl)
+	sess, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, ttl)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_ = testPool.DeleteSessionByID(context.Background(), projectID, sess.ID)

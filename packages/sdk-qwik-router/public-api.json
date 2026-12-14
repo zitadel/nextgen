@@ -57,7 +57,18 @@
       },
       "extras": [
         "businessLocales",
-        "configureZitadel"
+        "configureZitadel",
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
       ]
     }
   }

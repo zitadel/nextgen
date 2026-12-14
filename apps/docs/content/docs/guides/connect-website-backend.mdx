@@ -3,19 +3,19 @@ title: Connect a website with a backend
 description: Declare a confidential web Application, set its secret, deploy, wire issuer/client/secret in your backend, and read the user ID from a verified access token.
 ---
 
-Connect an existing website that has a backend so users can sign in with your project's OAuth authorization server. This guide registers a **relying-party website** with `zitadel application create` and `deploy`. It does not run `setup` into your codebase — that path is [Add Zitadel to an existing app](/docs/get-started/existing-app).
+Connect an existing website that has a backend so users can sign in with your project's OAuth authorization server. This guide registers a **relying-party website** with `zitadel application create` and `deploy`. It does not add the sign-in SDK to your codebase — that path is [Add Zitadel to an existing app](/docs/get-started/existing-app).
 
 The client is a confidential **web** Application only. Sign-in uses OAuth access tokens today (OpenID Connect / ID tokens come later).
 
 ## Before you start
 
-This guide does not scaffold these. Meet each row before the first command, or follow its recovery and return:
+This guide does not set these up. Meet each row before the first command, or follow its recovery and return:
 
 | Prerequisite | Where it comes from | If you don't have it |
 | --- | --- | --- |
-| A project and CLI auth for that project | [Quickstart](/docs/get-started/quickstart) / `zitadel setup`; `ZITADEL_PROJECT_ID` | Follow the Quickstart or run `zitadel setup`, then return here |
+| A project and CLI auth for that project | [Quickstart](/docs/get-started/quickstart) / `zitadel project create`; `ZITADEL_PROJECT_ID` | Follow the Quickstart or run `zitadel project create`, then return here |
 | Login / starter app already running on a server SDK (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start, or Qwik Router) | The starter app **is** the login app; issuer on a **primary** app origin. SPA/dev proxies do not forward OAuth paths yet ([zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560)) | Scaffold or patch a server SDK app with the [Quickstart](/docs/get-started/quickstart) or [Add Zitadel to an existing app](/docs/get-started/existing-app), then return. Run create and deploy from that app's `.zitadel/` checkout, not necessarily from the website repo |
-| `ZITADEL_ISSUER` set to that app origin | `.env` / setup output (`application create` refuses if missing) | Set it to the login app origin, or run setup again |
+| `ZITADEL_ISSUER` set to that app origin | `.env.local` from `project create` (`application create` refuses if missing) | Set it to the login app origin |
 | CLI that includes `application create` | A release that ships declared-web create (`npm view @zitadel/cli dist-tags`) | Install the latest CLI release |
 | Primary origin for the login issuer | `origin list` / `origin add --kind primary` ([Origins and previews](/docs/concepts/origins-and-previews)) | Add one with `origin add <url> --kind primary`. If OAuth is still off, create enables it locally and deploy ships it, or follow [Turn on the OAuth authorization server](/docs/guides/enable-oauth) first |
 
@@ -213,7 +213,7 @@ If create refuses because the slug file already exists, choose another product n
 
 ## If something fails
 
-- **Missing `ZITADEL_ISSUER` or `ZITADEL_PROJECT_ID`:** set them for the environment create uses, or run setup first.
+- **Missing `ZITADEL_ISSUER` or `ZITADEL_PROJECT_ID`:** set them for the environment create uses, or run `project create` first.
 - **Slug / file already exists:** pick another name, or edit `.zitadel/applications/<slug>.json` and deploy.
 - **Missing secret variable at deploy (`E_CREDENTIAL_MISSING`):** run `variable set <NAME> --secret` for the name create printed.
 - **OAuth still off on the server / no primary origin:** [Turn on the OAuth authorization server](/docs/guides/enable-oauth) and [Origins and previews](/docs/concepts/origins-and-previews).

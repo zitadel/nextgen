@@ -263,15 +263,18 @@ the rest of the page's life, so a subscriber that comes later reuses it instead 
 `getSnapshot()` has no side effect: it never starts a read; only subscribing, `settled()` and `refresh()` do.
 `settled()` resolves once no read runs, reading first when the store has no answer.
 
-Besides `refresh()`, the store reads again by itself in three cases. `configureZitadel()` dispatches `zitadel-configured` on
+Besides `refresh()`, the store reads again by itself in these cases. `configureZitadel()` dispatches `zitadel-configured` on
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
-session, so a sign-out in place updates every hook. It does not read again on `zitadel-flow-complete`,
+session, so a sign-out in place updates every hook. `@zitadel/components` fires `zitadel-session-changed` on
+`document` when another tab signs in or out, and when the Back button restores the page, so open tabs
+follow without a reload. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
 A failed read is an answer: a later subscriber or `settled()` does not read again, so mounting a component
-never starts a read after the first one, and only `refresh()`, a sign-out or the configuration retries. A
+never starts a read after the first one, and only `refresh()`, a sign-out, a session change or the
+configuration retries. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
@@ -291,10 +294,16 @@ cannot capture a function.
   seeding yet.
 - A sign-in completed in place, without navigating, needs `refresh()` once the app has exchanged the
   handoff, because the store does not read again on `zitadel-flow-complete`.
+- Other tabs do not hear a sign-in whose handoff the app exchanges itself, or a sign-out made by the
+  framework's middleware.
 
 ## Reading the signed-in user
 
 Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in every UI SDK except Angular, which has `injectUser`. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
+
+## Reading the signed-in person's own data
+
+Every UI SDK has one hook per self read, `useMy<Resource>` (`injectMy<Resource>` in Angular), such as `useMyProfile` and `useMySessions`, each one call of `bindResource(hook, kind, options)`. The stores behind them stay inside `sdk-core`: an export can be added later without a breaking change, and a removal cannot. The data keeps the generated types. On the server, every meta-framework SDK has one `getMe()` beside `getAuth`, like Clerk's `currentUser()`: it resolves to `null` when nobody is signed in, and otherwise to one signed-in client with a method per self read, named after the hook without `useMy` (`me.profile()`, `me.sessions()`). It never exposes the raw API client.
 
 ## Adding a resource
 
