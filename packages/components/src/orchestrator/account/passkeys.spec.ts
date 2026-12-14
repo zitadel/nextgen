@@ -94,6 +94,19 @@ describe("the passkeys section", () => {
       .toBe("Remove: Work laptop");
   });
 
+  accountTest("names the buttons of a passkey that has no name", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [{ ...PASSKEY, name: "" }];
+      }),
+    );
+
+    const element = mount("zitadel-my-passkeys");
+
+    const rename = await found<ZlButton>(element, "[data-rename]");
+    expect(rename.accessibleName).toBe("Rename: Passkey");
+  });
+
   accountTest("asks before removing, and can be cancelled", async ({ api, mount }) => {
     api.use(
       passkeys(() => {

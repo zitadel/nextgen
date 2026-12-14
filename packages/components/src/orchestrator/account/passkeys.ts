@@ -218,14 +218,15 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
  */
 function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountSectionContext) {
   if (context.confirming === `rename:${passkey.id}`) {
-    return html`
+    const name = passkey.name || context.text("account.passkeys.default_name");
+  return html`
       <li part="item" class="account-item" data-passkey=${passkey.id}>${renderRename(passkey, context)}</li>
     `;
   }
   return html`
     <li part="item" class="account-item" data-passkey=${passkey.id}>
       <div part="item-body" class="account-item-body">
-        <span part="item-title">${passkey.name || context.text("account.passkeys.default_name")}</span>
+        <span part="item-title">${name}</span>
         <span part="item-detail" class="account-item-detail">
           ${context.text("account.passkeys.created", { time: formatTimestamp(passkey.created_at, context.language) })}
         </span>
@@ -250,7 +251,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
           size="small"
           hierarchy="outline"
           label=${context.text("account.passkeys.rename")}
-          .accessibleName=${context.text("account.row_action", { action: context.text("account.passkeys.rename"), item: passkey.name })}
+          .accessibleName=${context.text("account.row_action", { action: context.text("account.passkeys.rename"), item: name })}
           .disabled=${context.busy}
           @click=${() => {
             context.confirm(`rename:${passkey.id}`);
@@ -260,7 +261,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
         ${renderConfirmed(context, {
           key: passkey.id,
           label: context.text("account.passkeys.remove"),
-          item: passkey.name,
+          item: name,
           question: context.text("account.passkeys.remove_question"),
           run: () => {
             void context.write(
