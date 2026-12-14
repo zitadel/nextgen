@@ -1,3 +1,4 @@
+import { removeHyperdrive } from "./wasm/hyperdrive.mjs";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkName, previewMigrator } from "./database.mjs";
@@ -102,7 +103,7 @@ function removeServices(services) {
   }
 }
 
-function clean(pr) {
+async function clean(pr) {
   const { ref } = preview(pr);
   const current = inventory();
   const { worker, services, tags, ids } = resources(pr, current);
@@ -118,6 +119,7 @@ function clean(pr) {
   } else if (!candidates(current).includes(pr)) return;
   if (!worker && !services.some((w) => w.name.endsWith("-api")) && !tags.length && !ids.length) {
     removeServices(services);
+    await removeHyperdrive(pr);
     return;
   }
   const binary = join(need("RUNNER_TEMP"), "launcher");
@@ -127,6 +129,7 @@ function clean(pr) {
   // removal is discoverable on the next sweep.
   if (worker) cloudflare(["workers", "delete", worker.id, "--force"]);
   removeServices(services);
+  await removeHyperdrive(pr);
   run(binary, ["drop-preview", "--", ref], {
     quiet: true,
     env: { CLOUD_MIGRATOR_DATABASE_URL: migrator.href },
@@ -141,6 +144,6 @@ if (import.meta.main) {
       need("GITHUB_EVENT_NAME") === "pull_request" ? [need("PR")] : candidates(inventory());
     for (const pr of prs) preview(pr);
     appendFileSync(need("GITHUB_OUTPUT"), `prs=${JSON.stringify(prs)}\n`);
-  } else if (process.argv[2] === "delete") clean(need("PR"));
+  } else if (process.argv[2] === "delete") await clean(need("PR"));
   else throw new Error("Expected list or delete");
 }

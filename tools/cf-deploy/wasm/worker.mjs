@@ -79,6 +79,10 @@ async function boot(env) {
 async function execute(req, env) {
   const db = new URL(env.CLOUD_DATABASE_URL);
   if (!db.hostname.endsWith(".psdb.cloud") || db.port !== "6432") throw Error("target");
+  const pooled = req.headers.get("X-Nextgen-Database") === "hyperdrive";
+  const hd = pooled ? env.HYPERDRIVE : null;
+  if (pooled && hd?.database !== "preview_cf_pr_4022_454ae7bf") throw Error("target");
+  globalThis.ngHyper = hd;
   const timings = [];
   const sockets = new Set();
   // First socket dial to first usable pgx connection, including TLS and authentication.
@@ -87,10 +91,13 @@ async function execute(req, env) {
     if (typeof dialStart === "number") timings.push(`pg;dur=${Date.now() - dialStart}`);
     dialStart = false;
   };
-  globalThis.ngConnect = async () => {
+  globalThis.ngConnect = async (usePool) => {
+    if (usePool !== pooled) throw Error("target");
     dialStart ??= Date.now();
     const start = Date.now();
-    const socket = connect({ hostname: db.hostname, port: Number(db.port) });
+    const socket = pooled
+      ? hd.connect()
+      : connect({ hostname: db.hostname, port: Number(db.port) });
     sockets.add(socket);
     socket.closed.catch(() => {});
     await socket.opened;
@@ -129,6 +136,7 @@ async function execute(req, env) {
       timings.push(`boot;dur=${Date.now() - start}`);
     }
     const headers = Object.fromEntries([...req.headers].map(([k, v]) => [k, [v]]));
+    delete headers["x-nextgen-database"];
     const body = new Uint8Array(await req.arrayBuffer());
     const { status, raw, data } = await new Promise((resolve) => {
       globalThis.ngHandle(req.method, req.url, JSON.stringify(headers), body, (status, raw, data) =>
@@ -149,6 +157,7 @@ async function execute(req, env) {
     });
   } finally {
     await Promise.allSettled([...sockets].map((socket) => socket.close()));
+    globalThis.ngHyper = null;
     globalThis.ngHash = globalThis.ngConnect = globalThis.ngConnected = undefined;
   }
 }

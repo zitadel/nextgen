@@ -204,3 +204,22 @@ test("forward only edge-controlled request metadata", () => {
   for (const key of ["cf-access-client-secret", "x-real-ip", "forwarded"])
     assert.ok(!headers.has(key));
 });
+
+test("the Hyperdrive experiment uses only the preview database and the granted application role", async () => {
+  const { specification, owns } = await import("./wasm/hyperdrive.mjs");
+  const release = { ...plan({ ...config, pr: "4022" }, now), benchmarkHash: "d".repeat(64) };
+  const url = "postgresql://role:synthetic@demo.psdb.cloud:6432/postgres?sslmode=verify-full";
+  const cfg = specification(release, url);
+  assert.equal(cfg.origin.port, 5432);
+  assert.equal(cfg.origin.database, "preview_cf_pr_4022_454ae7bf");
+  assert.equal(cfg.origin_connection_limit, 5);
+  assert.equal(cfg.caching.disabled, true);
+  const existing = { ...cfg, id: "b".repeat(32) };
+  assert.equal(owns(existing), true);
+  assert.equal(owns({ ...existing, name: "preview" }), false);
+  assert.equal(owns({ ...existing, origin: { ...cfg.origin, database: "postgres" } }), false);
+  assert.throws(() => specification({ ...release, target: "production" }, url));
+  assert.throws(() => specification(plan(config, now), url));
+  assert.throws(() => specification(release, url.replace("role", "postgres")));
+  assert.throws(() => specification(release, url.replace(":6432", ":5432")));
+});

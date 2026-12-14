@@ -62,3 +62,19 @@ bundled CA store. Each isolate serializes requests and closes sockets between
 requests. Linear memory measurements exclude JS and runtime overhead.
 This is a single-user latency experiment. It does not establish throughput,
 cold-start frequency, or suitability for serving other workloads.
+
+## Hyperdrive
+
+For the third path use `hyperdrive` as an engine name. Its cookie has the
+same local token with an `hd.` prefix. The private API Worker selects the
+path after verifying that token. The same Wasm module calls the binding's
+local socket using its transient credentials. Hyperdrive owns the encrypted
+upstream connection. The direct variant still verifies TLS with pgx.
+
+The deployment creates or rotates only `nextgen-cf-pr-4022-pg` on
+`preview_cf_pr_4022_454ae7bf`. It uses the application's existing preview
+role on port 5432, caps origin connections at five and disables query
+caching. No other PR or shared Hyperdrive configuration participates.
+The deployment and cleanup jobs need Hyperdrive Write in the preview account.
+Set `CF_HYPERDRIVE_TOKEN` in the preview environment if the existing deployment
+token lacks this permission. Only the binding ID goes to the build.

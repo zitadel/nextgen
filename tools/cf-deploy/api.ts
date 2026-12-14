@@ -85,7 +85,9 @@ async function serve(req: Request, env: Env) {
       const cookies = (req.headers.get("Cookie") ?? "").split(";").map((c) => c.trim());
       const choice = cookies.filter((c) => c.startsWith("__Host-ng4022="));
       if (choice.length) {
-        const token = choice[0].slice("__Host-ng4022=".length);
+        const value = choice[0].slice("__Host-ng4022=".length);
+        const hyperdrive = value.startsWith("hd.");
+        const token = hyperdrive ? value.slice(3) : value;
         if (choice.length !== 1 || !/^[0-9a-f]{64}$/.test(token))
           return new Response(null, { status: 403 });
         const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
@@ -95,10 +97,11 @@ async function serve(req: Request, env: Env) {
         const remaining = cookies.filter((c) => c !== choice[0]).join("; ");
         if (remaining) next.headers.set("Cookie", remaining);
         else next.headers.delete("Cookie");
+        next.headers.set("X-Nextgen-Database", hyperdrive ? "hyperdrive" : "direct");
         const res = await env.WASM.fetch(next);
         const result = new Response(res.body, res);
         result.headers.set("Cache-Control", "no-store");
-        result.headers.set("X-Nextgen-Engine", "wasm");
+        result.headers.set("X-Nextgen-Engine", hyperdrive ? "hyperdrive" : "wasm");
         return result;
       }
     }

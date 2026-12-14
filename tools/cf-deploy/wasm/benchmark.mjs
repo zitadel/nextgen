@@ -12,19 +12,19 @@ if (
   !/^[a-f0-9]{40}$/.test(sha) ||
   !/^[a-f0-9]{64}$/.test(token) ||
   !modes.length ||
-  modes.some((m) => !["container", "wasm"].includes(m))
+  modes.some((m) => !["container", "wasm", "hyperdrive"].includes(m))
 )
   throw Error("Expected a release SHA and engine names");
 const browser = await chromium.launch({ headless: true });
 try {
   for (const mode of modes) {
-    const wasm = mode === "wasm";
+    const wasm = mode !== "container";
     const ctx = await browser.newContext();
     if (wasm)
       await ctx.addCookies([
         {
           name: "__Host-ng4022",
-          value: token,
+          value: mode === "hyperdrive" ? `hd.${token}` : token,
           url: `${base}/`,
           secure: true,
           httpOnly: true,

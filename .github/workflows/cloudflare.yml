@@ -97,6 +97,13 @@ jobs:
         with:
           go-version-file: ${{ env.SOURCE }}/apps/api/go.mod
           cache: false
+      - name: Check access to the isolated Hyperdrive experiment
+        if: env.TARGET == 'preview' && env.PR == '4022' && vars.CF_WASM_BENCH_SHA256 != ''
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_HYPERDRIVE_TOKEN: ${{ secrets.CF_HYPERDRIVE_TOKEN }}
+        run: node tools/cf-deploy/wasm/hyperdrive.mjs
       - name: Build the release and preview sites without deploy credentials
         env:
           CF_WASM_BENCH_SHA256: ${{ vars.CF_WASM_BENCH_SHA256 }}
@@ -135,6 +142,7 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           CF_BOOTSTRAP_ADMIN_USER_JSON_B64: ${{ secrets.CF_BOOTSTRAP_ADMIN_USER_JSON_B64 }}
           CLOUD_PREVIEW_MIGRATOR_DATABASE_URL: ${{ github.event_name == 'pull_request' && secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL || '' }}
+          CF_HYPERDRIVE_TOKEN: ${{ secrets.CF_HYPERDRIVE_TOKEN }}
           CF_PREVIEW_KEY_SEED: ${{ secrets.CF_PREVIEW_KEY_SEED }}
           PLANETSCALE_SERVICE_TOKEN: ${{ secrets.PLANETSCALE_SERVICE_TOKEN }}
           PLANETSCALE_SERVICE_TOKEN_ID: ${{ secrets.PLANETSCALE_SERVICE_TOKEN_ID }}
@@ -212,6 +220,7 @@ jobs:
       - name: Recheck and retire the numbered preview
         env:
           PR: ${{ matrix.pr }}
+          CF_HYPERDRIVE_TOKEN: ${{ secrets.CF_HYPERDRIVE_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

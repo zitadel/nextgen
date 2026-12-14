@@ -21,6 +21,9 @@ export default defineConfig({
     previewUrls: false,
     placement: { region: "aws:eu-central-1" },
     env: {
+      ...(process.env.PREVIEW_HYPERDRIVE_ID
+        ? { HYPERDRIVE: bindings.hyperdrive({ id: process.env.PREVIEW_HYPERDRIVE_ID }) }
+        : {}),
       HASH: bindings.durableObject({ worker: name, exportName: "Hasher" }),
       CLOUD_DATABASE_URL: bindings.secret(),
       MASTER_KEY_PEM_B64: bindings.secret(),

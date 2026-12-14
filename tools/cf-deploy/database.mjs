@@ -106,6 +106,8 @@ export function prepare(release, keys, dataDir) {
     if (branch !== preview(pr).ref || release.name !== preview(pr).name)
       throw new Error("Mismatched PR");
     const db = checkName(launcher, pr, migrator);
+    if (release.benchmarkHash && db !== "preview_cf_pr_4022_454ae7bf")
+      throw new Error("Hyperdrive preview database has changed");
     const name = `${preview(pr).rolePrefix + need("GITHUB_RUN_ID")}_${need("GITHUB_RUN_ATTEMPT")}`;
     // Leave the old credential valid while the old Worker drains. Even an
     // interrupted deployment leaves only a short-lived, non-admin role.

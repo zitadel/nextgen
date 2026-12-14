@@ -31,6 +31,28 @@ func configureWorker(p *pgxpool.Config) error {
 	c.DialFunc = dial
 	c.LookupFunc = func(context.Context, string) ([]string, error) { return []string{"127.0.0.1"}, nil }
 	p.MinConns = 0
+	before := p.BeforeConnect
+	p.BeforeConnect = func(ctx context.Context, cfg *pgx.ConnConfig) error {
+		if before != nil {
+			if err := before(ctx, cfg); err != nil {
+				return err
+			}
+		}
+		hd := js.Global().Get("ngHyper")
+		if hd.IsNull() || hd.IsUndefined() {
+			return nil
+		}
+		if hd.Get("database").String() != cfg.Database {
+			return errors.New("unexpected Hyperdrive target")
+		}
+		// These credentials work only on the local binding socket. Hyperdrive
+		// owns the TLS connection to the origin. Never fall back to direct TCP.
+		cfg.User = hd.Get("user").String()
+		cfg.Password = hd.Get("password").String()
+		cfg.TLSConfig = nil
+		cfg.DialFunc = func(context.Context, string, string) (net.Conn, error) { return openWorkerSocket(true) }
+		return nil
+	}
 	after := p.AfterConnect
 	p.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
 		if after != nil {
@@ -61,7 +83,10 @@ func await(p js.Value) (js.Value, error) {
 }
 
 func dial(ctx context.Context, network, addr string) (net.Conn, error) {
-	jsConn, err := await(js.Global().Call("ngConnect"))
+	return openWorkerSocket(false)
+}
+func openWorkerSocket(hyperdrive bool) (net.Conn, error) {
+	jsConn, err := await(js.Global().Call("ngConnect", hyperdrive))
 	if err != nil {
 		return nil, err
 	}
