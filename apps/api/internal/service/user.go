@@ -1283,7 +1283,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	var verifiedPasswordID string
 	if err == nil {
 		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
-			if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrUserPasswordInvalid().Code {
+			if errors.Is(err, domain.ErrUserPasswordInvalid()) {
 				return s.recordFailedPasswordCheck(ctx, input.Self, current.ID, err)
 			}
 			return err

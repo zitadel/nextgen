@@ -645,7 +645,7 @@ func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string
 	if err == nil {
 		return resolved, nil
 	}
-	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrReleaseNoDefault().Code {
+	if errors.Is(err, domain.ErrReleaseNoDefault()) {
 		return ctx, nil
 	}
 	return nil, err
