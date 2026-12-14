@@ -183,7 +183,7 @@ A successful change fires `zitadel-profile-update` with `section` set to `passwo
 
 ### Accounts
 
-`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows when the account was linked. It does not show the email of the account, which the server no longer sends.
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows when the account was linked. It does not show the email of the account, because the server does not send it to the page.
 
 The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation names the provider, says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
 
@@ -347,11 +347,15 @@ A nested section loads with the page, even when its tab is not selected. A neste
 
 The page cannot know in advance which sign-in methods the project has turned off. Each section learns this from its own request, so a section for a turned-off method shows its message after the page has loaded. A future list endpoint would let the page hide those sections up front.
 
+A preview deployment can disagree with the primary one about which sign-in methods are on. The sections read them from the project's primary deployment, so a preview that turns a method off is not reflected in them. A password change sent from a preview is judged by that preview's deployment, so it can be refused while the section shows the password on. The same future list endpoint would cover this case too.
+
 Some sections change height when they ask you to confirm an action or show a message, so content below them moves. This is a known issue: a prompt is meant to appear inside the space the section already uses.
 
 A visitor who navigates away or presses Back while a request is running still sends it. The server finishes the change, but the page does not show the result.
 
 A linked account whose provider the user schema lists but no sign-in step offers still counts as a way in, so removing the last such account is refused.
+
+The email of a linked account is future work. The server does not send it yet, so the accounts section shows the provider and the date only.
 
 A passkey added during a password change stays after the change. An email address can be changed without a fresh sign-in, because the details section does not ask for one.
 
