@@ -355,6 +355,10 @@ export const de: Locale = {
   "account.sessions.this_device": "Dieses Gerät",
   "account.sessions.sign_out": "Abmelden",
   "account.password.title": "Passwort",
+  "account.root_protected":
+    "Dies ist das Administratorkonto aus der Serverkonfiguration. Du kannst es hier nicht ändern.",
+  "account.password.reauth":
+    "Melde dich aus Sicherheitsgründen erneut an und lege dann dein Passwort fest.",
   "account.password.disabled": "Die Anmeldung mit Passwort ist für dein Konto ausgeschaltet.",
   "account.password.repeat": "Neues Passwort wiederholen",
   "account.password.enter_repeat": "Gib das neue Passwort noch einmal ein.",
@@ -412,6 +416,7 @@ export const de: Locale = {
   "account.passkeys.duplicate": "Auf diesem Gerät gibt es bereits einen Passkey für dein Konto.",
   "account.passkeys.cancelled":
     "Es wurde kein Passkey hinzugefügt: Die Anfrage wurde abgebrochen oder ist abgelaufen.",
+  "account.passkeys.disabled": "Passkeys sind ausgeschaltet.",
   "account.passkeys.reauth_add":
     "Aus Sicherheitsgründen melde dich ab und wieder an und füge den Passkey dann innerhalb von 15 Minuten hinzu.",
   "account.passkeys.reauth_remove":

@@ -18,6 +18,8 @@ function deleteRefusal(context: AccountSectionContext, error: unknown): string |
   switch (apiErrorCode(error)) {
     case "user.sign_in_required":
       return context.text("account.deletion.reauth");
+    case "user.root_protected":
+      return context.text("account.root_protected");
     case "proj.last_owner":
       return context.text("account.deletion.last_owner");
     default:

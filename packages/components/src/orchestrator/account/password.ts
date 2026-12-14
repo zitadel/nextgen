@@ -70,6 +70,10 @@ function passwordRefusal(context: AccountSectionContext, error: unknown): string
       return context.text("account.password.busy");
     case "user.password_disabled":
       return context.text("account.password.disabled");
+    case "user.sign_in_required":
+      return context.text("account.password.reauth");
+    case "user.root_protected":
+      return context.text("account.root_protected");
     case "user.conflict":
       return context.text("account.password.conflict");
     default:

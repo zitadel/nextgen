@@ -31,9 +31,14 @@ class PasskeysUnsupportedError extends Error {}
  * @returns The text, or `undefined` for the general one.
  */
 function nameRefusal(context: AccountSectionContext, error: Error): string | undefined {
-  return apiErrorCode(error) === "req.invalid"
-    ? context.text("account.passkeys.name_invalid")
-    : undefined;
+  switch (apiErrorCode(error)) {
+    case "req.invalid":
+      return context.text("account.passkeys.name_invalid");
+    case "user.root_protected":
+      return context.text("account.root_protected");
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -67,6 +72,9 @@ function addRefusal(context: AccountSectionContext, error: Error): string | unde
   if (apiErrorCode(error) === "user.sign_in_required") {
     return context.text("account.passkeys.reauth_add");
   }
+  if (apiErrorCode(error) === "user.passkey_disabled") {
+    return context.text("account.passkeys.disabled");
+  }
   return nameRefusal(context, error);
 }
 
@@ -83,6 +91,8 @@ function removeRefusal(context: AccountSectionContext, error: unknown): string |
       return context.text("account.passkeys.reauth_remove");
     case "user.last_sign_in_method":
       return context.text("account.passkeys.last_method");
+    case "user.root_protected":
+      return context.text("account.root_protected");
     default:
       return undefined;
   }

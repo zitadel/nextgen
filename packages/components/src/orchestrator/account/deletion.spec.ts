@@ -175,6 +175,19 @@ describe("the deletion section", () => {
     await shows(element, '[part="state"]', "You are not signed in.");
   });
 
+  accountTest("says the root account is managed by configuration", async ({ api, mount }) => {
+    api.use(refused("user.root_protected", 403));
+    const element = mount("zitadel-my-deletion");
+
+    await confirmDeletion(element);
+
+    await shows(
+      element,
+      'section [role="alert"]',
+      "This is the administrator account from the server configuration. You cannot change it here.",
+    );
+  });
+
   accountTest("says why the only owner of a project stays", async ({ api, mount }) => {
     api.use(refused("proj.last_owner", 409));
     const element = mount("zitadel-my-deletion");

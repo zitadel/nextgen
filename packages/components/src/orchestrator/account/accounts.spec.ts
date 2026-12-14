@@ -144,6 +144,27 @@ describe("the accounts section", () => {
     );
   });
 
+  accountTest("says the root account is managed by configuration", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+      http.delete("*/users/me/identity_links/idl_1", () => {
+        return HttpResponse.json({ code: "user.root_protected", message: "no" }, { status: 403 });
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    await press(element, '[data-ask="idl_1"]');
+    await press(element, "[data-confirm]");
+
+    await shows(
+      element,
+      'section [role="alert"]',
+      "This is the administrator account from the server configuration. You cannot change it here.",
+    );
+  });
+
   accountTest("says why the only way to sign in stays", async ({ api, mount }) => {
     api.use(
       links(() => {

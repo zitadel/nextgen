@@ -343,6 +343,9 @@ export const it: Locale = {
   "account.sessions.this_device": "Questo dispositivo",
   "account.sessions.sign_out": "Esci",
   "account.password.title": "Password",
+  "account.root_protected":
+    "Questo è l'account amministratore della configurazione del server. Qui non puoi cambiarlo.",
+  "account.password.reauth": "Per sicurezza, accedi di nuovo e poi imposta la tua password.",
   "account.password.disabled": "L'accesso con password è disattivato per il tuo account.",
   "account.password.repeat": "Ripeti la nuova password",
   "account.password.enter_repeat": "Inserisci di nuovo la nuova password.",
@@ -400,6 +403,7 @@ export const it: Locale = {
   "account.passkeys.duplicate": "Questo dispositivo ha già una passkey per il tuo account.",
   "account.passkeys.cancelled":
     "Nessuna passkey è stata aggiunta: la richiesta è stata annullata o è scaduta.",
+  "account.passkeys.disabled": "Le passkey sono disattivate.",
   "account.passkeys.reauth_add":
     "Per sicurezza, esci e accedi di nuovo, poi aggiungi la passkey entro 15 minuti.",
   "account.passkeys.reauth_remove":

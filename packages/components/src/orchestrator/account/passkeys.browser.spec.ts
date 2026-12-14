@@ -102,6 +102,22 @@ function focused(): Element | null {
 }
 
 describe("the passkeys section (chromium)", () => {
+  it("says that passkeys are turned off when the schema turns them off", async ({ worker }) => {
+    servePasskeys(worker);
+    worker.use(
+      http.post("*/users/me/passkeys/registrations", () => {
+        return HttpResponse.json({ code: "user.passkey_disabled", message: "no" }, { status: 403 });
+      }),
+    );
+    await expect.poll(() => node("[data-add-form] [data-name]")).not.toBeNull();
+
+    node("[data-add]")?.click();
+
+    await expect
+      .poll(() => node('section [role="alert"]')?.textContent?.trim())
+      .toBe("Passkeys are turned off.");
+  });
+
   it("empties the name once the passkey is added", async ({ worker }) => {
     servePasskeys(worker);
     const session = cdp();

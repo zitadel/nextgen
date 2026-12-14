@@ -380,6 +380,9 @@ export const en: Record<string, string> = {
   "account.sessions.this_device": "This device",
   "account.sessions.sign_out": "Sign out",
   "account.password.title": "Password",
+  "account.root_protected":
+    "This is the administrator account from the server configuration. You cannot change it here.",
+  "account.password.reauth": "For your security, sign in again, then set your password.",
   "account.password.disabled": "Password sign-in is turned off for your account.",
   "account.password.repeat": "Repeat new password",
   "account.password.enter_repeat": "Type the new password again.",
@@ -434,6 +437,7 @@ export const en: Record<string, string> = {
   "account.passkeys.unsupported": "This browser does not support passkeys.",
   "account.passkeys.duplicate": "This device already has a passkey for your account.",
   "account.passkeys.cancelled": "No passkey was added: the request was cancelled or timed out.",
+  "account.passkeys.disabled": "Passkeys are turned off.",
   "account.passkeys.reauth_add":
     "For your security, sign out and sign in again, then add the passkey within 15 minutes.",
   "account.passkeys.reauth_remove":

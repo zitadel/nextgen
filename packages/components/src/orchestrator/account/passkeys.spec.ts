@@ -130,6 +130,25 @@ describe("the passkeys section", () => {
     await found(element, '[data-passkey="upk_1"]');
   });
 
+  accountTest("says the root account is managed by configuration", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+      refusedRemoval("user.root_protected", 403),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-ask="upk_1"]');
+    await press(element, "[data-confirm]");
+
+    await shows(
+      element,
+      'section [role="alert"]',
+      "This is the administrator account from the server configuration. You cannot change it here.",
+    );
+  });
+
   accountTest("asks to sign in again when the sign-in is old", async ({ api, mount }) => {
     api.use(
       passkeys(() => {

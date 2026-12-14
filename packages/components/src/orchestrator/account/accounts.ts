@@ -21,6 +21,8 @@ function unlinkRefusal(context: AccountSectionContext, error: unknown): string |
       return context.text("account.accounts.reauth");
     case "user.last_sign_in_method":
       return context.text("account.accounts.last_method");
+    case "user.root_protected":
+      return context.text("account.root_protected");
     default:
       return undefined;
   }

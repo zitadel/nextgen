@@ -91,6 +91,36 @@ describe("the password section", () => {
     await shows(element, 'section [role="status"]', "Your password was set.");
   });
 
+  accountTest(
+    "asks for a fresh sign-in when a first password is refused as stale",
+    async ({ api, mount }) => {
+      api.use(
+        http.get("*/users/me/password", () => {
+          return HttpResponse.json({ enabled: true });
+        }),
+        http.put("*/users/me/password", () => {
+          return HttpResponse.json(
+            { code: "user.sign_in_required", message: "no", details: { details: {} } },
+            { status: 403 },
+          );
+        }),
+      );
+      const element = mount("zitadel-my-password");
+      element.setAttribute("sign-in-url", "https://login.test.invalid/ui/login");
+
+      await found<ZlField>(element, '[name="new_password"]');
+      await submit(element, "new secret", "new secret");
+      await confirm(element);
+
+      await shows(
+        element,
+        'section [role="alert"]',
+        "For your security, sign in again, then set your password.",
+      );
+      await shows(element, "section a.sign-in", "Sign in again");
+    },
+  );
+
   accountTest("says that password sign-in is off, and draws no form", async ({ api, mount }) => {
     api.use(
       http.get("*/users/me/password", () => {
@@ -207,6 +237,12 @@ describe("the password section", () => {
     [400, "user.password_too_long", {}, "The new password is too long."],
     [429, "user.password_hashing_busy", {}, "The server is busy. Please try again in a moment."],
     [403, "user.password_disabled", {}, "Password sign-in is turned off for your account."],
+    [
+      403,
+      "user.root_protected",
+      {},
+      "This is the administrator account from the server configuration. You cannot change it here.",
+    ],
     [409, "user.conflict", {}, "Your password changed while it was being saved. Please try again."],
   ] as const)(
     "explains a %s %s refusal",
