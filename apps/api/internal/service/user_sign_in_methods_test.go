@@ -47,7 +47,7 @@ func TestHasAnotherWayIn(t *testing.T) {
 	const removingPasskey = "upk_removing"
 	link := func(id string) *domain.IDPIdentityLink { return &domain.IDPIdentityLink{ID: id} }
 	passkey := func(id string) *domain.UserPasskey { return &domain.UserPasskey{ID: id} }
-	all := signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Password: true, Passkey: true, SSOAll: true}}
+	all := signInMethods{projectID: "proj_1", userID: "user_1", Password: true, Passkey: true, SSOAll: true}
 
 	tests := []struct {
 		name     string
@@ -147,7 +147,7 @@ func TestHasAnotherLinkedAccount(t *testing.T) {
 	t.Run("a link to an enabled provider counts", func(t *testing.T) {
 		t.Parallel()
 		stmts := fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link("idl_other")}}
-		methods := signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{SSOConnectionIDs: []string{"idp_google"}}}
+		methods := signInMethods{projectID: "proj_1", userID: "user_1", SSOConnectionIDs: []string{"idp_google"}}
 
 		got, err := hasAnotherLinkedAccount(t.Context(), stmts, methods, removedSignInMethod{linkID: removingLink})
 		require.NoError(t, err)
