@@ -11,15 +11,23 @@
 > **Amends:** [ADR 029](029-cryptography-secrets-and-key-lifecycle.md)
 > "Tokens" under Encryption Decisions (a sealed token names its project in
 > its protected header);
-> [ADR 053](053-cross-project-principals.md) §3 and §4 (on a cell, the
-> membership edges come from the platform and an ended membership takes
-> effect within §5's bound);
-> [ADR 092](092-mcp-server.md) §1 and §3 (a project's tools are served at
-> the project's own MCP URL);
+> [ADR 053](053-cross-project-principals.md) §2, §3, §4 and §8 (with cells,
+> a platform principal's grants on a project live in the platform's
+> database, are expanded there and take effect on cells within §6's bound;
+> the authorization paths are those of §3);
+> [ADR 075](075-platform-operators.md) §3 and §5 (deactivating a platform
+> admin ends their access on cells within §6's bound; a cell sends the
+> `request.api` events of platform people to the platform, §4);
+> [ADR 087](087-search.md) §6 (in a deployment with cells, a search names
+> its project, §8);
+> [ADR 092](092-mcp-server.md) §1, §3 and §8 (a project's tools are served
+> at the project's own MCP URL, which is the resource a token is issued
+> for);
 > [ADR 095](095-personal-access-tokens.md) (a revoked PAT stops working on
-> a cell within §5's bound);
-> [ADR 101](101-project-in-the-path-and-the-platform-tree.md) §3, the MCP
-> bullet (a project's tools take their project from the URL).
+> a cell within §6's bound);
+> [ADR 101](101-project-in-the-path-and-the-platform-tree.md) §1 (search,
+> §8) and §3, the MCP bullet (a project's tools take their project from the
+> URL).
 > **Related:** [ADR 073](073-session-cookie-per-project.md),
 > [ADR 075](075-platform-operators.md),
 > [ADR 080](080-incoming-trace-context.md),
@@ -56,10 +64,11 @@
 ## Decision
 
 Decided by the product owner on 2026-12-14: the cell is in new project ids
-and projects never move (§7); role assignments stay with the project,
-with an index on the platform (§3); the revocation bound (§5); cells
-inside the platform's trust boundary (§8); the hosted cloud's first step
-(§9). The rest of this record follows from those and is proposed.
+and projects never move (§8); the platform's graph holds everything about
+platform people, their roles on customer projects included (§2, §4); the
+revocation bound (§6); cells inside the platform's trust boundary (§9);
+the hosted cloud's first step (§10). The rest of this record follows from
+those and is proposed.
 
 ### 1. One binary, three roles
 
@@ -68,99 +77,137 @@ inside the platform's trust boundary (§8); the hosted cloud's first step
 | Role | Serves | Database |
 |---|---|---|
 | `all` (default) | everything, as today | one, holding the platform and every project |
-| `platform` | `/api/v1/platform/…`, `POST /api/v1/projects` and `/api/v1/projects/query` (create and list), `/api/v1/mcp`, console sign-in; optionally a built-in cell | the platform's: people, sessions, tokens, PATs, teams, team roles, platform roles, the registry, the access index, the cells |
-| `cell` | the projects it holds: `/api/v1/projects/{id}/…`, `/oauth/{id}/…`, their IdP callbacks and MCP | the cell's: those projects, their users, sessions, flows, resources, role assignments, invitations and events |
+| `platform` | `/api/v1/platform/…`, project create and list (`POST /api/v1/projects`, `/api/v1/projects/query`), a project's access (`/api/v1/projects/{id}/role_assignments`, `/members`, `/invitations`), `/api/v1/mcp`, console sign-in; optionally a built-in cell | the platform's: people, sessions, tokens, PATs, teams, team roles, platform roles, every role a platform person or team holds on a project, invitations, the registry of projects, the cells |
+| `cell` | the rest of the projects it holds: `/api/v1/projects/{id}/…`, `/oauth/{id}/…`, their IdP callbacks and MCP | the cell's: those projects, their own users, sessions, teams, flows, resources and events |
 
-Self-hosters run `all`. The registry of projects and the access index
-(§3) exist in `all` too, written in the same transaction as the change
-they record, so a self-hoster can later run `all` as `platform` and add a
-cell without moving data. A self-hoster who wants regions runs one
-`platform` and `cell` servers that join it, from the same binary.
+Self-hosters run `all`. The registry of projects exists in `all` too,
+written in the same transaction as the project, so a self-hoster can later
+run `all` as `platform` and add a cell without moving data. A self-hoster
+who wants regions runs one `platform` and `cell` servers that join it,
+from the same binary.
 
-### 2. The one question a cell asks: who is this?
+### 2. Two graphs: the platform's people, and each project's own
 
-A cell sends a platform credential to the platform, with the path's
-project and the client's address, and gets back a **principal bundle**:
-who the person (or agent) is, whether they are active, the teams they
-are a member of, the roles they hold on those teams, the roles they hold
-on the platform (admin, editor, viewer), the token's scopes and ceiling,
-the token's id and type (for the event's actor), the session id and when
-the bundle expires.
+The authorization model is one catalog, but its rows fall into two graphs
+that never point into each other:
 
-The cell then decides on its own, with the resolver it runs today: the
-bundle's rows stand in for the membership, team-role and platform-role
-joins, as `VALUES` lists; the role assignments, the resource scopes and
-the catalog closure are the cell's own. "May this person administer
-project P?" is then, in one query: a project admin assignment on P (the
-cell's row), or membership in a team holding a role on P (the bundle's
-team, the cell's assignment), or team admin of the team that holds P (the
-bundle's team role, the cell's holding row), or platform admin (the
-bundle's row, which closes onto every project with no row in the cell, as
-ADR 075 and ADR 099 model it). Checks, footholds (403 against 404), list
-filters and `ListObjects` answer as in `all`. The platform and its cells
-run the same catalog, since they ship from the same release.
+| Graph | Holds | Lives in |
+|---|---|---|
+| The platform's | platform people, agents and teams; their team memberships and team roles; their platform roles; the role each holds on a customer project, including which team holds it | the platform |
+| A project's own | the project's own users, teams and grants, the resources and their scopes | the project's cell |
 
-The seam is one interface, `PrincipalSource`. `all` and `platform` read
-their own database; `cell` calls `POST /_cp/v1/principal`. A contract suite
-runs the resolver's tests against both, the HTTP one against an
-in-process platform, so they cannot drift.
+The hierarchy of ADR 099 (a role on the platform holds on every project, a
+role on a team holds on every project the team holds) is evaluated in the
+platform's graph. A cell's graph (its assignments and membership edges)
+holds no platform user, team or agent id. A platform id still reaches a
+cell's data as an opaque name, never as an edge: an event's actor and
+`actor_home_project_id` (ADR 053 §8), a release's `created_by`. A cell
+never resolves such an id; events answer with ids, and a listing that
+expands a principal (`expand=principal`) is served by the platform, so no
+call for names is needed.
+
+The project no longer carries its holding team: `getProject` drops
+`team_id` and `owning_team_id`, and the holding team is read on the
+platform (the project's members, `listMyProjects`).
+
+### 3. The one question a cell asks
+
+When a platform credential calls a project's path on a cell, the cell sends
+the credential, the path's project and the client's address to the
+platform (`POST /_cp/v1/authorize`), with the endpoint it came through
+(the API or the project's MCP endpoint, since a token issued for MCP is
+taken only there), and gets back:
+
+- **the principal:** who the person or agent is, whether they are active,
+  the token's scopes and ceiling, the token's id and type (for the event's
+  actor), the session id, and when the answer expires;
+- **the grant set on that project:** rows of `(relation, path,
+  expires_at)`, already reduced to a relation on the project. The path is
+  ADR 053 §8's `direct`, `team` (a team the principal is in holds the
+  role) or `owning_team` (a role on the team holding the project), or
+  `platform_admin`. A platform admin's set holds `admin` with that path; a
+  person with no role gets an empty set. The first three are new values of
+  `metadata.authorization.path`, which records only `platform_admin` today.
+
+The cell decides on its own, with the resolver it runs today. Roles of
+platform people are project-wide, so for a platform principal the cell runs
+only the project-scoped closure arm of the query, over the grant set as a
+`VALUES` list, and the cell's catalog turns a project relation into what it
+allows on the project's resources. The arms that read platform rows (the
+user's status in their home project, home-project membership, team roles
+and the holding team's row, the platform-admin check) are skipped: the
+answer's `active` and grant set replace them. A non-platform path wins over
+`platform_admin`, in ADR 075 §3's order. Checks, footholds (403 against
+404), list filters and `ListObjects` answer as in `all`, and event
+metadata keeps the path. The platform and its cells run the same catalog,
+since they ship from the same release.
+
+The seam is one interface, `PlatformAuthority`. `all` and `platform`
+answer from their own database; `cell` calls `POST /_cp/v1/authorize`. A
+contract suite runs the resolver's tests against both, the HTTP one
+against an in-process platform, so they cannot drift.
 
 The platform answers only for a project placed on the calling cell
-(`403 cell.not_placed`). About the caller, it takes nothing from the cell
-but the credential, the path's project and the client's address.
+(`403 cell.not_placed`), and takes nothing about the caller from the cell
+but the credential, the path's project, the endpoint and the client's
+address.
 
-### 3. Role assignments stay with the project
+### 4. A project's access is the platform's
 
-Every role assignment on a customer project is stored in that project's
-cell, whoever its principal is, as ADR 053 §2 already says: a grant lives
-with what it protects. So are the project's members and its invitations.
-The paths that change them stay project paths and need no forwarding.
+Everything about who of the platform may act on a project is platform
+data, written and read on the platform:
 
-An assignment records whether its principal is homed in the platform
-(`principal_home`). Every change to one that is writes an outbox row in
-the same transaction, and the cell pushes it to the platform's **access
-index** (`POST /_cp/v1/access-index`, signed, idempotent by sequence),
-together with the project summary the platform lists (name, origins,
-timestamps). The platform answers `listMyProjects` from the registry, the
-index and the person's teams: a platform viewer or admin sees every
-project, a team's members see the projects the index says the team holds.
-Fields only a cell knows (the password hash policy) leave that list. The
-index is derived, seconds behind, and can be rebuilt from the cells.
+- `/api/v1/projects/{id}/role_assignments`, `/members` and `/invitations`
+  are served by the platform (§8 routes them there). Their principals are
+  platform users and teams already (ADR 053 §2's rule); the platform
+  validates them, keeps a team holding each project, and records the
+  events. The rule that a holding team keeps an active admin
+  (`proj.last_owner`, raised on team membership and team role changes) is
+  already the platform's, since teams are. Invitations are accepted on
+  `/api/v1/platform/invitations/accept`, as today.
+- `listMyProjects` is one query on the platform: the registry and the
+  person's roles. The registry keeps the project summary the list answers
+  with (name, origins, timestamps); a cell sends it when it changes
+  (`POST /_cp/v1/projects/{id}/summary`, signed). Fields only a cell knows
+  (the password hash policy) leave that list.
+- A project's claim stays on the cell, where its project secret is
+  checked. Completing it sends the person's credential and the team to the
+  platform, signed; the platform checks the person admins that team (a
+  grant set is empty before the claim) and records the team as holding the
+  project.
+- Deleting a project is served by its cell, which then tells the platform
+  to drop the registry entry and every role on it. The cell keeps that
+  call in an outbox and retries it until the platform answers.
+- The `request.api` event of a platform person's call (ADR 075 §5) belongs
+  to the person's home project, which a remote cell does not hold. The
+  cell queues it in the same outbox and sends it to the platform in
+  batches (`POST /_cp/v1/events`, signed); an outage delays it, never
+  drops it.
+- Roles on a project are project-wide today. A role on one resource of a
+  project for a platform person, if it comes, stores the resource's id on
+  the platform and needs the cell to confirm the resource exists.
 
-A cell asks the platform about other platform people only where an
-operation needs it, and only about people the index already ties to that
-cell's projects, or the one a write it is checking names:
+The project's own event list does not show access changes; the platform's
+does. Whether the platform also writes them into the project's cell is
+open.
 
-| Call | For |
-|---|---|
-| `POST /_cp/v1/principals/lookup` | assigning a role by identifier or email (the cell keeps its `202` answer that does not say whether the person exists) |
-| `POST /_cp/v1/principals/refs` | names, emails and status on member and assignment lists |
-| `POST /_cp/v1/teams/expand` | a team's members and team roles; a person's memberships (the inviter check on accept) |
-| `GET /_cp/v1/tombstones` | deleted people and teams, so cells drop their assignments |
+### 5. How a cell sorts a credential
 
-Names and emails of platform people pass through a cell for those pages
-and are not stored there. They are platform data, which carries no
-residency promise.
+After §8's check of the path's cell, before decrypting anything, in this
+order:
 
-ADR 099's rule that a team holding a project keeps at least one active
-admin (`proj.last_owner`) fires on the platform's operations (a team role
-or a member removed, a person or a team deleted) but reads assignments in
-cells. The platform finds the projects in the index and asks each cell
-(`POST /_cell/v1/projects/{id}/last-admin-check`) before it commits. A race
-with an assignment changed in the cell in the same moment is accepted; a
-cell that finds a project left without an admin flags it for a platform
-admin. In `all` it stays one locked transaction.
-
-### 4. How a cell sorts a credential
-
-Before decrypting anything:
-
-| Credential | Tell-tale | Checked by |
+| Credential | Tell-tale | Answer |
 |---|---|---|
-| `zpat_…` | prefix | the platform |
-| A signed token (three parts) | `iss` is the platform's issuer (read unverified, only to route) | the platform |
-| A sealed token, bearer or cookie | the project id in its protected header: the platform's id, or a project's | the platform; or its project's cell if held here; otherwise `401` |
-| A project secret on another project's path | header project differs from the path's | `403 auth.project_mismatch` (`sess.project_mismatch` for a session), nothing looked up |
+| `zpat_…` | prefix | asked of the platform |
+| A signed token (three parts) | `iss` (read unverified, only to route) | the platform's issuer: asked of the platform; any other: `401` |
+| A sealed token, bearer or cookie, naming the platform | the platform's id in its protected header | asked of the platform |
+| A sealed token naming another project | a project id in its header that differs from the path's | `403 auth.project_mismatch`, nothing looked up |
+| A sealed token naming the path's project | the path's project id in its header | decrypted and checked by the cell |
+
+The header names the project, not whether the token is a session or an
+access token, so a mismatch found before decrypting is always
+`auth.project_mismatch`. `sess.project_mismatch` keeps its place after the
+session is read, on `/sessions/me` and `/users/me`.
 
 Every token a project seals carries its project id in the JWE protected
 header, which the content encryption authenticates, so it cannot be
@@ -172,25 +219,26 @@ or are reissued.
 A per-client-address limit sits in front of the call to the platform.
 CSRF checks stay in the cell.
 
-### 5. Caching, and what a revocation waits for
+### 6. Caching, and what a revocation waits for
 
-- A cell keeps a bundle in memory for `cache_for` (10 s), keyed by the
-  credential's SHA-256, never past the credential's expiry. Refusals are
-  kept 1 s; errors never. Nothing pushes invalidations to cells.
-- A sign-out, a revoked PAT, a person removed from a team or a platform
-  role removed takes effect on cells within **10 s**. A role changed on a
-  project takes effect at once, since the project's cell holds it.
+- A cell keeps the platform's answer in memory for `cache_for` (10 s),
+  keyed by the credential's SHA-256 and the project, never past the
+  credential's expiry. Refusals are kept 1 s; errors never. Nothing pushes
+  invalidations to cells.
+- A sign-out, a revoked PAT, a role on a project removed, a person removed
+  from a team, a platform role removed or a person deactivated takes
+  effect on cells within **10 s**. On the platform's own paths it takes effect at once.
 - When the platform cannot be reached within 800 ms, a request with a
   platform credential gets `503 platform.unavailable` with `Retry-After`,
   never 401 or 403, so nobody is signed out by an outage. Only a `GET`
-  whose bundle is cached and at most 60 s old is still served; every
+  whose answer is cached and at most 60 s old is still served; every
   write gets the 503. So a revocation may take **60 s** to stop reads
   while the platform is down.
 - A customer project's own traffic (its end users, its secrets) never
   waits on the platform. When the platform is down, nobody manages
   projects in any region; customers' sign-ins go on everywhere.
 
-### 6. Cells are enrolled, and every call is signed
+### 7. Cells are enrolled, and every call is signed
 
 1. A platform admin adds a cell from their own session (the class of
    ADR 098's `/platform/admins`): `zitadel platform cell add us1
@@ -210,19 +258,21 @@ expires. A cell rotates its key with `POST /_cp/v1/cells/{id}/keys`,
 signed with the old one, with an overlap. `/_cp/v1/…` is rate-limited
 per cell and per client address behind it.
 
-What the platform may ask a cell is a fixed list: create a project
-(`PUT /_cell/v1/projects/{id}`), abandon one, the last-admin check, and
-an invitation's lookup, accept and reject on behalf of a person, carrying
-that person's bundle.
+The calls are a fixed list. A cell asks the platform: `authorize` (§3),
+`projects/{id}/summary`, the claim's completion, a project's deletion and
+`events` (§4), `cells/join` and `cells/{id}/keys`. The platform asks a
+cell: create a project (`PUT /_cell/v1/projects/{id}`, idempotent by id)
+and abandon one.
 
 A cell is `pending`, `active`, `draining` or `retired`. New projects go
 only to `active` cells; `retired` cells are refused.
 
 `/_cp/v1/…` and `/_cell/v1/…` are server-to-server paths outside the
 public OpenAPI document; this record is their reference, and they change
-with the release that serves both sides.
+with the release that serves both sides. The `residency` field, the
+`cell.*` errors and `platform.unavailable` are new to the public API.
 
-### 7. A project call reaches its cell, or no cell
+### 8. A project call reaches its cell, or no cell
 
 - **The cell is in the id.** A project created in a deployment with cells
   gets `proj_<cell>_<ulid>` (`proj_eu1_01J…`), and every id check takes
@@ -231,18 +281,21 @@ with the release that serves both sides.
   id. An id without a cell (every project created before this record,
   every project of an `all` server) belongs to the default cell.
 - **The edge** sends `/api/v1/platform/…`, `POST /api/v1/projects`,
-  `/api/v1/projects/query`, `/api/v1/mcp` and console sign-in to the
-  platform, and every path naming a project to that project's cell: the
-  API, `/oauth/{id}`, its well-known documents, its IdP callbacks and its
-  MCP endpoint. It drops `X-Zitadel-*` headers a client sent.
-- **IdP callbacks and invitation links name the project:** the callback
-  becomes `/idp/{project_id}/{slug}/callback` (served under the same
-  `/__nextgen` prefix as today), and the console's invitation link
-  `/invitations/{project_id}/accept#token=…`, the token still in the
-  fragment. Customers register the new redirect URI.
+  `/api/v1/projects/query`, a project's `role_assignments`, `members` and
+  `invitations`, `/api/v1/mcp` and console sign-in to the platform, and
+  every other path naming a project to that project's cell: the API,
+  `/oauth/{id}`, its well-known documents, its IdP callbacks and its MCP
+  endpoint. It drops `X-Zitadel-*` headers a client sent.
+- **IdP callbacks name the project:** the callback becomes
+  `/idp/{project_id}/{slug}/callback` (served under the same `/__nextgen`
+  prefix as today). Customers register the new redirect URI.
 - **A project's MCP tools** are served by its cell at
   `/api/v1/projects/{project_id}/mcp`, with the same `/x/{set}` and
-  `/readonly` suffixes, and take their project from the URL.
+  `/readonly` suffixes, and take their project from the URL. That URL is
+  the resource (RFC 8707) a token for a project's tools is issued for. A
+  tool whose
+  operation the edge routes to the platform (a project's roles, members,
+  invitations) is sent on to the platform as the edge would send it.
   `/api/v1/mcp` on the platform keeps the platform's own tools. The
   platform relays no project's data, so a project's data never crosses
   into another region on its way.
@@ -252,14 +305,21 @@ with the release that serves both sides.
   exist. A cell never relays.
 - **Project create** (`POST /api/v1/projects` with `residency`): the
   platform picks an active cell of that jurisdiction, mints the id,
-  records the project `reserving`, asks the cell to create it with the
-  creator's bundle (idempotent by id; the cell writes the project, its
-  keys and the creator's role in one transaction), then marks it
-  `active` and writes the index row. A sweeper settles a create that
-  stopped half way. In `all` it is one transaction, as today.
-- `POST /api/v1/platform/search` searches the platform's data only.
+  records the project `reserving`, asks the cell to create it (idempotent
+  by id; the cell writes the project and its keys and answers with the
+  project's secret), then, in one transaction, marks it `active` and, when
+  a person creates it, records their team as the one holding it. A
+  project created before sign-in has no holding team until it is claimed.
+  A retried create whose first answer was lost gets no secret: the cell
+  never mints a second one, and the platform abandons that id and creates
+  under a new one. A sweeper settles a create that stopped half way. In
+  `all` it is one transaction, as today.
+- **Search names its project.** `POST /api/v1/platform/search` searches
+  the platform's data; a project's search is served by its cell at
+  `/api/v1/projects/{id}/search`. Searching the newest 10 of a person's
+  projects at once (ADR 087 §6) stays in `all` only.
 
-### 8. What a cell can see
+### 9. What a cell can see
 
 A platform credential reaches the cell as the client sent it, so a cell
 could replay a person's console session. Cells the hosted cloud runs are
@@ -273,7 +333,7 @@ In the hosted cloud every production cell is a Vercel project of its own
 with only its own secrets, since the services of one Vercel project share
 their environment.
 
-### 9. The hosted cloud's first step
+### 10. The hosted cloud's first step
 
 Today's server in `fra1` and its database become the `platform` role with
 a built-in cell `eu1`: same data, same ids, no migration, and `eu1` is the
@@ -290,9 +350,16 @@ database of its own is a migration for later.
 
 ### Positive
 
-- A cell stores no platform data and holds no platform login or key.
-- Decisions run in one place, on one catalog, with the code `all` runs.
-  Role assignments need no forwarding and no second writer.
+- A cell holds no platform data, login or key, and its graph no platform
+  id; platform ids reach it only as opaque actor names.
+- The hierarchy of roles is evaluated in one graph, on one database: a
+  platform admin's or a team's reach over projects needs nothing copied
+  into cells.
+- A project's access is written in one place. The rule that a holding team
+  keeps an admin, `listMyProjects` and removing a person everywhere are
+  single-database queries on the platform.
+- Decisions about a project's resources stay in the cell, with the
+  resolver `all` runs, so list filters and `ListObjects` keep their join.
 - Customers' end users never depend on the platform being up.
 - The platform and cells meet at a versioned HTTP contract, not at each
   other's tables, so a cell can run in another network or cloud.
@@ -302,38 +369,46 @@ database of its own is a migration for later.
 ### Negative
 
 - A console call on a far cell pays one round trip to the platform per
-  credential per 10 s: 160 to 230 ms from `iad1` to `fra1` through Vercel,
-  measured in December 2026.
-- Revocation takes up to 10 s on cells, and up to 60 s for reads while
-  the platform is down.
+  credential and project per 10 s: 160 to 230 ms from `iad1` to `fra1`
+  through Vercel, measured in December 2026. Opening several projects
+  pays it once for each.
+- Granting or removing a role on a project takes up to 10 s on its cell,
+  like every revocation, and up to 60 s for reads while the platform is
+  down.
+- Managing a project's access always goes to the platform, wherever the
+  project is; a US project's members are edited in `fra1`.
 - The platform is a single point of failure for managing projects in
   every region.
 - More moving parts than one database: the client, the `/_cp` calls,
-  enrollment, signing, the outbox and index, the last-admin check, the
-  tombstone sweep.
-- Every client breaks once more: IdP redirect URIs, invitation links,
-  project MCP URLs, and `listMyProjects` without cell-only fields.
+  enrollment, signing, the project summary and the outbox a cell sends,
+  the create sweeper.
+- Every client breaks once more: IdP redirect URIs, project MCP URLs,
+  `listMyProjects` without cell-only fields, `getProject` without its
+  holding team, and search across projects in a deployment with cells.
 - A project never moves to another cell under the same id.
 
 ## Alternatives considered
 
+- **Role assignments of platform people in the cell.** The cell would
+  hold the assignments and decide alone, with only "who is this" from the
+  platform. But a cell would store platform user and team ids, the
+  platform would need an index of every cell's assignments to list a
+  person's projects, cells would have to ask the platform about other
+  people (lookups, references, team expansion), and the rule that a
+  holding team keeps an admin would span two databases. Chosen first,
+  replaced the same day.
 - **Cells read a replica of the platform's database.** Local reads, no
   call per credential; but every cell holds every platform row and a login
   to read them, table changes take two releases, and replication has to
   cross networks. Possible later on the platform's side, as regional
-  readers of the same `/_cp/v1/principal`, without changing cells.
+  readers answering the same `/_cp/v1/authorize`, without changing cells.
 - **The platform decides each check.** The cell would send the resource's
   scope with every question. The resolver's list filters and
   `ListObjects` join assignments with the resource scope index in one
   query, which the platform cannot do without the cell's data.
-- **Role assignments of platform people in the platform.** Listing a
-  person's projects would be one query without an index, but every
-  assignment write, its checks against the cell's resources and its
-  cleanup would cross to the platform, and every check would need the
-  assignments back.
 - **Signed tickets the console fetches per project.** No call from the
   cell, but a second credential to mint, carry and revoke. Kept for cells
-  run by someone else (§8).
+  run by someone else (§9).
 - **No cell in the id, a placement lookup at the edge.** Projects could
   move, at 2 to 10 ms and a cache per request, and with a lookup that can
   fail. Rejected: moves are rare and residency is the promise.
@@ -345,3 +420,5 @@ database of its own is a migration for later.
   the right cell.
 - Trace context over the hop (ADR 080) and the metrics a cell reports for
   it (latency, cache hits).
+- Whether access changes are also written into the project's own events
+  (§4).

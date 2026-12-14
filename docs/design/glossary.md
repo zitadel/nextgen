@@ -239,11 +239,11 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 | Term | Meaning |
 |---|---|
 | **role** (of a server) | What one server is: `all` (the platform and every project, the default), `platform` or `cell`. Set by `NEXTGEN_ROLE`. |
-| **platform** (role) | The server that holds the platform project and the registry of where every project lives, and creates projects. Prose may say "control plane"; the term is "platform". |
+| **platform** (role) | The server that holds the platform project, every role platform people hold on projects and the registry of where every project lives; it creates projects and serves their access. Prose may say "control plane"; the term is "platform". |
 | **cell** | A server with a database of its own that holds customer projects of one jurisdiction, named by a code (`eu1`, `us1`) that new project ids carry (`proj_eu1_…`). |
 | **built-in cell** | A cell inside the platform's own server and database (`eu1` in the hosted cloud at first). |
-| **principal bundle** | What the platform answers a cell about a platform credential: who it is, active or not, teams, team roles, platform relations, ceiling. Not a credential. |
-| **access index** | The platform's derived copy of which platform people and teams hold roles on which project, pushed by cells. |
+| **platform graph** | The platform's part of the authorization model: platform people, agents and teams, their team and platform roles, and every role they hold on a customer project. |
+| **grant set** | The roles a platform principal holds on one project after the platform graph is expanded, each with its path; the platform answers it to a cell with the principal. Not a credential. |
 
 ---
 
