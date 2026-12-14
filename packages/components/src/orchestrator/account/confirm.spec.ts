@@ -111,6 +111,20 @@ describe("renderConfirmed", () => {
     },
   );
 
+  accountTest("describes the question group by its question", async ({ api, mount }) => {
+    api.use();
+    section = confirmSection(REMOVE, { count: 0 });
+    const element = mount("test-confirm-element");
+
+    (await found<ZlButton>(element, '[data-ask="remove"]')).click();
+
+    const group = await found(element, ".account-confirm");
+    const describedBy = group.getAttribute("aria-describedby") ?? "";
+    expect(element.shadowRoot?.querySelector(`[id="${describedBy}"]`)?.textContent?.trim()).toBe(
+      REMOVE.question,
+    );
+  });
+
   accountTest("does not name the question group after its question", async ({ api, mount }) => {
     api.use();
     section = confirmSection(REMOVE, { count: 0 });

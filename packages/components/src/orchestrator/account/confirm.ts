@@ -82,8 +82,13 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
   const ready =
     typed === undefined || context.typed.trim().toLowerCase() === typed.phrase.toLowerCase();
   return html`
-    <div part="confirm" class="account-confirm" role="group">
-      <span part="confirm-question">${action.question}</span>
+    <div
+      part="confirm"
+      class="account-confirm"
+      role="group"
+      aria-describedby="confirm-${action.key}-question"
+    >
+      <span part="confirm-question" id="confirm-${action.key}-question">${action.question}</span>
       ${
         typed
           ? html`<zl-field
