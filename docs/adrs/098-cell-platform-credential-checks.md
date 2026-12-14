@@ -161,10 +161,26 @@ raises the platform epoch, and the control plane's introspection refuses
 every credential created before it. Cells keep no epoch: within 30 s they
 stop accepting what the control plane refuses.
 
-### 10. One server has none of this
+### 10. Two deployments, one seam
 
-A server without cells checks credentials and access on its own database,
-in process. There is no call, no cache and no epoch to carry.
+Most deployments are one server; the hosted cloud runs cells. Both use the
+same code: the resolver's `Remote` and the function that finds a request's
+person are answered either in process or over HTTP, and configuration
+alone chooses.
+
+|                          | One server (self-hosted)            | A cell in the hosted cloud, or off Vercel                        |
+| ------------------------ | ----------------------------------- | ---------------------------------------------------------------- |
+| Who answers              | The server, on its own database     | The control plane over HTTP; in process where it runs beside the cell (the lead region) |
+| What it is configured with | Nothing for this                  | The control plane's URL and the cell's own key, no database DSN of the control plane |
+| Cache                    | None                                | Yes answers, 30 s per instance                                   |
+| A revocation takes effect | On the next request                | Within 30 s                                                      |
+| Control plane unreachable | Not a case                         | 503 for platform accounts once kept answers expire               |
+
+A self-hosted server never sets a control plane URL and never takes the
+HTTP path. A self-hoster who runs cells later configures them as the cloud
+does. One contract test asks both answerers the same questions, so they
+cannot drift apart; the run without cells stays the release gate (ADR 097
+§8), and a lane with a control plane and two cells covers the HTTP path.
 
 ## Consequences
 
