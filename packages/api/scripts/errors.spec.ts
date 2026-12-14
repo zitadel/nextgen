@@ -125,12 +125,15 @@ describe("errorSites", () => {
 });
 
 describe("errorsSource", () => {
-  it("makes a class extending its status's class, and a lookup entry for it", () => {
+  it("makes a class of its status's class for each code", () => {
     const source = errorsSource([{ code: "proj.not_found", status: 404 }]);
 
-    expect(source).toContain('import { HttpNotFoundError } from "../runtime/api-error";');
-    expect(source).toContain("export class ProjNotFoundError extends HttpNotFoundError {");
-    expect(source).toContain('"proj.not_found": ProjNotFoundError,');
+    expect(source).toContain(
+      'import { errorCodeClass, HttpNotFoundError } from "../runtime/api-error";',
+    );
+    expect(source).toContain(
+      'export const ProjNotFoundError = /* @__PURE__ */ errorCodeClass(HttpNotFoundError, "proj.not_found");',
+    );
   });
 
   it("refuses a status that has no status class", () => {

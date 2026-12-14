@@ -1,4 +1,3 @@
-import { errorClassFor } from "../generated/errors";
 import { API_PREFIX, apiBaseUrl } from "./base-url";
 import { ApiError, HttpClientError, HttpServerError, statusErrors } from "./api-error";
 import type { ZitadelClient } from "./client";
@@ -116,12 +115,11 @@ export function customFetch(client: ZitadelClient, operation: string) {
 }
 
 /**
- * The error a failing response throws: the class of its error code when the
- * code has one and the response's status is that class's status; otherwise the
- * class of the status; otherwise {@link HttpClientError} or
+ * The error a failing response throws: the class of the status; otherwise {@link HttpClientError} or
  * {@link HttpServerError} by the status's range; otherwise a plain
  * {@link ApiError}. So `x instanceof HttpNotFoundError` holds exactly when
- * `x.status` is `404`.
+ * `x.status` is `404`. The class of an error code, such as `ProjNotFoundError`,
+ * matches the same instance through its own `instanceof` test.
  *
  * @param status - The HTTP status of the response.
  * @param url - The request URL.
@@ -137,10 +135,6 @@ export function createApiError(
   message: string,
   requestId?: string,
 ): ApiError {
-  const coded = errorClassFor(apiErrorCode(body));
-  if (coded !== undefined && coded.status === status) {
-    return new coded(status, url, body, message, requestId);
-  }
   const Status = statusErrors[status];
   if (Status !== undefined) {
     return new Status(status, url, body, message, requestId);

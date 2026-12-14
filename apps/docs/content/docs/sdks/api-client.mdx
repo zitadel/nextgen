@@ -65,7 +65,7 @@ A `ZitadelClient` is one immutable connection: the base URL, the token, and any 
 
 `getProject` sends `GET /projects/{project_id}` with the secret as a bearer token. It resolves to the project, with fields such as `id`, `name` and `origins`. Run the script with the variables from `.env.local` in its environment.
 
-If the secret is missing or wrong, the server answers `401` and the call throws an `HttpUnauthorizedError`. If the project ID names no project, the server answers `404` and the call throws an `HttpNotFoundError`, here as its subclass `ProjNotFoundError`. Every one of them is an `ApiError`, with `status` and `body`.
+If the secret is missing or wrong, the server answers `401` and the call throws an `HttpUnauthorizedError`. If the project ID names no project, the server answers `404` and the call throws an `HttpNotFoundError`, which `instanceof ProjNotFoundError` also matches. Every one of them is an `ApiError`, with `status` and `body`.
 
 ## Entry points
 
