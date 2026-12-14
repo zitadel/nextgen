@@ -12,6 +12,15 @@ const release = plan({
   run: need("GITHUB_RUN_ID"),
   attempt: need("GITHUB_RUN_ATTEMPT"),
 });
+if (
+  release.target === "preview" &&
+  release.name === "nextgen-cf-pr-4022" &&
+  process.env.CF_WASM_BENCH_SHA256
+) {
+  if (!/^[a-f0-9]{64}$/.test(process.env.CF_WASM_BENCH_SHA256))
+    throw new Error("Invalid benchmark digest");
+  release.benchmarkHash = process.env.CF_WASM_BENCH_SHA256;
+}
 const { services } = JSON.parse(readFileSync(join(source, "vercel.json"), "utf8"));
 const policy = services.console.headers
   .flatMap((group) => group.headers)

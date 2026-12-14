@@ -26,20 +26,24 @@ try {
   }
   const url = prepare(release, keys, temporary);
   const secrets = join(temporary, "secrets.json");
-  writeFileSync(secrets, JSON.stringify({ ...keys, CLOUD_DATABASE_URL: url }), { mode: 0o600 });
-  cloudflare(
-    [
-      "deploy",
-      "--prebuilt",
-      "--secrets-file",
-      secrets,
-      "--durable-objects-code-update-mode",
-      "immediate",
-    ],
-    { cwd: join(dir, "api") },
-  );
-  // Publish the only externally reachable Worker last. The API is the only
-  // service that ever receives the secrets file.
+  writeFileSync(secrets, JSON.stringify({ ...keys, CLOUD_DATABASE_URL: url }), {
+    mode: 0o600,
+  });
+  for (const unit of release.benchmarkHash ? ["wasm", "api"] : ["api"]) {
+    cloudflare(
+      [
+        "deploy",
+        "--prebuilt",
+        "--secrets-file",
+        secrets,
+        "--durable-objects-code-update-mode",
+        "immediate",
+      ],
+      { cwd: join(dir, unit) },
+    );
+  }
+  // Publish the only externally reachable Worker last. Only the private
+  // API implementations receive the secrets file.
   cloudflare(["deploy", "--prebuilt"], { cwd: join(dir, "gateway") });
 } finally {
   rmSync(temporary, { recursive: true, force: true });

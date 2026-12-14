@@ -3,6 +3,7 @@ import release from "./release.json" with { type: "json" };
 import { route } from "./routes.mjs";
 
 type Env = {
+  WASM?: Fetcher;
   API: DurableObjectNamespace<Zitadel>;
   CLOUD_DATABASE_URL: string;
   MASTER_KEY_PEM_B64: string;
@@ -80,6 +81,27 @@ async function serve(req: Request, env: Env) {
   if (!route(new URL(req.url).pathname).api) return new Response(null, { status: 404 });
 
   try {
+    if (env.WASM && release.benchmarkHash) {
+      const cookies = (req.headers.get("Cookie") ?? "").split(";").map((c) => c.trim());
+      const choice = cookies.filter((c) => c.startsWith("__Host-ng4022="));
+      if (choice.length) {
+        const token = choice[0].slice("__Host-ng4022=".length);
+        if (choice.length !== 1 || !/^[0-9a-f]{64}$/.test(token))
+          return new Response(null, { status: 403 });
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+        if (new Uint8Array(hash).toHex() !== release.benchmarkHash)
+          return new Response(null, { status: 403 });
+        const next = new Request(req);
+        const remaining = cookies.filter((c) => c !== choice[0]).join("; ");
+        if (remaining) next.headers.set("Cookie", remaining);
+        else next.headers.delete("Cookie");
+        const res = await env.WASM.fetch(next);
+        const result = new Response(res.body, res);
+        result.headers.set("Cache-Control", "no-store");
+        result.headers.set("X-Nextgen-Engine", "wasm");
+        return result;
+      }
+    }
     // A running container keeps its original image and secrets. A new release
     // needs a new object even if the PR and database are unchanged.
     const ns = env.API.jurisdiction("eu");
@@ -89,7 +111,10 @@ async function serve(req: Request, env: Env) {
 
     return result;
   } catch {
-    console.error({ event: "slot_failed", request_id: req.headers.get("X-Vercel-Id") });
+    console.error({
+      event: "slot_failed",
+      request_id: req.headers.get("X-Vercel-Id"),
+    });
     return unavailable();
   }
 }

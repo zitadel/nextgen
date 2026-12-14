@@ -45,7 +45,11 @@ test("only the exact public preview omits the Access credentials", (t) => {
   t.after(() => {
     process.env = original;
   });
-  process.env = { ...original, CF_ACCESS_CLIENT_ID: "client", CF_ACCESS_CLIENT_SECRET: "test" };
+  process.env = {
+    ...original,
+    CF_ACCESS_CLIENT_ID: "client",
+    CF_ACCESS_CLIENT_SECRET: "test",
+  };
   const release = plan(config);
   assert.equal(accessHeaders(release, release.host), undefined);
   for (const host of ["", "*.example.workers.dev", plan({ ...config, pr: "123" }).host])
@@ -120,6 +124,8 @@ test("cleanup rechecks expiry and selects only the exact PR and its objects", ()
       `${name}-api`,
       `${name}-public`,
       `${name}-console`,
+      `${name}-wasm`,
+      `${name}-wasm-other`,
       `${name}-public-other`,
       `${preview("123").name}-console`,
     ].map((name, i) => ({
@@ -127,7 +133,7 @@ test("cleanup rechecks expiry and selects only the exact PR and its objects", ()
       id: String(i),
       deployed_on: i === 1 ? new Date(now).toISOString() : old,
     })),
-    images: [name, `${name}-api`, preview("123").name, "nextgen-cf2"].map((n) => ({
+    images: [name, `${name}-api`, `${name}-wasm`, preview("123").name, "nextgen-cf2"].map((n) => ({
       name: `${prefix + n}-base`,
       tags: ["abcdef012345"],
     })),
@@ -140,8 +146,12 @@ test("cleanup rechecks expiry and selects only the exact PR and its objects", ()
   assert.deepEqual(candidates(inv, now), ["12"]);
   assert.deepEqual(resources("12", inv), {
     worker: inv.workers[0],
-    services: inv.workers.slice(11, 14),
-    tags: [`${prefix + name}-base:abcdef012345`, `${prefix + name}-api-base:abcdef012345`],
+    services: inv.workers.slice(11, 15),
+    tags: [
+      `${prefix + name}-base:abcdef012345`,
+      `${prefix + name}-api-base:abcdef012345`,
+      `${prefix + name}-wasm-base:abcdef012345`,
+    ],
     ids: ["abc1"],
   });
   inv.workers[0].deployed_on = new Date(now).toISOString();

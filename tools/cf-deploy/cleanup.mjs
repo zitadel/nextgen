@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { checkName, previewMigrator } from "./database.mjs";
 import { cloudflare, lifetime, need, preview, pscale, run, workerPattern } from "./lifecycle.mjs";
 
-const repository = /^cloudflare-build\/[a-f0-9]{12}\/(nextgen-cf-pr-[1-9]\d{0,9})(?:-api)?-base$/;
-const servicePattern = /^(nextgen-cf-pr-([1-9]\d{0,9}))-(?:api|console|public)$/;
+const repository =
+  /^cloudflare-build\/[a-f0-9]{12}\/(nextgen-cf-pr-[1-9]\d{0,9})(?:-api|-wasm)?-base$/;
+const servicePattern = /^(nextgen-cf-pr-([1-9]\d{0,9}))-(?:api|console|public|wasm)$/;
 const roleName = /^ng_cf_pr_([1-9]\d{0,9})_\d+_\d+$/;
 
 function list(args) {
@@ -92,9 +93,11 @@ export function resources(pr, { workers, images, roles }) {
 }
 
 function removeServices(services) {
-  for (const worker of services) {
+  for (const worker of services.toSorted(
+    (a, b) => Number(a.name.endsWith("-wasm")) - Number(b.name.endsWith("-wasm")),
+  )) {
     const args = ["workers", "delete", worker.id, "--force"];
-    if (worker.name.endsWith("-api")) args.push("--delete-containers");
+    if (/-(?:api|wasm)$/.test(worker.name)) args.push("--delete-containers");
     cloudflare(args);
   }
 }

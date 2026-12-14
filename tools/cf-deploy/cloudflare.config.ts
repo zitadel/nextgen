@@ -35,7 +35,11 @@ function project() {
       worker: {
         ...shared,
         name: workers.console,
-        assets: { runWorkerFirst: true, htmlHandling: "none", notFoundHandling: "none" },
+        assets: {
+          runWorkerFirst: true,
+          htmlHandling: "none",
+          notFoundHandling: "none",
+        },
         env: { ASSETS: bindings.assets() },
       },
     });
@@ -43,7 +47,9 @@ function project() {
   const api = defineContainer({
     name: workers.api,
     schedulingPolicy: "durable-object",
-    images: { base: { dockerfile: "./image/Dockerfile", buildContext: "./image" } },
+    images: {
+      base: { dockerfile: "./image/Dockerfile", buildContext: "./image" },
+    },
     observability: { logs: { enabled: true } },
   });
   return defineConfig({
@@ -52,12 +58,20 @@ function project() {
       name: workers.api,
       placement: { region: "aws:eu-central-1" },
       env: {
-        API: bindings.durableObject({ worker: workers.api, exportName: "Zitadel" }),
+        ...(release.benchmarkHash
+          ? { WASM: bindings.worker({ worker: release.name + "-wasm" }) }
+          : {}),
+        API: bindings.durableObject({
+          worker: workers.api,
+          exportName: "Zitadel",
+        }),
         CLOUD_DATABASE_URL: bindings.secret(),
         MASTER_KEY_PEM_B64: bindings.secret(),
         CRON_SECRET: bindings.secret(),
       },
-      exports: { Zitadel: exports.durableObject({ storage: "sqlite", container: api }) },
+      exports: {
+        Zitadel: exports.durableObject({ storage: "sqlite", container: api }),
+      },
     },
     containers: [api],
   });

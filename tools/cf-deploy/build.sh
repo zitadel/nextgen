@@ -30,6 +30,9 @@ done
 node "$tools/stage.mjs" "${units[@]}"
 export PATH="$tools/node_modules/.bin:$PATH"
 for unit in "${units[@]}"; do
+  if [[ "$unit" == api && "$TARGET" == preview && "${PR:-}" == 4022 && -n "${CF_WASM_BENCH_SHA256:-}" ]]; then
+    bash "$tools/wasm/build.sh"
+  fi
   if [[ "$unit" == public ]]; then
     node scripts/render-builtin-schemas.mjs --out "$tools/dist/public/public"
     # Generates the docs inputs (OpenAPI, CLI reference, examples) and builds dependencies.

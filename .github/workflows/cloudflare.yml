@@ -98,6 +98,8 @@ jobs:
           go-version-file: ${{ env.SOURCE }}/apps/api/go.mod
           cache: false
       - name: Build the release and preview sites without deploy credentials
+        env:
+          CF_WASM_BENCH_SHA256: ${{ vars.CF_WASM_BENCH_SHA256 }}
         run: |
           cd "$SOURCE"
           pnpm install --frozen-lockfile --filter @zitadel/console... --filter @zitadel/cloud-console... --filter @zitadel/cloud... --filter @zitadel/docs... --filter @zitadel/website... --filter @zitadel/source --os=current --cpu=current
