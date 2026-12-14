@@ -108,6 +108,16 @@ describe("the styling hooks of the account page (chromium)", () => {
     await expect.poll(() => assigned(section?.shadowRoot, "actions")).toBe(1);
   });
 
+  it("takes a section that a wrapper element holds as its tab", async ({ worker }) => {
+    serveSessions(worker, []);
+
+    const profile = mount(`<div data-frame><zitadel-my-sessions></zitadel-my-sessions></div>`);
+
+    await expect
+      .poll(() => profile.querySelector("[data-frame]")?.getAttribute("slot"))
+      .toBe("sessions");
+  });
+
   it("shows every tab on a wide screen, without a sideways scroll", async ({ worker }) => {
     serveSessions(worker, []);
     await page.viewport(1024, 768);

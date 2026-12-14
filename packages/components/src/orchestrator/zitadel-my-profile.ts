@@ -34,6 +34,23 @@ function unset<Value>(value: Value, passed: Value | undefined): boolean {
 type HandedSettings = Partial<MyTabProps>;
 
 /**
+ * The section a child of the page stands for: the child itself, or the one section a wrapper holds.
+ * A framework wrapper, such as an Angular host element, sits between the page and its section.
+ *
+ * @param child - A child of the page.
+ * @returns The section, or `undefined` when the child holds none, or more than one.
+ */
+function sectionOf(child: Element): ZitadelMyElement | undefined {
+  if (child instanceof ZitadelMyElement) {
+    return child;
+  }
+  const inner = Array.from(child.children).filter((grandchild): grandchild is ZitadelMyElement => {
+    return grandchild instanceof ZitadelMyElement;
+  });
+  return inner.length === 1 ? inner[0] : undefined;
+}
+
+/**
  * The DOM id of a tab's button, which its panel names as its label.
  *
  * @param tab - The tab.
@@ -360,15 +377,16 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     const seen = new Set<string>();
     const nested: ZitadelMyElement[] = [];
     for (const child of Array.from(this.children)) {
-      if (!(child instanceof ZitadelMyElement)) {
+      const section = sectionOf(child);
+      if (!section) {
         continue;
       }
-      const { id } = child.section;
+      const { id } = section.section;
       if (seen.has(id)) {
         continue;
       }
       seen.add(id);
-      nested.push(child);
+      nested.push(section);
       if (child.getAttribute("slot") !== id) {
         child.setAttribute("slot", id);
       }
