@@ -37,7 +37,7 @@ func stubDBWithSchemas(t *testing.T, schemas ...*domain.JSONSchema) *service.DB 
 	stmts.EXPECT().NewManagedID(gomock.Any()).DoAndReturn(func(prefix string) (string, error) {
 		return ids.New(prefix)
 	}).AnyTimes()
-	stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
+	stmts.EXPECT().InsertSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
 		if sess.ID == "" {
 			sess.ID = "sess_1" // storage assigns the id; simulate it here
 		}
@@ -508,7 +508,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 		pool := servicemocks.NewMockPool(ctrl)
 		stmts := servicemocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
-		stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+		stmts.EXPECT().InsertSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 		stubUserSchemas(stmts, testUserSchema)
 		if authRequestID != nil {
 			read := stmts.EXPECT().GetAuthRequest(gomock.Any(), def.ProjectID, *authRequestID)
@@ -679,7 +679,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
-			stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			stmts.EXPECT().InsertSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 			stubUserSchemas(stmts, testUserSchema)
 			if tt.session != nil || tt.sessionErr != nil {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), def.ProjectID, "sess_live").Return(tt.session, tt.sessionErr)
@@ -780,8 +780,8 @@ func TestFlowService_Start_PreservesProvidedSessionID(t *testing.T) {
 	state := &flowengine.State{ProjectID: def.ProjectID}
 	sm := &fakeStateMachine{startResult: flowengine.StepResult{State: state, Step: &flowengine.Step{}}}
 
-	// No CreateSession is wired: supplying a session must reuse it, so any call
-	// to CreateSession fails the test (proving no new session is created and the
+	// No InsertSession is wired: supplying a session must reuse it, so any
+	// call to InsertSession fails the test (proving no new session is created and the
 	// existing session's user agent is left untouched).
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -813,7 +813,7 @@ func TestFlowService_Start_PersistsSession(t *testing.T) {
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
 	stubUserSchemas(stmts, testUserSchema)
-	stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
+	stmts.EXPECT().InsertSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
 		// With no supplied session, Start persists one for the flow's project.
 		// The anonymous/building nature of a new session is domain.NewSession's
 		// contract, covered by the domain and stmttest suites.
@@ -843,7 +843,7 @@ func TestFlowService_Start_RecordsUserAgent(t *testing.T) {
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
 	stubUserSchemas(stmts, testUserSchema)
-	stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
+	stmts.EXPECT().InsertSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
 		// The request's user agent is recorded on the session the flow creates.
 		require.NotNil(t, sess.UserAgent)
 		assert.Equal(t, "203.0.113.9", sess.UserAgent.IP)
@@ -901,7 +901,7 @@ func TestFlowService_Submit_RefetchesDefinitionAndCallsProcess(t *testing.T) {
 	state := &flowengine.State{
 		ID:            "flow_1",
 		ProjectID:     def.ProjectID,
-		Progress:      flowengine.Progress{DefinitionID: def.ID},
+		DefinitionID:  def.ID,
 		AuthAttemptID: "att_1",
 	}
 	_, err := svc.Submit(t.Context(), service.SubmitFlowRequest{
@@ -931,7 +931,7 @@ func TestFlowService_Submit_PropagatesHandoffToken(t *testing.T) {
 		State: &flowengine.State{
 			ID:            "flow_1",
 			ProjectID:     def.ProjectID,
-			Progress:      flowengine.Progress{DefinitionID: def.ID},
+			DefinitionID:  def.ID,
 			AuthAttemptID: "att_1",
 		},
 		Action: "submit",
@@ -957,7 +957,7 @@ func TestFlowService_Submit_PropagatesSSOReturnAndBindingNonce(t *testing.T) {
 		State: &flowengine.State{
 			ID:            "flow_1",
 			ProjectID:     def.ProjectID,
-			Progress:      flowengine.Progress{DefinitionID: def.ID},
+			DefinitionID:  def.ID,
 			AuthAttemptID: "att_1",
 		},
 		Action:        domain.FlowActionSSO,
@@ -974,9 +974,9 @@ func TestFlowService_GetStep_CallsRender(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 	repo := stubGetFlowDefinition(t, def)
 	state := &flowengine.State{
-		ID:        "flow_1",
-		ProjectID: def.ProjectID,
-		Progress:  flowengine.Progress{DefinitionID: def.ID},
+		ID:           "flow_1",
+		ProjectID:    def.ProjectID,
+		DefinitionID: def.ID,
 	}
 	sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}}}
 
@@ -993,9 +993,9 @@ func TestFlowService_GetStep_PropagatesHandoffToken(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 	repo := stubGetFlowDefinition(t, def)
 	state := &flowengine.State{
-		ID:        "flow_1",
-		ProjectID: def.ProjectID,
-		Progress:  flowengine.Progress{DefinitionID: def.ID},
+		ID:           "flow_1",
+		ProjectID:    def.ProjectID,
+		DefinitionID: def.ID,
 	}
 	expiresAt := time.Date(2026, 5, 27, 12, 0, 0, 0, time.UTC)
 	sm := &fakeStateMachine{renderResult: flowengine.StepResult{
@@ -1050,7 +1050,7 @@ func (c *countingSignupProtection) Challenge(context.Context, *flowengine.State)
 func TestFlowService_GetStep_PreparesThePuzzleOfAGatedStep(t *testing.T) {
 	for _, gated := range []bool{true, false} {
 		def := newDef("register", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeRegister)
-		state := &flowengine.State{ID: "flow-1", ProjectID: def.ProjectID, Progress: flowengine.Progress{DefinitionID: def.ID}, AuthAttemptID: "att-1"}
+		state := &flowengine.State{ID: "flow-1", ProjectID: def.ProjectID, DefinitionID: def.ID, AuthAttemptID: "att-1"}
 		sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start", SignupRequired: gated}}}
 		protection := &countingSignupProtection{}
 
@@ -1070,7 +1070,7 @@ func TestFlowService_GetStep_PreparesThePuzzleOfAGatedStep(t *testing.T) {
 func TestFlowService_SignupIssuanceCannotDiscardTransition(t *testing.T) {
 	def := newDef("register", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeRegister)
 	def.Steps = []domain.FlowDefinitionStep{{Name: "start", OnSuccess: new(domain.FlowOnSuccessCreateUser)}}
-	state := &flowengine.State{ProjectID: def.ProjectID, Progress: flowengine.Progress{DefinitionID: def.ID}, AuthAttemptID: "attempt"}
+	state := &flowengine.State{ProjectID: def.ProjectID, DefinitionID: def.ID, AuthAttemptID: "attempt"}
 	result := flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start", SignupRequired: true}}
 	sm := &fakeStateMachine{startResult: result, processResult: result, renderResult: result}
 	protection := stubSignupProtection{err: domain.ErrFlowRateLimited()}
@@ -1150,7 +1150,7 @@ func TestFlowService_Start_CreatesASessionOnlyForASignIn(t *testing.T) {
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
 			// Storage mints the session's id.
-			created := stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, session *domain.Session) error {
+			created := stmts.EXPECT().InsertSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, session *domain.Session) error {
 				session.ID = "sess_anonymous"
 				return nil
 			})

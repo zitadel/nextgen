@@ -11,6 +11,6 @@ dist-ssr
 .vinxi
 __unconfig*
 todos.json
-.zitadel/secret
+.zitadel/secret*
 .env*
 !.env.example

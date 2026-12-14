@@ -217,7 +217,7 @@ describe("Lifecycle", () => {
       const { record } = await world.server().start();
 
       expect(record.port).toBe(8081);
-      expect(record.server_url).toBe("http://localhost:8081");
+      expect(record.server_url).toBe("http://127.0.0.1:8081");
     });
 
     it("records the server it started", async () => {

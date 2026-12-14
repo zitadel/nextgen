@@ -144,7 +144,7 @@ export class SignInStore {
    */
   private async load(): Promise<CredentialsFile> {
     try {
-      const text = await File.of(this.path).readIfExists({ credential: true });
+      const text = await File.of(this.path).readIfExists({ sensitive: true });
       const parsed = JSON.parse(text ?? "") as CredentialsFile;
       if (parsed?.version === 1 && typeof parsed.servers === "object" && parsed.servers !== null) {
         return parsed;
@@ -172,9 +172,7 @@ export class SignInStore {
       await folder.chmod(".", 0o700);
     }
     await File.of(this.path).writeText(`${JSON.stringify(file, null, 2)}\n`, {
-      mode: 0o600,
-      atomic: true,
-      credential: true,
+      sensitive: true,
     });
   }
 }
@@ -222,7 +220,7 @@ async function clearStale(lock: string): Promise<void> {
  */
 async function createExclusive(path: string): Promise<boolean> {
   try {
-    await File.of(path).writeText("", { mode: 0o600, exclusive: true, credential: true });
+    await File.of(path).writeText("", { exclusive: true, sensitive: true });
     return true;
   } catch (error) {
     if (isErrno(error, "EEXIST")) {

@@ -129,7 +129,7 @@ export type CommandResult =
       readonly next?: NextSteps<SuggestedCommand>;
       /**
        * Set when the command already printed {@link next} in output of its
-       * own (`setup`'s summary box), so the trailing block would repeat it.
+       * own (`project create`'s summary box), so the trailing block would repeat it.
        */
       readonly nextShown?: StepsShown;
       /** Set when {@link pretty} already says every warning, so none is printed again below it. */
@@ -171,6 +171,8 @@ export type Connection = Readonly<{
   projectId: string;
   server: string;
   environment: Environment;
+  /** Set when the run acts as the person signed in with `zitadel login`, not with the project secret. */
+  asYou?: true;
 }>;
 
 /** How a project command opens its {@link Connection}. */

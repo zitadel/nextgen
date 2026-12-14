@@ -7,6 +7,7 @@ import type { BaseCommand } from "@/cli/core";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { CommandClass } from "@/lib/oclif/command-class";
 import { ServerCommand } from "./server-command";
+import { Folder } from "@/lib/folder";
 
 /** How a command that acts as you is refused when nobody signed in at the server. */
 const NOT_SIGNED_IN_REFUSAL = {
@@ -44,7 +45,7 @@ export function SignedIn<
     ): Promise<string> {
       const environment = await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd,
+        folder: Folder.of(cwd),
         env: process.env,
         serverFlag: typeof flags.server === "string" ? flags.server : undefined,
       });

@@ -1530,7 +1530,7 @@ export interface ZitadelMiddlewareOptions {
    * It is required in practice: with no project, no session counts as signed in, a warning is
    * logged once, and the proxy passes the session cookie of the server through unchanged. Each SDK
    * falls back to the `ZITADEL_PROJECT_ID` environment variable, then to the public project id
-   * variable of its framework, which `zitadel setup` writes to `.env.local`.
+   * variable of its framework, which `zitadel project create` writes to `.env.local`.
    *
    * @defaultValue process.env.ZITADEL_PROJECT_ID
    * @example "296547382910273"

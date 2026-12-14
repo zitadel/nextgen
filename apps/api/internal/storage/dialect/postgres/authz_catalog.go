@@ -80,9 +80,7 @@ type authzCatalogStatements struct{ statement }
 
 func newAuthzCatalogStatements(client queryExecutor) authzCatalogStatements {
 	return authzCatalogStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

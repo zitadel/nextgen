@@ -213,13 +213,13 @@ describe("renderDoctorReport", () => {
 
   describe("when checks of a category disagree", () => {
     const text = report([
-      { name: "framework", status: "warn", message: "a warning" },
-      { name: "dependency", status: "fail", message: "a failure" },
+      { name: "schema", status: "warn", message: "a warning" },
+      { name: "config", status: "fail", message: "a failure" },
       { name: "secret", status: "fail", message: "another" },
     ]);
 
     it("marks the category by the worst of its checks", () => {
-      expect(text).toContain("[✗] App integration");
+      expect(text).toContain("[✗] Project");
     });
 
     it("counts the categories with issues", () => {
@@ -320,24 +320,27 @@ describe("renderDoctorReport", () => {
   describe("in a directory with no project", () => {
     const text = report([pass("port")], { projectConfigured: false });
 
-    it.each(["[-] Project", "no zitadel.json in this directory", "→ npx @zitadel/cli@1.0.0 setup"])(
-      "says %s",
-      (said) => {
-        expect(text).toContain(said);
-      },
-    );
+    it.each([
+      "[-] Project",
+      "no zitadel.json in this directory",
+      "→ npx @zitadel/cli@1.0.0 project create --origin '<url>'",
+    ])("says %s", (said) => {
+      expect(text).toContain(said);
+    });
 
     it("runs no project checks", () => {
       expect(text).not.toContain("Credentials");
     });
 
-    it("carries --cwd in the setup it offers", () => {
+    it("carries --cwd in the project create it offers", () => {
       const typed = report([pass("port")], {
         projectConfigured: false,
         suggest: aSuggest({ cwd: "apps/web" }, "1.0.0"),
       });
 
-      expect(typed).toContain("→ npx @zitadel/cli@1.0.0 setup --cwd apps/web");
+      expect(typed).toContain(
+        "→ npx @zitadel/cli@1.0.0 project create --origin '<url>' --cwd apps/web",
+      );
     });
   });
 

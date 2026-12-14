@@ -10,6 +10,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/muhlemmer/gu"
 )
 
@@ -85,6 +86,27 @@ func (w *webAuthNUser) WebAuthnName() string {
 }
 
 var _ webauthn.User = (*webAuthNUser)(nil)
+
+// PasskeyUserVerificationUnderMFA is the user verification of a passkey
+// sign-in challenge when the release's authentication policy sets
+// mfa_enabled. document is the user schema, nil when it is not known.
+// A user of a schema without password has no other factor to add, so the
+// passkey has to verify the user. Anyone else is asked at least to prefer it.
+func PasskeyUserVerificationUnderMFA(requested string, document *jsonschema.Schema) (string, error) {
+	if document != nil {
+		authMethods, err := NewSchemaReader(document).AuthMethods()
+		if err != nil {
+			return "", ErrInternal(err).WithMessage("failed to read user schema auth methods")
+		}
+		if !authMethods.IsEnabled("password") {
+			return string(protocol.VerificationRequired), nil
+		}
+	}
+	if requested == string(protocol.VerificationRequired) {
+		return requested, nil
+	}
+	return string(protocol.VerificationPreferred), nil
+}
 
 func CreatePasskeyChallenge(id string, keys []*UserPasskey, verification string, rpID string, origins []url.URL) (*PasskeyChallenge, error) {
 	w, err := webAuthNConfig(rpID, origins...)

@@ -24,5 +24,21 @@ get:
         application/json:
           schema:
             $ref: ../auth-attempt-response.yaml
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '404':
+      $ref: errors/getAuthAttempt-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getAuthAttempt-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

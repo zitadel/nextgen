@@ -56,7 +56,7 @@ const PROVIDER_IS_NAMED_REFUSAL = {
  *
  * One direct journey: the developer is told what to register with the
  * provider, gives back the credentials, and the Project's configuration is
- * written. It works on the local Project `zitadel setup` created and does not
+ * written. It works on the local Project `zitadel project create` made and does not
  * require claiming, because this is the local development path.
  *
  * The client secret never comes from a flag, following `variable set`: it is
@@ -177,7 +177,7 @@ export default class AuthMethodSsoEnable extends AuthMethodCommand {
       )
       .step(
         new ReadIssuer({
-          cwd: this.cwd,
+          folder: this.folder,
           env: this.env,
         }),
       )

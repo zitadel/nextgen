@@ -94,7 +94,6 @@ describe("isNonShippingFile", () => {
     "apps/cli/skills/zitadel-cli/references/driving-login-ui.md",
     // Scaffolded into a customer's project, so it is product, not repo docs.
     "packages/config/defaults/README-schemas.md",
-    "apps/cli/src/lib/orca/patchers/rule/next/README.md",
     // The console ships inside the server container.
     "apps/console/src/routes/users.tsx",
     // On the release train since #692 — customers install it from npm.
@@ -107,6 +106,7 @@ describe("isNonShippingFile", () => {
   it.each([
     ".github/workflows/ci.yml",
     ".changeset/some-slug.md",
+    ".claude/skills/ponytail-review/SKILL.md",
     "docs/adrs/030-errreport.md",
     "scripts/check-pr-title.mjs",
     "AGENTS.md",

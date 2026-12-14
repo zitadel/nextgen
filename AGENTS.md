@@ -19,6 +19,7 @@ conflict.
 | `apps/` | deployable apps | [apps](apps/AGENTS.md) |
 | `apps/server/`, `apps/server-*/` | `@zitadel/server`'s Go tasks, run against `apps/api`; the `@zitadel/server` npm binaries | — |
 | `apps/cli/` | the `zitadel` CLI | [cli](apps/cli/AGENTS.md), [tests](apps/cli/tests/AGENTS.md), [server package](apps/cli/src/lib/server/AGENTS.md), [local server](apps/cli/src/lib/server/local/AGENTS.md) |
+| `apps/terraform-provider/` | the Terraform provider, Go module `github.com/zitadel/nextgen/apps/terraform-provider` | [terraform-provider](apps/terraform-provider/AGENTS.md) |
 | `apps/console/` | the SPA the server embeds | [console](apps/console/AGENTS.md) |
 | `apps/cloud-console/` | the hosted cloud's add-on to the console | [cloud-console](apps/cloud-console/AGENTS.md) |
 | `apps/cloud-functions/` | the hosted cloud's backend: RPC, bot check, webhooks, workflows | [cloud-functions](apps/cloud-functions/AGENTS.md) |
@@ -36,7 +37,6 @@ conflict.
 | `packages/testing/` | `@zitadel/testing`, the published test kit | [testing](packages/testing/AGENTS.md) |
 | `turbo.json` files, `scripts/` | task graph; scripts behind the root `package.json` | [turbo](docs/design/build/turborepo.md) |
 | `docs/` | ADRs, design notes, runbooks | [ADR index](docs/adrs/README.md) |
-| `infra/` | OpenTofu for the hosted cloud's AWS accounts and Datadog | [infra](infra/AGENTS.md) |
 
 ## Workflow Front Doors
 
@@ -127,8 +127,8 @@ consumer-agent contract is the CLI's
   [tests](CONTRIBUTING.md#running-integration-and-end-to-end-tests),
   [troubleshooting](CONTRIBUTING.md#troubleshooting).
 - Runbooks: [cloud](docs/runbooks/cloud.md),
-  [manual release](docs/runbooks/manual-release.md),
-  [AWS databases](docs/runbooks/aws-databases.md).
+  [accounts](docs/runbooks/accounts.md),
+  [manual release](docs/runbooks/manual-release.md).
 - E2E lanes: [testing](packages/testing/AGENTS.md);
   a demo on the mock API: [demo-next](apps/demo-next/README.md).
 

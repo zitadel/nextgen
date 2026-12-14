@@ -29,7 +29,7 @@ The SDKs call the API under `/api/v1`, so a browser call reaches the proxy as `/
 
 A session belongs to the project it was signed in to, while a browser sends a host's cookies to every app on it: on `localhost`, to every port, including the console of a local runtime. So the server middleware counts a session as signed in only when it belongs to the app's own project. It reads the session with `GET /sessions/me?project_id=…`, which refuses a session of another project with `403 sess.project_mismatch`, and it checks the project the answer names as well. A JWT must name the project in its `aud` claim. The logout components sign out with `DELETE /sessions/me?project_id=…` the same way, so signing out of an app never ends a session of another project. An app's own calls on its signed-in user take the same `project_id`: `GET` and `PATCH /users/me`, and `GET /users/me/projects`, `/users/me/schema`, `/users/me/teams`, `/users/me/passkeys`, `/users/me/identity_links` and `/users/me/password`. Without it, they answer for whichever session the cookie holds.
 
-The project comes from the middleware's `projectId` option, else from `ZITADEL_PROJECT_ID`, which setup writes to `.env.local`, else from the framework's public project id variable. With none, no session counts as signed in. A session of another project reads as signed out, and its cookie stays: it is live in the app it belongs to.
+The project comes from the middleware's `projectId` option, else from `ZITADEL_PROJECT_ID`, which `project create` writes to `.env.local`, else from the framework's public project id variable. With none, no session counts as signed in. A session of another project reads as signed out, and its cookie stays: it is live in the app it belongs to.
 
 ## One session cookie per project
 
@@ -41,7 +41,7 @@ On a server without platform bootstrap, the console signs in to the app's projec
 
 The session cookies Zitadel used before, `__nextgen_session` and `__nextgen_session_<project id>`, are neither read nor passed on: a browser that held one signs in again.
 
-The dev proxies the CLI writes for single-page apps pass cookies through unchanged: they add no cookie handling, so the session is the cookie Zitadel sets, and on `localhost` the app shares it with the console. `zitadel doctor --fix` replaces a dev proxy an earlier setup wrote with cookie hooks. In production, an SPA's own proxy passes Zitadel's session cookie through, which is fine there: a production host serves one project.
+The dev proxies the SDK pages show for single-page apps pass cookies through unchanged: they add no cookie handling, so the session is the cookie Zitadel sets, and on `localhost` the app shares it with the console. In production, an SPA's own proxy passes Zitadel's session cookie through, which is fine there: a production host serves one project.
 
 ## OAuth issuer and metadata
 
@@ -73,8 +73,6 @@ Zitadel serves no OpenID configuration because it issues no ID tokens yet, so it
 
 ## SPAs in production
 
-Single-page apps (React, Vue, Angular, Solid, Svelte, Qwik) have no server of their own. In local development the CLI scaffolds a dev-server proxy for `/__nextgen/*`. It is a plain rewrite to your Zitadel server: it forwards the request, sets `X-Forwarded-Prefix` so the server builds the OAuth issuer under the prefix, and adds no credential. The browser sends the project's publishable key itself, from the app's `configureZitadel` call.
+Single-page apps (React, Vue, Angular, Solid, Svelte, Qwik) have no server of their own. In local development the dev server proxies `/__nextgen/*`, as each SPA's SDK page shows. It is a plain rewrite to your Zitadel server: it forwards the request, sets `X-Forwarded-Prefix` so the server builds the OAuth issuer under the prefix, and adds no credential. The browser sends the project's publishable key itself, from the app's `configureZitadel` call.
 
-In production the CLI scaffolds nothing yet, so you supply a same-origin proxy that does the same: a plain rewrite for `/__nextgen/*`, and for the metadata path `/.well-known/oauth-authorization-server/__nextgen/*`, as the dev proxy forwards it. It needs no secret. Sign-in through it works today because the server does not enforce per-operation scopes yet, and the publishable key holds only `project.read`. [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560) moves the session exchange to a public plane, and that must land before scope enforcement is switched on. Until then, SPA sign-in depends on enforcement staying off.
-
-A dev proxy an earlier setup wrote attaches the project secret to `POST /sessions/exchange`. `zitadel doctor` reports it and keeps it until the app's root component passes `publishableKey` to `configureZitadel`; then `zitadel doctor --fix` replaces it.
+In production you supply a same-origin proxy that does the same: a plain rewrite for `/__nextgen/*`, and for the metadata path `/.well-known/oauth-authorization-server/__nextgen/*`, as the dev proxy forwards it. It needs no secret. Sign-in through it works today because the server does not enforce per-operation scopes yet, and the publishable key holds only `project.read`. [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560) moves the session exchange to a public plane, and that must land before scope enforcement is switched on. Until then, SPA sign-in depends on enforcement staying off.

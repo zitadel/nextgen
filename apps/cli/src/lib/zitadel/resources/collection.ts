@@ -199,7 +199,7 @@ export abstract class PinnedCollection<T extends Pinned> extends Collection<T> {
    * Find the document a release pins by a handle.
    *
    * @remarks
-   * Matched by what the document holds, never by its file name: setup writes
+   * Matched by what the document holds, never by its file name: `project create` writes
    * the human-user schema to `default-human-user.json`.
    *
    * @param handle - The handle.

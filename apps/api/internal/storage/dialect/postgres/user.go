@@ -176,6 +176,24 @@ DELETE FROM zitadel_nextgen.team_memberships
 WHERE project_id = $1 AND user_id = $2
 `
 
+	// FOR SHARE conflicts with the row lock an UPDATE or DELETE of the user
+	// takes, and with the stronger locking reads (LockUserForDelete, the
+	// password writes). It does not conflict with a plain read or with
+	// another FOR SHARE, so two adds of the same user do not wait for each
+	// other. A plain SELECT would not wait at READ COMMITTED. After a wait the row is read
+	// again, so a user deleted meanwhile matches no row.
+	lockUserStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR SHARE`
+	// FOR UPDATE also conflicts with the lock a foreign key check takes, so
+	// no session or membership naming the user is written until the delete
+	// commits.
+	lockUserForDeleteStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
+	lockUserSessionsStmt  = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
+	// Lock every membership row, including already-removed ones: a concurrent
+	// AddMember can reactivate a removed membership, and that status-only
+	// update must wait for this lock so DeleteUserByID either records the
+	// removal or sees the membership already gone.
+	lockUserTeamsStmt = `SELECT team_id, status FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND user_id = $2 ORDER BY team_id FOR UPDATE`
+
 	deleteUserStmt = `
 DELETE FROM zitadel_nextgen.users
 WHERE project_id = $1 AND id = $2
@@ -193,9 +211,7 @@ type userStatements struct{ statement }
 
 func newUserStatements(client queryExecutor) userStatements {
 	return userStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 
@@ -655,6 +671,50 @@ func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID s
 		}
 		return nil
 	})
+}
+
+// LockUser implements [service.UserStatements].
+func (us userStatements) LockUser(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserStmt, projectID, userID).Scan(&locked))
+}
+
+// LockUserForDelete implements [service.UserStatements].
+func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserForDeleteStmt, projectID, userID).Scan(&locked))
+}
+
+// LockUserAccess implements [service.UserStatements]. The caller holds the
+// user row through LockUserForDelete.
+func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
+	access := &domain.UserAccess{}
+	rows, err := us.client.Query(ctx, lockUserSessionsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	if access.SessionIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return nil, wrapError(err)
+	}
+	rows, err = us.client.Query(ctx, lockUserTeamsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var teamID, status string
+		if err := rows.Scan(&teamID, &status); err != nil {
+			return nil, wrapError(err)
+		}
+		if status == domain.MembershipStatusRemoved.String() {
+			continue
+		}
+		access.TeamIDs = append(access.TeamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return access, nil
 }
 
 func (us userStatements) UserExists(ctx context.Context, projectID, userID string) (bool, error) {

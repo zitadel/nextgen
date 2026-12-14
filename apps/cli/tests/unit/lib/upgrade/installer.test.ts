@@ -12,6 +12,7 @@ import { Release } from "@/lib/upgrade/release";
 import { Output } from "@/lib/ui";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * Writes a `package.json` declaring the given dependencies.
@@ -28,7 +29,7 @@ async function aPlan(dir: string): Promise<UpgradePlan> {
   return UpgradePlan.create({
     cliVersion: "2.0.0",
     latest: new Release("2.0.0"),
-    dependencies: await Dependencies.read(dir, "@zitadel/"),
+    dependencies: await Dependencies.read(Folder.of(dir), "@zitadel/"),
   });
 }
 

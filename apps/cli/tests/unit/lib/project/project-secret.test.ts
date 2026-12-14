@@ -6,6 +6,7 @@ import { describe, expect } from "vitest";
 import { ZitadelError } from "@/lib/errors";
 import { Project } from "@/lib/project";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 const VALID_SECRET = {
   project_id: "proj-001",
@@ -18,11 +19,11 @@ const VALID_SECRET = {
 
 describe("Project.hasSecret", () => {
   it("is true only when .zitadel/secret exists", async ({ dir: cwd }) => {
-    expect(await Project.at(cwd).hasSecret()).toBe(false);
+    expect(await Project.at(Folder.of(cwd)).hasSecret()).toBe(false);
     await mkdir(join(cwd, ".zitadel"), { recursive: true });
-    expect(await Project.at(cwd).hasSecret()).toBe(false);
+    expect(await Project.at(Folder.of(cwd)).hasSecret()).toBe(false);
     await writeFile(join(cwd, ".zitadel", "secret"), "shh");
-    expect(await Project.at(cwd).hasSecret()).toBe(true);
+    expect(await Project.at(Folder.of(cwd)).hasSecret()).toBe(true);
   });
 });
 
@@ -31,12 +32,12 @@ describe("Project.secret", () => {
     await mkdir(join(cwd, ".zitadel"), { recursive: true });
     await writeFile(join(cwd, ".zitadel/secret"), JSON.stringify(VALID_SECRET));
 
-    expect((await Project.at(cwd).secret()).data).toEqual(VALID_SECRET);
+    expect((await Project.at(Folder.of(cwd)).secret()).data).toEqual(VALID_SECRET);
   });
 
   it("throws an actionable E_VALIDATION error when the file is missing", async ({ dir: cwd }) => {
     try {
-      await Project.at(cwd).secret();
+      await Project.at(Folder.of(cwd)).secret();
       expect.unreachable("expected ProjectSecret.read to throw");
     } catch (error) {
       expect(error).toBeInstanceOf(ZitadelError);
@@ -53,7 +54,7 @@ describe("Project.secret", () => {
     const { project_secret: _omit, ...partial } = VALID_SECRET;
     await writeFile(join(cwd, ".zitadel/secret"), JSON.stringify(partial));
 
-    await expect(Project.at(cwd).secret()).rejects.toThrow(
+    await expect(Project.at(Folder.of(cwd)).secret()).rejects.toThrow(
       ".zitadel/secret is missing required fields",
     );
   });
@@ -65,7 +66,7 @@ describe("Project.secret", () => {
       JSON.stringify({ ...VALID_SECRET, preview_origins: "nope" }),
     );
 
-    await expect(Project.at(cwd).secret()).rejects.toThrow(
+    await expect(Project.at(Folder.of(cwd)).secret()).rejects.toThrow(
       ".zitadel/secret is missing required fields",
     );
   });
@@ -75,7 +76,7 @@ describe("Project.secret", () => {
     const { primary_origins: _omit, ...legacy } = VALID_SECRET;
     await writeFile(join(cwd, ".zitadel/secret"), JSON.stringify(legacy));
 
-    expect((await Project.at(cwd).secret()).data).toEqual({
+    expect((await Project.at(Folder.of(cwd)).secret()).data).toEqual({
       ...VALID_SECRET,
       primary_origins: [],
     });
@@ -87,8 +88,8 @@ describe("Project.secret", () => {
     await mkdir(join(cwd, ".zitadel"), { recursive: true });
     await writeFile(join(cwd, ".zitadel/secret"), "{ broken");
 
-    await expect(Project.at(cwd).secret()).rejects.toThrow();
-    await expect(Project.at(cwd).secret()).rejects.not.toBeInstanceOf(ZitadelError);
+    await expect(Project.at(Folder.of(cwd)).secret()).rejects.toThrow();
+    await expect(Project.at(Folder.of(cwd)).secret()).rejects.not.toBeInstanceOf(ZitadelError);
   });
 });
 
@@ -101,10 +102,10 @@ describe("Project.writeSecret", () => {
   it("round-trips through ProjectSecret.read", async ({ dir: cwd }) => {
     await seed(cwd);
 
-    const secret = await Project.at(cwd).secret();
+    const secret = await Project.at(Folder.of(cwd)).secret();
     await secret.with({ claimed_at: "2026-02-02T00:00:00.000Z", team_id: "team-42" }).write();
 
-    expect((await Project.at(cwd).secret()).data).toEqual({
+    expect((await Project.at(Folder.of(cwd)).secret()).data).toEqual({
       ...VALID_SECRET,
       claimed_at: "2026-02-02T00:00:00.000Z",
       team_id: "team-42",
@@ -114,17 +115,17 @@ describe("Project.writeSecret", () => {
   it("preserves keys it does not know about", async ({ dir: cwd }) => {
     await seed(cwd, { future_field: { nested: true } });
 
-    const secret = await Project.at(cwd).secret();
+    const secret = await Project.at(Folder.of(cwd)).secret();
     await secret.with({ team_id: "team-42" }).write();
 
-    const written = await Project.at(cwd).secret();
+    const written = await Project.at(Folder.of(cwd)).secret();
     expect(written.data).toMatchObject({ future_field: { nested: true }, team_id: "team-42" });
   });
 
   it("writes at 0600 and leaves no temp file behind", async ({ dir: cwd }) => {
     await seed(cwd);
 
-    await (await Project.at(cwd).secret()).write();
+    await (await Project.at(Folder.of(cwd)).secret()).write();
 
     const mode = (await stat(join(cwd, ".zitadel/secret"))).mode & 0o777;
     expect(mode).toBe(0o600);
@@ -133,7 +134,7 @@ describe("Project.writeSecret", () => {
 
   it("writes deterministic, newline-terminated JSON", async ({ dir: cwd }) => {
     await seed(cwd);
-    const secret = await Project.at(cwd).secret();
+    const secret = await Project.at(Folder.of(cwd)).secret();
 
     await secret.write();
     const first = await readFile(join(cwd, ".zitadel/secret"), "utf8");
@@ -147,8 +148,8 @@ describe("Project.writeSecret", () => {
 
 describe("ProjectSecret.write", () => {
   it("creates .zitadel when it is gone", async ({ dir: cwd }) => {
-    await Project.at(cwd).writeSecret(VALID_SECRET);
+    await Project.at(Folder.of(cwd)).writeSecret(VALID_SECRET);
 
-    expect((await Project.at(cwd).secret()).data).toEqual(VALID_SECRET);
+    expect((await Project.at(Folder.of(cwd)).secret()).data).toEqual(VALID_SECRET);
   });
 });

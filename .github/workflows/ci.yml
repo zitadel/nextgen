@@ -139,6 +139,17 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # The runner's CPU, memory and pressure every 5 s, from here to the end
+      # of the `ci` script, to Axiom beside turbo's metrics
+      # (scripts/ci-host-metrics.mjs). Without the token (forks, Dependabot)
+      # it records nothing; it never fails the job.
+      - name: Record the runner's load
+        env:
+          AXIOM_CI_TOKEN: ${{ secrets.AXIOM_CI_TOKEN }}
+        run: |
+          nohup node scripts/ci-host-metrics.mjs "$RUNNER_TEMP/host-metrics.pid" \
+            >"$RUNNER_TEMP/host-metrics.log" 2>&1 &
+
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
 
@@ -187,6 +198,24 @@ jobs:
         env:
           # Each journey's work dir, with its diagnostics, under this one.
           JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
+          # Turbo's run and task metrics to Axiom (turbo.json,
+          # `experimentalObservability`), only when the run has the ingest
+          # token: forks and Dependabot get none and send nothing. A failed
+          # export is logged and never fails the run.
+          TURBO_EXPERIMENTAL_OTEL_ENABLED: ${{ secrets.AXIOM_CI_TOKEN != '' && '1' || '0' }}
+          TURBO_EXPERIMENTAL_OTEL_HEADERS: Authorization=Bearer ${{ secrets.AXIOM_CI_TOKEN }},X-Axiom-Metrics-Dataset=ci-turbo-metrics
+          TURBO_EXPERIMENTAL_OTEL_RESOURCE: build.host=github-actions,github.workflow=${{ github.workflow }},github.event_name=${{ github.event_name }}
+          # Turbo logs a failed export (a 401, a refused payload) only at debug
+          # level: these few lines say whether the run's metrics reached Axiom.
+          TURBO_LOG_VERBOSITY: turborepo_otel=debug
+
+      # Sends the last samples; the log says how many reached Axiom.
+      - name: Send the runner's load
+        if: ${{ always() }}
+        continue-on-error: true
+        run: |
+          node scripts/ci-host-metrics.mjs stop "$RUNNER_TEMP/host-metrics.pid"
+          cat "$RUNNER_TEMP/host-metrics.log" 2>/dev/null || true
 
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
