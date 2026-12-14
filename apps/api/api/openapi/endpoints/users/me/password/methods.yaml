@@ -102,7 +102,7 @@ put:
     that signed in before the change is signed out, and the session that made
     the request stays signed in. A wrong current password is not counted
     against any limit, as at sign-in, so the session cookie is the only thing
-    that guards it. It emits `auth.factor.password.check_failed` with the
+    that guards it. It emits `auth.factor.password.failed` with the
     user and the session, never the password.
 
     The session that made the request stays signed in, but a password it set or

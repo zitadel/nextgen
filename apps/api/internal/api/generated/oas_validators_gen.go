@@ -2266,7 +2266,7 @@ func (s AuthFactorPasskeyRenamedEventDelegationType) Validate() error {
 	}
 }
 
-func (s *AuthFactorPasswordCheckFailedEvent) Validate() error {
+func (s *AuthFactorPasswordFailedEvent) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}
@@ -2354,7 +2354,7 @@ func (s *AuthFactorPasswordCheckFailedEvent) Validate() error {
 	return nil
 }
 
-func (s AuthFactorPasswordCheckFailedEventActorType) Validate() error {
+func (s AuthFactorPasswordFailedEventActorType) Validate() error {
 	switch s {
 	case "human":
 		return nil
@@ -2369,7 +2369,7 @@ func (s AuthFactorPasswordCheckFailedEventActorType) Validate() error {
 	}
 }
 
-func (s AuthFactorPasswordCheckFailedEventCategory) Validate() error {
+func (s AuthFactorPasswordFailedEventCategory) Validate() error {
 	switch s {
 	case "request":
 		return nil
@@ -2392,7 +2392,7 @@ func (s AuthFactorPasswordCheckFailedEventCategory) Validate() error {
 	}
 }
 
-func (s AuthFactorPasswordCheckFailedEventDelegationType) Validate() error {
+func (s AuthFactorPasswordFailedEventDelegationType) Validate() error {
 	switch s {
 	case "direct":
 		return nil
@@ -9594,8 +9594,8 @@ func (s Event) Validate() error {
 			return err
 		}
 		return nil
-	case AuthFactorPasswordCheckFailedEventEvent:
-		if err := s.AuthFactorPasswordCheckFailedEvent.Validate(); err != nil {
+	case AuthFactorPasswordFailedEventEvent:
+		if err := s.AuthFactorPasswordFailedEvent.Validate(); err != nil {
 			return err
 		}
 		return nil

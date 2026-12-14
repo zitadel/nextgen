@@ -1556,7 +1556,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 
 		assert.ErrorIs(t, f.change(t), domain.ErrUserPasswordInvalid())
 		require.Len(t, *recorded, 1)
-		assert.Equal(t, domain.EventTypeAuthFactorPasswordCheckFailed, (*recorded)[0].EventType)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordFailed, (*recorded)[0].EventType)
 		assert.Equal(t, "sess_own", *(*recorded)[0].SessionID)
 	})
 

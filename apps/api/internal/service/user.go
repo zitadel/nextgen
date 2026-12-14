@@ -1315,7 +1315,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	)
 }
 
-// recordFailedPasswordCheck writes auth.factor.password.check_failed for a wrong current password, in
+// recordFailedPasswordCheck writes auth.factor.password.failed for a wrong current password, in
 // its own statement so it stays on the record when the change is refused. The password is not recorded.
 //
 // @param ctx the request context.
@@ -1326,7 +1326,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 func (s *userService) recordFailedPasswordCheck(ctx context.Context, self domain.Self, passwordID string, refusal error) error {
 	sessionID := self.SessionID()
 	err := audit.Emit(ctx, s.v2Pool.Statements(), audit.EmitSpec{
-		Type:       domain.EventTypeAuthFactorPasswordCheckFailed,
+		Type:       domain.EventTypeAuthFactorPasswordFailed,
 		Category:   domain.EventCategoryAuth,
 		ProjectID:  self.ProjectID(),
 		EntityType: "user_password",

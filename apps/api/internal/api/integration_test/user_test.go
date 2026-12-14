@@ -1645,18 +1645,18 @@ func TestChangeMyPassword(t *testing.T) {
 	})
 
 	t.Run("a wrong current password is recorded", func(t *testing.T) {
-		before := len(eventsOf(t, "auth.factor.password.check_failed"))
+		before := len(eventsOf(t, "auth.factor.password.failed"))
 		resp := change("not-the-password", "the-second-password")
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, before+1, len(eventsOf(t, "auth.factor.password.check_failed")), "one check_failed event")
+		assert.Equal(t, before+1, len(eventsOf(t, "auth.factor.password.failed")), "one check_failed event")
 	})
 
 	t.Run("the recorded wrong password names the session and never the password", func(t *testing.T) {
 		resp := change("not-the-password", "the-second-password")
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		var recorded *api.AuthFactorPasswordCheckFailedEvent
-		for _, event := range eventsOf(t, "auth.factor.password.check_failed") {
-			if failed, ok := event.GetAuthFactorPasswordCheckFailedEvent(); ok && failed.SessionID.Value == session.ID {
+		var recorded *api.AuthFactorPasswordFailedEvent
+		for _, event := range eventsOf(t, "auth.factor.password.failed") {
+			if failed, ok := event.GetAuthFactorPasswordFailedEvent(); ok && failed.SessionID.Value == session.ID {
 				recorded = &failed
 				break
 			}
