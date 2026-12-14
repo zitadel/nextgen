@@ -1246,11 +1246,15 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		SessionID:   input.Self.SessionID(),
 	}, s.hashers, s.passwords)
 	set.replaces = &verifiedPasswordID
-	set.requireRecentSignIn = verifiedPasswordID == ""
-	return s.ApplyActions(ctx,
-		set,
-		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()},
-	)
+	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
+	if verifiedPasswordID == "" {
+		return s.ApplyActions(ctx,
+			&recentSignInForFirstPasswordAction{ProjectID: projectID, UserID: userID, SessionID: input.Self.SessionID()},
+			set,
+			others,
+		)
+	}
+	return s.ApplyActions(ctx, set, others)
 }
 
 // recordFailedPasswordCheck writes auth.factor.password.failed for a wrong current password, in
@@ -1713,10 +1717,6 @@ type SetPasswordUserAction struct {
 	// replaces is the ID of the password this write must replace, empty when
 	// the user must still have none; nil replaces whatever there is.
 	replaces *string
-	// requireRecentSignIn is set for a self-service first password: the
-	// session that asks must have signed in recently, checked in the write's
-	// transaction after the user's sign-in methods are locked.
-	requireRecentSignIn bool
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
@@ -1763,14 +1763,6 @@ func (o *SetPasswordUserAction) Prepare(ctx context.Context) (err error) {
 }
 
 func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) error {
-	if o.requireRecentSignIn {
-		if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to set password")
-		}
-		if err := requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID); err != nil {
-			return err
-		}
-	}
 	pw := &domain.SetUserPassword{
 		ProjectID:   o.ProjectID,
 		UserID:      o.UserID,
@@ -1859,4 +1851,31 @@ func (l UserStatementsLookup) GetByAttributes(ctx context.Context, projectID str
 		),
 		UserQueryOptions{Attributes: attrs, UniqueAttributesOnly: true},
 	)
+}
+
+// recentSignInForFirstPasswordAction refuses a self-service first password unless
+// the session that asks signed in recently. It runs before the write, in its
+// transaction, after the user's sign-in methods are locked.
+type recentSignInForFirstPasswordAction struct {
+	ProjectID string
+	UserID    string
+	SessionID string
+}
+
+// Prepare implements [UserAction]; there is nothing to do outside the
+// transaction.
+//
+// @returns nil.
+func (a *recentSignInForFirstPasswordAction) Prepare(context.Context) error { return nil }
+
+// Apply implements [UserAction].
+//
+// @param ctx the transaction's context.
+// @param stmts the statements of the transaction.
+// @returns user.sign_in_required, or an internal error when the lock fails.
+func (a *recentSignInForFirstPasswordAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if err := stmts.LockUserSignInMethods(ctx, a.ProjectID, a.UserID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to set password")
+	}
+	return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID)
 }

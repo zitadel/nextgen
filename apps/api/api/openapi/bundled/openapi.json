@@ -1887,7 +1887,7 @@
         "operationId": "getMyPasswordState",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema, in the deployment that\nserves the request, turns password sign-in on; a UI hides its password\nsection when it is `false`. The request is served the deployment of the\n`Origin` it sends, or of the host a proxy in front of the app forwards. A\nrequest with neither reads the project's newest primary deployment. A\nproject with no deployment at all reads it as `true`. An origin with\nnothing deployed to it is refused with `rel.not_deployed`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema, in the deployment that\nserves the request, turns password sign-in on; a UI hides its password\nsection when it is `false`. The request is served the deployment of the\nhost a proxy in front of the app forwards, when the server cannot vouch for\nthat host, and otherwise the project's newest primary deployment. A\nproject with no deployment at all reads it as `true`. An origin with\nnothing deployed to it is refused with `rel.not_deployed`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -1972,7 +1972,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in, and for deleting the account,\nis the same: it needs a recent sign-in or the current password. A rename, an\nemail change, a session revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens, as `setUserPassword` does. It ends no client grant: the apps\nthe person connected stay connected. It also ends every other session of the\nuser, in the same transaction: a browser that signed in before the change is\nsigned out, and the session that made the request stays signed in. A wrong\ncurrent password is not counted against any limit, as at sign-in, so the\nsession cookie is the only thing that guards it. It emits\n`auth.factor.password.failed` with the user and the session, never the\npassword.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens, as `setUserPassword` does. It ends no client grant: the apps\nthe person connected stay connected. It also ends every other session of the\nuser, in the same transaction: a browser that signed in before the change is\nsigned out, and the session that made the request stays signed in. A wrong\ncurrent password is not counted against any limit, as at sign-in, so the\nsession cookie is the only thing that guards it. It emits\n`auth.factor.password.failed` with the user and the session, never the\npassword.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -17336,26 +17336,6 @@
           }
         }
       },
-      "user-sign_in_required": {
-        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.sign_in_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "list-user-teams-response": {
         "type": "object",
         "description": "Paginated list of the teams a user belongs to.",
@@ -17585,6 +17565,26 @@
               "code": {
                 "type": "string",
                 "const": "user.password_disabled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
               }
             },
             "required": [
@@ -32555,13 +32555,6 @@
           "message": "the release this attempt runs on was revoked"
         }
       },
-      "user-sign_in_required": {
-        "summary": "user.sign_in_required",
-        "value": {
-          "code": "user.sign_in_required",
-          "message": "Sign in again, then retry."
-        }
-      },
       "sess-project_mismatch": {
         "summary": "sess.project_mismatch",
         "value": {
@@ -32581,6 +32574,13 @@
         "value": {
           "code": "user.password_disabled",
           "message": "Password sign-in is turned off for this user."
+        }
+      },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
         }
       },
       "user-password_hashing_busy": {
@@ -34963,9 +34963,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
-                },
-                {
-                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -34975,8 +34972,7 @@
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
-                  "user.root_protected": "#/components/schemas/user-root_protected",
-                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -34995,9 +34991,6 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
-              },
-              "user.sign_in_required": {
-                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }

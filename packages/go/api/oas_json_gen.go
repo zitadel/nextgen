@@ -176603,22 +176603,6 @@ func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserSignInRequiredSetUserPasswordForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -176660,9 +176644,6 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSetUserPasswordForbidden
 					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredSetUserPasswordForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -176695,10 +176676,6 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSetUserPasswordForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredSetUserPasswordForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
