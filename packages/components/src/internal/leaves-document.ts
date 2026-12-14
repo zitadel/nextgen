@@ -13,6 +13,6 @@ export function leavesDocument(target: string): boolean {
     next.origin !== current.origin ||
     next.pathname !== current.pathname ||
     next.search !== current.search ||
-    next.hash === ""
+    !next.href.includes("#")
   );
 }

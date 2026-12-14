@@ -280,6 +280,25 @@ describe("<zitadel-logout>", () => {
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
+  it("hides the avatar after sign-out to an empty-fragment post-sign-out-url", async () => {
+    signIn({ display: "Alice Liddell" });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, href: "" },
+      writable: true,
+    });
+    const element = mount();
+    element.postSignOutUrl = "#";
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await vi.waitFor(() => expect(window.location.href).toBe("#"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
   it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {
     signIn({ display: "Alice Liddell" });
     Object.defineProperty(window, "location", {
