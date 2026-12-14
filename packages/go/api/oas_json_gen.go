@@ -36268,6 +36268,22 @@ func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredCompleteUserPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -36300,6 +36316,9 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedCompleteUserPasskeyRegistrationForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -36320,6 +36339,10 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedCompleteUserPasskeyRegistrationForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredCompleteUserPasskeyRegistrationForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -87577,6 +87600,97 @@ func (s *GetFlowStepConflict) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetFlowStepConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetFlowStepForbidden as json.
+func (s GetFlowStepForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case UserSignInRequiredGetFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetFlowStepForbidden from json.
+func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetFlowStepForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredGetFlowStepForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case UserSignInRequiredGetFlowStepForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetFlowStepForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetFlowStepForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -182402,6 +182516,22 @@ func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredSetUserPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -182443,6 +182573,9 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSetUserPasswordForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredSetUserPasswordForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -182475,6 +182608,10 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSetUserPasswordForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredSetUserPasswordForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -184304,6 +184441,22 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserSignInRequiredSubmitFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("user.sign_in_required")
+		{
+			s := s.UserSignInRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -184342,6 +184495,9 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSubmitFlowStepForbidden
 					found = true
+				case "user.sign_in_required":
+					s.Type = UserSignInRequiredSubmitFlowStepForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -184370,6 +184526,10 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSubmitFlowStepForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
+			return err
+		}
+	case UserSignInRequiredSubmitFlowStepForbidden:
+		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:

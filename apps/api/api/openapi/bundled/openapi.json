@@ -3246,6 +3246,9 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/getFlowStep-forbidden"
+          },
           "404": {
             "x-zitadel-error-codes": [
               "app.client_not_found",
@@ -17583,6 +17586,26 @@
           }
         ]
       },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "att-proof_rejected": {
         "description": "The proof was rejected.\n\nError code: att.proof_rejected\n",
         "allOf": [
@@ -17926,26 +17949,6 @@
               "code": {
                 "type": "string",
                 "const": "sess.project_mismatch"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-sign_in_required": {
-        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.sign_in_required"
               }
             },
             "required": [
@@ -33238,6 +33241,13 @@
           "message": "The proof or request is invalid."
         }
       },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
       "att-proof_rejected": {
         "summary": "att.proof_rejected",
         "value": {
@@ -33327,13 +33337,6 @@
         "value": {
           "code": "sess.project_mismatch",
           "message": "The session belongs to a different project."
-        }
-      },
-      "user-sign_in_required": {
-        "summary": "user.sign_in_required",
-        "value": {
-          "code": "user.sign_in_required",
-          "message": "Sign in again, then retry."
         }
       },
       "user-identity_link_not_found": {
@@ -35434,13 +35437,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -35450,6 +35457,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -35737,6 +35747,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -35746,7 +35759,8 @@
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -35765,6 +35779,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -38604,6 +38621,31 @@
           }
         }
       },
+      "getFlowStep-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
       "getFlowStep-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -38776,6 +38818,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -38784,7 +38829,8 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -38800,6 +38846,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }

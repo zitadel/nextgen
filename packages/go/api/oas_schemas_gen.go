@@ -22580,6 +22580,7 @@ type CompleteUserPasskeyRegistrationForbidden struct {
 	Type                 CompleteUserPasskeyRegistrationForbiddenType
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
+	UserSignInRequired   UserSignInRequired
 }
 
 // CompleteUserPasskeyRegistrationForbiddenType is oneOf type of CompleteUserPasskeyRegistrationForbidden.
@@ -22589,6 +22590,7 @@ type CompleteUserPasskeyRegistrationForbiddenType string
 const (
 	UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden CompleteUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCompleteUserPasskeyRegistrationForbidden    CompleteUserPasskeyRegistrationForbiddenType = "user.root_protected"
+	UserSignInRequiredCompleteUserPasskeyRegistrationForbidden   CompleteUserPasskeyRegistrationForbiddenType = "user.sign_in_required"
 )
 
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationForbidden is UserPermissionDenied.
@@ -22599,6 +22601,11 @@ func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool 
 // IsUserRootProtected reports whether CompleteUserPasskeyRegistrationForbidden is UserRootProtected.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedCompleteUserPasskeyRegistrationForbidden
+}
+
+// IsUserSignInRequired reports whether CompleteUserPasskeyRegistrationForbidden is UserSignInRequired.
+func (s CompleteUserPasskeyRegistrationForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
 }
 
 // SetUserPermissionDenied sets CompleteUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -22640,6 +22647,27 @@ func (s CompleteUserPasskeyRegistrationForbidden) GetUserRootProtected() (v User
 func NewUserRootProtectedCompleteUserPasskeyRegistrationForbidden(v UserRootProtected) CompleteUserPasskeyRegistrationForbidden {
 	var s CompleteUserPasskeyRegistrationForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets CompleteUserPasskeyRegistrationForbidden to UserSignInRequired.
+func (s *CompleteUserPasskeyRegistrationForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if CompleteUserPasskeyRegistrationForbidden is UserSignInRequired.
+func (s CompleteUserPasskeyRegistrationForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredCompleteUserPasskeyRegistrationForbidden returns new CompleteUserPasskeyRegistrationForbidden from UserSignInRequired.
+func NewUserSignInRequiredCompleteUserPasskeyRegistrationForbidden(v UserSignInRequired) CompleteUserPasskeyRegistrationForbidden {
+	var s CompleteUserPasskeyRegistrationForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -48484,6 +48512,49 @@ func (*GetFlowStepBadRequest) getFlowStepRes() {}
 type GetFlowStepConflict ErrorDetails
 
 func (*GetFlowStepConflict) getFlowStepRes() {}
+
+// GetFlowStepForbidden represents sum type.
+type GetFlowStepForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               GetFlowStepForbiddenType
+	UserSignInRequired UserSignInRequired
+}
+
+// GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
+type GetFlowStepForbiddenType string
+
+// Possible values for GetFlowStepForbiddenType.
+const (
+	UserSignInRequiredGetFlowStepForbidden GetFlowStepForbiddenType = "user.sign_in_required"
+)
+
+// IsUserSignInRequired reports whether GetFlowStepForbidden is UserSignInRequired.
+func (s GetFlowStepForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredGetFlowStepForbidden
+}
+
+// SetUserSignInRequired sets GetFlowStepForbidden to UserSignInRequired.
+func (s *GetFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredGetFlowStepForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if GetFlowStepForbidden is UserSignInRequired.
+func (s GetFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredGetFlowStepForbidden returns new GetFlowStepForbidden from UserSignInRequired.
+func NewUserSignInRequiredGetFlowStepForbidden(v UserSignInRequired) GetFlowStepForbidden {
+	var s GetFlowStepForbidden
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+func (*GetFlowStepForbidden) getFlowStepRes() {}
 
 type GetFlowStepGone ErrorDetails
 
@@ -115315,6 +115386,7 @@ type SetUserPasswordForbidden struct {
 	ProjPreviewNotLive    ProjPreviewNotLive
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
+	UserSignInRequired    UserSignInRequired
 }
 
 // SetUserPasswordForbiddenType is oneOf type of SetUserPasswordForbidden.
@@ -115327,6 +115399,7 @@ const (
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
 	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
+	UserSignInRequiredSetUserPasswordForbidden    SetUserPasswordForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordForbidden is AuthScopeInsufficient.
@@ -115352,6 +115425,11 @@ func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
 func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSetUserPasswordForbidden
+}
+
+// IsUserSignInRequired reports whether SetUserPasswordForbidden is UserSignInRequired.
+func (s SetUserPasswordForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredSetUserPasswordForbidden
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordForbidden to AuthScopeInsufficient.
@@ -115456,6 +115534,27 @@ func (s SetUserPasswordForbidden) GetUserRootProtected() (v UserRootProtected, o
 func NewUserRootProtectedSetUserPasswordForbidden(v UserRootProtected) SetUserPasswordForbidden {
 	var s SetUserPasswordForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets SetUserPasswordForbidden to UserSignInRequired.
+func (s *SetUserPasswordForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredSetUserPasswordForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if SetUserPasswordForbidden is UserSignInRequired.
+func (s SetUserPasswordForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredSetUserPasswordForbidden returns new SetUserPasswordForbidden from UserSignInRequired.
+func NewUserSignInRequiredSetUserPasswordForbidden(v UserSignInRequired) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -116742,6 +116841,7 @@ type SubmitFlowStepForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	UserRootProtected    UserRootProtected
+	UserSignInRequired   UserSignInRequired
 }
 
 // SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
@@ -116753,6 +116853,7 @@ const (
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
+	UserSignInRequiredSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "user.sign_in_required"
 )
 
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
@@ -116773,6 +116874,11 @@ func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 // IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
 func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSubmitFlowStepForbidden
+}
+
+// IsUserSignInRequired reports whether SubmitFlowStepForbidden is UserSignInRequired.
+func (s SubmitFlowStepForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredSubmitFlowStepForbidden
 }
 
 // SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
@@ -116856,6 +116962,27 @@ func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok
 func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets SubmitFlowStepForbidden to UserSignInRequired.
+func (s *SubmitFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredSubmitFlowStepForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if SubmitFlowStepForbidden is UserSignInRequired.
+func (s SubmitFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserSignInRequired.
+func NewUserSignInRequiredSubmitFlowStepForbidden(v UserSignInRequired) SubmitFlowStepForbidden {
+	var s SubmitFlowStepForbidden
+	s.SetUserSignInRequired(v)
 	return s
 }
 

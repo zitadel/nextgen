@@ -6,13 +6,17 @@ content:
       oneOf:
         - $ref: '../../../../../../../components/schemas/errors/user-permission_denied.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
+        - $ref: '../../../../../../../components/schemas/errors/user-sign_in_required.yaml'
       discriminator:
         propertyName: code
         mapping:
           user.permission_denied: '../../../../../../../components/schemas/errors/user-permission_denied.yaml'
           user.root_protected: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
+          user.sign_in_required: '../../../../../../../components/schemas/errors/user-sign_in_required.yaml'
     examples:
       user.permission_denied:
         $ref: '../../../../../../../components/examples/errors/user-permission_denied.yaml'
       user.root_protected:
         $ref: '../../../../../../../components/examples/errors/user-root_protected.yaml'
+      user.sign_in_required:
+        $ref: '../../../../../../../components/examples/errors/user-sign_in_required.yaml'
