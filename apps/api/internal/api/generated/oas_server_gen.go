@@ -387,8 +387,8 @@ type Handler interface {
 	// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
 	// failed.
 	//
-	// When the user's schema turns passkey sign-in off in the release that serves the request, the request
-	// is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
+	// When the user's schema turns passkey sign-in off in the project's newest primary deployment, the
+	// request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
 	//
 	// The relying party is the host of the request's `Origin` header, which browsers send automatically
 	// and the project must admit. With `project_id`, the registration starts only when the session belongs
@@ -1251,6 +1251,8 @@ type Handler interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` is read from the project's newest primary deployment, as `getMyPasswordState` reads it,
+	// and a primary release that was revoked answers `409` with `rel.revoked`.
 	//
 	// GET /users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -2349,9 +2351,9 @@ type Handler interface {
 	// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
 	// changes. Such a request needs no `current_password`, and any value it carries is ignored.
 	//
-	// The rule for every change of a way to sign in or of the account itself is the same: it needs a
-	// recent sign-in or the current password. A rename, a session revoke or an app disconnect needs
-	// neither.
+	// The rule for every change of a way to sign in, and for deleting the account, is the same: it needs a
+	// recent sign-in or the current password. A rename, an email change, a session revoke or an app
+	// disconnect needs neither.
 	//
 	// The new password goes through the same password policy as every other way of setting one, and
 	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.

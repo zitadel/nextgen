@@ -1062,7 +1062,7 @@
       "get": {
         "operationId": "getUserPasswordState",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, as `getMyPasswordState` reads it,\nand a primary release that was revoked answers `409` with `rel.revoked`.\n",
         "tags": [
           "Users"
         ],
@@ -2017,7 +2017,7 @@
         "operationId": "createMyPasskeyRegistration",
         "x-zitadel-self": true,
         "summary": "Begin registering a passkey for me",
-        "description": "Starts a WebAuthn registration for the signed-in user and returns the\noptions for `navigator.credentials.create()`. Complete it with\n`completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) within five\nminutes. Passkeys the user already has are excluded.\n\nA passkey is a new way into the account, so the session must have signed\nin within the last 15 minutes, and since the user's current password was\nset. Otherwise the request answers `403 user.sign_in_required`: sign in\nagain and retry. `details.details.reason` says which rule failed.\n\nWhen the user's schema turns passkey sign-in off in the release that serves\nthe request, the request is refused with `user.passkey_disabled` before the\nsign-in check, and nothing changes.\n\nThe relying party is the host of the request's `Origin` header, which\nbrowsers send automatically and the project must admit. With `project_id`,\nthe registration starts only when the session belongs to that project. The\nrequest carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`\nreturns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Starts a WebAuthn registration for the signed-in user and returns the\noptions for `navigator.credentials.create()`. Complete it with\n`completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) within five\nminutes. Passkeys the user already has are excluded.\n\nA passkey is a new way into the account, so the session must have signed\nin within the last 15 minutes, and since the user's current password was\nset. Otherwise the request answers `403 user.sign_in_required`: sign in\nagain and retry. `details.details.reason` says which rule failed.\n\nWhen the user's schema turns passkey sign-in off in the project's newest primary deployment, the request is refused with `user.passkey_disabled` before the\nsign-in check, and nothing changes.\n\nThe relying party is the host of the request's `Origin` header, which\nbrowsers send automatically and the project must admit. With `project_id`,\nthe registration starts only when the session belongs to that project. The\nrequest carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`\nreturns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -2063,7 +2063,7 @@
           },
           "403": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden",
-            "description": "`user.sign_in_required`: sign in again. `user.passkey_disabled` when the\nuser's schema turns passkey sign-in off in the release that serves the\nrequest. Otherwise the session belongs to a different project than\n`project_id`, the CSRF token is missing, or the project does not admit\nthe `Origin`.\n"
+            "description": "`user.sign_in_required`: sign in again. `user.passkey_disabled` when the\nuser's schema turns passkey sign-in off in the project's newest primary deployment. Otherwise the session belongs to a different project than\n`project_id`, the CSRF token is missing, or the project does not admit\nthe `Origin`.\n"
           },
           "404": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
@@ -2146,7 +2146,7 @@
           },
           "403": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden",
-            "description": "`user.sign_in_required`: sign in again. `user.passkey_disabled` when the\nuser's schema turns passkey sign-in off in the release that serves the\nrequest. Otherwise the session belongs to a different project than\n`project_id`, or the CSRF token is missing.\n"
+            "description": "`user.sign_in_required`: sign in again. `user.passkey_disabled` when the\nuser's schema turns passkey sign-in off in the project's newest primary deployment. Otherwise the session belongs to a different project than\n`project_id`, or the CSRF token is missing.\n"
           },
           "404": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
@@ -2407,7 +2407,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in or of the account itself is\nthe same: it needs a recent sign-in or the current password. A rename, a\nsession revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in, as adding a passkey does: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe rule for every change of a way to sign in, and for deleting the account,\nis the same: it needs a recent sign-in or the current password. A rename, an\nemail change, a session revoke or an app disconnect needs neither.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in. Until it does, such a change is\nrefused with `user.sign_in_required`.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -14946,7 +14946,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password or unlinking one of their provider accounts ends their\npersonal access tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password or unlinking one of their provider accounts or\nremoving a passkey ends their personal access tokens: that event carries\nthe person's `user_id`, no `entity_id`, and a payload with the `reason`,\nthe `type` and the `count` of tokens that ended. Disconnecting one app\nnames it in `client_id`, with the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -17686,7 +17686,7 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "Whether password sign-in is on for the user in the release that serves the\nrequest. A UI hides its password section when it is `false`, and a change\nis refused with `user.password_disabled`.\n"
+            "description": "Whether password sign-in is on for the user, as the project's newest primary\ndeployment turns it on. A UI hides its password section when it is `false`.\nA change is judged by the release that serves its own `Origin`, so it can be\nrefused with `user.password_disabled` while this reads `true`. A project with\nno primary deployment reads it as `true`.\n"
           }
         },
         "required": [
