@@ -14,8 +14,10 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func passkeyTestOrigins(t *testing.T) []url.URL {
@@ -343,10 +345,9 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		var createdPasskey *domain.CreateUserPasskey
 		var userFactor domain.AuthFactor
 		var succeededFactor domain.AuthFactor
-		createUser := mocks.NewMockUserAction(ctrl)
+		createUser := newSignUpAction(ctrl, "user_minted01")
 		gomock.InOrder(
-			createUser.EXPECT().Prepare(gomock.Any()).Return(nil),
-			createUser.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil),
+			stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).Return(nil),
 			stmts.EXPECT().CreateUserPasskey(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, p *domain.CreateUserPasskey) error {
 					p.ID = "upk_test01"
@@ -373,10 +374,10 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
 				Name:                "Work laptop",
-				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
 					assert.Equal(t, "user_minted01", userID,
 						"the factory must receive the challenge's authoritative handle")
-					return []service.UserAction{createUser}, nil
+					return createUser, nil
 				},
 			},
 		})
@@ -443,9 +444,6 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		// and must not be rewritten (nor re-emitted) by an enrollment.
 		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-reg-1").Return(nil)
 
-		// No Prepare/Apply expectations: applying it would fail the test.
-		createUser := mocks.NewMockUserAction(ctrl)
-
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
@@ -453,7 +451,10 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			ChallengeID: "ch-reg-1",
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser:          createUserFactory(createUser),
+				CreateUser: func(context.Context, string) (*service.CreateUserAction, error) {
+					t.Error("an existing user's enrollment must not build a create-user action")
+					return nil, domain.ErrFlowIntegrity()
+				},
 			},
 		})
 		require.NoError(t, err)
@@ -515,7 +516,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			ChallengeID: "ch-reg-1",
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(context.Context, string) ([]service.UserAction, error) {
+				CreateUser: func(context.Context, string) (*service.CreateUserAction, error) {
 					return nil, domain.ErrFlowProofInvalid()
 				},
 			},
@@ -529,8 +530,10 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		attempt, options := registrationChallengeAttempt(t, "user_minted01", true, time.Now())
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 
-		createUser := mocks.NewMockUserAction(ctrl)
-		createUser.EXPECT().Prepare(gomock.Any()).Return(domain.ErrUserInvalid())
+		// The project does not have the schema, so preparing the user fails.
+		schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
+		schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_human").Return(nil, database.NewNoRowFoundError(nil))
+		createUser := service.NewCreateUserAction(service.CreateUserInput{ProjectID: "proj", SchemaURL: "sch_human"}, schemaStore)
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
@@ -551,9 +554,8 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		attempt, options := registrationChallengeAttempt(t, "user_minted01", true, time.Now())
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 
-		createUser := mocks.NewMockUserAction(ctrl)
-		createUser.EXPECT().Prepare(gomock.Any()).Return(nil)
-		createUser.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(domain.ErrUserAlreadyExists())
+		createUser := newSignUpAction(ctrl, "user_minted01")
+		stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).Return(database.NewUniqueError("users", "users_pkey", nil))
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
@@ -569,8 +571,24 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 	})
 }
 
+// newSignUpAction creates the user userID under a schema with one email.
+func newSignUpAction(ctrl *gomock.Controller, userID string) *service.CreateUserAction {
+	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
+	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_human").Return(&domain.JSONSchema{
+		ProjectID: "proj",
+		URL:       "sch_human",
+		Schema:    []byte(`{"type":"object","properties":{"email":{"type":"string"}}}`),
+	}, nil)
+	return service.NewCreateUserAction(service.CreateUserInput{
+		ProjectID:  "proj",
+		SchemaURL:  "sch_human",
+		ID:         userID,
+		Attributes: map[string]any{"email": "alice@example.com"},
+	}, schemaStore)
+}
+
 // createUserFactory is a provisional registration's factory that builds the
-// given actions and refuses nothing.
-func createUserFactory(actions ...service.UserAction) func(context.Context, string) ([]service.UserAction, error) {
-	return func(context.Context, string) ([]service.UserAction, error) { return actions, nil }
+// given action and refuses nothing.
+func createUserFactory(action *service.CreateUserAction) func(context.Context, string) (*service.CreateUserAction, error) {
+	return func(context.Context, string) (*service.CreateUserAction, error) { return action, nil }
 }

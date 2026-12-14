@@ -21175,15 +21175,12 @@ func (*CompleteClaimResponse) completeProjectClaimRes() {}
 // CompleteMyPasskeyRegistrationBadRequest represents sum type.
 type CompleteMyPasskeyRegistrationBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                        CompleteMyPasskeyRegistrationBadRequestType
-	AttInvalidProof             AttInvalidProof
-	AttInvalidRequest           AttInvalidRequest
-	EvtInvalid                  EvtInvalid
-	ReqInvalid                  ReqInvalid
-	UserInvalid                 UserInvalid
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
+	Type              CompleteMyPasskeyRegistrationBadRequestType
+	AttInvalidProof   AttInvalidProof
+	AttInvalidRequest AttInvalidRequest
+	EvtInvalid        EvtInvalid
+	ReqInvalid        ReqInvalid
+	UserInvalid       UserInvalid
 }
 
 // CompleteMyPasskeyRegistrationBadRequestType is oneOf type of CompleteMyPasskeyRegistrationBadRequest.
@@ -21191,14 +21188,11 @@ type CompleteMyPasskeyRegistrationBadRequestType string
 
 // Possible values for CompleteMyPasskeyRegistrationBadRequestType.
 const (
-	AttInvalidProofCompleteMyPasskeyRegistrationBadRequest             CompleteMyPasskeyRegistrationBadRequestType = "att.invalid_proof"
-	AttInvalidRequestCompleteMyPasskeyRegistrationBadRequest           CompleteMyPasskeyRegistrationBadRequestType = "att.invalid_request"
-	EvtInvalidCompleteMyPasskeyRegistrationBadRequest                  CompleteMyPasskeyRegistrationBadRequestType = "evt.invalid"
-	ReqInvalidCompleteMyPasskeyRegistrationBadRequest                  CompleteMyPasskeyRegistrationBadRequestType = "req.invalid"
-	UserInvalidCompleteMyPasskeyRegistrationBadRequest                 CompleteMyPasskeyRegistrationBadRequestType = "user.invalid"
-	UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest           CompleteMyPasskeyRegistrationBadRequestType = "user.password_empty"
-	UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest CompleteMyPasskeyRegistrationBadRequestType = "user.password_policy_violation"
-	UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest         CompleteMyPasskeyRegistrationBadRequestType = "user.password_too_long"
+	AttInvalidProofCompleteMyPasskeyRegistrationBadRequest   CompleteMyPasskeyRegistrationBadRequestType = "att.invalid_proof"
+	AttInvalidRequestCompleteMyPasskeyRegistrationBadRequest CompleteMyPasskeyRegistrationBadRequestType = "att.invalid_request"
+	EvtInvalidCompleteMyPasskeyRegistrationBadRequest        CompleteMyPasskeyRegistrationBadRequestType = "evt.invalid"
+	ReqInvalidCompleteMyPasskeyRegistrationBadRequest        CompleteMyPasskeyRegistrationBadRequestType = "req.invalid"
+	UserInvalidCompleteMyPasskeyRegistrationBadRequest       CompleteMyPasskeyRegistrationBadRequestType = "user.invalid"
 )
 
 // IsAttInvalidProof reports whether CompleteMyPasskeyRegistrationBadRequest is AttInvalidProof.
@@ -21224,21 +21218,6 @@ func (s CompleteMyPasskeyRegistrationBadRequest) IsReqInvalid() bool {
 // IsUserInvalid reports whether CompleteMyPasskeyRegistrationBadRequest is UserInvalid.
 func (s CompleteMyPasskeyRegistrationBadRequest) IsUserInvalid() bool {
 	return s.Type == UserInvalidCompleteMyPasskeyRegistrationBadRequest
-}
-
-// IsUserPasswordEmpty reports whether CompleteMyPasskeyRegistrationBadRequest is UserPasswordEmpty.
-func (s CompleteMyPasskeyRegistrationBadRequest) IsUserPasswordEmpty() bool {
-	return s.Type == UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest
-}
-
-// IsUserPasswordPolicyViolation reports whether CompleteMyPasskeyRegistrationBadRequest is UserPasswordPolicyViolation.
-func (s CompleteMyPasskeyRegistrationBadRequest) IsUserPasswordPolicyViolation() bool {
-	return s.Type == UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest
-}
-
-// IsUserPasswordTooLong reports whether CompleteMyPasskeyRegistrationBadRequest is UserPasswordTooLong.
-func (s CompleteMyPasskeyRegistrationBadRequest) IsUserPasswordTooLong() bool {
-	return s.Type == UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest
 }
 
 // SetAttInvalidProof sets CompleteMyPasskeyRegistrationBadRequest to AttInvalidProof.
@@ -21343,69 +21322,6 @@ func (s CompleteMyPasskeyRegistrationBadRequest) GetUserInvalid() (v UserInvalid
 func NewUserInvalidCompleteMyPasskeyRegistrationBadRequest(v UserInvalid) CompleteMyPasskeyRegistrationBadRequest {
 	var s CompleteMyPasskeyRegistrationBadRequest
 	s.SetUserInvalid(v)
-	return s
-}
-
-// SetUserPasswordEmpty sets CompleteMyPasskeyRegistrationBadRequest to UserPasswordEmpty.
-func (s *CompleteMyPasskeyRegistrationBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
-	s.Type = UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest
-	s.UserPasswordEmpty = v
-}
-
-// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if CompleteMyPasskeyRegistrationBadRequest is UserPasswordEmpty.
-func (s CompleteMyPasskeyRegistrationBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
-	if !s.IsUserPasswordEmpty() {
-		return v, false
-	}
-	return s.UserPasswordEmpty, true
-}
-
-// NewUserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest returns new CompleteMyPasskeyRegistrationBadRequest from UserPasswordEmpty.
-func NewUserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest(v UserPasswordEmpty) CompleteMyPasskeyRegistrationBadRequest {
-	var s CompleteMyPasskeyRegistrationBadRequest
-	s.SetUserPasswordEmpty(v)
-	return s
-}
-
-// SetUserPasswordPolicyViolation sets CompleteMyPasskeyRegistrationBadRequest to UserPasswordPolicyViolation.
-func (s *CompleteMyPasskeyRegistrationBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
-	s.Type = UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest
-	s.UserPasswordPolicyViolation = v
-}
-
-// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if CompleteMyPasskeyRegistrationBadRequest is UserPasswordPolicyViolation.
-func (s CompleteMyPasskeyRegistrationBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
-	if !s.IsUserPasswordPolicyViolation() {
-		return v, false
-	}
-	return s.UserPasswordPolicyViolation, true
-}
-
-// NewUserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest returns new CompleteMyPasskeyRegistrationBadRequest from UserPasswordPolicyViolation.
-func NewUserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest(v UserPasswordPolicyViolation) CompleteMyPasskeyRegistrationBadRequest {
-	var s CompleteMyPasskeyRegistrationBadRequest
-	s.SetUserPasswordPolicyViolation(v)
-	return s
-}
-
-// SetUserPasswordTooLong sets CompleteMyPasskeyRegistrationBadRequest to UserPasswordTooLong.
-func (s *CompleteMyPasskeyRegistrationBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
-	s.Type = UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest
-	s.UserPasswordTooLong = v
-}
-
-// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if CompleteMyPasskeyRegistrationBadRequest is UserPasswordTooLong.
-func (s CompleteMyPasskeyRegistrationBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
-	if !s.IsUserPasswordTooLong() {
-		return v, false
-	}
-	return s.UserPasswordTooLong, true
-}
-
-// NewUserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest returns new CompleteMyPasskeyRegistrationBadRequest from UserPasswordTooLong.
-func NewUserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest(v UserPasswordTooLong) CompleteMyPasskeyRegistrationBadRequest {
-	var s CompleteMyPasskeyRegistrationBadRequest
-	s.SetUserPasswordTooLong(v)
 	return s
 }
 
@@ -22374,15 +22290,12 @@ func (*CompleteProjectClaimNotFound) completeProjectClaimRes() {}
 // CompleteUserPasskeyRegistrationBadRequest represents sum type.
 type CompleteUserPasskeyRegistrationBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                        CompleteUserPasskeyRegistrationBadRequestType
-	AttInvalidProof             AttInvalidProof
-	AttInvalidRequest           AttInvalidRequest
-	EvtInvalid                  EvtInvalid
-	ReqInvalid                  ReqInvalid
-	UserInvalid                 UserInvalid
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
+	Type              CompleteUserPasskeyRegistrationBadRequestType
+	AttInvalidProof   AttInvalidProof
+	AttInvalidRequest AttInvalidRequest
+	EvtInvalid        EvtInvalid
+	ReqInvalid        ReqInvalid
+	UserInvalid       UserInvalid
 }
 
 // CompleteUserPasskeyRegistrationBadRequestType is oneOf type of CompleteUserPasskeyRegistrationBadRequest.
@@ -22390,14 +22303,11 @@ type CompleteUserPasskeyRegistrationBadRequestType string
 
 // Possible values for CompleteUserPasskeyRegistrationBadRequestType.
 const (
-	AttInvalidProofCompleteUserPasskeyRegistrationBadRequest             CompleteUserPasskeyRegistrationBadRequestType = "att.invalid_proof"
-	AttInvalidRequestCompleteUserPasskeyRegistrationBadRequest           CompleteUserPasskeyRegistrationBadRequestType = "att.invalid_request"
-	EvtInvalidCompleteUserPasskeyRegistrationBadRequest                  CompleteUserPasskeyRegistrationBadRequestType = "evt.invalid"
-	ReqInvalidCompleteUserPasskeyRegistrationBadRequest                  CompleteUserPasskeyRegistrationBadRequestType = "req.invalid"
-	UserInvalidCompleteUserPasskeyRegistrationBadRequest                 CompleteUserPasskeyRegistrationBadRequestType = "user.invalid"
-	UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest           CompleteUserPasskeyRegistrationBadRequestType = "user.password_empty"
-	UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest CompleteUserPasskeyRegistrationBadRequestType = "user.password_policy_violation"
-	UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest         CompleteUserPasskeyRegistrationBadRequestType = "user.password_too_long"
+	AttInvalidProofCompleteUserPasskeyRegistrationBadRequest   CompleteUserPasskeyRegistrationBadRequestType = "att.invalid_proof"
+	AttInvalidRequestCompleteUserPasskeyRegistrationBadRequest CompleteUserPasskeyRegistrationBadRequestType = "att.invalid_request"
+	EvtInvalidCompleteUserPasskeyRegistrationBadRequest        CompleteUserPasskeyRegistrationBadRequestType = "evt.invalid"
+	ReqInvalidCompleteUserPasskeyRegistrationBadRequest        CompleteUserPasskeyRegistrationBadRequestType = "req.invalid"
+	UserInvalidCompleteUserPasskeyRegistrationBadRequest       CompleteUserPasskeyRegistrationBadRequestType = "user.invalid"
 )
 
 // IsAttInvalidProof reports whether CompleteUserPasskeyRegistrationBadRequest is AttInvalidProof.
@@ -22423,21 +22333,6 @@ func (s CompleteUserPasskeyRegistrationBadRequest) IsReqInvalid() bool {
 // IsUserInvalid reports whether CompleteUserPasskeyRegistrationBadRequest is UserInvalid.
 func (s CompleteUserPasskeyRegistrationBadRequest) IsUserInvalid() bool {
 	return s.Type == UserInvalidCompleteUserPasskeyRegistrationBadRequest
-}
-
-// IsUserPasswordEmpty reports whether CompleteUserPasskeyRegistrationBadRequest is UserPasswordEmpty.
-func (s CompleteUserPasskeyRegistrationBadRequest) IsUserPasswordEmpty() bool {
-	return s.Type == UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest
-}
-
-// IsUserPasswordPolicyViolation reports whether CompleteUserPasskeyRegistrationBadRequest is UserPasswordPolicyViolation.
-func (s CompleteUserPasskeyRegistrationBadRequest) IsUserPasswordPolicyViolation() bool {
-	return s.Type == UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest
-}
-
-// IsUserPasswordTooLong reports whether CompleteUserPasskeyRegistrationBadRequest is UserPasswordTooLong.
-func (s CompleteUserPasskeyRegistrationBadRequest) IsUserPasswordTooLong() bool {
-	return s.Type == UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest
 }
 
 // SetAttInvalidProof sets CompleteUserPasskeyRegistrationBadRequest to AttInvalidProof.
@@ -22542,69 +22437,6 @@ func (s CompleteUserPasskeyRegistrationBadRequest) GetUserInvalid() (v UserInval
 func NewUserInvalidCompleteUserPasskeyRegistrationBadRequest(v UserInvalid) CompleteUserPasskeyRegistrationBadRequest {
 	var s CompleteUserPasskeyRegistrationBadRequest
 	s.SetUserInvalid(v)
-	return s
-}
-
-// SetUserPasswordEmpty sets CompleteUserPasskeyRegistrationBadRequest to UserPasswordEmpty.
-func (s *CompleteUserPasskeyRegistrationBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
-	s.Type = UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest
-	s.UserPasswordEmpty = v
-}
-
-// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if CompleteUserPasskeyRegistrationBadRequest is UserPasswordEmpty.
-func (s CompleteUserPasskeyRegistrationBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
-	if !s.IsUserPasswordEmpty() {
-		return v, false
-	}
-	return s.UserPasswordEmpty, true
-}
-
-// NewUserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest returns new CompleteUserPasskeyRegistrationBadRequest from UserPasswordEmpty.
-func NewUserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest(v UserPasswordEmpty) CompleteUserPasskeyRegistrationBadRequest {
-	var s CompleteUserPasskeyRegistrationBadRequest
-	s.SetUserPasswordEmpty(v)
-	return s
-}
-
-// SetUserPasswordPolicyViolation sets CompleteUserPasskeyRegistrationBadRequest to UserPasswordPolicyViolation.
-func (s *CompleteUserPasskeyRegistrationBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
-	s.Type = UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest
-	s.UserPasswordPolicyViolation = v
-}
-
-// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if CompleteUserPasskeyRegistrationBadRequest is UserPasswordPolicyViolation.
-func (s CompleteUserPasskeyRegistrationBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
-	if !s.IsUserPasswordPolicyViolation() {
-		return v, false
-	}
-	return s.UserPasswordPolicyViolation, true
-}
-
-// NewUserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest returns new CompleteUserPasskeyRegistrationBadRequest from UserPasswordPolicyViolation.
-func NewUserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest(v UserPasswordPolicyViolation) CompleteUserPasskeyRegistrationBadRequest {
-	var s CompleteUserPasskeyRegistrationBadRequest
-	s.SetUserPasswordPolicyViolation(v)
-	return s
-}
-
-// SetUserPasswordTooLong sets CompleteUserPasskeyRegistrationBadRequest to UserPasswordTooLong.
-func (s *CompleteUserPasskeyRegistrationBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
-	s.Type = UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest
-	s.UserPasswordTooLong = v
-}
-
-// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if CompleteUserPasskeyRegistrationBadRequest is UserPasswordTooLong.
-func (s CompleteUserPasskeyRegistrationBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
-	if !s.IsUserPasswordTooLong() {
-		return v, false
-	}
-	return s.UserPasswordTooLong, true
-}
-
-// NewUserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest returns new CompleteUserPasskeyRegistrationBadRequest from UserPasswordTooLong.
-func NewUserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest(v UserPasswordTooLong) CompleteUserPasskeyRegistrationBadRequest {
-	var s CompleteUserPasskeyRegistrationBadRequest
-	s.SetUserPasswordTooLong(v)
 	return s
 }
 
@@ -48775,49 +48607,6 @@ func (*GetFlowStepBadRequest) getFlowStepRes() {}
 type GetFlowStepConflict ErrorDetails
 
 func (*GetFlowStepConflict) getFlowStepRes() {}
-
-// GetFlowStepForbidden represents sum type.
-type GetFlowStepForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               GetFlowStepForbiddenType
-	UserSignInRequired UserSignInRequired
-}
-
-// GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
-type GetFlowStepForbiddenType string
-
-// Possible values for GetFlowStepForbiddenType.
-const (
-	UserSignInRequiredGetFlowStepForbidden GetFlowStepForbiddenType = "user.sign_in_required"
-)
-
-// IsUserSignInRequired reports whether GetFlowStepForbidden is UserSignInRequired.
-func (s GetFlowStepForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredGetFlowStepForbidden
-}
-
-// SetUserSignInRequired sets GetFlowStepForbidden to UserSignInRequired.
-func (s *GetFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredGetFlowStepForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if GetFlowStepForbidden is UserSignInRequired.
-func (s GetFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredGetFlowStepForbidden returns new GetFlowStepForbidden from UserSignInRequired.
-func NewUserSignInRequiredGetFlowStepForbidden(v UserSignInRequired) GetFlowStepForbidden {
-	var s GetFlowStepForbidden
-	s.SetUserSignInRequired(v)
-	return s
-}
-
-func (*GetFlowStepForbidden) getFlowStepRes() {}
 
 type GetFlowStepGone ErrorDetails
 
@@ -116807,12 +116596,10 @@ type SubmitFlowStepConflict struct {
 	AttStaleChallenge         AttStaleChallenge
 	FlowRestartRequired       FlowRestartRequired
 	FlowSSOUserSchemaMismatch FlowSSOUserSchemaMismatch
-	ProjLastOwner             ProjLastOwner
 	RelNotDeployed            RelNotDeployed
 	RelRevoked                RelRevoked
 	UserAlreadyExists         UserAlreadyExists
 	UserConflict              UserConflict
-	UserLastSignInMethod      UserLastSignInMethod
 }
 
 // SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
@@ -116827,12 +116614,10 @@ const (
 	AttStaleChallengeSubmitFlowStepConflict         SubmitFlowStepConflictType = "att.stale_challenge"
 	FlowRestartRequiredSubmitFlowStepConflict       SubmitFlowStepConflictType = "flow.restart_required"
 	FlowSSOUserSchemaMismatchSubmitFlowStepConflict SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
-	ProjLastOwnerSubmitFlowStepConflict             SubmitFlowStepConflictType = "proj.last_owner"
 	RelNotDeployedSubmitFlowStepConflict            SubmitFlowStepConflictType = "rel.not_deployed"
 	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
 	UserAlreadyExistsSubmitFlowStepConflict         SubmitFlowStepConflictType = "user.already_exists"
 	UserConflictSubmitFlowStepConflict              SubmitFlowStepConflictType = "user.conflict"
-	UserLastSignInMethodSubmitFlowStepConflict      SubmitFlowStepConflictType = "user.last_sign_in_method"
 )
 
 // IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
@@ -116870,11 +116655,6 @@ func (s SubmitFlowStepConflict) IsFlowSSOUserSchemaMismatch() bool {
 	return s.Type == FlowSSOUserSchemaMismatchSubmitFlowStepConflict
 }
 
-// IsProjLastOwner reports whether SubmitFlowStepConflict is ProjLastOwner.
-func (s SubmitFlowStepConflict) IsProjLastOwner() bool {
-	return s.Type == ProjLastOwnerSubmitFlowStepConflict
-}
-
 // IsRelNotDeployed reports whether SubmitFlowStepConflict is RelNotDeployed.
 func (s SubmitFlowStepConflict) IsRelNotDeployed() bool {
 	return s.Type == RelNotDeployedSubmitFlowStepConflict
@@ -116893,11 +116673,6 @@ func (s SubmitFlowStepConflict) IsUserAlreadyExists() bool {
 // IsUserConflict reports whether SubmitFlowStepConflict is UserConflict.
 func (s SubmitFlowStepConflict) IsUserConflict() bool {
 	return s.Type == UserConflictSubmitFlowStepConflict
-}
-
-// IsUserLastSignInMethod reports whether SubmitFlowStepConflict is UserLastSignInMethod.
-func (s SubmitFlowStepConflict) IsUserLastSignInMethod() bool {
-	return s.Type == UserLastSignInMethodSubmitFlowStepConflict
 }
 
 // SetAttAlreadyHandedOff sets SubmitFlowStepConflict to AttAlreadyHandedOff.
@@ -117047,27 +116822,6 @@ func NewFlowSSOUserSchemaMismatchSubmitFlowStepConflict(v FlowSSOUserSchemaMisma
 	return s
 }
 
-// SetProjLastOwner sets SubmitFlowStepConflict to ProjLastOwner.
-func (s *SubmitFlowStepConflict) SetProjLastOwner(v ProjLastOwner) {
-	s.Type = ProjLastOwnerSubmitFlowStepConflict
-	s.ProjLastOwner = v
-}
-
-// GetProjLastOwner returns ProjLastOwner and true boolean if SubmitFlowStepConflict is ProjLastOwner.
-func (s SubmitFlowStepConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
-	if !s.IsProjLastOwner() {
-		return v, false
-	}
-	return s.ProjLastOwner, true
-}
-
-// NewProjLastOwnerSubmitFlowStepConflict returns new SubmitFlowStepConflict from ProjLastOwner.
-func NewProjLastOwnerSubmitFlowStepConflict(v ProjLastOwner) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetProjLastOwner(v)
-	return s
-}
-
 // SetRelNotDeployed sets SubmitFlowStepConflict to RelNotDeployed.
 func (s *SubmitFlowStepConflict) SetRelNotDeployed(v RelNotDeployed) {
 	s.Type = RelNotDeployedSubmitFlowStepConflict
@@ -117152,27 +116906,6 @@ func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflic
 	return s
 }
 
-// SetUserLastSignInMethod sets SubmitFlowStepConflict to UserLastSignInMethod.
-func (s *SubmitFlowStepConflict) SetUserLastSignInMethod(v UserLastSignInMethod) {
-	s.Type = UserLastSignInMethodSubmitFlowStepConflict
-	s.UserLastSignInMethod = v
-}
-
-// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if SubmitFlowStepConflict is UserLastSignInMethod.
-func (s SubmitFlowStepConflict) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
-	if !s.IsUserLastSignInMethod() {
-		return v, false
-	}
-	return s.UserLastSignInMethod, true
-}
-
-// NewUserLastSignInMethodSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserLastSignInMethod.
-func NewUserLastSignInMethodSubmitFlowStepConflict(v UserLastSignInMethod) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetUserLastSignInMethod(v)
-	return s
-}
-
 func (*SubmitFlowStepConflict) submitFlowStepRes() {}
 
 // SubmitFlowStepForbidden represents sum type.
@@ -117183,7 +116916,6 @@ type SubmitFlowStepForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	UserRootProtected    UserRootProtected
-	UserSignInRequired   UserSignInRequired
 }
 
 // SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
@@ -117195,7 +116927,6 @@ const (
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
-	UserSignInRequiredSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "user.sign_in_required"
 )
 
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
@@ -117216,11 +116947,6 @@ func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 // IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
 func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSubmitFlowStepForbidden
-}
-
-// IsUserSignInRequired reports whether SubmitFlowStepForbidden is UserSignInRequired.
-func (s SubmitFlowStepForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredSubmitFlowStepForbidden
 }
 
 // SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
@@ -117304,27 +117030,6 @@ func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok
 func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetUserRootProtected(v)
-	return s
-}
-
-// SetUserSignInRequired sets SubmitFlowStepForbidden to UserSignInRequired.
-func (s *SubmitFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredSubmitFlowStepForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if SubmitFlowStepForbidden is UserSignInRequired.
-func (s SubmitFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserSignInRequired.
-func NewUserSignInRequiredSubmitFlowStepForbidden(v UserSignInRequired) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -117768,15 +117473,13 @@ func (*SubmitFlowStepInternalServerError) submitFlowStepRes() {}
 // SubmitFlowStepNotFound represents sum type.
 type SubmitFlowStepNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                     SubmitFlowStepNotFoundType
-	AppClientNotFound        AppClientNotFound
-	AttNotFound              AttNotFound
-	DepNotFound              DepNotFound
-	FlowNotFound             FlowNotFound
-	RelNotFound              RelNotFound
-	UserIdentityLinkNotFound UserIdentityLinkNotFound
-	UserNotFound             UserNotFound
-	UserPasskeyNotFound      UserPasskeyNotFound
+	Type              SubmitFlowStepNotFoundType
+	AppClientNotFound AppClientNotFound
+	AttNotFound       AttNotFound
+	DepNotFound       DepNotFound
+	FlowNotFound      FlowNotFound
+	RelNotFound       RelNotFound
+	UserNotFound      UserNotFound
 }
 
 // SubmitFlowStepNotFoundType is oneOf type of SubmitFlowStepNotFound.
@@ -117784,14 +117487,12 @@ type SubmitFlowStepNotFoundType string
 
 // Possible values for SubmitFlowStepNotFoundType.
 const (
-	AppClientNotFoundSubmitFlowStepNotFound        SubmitFlowStepNotFoundType = "app.client_not_found"
-	AttNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "att.not_found"
-	DepNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "dep.not_found"
-	FlowNotFoundSubmitFlowStepNotFound             SubmitFlowStepNotFoundType = "flow.not_found"
-	RelNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "rel.not_found"
-	UserIdentityLinkNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.identity_link_not_found"
-	UserNotFoundSubmitFlowStepNotFound             SubmitFlowStepNotFoundType = "user.not_found"
-	UserPasskeyNotFoundSubmitFlowStepNotFound      SubmitFlowStepNotFoundType = "user.passkey_not_found"
+	AppClientNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "app.client_not_found"
+	AttNotFoundSubmitFlowStepNotFound       SubmitFlowStepNotFoundType = "att.not_found"
+	DepNotFoundSubmitFlowStepNotFound       SubmitFlowStepNotFoundType = "dep.not_found"
+	FlowNotFoundSubmitFlowStepNotFound      SubmitFlowStepNotFoundType = "flow.not_found"
+	RelNotFoundSubmitFlowStepNotFound       SubmitFlowStepNotFoundType = "rel.not_found"
+	UserNotFoundSubmitFlowStepNotFound      SubmitFlowStepNotFoundType = "user.not_found"
 )
 
 // IsAppClientNotFound reports whether SubmitFlowStepNotFound is AppClientNotFound.
@@ -117819,19 +117520,9 @@ func (s SubmitFlowStepNotFound) IsRelNotFound() bool {
 	return s.Type == RelNotFoundSubmitFlowStepNotFound
 }
 
-// IsUserIdentityLinkNotFound reports whether SubmitFlowStepNotFound is UserIdentityLinkNotFound.
-func (s SubmitFlowStepNotFound) IsUserIdentityLinkNotFound() bool {
-	return s.Type == UserIdentityLinkNotFoundSubmitFlowStepNotFound
-}
-
 // IsUserNotFound reports whether SubmitFlowStepNotFound is UserNotFound.
 func (s SubmitFlowStepNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundSubmitFlowStepNotFound
-}
-
-// IsUserPasskeyNotFound reports whether SubmitFlowStepNotFound is UserPasskeyNotFound.
-func (s SubmitFlowStepNotFound) IsUserPasskeyNotFound() bool {
-	return s.Type == UserPasskeyNotFoundSubmitFlowStepNotFound
 }
 
 // SetAppClientNotFound sets SubmitFlowStepNotFound to AppClientNotFound.
@@ -117939,27 +117630,6 @@ func NewRelNotFoundSubmitFlowStepNotFound(v RelNotFound) SubmitFlowStepNotFound 
 	return s
 }
 
-// SetUserIdentityLinkNotFound sets SubmitFlowStepNotFound to UserIdentityLinkNotFound.
-func (s *SubmitFlowStepNotFound) SetUserIdentityLinkNotFound(v UserIdentityLinkNotFound) {
-	s.Type = UserIdentityLinkNotFoundSubmitFlowStepNotFound
-	s.UserIdentityLinkNotFound = v
-}
-
-// GetUserIdentityLinkNotFound returns UserIdentityLinkNotFound and true boolean if SubmitFlowStepNotFound is UserIdentityLinkNotFound.
-func (s SubmitFlowStepNotFound) GetUserIdentityLinkNotFound() (v UserIdentityLinkNotFound, ok bool) {
-	if !s.IsUserIdentityLinkNotFound() {
-		return v, false
-	}
-	return s.UserIdentityLinkNotFound, true
-}
-
-// NewUserIdentityLinkNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from UserIdentityLinkNotFound.
-func NewUserIdentityLinkNotFoundSubmitFlowStepNotFound(v UserIdentityLinkNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetUserIdentityLinkNotFound(v)
-	return s
-}
-
 // SetUserNotFound sets SubmitFlowStepNotFound to UserNotFound.
 func (s *SubmitFlowStepNotFound) SetUserNotFound(v UserNotFound) {
 	s.Type = UserNotFoundSubmitFlowStepNotFound
@@ -117978,27 +117648,6 @@ func (s SubmitFlowStepNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
 func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFound {
 	var s SubmitFlowStepNotFound
 	s.SetUserNotFound(v)
-	return s
-}
-
-// SetUserPasskeyNotFound sets SubmitFlowStepNotFound to UserPasskeyNotFound.
-func (s *SubmitFlowStepNotFound) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
-	s.Type = UserPasskeyNotFoundSubmitFlowStepNotFound
-	s.UserPasskeyNotFound = v
-}
-
-// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if SubmitFlowStepNotFound is UserPasskeyNotFound.
-func (s SubmitFlowStepNotFound) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
-	if !s.IsUserPasskeyNotFound() {
-		return v, false
-	}
-	return s.UserPasskeyNotFound, true
-}
-
-// NewUserPasskeyNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from UserPasskeyNotFound.
-func NewUserPasskeyNotFoundSubmitFlowStepNotFound(v UserPasskeyNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetUserPasskeyNotFound(v)
 	return s
 }
 
@@ -130583,15 +130232,12 @@ func (*VariablesByKind) setVariablesRes()  {}
 // VerifyAuthAttemptChallengeBadRequest represents sum type.
 type VerifyAuthAttemptChallengeBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                        VerifyAuthAttemptChallengeBadRequestType
-	AttInvalidProof             AttInvalidProof
-	AttInvalidRequest           AttInvalidRequest
-	EvtInvalid                  EvtInvalid
-	ReqInvalid                  ReqInvalid
-	UserInvalid                 UserInvalid
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
+	Type              VerifyAuthAttemptChallengeBadRequestType
+	AttInvalidProof   AttInvalidProof
+	AttInvalidRequest AttInvalidRequest
+	EvtInvalid        EvtInvalid
+	ReqInvalid        ReqInvalid
+	UserInvalid       UserInvalid
 }
 
 // VerifyAuthAttemptChallengeBadRequestType is oneOf type of VerifyAuthAttemptChallengeBadRequest.
@@ -130599,14 +130245,11 @@ type VerifyAuthAttemptChallengeBadRequestType string
 
 // Possible values for VerifyAuthAttemptChallengeBadRequestType.
 const (
-	AttInvalidProofVerifyAuthAttemptChallengeBadRequest             VerifyAuthAttemptChallengeBadRequestType = "att.invalid_proof"
-	AttInvalidRequestVerifyAuthAttemptChallengeBadRequest           VerifyAuthAttemptChallengeBadRequestType = "att.invalid_request"
-	EvtInvalidVerifyAuthAttemptChallengeBadRequest                  VerifyAuthAttemptChallengeBadRequestType = "evt.invalid"
-	ReqInvalidVerifyAuthAttemptChallengeBadRequest                  VerifyAuthAttemptChallengeBadRequestType = "req.invalid"
-	UserInvalidVerifyAuthAttemptChallengeBadRequest                 VerifyAuthAttemptChallengeBadRequestType = "user.invalid"
-	UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest           VerifyAuthAttemptChallengeBadRequestType = "user.password_empty"
-	UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest VerifyAuthAttemptChallengeBadRequestType = "user.password_policy_violation"
-	UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest         VerifyAuthAttemptChallengeBadRequestType = "user.password_too_long"
+	AttInvalidProofVerifyAuthAttemptChallengeBadRequest   VerifyAuthAttemptChallengeBadRequestType = "att.invalid_proof"
+	AttInvalidRequestVerifyAuthAttemptChallengeBadRequest VerifyAuthAttemptChallengeBadRequestType = "att.invalid_request"
+	EvtInvalidVerifyAuthAttemptChallengeBadRequest        VerifyAuthAttemptChallengeBadRequestType = "evt.invalid"
+	ReqInvalidVerifyAuthAttemptChallengeBadRequest        VerifyAuthAttemptChallengeBadRequestType = "req.invalid"
+	UserInvalidVerifyAuthAttemptChallengeBadRequest       VerifyAuthAttemptChallengeBadRequestType = "user.invalid"
 )
 
 // IsAttInvalidProof reports whether VerifyAuthAttemptChallengeBadRequest is AttInvalidProof.
@@ -130632,21 +130275,6 @@ func (s VerifyAuthAttemptChallengeBadRequest) IsReqInvalid() bool {
 // IsUserInvalid reports whether VerifyAuthAttemptChallengeBadRequest is UserInvalid.
 func (s VerifyAuthAttemptChallengeBadRequest) IsUserInvalid() bool {
 	return s.Type == UserInvalidVerifyAuthAttemptChallengeBadRequest
-}
-
-// IsUserPasswordEmpty reports whether VerifyAuthAttemptChallengeBadRequest is UserPasswordEmpty.
-func (s VerifyAuthAttemptChallengeBadRequest) IsUserPasswordEmpty() bool {
-	return s.Type == UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest
-}
-
-// IsUserPasswordPolicyViolation reports whether VerifyAuthAttemptChallengeBadRequest is UserPasswordPolicyViolation.
-func (s VerifyAuthAttemptChallengeBadRequest) IsUserPasswordPolicyViolation() bool {
-	return s.Type == UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest
-}
-
-// IsUserPasswordTooLong reports whether VerifyAuthAttemptChallengeBadRequest is UserPasswordTooLong.
-func (s VerifyAuthAttemptChallengeBadRequest) IsUserPasswordTooLong() bool {
-	return s.Type == UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest
 }
 
 // SetAttInvalidProof sets VerifyAuthAttemptChallengeBadRequest to AttInvalidProof.
@@ -130751,69 +130379,6 @@ func (s VerifyAuthAttemptChallengeBadRequest) GetUserInvalid() (v UserInvalid, o
 func NewUserInvalidVerifyAuthAttemptChallengeBadRequest(v UserInvalid) VerifyAuthAttemptChallengeBadRequest {
 	var s VerifyAuthAttemptChallengeBadRequest
 	s.SetUserInvalid(v)
-	return s
-}
-
-// SetUserPasswordEmpty sets VerifyAuthAttemptChallengeBadRequest to UserPasswordEmpty.
-func (s *VerifyAuthAttemptChallengeBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
-	s.Type = UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest
-	s.UserPasswordEmpty = v
-}
-
-// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if VerifyAuthAttemptChallengeBadRequest is UserPasswordEmpty.
-func (s VerifyAuthAttemptChallengeBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
-	if !s.IsUserPasswordEmpty() {
-		return v, false
-	}
-	return s.UserPasswordEmpty, true
-}
-
-// NewUserPasswordEmptyVerifyAuthAttemptChallengeBadRequest returns new VerifyAuthAttemptChallengeBadRequest from UserPasswordEmpty.
-func NewUserPasswordEmptyVerifyAuthAttemptChallengeBadRequest(v UserPasswordEmpty) VerifyAuthAttemptChallengeBadRequest {
-	var s VerifyAuthAttemptChallengeBadRequest
-	s.SetUserPasswordEmpty(v)
-	return s
-}
-
-// SetUserPasswordPolicyViolation sets VerifyAuthAttemptChallengeBadRequest to UserPasswordPolicyViolation.
-func (s *VerifyAuthAttemptChallengeBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
-	s.Type = UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest
-	s.UserPasswordPolicyViolation = v
-}
-
-// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if VerifyAuthAttemptChallengeBadRequest is UserPasswordPolicyViolation.
-func (s VerifyAuthAttemptChallengeBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
-	if !s.IsUserPasswordPolicyViolation() {
-		return v, false
-	}
-	return s.UserPasswordPolicyViolation, true
-}
-
-// NewUserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest returns new VerifyAuthAttemptChallengeBadRequest from UserPasswordPolicyViolation.
-func NewUserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest(v UserPasswordPolicyViolation) VerifyAuthAttemptChallengeBadRequest {
-	var s VerifyAuthAttemptChallengeBadRequest
-	s.SetUserPasswordPolicyViolation(v)
-	return s
-}
-
-// SetUserPasswordTooLong sets VerifyAuthAttemptChallengeBadRequest to UserPasswordTooLong.
-func (s *VerifyAuthAttemptChallengeBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
-	s.Type = UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest
-	s.UserPasswordTooLong = v
-}
-
-// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if VerifyAuthAttemptChallengeBadRequest is UserPasswordTooLong.
-func (s VerifyAuthAttemptChallengeBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
-	if !s.IsUserPasswordTooLong() {
-		return v, false
-	}
-	return s.UserPasswordTooLong, true
-}
-
-// NewUserPasswordTooLongVerifyAuthAttemptChallengeBadRequest returns new VerifyAuthAttemptChallengeBadRequest from UserPasswordTooLong.
-func NewUserPasswordTooLongVerifyAuthAttemptChallengeBadRequest(v UserPasswordTooLong) VerifyAuthAttemptChallengeBadRequest {
-	var s VerifyAuthAttemptChallengeBadRequest
-	s.SetUserPasswordTooLong(v)
 	return s
 }
 
@@ -130977,9 +130542,8 @@ func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes() {}
 // VerifyAuthAttemptChallengeNotFound represents sum type.
 type VerifyAuthAttemptChallengeNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         VerifyAuthAttemptChallengeNotFoundType
-	AttNotFound  AttNotFound
-	UserNotFound UserNotFound
+	Type        VerifyAuthAttemptChallengeNotFoundType
+	AttNotFound AttNotFound
 }
 
 // VerifyAuthAttemptChallengeNotFoundType is oneOf type of VerifyAuthAttemptChallengeNotFound.
@@ -130987,18 +130551,12 @@ type VerifyAuthAttemptChallengeNotFoundType string
 
 // Possible values for VerifyAuthAttemptChallengeNotFoundType.
 const (
-	AttNotFoundVerifyAuthAttemptChallengeNotFound  VerifyAuthAttemptChallengeNotFoundType = "att.not_found"
-	UserNotFoundVerifyAuthAttemptChallengeNotFound VerifyAuthAttemptChallengeNotFoundType = "user.not_found"
+	AttNotFoundVerifyAuthAttemptChallengeNotFound VerifyAuthAttemptChallengeNotFoundType = "att.not_found"
 )
 
 // IsAttNotFound reports whether VerifyAuthAttemptChallengeNotFound is AttNotFound.
 func (s VerifyAuthAttemptChallengeNotFound) IsAttNotFound() bool {
 	return s.Type == AttNotFoundVerifyAuthAttemptChallengeNotFound
-}
-
-// IsUserNotFound reports whether VerifyAuthAttemptChallengeNotFound is UserNotFound.
-func (s VerifyAuthAttemptChallengeNotFound) IsUserNotFound() bool {
-	return s.Type == UserNotFoundVerifyAuthAttemptChallengeNotFound
 }
 
 // SetAttNotFound sets VerifyAuthAttemptChallengeNotFound to AttNotFound.
@@ -131019,27 +130577,6 @@ func (s VerifyAuthAttemptChallengeNotFound) GetAttNotFound() (v AttNotFound, ok 
 func NewAttNotFoundVerifyAuthAttemptChallengeNotFound(v AttNotFound) VerifyAuthAttemptChallengeNotFound {
 	var s VerifyAuthAttemptChallengeNotFound
 	s.SetAttNotFound(v)
-	return s
-}
-
-// SetUserNotFound sets VerifyAuthAttemptChallengeNotFound to UserNotFound.
-func (s *VerifyAuthAttemptChallengeNotFound) SetUserNotFound(v UserNotFound) {
-	s.Type = UserNotFoundVerifyAuthAttemptChallengeNotFound
-	s.UserNotFound = v
-}
-
-// GetUserNotFound returns UserNotFound and true boolean if VerifyAuthAttemptChallengeNotFound is UserNotFound.
-func (s VerifyAuthAttemptChallengeNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
-	if !s.IsUserNotFound() {
-		return v, false
-	}
-	return s.UserNotFound, true
-}
-
-// NewUserNotFoundVerifyAuthAttemptChallengeNotFound returns new VerifyAuthAttemptChallengeNotFound from UserNotFound.
-func NewUserNotFoundVerifyAuthAttemptChallengeNotFound(v UserNotFound) VerifyAuthAttemptChallengeNotFound {
-	var s VerifyAuthAttemptChallengeNotFound
-	s.SetUserNotFound(v)
 	return s
 }
 

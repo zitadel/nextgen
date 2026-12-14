@@ -311,7 +311,7 @@ type PasskeyRegistrationProof struct {
 	// when empty, a name is derived from the credential itself
 	// ([domain.GeneratePasskeyCredentialName]).
 	Name string
-	// CreateUser, when set, builds the actions that create the ceremony's
+	// CreateUser, when set, builds the action that creates the ceremony's
 	// user inside the success transaction, so user creation, credential
 	// persistence, and check success land atomically. The service invokes it
 	// with the stored challenge's authoritative user handle — a caller cannot
@@ -319,7 +319,7 @@ type PasskeyRegistrationProof struct {
 	// consulted for provisional ceremonies, once the attestation verified and
 	// before anything is written, so it is where a caller refuses the user:
 	// its error fails the verification without recording a failed check.
-	CreateUser func(ctx context.Context, userID string) ([]UserAction, error)
+	CreateUser func(ctx context.Context, userID string) (*CreateUserAction, error)
 }
 
 func (PasskeyRegistrationProof) proofCheckType() domain.AuthCheckType {
@@ -1089,20 +1089,18 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		// The stored challenge is authoritative for the credential's owner.
 		newPasskey.ProjectID = attempt.ProjectID
 		newPasskey.UserID = registrationChallenge.UserID
-		var createActions []UserAction
+		var createUser *CreateUserAction
 		if registrationChallenge.Provisional && p.CreateUser != nil {
 			// The factory receives the challenge's handle, so the created row
 			// cannot diverge from the user the credential binds to. A refusal
 			// returns no challenge: the attestation verified, so no failure is
 			// recorded against it.
-			createActions, err = p.CreateUser(ctx, registrationChallenge.UserID)
+			createUser, err = p.CreateUser(ctx, registrationChallenge.UserID)
 			if err != nil {
 				return nil, nil, nil, err
 			}
-			for _, action := range createActions {
-				if err := action.Prepare(ctx); err != nil {
-					return nil, nil, nil, err
-				}
+			if err := createUser.Prepare(ctx); err != nil {
+				return nil, nil, nil, err
 			}
 		}
 		// Captured before the in-memory pin below: writing the user check
@@ -1114,8 +1112,8 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		factor := attempt.SetPasskeyRegistrationFactor(newPasskey)
 		userFactor := attempt.SetUserFactor(&domain.User{ID: registrationChallenge.UserID})
 		txExtra := func(ctx context.Context, stmts AllStatements) error {
-			for _, action := range createActions {
-				if err := action.Apply(ctx, stmts); err != nil {
+			if createUser != nil {
+				if err := createUser.Apply(ctx, stmts); err != nil {
 					return err
 				}
 			}

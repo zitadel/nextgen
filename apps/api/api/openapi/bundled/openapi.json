@@ -3239,9 +3239,6 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
-          "403": {
-            "$ref": "#/components/responses/getFlowStep-forbidden"
-          },
           "404": {
             "x-zitadel-error-codes": [
               "app.client_not_found",
@@ -3250,9 +3247,7 @@
               "flow.not_found",
               "idp.not_found",
               "rel.not_found",
-              "user.identity_link_not_found",
-              "user.not_found",
-              "user.passkey_not_found"
+              "user.not_found"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow was not found.",
@@ -3271,12 +3266,10 @@
               "att.not_completed",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
-              "proj.last_owner",
               "rel.not_deployed",
               "rel.revoked",
               "user.already_exists",
-              "user.conflict",
-              "user.last_sign_in_method"
+              "user.conflict"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -17577,66 +17570,6 @@
           }
         ]
       },
-      "user-password_empty": {
-        "description": "The password must not be empty.\n\nError code: user.password_empty\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_empty"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-password_policy_violation": {
-        "description": "The password does not meet the password policy.\n\nError code: user.password_policy_violation\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_policy_violation"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-password_too_long": {
-        "description": "The password is too long for the project's password hashing method.\n\nError code: user.password_too_long\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.password_too_long"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "att-proof_rejected": {
         "description": "The proof was rejected.\n\nError code: att.proof_rejected\n",
         "allOf": [
@@ -17881,6 +17814,66 @@
             "description": "The new password for the user."
           }
         }
+      },
+      "user-password_empty": {
+        "description": "The password must not be empty.\n\nError code: user.password_empty\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_empty"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_policy_violation": {
+        "description": "The password does not meet the password policy.\n\nError code: user.password_policy_violation\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_policy_violation"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_too_long": {
+        "description": "The password is too long for the project's password hashing method.\n\nError code: user.password_too_long\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_too_long"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "list-user-teams-response": {
         "type": "object",
@@ -33232,27 +33225,6 @@
           "message": "The proof or request is invalid."
         }
       },
-      "user-password_empty": {
-        "summary": "user.password_empty",
-        "value": {
-          "code": "user.password_empty",
-          "message": "The password must not be empty."
-        }
-      },
-      "user-password_policy_violation": {
-        "summary": "user.password_policy_violation",
-        "value": {
-          "code": "user.password_policy_violation",
-          "message": "The password does not meet the password policy."
-        }
-      },
-      "user-password_too_long": {
-        "summary": "user.password_too_long",
-        "value": {
-          "code": "user.password_too_long",
-          "message": "The password is too long for the project's password hashing method."
-        }
-      },
       "att-proof_rejected": {
         "summary": "att.proof_rejected",
         "value": {
@@ -33314,6 +33286,27 @@
         "value": {
           "code": "rel.revoked",
           "message": "the release this attempt runs on was revoked"
+        }
+      },
+      "user-password_empty": {
+        "summary": "user.password_empty",
+        "value": {
+          "code": "user.password_empty",
+          "message": "The password must not be empty."
+        }
+      },
+      "user-password_policy_violation": {
+        "summary": "user.password_policy_violation",
+        "value": {
+          "code": "user.password_policy_violation",
+          "message": "The password does not meet the password policy."
+        }
+      },
+      "user-password_too_long": {
+        "summary": "user.password_too_long",
+        "value": {
+          "code": "user.password_too_long",
+          "message": "The password is too long for the project's password hashing method."
         }
       },
       "sess-project_mismatch": {
@@ -35384,15 +35377,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_empty"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_policy_violation"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_too_long"
                 }
               ],
               "discriminator": {
@@ -35402,10 +35386,7 @@
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "user.invalid": "#/components/schemas/user-invalid",
-                  "user.password_empty": "#/components/schemas/user-password_empty",
-                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
-                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                  "user.invalid": "#/components/schemas/user-invalid"
                 }
               }
             },
@@ -35424,15 +35405,6 @@
               },
               "user.invalid": {
                 "$ref": "#/components/examples/user-invalid"
-              },
-              "user.password_empty": {
-                "$ref": "#/components/examples/user-password_empty"
-              },
-              "user.password_policy_violation": {
-                "$ref": "#/components/examples/user-password_policy_violation"
-              },
-              "user.password_too_long": {
-                "$ref": "#/components/examples/user-password_too_long"
               }
             }
           }
@@ -36862,15 +36834,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_empty"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_policy_violation"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_too_long"
                 }
               ],
               "discriminator": {
@@ -36880,10 +36843,7 @@
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "user.invalid": "#/components/schemas/user-invalid",
-                  "user.password_empty": "#/components/schemas/user-password_empty",
-                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
-                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                  "user.invalid": "#/components/schemas/user-invalid"
                 }
               }
             },
@@ -36902,15 +36862,6 @@
               },
               "user.invalid": {
                 "$ref": "#/components/examples/user-invalid"
-              },
-              "user.password_empty": {
-                "$ref": "#/components/examples/user-password_empty"
-              },
-              "user.password_policy_violation": {
-                "$ref": "#/components/examples/user-password_policy_violation"
-              },
-              "user.password_too_long": {
-                "$ref": "#/components/examples/user-password_too_long"
               }
             }
           }
@@ -38640,31 +38591,6 @@
           }
         }
       },
-      "getFlowStep-forbidden": {
-        "description": "Forbidden",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/user-sign_in_required"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
-                }
-              }
-            },
-            "examples": {
-              "user.sign_in_required": {
-                "$ref": "#/components/examples/user-sign_in_required"
-              }
-            }
-          }
-        }
-      },
       "getFlowStep-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -38837,9 +38763,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
-                },
-                {
-                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -38848,8 +38771,7 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
-                  "user.root_protected": "#/components/schemas/user-root_protected",
-                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -38865,9 +38787,6 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
-              },
-              "user.sign_in_required": {
-                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -38895,13 +38814,7 @@
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
-                  "$ref": "#/components/schemas/user-identity_link_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/user-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/user-passkey_not_found"
                 }
               ],
               "discriminator": {
@@ -38912,9 +38825,7 @@
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
-                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
-                  "user.not_found": "#/components/schemas/user-not_found",
-                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                  "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
@@ -38934,14 +38845,8 @@
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
               },
-              "user.identity_link_not_found": {
-                "$ref": "#/components/examples/user-identity_link_not_found"
-              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
-              },
-              "user.passkey_not_found": {
-                "$ref": "#/components/examples/user-passkey_not_found"
               }
             }
           }
@@ -38975,9 +38880,6 @@
                   "$ref": "#/components/schemas/flow-sso_user_schema_mismatch"
                 },
                 {
-                  "$ref": "#/components/schemas/proj-last_owner"
-                },
-                {
                   "$ref": "#/components/schemas/rel-not_deployed"
                 },
                 {
@@ -38988,9 +38890,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-conflict"
-                },
-                {
-                  "$ref": "#/components/schemas/user-last_sign_in_method"
                 }
               ],
               "discriminator": {
@@ -39003,12 +38902,10 @@
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "flow.restart_required": "#/components/schemas/flow-restart_required",
                   "flow.sso_user_schema_mismatch": "#/components/schemas/flow-sso_user_schema_mismatch",
-                  "proj.last_owner": "#/components/schemas/proj-last_owner",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "user.already_exists": "#/components/schemas/user-already_exists",
-                  "user.conflict": "#/components/schemas/user-conflict",
-                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
+                  "user.conflict": "#/components/schemas/user-conflict"
                 }
               }
             },
@@ -39034,9 +38931,6 @@
               "flow.sso_user_schema_mismatch": {
                 "$ref": "#/components/examples/flow-sso_user_schema_mismatch"
               },
-              "proj.last_owner": {
-                "$ref": "#/components/examples/proj-last_owner"
-              },
               "rel.not_deployed": {
                 "$ref": "#/components/examples/rel-not_deployed"
               },
@@ -39048,9 +38942,6 @@
               },
               "user.conflict": {
                 "$ref": "#/components/examples/user-conflict"
-              },
-              "user.last_sign_in_method": {
-                "$ref": "#/components/examples/user-last_sign_in_method"
               }
             }
           }
@@ -39501,15 +39392,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_empty"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_policy_violation"
-                },
-                {
-                  "$ref": "#/components/schemas/user-password_too_long"
                 }
               ],
               "discriminator": {
@@ -39519,10 +39401,7 @@
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "user.invalid": "#/components/schemas/user-invalid",
-                  "user.password_empty": "#/components/schemas/user-password_empty",
-                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
-                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                  "user.invalid": "#/components/schemas/user-invalid"
                 }
               }
             },
@@ -39541,15 +39420,6 @@
               },
               "user.invalid": {
                 "$ref": "#/components/examples/user-invalid"
-              },
-              "user.password_empty": {
-                "$ref": "#/components/examples/user-password_empty"
-              },
-              "user.password_policy_violation": {
-                "$ref": "#/components/examples/user-password_policy_violation"
-              },
-              "user.password_too_long": {
-                "$ref": "#/components/examples/user-password_too_long"
               }
             }
           }
@@ -39563,25 +39433,18 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/att-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "att.not_found": "#/components/schemas/att-not_found",
-                  "user.not_found": "#/components/schemas/user-not_found"
+                  "att.not_found": "#/components/schemas/att-not_found"
                 }
               }
             },
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
-              },
-              "user.not_found": {
-                "$ref": "#/components/examples/user-not_found"
               }
             }
           }
