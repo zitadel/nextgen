@@ -35,6 +35,15 @@ VALUES (?, ?, ?, ?, ?, ?)`
 	userAttributesColumn = `COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua` +
 		` WHERE ua.project_id = users.project_id AND ua.user_id = users.id), '[]')`
 
+	// userWithAttributesQuery reads users with every attribute inline.
+	// userWithKeyedAttributesSelect and userWithKeyedAttributesFrom frame the
+	// same read limited to some attribute keys: the keys' JSON array goes
+	// between them.
+	userWithAttributesQuery       = `SELECT ` + userColumns + `, ` + userAttributesColumn + ` FROM users`
+	userWithKeyedAttributesSelect = `SELECT ` + userColumns + `, COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua` +
+		` WHERE ua.project_id = users.project_id AND ua.user_id = users.id AND ua.key IN (SELECT value FROM json_each(`
+	userWithKeyedAttributesFrom = `))), '[]') FROM users`
+
 	// userSearchIndexArm opens one range of a user search across projects,
 	// which carries the project and property its rows answer for.
 	userSearchIndexArm = `SELECT * FROM (SELECT project_id, key, user_id, search_text FROM user_attributes WHERE search_text IS NOT NULL AND project_id = `
@@ -291,15 +300,15 @@ func (us userStatements) GetUser(ctx context.Context, filter database.Filter[dom
 
 	var compiler statementCompiler
 	if len(opts.AttributeKeys) == 0 {
-		compiler.WriteString("SELECT " + userColumns + ", " + userAttributesColumn + " FROM users")
+		compiler.WriteString(userWithAttributesQuery)
 	} else {
 		keysJSON, err := json.Marshal(opts.AttributeKeys)
 		if err != nil {
 			return nil, err
 		}
-		compiler.WriteString("SELECT " + userColumns + ", COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua WHERE ua.project_id = users.project_id AND ua.user_id = users.id AND ua.key IN (SELECT value FROM json_each(")
+		compiler.WriteString(userWithKeyedAttributesSelect)
 		compiler.WriteArg(string(keysJSON))
-		compiler.WriteString("))), '[]') FROM users")
+		compiler.WriteString(userWithKeyedAttributesFrom)
 	}
 	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err

@@ -65,6 +65,12 @@ const (
 	projectOriginsColumn = `COALESCE((SELECT json_agg(json_build_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)
 FROM zitadel_nextgen.project_origins o WHERE o.project_id = projects.id), '[]')`
 
+	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
+	// project read with its owning team as an extra column: the owning-team
+	// subquery goes between them, the project id after.
+	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
+	projectWithOwningTeamFrom   = `) FROM zitadel_nextgen.projects WHERE id = `
+
 	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
 	// second caller waits here, then reads the first one's result. A plain SELECT
 	// would not wait at READ COMMITTED, and FOR UPDATE would also hold up every
@@ -209,9 +215,9 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + ", (")
+	c.WriteString(projectWithOwningTeamSelect)
 	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
-	c.WriteString(") FROM zitadel_nextgen.projects WHERE id = ")
+	c.WriteString(projectWithOwningTeamFrom)
 	c.WriteArg(id)
 }
 

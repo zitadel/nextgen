@@ -112,6 +112,14 @@ FROM unnest(
 	userAttributesColumn = `COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
 		` WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id), '[]'::json)`
 
+	// userWithAttributesQuery reads users with every attribute inline.
+	// userWithKeyedAttributesSelect and userWithKeyedAttributesFrom frame the
+	// same read limited to some attribute keys: the key array goes between them.
+	userWithAttributesQuery       = `SELECT ` + userColumns + `, ` + userAttributesColumn + ` FROM zitadel_nextgen.users`
+	userWithKeyedAttributesSelect = `SELECT ` + userColumns + `, COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
+		` WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id AND ua.key = ANY(`
+	userWithKeyedAttributesFrom = `::text[])), '[]'::json) FROM zitadel_nextgen.users`
+
 	// userSearchIndexArm opens one range of a user search across projects,
 	// which carries the project and property its rows answer for.
 	userSearchIndexArm = `(SELECT project_id, key, user_id, search_text FROM ` + userAttributesTable + ` WHERE search_text IS NOT NULL AND project_id = `
@@ -412,11 +420,11 @@ func (us userStatements) GetUser(ctx context.Context, filter database.Filter[dom
 
 	var compiler statementCompiler
 	if len(opts.AttributeKeys) == 0 {
-		compiler.WriteString("SELECT " + userColumns + ", " + userAttributesColumn + " FROM zitadel_nextgen.users")
+		compiler.WriteString(userWithAttributesQuery)
 	} else {
-		compiler.WriteString("SELECT " + userColumns + ", COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM " + userAttributesTable + " ua WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id AND ua.key = ANY(")
+		compiler.WriteString(userWithKeyedAttributesSelect)
 		compiler.WriteArg(opts.AttributeKeys)
-		compiler.WriteString("::text[])), '[]'::json) FROM zitadel_nextgen.users")
+		compiler.WriteString(userWithKeyedAttributesFrom)
 	}
 	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
