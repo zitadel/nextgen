@@ -12,7 +12,7 @@ import { validateFlowDefinition } from "./validation/index.js";
 /**
  * Preset hygiene: every shipped bundle must be a flow the server would
  * accept, judged by the same validator `plan`/`apply` run. A preset that
- * fails here would fail every fresh `zitadel setup`.
+ * fails here would fail every fresh `zitadel project create`.
  */
 describe.each([...SETUP_PRESETS])("preset %s", (preset) => {
   it("renders a schema that passes the config Zod", () => {
@@ -41,7 +41,7 @@ describe("preset selection", () => {
 
   it("rejects an unknown preset naming the known ones", () => {
     expect(() => getDefaultLoginFlow({ preset: "topt-first" })).toThrowError(
-      /unknown setup preset "topt-first".*password-first.*passkey-first/,
+      /unknown setup preset "topt-first".*password-first.*passkey-first.*password-passkey/,
     );
   });
 
@@ -88,5 +88,74 @@ describe("passkey-first preset shape", () => {
   it("registers with the passkey as the primary action", () => {
     const register = flow.steps.find((s) => s.name === "register");
     expect(register?.actions?.[0]).toMatchObject({ kind: "passkey_register", primary: true });
+  });
+});
+
+describe("password-passkey preset shape", () => {
+  const flow = getDefaultLoginFlow({ preset: "password-passkey" });
+
+  /**
+   * Finds a step of the preset's flow by name.
+   *
+   * @param name - The step's name.
+   * @returns The step, or undefined when the flow has none by that name.
+   */
+  function step(name: string) {
+    return flow.steps.find((s) => {
+      return s.name === name;
+    });
+  }
+
+  it("enters login on the identifier step, as password-first does", () => {
+    expect(flow.purposes).toMatchObject({ login: "identifier", register: "register" });
+  });
+
+  it("offers a passkey sign-in on the identifier step for users without a password", () => {
+    expect(step("identifier")?.actions).toContainEqual(
+      expect.objectContaining({ name: "passkey", kind: "passkey", primary: false }),
+    );
+    expect(step("identifier")?.transitions).toMatchObject({ passkey: { target: "done" } });
+  });
+
+  it("sends a verified password to the passkey step", () => {
+    expect(step("password")?.transitions).toMatchObject({ submit: { target: "passkey" } });
+  });
+
+  it("lets the passkey step use, create or skip a passkey", () => {
+    const passkey = step("passkey");
+    expect(passkey?.fields ?? []).toEqual([]);
+    expect(
+      passkey?.actions?.map((action) => {
+        return [action.name, action.kind, action.primary];
+      }),
+    ).toEqual([
+      ["passkey", "passkey", true],
+      ["passkey_register", "passkey_register", false],
+      ["skip", "navigate", false],
+    ]);
+    expect(passkey?.transitions).toEqual({
+      passkey: { target: "done" },
+      passkey_register: { target: "done" },
+      skip: { target: "done" },
+    });
+  });
+
+  it("sends a new user to a passkey step that only creates or skips", () => {
+    expect(step("register-password")?.transitions).toMatchObject({
+      submit: { target: "register-passkey" },
+    });
+    const registerPasskey = step("register-passkey");
+    expect(
+      registerPasskey?.actions?.map((action) => {
+        return [action.name, action.kind, action.primary];
+      }),
+    ).toEqual([
+      ["passkey_register", "passkey_register", true],
+      ["skip", "navigate", false],
+    ]);
+    expect(registerPasskey?.transitions).toEqual({
+      passkey_register: { target: "done" },
+      skip: { target: "done" },
+    });
   });
 });

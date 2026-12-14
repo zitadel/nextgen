@@ -11,7 +11,7 @@ import (
 
 func TestGenerateValidModelAlwaysCompiles(t *testing.T) {
 	const seeds = 500
-	for i := 0; i < seeds; i++ {
+	for i := range seeds {
 		model := authztest.GenerateValidModel(authztest.Seed(i))
 		output, err := compiler.Compile(model)
 		require.NoError(t, err, "seed %d", i)

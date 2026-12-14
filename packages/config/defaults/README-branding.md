@@ -41,9 +41,7 @@ release rather than publishing another. Roll back a deployment with
   none until you add it to `login.liquid`. Set the typeface with
   `typography.font_family`. `typography.font_url` is loaded when the component
   runs as `variant="page"`: the component then adds that stylesheet to your
-  page. `zitadel setup` generates page-variant sign-in pages only when it
-  creates a Next.js or Nuxt app itself, in an empty directory. Everywhere else
-  the component runs as `variant="widget"`, which doesn't load it, so your page
+  page. As `variant="widget"`, the component doesn't load it, so your page
   loads the font.
 
   ```json

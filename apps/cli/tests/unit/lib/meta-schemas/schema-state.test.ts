@@ -7,6 +7,7 @@ import { MetaSchemas, type ProjectMetaSchema } from "@/lib/meta-schemas";
 import { SchemaState } from "@/lib/meta-schemas/schema-state";
 import { Spelling } from "@/lib/suggestion";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 describe("SchemaState.maskVersion", () => {
   it("makes documents normalized for different CLI versions equal", () => {
@@ -45,7 +46,7 @@ describe("SchemaState.of", () => {
     await mkdir(join(dir, ".zitadel/meta"), { recursive: true });
     await symlink("../../src/page.tsx", join(dir, ".zitadel/meta/branding.json"));
 
-    expect(await SchemaState.at(dir).of(brandingMetaSchema())).toBe("linked");
+    expect(await SchemaState.at(Folder.of(dir)).of(brandingMetaSchema())).toBe("linked");
   });
 
   it("takes a linked folder inside the project that holds the current meta-schema to be current", async ({
@@ -57,7 +58,7 @@ describe("SchemaState.of", () => {
     await mkdir(join(dir, ".zitadel"));
     await symlink("../shared/meta", join(dir, ".zitadel/meta"));
 
-    expect(await SchemaState.at(dir).of(file)).toBe("current");
+    expect(await SchemaState.at(Folder.of(dir)).of(file)).toBe("current");
   });
 
   it("takes a meta-schema at a link out of the project to be linked", async ({ dir, other }) => {
@@ -66,6 +67,6 @@ describe("SchemaState.of", () => {
     await mkdir(join(dir, ".zitadel/meta"), { recursive: true });
     await symlink(join(other, "branding.json"), join(dir, ".zitadel/meta/branding.json"));
 
-    expect(await SchemaState.at(dir).of(file)).toBe("linked");
+    expect(await SchemaState.at(Folder.of(dir)).of(file)).toBe("linked");
   });
 });

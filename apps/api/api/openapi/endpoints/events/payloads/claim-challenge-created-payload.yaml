@@ -1,0 +1,10 @@
+title: ClaimChallengeCreatedPayload
+type: object
+description: |
+  Payload for `claim.challenge_created` events. The event's `entity_id` is the
+  stored hash of the challenge, never the challenge itself.
+properties:
+  expires_at:
+    type: string
+    format: date-time
+    description: When the challenge expires unanswered.

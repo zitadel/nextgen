@@ -11,8 +11,6 @@
   "scripts": {
     "dev": "vite --mode ssr --port 3219 --strictPort",
     "typecheck": "tsc --incremental --noEmit",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {},
@@ -32,7 +30,6 @@
   "conformance": {
     "framework": "qwik-router",
     "appPort": 3219,
-    "zitadelPort": 8219,
-    "generatePort": 8319
+    "zitadelPort": 8219
   }
 }

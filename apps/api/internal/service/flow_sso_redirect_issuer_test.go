@@ -62,10 +62,8 @@ var ssoIssueInput = flowengine.IssueSSORedirectInput{
 	ProjectID:    "proj-1",
 	AttemptID:    "attempt-1",
 	ProviderSlug: "google",
-	FlowSSOReturn: domain.FlowSSOReturn{
-		RedirectURI:  "https://auth.example.com/__nextgen/idp/google/callback",
-		ReturnTarget: "https://auth.example.com/login?flow=flow-1",
-	},
+	RedirectURI:  "https://auth.example.com/__nextgen/idp/google/callback",
+	ReturnTarget: "https://auth.example.com/login?flow=flow-1",
 }
 
 // failingTransport stands in for an unreachable provider.

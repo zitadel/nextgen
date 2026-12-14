@@ -292,8 +292,8 @@ func TestSSOCallbackResult_NoTokenFields(t *testing.T) {
 	t.Parallel()
 	forbidden := regexp.MustCompile(`(?i)token|code`)
 	typ := reflect.TypeFor[domain.SSOCallbackResult]()
-	for i := range typ.NumField() {
-		assert.NotRegexp(t, forbidden, typ.Field(i).Name)
+	for field := range typ.Fields() {
+		assert.NotRegexp(t, forbidden, field.Name)
 	}
 }
 

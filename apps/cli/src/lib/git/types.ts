@@ -30,10 +30,8 @@ export type CommitOutcome =
   /** Nothing was committed, for `reason`. */
   | { readonly committed: false; readonly reason: string };
 
-/** How a diff is taken. */
+/** How a diff is taken. It is never coloured: see {@link DiffSince}. */
 export interface DiffOptions {
-  /** Colour the diff. */
-  readonly color?: boolean;
   /** Glob patterns, from the directory, diffed beside `paths`, `*` stopping at a `/`. */
   readonly globs?: readonly string[];
   /** Glob patterns, from the directory, left out of the diff though `paths` or `globs` take them in. */

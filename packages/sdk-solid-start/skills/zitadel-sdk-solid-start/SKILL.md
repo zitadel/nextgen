@@ -3,8 +3,7 @@ name: zitadel-sdk-solid-start
 description: >-
   Integrate Zitadel authentication into an existing or custom SolidStart app
   with @zitadel/sdk-solid-start. Use when the user wants login, logout, session
-  handling, or protected routes in a SolidStart 2 app and is wiring the SDK by
-  hand rather than letting the CLI scaffold a fresh project — registering the
+  handling, or protected routes in a SolidStart 2 app — registering the
   middleware, reading auth state in a server function, or rendering the
   `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -20,20 +19,28 @@ package is enough.
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework solid-start`) scaffolds the
-middleware, its `vite.config.ts` registration, login/register/profile routes,
-and `.env.local` into a fresh or detected SolidStart project — prefer it for
-greenfield work. It refuses a SolidStart 1 app. Reach for **this skill** when you
-are adding auth to an **existing or custom** SolidStart app by hand, or
-adjusting a scaffolded wiring.
+Use this skill to wire Zitadel sign-in into a SolidStart app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the SolidStart part.
+
+It needs SolidStart 2: a SolidStart 1 app must upgrade first.
 
 ## Install
 
 ```bash
-pnpm add @zitadel/sdk-solid-start@latest
+pnpm add @zitadel/sdk-solid-start@latest @zitadel/sdk-solid@latest
 ```
 
-Peer deps: `@solidjs/start ^2.0.0`, `solid-js ^1.8.0`.
+The widgets come from `@zitadel/sdk-solid`, which `@zitadel/sdk-solid-start/components`
+re-exports; it must be in the app's own `package.json` too, or the Solid Vite
+plugin does not compile it. Peer deps: `@solidjs/start ^2.0.0`, `solid-js ^1.8.0`.
+
+The project admits the app by its origin, so run the dev server on that port
+and keep it there: add `--strictPort` to the `dev` script (`vite dev --port 5173
+--strictPort`), or a server that finds the port taken moves to another one,
+whose origin sign-in refuses.
 
 ## Integrate
 

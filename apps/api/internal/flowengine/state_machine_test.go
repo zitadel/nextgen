@@ -711,9 +711,9 @@ func TestFlowStateMachine_Process_DeadAttemptRestartsFlow(t *testing.T) {
 			sm := flowengine.New(flowengine.Deps{AuthAttempts: attempts})
 
 			state := &flowengine.State{
-				ID:            "flow-1",
-				ProjectID:     testProjectID,
-				Progress:      flowengine.Progress{DefinitionID: def.ID, CurrentStep: "credentials"},
+				ID:           "flow-1",
+				ProjectID:    testProjectID,
+				DefinitionID: def.ID, CurrentStep: "credentials",
 				AuthAttemptID: "att-1",
 			}
 			_, err := sm.Process(t.Context(), defs, state, flowengine.SubmitInput{Action: flowengine.ActionSubmit})
@@ -766,14 +766,12 @@ func TestFlowStateMachine_Start_InitializesCurrentPurpose(t *testing.T) {
 func TestFlowState_JSONRoundTrip_PreservesCurrentPurpose(t *testing.T) {
 	t.Parallel()
 	state := flowengine.State{
-		ID:        "flow-1",
-		ProjectID: "proj-1",
-		Progress: flowengine.Progress{
-			DefinitionID:   "def-1",
-			Purpose:        domain.FlowDefinitionPurposeLogin,
-			CurrentPurpose: domain.FlowDefinitionPurposeRegister,
-			CurrentStep:    "credentials",
-		},
+		ID:             "flow-1",
+		ProjectID:      "proj-1",
+		DefinitionID:   "def-1",
+		Purpose:        domain.FlowDefinitionPurposeLogin,
+		CurrentPurpose: domain.FlowDefinitionPurposeRegister,
+		CurrentStep:    "credentials",
 	}
 	payload, err := json.Marshal(state)
 	require.NoError(t, err)
@@ -793,15 +791,13 @@ func TestFlowState_JSONRoundTrip_PivotPushPopPreservesCurrentPurpose(t *testing.
 		CurrentStep:    "parent-step",
 	}
 	state := flowengine.State{
-		ID:        "flow-1",
-		ProjectID: "proj-1",
-		Progress: flowengine.Progress{
-			DefinitionID:   "def-child",
-			Purpose:        domain.FlowDefinitionPurposeLogin,
-			CurrentPurpose: domain.FlowDefinitionPurposeLogin,
-			CurrentStep:    "child-step",
-		},
-		PivotStack: []flowengine.Progress{parent},
+		ID:             "flow-1",
+		ProjectID:      "proj-1",
+		DefinitionID:   "def-child",
+		Purpose:        domain.FlowDefinitionPurposeLogin,
+		CurrentPurpose: domain.FlowDefinitionPurposeLogin,
+		CurrentStep:    "child-step",
+		PivotStack:     []flowengine.Progress{parent},
 	}
 
 	payload, err := json.Marshal(state)

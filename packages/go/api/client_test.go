@@ -91,7 +91,7 @@ func TestListMyConsentsReadsAnInsufficientScope(t *testing.T) {
 	require.NoError(t, err)
 	forbidden, ok := res.(*api.ListMyConsentsForbidden)
 	require.True(t, ok, "a 403, read as such: %T", res)
-	assert.Equal(t, api.ErrorCode("auth.scope_insufficient"), forbidden.Code)
+	assert.True(t, forbidden.IsAuthScopeInsufficient(), "the 403 names auth.scope_insufficient: %v", forbidden.Type)
 }
 
 // bearer is a security source that holds one token.

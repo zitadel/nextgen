@@ -114,16 +114,22 @@ func (s *tokenService) RevokeToken(ctx context.Context, projectID, tokenID strin
 		return nil
 	}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		// Read before the delete: the event names the user whose token it was.
-		var userID string
+		// Read before the delete: the event names the user and session whose
+		// token it was. A miss is the idempotent success below: no event for
+		// a token that was never there.
 		token, err := tx.Statements().GetTokenByID(ctx, projectID, tokenID)
-		if err == nil {
-			userID = token.UserID
-		} else if _, missing := errors.AsType[*database.NoRowFoundError](err); !missing {
+		if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
-		if err := tx.Statements().DeleteTokenByID(ctx, projectID, tokenID); err != nil {
+		deleted, err := tx.Statements().DeleteTokenByID(ctx, projectID, tokenID)
+		if err != nil {
 			return err
+		}
+		if !deleted {
+			return nil
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeAuthTokenRevoked,
@@ -131,7 +137,8 @@ func (s *tokenService) RevokeToken(ctx context.Context, projectID, tokenID strin
 			ProjectID:  projectID,
 			EntityType: "token",
 			EntityID:   tokenID,
-			UserID:     userID,
+			UserID:     token.UserID,
+			SessionID:  token.SessionID,
 			Payload:    domain.AuthTokenRevokedPayload{},
 		})
 	})

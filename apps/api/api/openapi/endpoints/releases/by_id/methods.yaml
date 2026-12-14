@@ -106,5 +106,23 @@ get:
                   - kind: branding
                     handle: default
                     revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/getRelease-forbidden.yaml
+    '404':
+      $ref: errors/getRelease-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getRelease-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

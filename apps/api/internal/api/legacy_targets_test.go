@@ -34,7 +34,7 @@ type deployTargets struct {
 
 func (d *deployTargets) CreateDeployment(_ context.Context, req *api.CreateDeploymentRequest, _ api.CreateDeploymentParams) (api.CreateDeploymentRes, error) {
 	d.got = &req.Targets
-	return &api.CreateDeploymentNotFound{Code: "proj.not_found", Message: "recorded"}, nil
+	return &api.CreateDeploymentNotFound{}, nil
 }
 
 func deployThrough(t *testing.T, path, body string) (*deployTargets, *httptest.ResponseRecorder) {

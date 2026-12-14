@@ -4,7 +4,20 @@ import {
   ZitadelClient as Client,
   type ZitadelClientSettings,
 } from "@zitadel/api/client";
-import { ApiError, apiErrorCode, apiErrorMessage, NetworkError } from "@zitadel/api/runtime/fetch";
+import { ProjOriginNotAllowedError } from "@zitadel/api/generated/errors";
+import {
+  ApiError,
+  apiErrorMessage,
+  createApiError,
+  HttpConflictError,
+  HttpForbiddenError,
+  HttpGoneError,
+  HttpNotFoundError,
+  HttpServerError,
+  HttpTooManyRequestsError,
+  HttpUnauthorizedError,
+  NetworkError,
+} from "@zitadel/api/runtime/fetch";
 
 import {
   type BackendError,
@@ -41,22 +54,22 @@ function refusalOf(error: ApiError): BackendError {
   // A 410 is gone rather than never there — the claim window that closed, the
   // flow that already completed — but either way what was asked for is not
   // there, and neither is a request to correct and send again.
-  if (error.status === 404 || error.status === 410) {
+  if (error instanceof HttpNotFoundError || error instanceof HttpGoneError) {
     return new NotFoundError(message, options);
   }
-  if (error.status === 409) {
+  if (error instanceof HttpConflictError) {
     return new ConflictError(message, options);
   }
-  if (error.status === 401) {
+  if (error instanceof HttpUnauthorizedError) {
     return new UnauthorizedError(message, options);
   }
-  if (error.status === 403 && apiErrorCode(error) !== "proj.origin_not_allowed") {
+  if (error instanceof HttpForbiddenError && !(error instanceof ProjOriginNotAllowedError)) {
     return new ForbiddenError(message, options);
   }
   // Too many requests: the server is telling the caller to come back, not that
   // the request was wrong, so it joins the failures a caller may retry rather
   // than the ones it must fix.
-  if (error.status === 429 || error.status >= 500) {
+  if (error instanceof HttpTooManyRequestsError || error instanceof HttpServerError) {
     return new UnavailableError(message, options);
   }
   return new InvalidError(message, options);
@@ -100,7 +113,7 @@ export function responseFailure(
   body: unknown,
   message: string,
 ): BackendError {
-  return refusalOf(new ApiError(status, url, body, message));
+  return refusalOf(createApiError(status, url, body, message));
 }
 
 /** The typed Zitadel client: every operation of the API. */
@@ -119,7 +132,7 @@ export type ZitadelClientOptions = Omit<ZitadelClientSettings, "fetch" | "onRequ
  * Build the typed Zitadel client the CLI talks to the server through.
  *
  * Responses are answered exactly as the server sent them, so a caller that
- * stores, compares or sends back what it reads — `setup` writes the server's
+ * stores, compares or sends back what it reads — `project create` writes the server's
  * canonical body to the project's files, `deploy` diffs against them, the
  * resource lists send each page's cursor back — holds the bytes the server
  * meant. Escaping the text that could drive a terminal belongs to whatever

@@ -25,7 +25,7 @@ const (
 type previewStatements struct{ statement }
 
 func newPreviewStatements(client queryExecutor) previewStatements {
-	return previewStatements{statement: statement{client: client}}
+	return previewStatements{client: client}
 }
 
 // UpsertPreviews implements [service.PreviewStatements].

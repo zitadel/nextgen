@@ -1,5 +1,6 @@
 import pTimeout from "p-timeout";
 
+import { Folder } from "@/lib/folder";
 import { UserService } from "@/lib/backend";
 import { Claim, type ClaimState } from "@/lib/claim";
 import { isCancellation } from "@/lib/errors";
@@ -17,7 +18,6 @@ import {
 } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Project } from "@/lib/project";
-import { TestKit } from "@/lib/test-kit";
 import { ProjectCommand } from "@/cli/commands/bases";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
@@ -27,7 +27,7 @@ type ProjectStatus =
       message: string;
       /**
        * The environment that names no project, when it is not the default
-       * development one: `setup` would not bind it, `env add` does.
+       * development one: `project create` would not bind it, its `.env.<name>.local` does.
        */
       environment?: string;
       /** The `--env-file` that names no project. */
@@ -79,23 +79,23 @@ type ProjectStatus =
  * A record that says unclaimed is checked with that server
  * ({@link Claim.confirmed}), so a claim made from another machine shows.
  *
- * @param cwd - The directory whose project is read.
+ * @param folder - The folder whose project is read.
  * @param issuer - The issuer to report for a configured project.
  * @param resolvedProjectId - The project the environment resolved to, if any.
  * @param named - Set when the run named an environment other than the default
  * development one, or a file: its project is whatever it resolves, never
- * setup's.
+ * `project create`'s.
  * @param signal - Cancels the claim check with the server.
  * @returns The project's lifecycle and what the status shows for it.
  */
 async function projectStatus(
-  cwd: string,
+  folder: Folder,
   issuer: string | undefined,
   resolvedProjectId: string | undefined,
   named: { name: string; envFile?: string } | undefined,
   signal: AbortSignal,
 ): Promise<ProjectStatus> {
-  if (!(await Project.at(cwd).hasConfig())) {
+  if (!(await Project.at(folder).hasConfig())) {
     return {
       lifecycle: "not-configured",
       message: "zitadel.json has not been created yet.",
@@ -115,8 +115,10 @@ async function projectStatus(
         };
   }
 
-  const config = await Project.at(cwd).config();
-  const secret = (await Project.at(cwd).hasSecret()) ? await Project.at(cwd).secret() : undefined;
+  const config = await Project.at(folder).config();
+  const secret = (await Project.at(folder).hasSecret())
+    ? await Project.at(folder).secret()
+    : undefined;
   if (secret === undefined && resolvedProjectId === undefined) {
     return {
       lifecycle: "orphaned-config",
@@ -217,8 +219,8 @@ function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] 
     Claim.windowClosedNudge(
       suggest({ id: "claim" }),
       suggest({
-        id: "setup",
-        flags: { cwd: Claim.FRESH_DIRECTORY },
+        id: "project:create",
+        flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
       }),
     ),
   ];
@@ -237,23 +239,16 @@ function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] 
  *
  * @param project - The project's status.
  * @param users - Whether the project has users yet.
- * @param offersTests - Whether `tests add` writes a suite for the project's
- * framework, offered with the customize/publish stage once a sign-in has worked.
  * @param suggest - Renders the `claim` the prose nudge quotes: the action text
  * is a pasteable command, so it must carry the same scope the machine
  * `next_commands` do, or a reader copying it retargets the project.
  * @returns The sentences to show, in order.
  */
-function nextActionsFor(
-  project: ProjectStatus,
-  users: UserPresence,
-  offersTests: boolean,
-  suggest: Suggest,
-): string[] {
+function nextActionsFor(project: ProjectStatus, users: UserPresence, suggest: Suggest): string[] {
   if (project.lifecycle === "not-configured") {
     return project.environment === undefined && project.env_file === undefined
       ? [
-          "From your app directory, run setup; the CLI will detect the framework or ask in an empty directory.",
+          "From your app's directory, create a project with the URL the app is served from, then deploy its configuration. An agent connected to Zitadel does it with the zitadel-add-login skill.",
         ]
       : [];
   }
@@ -265,11 +260,7 @@ function nextActionsFor(
     return [Guidance.verifyLogin(project.issuer), ...claim];
   }
   if (users === "some") {
-    return [
-      ...new Guidance(suggest).customizeAndPublish(),
-      ...(offersTests ? [new Guidance(suggest).tests()] : []),
-      ...claim,
-    ];
+    return [...new Guidance(suggest).customizeAndPublish(), ...claim];
   }
   return claim;
 }
@@ -307,28 +298,17 @@ function nextCommandsFor(
   if (serverLifecycle !== "running") {
     commands.push(suggest({ id: "start" }));
   }
-  if (project.lifecycle === "not-configured" && project.environment !== undefined) {
-    commands.push(
-      suggest({
-        id: "env:add",
-        args: { name: project.environment },
-      }),
-    );
-  } else if (project.lifecycle === "not-configured") {
-    if (project.env_file === undefined) {
+  if (project.lifecycle === "not-configured") {
+    if (project.environment === undefined && project.env_file === undefined) {
       commands.push(
         suggest({
-          id: "setup",
-          flags: { server: "local" },
+          id: "project:create",
+          flags: { origin: "<url>", server: "local" },
         }),
       );
     }
   } else if (project.lifecycle === "orphaned-config") {
     commands.push(
-      suggest({
-        id: "setup",
-        flags: { force: true },
-      }),
       suggest({
         id: "doctor",
         flags: { fix: true },
@@ -403,7 +383,7 @@ export default class Status extends Telemetered(ProjectCommand) {
     }
     this.local = true;
     const runtime = await LocalRuntime.read(
-      resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined),
+      Folder.of(resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined)),
     );
     return super.toMeta(flags, {
       source: runtime?.server_url ?? LocalRuntime.DEFAULT_URL,
@@ -416,13 +396,13 @@ export default class Status extends Telemetered(ProjectCommand) {
    * @returns The summary of both, and what to do next.
    */
   protected async execute(): Promise<CommandResult> {
-    const server = await LocalRuntime.forFolder(this.cwd, {
+    const server = await LocalRuntime.forFolder(this.folder, {
       cliVersion: this.cliVersion,
     }).status();
     const serverLifecycle = server.lifecycle;
 
     const project = await projectStatus(
-      this.cwd,
+      this.folder,
       this.environment.values.ZITADEL_ISSUER?.value,
       this.environment.values.ZITADEL_PROJECT_ID?.value,
       this.environment.envFile !== undefined || this.environment.name.value !== "development"
@@ -465,12 +445,6 @@ export default class Status extends Telemetered(ProjectCommand) {
         : "";
 
     const title = "Checked the status of the project";
-
-    const framework =
-      project.lifecycle === "configured"
-        ? (await Project.at(this.cwd).configOrEmpty()).frameworkId
-        : undefined;
-    const offersTests = framework !== undefined && new TestKit(framework).supported();
 
     return {
       status: "ok",
@@ -515,7 +489,7 @@ export default class Status extends Telemetered(ProjectCommand) {
         overview: Spelling.at(this.cliVersion).exploreAllCommands(),
       },
       next: {
-        actions: nextActionsFor(project, users, offersTests, this.suggest),
+        actions: nextActionsFor(project, users, this.suggest),
         commands: nextCommandsFor(serverLifecycle, project, users, this.suggest),
       },
     };

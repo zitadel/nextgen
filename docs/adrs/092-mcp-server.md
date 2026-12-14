@@ -46,8 +46,9 @@
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
 - **Agent Skills** over MCP's Skills extension are served on the same
-  endpoint: one skill, built into the binary, for an agent that holds only
-  the endpoint's tools (§10, amended 2026-12-02).
+  endpoint, built into the binary: one for an agent that holds only the
+  endpoint's tools, and each SDK's skill for adding sign-in to an app
+  (§10, amended 2026-12-02 and 2026-12-10).
 
 ## Context
 
@@ -296,17 +297,10 @@ its tools may change, and on by default.
     every `.read` scope is listed 53 tools, 69,236 bytes, a person's own
     eight reads and the list of their personal access tokens among them. The
     budget leaves about 15% for what comes.
-  - a plain URL may list at most 100 tools to a credential with every scope:
-    92 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
-    every server's tools, so a person who connects more servers narrows by
-    URL. ADR 094 step 5 makes six operations tools that are none today
-    (`createProject`, `updateMyUser`, `completeProjectClaim`,
-    `lookupInvitation`, `acceptInvitation`, `rejectInvitation`), about 97
-    with the rest: under 100 by about three, so the ceiling binds at the
-    next addition after it, which decides then between a smaller plain list
-    and narrowing. The other operations that step opens to a person's token
-    are tools already: they change how many a person is shown, not the
-    list a credential with every scope is.
+  - no ceiling on the number of tools a plain URL lists. VS Code refuses
+    more than 128 tools per request and Windsurf reportedly 100, across
+    every server a person connects; a person on such a client narrows by
+    URL.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
@@ -765,10 +759,18 @@ to, without a separate install.
   person a connection acts as, find out why a user could not sign in from the
   events, change and publish configuration as a release, invite a person,
   register an application, and where the login UI of an app is built. A test
-  holds that every operation it names is one the API has. The CLI's skill and
-  the SDKs' assume a shell and a project directory, so the endpoint serves
-  none of them; `zitadel skills add` installs those for an agent that has
-  both.
+  holds that every operation it names is one the API has. The CLI's skill
+  assumes a shell and a project directory, so the endpoint does not serve it.
+- **Each SDK's skill too** (amendment of 2026-12-10). Wiring sign-in into an
+  app moves out of the CLI's scaffolding and into skills, so an agent
+  connected to Zitadel learns it from the server it talks to, at that
+  server's version. The endpoint serves `zitadel-sdk-<framework>` for every
+  SDK that has one. The SDK keeps the source in `packages/sdk-*/skills`; the
+  binary embeds a copy, which `scripts/sync-mcp-skills.mjs` writes and
+  `TestSDKSkillsAreCopiesOfTheirSource` holds to its source. These skills
+  assume a shell and the app's directory, as a coding agent has; they name
+  the SDK's functions, not the endpoint's tools, so the operation-name test
+  does not read them.
 - **The library.** The Go SDK at v1.9.0 does not implement the extension.
   It registers the two methods (`AddReceivingCustomMethod`), declares the
   extension (`ServerCapabilities.AddExtension`) and serves the files as
@@ -893,9 +895,8 @@ to, without a separate install.
    [code mode](https://blog.cloudflare.com/code-mode-mcp/) serve APIs an
    order of magnitude larger and give up per-tool permissions; and no
    filter on `tools/list` is in the specification (SEP-2084, SEP-2564 are
-   open). The count ceiling is what a decision next falls on: with ADR
-   094 step 5's six new tools the list is about 97, and the addition after
-   it passes 100.
+   open). There is no count ceiling: a person on a client that
+   refuses past a count narrows by URL.
 5. Answered: which client made a call through the endpoint. Its `request.api`
    event says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and
    a call made with a person's token names the OAuth client in the event's
