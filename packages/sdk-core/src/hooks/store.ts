@@ -3,6 +3,13 @@ import { atom, onMount } from "nanostores";
 import { ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 
 /**
+ * The event the account widgets fire once the server has saved a change to the profile.
+ *
+ * @internal
+ */
+const ZITADEL_PROFILE_UPDATE_EVENT = "zitadel-profile-update";
+
+/**
  * The least a store's snapshot holds: where its read stands. `loading` means no answer has arrived.
  *
  * @internal
@@ -152,7 +159,8 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    */
   readonly published?: (previous: S, next: S) => S;
   /**
-   * Whether the store reads again on `zitadel-signout`. Unset, it does, as the session store does.
+   * Whether the store reads again on `zitadel-signout` and on `zitadel-profile-update`. Unset, it
+   * does, as the session store does.
    * A store that follows the session store instead sets it to `false`.
    *
    * @defaultValue `true`
@@ -406,7 +414,8 @@ export function createStore<S extends ZitadelStoreSnapshot>(
 
   /**
    * Starts listening, once per store, for the events that change the answer. A sign-out fires once
-   * the server has ended the session, and the configuration event once a project is known.
+   * the server has ended the session, a profile update once the server has saved a change, and the
+   * configuration event once a project is known.
    * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
    * session cookie, so a read then would answer signed out. The listeners stay until the store is
    * released, and a store that is never released keeps them for its life, so a sign-out is seen
@@ -419,6 +428,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     lifecycle.started = true;
     if (readsOnSignOut) {
       source.events.addEventListener("zitadel-signout", read);
+      source.events.addEventListener(ZITADEL_PROFILE_UPDATE_EVENT, read);
     }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
   }
@@ -432,6 +442,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     if (lifecycle.started) {
       lifecycle.started = false;
       source.events.removeEventListener("zitadel-signout", read);
+      source.events.removeEventListener(ZITADEL_PROFILE_UPDATE_EVENT, read);
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
     }
     reads.generation += 1;

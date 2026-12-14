@@ -206,6 +206,19 @@ describe("createStore()", () => {
     expect(seen).toEqual([null, "fresh"]);
   });
 
+  test("reads again when the page publishes a profile update", async ({ store, reads, events }) => {
+    const unsubscribe = store.subscribe(() => {});
+    await started(reads, 1);
+    reads[0]?.("alice");
+    await store.settled();
+
+    events.dispatchEvent(new Event("zitadel-profile-update"));
+    await started(reads, 2);
+    unsubscribe();
+
+    expect(reads).toHaveLength(2);
+  });
+
   test("reads nothing on a sign-out when its definition opts out", async ({
     releasable,
     reads,
