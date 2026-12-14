@@ -8313,6 +8313,26 @@
             },
             {
               "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone."
+            },
+            {
+              "kind": "method",
               "name": "moveFocus",
               "privacy": "private",
               "return": {
@@ -16251,6 +16271,30 @@
             },
             {
               "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "moveFocus",
               "privacy": "private",
               "return": {
@@ -17282,6 +17326,30 @@
             },
             {
               "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "moveFocus",
               "privacy": "private",
               "return": {
@@ -18289,6 +18357,30 @@
             },
             {
               "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "moveFocus",
               "privacy": "private",
               "return": {
@@ -19277,6 +19369,30 @@
                   }
                 }
               ],
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
@@ -20315,6 +20431,30 @@
             },
             {
               "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "moveFocus",
               "privacy": "private",
               "return": {
@@ -21322,6 +21462,30 @@
             },
             {
               "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "moveFocus",
               "privacy": "private",
               "return": {
@@ -22248,7 +22412,7 @@
                   "description": "The tab the user picked."
                 }
               ],
-              "description": "Selects a tab the user picked and writes its id into the URL hash, so a reload or a link opens\nit. The entry is replaced rather than pushed, so the back button does not step through tabs."
+              "description": "Selects a tab the user picked and writes its id into the URL hash, so a reload or a link opens\nit. The entry is replaced rather than pushed, so the back button does not step through tabs.\nThe path and query stay as they are, and the hash is written only when it is empty or names a\ntab, so a host page that routes on its hash, such as `#/account`, keeps its route."
             },
             {
               "kind": "method",
@@ -23174,6 +23338,30 @@
                   }
                 }
               ],
+              "inheritedFrom": {
+                "name": "ZitadelMyElement",
+                "module": "src/orchestrator/account/element.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "restoreFocus",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "control",
+                  "type": {
+                    "text": "Element | null"
+                  },
+                  "description": "The focused element when the write started, if any."
+                }
+              ],
+              "description": "Gives the focus back to the control that started a write. A control is disabled while the\nwrite runs, and a disabled control loses the focus, so the visitor would land on the page. The\nfocus stays where the visitor put it meanwhile, and nothing moves when the control is gone.",
               "inheritedFrom": {
                 "name": "ZitadelMyElement",
                 "module": "src/orchestrator/account/element.ts"
