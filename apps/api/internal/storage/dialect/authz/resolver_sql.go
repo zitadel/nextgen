@@ -88,9 +88,13 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // the platform operator path in the same round-trip only when direct grants did
 // not allow (CASE WHEN allowed THEN FALSE ELSE … END), keeping PathGrant ahead
 // of PathPlatformOperator without extra work when grants already allow.
+//
+// _check is MATERIALIZED: the outer SELECT reads allowed twice, and an inlined
+// CTE (Postgres 12+ inlines one referenced once) would copy the grant probes
+// into both places and may run them twice.
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	if params.PlatformOperatorEligible() {
-		w.WriteString("WITH _check AS (SELECT (")
+		w.WriteString("WITH _check AS MATERIALIZED (SELECT (")
 		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 		writeCheckAllowed(w, env, params)
 		w.WriteString(") AS allowed, (")
