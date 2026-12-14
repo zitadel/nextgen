@@ -277,9 +277,9 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 		return nil, false, err
 	}
 	scope, _ := GetScopeContext(ctx)
-	// One resolver for the operator question and the projects' check, which
-	// share the active catalog it reads.
-	r := resolver.New()
+	// Share the request's resolver for the operator question and the projects'
+	// check so PlatformOperator is not asked twice.
+	r := resolverFromContext(ctx)
 	operator, err := h.platformOperatorWith(ctx, r, scope)
 	if err != nil {
 		return nil, false, err

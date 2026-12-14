@@ -3,13 +3,18 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 
+	"go.uber.org/mock/gomock"
+
 	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -58,7 +63,8 @@ func (s stubAuthzStmts) CheckAuthzProjects(ctx context.Context, params domain.Au
 	for i, projectID := range projectIDs {
 		p := params
 		p.ProjectID = projectID
-		allowed, foothold, err := s.CheckAuthz(ctx, p)
+		p.PlatformProjectID = ""
+		allowed, foothold, _, err := s.CheckAuthz(ctx, p)
 		if err != nil {
 			return nil, err
 		}
@@ -67,15 +73,23 @@ func (s stubAuthzStmts) CheckAuthzProjects(ctx context.Context, params domain.Au
 	return results, nil
 }
 
-func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
+func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, bool, error) {
 	foothold, err := s.HasAuthzProjectFoothold(ctx, params.ProjectID, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	if err != nil {
-		return false, false, err
+		return false, false, false, err
 	}
+	allowed := slices.Contains(s.granted, params.ProjectID)
 	if s.allowCheck != nil {
-		return *s.allowCheck, foothold, nil
+		allowed = *s.allowCheck
 	}
-	return slices.Contains(s.granted, params.ProjectID), foothold, nil
+	platformOp := false
+	if !allowed && params.PlatformOperatorEligible() {
+		if s.operatorAsked != nil {
+			*s.operatorAsked = append(*s.operatorAsked, params.PlatformCheckParams())
+		}
+		platformOp = s.operator
+	}
+	return allowed, foothold, platformOp, nil
 }
 
 func (s stubAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
@@ -1068,4 +1082,31 @@ func TestLookupResourceScopeAcrossProjects(t *testing.T) {
 			t.Fatalf("want NoRowFoundError, got scope %+v, err %v", scope, err)
 		}
 	})
+}
+
+func TestWithAuthzResolver_MemoizesAcrossGates(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil).Times(1)
+
+	called := false
+	handler := WithAuthzResolver(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		called = true
+		ctx := WithScopeContext(r.Context(), ScopeContext{
+			ProjectID:     "proj_1",
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_1",
+		})
+		if err := requireProjectAccess(ctx, stmts, "proj_1", userAccess, opRead); err != nil {
+			t.Fatalf("first gate: %v", err)
+		}
+		if err := requireProjectAccess(ctx, stmts, "proj_1", userAccess, opRead); err != nil {
+			t.Fatalf("second gate: %v", err)
+		}
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/test", nil))
+	if !called {
+		t.Fatal("handler was not called")
+	}
 }
