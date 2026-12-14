@@ -112,6 +112,7 @@
           name="{{ f.name }}"
           data-testid="zitadel-field-{{ f.name | testid }}"
           label="{{ f.text_key | t }}"
+          bad-input-message="{{ 'error.incomplete_value' | t }}"
           type="{{ f.type }}"
           value="{{ f.value }}"
           {% if f.autocomplete %}autocomplete="{{ f.autocomplete }}"{% endif %}
