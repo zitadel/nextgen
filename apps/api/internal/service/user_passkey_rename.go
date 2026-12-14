@@ -15,6 +15,7 @@ import (
 type RenameUserPasskeyAction struct {
 	ProjectID string
 	UserID    string
+	SessionID string
 	PasskeyID string
 	Name      string
 }
@@ -24,13 +25,15 @@ type RenameUserPasskeyAction struct {
 //
 // @param projectID the project the user belongs to.
 // @param userID the user who owns the passkey.
+// @param sessionID the session that asks for the rename, which the event records.
 // @param passkeyID the ID of the passkey to rename.
 // @param name the new name of the passkey.
 // @returns the action, ready to be applied in a transaction.
-func NewRenameUserPasskeyAction(projectID, userID, passkeyID, name string) *RenameUserPasskeyAction {
+func NewRenameUserPasskeyAction(projectID, userID, sessionID, passkeyID, name string) *RenameUserPasskeyAction {
 	return &RenameUserPasskeyAction{
 		ProjectID: projectID,
 		UserID:    userID,
+		SessionID: sessionID,
 		PasskeyID: passkeyID,
 		Name:      name,
 	}
@@ -69,6 +72,7 @@ func (o *RenameUserPasskeyAction) Apply(ctx context.Context, stmts AllStatements
 		EntityType: "user_passkey",
 		EntityID:   o.PasskeyID,
 		UserID:     o.UserID,
+		SessionID:  optionalString(o.SessionID),
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: o.PasskeyID,

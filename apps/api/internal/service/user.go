@@ -60,6 +60,8 @@ type SetPasswordInput struct {
 	// administrator must not learn whether a guess matches an old one. No
 	// caller sets it yet; the self-service change and reset journeys will.
 	SelfService bool
+	// SessionID is the session of a self-service set, which its event records.
+	SessionID string
 	// NewUser is true when the set is part of creating the user, who does not
 	// exist when the password is checked.
 	NewUser bool
@@ -1283,7 +1285,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	var verifiedPasswordID string
 	if err == nil {
 		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
-			if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrUserPasswordInvalid().Code {
+			if errors.Is(err, domain.ErrUserPasswordInvalid()) {
 				return s.recordFailedPasswordCheck(ctx, input.Self, current.ID, err)
 			}
 			return err
@@ -1300,6 +1302,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		UserID:      userID,
 		Password:    input.NewPassword,
 		SelfService: true,
+		SessionID:   input.Self.SessionID(),
 	}, s.hashers, s.passwords)
 	set.replaces = &verifiedPasswordID
 	return s.ApplyActions(ctx,
@@ -1426,7 +1429,7 @@ func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskey
 	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
 	defer end(&err)
 
-	return s.ApplyActions(ctx, NewRenameUserPasskeyAction(input.Self.ProjectID(), input.Self.UserID(), input.PasskeyID, input.Name))
+	return s.ApplyActions(ctx, NewRenameUserPasskeyAction(input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID(), input.PasskeyID, input.Name))
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
@@ -1927,6 +1930,7 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 		EntityType: "user_password",
 		EntityID:   pw.ID,
 		UserID:     o.UserID,
+		SessionID:  optionalString(o.SessionID),
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: pw.ID,

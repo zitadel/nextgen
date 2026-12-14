@@ -1777,9 +1777,13 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 	t.Run("the verified password is replaced", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
-		f.ends()
+		events := f.ends()
 
 		require.NoError(t, f.change(t))
+		set := eventsOfType(*events, domain.EventTypeAuthFactorPasswordSet)
+		require.Len(t, set, 1)
+		require.NotNil(t, set[0].SessionID)
+		assert.Equal(t, "sess_own", *set[0].SessionID)
 	})
 
 	t.Run("a user with no password sets a first one", func(t *testing.T) {
