@@ -73,7 +73,8 @@ taxonomy and producer contract:
   the server answers them with, read from the error mappings in `internal/api`.
   - Errors every operation answers alike are shared: `components/responses/`.
   - An operation's own are in `endpoints/**/errors/<operationId>-<status>.yaml`.
-  - It fails on a mapping it cannot read.
+  - It fails on a mapping it cannot read, and on a hand-written response that does not admit a
+    code the server sends with its status.
 - It writes `x-zitadel-error-codes` on a hand-written error response: the codes its schema
   does not name.
 - Never hand-edit the generated error entries or code lists in `methods.yaml`;

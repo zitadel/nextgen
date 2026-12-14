@@ -44,6 +44,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -360,10 +361,6 @@ func writeErrorResponses(
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
 	unlisted := map[string][]string{}
-	if !placeholder {
-		defer reportFaults(faults)
-		defer reportUnlisted(unlisted)
-	}
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -499,6 +496,15 @@ func writeErrorResponses(
 
 		fmt.Printf("✅ Generated %d error responses for %s (%d errors)\n", len(written), endpoint.operationID, len(errorCodes))
 	}
+
+	if placeholder {
+		return
+	}
+	reportFaults(faults)
+	if err := unlistedError(unlisted); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
+		fail()
+	}
 }
 
 // writeSharedResponses renders components/responses/<status>-response.yaml for every
@@ -555,19 +561,21 @@ func reportFaults(faults map[string][]string) {
 	}
 }
 
-// reportUnlisted warns about each operation whose hand-written response for a
-// status does not admit an error the server answers with that status: a
-// client cannot decode that error, since the hand-written response is the only
-// one the status has.
-func reportUnlisted(unlisted map[string][]string) {
+// unlistedError reports each operation whose hand-written response for a
+// status does not admit an error the server answers with that status, or nil
+// when there is none. A client cannot decode such an error, since the
+// hand-written response is the only one the status has.
+func unlistedError(unlisted map[string][]string) error {
 	if len(unlisted) == 0 {
-		return
+		return nil
 	}
-	fmt.Printf("\n⚠️  %d hand-written responses do not admit every error the server sends with their status:\n", len(unlisted))
+	var message strings.Builder
+	fmt.Fprintf(&message, "%d hand-written responses do not admit every error the server sends with their status:", len(unlisted))
 	for _, key := range slices.Sorted(maps.Keys(unlisted)) {
 		codes := slices.Compact(slices.Sorted(slices.Values(unlisted[key])))
-		fmt.Printf("   %s: %s\n", key, strings.Join(codes, ", "))
+		fmt.Fprintf(&message, "\n   %s: %s", key, strings.Join(codes, ", "))
 	}
+	return errors.New(message.String())
 }
 
 // beforeExit, when set, runs before the generator exits on a failure: the

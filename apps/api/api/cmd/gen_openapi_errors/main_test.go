@@ -88,3 +88,23 @@ func TestRestoreMethodsFilesPutsBackWhatTheSnapshotRead(t *testing.T) {
 		t.Errorf("got %q, want the original back", got)
 	}
 }
+
+func TestUnlistedErrorNamesEveryResponseThatDoesNotAdmitACode(t *testing.T) {
+	err := unlistedError(map[string][]string{
+		"getFlowStep 429":      {"flow.rate_limited"},
+		"createDeployment 400": {"var.document_too_deep", "evt.invalid", "evt.invalid"},
+	})
+
+	want := "2 hand-written responses do not admit every error the server sends with their status:\n" +
+		"   createDeployment 400: evt.invalid, var.document_too_deep\n" +
+		"   getFlowStep 429: flow.rate_limited"
+	if err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
+func TestUnlistedErrorIsNilWhenEveryCodeIsAdmitted(t *testing.T) {
+	if err := unlistedError(map[string][]string{}); err != nil {
+		t.Errorf("got %v", err)
+	}
+}
