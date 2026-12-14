@@ -41,10 +41,65 @@ const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, a user who 
  */
 const SUFFIX = " is refused once the policy is enforced, because no passkey is checked on the way";
 
+/**
+ * The route a sign-up with a password ends on.
+ */
+const SIGN_UP_ROUTE = '"submit" on step "register-password"';
+
+/**
+ * Both routes a password alone ends on.
+ */
+const PASSWORD_ROUTES = `"submit" on step "password" and ${SIGN_UP_ROUTE}`;
+
+/**
+ * The reference of a schema held elsewhere.
+ */
+const POINTER = "https://example.com/schemas/human-user.json";
+
+/**
+ * One step of a preset's login flow.
+ */
+type PresetStep = ReturnType<typeof getDefaultLoginFlow>["steps"][number];
+
+/**
+ * A preset's login flow with each step edited.
+ *
+ * @param preset - The preset.
+ * @param edit - What to make of a step.
+ * @returns The flow document.
+ */
+function anEditedFlow(preset: SetupPreset, edit: (step: PresetStep) => PresetStep): JsonObject {
+  const flow = getDefaultLoginFlow({ preset });
+  return toJsonObject({ ...flow, steps: flow.steps.map(edit) }, "flow");
+}
+
+/**
+ * A step without its "skip" action and transition.
+ *
+ * @param step - The step.
+ * @returns The step without them.
+ */
+function withoutSkip(step: PresetStep): PresetStep {
+  if (step.transitions === undefined) {
+    return step;
+  }
+  return {
+    ...step,
+    actions: step.actions?.filter((action) => {
+      return action.name !== "skip";
+    }),
+    transitions: Object.fromEntries(
+      Object.entries(step.transitions).filter(([outcome]) => {
+        return outcome !== "skip";
+      }),
+    ),
+  };
+}
+
 describe("MfaRoutes.warnings", () => {
   it.each<[SetupPreset, string]>([
     ["password-passkey", '"skip" on step "passkey" and "skip" on step "register-passkey"'],
-    ["passkey-first", '"submit" on step "password" and "submit" on step "register-password"'],
+    ["passkey-first", PASSWORD_ROUTES],
   ])("names the routes of %s that check no passkey", (preset, routes) => {
     const warnings = new MfaRoutes(aProject(preset)).warnings;
 
@@ -65,56 +120,60 @@ describe("MfaRoutes.warnings", () => {
     ]);
   });
 
-  it("says nothing when the policy does not require MFA", () => {
-    const config = aProject("password-passkey", undefined, false);
-
-    const warnings = new MfaRoutes(config).warnings;
-
-    expect(warnings).toEqual([]);
-  });
-
-  it("says nothing when there is no authentication policy", () => {
-    const config = aConfig({
-      flows: {
-        "default-login.json": toJsonObject(
-          getDefaultLoginFlow({ preset: "password-passkey" }),
-          "flow",
-        ),
-      },
-    });
-
-    const warnings = new MfaRoutes(config).warnings;
-
-    expect(warnings).toEqual([]);
-  });
-
-  it("says nothing when the skip actions are removed", () => {
-    const flow = toJsonObject(getDefaultLoginFlow({ preset: "password-passkey" }), "flow");
-    const withoutSkip: JsonObject = JSON.parse(
-      JSON.stringify(flow, (key, value) => {
-        if (key === "skip") {
-          return undefined;
-        }
-        return value;
+  it.each<[string, ReturnType<typeof aConfig>]>([
+    ["the policy does not require MFA", aProject("password-passkey", undefined, false)],
+    [
+      "there is no authentication policy",
+      aConfig({ flows: { "default-login.json": aLoginFlow() } }),
+    ],
+    [
+      "the skip actions are removed",
+      aProject("password-passkey", anEditedFlow("password-passkey", withoutSkip)),
+    ],
+    [
+      "the schema signs nobody in",
+      aConfig({
+        schemas: {
+          "human-user.json": aUserSchema({ "x-auth-methods": { password: { enabled: false } } }),
+        },
+        flows: { "default-login.json": aLoginFlow() },
+        policies: { "authentication.json": anAuthenticationPolicy() },
       }),
-    );
-
-    const warnings = new MfaRoutes(aProject("password-passkey", withoutSkip)).warnings;
-
-    expect(warnings).toEqual([]);
-  });
-
-  it("says nothing for a schema that signs nobody in", () => {
-    const config = aConfig({
-      schemas: {
-        "human-user.json": aUserSchema({ "x-auth-methods": { password: { enabled: false } } }),
-      },
-      flows: { "default-login.json": aLoginFlow() },
-      policies: { "authentication.json": anAuthenticationPolicy() },
-    });
-
+    ],
+    [
+      "a new purpose drops the user before the flow ends",
+      aConfig({
+        flows: {
+          "default-login.json": {
+            name: "default-login",
+            user_schema: "human-user",
+            purposes: { login: "identifier" },
+            steps: [
+              {
+                name: "identifier",
+                fields: ["email"],
+                actions: [
+                  { name: "submit", kind: "submit" },
+                  { name: "help", kind: "navigate" },
+                ],
+                transitions: { submit: { target: "again" }, help: { target: "done" } },
+              },
+              {
+                name: "again",
+                actions: [{ name: "submit", kind: "submit" }],
+                transitions: { submit: { purpose: "login" } },
+              },
+              { name: "done", complete: "show" },
+            ],
+          },
+        },
+        policies: { "authentication.json": anAuthenticationPolicy() },
+      }),
+    ],
+  ])("says nothing when %s", (_name, config) => {
     const warnings = new MfaRoutes(config).warnings;
 
+    expect(config.flows.all).toHaveLength(1);
     expect(warnings).toEqual([]);
   });
 
@@ -126,32 +185,24 @@ describe("MfaRoutes.warnings", () => {
 
     const warnings = new MfaRoutes(config).warnings;
 
-    expect(warnings).toEqual([
-      `${PREFIX}"submit" on step "password" and "submit" on step "register-password"${SUFFIX}`,
-    ]);
+    expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
   });
 
-  it.each<[string, JsonObject, string]>([
-    ["a purpose alone", { purpose: "login" }, '"submit" on step "register-password"'],
-    ["another flow", { action: "switch", target: "done" }, '"submit" on step "register-password"'],
-  ])("does not end a route on a transition to %s", (_name, transition, routes) => {
+  it.each<[string, NonNullable<PresetStep["transitions"]>[string]]>([
+    ["a purpose alone", { purpose: "login" }],
+    ["another flow", { action: "switch", target: "done" }],
+  ])("does not end a route on a transition to %s", (_name, transition) => {
     const preset = "password-first";
-    const flow = toJsonObject(getDefaultLoginFlow({ preset }), "flow");
-    const rerouted: JsonObject = JSON.parse(
-      JSON.stringify(flow, (key, value) => {
-        if (key === "password" || value === null || typeof value !== "object") {
-          return value;
-        }
-        if (value.name === "password") {
-          return { ...value, transitions: { ...value.transitions, submit: transition } };
-        }
-        return value;
-      }),
-    );
+    const rerouted = anEditedFlow(preset, (step) => {
+      if (step.name !== "password") {
+        return step;
+      }
+      return { ...step, transitions: { ...step.transitions, submit: transition } };
+    });
 
     const warnings = new MfaRoutes(aProject(preset, rerouted)).warnings;
 
-    expect(warnings).toEqual([`${PREFIX}${routes}${SUFFIX}`]);
+    expect(warnings).toEqual([`${PREFIX}${SIGN_UP_ROUTE}${SUFFIX}`]);
   });
 
   it("judges a flow whose schema is a pointer to one held elsewhere", () => {
@@ -159,31 +210,23 @@ describe("MfaRoutes.warnings", () => {
       schemas: {
         "human-user.json": {
           kind: "schema-url",
-          $id: "https://example.com/schemas/human-user.json",
-          url: "https://example.com/schemas/human-user.json",
+          $id: POINTER,
+          url: POINTER,
         },
       },
       flows: {
-        "default-login.json": aLoginFlow({
-          userSchema: "https://example.com/schemas/human-user.json",
-        }),
+        "default-login.json": aLoginFlow({ userSchema: POINTER }),
       },
       policies: { "authentication.json": anAuthenticationPolicy() },
     });
 
     const warnings = new MfaRoutes(config).warnings;
 
-    expect(warnings).toEqual([
-      `${PREFIX}"submit" on step "password" and "submit" on step "register-password"${SUFFIX}`,
-    ]);
+    expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
   });
 
   it.each<[string, string, string]>([
-    [
-      "an unknown email goes on to create a password",
-      "user_not_found",
-      '"submit" on step "register-password"',
-    ],
+    ["an unknown email goes on to create a password", "user_not_found", SIGN_UP_ROUTE],
     ["a provider account that is not found ends the flow", "sso_user_not_found", ""],
   ])("follows the account when %s", (_name, outcome, route) => {
     const collected = outcome === "user_not_found" ? ["email"] : [];

@@ -162,9 +162,8 @@ export class MfaRoutes {
           }
           continue;
         }
-        // A button that changes the purpose starts over, with nobody identified.
-        const restarts =
-          action?.kind === "navigate" && MfaRoutes.purposeOf(transition) !== undefined;
+        // The engine drops the user on every transition that names a purpose.
+        const restarts = MfaRoutes.purposeOf(transition) !== undefined;
         queue.push({ step: target, identified: identified && !restarts });
       }
     }
