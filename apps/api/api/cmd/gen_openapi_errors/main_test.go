@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -117,5 +118,52 @@ func TestResponseStatusPrefersTheOperationsOwnStatus(t *testing.T) {
 	}
 	if got := responseStatus(statuses, "getFlowStep", "idp.endpoints_partial"); got != 500 {
 		t.Errorf("getFlowStep: got %d, want 500", got)
+	}
+}
+
+func TestGenerationFailsOnAHandWrittenResponseThatOmitsACode(t *testing.T) {
+	if dir := os.Getenv("GEN_UNLISTED_DIR"); dir != "" {
+		tmpl := template.Must(template.New("default").
+			Funcs(template.FuncMap{"yamlScalar": yamlScalar}).
+			Parse(defaultResponseTemplate))
+		errorMapping := map[string]errorInfo{}
+		for _, codes := range sharedResponses {
+			for _, code := range codes {
+				errorMapping["domain.Err"+code] = errorInfo{code: code, message: code}
+			}
+		}
+		for _, errFunc := range transportErrors {
+			errorMapping[errFunc] = errorInfo{code: "req.invalid", message: "invalid"}
+		}
+		endpoints := []endpointOperation{{operationID: "makeThing", yamlPath: filepath.Join(dir, "methods.yaml")}}
+		writeErrorResponses(endpoints, tmpl, errorMapping, map[string]int{"req.invalid": 400}, dir, false,
+			func(endpointOperation) []string { return nil })
+		return
+	}
+
+	dir := t.TempDir()
+	methods := `post:
+  operationId: makeThing
+  responses:
+    '400':
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: ../components/error-details.yaml
+              - properties:
+                  code:
+                    const: thing.invalid
+`
+	if err := os.WriteFile(filepath.Join(dir, "methods.yaml"), []byte(methods), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestGenerationFailsOnAHandWrittenResponseThatOmitsACode$")
+	cmd.Env = append(os.Environ(), "GEN_UNLISTED_DIR="+dir)
+
+	out, err := cmd.CombinedOutput()
+
+	if err == nil || !strings.Contains(string(out), "makeThing 400: req.invalid") {
+		t.Errorf("got %v:\n%s", err, out)
 	}
 }
