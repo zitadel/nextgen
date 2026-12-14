@@ -60,7 +60,7 @@ type CompleteUserPasskeyRegistrationParams struct {
 	UserID UserID
 	// The `registration_id` that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returns.
-	RegistrationID string
+	RegistrationID AttemptID
 }
 
 // CreateAuthAttemptChallengeParams is parameters of createAuthAttemptChallenge operation.
@@ -220,7 +220,7 @@ type DeleteGrantParams struct {
 type DeleteMyIdentityLinkParams struct {
 	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
 	// returns.
-	IdentityLinkID string
+	IdentityLinkID IdentityLinkID
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -237,7 +237,7 @@ type DeleteMyIdentityLinkParams struct {
 // DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
 type DeleteMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
-	PasskeyID string
+	PasskeyID PasskeyID
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -1414,7 +1414,7 @@ type SubmitFlowStepParams struct {
 // UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
 type UpdateMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
-	PasskeyID string
+	PasskeyID PasskeyID
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//

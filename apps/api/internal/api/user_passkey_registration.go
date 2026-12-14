@@ -54,7 +54,7 @@ func (h *Handler) CompleteUserPasskeyRegistration(ctx context.Context, req *api.
 	}
 	finished, err := h.authAttemptService.FinishPasskeyEnrollment(ctx, service.FinishPasskeyEnrollmentInput{
 		ProjectID:      projectID,
-		RegistrationID: params.RegistrationID,
+		RegistrationID: string(params.RegistrationID),
 		UserID:         string(params.UserID),
 		Attestation:    attestation,
 		Name:           req.Name.Value,

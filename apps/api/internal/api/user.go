@@ -604,7 +604,7 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
 		Self:      self,
 		SessionID: requestSessionID(ctx),
-		LinkID:    params.IdentityLinkID,
+		LinkID:    string(params.IdentityLinkID),
 	})
 	if err != nil {
 		return nil, err
@@ -624,7 +624,7 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 	}
 	err = h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
 		Self:      self,
-		PasskeyID: params.PasskeyID,
+		PasskeyID: string(params.PasskeyID),
 		Name:      req.Name,
 	})
 	if err != nil {

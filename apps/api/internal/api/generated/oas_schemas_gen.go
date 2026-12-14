@@ -52982,6 +52982,8 @@ func (s *IdentifierProof) SetLoginName(val string) {
 	s.LoginName = val
 }
 
+type IdentityLinkID string
+
 // Ref: #
 type IdpConnection struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
@@ -92979,6 +92981,8 @@ func (s *PasskeyFactorPayloadMethod) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type PasskeyID string
 
 // The proof for a `passkey` challenge.
 // Ref: #

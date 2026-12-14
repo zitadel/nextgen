@@ -122,7 +122,7 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	err = h.userService.DeleteMyPasskey(ctx, service.DeleteMyPasskeyInput{
 		Self:      self,
 		SessionID: requestSessionID(ctx),
-		PasskeyID: params.PasskeyID,
+		PasskeyID: string(params.PasskeyID),
 	})
 	if err != nil {
 		return nil, err

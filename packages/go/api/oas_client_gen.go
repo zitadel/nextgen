@@ -3635,7 +3635,10 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.RegistrationID))
+			if unwrapped := string(params.RegistrationID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -6975,7 +6978,10 @@ func (c *Client) sendDeleteMyIdentityLink(ctx context.Context, params DeleteMyId
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.IdentityLinkID))
+			if unwrapped := string(params.IdentityLinkID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -7150,7 +7156,10 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.PasskeyID))
+			if unwrapped := string(params.PasskeyID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -24260,7 +24269,10 @@ func (c *Client) sendUpdateMyPasskey(ctx context.Context, request *UpdateMyPassk
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.PasskeyID))
+			if unwrapped := string(params.PasskeyID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
