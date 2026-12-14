@@ -11,17 +11,32 @@ case "$TARGET" in
   production) export VERCEL_GIT_COMMIT_REF="refs/tags/$VERSION" ;;
   *) exit 1 ;;
 esac
-CONSOLE_BASE_PATH=/console/ pnpm exec turbo run build --filter=@zitadel/console
-GOOS=linux GOARCH=amd64 sh apps/cloud/build-launcher.sh
-node "$tools/stage.mjs"
-node scripts/render-builtin-schemas.mjs --out "$tools/dist/public"
-if [[ "$TARGET" == preview ]]; then
-  # Generates the docs inputs (OpenAPI, CLI reference, examples) and builds dependencies.
-  pnpm exec turbo run typecheck --filter=@zitadel/docs
-  node "$tools/build-sites.mjs"
-  (cd "$tools/dist/docs-api" && "$tools/node_modules/.bin/cf" deploy --prebuilt --dry-run)
-fi
-cd "$tools/dist"
+# A local build can target one private service without refreshing the PR lease.
+case "${1:-all}" in
+  all) units=(public console api gateway) ;;
+  public|console|api) units=("$1") ;;
+  *) echo "Expected public, console, api or all" >&2; exit 1 ;;
+esac
+for unit in "${units[@]}"; do
+  case "$unit" in
+    console)
+      addon=""
+      if [[ "$TARGET" == preview ]]; then addon=../cloud-console; fi
+      CONSOLE_ADDON="$addon" CONSOLE_BASE_PATH=/console/ VERCEL_ENV="cloudflare-$TARGET" \
+        pnpm exec turbo run build --filter=@zitadel/console ;;
+    api) GOOS=linux GOARCH=amd64 sh apps/cloud/build-launcher.sh ;;
+  esac
+done
+node "$tools/stage.mjs" "${units[@]}"
 export PATH="$tools/node_modules/.bin:$PATH"
-cf build
-cf deploy --prebuilt --dry-run
+for unit in "${units[@]}"; do
+  if [[ "$unit" == public ]]; then
+    node scripts/render-builtin-schemas.mjs --out "$tools/dist/public/public"
+    # Generates the docs inputs (OpenAPI, CLI reference, examples) and builds dependencies.
+    pnpm exec turbo run typecheck --filter=@zitadel/docs
+    node "$tools/build-sites.mjs"
+  else
+    (cd "$tools/dist/$unit" && cf build)
+  fi
+  (cd "$tools/dist/$unit" && cf deploy --prebuilt --dry-run)
+done

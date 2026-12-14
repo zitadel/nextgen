@@ -1,12 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import release from "./release.json" with { type: "json" };
-import { forward, route } from "./routes.mjs";
-import sites from "./sites.json" with { type: "json" };
-import { site } from "./sites.mjs";
+import { route } from "./routes.mjs";
 
 type Env = {
-  ASSETS: Fetcher;
-  DOCS?: Fetcher;
   API: DurableObjectNamespace<Zitadel>;
   CLOUD_DATABASE_URL: string;
   MASTER_KEY_PEM_B64: string;
@@ -81,51 +77,19 @@ export class Zitadel extends DurableObject<Env> {
 }
 
 async function serve(req: Request, env: Env) {
-  const url = new URL(req.url);
-  const base = release.launcher.NEXTGEN_SERVER_PUBLIC_BASE;
-  if (url.host !== release.host) return new Response(null, { status: 404 });
-  if (release.expires && Date.now() >= release.expires) {
-    return new Response("Preview expired", { status: 410, headers: noStore });
-  }
-  if (url.protocol !== "https:") return Response.redirect(base + url.pathname + url.search, 308);
-  const target = route(url.pathname, !!release.docsWorker);
-  if (target.redirect)
-    return new Response(null, {
-      status: target.status,
-      headers: { Location: target.redirect + url.search },
-    });
-  if (target.asset) {
-    if (!["GET", "HEAD"].includes(req.method)) return new Response(null, { status: 405 });
-    const file = await env.ASSETS.fetch(new Request(base + target.asset, { method: req.method }));
-    const res = new Response(file.body, file);
-    if (target.schema) {
-      res.headers.set("Content-Type", "application/schema+json");
-      res.headers.set("Access-Control-Allow-Origin", "*");
-      res.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
-    } else if (target.asset === "/console/index.html") {
-      res.headers.set("Content-Security-Policy", release.csp);
-      res.headers.set("Cache-Control", "no-store");
-    }
-    return res;
-  }
-  if (!target.api) {
-    if (release.docsWorker) return site(req, env, sites);
-    return new Response(null, { status: 404 });
-  }
-  const id = crypto.randomUUID();
+  if (!route(new URL(req.url).pathname).api) return new Response(null, { status: 404 });
+
   try {
     // A running container keeps its original image and secrets. A new release
     // needs a new object even if the PR and database are unchanged.
     const ns = env.API.jurisdiction("eu");
-    const response = await ns
-      .get(ns.idFromName(release.slot))
-      .fetch(forward(req, release.host, id));
+    const response = await ns.get(ns.idFromName(release.slot)).fetch(req);
     const result = new Response(response.body, response);
     result.headers.set("Cache-Control", "no-store");
-    result.headers.set("X-Request-Id", id);
+
     return result;
   } catch {
-    console.error({ event: "slot_failed", request_id: id });
+    console.error({ event: "slot_failed", request_id: req.headers.get("X-Vercel-Id") });
     return unavailable();
   }
 }
@@ -134,12 +98,8 @@ export default {
   async fetch(req: Request, env: Env) {
     const res = await serve(req, env);
     const result = new Response(res.body, res);
-    result.headers.set("X-Content-Type-Options", "nosniff");
-    result.headers.set("Referrer-Policy", "no-referrer");
-    result.headers.set("X-Frame-Options", "DENY");
-    result.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    result.headers.set("X-Nextgen-Release", release.slot);
-    if (release.expires) result.headers.set("X-Robots-Tag", "noindex, nofollow");
+    result.headers.set("X-Nextgen-Service", "api");
+    result.headers.set("X-Nextgen-Service-Release", release.slot);
     return result;
   },
 };

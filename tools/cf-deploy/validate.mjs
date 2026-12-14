@@ -13,7 +13,7 @@ previewMigrator();
 console.log("Preview migrator URL format verified");
 
 const workers = cloudflare(["workers", "list", "--per-page", "100"], { quiet: true });
-cloudflare(["containers", "images", "list", "--filter", `/${name}-base$`], { quiet: true });
+cloudflare(["containers", "images", "list", "--filter", `/${name}-api-base$`], { quiet: true });
 console.log("Worker and registry reads succeeded");
 if (JSON.parse(workers.stdout).some((worker) => worker.name === name)) {
   const headers = accessHeaders(release);

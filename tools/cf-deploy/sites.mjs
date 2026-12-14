@@ -6,34 +6,28 @@ const methods = new Map([
   ["/docs/api/feedback", ["POST"]],
 ]);
 
-// Never send the console session, Access headers or service credentials to vinext.
-async function docsApi(req, binding) {
-  const headers = new Headers();
-  for (const key of ["accept", "content-type", "mcp-protocol-version", "mcp-session-id"]) {
-    const value = req.headers.get(key);
-    if (value) headers.set(key, value);
-  }
-  const response = await binding.fetch(req.url, {
-    method: req.method,
-    redirect: "manual",
-    headers,
-    body: req.body,
-  });
-  const result = new Response(response.body, response);
-  result.headers.delete("Set-Cookie");
-  result.headers.set("Cache-Control", "no-store");
-  return result;
-}
-
-export async function site(req, env, { assets, pages, moved }) {
+export async function site(req, env, { assets, pages, moved }, api) {
   const url = new URL(req.url);
   const allowed = methods.get(url.pathname);
   if (allowed) {
     if (!allowed.includes(req.method))
       return new Response(null, { status: 405, headers: { Allow: allowed.join(", ") } });
-    return docsApi(req, env.DOCS);
+    const response = await api(req);
+    const result = new Response(response.body, response);
+    result.headers.delete("Set-Cookie");
+    result.headers.set("Cache-Control", "no-store");
+    return result;
   }
   if (!["GET", "HEAD"].includes(req.method)) return new Response(null, { status: 405 });
+  if (url.pathname.startsWith("/schemas/v1/")) {
+    url.pathname = `/__site${url.pathname}`;
+    const file = await env.ASSETS.fetch(new Request(url, { method: req.method }));
+    const res = new Response(file.body, file);
+    res.headers.set("Content-Type", "application/schema+json");
+    res.headers.set("Access-Control-Allow-Origin", "*");
+    res.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    return res;
+  }
   const path = url.pathname.replace(/\/$/, "") || "/";
   if (path === "/.well-known/security.txt")
     return Response.redirect("https://zitadel.com/.well-known/security.txt", 307);
@@ -55,7 +49,7 @@ export async function site(req, env, { assets, pages, moved }) {
     status = page ? 200 : 404;
     [asset, policy] = pages[page ? path : docs ? "/docs/404" : "/404"];
   }
-  url.pathname = asset;
+  url.pathname = `/__site${asset}`;
   url.search = "";
   const file = await env.ASSETS.fetch(new Request(url, { method: req.method }));
   if (file.status !== 200) return new Response(null, { status: 502 });

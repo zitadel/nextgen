@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { route } from "./routes.mjs";
+import { route, publicRequest } from "./routes.mjs";
 import { site } from "./sites.mjs";
 
 const base = "https://example.workers.dev";
@@ -19,13 +19,12 @@ const ASSETS = { fetch: async (req) => new Response(new URL(req.url).pathname) }
 const get = (path, accept = "text/html") =>
   site(new Request(base + path, { headers: { accept } }), { ASSETS }, manifest);
 
-test("only previews serve the website at the root", async () => {
-  assert.deepEqual(route("/", true), {});
-  assert.equal(route("/").redirect, "/console/");
-  assert.deepEqual(route("/console", true), { redirect: "/console/", status: 308 });
-  assert.deepEqual(route("/ui/console/claim", true), { redirect: "/console/claim", status: 307 });
-  assert.equal(route("/console/", true).asset, "/console/index.html");
-  assert.equal(route("/console/runtime.json", true).api, true);
+test("the gateway routes the website at the root", async () => {
+  assert.deepEqual(route("/"), {});
+  assert.deepEqual(route("/console"), { redirect: "/console/", status: 308 });
+  assert.deepEqual(route("/ui/console/claim"), { redirect: "/console/claim", status: 307 });
+  assert.equal(route("/console/").asset, "/console/index.html");
+  assert.equal(route("/console/runtime.json").api, true);
   assert.equal((await get("/")).status, 200);
 });
 
@@ -41,7 +40,7 @@ test("HTML and Markdown share a URL and 404s keep the right site's script hashes
     const result = await get(path);
     const key = path.startsWith("/docs/") ? "/docs/404" : "/404";
     assert.equal(result.status, 404);
-    assert.equal(await result.text(), pages[key][0]);
+    assert.equal(await result.text(), `/__site${pages[key][0]}`);
     assert.equal(result.headers.get("content-security-policy"), pages[key][1]);
   }
   const moved = await get("/docs/old.md?x=1");
@@ -52,17 +51,12 @@ test("HTML and Markdown share a URL and 404s keep the right site's script hashes
 });
 
 test("the private binding sees only docs API requests and protocol headers", async () => {
-  const DOCS = {
-    fetch: async (url, init) => {
-      assert.equal(url, `${base}/docs/api/mcp?test`);
-      assert.equal(init.method, "POST");
-      assert.deepEqual(
-        [...init.headers.keys()],
-        ["accept", "content-type", "mcp-protocol-version"],
-      );
-      assert.equal(await new Response(init.body).text(), "{}");
-      return new Response("ok", { headers: { "set-cookie": "test=1" } });
-    },
+  const api = async (init) => {
+    assert.equal(init.url, `${base}/docs/api/mcp?test`);
+    assert.equal(init.method, "POST");
+    assert.deepEqual([...init.headers.keys()], ["accept", "content-type", "mcp-protocol-version"]);
+    assert.equal(await new Response(init.body).text(), "{}");
+    return new Response("ok", { headers: { "set-cookie": "test=1" } });
   };
   const req = new Request(`${base}/docs/api/mcp?test`, {
     method: "POST",
@@ -76,7 +70,7 @@ test("the private binding sees only docs API requests and protocol headers", asy
       Accept: "application/json",
     },
   });
-  const res = await site(req, { DOCS }, manifest);
+  const res = await site(publicRequest(req), {}, manifest, api);
   assert.equal(await res.text(), "ok");
   assert.equal(res.headers.has("set-cookie"), false);
   assert.equal(res.headers.get("cache-control"), "no-store");

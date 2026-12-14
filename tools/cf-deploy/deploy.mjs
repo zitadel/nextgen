@@ -21,7 +21,9 @@ need("CLOUDFLARE_API_TOKEN");
 const headers = accessHeaders(release);
 const temporary = mkdtempSync(join(tmpdir(), "nextgen-cf-"));
 try {
-  if (preview) cloudflare(["deploy", "--prebuilt"], { cwd: join(dir, "docs-api") });
+  for (const unit of ["public", "console"]) {
+    cloudflare(["deploy", "--prebuilt"], { cwd: join(dir, unit) });
+  }
   const url = prepare(release, keys, temporary);
   const secrets = join(temporary, "secrets.json");
   writeFileSync(secrets, JSON.stringify({ ...keys, CLOUD_DATABASE_URL: url }), { mode: 0o600 });
@@ -34,17 +36,28 @@ try {
       "--durable-objects-code-update-mode",
       "immediate",
     ],
-    { cwd: dir },
+    { cwd: join(dir, "api") },
   );
+  // Publish the only externally reachable Worker last. The API is the only
+  // service that ever receives the secrets file.
+  cloudflare(["deploy", "--prebuilt"], { cwd: join(dir, "gateway") });
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }
 
 // Never pass Access headers to a redirected host. A stale release returning
 // 200 is not a successful rollout.
-const checks = ["/readyz", "/console/runtime.json", "/console/"];
-if (preview) checks.push("/", "/docs", "/docs/index.md", "/docs/api/search?query=passkey");
-for (const path of checks) {
+const checks = {
+  "/readyz": "api",
+  "/console/runtime.json": "api",
+  "/console/": "console",
+  "/": "public",
+  "/docs": "public",
+  "/docs/index.md": "public",
+  "/docs/api/search?query=passkey": "public",
+  "/schemas/v1/user-schema.json": "public",
+};
+for (const [path, unit] of Object.entries(checks)) {
   const deadline = Date.now() + 120_000;
   let ready = false;
   do {
@@ -54,7 +67,11 @@ for (const path of checks) {
         headers,
         signal: AbortSignal.timeout(45_000),
       });
-      const matches = res.status === 200 && res.headers.get("x-nextgen-release") === release.slot;
+      const matches =
+        res.status === 200 &&
+        res.headers.get("x-nextgen-release") === release.slot &&
+        res.headers.get("x-nextgen-service") === unit &&
+        res.headers.get("x-nextgen-service-release") === release.slot;
       if (matches && path.endsWith(".json")) ready = !!(await res.json());
       else if (matches && path === "/console/")
         ready = (await res.text()).includes("/console/assets/");

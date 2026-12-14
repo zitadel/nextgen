@@ -19,7 +19,12 @@ test("a push refreshes the PR without changing its origin, key or database", () 
   const first = plan(config, now);
   const next = plan({ ...config, attempt: "2" }, now + 123);
   assert.equal(first.host, "nextgen-cf-pr-12.example.workers.dev");
-  assert.equal(first.docsWorker, "nextgen-cf-pr-12-docs");
+  assert.deepEqual(first.workers, {
+    gateway: first.name,
+    api: `${first.name}-api`,
+    public: `${first.name}-public`,
+    console: `${first.name}-console`,
+  });
   assert.equal(first.host, next.host);
   assert.equal(first.launcher.VERCEL_GIT_COMMIT_REF, "cf:pr:12");
   assert.deepEqual(first.launcher, next.launcher);
@@ -47,7 +52,7 @@ test("only the exact public preview omits the Access credentials", (t) => {
     assert.equal(accessHeaders(release, host)["CF-Access-Client-Id"], "client");
   for (const target of ["qa", "production"]) {
     const stable = plan({ ...config, target, version: "1.0.0" });
-    assert.equal(stable.docsWorker, null);
+    assert.equal(stable.workers.public, `${stable.name}-public`);
     assert.equal(accessHeaders(stable, stable.host)["CF-Access-Client-Id"], "client");
   }
 });
@@ -112,12 +117,17 @@ test("cleanup rechecks expiry and selects only the exact PR and its objects", ()
       `${name}-docs`,
       `${preview("123").name}-docs`,
       `${name}-docs-other`,
+      `${name}-api`,
+      `${name}-public`,
+      `${name}-console`,
+      `${name}-public-other`,
+      `${preview("123").name}-console`,
     ].map((name, i) => ({
       name,
       id: String(i),
       deployed_on: i === 1 ? new Date(now).toISOString() : old,
     })),
-    images: [name, preview("123").name, "nextgen-cf2"].map((n) => ({
+    images: [name, `${name}-api`, preview("123").name, "nextgen-cf2"].map((n) => ({
       name: `${prefix + n}-base`,
       tags: ["abcdef012345"],
     })),
@@ -130,8 +140,8 @@ test("cleanup rechecks expiry and selects only the exact PR and its objects", ()
   assert.deepEqual(candidates(inv, now), ["12"]);
   assert.deepEqual(resources("12", inv), {
     worker: inv.workers[0],
-    docs: inv.workers[8],
-    tags: [`${prefix + name}-base:abcdef012345`],
+    services: [inv.workers[8], ...inv.workers.slice(11, 14)],
+    tags: [`${prefix + name}-base:abcdef012345`, `${prefix + name}-api-base:abcdef012345`],
     ids: ["abc1"],
   });
   inv.workers[0].deployed_on = new Date(now).toISOString();

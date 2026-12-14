@@ -16,11 +16,11 @@ import { dirname, join, relative } from "node:path";
 import { dir, need } from "./lifecycle.mjs";
 
 const source = need("SOURCE");
-const { docsWorker, launcher } = JSON.parse(readFileSync(join(dir, "release.json"), "utf8"));
-if (!docsWorker) throw new Error("Expected a preview release");
+const release = JSON.parse(readFileSync(join(dir, "public/release.json"), "utf8"));
+const output = join(dir, "public");
 const env = {
   ...process.env,
-  CF_SITE_ORIGIN: launcher.NEXTGEN_SERVER_PUBLIC_BASE,
+  CF_SITE_ORIGIN: release.launcher.NEXTGEN_SERVER_PUBLIC_BASE,
   VERCEL_ENV: "preview",
   NEXT_TELEMETRY_DISABLED: "1",
 };
@@ -47,22 +47,29 @@ function stage(name, api = false) {
     "proxy.ts",
     api ? "app" : "app/docs/api",
   ]);
+  // The API uses vinext.config.ts. The Next configuration also enables
+  // static export, which must only run for the two content builds.
+  if (api) skip.add("next.config.mjs");
   cpSync(root, cwd, { recursive: true, filter: (path) => !skip.has(relative(root, path)) });
   symlinkSync(join(root, "node_modules"), join(cwd, "node_modules"), "dir");
   return cwd;
 }
 
-function buildApi() {
+function buildPublicWorker() {
   const cwd = stage("docs", true);
   cpSync(join(source, "apps/docs/app/docs/api"), join(cwd, "app/docs/api"), { recursive: true });
-  cpSync(join(import.meta.dirname, "docs-api"), cwd, { recursive: true });
-  writeFileSync(join(cwd, "docs-worker.json"), JSON.stringify({ docsWorker }));
+  cpSync(join(import.meta.dirname, "public-site"), cwd, { recursive: true });
+  cpSync(join(import.meta.dirname, "sites.mjs"), join(cwd, "cloudflare/sites.mjs"));
+  writeFileSync(join(cwd, "cloudflare/sites.json"), JSON.stringify(manifest));
+  writeFileSync(join(cwd, "release.json"), JSON.stringify(release));
+  // Namespace the exports so Next chunks never collide with vinext’s own assets.
+  cpSync(join(output, "public"), join(cwd, "public/__site"), { recursive: true });
   execFileSync(join(cwd, "node_modules/.bin/vite"), ["build", "--config", "vinext.config.ts"], {
     cwd,
     env,
     stdio: "inherit",
   });
-  cpSync(join(cwd, ".cloudflare/output"), join(dir, "docs-api/.cloudflare/output"), {
+  cpSync(join(cwd, ".cloudflare/output"), join(output, ".cloudflare/output"), {
     recursive: true,
   });
 }
@@ -135,7 +142,7 @@ async function publish(name, cwd) {
       const hashes = inlineScriptHashes(readFileSync(src, "utf8"));
       manifest.pages[path] = [key, pagePolicy(hashes, { toolbar: false })];
     } else manifest.assets[key] = true;
-    const dest = join(dir, "public", key);
+    const dest = join(output, "public", key);
     if (existsSync(dest)) throw new Error(`Duplicate asset ${key}`);
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(src, dest);
@@ -143,11 +150,10 @@ async function publish(name, cwd) {
 }
 
 try {
-  buildApi();
   for (const name of ["website", "docs"]) await publish(name, buildStatic(name));
   for (const path of ["/", "/404", "/docs", "/docs/404"])
     if (!manifest.pages[path]) throw new Error(`Missing page ${path}`);
-  writeFileSync(join(dir, "sites.json"), JSON.stringify(manifest));
+  buildPublicWorker();
   console.log(
     "Staged pages and assets",
     Object.keys(manifest.pages).length,

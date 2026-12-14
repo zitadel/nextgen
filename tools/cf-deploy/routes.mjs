@@ -2,10 +2,9 @@
 const api =
   /^\/(?:api\/|console\/runtime\.json$|livez$|readyz$|csp-report$|(?:__nextgen\/)?idp\/[^/]+\/callback$|oauth\/|\.well-known\/(?:oauth-authorization-server|oauth-protected-resource)\/|(?:auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)(?:\/|$))/;
 
-export function route(path, hasSites = false) {
+export function route(path) {
   if (path === "/console") return { redirect: "/console/", status: 308 };
-  if ((!hasSites && path === "/") || path === "/ui/console")
-    return { redirect: "/console/", status: 307 };
+  if (path === "/ui/console") return { redirect: "/console/", status: 307 };
   if (path.startsWith("/ui/console/")) return { redirect: path.slice(3), status: 307 };
   if (path.startsWith("/schemas/v1/")) return { asset: path, schema: true };
   if (api.test(path)) return { api: true };
@@ -13,6 +12,19 @@ export function route(path, hasSites = false) {
     return { asset: /^\/console\/(assets|favicons)\//.test(path) ? path : "/console/index.html" };
   }
   return {};
+}
+
+// A service binding is private, but the incoming request can still contain
+// a signed-in user's cookies or an Access token. Only Go receives credentials.
+export function publicRequest(req) {
+  const headers = new Headers();
+  for (const key of ["accept", "content-type", "mcp-protocol-version", "mcp-session-id"]) {
+    const value = req.headers.get(key);
+    if (value) headers.set(key, value);
+  }
+  const init = { method: req.method, headers, redirect: "manual" };
+  if (req.body) Object.assign(init, { body: req.body, duplex: "half" });
+  return new Request(req.url, init);
 }
 
 export function forward(req, host, id) {

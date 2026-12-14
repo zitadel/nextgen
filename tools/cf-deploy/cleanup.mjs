@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { checkName, previewMigrator } from "./database.mjs";
 import { cloudflare, lifetime, need, preview, pscale, run, workerPattern } from "./lifecycle.mjs";
 
-const repository = /^cloudflare-build\/[a-f0-9]{12}\/(nextgen-cf-pr-[1-9]\d{0,9})-base$/;
+const repository = /^cloudflare-build\/[a-f0-9]{12}\/(nextgen-cf-pr-[1-9]\d{0,9})(?:-api)?-base$/;
+const servicePattern = /^(nextgen-cf-pr-([1-9]\d{0,9}))-(?:api|console|public|docs)$/;
 const roleName = /^ng_cf_pr_([1-9]\d{0,9})_\d+_\d+$/;
 
 function list(args) {
@@ -44,15 +45,11 @@ export function candidates({ workers, images, roles }, now = Date.now()) {
     const match = workerPattern.exec(worker.name);
     if (match && Date.parse(worker.deployed_on) + lifetime <= now) numbers.add(match[1]);
     // The gateway's timestamp owns the lifetime. An interrupted rollout can
-    // leave just the private docs service behind.
-    if (worker.name.endsWith("-docs")) {
-      const name = worker.name.slice(0, -5);
-      const pr = workerPattern.exec(name)?.[1];
-      if (
-        pr &&
-        !workers.some((w) => w.name === name) &&
-        Date.parse(worker.deployed_on) + lifetime <= now
-      )
+    // leave one or more private services behind.
+    const service = servicePattern.exec(worker.name);
+    if (service) {
+      const [, name, pr] = service;
+      if (!workers.some((w) => w.name === name) && Date.parse(worker.deployed_on) + lifetime <= now)
         numbers.add(pr);
     }
   }
@@ -76,7 +73,7 @@ export function candidates({ workers, images, roles }, now = Date.now()) {
 export function resources(pr, { workers, images, roles }) {
   const { name } = preview(pr);
   const worker = workers.find((w) => w.name === name);
-  const docs = workers.find((w) => w.name === `${name}-docs`);
+  const services = workers.filter((w) => servicePattern.exec(w.name)?.[1] === name);
   const tags = images
     .filter((image) => repository.exec(image.name)?.[1] === name)
     .flatMap((image) =>
@@ -91,13 +88,21 @@ export function resources(pr, { workers, images, roles }) {
       if (!/^[a-zA-Z0-9]+$/.test(role.id)) throw new Error("Unexpected role ID");
       return role.id;
     });
-  return { worker, docs, tags, ids };
+  return { worker, services, tags, ids };
+}
+
+function removeServices(services) {
+  for (const worker of services) {
+    const args = ["workers", "delete", worker.id, "--force"];
+    if (worker.name.endsWith("-api")) args.push("--delete-containers");
+    cloudflare(args);
+  }
 }
 
 function clean(pr) {
   const { ref } = preview(pr);
   const current = inventory();
-  const { worker, docs, tags, ids } = resources(pr, current);
+  const { worker, services, tags, ids } = resources(pr, current);
   // Re-read under the same concurrency lock as deploy. Close events are
   // invalid after a reopen, and scheduled jobs can wait behind a refresh.
   if (need("GITHUB_EVENT_NAME") === "pull_request") {
@@ -108,8 +113,8 @@ function clean(pr) {
     ).stdout.trim();
     if (state !== "closed") return;
   } else if (!candidates(current).includes(pr)) return;
-  if (!worker && !tags.length && !ids.length) {
-    if (docs) cloudflare(["workers", "delete", docs.id, "--force"]);
+  if (!worker && !services.some((w) => w.name.endsWith("-api")) && !tags.length && !ids.length) {
+    removeServices(services);
     return;
   }
   const binary = join(need("RUNNER_TEMP"), "launcher");
@@ -118,7 +123,7 @@ function clean(pr) {
   // Stop serving first. Keep registry tags until last so an interrupted
   // removal is discoverable on the next sweep.
   if (worker) cloudflare(["workers", "delete", worker.id, "--delete-containers", "--force"]);
-  if (docs) cloudflare(["workers", "delete", docs.id, "--force"]);
+  removeServices(services);
   run(binary, ["drop-preview", "--", ref], {
     quiet: true,
     env: { CLOUD_MIGRATOR_DATABASE_URL: migrator.href },

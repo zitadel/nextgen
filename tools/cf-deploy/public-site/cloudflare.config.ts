@@ -1,9 +1,10 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
-import release from "./docs-worker.json" with { type: "json" };
+import * as entrypoint from "./cloudflare/worker.ts" with { type: "cf-worker" };
+import release from "./release.json" with { type: "json" };
 
 export default defineConfig({
   worker: defineWorker({
-    name: release.docsWorker,
+    name: release.workers.public,
     workersDev: false,
     previewUrls: false,
     observability: {
@@ -11,12 +12,12 @@ export default defineConfig({
       redactQueryString: true,
       logs: { enabled: true, invocationLogs: false },
     },
-    entrypoint: "vinext/server/fetch-handler",
+    entrypoint,
     compatibilityDate: "2026-12-13",
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: true,
     },
     env: {
       ASSETS: bindings.assets(),

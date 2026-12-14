@@ -1,11 +1,10 @@
 # Cloudflare deployment
 
-[cloudflare.yml](../../.github/workflows/cloudflare.yml) deploys the standard
-console, built-in schemas and the Go cloud launcher. Each environment gets
-one Worker with static assets and one on-demand EU Container. A new deployment
-starts a fresh Durable Object so the previous image can drain. The public
-base is `https://<worker>.<CF_SUBDOMAIN>.workers.dev`. Find the console link
-and commit in the GitHub deployment and the run summary.
+[cloudflare.yml](../../.github/workflows/cloudflare.yml) publishes four Workers
+per environment. The gateway keeps a single public origin at
+`https://<worker>.<CF_SUBDOMAIN>.workers.dev`. The other three Workers accept
+requests through private service bindings. Find the website, docs, console
+and API links in the GitHub run summary.
 
 | GitHub environment | Repository variable to set to `true` | Trigger | Worker |
 | --- | --- | --- | --- |
@@ -15,31 +14,42 @@ and commit in the GitHub deployment and the run summary.
 
 All switches default off. These control the Cloudflare trial only. Vercel
 still deploys `main` to **`preview.zitadel.com`**, its current production
-domain. Custom domains, the cloud console add-on, business functions,
+domain. Custom domains, business functions,
 cron delivery and external telemetry are outside this trial.
 The production target is a protected release of this subset. Keep it off
 until the team is ready for that scope. There is no automatic traffic switch
 or zero-downtime guarantee.
 
-## Website and docs in PR previews
+## What a request runs
 
-The preview gateway serves the website at `/`, the docs at `/docs` and the
-standard console at `/console/`. The Go API and schemas retain their routes.
-QA and production keep their original console and API scope.
+| Worker (relative to the name above) | Traffic | Resources |
+| --- | --- | --- |
+| Gateway | Every request, HTTPS redirects, preview expiration, shared security headers | `PUBLIC`, `CONSOLE` and `API` service bindings |
+| `-public` | Website, changelog, docs, schemas, search, MCP and feedback | Static assets, per-page script hashes and vinext |
+| `-console` | `/console/`, its client-side routes and assets | Console static assets with the console CSP |
+| `-api` | `/console/runtime.json`, Go endpoints, sign-in and readiness | EU Durable Object, on-demand Go Container and runtime secrets |
 
-- Build both Next apps as static exports in disposable copies. The docs API
-  routes are excluded. Markdown, OpenAPI and social links use the PR origin.
-  The gateway handles Markdown negotiation, moved pages, redirects, both
-  404s and the script hashes computed from each exported HTML file.
-- Deploy the three docs API handlers with vinext as
-  `nextgen-cf-pr-<number>-docs`. It has no public URL or database credentials.
-  The gateway forwards only search, MCP and feedback through the `DOCS`
-  service binding, without forwarding cookies or authorization. Feedback
-  validates inputs only. Preview builds omit Vercel analytics.
-- The private Worker deploys first. If the gateway deploy fails, rerun the
-  same revision so both versions match. The job checks the public gateway's
-  release, website, docs, absolute Markdown links, search, console and API.
-  Cleanup removes the gateway before the private Worker.
+The gateway drops credentials on requests to both frontend Workers. Only
+the API Worker requests placement near Frankfurt. Each Go deployment starts
+a fresh Durable Object and the previous Container idles out after three
+minutes. All three backing Workers have workers.dev and preview URLs disabled.
+
+- Export both Next apps in disposable copies. The public Worker serves the
+  exports under their original paths and handles Markdown negotiation, moved
+  pages and both 404s. Only the three docs API routes run vinext. Feedback is
+  validated and discarded. The preview omits Vercel analytics.
+- The PR console includes the cloud add-on's Billing and Support preview
+  states. Authentication uses Go directly. Vercel BotID, provisioning,
+  sign-up and email screens that require cloud functions stay out.
+- Each service has its own version history and metrics. Inspect
+  `X-Nextgen-Service` and `X-Nextgen-Service-Release` alongside the gateway's
+  `X-Nextgen-Release` to distinguish a stale service from a stale gateway.
+- Pushes rebuild all four units so the preview lease and database role
+  refresh together. Publish the private Workers first, then the gateway.
+  This order ensures the bindings exist on first deploy. During updates
+  the previous gateway can see newly deployed services. Keep their routes
+  compatible and rerun the same revision if a deployment fails partway.
+  Cleanup removes the gateway before the three backing Workers.
 
 ## Enable previews first
 
@@ -107,7 +117,7 @@ that hostname without a scheme or path. This setting only changes checks.
 They omit service credentials, load the public console and verify that the
 API still requires a ZITADEL session. Wildcards, QA and production never
 match. Remove the Access exception and variable together to restore the
-default checks. PR cleanup removes both Workers but does not manage Access
+default checks. PR cleanup removes the Workers but does not manage Access
 rules. An exception left in place also applies if the PR reopens.
 
 ### Preview-only secrets
@@ -150,11 +160,17 @@ publishing a release or merging a PR cannot start this production job.
 
 ## Lifecycle and recovery
 
+- For a preview that already owns a Container on its gateway, set the
+  environment variable `CF_PREVIEW_KEEP_NAMESPACE` to that exact gateway
+  name before switching. It preserves the idle class without a binding
+  until normal cleanup. New gateways leave this unset.
+
 - PR push renews the 72-hour lease. Expiry starts when the release is staged.
   The Worker returns 410 after expiry. The hourly sweep at minute 37 UTC
   deletes expired resources even if the PR is still open. Closing a PR
   triggers earlier cleanup. Reopening or pushing after deletion starts empty.
-- The reserved names include `nextgen-cf-pr-<number>` and its `-docs` service, `ng_cf_pr_<number>_`
+- The reserved names include `nextgen-cf-pr-<number>` and its `-public`,
+  `-console` and `-api` services (also the legacy `-docs` service), `ng_cf_pr_<number>_`
   for roles and `cf:pr:<number>` for the launcher's logical database ref.
   Keep these exclusive to the workflow. It never deletes the PlanetScale
   branch or cluster. The separate CF-1 and CF-2 trials remain manual.
@@ -168,8 +184,7 @@ publishing a release or merging a PR cannot start this production job.
   compatible release for production or revert the source for QA. Database
   changes survive a rollback. Use backward-compatible migrations and seeds.
   Monitor registry storage, including previous stable release images.
-- This deployment deliberately keeps the API and console together. The
-  [hosted cloud](../../docs/design/cloud/architecture.md) has additional services.
+- The [hosted cloud](../../docs/design/cloud/architecture.md) has additional services.
 
 ## Local checks
 
@@ -182,3 +197,8 @@ build and Cloudflare dry run. It uses no deployment secrets.
 SOURCE="$PWD" TARGET=preview PR=123 CF_SUBDOMAIN=example \
   GITHUB_RUN_ID=1001 GITHUB_RUN_ATTEMPT=1 bash tools/cf-deploy/build.sh
 ```
+
+Append `public`, `console` or `api` to the command for a single private
+Worker build and dry run. Each has a separate `dist/<unit>/.cloudflare/output`.
+A partial build invalidates the local full-release manifest. The gateway
+and preview lifetime only roll forward on the full deployment.

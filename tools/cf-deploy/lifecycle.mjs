@@ -5,13 +5,22 @@ import { join } from "node:path";
 export const lifetime = 72 * 3600 * 1000;
 export const cf = join(import.meta.dirname, "node_modules/.bin/cf");
 export const dir = join(import.meta.dirname, "dist");
-export const launcher = join(dir, "image/launcher");
+export const launcher = join(dir, "api/image/launcher");
 export const workerPattern = /^nextgen-cf-pr-([1-9]\d{0,9})$/;
 
 export function need(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing ${name}`);
   return value;
+}
+
+export function workers(name) {
+  return {
+    gateway: name,
+    public: `${name}-public`,
+    console: `${name}-console`,
+    api: `${name}-api`,
+  };
 }
 
 export function preview(pr) {
@@ -62,7 +71,7 @@ export function plan({ target, pr, subdomain, version, sha, run, attempt }, now 
   return {
     target,
     name,
-    docsWorker: ephemeral ? `${name}-docs` : null,
+    workers: workers(name),
     host,
     slot: [sha, run, attempt].join("-"),
     expires: ephemeral ? now + lifetime : 0,
