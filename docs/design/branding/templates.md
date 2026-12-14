@@ -155,13 +155,13 @@ both modes, and the legacy split chrome's collapse responds to the widget's
 own width (container queries), not the viewport — see the embedding section in
 the `@zitadel/components` README.
 
-## Authoring workflow (eject → edit → plan → apply)
+## Authoring workflow (eject → edit → deploy)
 
 ```
 zitadel branding eject --design minimal # writes .zitadel/branding/{branding.json, login.liquid}
 $EDITOR .zitadel/branding/login.liquid  # real Liquid, not JSON-escaped strings
-zitadel plan                            # authoritative validation + diff (revise on edit)
-zitadel apply                           # publishes an immutable branding revision
+zitadel deploy --dry-run                # authoritative validation + diff (revise on edit)
+zitadel deploy                          # publishes an immutable branding revision
 ```
 
 `branding.json` references the template as `"liquid_template": { "$file": "./login.liquid" }`; the CLI replaces the reference with the file's content on upload. Flow responses resolve the revision the request's release pins — see [ADR 040](../../adrs/040-tenant-login-templates-editable-config.md).

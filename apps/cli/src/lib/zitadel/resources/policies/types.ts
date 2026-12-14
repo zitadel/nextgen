@@ -36,6 +36,11 @@ export type PolicyFileName<Name extends string> = `${Name}${typeof POLICY_FILE_S
 export type PolicyTestFileName<Name extends string> = `${Name}${typeof POLICY_TEST_SUFFIX}`;
 
 /**
+ * The name of the authentication policy, which its file is named after.
+ */
+export const AUTHENTICATION_POLICY_NAME = "authentication" satisfies PolicyName;
+
+/**
  * The name of the client admission policy, which its file is named after.
  */
 export const CLIENT_ADMISSION_POLICY_NAME = "client_admission" satisfies PolicyName;

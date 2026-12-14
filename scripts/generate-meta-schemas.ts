@@ -111,7 +111,14 @@ function convert(
     return node;
   }
 
-  const { example, [EMIT_KEY]: _emit, [LOCAL_KEY]: local, ...rest } = node;
+  // `discriminator` is OpenAPI's: its mapping names YAML files the JSON lacks.
+  const {
+    example,
+    discriminator: _discriminator,
+    [EMIT_KEY]: _emit,
+    [LOCAL_KEY]: local,
+    ...rest
+  } = node;
   const out: Schema = {};
   for (const [key, value] of Object.entries(rest)) {
     out[key] = convert(value, dir, emitted, defs);

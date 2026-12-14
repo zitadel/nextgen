@@ -66,31 +66,29 @@ get:
                     created_at: '2026-11-02T13:20:00Z'
                 next_page_token: null
     '400':
+      $ref: ../../components/responses/bad-request-response.yaml
       description: The page token is not valid. Send the `next_page_token` from the previous response unchanged.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/listWebhooks-forbidden.yaml
       description: The caller cannot read the project's webhooks.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/listWebhooks-not-found.yaml
       description: Project not found.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listWebhooks-error-response.yaml
 
 post:
   operationId: createWebhook
@@ -189,34 +187,29 @@ post:
                 created_at: '2026-11-11T10:00:00Z'
                 secret: whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oDZJQk1o3DdH8=
     '400':
+      $ref: errors/createWebhook-bad-request.yaml
       description: The `url` or an entry of `event_types` is not valid, or `*` is listed beside another entry.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/createWebhook-forbidden.yaml
       description: The caller cannot change the project's webhooks.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/createWebhook-not-found.yaml
       description: Project not found.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '409':
+      $ref: errors/createWebhook-conflict.yaml
       description: The project already holds 10 webhooks. Delete one with `deleteWebhook` first.
+    '500':
+      $ref: errors/createWebhook-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: createWebhook-error-response.yaml
