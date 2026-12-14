@@ -1771,7 +1771,7 @@ func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	// UserExists must NEVER be called when UserVerified is true.
 	stmts.EXPECT().UserExists(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
-	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+	stmts.EXPECT().ListNamedIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 	stmts.EXPECT().ListUserTeams(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserTeam]{}, nil)
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 
