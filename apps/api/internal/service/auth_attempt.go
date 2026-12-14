@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/zitadel/nextgen/internal/pgxbench"
 	"log/slog"
 	"net/url"
 	"strings"
@@ -999,6 +1000,11 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		verifyCtx, end := startSpan(ctx, "password.Verify")
 		start := time.Now()
 		updated, verifyErr := password.Verify(verifyCtx, p.Password, verifier)
+		pgxbench.Count(ctx, "verify", time.Since(start).Microseconds())
+		pgxbench.Count(ctx, "verifyn", 1)
+		if updated != "" {
+			pgxbench.Count(ctx, "upgrade", 1)
+		}
 		spanErr := verifyErr
 		if errors.Is(spanErr, crypto.ErrRehashFailed) {
 			// The password matched; the warning below logs the failed rehash.

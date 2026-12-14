@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 55
     environment:
       name: cloudflare-preview
+      url: ${{ steps.deploy.outputs.url }}
     concurrency:
       group: cf-4027
       cancel-in-progress: false
@@ -32,43 +33,76 @@ jobs:
           ref: ce12df6f35d8bbe99977c7af4e2a10de173721ce
           persist-credentials: false
       - uses: ./tools/cf-deploy
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .cf-source
+          persist-credentials: false
+      - name: Isolate source
+        run: |
+          mv .cf-source "$RUNNER_TEMP/source"
+          echo "SOURCE=$RUNNER_TEMP/source" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v7
         with:
-          go-version-file: apps/api/go.mod
+          go-version-file: ${{ env.SOURCE }}/apps/api/go.mod
           cache: false
-      - name: Build the pinned preview launcher
-        run: go -C apps/api build -tags noconsole -o "$RUNNER_TEMP/launcher" ./cmd/cloud-launcher
-      - name: Verify the open draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED: ${{ github.event.pull_request.head.sha }}
-        run: |
-          test "$(gh api repos/zitadel/nextgen/pulls/4027 --jq 'select(.state=="open" and .draft==true and .head.ref=="codex/pgx-preview-2") | .head.sha')" = "$EXPECTED"
-      - name: Migrate only the numbered database before Cloudflare verifies the origin
-        env:
-          SHA: ${{ github.event.pull_request.head.sha }}
-          CLOUD_PREVIEW_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
-          CF_PREVIEW_KEY_SEED: ${{ secrets.CF_PREVIEW_KEY_SEED }}
+      - name: Build the four-way Wasm trial for PR 4027
         run: |
           set -euo pipefail
+          test "$PR" = 4027
           cd tools/cf-deploy
-          node --input-type=module <<'JS'
-          import { randomBytes } from "node:crypto";
-          import { checkName, previewMigrator } from "./database.mjs";
-          import { plan, need, previewKey, run } from "./lifecycle.mjs";
-          const pr=need("PR"), launcher=need("RUNNER_TEMP")+"/launcher";
-          const release=plan({target:"preview",pr,subdomain:need("CF_SUBDOMAIN"),sha:need("SHA"),run:need("GITHUB_RUN_ID"),attempt:need("GITHUB_RUN_ATTEMPT")});
-          const migrator=previewMigrator(),pooled=new URL(migrator);
-          pooled.port="6432";
-          const ref=release.launcher.VERCEL_GIT_COMMIT_REF;
-          if(pr!=="4027" || ref!=="cf:pr:4027" || checkName(launcher,pr,migrator)!=="preview_cf_pr_4027_a5875f8e") throw Error("Invalid PGX-PREVIEW-2 scope");
-          run(launcher,["migrate"],{quiet:true,env:{
-            ...release.launcher, CLOUD_MIGRATOR_DATABASE_URL:migrator.href,CLOUD_DATABASE_URL:pooled.href,
-            MASTER_KEY_PEM_B64:previewKey(need("CF_PREVIEW_KEY_SEED"),ref),
-            NEXTGEN_SERVER_DATA_DIR:need("RUNNER_TEMP"),CRON_SECRET:randomBytes(42).toString("base64url")
-          }});
-          console.log("Verified and migrated the numbered preview database");
-          JS
+          sed -i 's/preview_cf_pr_4022_454ae7bf/preview_cf_pr_4027_a5875f8e/g' database.mjs wasm/socket.go.inc wasm/hyperdrive.mjs
+          sed -i 's/4022/4027/g' build.sh stage.mjs api.ts wasm/overlay.py wasm/cloudflare.config.ts wasm/hyperdrive.mjs
+          grep -q 'preview_cf_pr_4027_a5875f8e' wasm/socket.go.inc
+          grep -q 'nextgen-cf-pr-4027-wasm' wasm/cloudflare.config.ts
+          grep -q 'ng_cf_pr_4027_' wasm/hyperdrive.mjs
+          python3 "$SOURCE/tools/pgx-instrument.py"
+          # The static exports use the trial's Next and vinext configs.
+          # Keep all Go server and console sources on the measured revision.
+          git -C "$GITHUB_WORKSPACE" archive HEAD apps/website apps/docs pnpm-lock.yaml pnpm-workspace.yaml tools/cf-deploy/package.json | tar -x -C "$SOURCE"
+          cd "$SOURCE"
+          pnpm install --frozen-lockfile --filter @zitadel/console... --filter @zitadel/cloud-console... --filter @zitadel/cloud... --filter @zitadel/docs... --filter @zitadel/website... --filter @zitadel/source --filter @zitadel/e2e --os=current --cpu=current
+          umask 077
+          openssl rand -hex 32 | tr -d '\n' > "$RUNNER_TEMP/gate"
+          export CF_WASM_BENCH_SHA256="$(sha256sum "$RUNNER_TEMP/gate" | cut -d' ' -f1)"
+          # Only non-secret resource references. No passwords or tokens.
+          export CF_TRACE_4027='{"id":"9f6bdfa9d4964eb196bc6a245e6bc630","role":"ng_cf_pr_4027_1797226469051_1","roleId":"exs27ud2o8sx"}'
+          bash "$GITHUB_WORKSPACE/tools/cf-deploy/build.sh"
+          node -e 'const r=require(process.argv[1]); if(!r.experiment?.id||!r.benchmarkHash||r.name!=="nextgen-cf-pr-4027") process.exit(1)' "$GITHUB_WORKSPACE/tools/cf-deploy/dist/release.json"
+          pnpm --filter @zitadel/e2e exec playwright install chromium --only-shell
+          node apps/cloud/admin-document.mjs --email pgx-preview-2@example.invalid --out "$RUNNER_TEMP/fixture" >/dev/null
+      - name: Check current revision
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/4027" --jq 'select(.state=="open" and .draft==true and .head.ref=="codex/pgx-preview-2") | .head.sha')" = "$EXPECTED"
+      - name: Deploy numbered preview through the trusted controller
+        id: deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CLOUD_PREVIEW_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+          CF_PREVIEW_KEY_SEED: ${{ secrets.CF_PREVIEW_KEY_SEED }}
+          PLANETSCALE_SERVICE_TOKEN: ${{ secrets.PLANETSCALE_SERVICE_TOKEN }}
+          PLANETSCALE_SERVICE_TOKEN_ID: ${{ secrets.PLANETSCALE_SERVICE_TOKEN_ID }}
+        run: |
+          export CF_BOOTSTRAP_ADMIN_USER_JSON_B64="$(base64 -w0 "$RUNNER_TEMP/fixture/admin-user.json")"
+          node tools/cf-deploy/deploy.mjs
+      - name: Measure protected console journeys
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          TRIAL_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          export PREVIEW_ADMIN_FILE="$RUNNER_TEMP/fixture/admin.json"
+          export BENCHMARK_TOKEN_FILE="$RUNNER_TEMP/gate"
+          node "$SOURCE/tools/pgx-trial.mjs" 2>"$RUNNER_TEMP/playwright-errors"
+      - name: Discard the fixture
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gate" "$RUNNER_TEMP/fixture/admin.json" "$RUNNER_TEMP/fixture/admin-user.json" "$RUNNER_TEMP/playwright-errors"
 
   discover:
     if: >-

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"github.com/zitadel/nextgen/internal/pgxbench"
 	"strings"
 	"time"
 
@@ -59,16 +60,23 @@ var (
 
 // TraceQueryStart implements [pgx.QueryTracer].
 func (t pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	ctx = pgxbench.Start(ctx, "q")
+	pgxbench.Observe(ctx, data.Args)
 	return t.start(ctx, "pgx.query", data.SQL)
 }
 
 // Prepare is inside the query duration on a cache miss. Neither the
 // statement name (which may be SQL itself) nor its text is an attribute.
 func (t pgxTracer) TracePrepareStart(ctx context.Context, _ *pgx.Conn, data pgx.TracePrepareStartData) context.Context {
+	ctx = pgxbench.Start(ctx, "prep")
 	return t.start(ctx, "pgx.prepare", data.SQL)
 }
 
 func (pgxTracer) TracePrepareEnd(ctx context.Context, _ *pgx.Conn, data pgx.TracePrepareEndData) {
+	pgxbench.End(ctx, "prep")
+	if data.Err != nil {
+		pgxbench.Count(ctx, "preperr", 1)
+	}
 	span := trace.SpanFromContext(ctx)
 	if !span.IsRecording() {
 		return
@@ -81,10 +89,15 @@ func (pgxTracer) TracePrepareEnd(ctx context.Context, _ *pgx.Conn, data pgx.Trac
 // A slow acquire can also mean pool contention or a ping. Only a connect
 // measures opening a new physical connection.
 func (t pgxTracer) TraceConnectStart(ctx context.Context, _ pgx.TraceConnectStartData) context.Context {
+	ctx = pgxbench.Start(ctx, "conn")
 	return t.start(ctx, "pgx.connect", "")
 }
 
 func (pgxTracer) TraceConnectEnd(ctx context.Context, data pgx.TraceConnectEndData) {
+	pgxbench.End(ctx, "conn")
+	if data.Err != nil {
+		pgxbench.Count(ctx, "connerr", 1)
+	}
 	endPGXSpan(ctx, data.Err)
 }
 
@@ -106,6 +119,10 @@ func (t pgxTracer) start(ctx context.Context, name, sql string) context.Context 
 
 // TraceQueryEnd implements [pgx.QueryTracer].
 func (pgxTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
+	pgxbench.End(ctx, "q")
+	if data.Err != nil {
+		pgxbench.Count(ctx, "qerr", 1)
+	}
 	endPGXSpan(ctx, data.Err)
 }
 
@@ -135,6 +152,7 @@ type acquireStartKey struct{}
 // time: a started span cannot be dropped, and whether this acquire is worth
 // one shows at the end.
 func (pgxTracer) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {
+	ctx = pgxbench.Start(ctx, "acq")
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
@@ -143,6 +161,10 @@ func (pgxTracer) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpo
 
 // TraceAcquireEnd implements [pgxpool.AcquireTracer].
 func (pgxTracer) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxpool.TraceAcquireEndData) {
+	pgxbench.End(ctx, "acq")
+	if data.Err != nil {
+		pgxbench.Count(ctx, "acqerr", 1)
+	}
 	if start, ok := ctx.Value(acquireStartKey{}).(time.Time); ok {
 		recordAcquire(ctx, start, time.Now(), data.Err)
 	}
