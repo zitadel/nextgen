@@ -62,7 +62,7 @@ there. A webhook belongs to one project, so it needs no cursor table, and
   "description": "User sync",
   "event_types": ["user.created", "user.updated", "user.deleted"],
   "enabled": true,
-  "status": "active",
+  "status": "healthy",
   "disabled_reason": null,
   "last_delivered_at": "2026-11-11T10:00:12Z",
   "last_error_at": null,
@@ -95,14 +95,18 @@ there. A webhook belongs to one project, so it needs no cursor table, and
     A stored type the
     running server does not know matches nothing and is not an error, so a
     retired type and a rolled-back server both keep the webhook working.
-- **`status`** says what the webhook is doing, so that no reader compares
-  timestamps. It is worked out when read and never stored, so it cannot
-  disagree with the fields it is read from. The first that applies:
+- **`status`** says how delivery is going, so that no reader compares
+  timestamps. Whether the webhook is on is `enabled`, not `status`: a webhook
+  that is `failing` is still enabled, and the server keeps trying it (§4).
+  `status` is worked out when read and never stored, so it cannot disagree
+  with the fields it is read from. The first that applies:
   - `disabled`: `enabled` is false. `disabled_reason` says who did it.
   - `unclaimed`: the project is not claimed, so nothing is sent (§4).
-  - `failing`: the last attempt failed. `failing_since` is the first failure
-    since the last success, `next_attempt_at` when the server tries again.
-  - `active`: none of these.
+  - `failing`: the webhook is enabled and its last attempt failed.
+    `failing_since` is the first failure since the last success,
+    `next_attempt_at` when the server tries again.
+  - `healthy`: none of these. The webhook is enabled and its last attempt, if
+    there was one, succeeded.
 - **`disabled_reason`** is stored, and `null` while the webhook is enabled:
   `user` (someone set `enabled` to false), `failing` or `gone` (the server
   gave up, §4).
