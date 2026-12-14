@@ -1,0 +1,23 @@
+type: object
+description: One of the user's passkeys, without the credential itself.
+required:
+  - id
+  - name
+  - created_at
+properties:
+  id:
+    type: string
+    description: The unique identifier of the passkey.
+  name:
+    type: string
+    description: The name of the passkey.
+  created_at:
+    type: string
+    format: date-time
+    description: The timestamp when the passkey was created.
+  last_used_at:
+    type: string
+    format: date-time
+    description: |
+      The timestamp when the passkey last signed the user in. Absent when
+      it has never been used.

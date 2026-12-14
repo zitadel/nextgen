@@ -2328,7 +2328,8 @@ type Handler interface {
 	//
 	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
 	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
-	// transports and its last-used time stay as they are.
+	// transports and its last-used time stay as they are. The answer is the renamed passkey, as
+	// `listMyPasskeys` shows it.
 	//
 	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
 	// and changes nothing. No recent sign-in is required.

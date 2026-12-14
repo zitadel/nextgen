@@ -241,22 +241,32 @@ func (h *Handler) ListMyPasskeys(ctx context.Context, params api.ListMyPasskeysP
 
 func userPasskeysResponse(passkeys []*domain.UserPasskey, nextPage string) api.ListUserPasskeysResponse {
 	res := api.ListUserPasskeysResponse{
-		Passkeys: make([]api.ListUserPasskeysResponsePasskeysItem, len(passkeys)),
+		Passkeys: make([]api.UserPasskey, len(passkeys)),
 	}
 	if nextPage != "" {
 		res.NextPageToken = api.NewOptNilPageToken(api.PageToken(nextPage))
 	}
 	for i, key := range passkeys {
-		res.Passkeys[i] = api.ListUserPasskeysResponsePasskeysItem{
-			ID:        key.ID,
-			Name:      key.Name,
-			CreatedAt: key.CreatedAt,
-		}
-		if key.LastUsedAt != nil {
-			res.Passkeys[i].LastUsedAt = api.NewOptDateTime(*key.LastUsedAt)
-		}
+		res.Passkeys[i] = userPasskeyToAPI(key)
 	}
 	return res
+}
+
+// userPasskeyToAPI is one passkey as the API answers it: its ID, name and times,
+// never the credential.
+//
+// @param key the passkey the store read.
+// @returns the passkey's API representation.
+func userPasskeyToAPI(key *domain.UserPasskey) api.UserPasskey {
+	passkey := api.UserPasskey{
+		ID:        key.ID,
+		Name:      key.Name,
+		CreatedAt: key.CreatedAt,
+	}
+	if key.LastUsedAt != nil {
+		passkey.LastUsedAt = api.NewOptDateTime(*key.LastUsedAt)
+	}
+	return passkey
 }
 
 func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUserIdentityLinksParams) (api.ListUserIdentityLinksRes, error) {
@@ -620,7 +630,7 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	err = h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
+	passkey, err := h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
 		Self:      self,
 		PasskeyID: string(params.PasskeyID),
 		Name:      req.Name,
@@ -628,7 +638,8 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 	if err != nil {
 		return nil, err
 	}
-	return &api.UpdateMyPasskeyNoContent{}, nil
+	res := userPasskeyToAPI(passkey)
+	return &res, nil
 }
 
 // withSignInMethodsRuntime puts the project's primary deployment on the context

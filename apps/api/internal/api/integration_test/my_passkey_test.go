@@ -122,12 +122,12 @@ func TestMyPasskeys(t *testing.T) {
 		return resp
 	}
 
-	listed := func(t *testing.T, client *helpers.ApiClient) map[string]api.ListUserPasskeysResponsePasskeysItem {
+	listed := func(t *testing.T, client *helpers.ApiClient) map[string]api.UserPasskey {
 		t.Helper()
 		resp, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserPasskeysResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
-		byID := make(map[string]api.ListUserPasskeysResponsePasskeysItem)
+		byID := make(map[string]api.UserPasskey)
 		for _, item := range resp.(*api.ListUserPasskeysResponseHeaders).Response.Passkeys {
 			byID[item.ID] = item
 		}
@@ -284,9 +284,15 @@ func TestMyPasskeys(t *testing.T) {
 		client := signedIn(t, newUser(t))
 		id := register(t, client)
 
+		before := listed(t, client)[id]
+
 		resp := rename(t, client, id, "Work laptop")
 
-		require.IsType(t, &api.UpdateMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.UserPasskey{}, resp, helpers.MustMarshal(t, resp))
+		renamed := resp.(*api.UserPasskey)
+		assert.Equal(t, id, renamed.ID)
+		assert.Equal(t, "Work laptop", renamed.Name)
+		assert.Equal(t, before.CreatedAt, renamed.CreatedAt)
 		assert.Equal(t, "Work laptop", listed(t, client)[id].Name)
 	})
 
@@ -297,7 +303,7 @@ func TestMyPasskeys(t *testing.T) {
 
 		resp := rename(t, signedInLongAgo(t, userID), mine, "Work laptop")
 
-		require.IsType(t, &api.UpdateMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.UserPasskey{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("a passkey that has never signed the user in has no last-used time", func(t *testing.T) {
