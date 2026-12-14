@@ -127080,10 +127080,11 @@ func (s *UserPasswordPolicyViolationDetails) init() UserPasswordPolicyViolationD
 type UserPasswordState struct {
 	// When the current password was set. Absent when the user has no password.
 	SetAt OptDateTime `json:"set_at"`
-	// Whether password sign-in is on for the user, as the project's newest primary deployment turns it on.
-	// A UI hides its password section when it is `false`. A change is judged by the release that serves
-	// its own `Origin`, so it can be refused with `user.password_disabled` while this reads `true`. A
-	// project with no primary deployment reads it as `true`.
+	// Whether password sign-in is on for the user, as the release turns it on. On the user's own read that
+	// is the deployment that serves the request; on an admin's read it is the project's newest primary
+	// deployment. A UI hides its password section when it is `false`. A change is judged by the release
+	// that serves its own `Origin`, so it can be refused with `user.password_disabled` while this reads
+	// `true`. A project with no deployment at all reads it as `true`.
 	Enabled bool `json:"enabled"`
 }
 

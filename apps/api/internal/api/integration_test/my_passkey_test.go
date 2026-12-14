@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/api/client"
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -189,6 +191,10 @@ func TestMyPasskeys(t *testing.T) {
 		t.Parallel()
 		deployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
+		// The test server's origin is the one the request comes from, so the
+		// project deploys to it: the release that turns passkey sign-in off serves it.
+		_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), deployed.ID, domain.Origin{Pattern: origin.String(), Kind: domain.OriginKindPrimary})
+		require.NoError(t, err)
 		createdUnder := deployWithout(t, deployed, "passkey")
 		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
 			ProjectID:  deployed.ID,
@@ -202,6 +208,41 @@ func TestMyPasskeys(t *testing.T) {
 
 		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, refused, helpers.MustMarshal(t, refused))
 		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyDisabled().Code), api.ErrorCode(refused.(*api.CreateMyPasskeyRegistrationForbidden).Type))
+	})
+
+	t.Run("a registration is judged by the deployment its Origin is served", func(t *testing.T) {
+		t.Parallel()
+		deployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		// The primary deployment turns passkey sign-in off; the preview deployment
+		// the registration comes from keeps it on.
+		createdUnder := deployWithout(t, deployed, "passkey")
+		deployRevisionToPreview(t, deployed, createdUnder, previewOriginForTests)
+		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "passkey.preview.begin@example.com"),
+		})
+		require.NoError(t, err)
+		cookie := sessionCookieIn(t, deployed, user.ID)
+
+		// A browser on the preview posts through the app's proxy: its Origin is
+		// the preview, and the proxy forwards that host.
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, serverBehindProxy(t).URL+client.PathPrefix+"/users/me/passkeys/registrations", nil)
+		require.NoError(t, err)
+		req.AddCookie(cookie)
+		req.Header.Set("Origin", previewOriginForTests)
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("X-Forwarded-Host", previewHostForTests)
+		req.Header.Set(internalapi.CSRFHeader, internalapi.CSRFToken(cookie.Value))
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
+		assert.NotEmpty(t, helpers.MustUnmarshal[api.BeginUserPasskeyRegistrationResponse](t, body).RegistrationID)
 	})
 
 	t.Run("a registration begun before the release turns passkey sign-in off is refused on finish", func(t *testing.T) {

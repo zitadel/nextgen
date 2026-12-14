@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/api/client"
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
@@ -1969,6 +1971,82 @@ func TestListPasskeys(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.IsType(t, &api.ListUserPasskeysNotFound{}, resp, helpers.MustMarshal(t, resp))
+	})
+}
+
+// TestOwnPasswordStateFollowsTheRequestsDeployment: a person's own password
+// state is read from the deployment the request comes from, as sign-in reads
+// it. The primary deployment turns password sign-in off and a preview
+// deployment keeps it on, so the answer names the deployment. A proxied request
+// carries the app's origin as X-Forwarded-Host, which the server reads when the
+// request sends no Origin.
+func TestOwnPasswordStateFollowsTheRequestsDeployment(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	createdUnder := deployWithout(t, project, "password")
+	deployRevisionToPreview(t, project, createdUnder, previewOriginForTests)
+	const unservedOriginForTests = "https://unserved.acme.test"
+	_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: unservedOriginForTests, Kind: domain.OriginKindPrimary})
+	require.NoError(t, err)
+	user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+		ProjectID:  project.ID,
+		SchemaURL:  createdUnder,
+		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "own.password.state@example.com"),
+	})
+	require.NoError(t, err)
+	cookie := sessionCookieIn(t, project, user.ID)
+
+	server := serverBehindProxy(t)
+	readState := func(t *testing.T, cookie *http.Cookie, forwardedOrigin string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+client.PathPrefix+"/users/me/password", nil)
+		require.NoError(t, err)
+		req.AddCookie(cookie)
+		if forwardedOrigin != "" {
+			u, err := url.Parse(forwardedOrigin)
+			require.NoError(t, err)
+			req.Header.Set("X-Forwarded-Proto", u.Scheme)
+			req.Header.Set("X-Forwarded-Host", u.Host)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return resp.StatusCode, string(body)
+	}
+
+	t.Run("a proxied request from a preview is read from the preview's deployment", func(t *testing.T) {
+		t.Parallel()
+		status, body := readState(t, cookie, previewOriginForTests)
+		require.Equal(t, http.StatusOK, status, body)
+		assert.True(t, helpers.MustUnmarshal[api.UserPasswordState](t, []byte(body)).Enabled)
+	})
+
+	t.Run("a direct request is read from the newest primary deployment", func(t *testing.T) {
+		t.Parallel()
+		status, body := readState(t, cookie, "")
+		require.Equal(t, http.StatusOK, status, body)
+		assert.False(t, helpers.MustUnmarshal[api.UserPasswordState](t, []byte(body)).Enabled)
+	})
+
+	t.Run("a request from an admitted origin nothing is deployed to is refused", func(t *testing.T) {
+		t.Parallel()
+		status, body := readState(t, cookie, unservedOriginForTests)
+		require.Equal(t, http.StatusConflict, status, body)
+		assert.Equal(t, api.ErrorCode(domain.ErrReleaseNotDeployed(nil).Code), helpers.MustUnmarshal[api.ErrorDetails](t, []byte(body)).Code)
+	})
+
+	t.Run("a project with no deployment reads password sign-in as on", func(t *testing.T) {
+		t.Parallel()
+		undeployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		userID, _ := harness.CreateUserOwnedByTeam(t, undeployed.ID)
+		status, body := readState(t, sessionCookieIn(t, undeployed, userID), "")
+		require.Equal(t, http.StatusOK, status, body)
+		assert.True(t, helpers.MustUnmarshal[api.UserPasswordState](t, []byte(body)).Enabled)
 	})
 }
 
