@@ -630,10 +630,14 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
+	name, err := domain.NormalizePasskeyName(req.Name)
+	if err != nil {
+		return nil, err
+	}
 	passkey, err := h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
 		Self:      self,
 		PasskeyID: string(params.PasskeyID),
-		Name:      req.Name,
+		Name:      name,
 	})
 	if err != nil {
 		return nil, err

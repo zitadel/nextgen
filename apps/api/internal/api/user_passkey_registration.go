@@ -40,6 +40,16 @@ func (h *Handler) CreateUserPasskeyRegistration(ctx context.Context, req *api.Be
 	}, nil
 }
 
+// passkeyNameOf is the name a registration asks for, normalized by the rule a
+// rename shares. Omitted, it is "", and the credential names itself.
+func passkeyNameOf(name api.OptString) (string, error) {
+	value, ok := name.Get()
+	if !ok {
+		return "", nil
+	}
+	return domain.NormalizePasskeyName(value)
+}
+
 // CompleteUserPasskeyRegistration verifies the attestation and persists the new
 // credential; the service consumes the ceremony atomically.
 func (h *Handler) CompleteUserPasskeyRegistration(ctx context.Context, req *api.FinishUserPasskeyRegistrationRequest, params api.CompleteUserPasskeyRegistrationParams) (api.CompleteUserPasskeyRegistrationRes, error) {
@@ -48,6 +58,10 @@ func (h *Handler) CompleteUserPasskeyRegistration(ctx context.Context, req *api.
 		return nil, err
 	}
 
+	name, err := passkeyNameOf(req.Name)
+	if err != nil {
+		return nil, err
+	}
 	attestation, err := req.Attestation.MarshalJSON()
 	if err != nil {
 		return nil, domain.ErrAuthAttemptInvalidProof()
@@ -57,7 +71,7 @@ func (h *Handler) CompleteUserPasskeyRegistration(ctx context.Context, req *api.
 		RegistrationID: string(params.RegistrationID),
 		UserID:         string(params.UserID),
 		Attestation:    attestation,
-		Name:           req.Name.Value,
+		Name:           name,
 	})
 	if err != nil {
 		return nil, err

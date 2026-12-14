@@ -3230,6 +3230,15 @@ func (c *Client) CompleteMyPasskeyRegistration(ctx context.Context, request *Fin
 }
 
 func (c *Client) sendCompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (res CompleteMyPasskeyRegistrationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeMyPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -3568,6 +3577,15 @@ func (c *Client) CompleteUserPasskeyRegistration(ctx context.Context, request *F
 }
 
 func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (res CompleteUserPasskeyRegistrationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeUserPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),

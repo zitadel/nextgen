@@ -41314,7 +41314,7 @@ type FinishUserPasskeyRegistrationRequest struct {
 	// The WebAuthn AttestationResponse object from `navigator.credentials.create()`.
 	Attestation FinishUserPasskeyRegistrationRequestAttestation `json:"attestation"`
 	// Label for the credential in passkey management surfaces. Optional: when omitted, a name is derived
-	// from the credential itself.
+	// from the credential itself. Surrounding spaces are removed, and a blank name is refused.
 	Name OptString `json:"name"`
 }
 
@@ -121282,7 +121282,8 @@ func (*UpdateMyPasskeyNotFound) updateMyPasskeyRes() {}
 // The request body for renaming one of the signed-in user's passkeys.
 // Ref: #
 type UpdateMyPasskeyRequest struct {
-	// The new label for the passkey in passkey management surfaces.
+	// The new label for the passkey in passkey management surfaces. Surrounding spaces are removed, and a
+	// blank name is refused.
 	Name string `json:"name"`
 }
 

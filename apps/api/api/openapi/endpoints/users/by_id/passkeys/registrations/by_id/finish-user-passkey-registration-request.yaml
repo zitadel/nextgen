@@ -10,7 +10,10 @@ properties:
     additionalProperties: true
   name:
     type: string
+    minLength: 1
+    maxLength: 64
     description: |
       Label for the credential in passkey management surfaces. Optional: when
-      omitted, a name is derived from the credential itself.
+      omitted, a name is derived from the credential itself. Surrounding spaces
+      are removed, and a blank name is refused.
     example: Work laptop

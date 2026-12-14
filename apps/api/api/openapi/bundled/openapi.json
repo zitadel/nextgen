@@ -17532,7 +17532,9 @@
           },
           "name": {
             "type": "string",
-            "description": "Label for the credential in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself.\n",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Label for the credential in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself. Surrounding spaces\nare removed, and a blank name is refused.\n",
             "example": "Work laptop"
           }
         }
@@ -18215,7 +18217,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "The new label for the passkey in passkey management surfaces.",
+            "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
             "example": "Work laptop"
           }
         }
