@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Box, Plus } from "lucide-react";
+import { Box, Plus, Users } from "lucide-react";
 
 import { api } from "@/api/zitadel";
+import { CLI, CliCommand } from "@/components/cli-hint";
+import { ResourceEmpty } from "@/components/resource-empty";
 import { AddTeamSheet } from "@/features/teams/components/add-team-sheet";
 import {
   TEAM_STATUS_LABEL,
@@ -34,6 +36,7 @@ import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
+import { DOCS_URL } from "@/lib/docs";
 import { requireProjectScope, useRequiredProjectScope } from "@/features/projects/project-scope";
 import { Page } from "@/components/layout";
 import { PAGE_TITLE_ROW } from "@/components/typography";
@@ -69,6 +72,9 @@ export const Route = createFileRoute("/_authed/teams/")({
  * data columns where the design puts them.
  */
 const COLUMN = "w-62";
+
+/** Creates a team by name (`zitadel team create`). */
+const CLI_TEAM_CREATE = `${CLI} team create --name "My team"`;
 
 type TeamFilter = NonNullable<Parameters<typeof api.queryTeams>[0]["filter"]>;
 
@@ -144,61 +150,68 @@ function TeamsScreen() {
 
         {TEAM_STATUSES.map((status) => (
           <TabsContent key={status} value={status}>
-            <ResourceScrollCard>
-              {/* The design lays the table on a fixed 248px grid, so a long team
+            {teams.length === 0 && status === "active" ? (
+              <NoTeams />
+            ) : (
+              <ResourceScrollCard>
+                {/* The design lays the table on a fixed 248px grid, so a long team
                   name truncates rather than pushing `Status` and `Created` out
                   of place. The trailing column is the one the design reserves
                   for the row menu. */}
-              <Table className={`table-fixed ${RESOURCE_TABLE}`}>
-                <TableHeader>
-                  <ResourceHeaderRow>
-                    <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
-                    <ResourceHeadCell className={COLUMN}>Status</ResourceHeadCell>
-                    <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-                    <ResourceMenuHead narrow="phone" className={COLUMN} />
-                  </ResourceHeaderRow>
-                </TableHeader>
-                <TableBody>
-                  {teams.length === 0 ? (
-                    <ResourceEmptyRow colSpan={4}>{emptyMessage(search)}</ResourceEmptyRow>
-                  ) : (
-                    teams.map((team) => (
-                      // The whole row opens the team. The name is a real link so
-                      // the row is reachable by keyboard and the target shows in
-                      // the status bar; the row handler is the pointer
-                      // affordance on top of it, and `opensRow` keeps it out of
-                      // the link's way.
-                      <ResourceRow
-                        key={team.id}
-                        onOpen={() =>
-                          void navigate({ to: "/teams/$teamId", params: { teamId: team.id } })
-                        }
-                      >
-                        <TableCell className={`${RESOURCE_CELL} truncate`}>
-                          <Link
-                            to="/teams/$teamId"
-                            params={{ teamId: team.id }}
-                            className={RESOURCE_ROW_LINK}
-                          >
-                            <Box aria-hidden strokeWidth={1.5} className={RESOURCE_ROW_ICON} />
-                            {team.name}
-                          </Link>
-                        </TableCell>
-                        <TableCell className={RESOURCE_CELL}>
-                          <StatusBadge status={team.status} label={teamStatusLabel(team.status)} />
-                        </TableCell>
-                        <TableCell className={RESOURCE_CELL_MUTED}>
-                          {formatDate(team.created_at)}
-                        </TableCell>
-                        <ResourceMenuCell narrow="phone">
-                          <RowActions teamId={team.id} name={team.name} />
-                        </ResourceMenuCell>
-                      </ResourceRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </ResourceScrollCard>
+                <Table className={`table-fixed ${RESOURCE_TABLE}`}>
+                  <TableHeader>
+                    <ResourceHeaderRow>
+                      <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
+                      <ResourceHeadCell className={COLUMN}>Status</ResourceHeadCell>
+                      <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
+                      <ResourceMenuHead narrow="phone" className={COLUMN} />
+                    </ResourceHeaderRow>
+                  </TableHeader>
+                  <TableBody>
+                    {teams.length === 0 ? (
+                      <ResourceEmptyRow colSpan={4}>No inactive teams.</ResourceEmptyRow>
+                    ) : (
+                      teams.map((team) => (
+                        // The whole row opens the team. The name is a real link so
+                        // the row is reachable by keyboard and the target shows in
+                        // the status bar; the row handler is the pointer
+                        // affordance on top of it, and `opensRow` keeps it out of
+                        // the link's way.
+                        <ResourceRow
+                          key={team.id}
+                          onOpen={() =>
+                            void navigate({ to: "/teams/$teamId", params: { teamId: team.id } })
+                          }
+                        >
+                          <TableCell className={`${RESOURCE_CELL} truncate`}>
+                            <Link
+                              to="/teams/$teamId"
+                              params={{ teamId: team.id }}
+                              className={RESOURCE_ROW_LINK}
+                            >
+                              <Box aria-hidden strokeWidth={1.5} className={RESOURCE_ROW_ICON} />
+                              {team.name}
+                            </Link>
+                          </TableCell>
+                          <TableCell className={RESOURCE_CELL}>
+                            <StatusBadge
+                              status={team.status}
+                              label={teamStatusLabel(team.status)}
+                            />
+                          </TableCell>
+                          <TableCell className={RESOURCE_CELL_MUTED}>
+                            {formatDate(team.created_at)}
+                          </TableCell>
+                          <ResourceMenuCell narrow="phone">
+                            <RowActions teamId={team.id} name={team.name} />
+                          </ResourceMenuCell>
+                        </ResourceRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </ResourceScrollCard>
+            )}
 
             <LoadMore paging={paging} />
           </TabsContent>
@@ -208,9 +221,17 @@ function TeamsScreen() {
   );
 }
 
-/** What an empty table means depends on which tab asked for it. */
-function emptyMessage({ status }: TeamsSearch): string {
-  return status === "active" ? "No active teams yet." : "No inactive teams.";
+/**
+ * No active team yet: how to create one from the CLI, under the Add team
+ * button that does it here. The Inactive tab keeps its table, whose one line
+ * says nothing was deactivated.
+ */
+function NoTeams() {
+  return (
+    <ResourceEmpty icon={Users} title="No teams yet" docsHref={`${DOCS_URL}/reference/api/teams`}>
+      Create your first team using <CliCommand>{CLI_TEAM_CREATE}</CliCommand>
+    </ResourceEmpty>
+  );
 }
 
 /**
