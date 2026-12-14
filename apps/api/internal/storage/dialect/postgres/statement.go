@@ -8,6 +8,9 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
+// Pass JSON parameters as json.RawMessage (and arrays as []json.RawMessage).
+// In exec mode pgx has no description to infer types from and treats []byte
+// as bytea. RawMessage also preserves nil as SQL NULL.
 type queryExecutor interface {
 	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)

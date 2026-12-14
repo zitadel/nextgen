@@ -258,9 +258,9 @@ func (us userStatements) CreateUser(ctx context.Context, user *domain.CreateUser
 // userAttributeArrays flattens attribute rows into the parallel arrays the
 // bulk insert statements unnest. searchTexts holds nil for an attribute no
 // search reads.
-func userAttributeArrays(attrs domain.CreateAttributes) (keys []domain.AttributeKey, values, hashes [][]byte, scopes []string, searchTexts []*string, err error) {
-	keys = make([]domain.AttributeKey, len(attrs))
-	values = make([][]byte, len(attrs))
+func userAttributeArrays(attrs domain.CreateAttributes) (keys []string, values []json.RawMessage, hashes [][]byte, scopes []string, searchTexts []*string, err error) {
+	keys = make([]string, len(attrs))
+	values = make([]json.RawMessage, len(attrs))
 	hashes = make([][]byte, len(attrs))
 	scopes = make([]string, len(attrs))
 	searchTexts = make([]*string, len(attrs))
@@ -270,7 +270,7 @@ func userAttributeArrays(attrs domain.CreateAttributes) (keys []domain.Attribute
 		if err != nil {
 			return nil, nil, nil, nil, nil, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
 		}
-		keys[i] = a.Key
+		keys[i] = string(a.Key)
 		values[i] = raw
 		if a.UniqueScope == domain.AttributeUniquenessUnspecified {
 			hashes[i] = nil

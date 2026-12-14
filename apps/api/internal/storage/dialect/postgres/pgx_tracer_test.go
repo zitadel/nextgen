@@ -212,6 +212,13 @@ func TestPGXTracer_parentNotSampled(t *testing.T) {
 	tr.TraceQueryEnd(got, nil, pgx.TraceQueryEndData{})
 	assert.Equal(t, ctx, got, "no span may be started")
 
+	got = tr.TracePrepareStart(ctx, nil, pgx.TracePrepareStartData{})
+	tr.TracePrepareEnd(got, nil, pgx.TracePrepareEndData{})
+	assert.Equal(t, ctx, got)
+	got = tr.TraceConnectStart(ctx, pgx.TraceConnectStartData{})
+	tr.TraceConnectEnd(got, pgx.TraceConnectEndData{})
+	assert.Equal(t, ctx, got)
+
 	got = tr.TraceAcquireStart(ctx, nil, pgxpool.TraceAcquireStartData{})
 	tr.TraceAcquireEnd(got, nil, pgxpool.TraceAcquireEndData{})
 	assert.Equal(t, ctx, got, "no span may be started")
@@ -254,4 +261,55 @@ func TestPGXTracer_queryNamesTheServer(t *testing.T) {
 
 func TestNewPGXTracer_socketHasNoServer(t *testing.T) {
 	assert.Empty(t, newPGXTracer("zitadel", "/var/run/postgresql", 5432).server)
+}
+
+func TestPGXTracer_prepare(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		hit  bool
+		err  error
+	}{
+		{name: "describe"},
+		{name: "already prepared", hit: true},
+		{name: "error", err: &pgconn.PgError{Message: "private"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spanExporter.Reset()
+			tr := newPGXTracer("zitadel", "", 0)
+			query := tr.TraceQueryStart(sampledContext(t), nil, pgx.TraceQueryStartData{SQL: "SELECT $1"})
+			ctx := tr.TracePrepareStart(query, nil, pgx.TracePrepareStartData{Name: "private", SQL: "SELECT private"})
+			tr.TracePrepareEnd(ctx, nil, pgx.TracePrepareEndData{AlreadyPrepared: tt.hit, Err: tt.err})
+			tr.TraceQueryEnd(query, nil, pgx.TraceQueryEndData{Err: tt.err})
+			spans := spanExporter.GetSpans()
+			require.Len(t, spans, 2)
+			prepare := spans[0]
+			assert.Equal(t, "pgx.prepare", prepare.Name)
+			assert.Equal(t, spans[1].SpanContext, prepare.Parent)
+			assert.False(t, prepare.StartTime.Before(spans[1].StartTime))
+			assert.False(t, prepare.EndTime.After(spans[1].EndTime))
+			want := []attribute.KeyValue{dbSystemAttr, attribute.String("db.namespace", "zitadel"),
+				attribute.String("db.operation.name", "SELECT"), attribute.Bool("cache.hit", tt.hit)}
+			if tt.err != nil {
+				want = append(want, attribute.String("error.type", "*pgconn.PgError"))
+				assert.Equal(t, sdktrace.Status{Code: codes.Error}, prepare.Status)
+			}
+			assert.Equal(t, want, prepare.Attributes)
+			assert.Empty(t, prepare.Events)
+		})
+	}
+}
+
+func TestPGXTracer_connect(t *testing.T) {
+	spanExporter.Reset()
+	var tr pgxTracer
+	cfg := &pgx.ConnConfig{}
+	cfg.Password = "private"
+	ctx := tr.TraceConnectStart(sampledContext(t), pgx.TraceConnectStartData{ConnConfig: cfg})
+	tr.TraceConnectEnd(ctx, pgx.TraceConnectEndData{Err: context.Canceled})
+	spans := spanExporter.GetSpans()
+	require.Len(t, spans, 1)
+	assert.Equal(t, "pgx.connect", spans[0].Name)
+	assert.Equal(t, sdktrace.Status{Code: codes.Error}, spans[0].Status)
+	assert.Equal(t, []attribute.KeyValue{dbSystemAttr, attribute.String("error.type", "*errors.errorString")}, spans[0].Attributes)
+	assert.Empty(t, spans[0].Events)
 }

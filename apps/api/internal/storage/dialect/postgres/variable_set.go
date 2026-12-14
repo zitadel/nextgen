@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -47,7 +48,7 @@ func (s variableSetStatements) EnsureVariableSet(ctx context.Context, set *domai
 	if err != nil {
 		return err
 	}
-	_, err = s.client.Exec(ctx, insertVariableSetStmt, set.ProjectID, set.Hash, entries)
+	_, err = s.client.Exec(ctx, insertVariableSetStmt, set.ProjectID, set.Hash, json.RawMessage(entries))
 	return wrapError(err)
 }
 

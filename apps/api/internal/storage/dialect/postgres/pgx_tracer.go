@@ -17,8 +17,8 @@ import (
 
 var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/postgres")
 
-// pgxTracer adds a span for every pgx query and for a pool acquire that had
-// to wait. The spans carry no SQL, arguments, connection info or error
+// pgxTracer adds a span for queries, prepares, connects and pool acquires
+// that had to wait. The spans carry no SQL, arguments, connection info or error
 // message: they can hold user values. Of a query they name the verb alone,
 // the database it ran in and the server it ran on.
 type pgxTracer struct {
@@ -52,11 +52,43 @@ func newPGXTracer(database, host string, port uint16) pgxTracer {
 
 var (
 	_ pgx.QueryTracer       = pgxTracer{}
+	_ pgx.PrepareTracer     = pgxTracer{}
+	_ pgx.ConnectTracer     = pgxTracer{}
 	_ pgxpool.AcquireTracer = pgxTracer{}
 )
 
 // TraceQueryStart implements [pgx.QueryTracer].
 func (t pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	return t.start(ctx, "pgx.query", data.SQL)
+}
+
+// Prepare is inside the query duration on a cache miss. Neither the
+// statement name (which may be SQL itself) nor its text is an attribute.
+func (t pgxTracer) TracePrepareStart(ctx context.Context, _ *pgx.Conn, data pgx.TracePrepareStartData) context.Context {
+	return t.start(ctx, "pgx.prepare", data.SQL)
+}
+
+func (pgxTracer) TracePrepareEnd(ctx context.Context, _ *pgx.Conn, data pgx.TracePrepareEndData) {
+	span := trace.SpanFromContext(ctx)
+	if !span.IsRecording() {
+		return
+	}
+	span.SetAttributes(attribute.Bool("cache.hit", data.AlreadyPrepared))
+	setPGXError(span, data.Err)
+	span.End()
+}
+
+// A slow acquire can also mean pool contention or a ping. Only a connect
+// measures opening a new physical connection.
+func (t pgxTracer) TraceConnectStart(ctx context.Context, _ pgx.TraceConnectStartData) context.Context {
+	return t.start(ctx, "pgx.connect", "")
+}
+
+func (pgxTracer) TraceConnectEnd(ctx context.Context, data pgx.TraceConnectEndData) {
+	endPGXSpan(ctx, data.Err)
+}
+
+func (t pgxTracer) start(ctx context.Context, name, sql string) context.Context {
 	if !trace.SpanFromContext(ctx).IsRecording() {
 		return ctx
 	}
@@ -65,21 +97,25 @@ func (t pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.Tr
 		attrs = append(attrs, t.namespace)
 	}
 	attrs = append(attrs, t.server...)
-	if operation := operationName(data.SQL); operation != "" {
+	if operation := operationName(sql); operation != "" {
 		attrs = append(attrs, semconv.DBOperationName(operation))
 	}
-	ctx, _ = tracer.Start(ctx, "pgx.query", trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
+	ctx, _ = tracer.Start(ctx, name, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
 	return ctx
 }
 
 // TraceQueryEnd implements [pgx.QueryTracer].
 func (pgxTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
+	endPGXSpan(ctx, data.Err)
+}
+
+func endPGXSpan(ctx context.Context, err error) {
 	span := trace.SpanFromContext(ctx)
 	// Same check as the start: when no span was started, this is the caller's.
 	if !span.IsRecording() {
 		return
 	}
-	setPGXError(span, data.Err)
+	setPGXError(span, err)
 	span.End()
 }
 
@@ -125,6 +161,25 @@ func recordAcquire(ctx context.Context, start, end time.Time, err error) {
 	)
 	setPGXError(span, err)
 	span.End(trace.WithTimestamp(end))
+}
+
+// A transaction includes pool acquisition, BEGIN, the callback and COMMIT
+// or ROLLBACK. pgx implements Begin on a Tx with a savepoint. Its control
+// queries are already children of the outer transaction.
+func startTransaction(ctx context.Context, b beginner) (context.Context, func(*error)) {
+	if _, nested := b.(pgx.Tx); nested || !trace.SpanFromContext(ctx).IsRecording() {
+		return ctx, func(*error) {}
+	}
+	ctx, span := tracer.Start(ctx, "pgx.transaction", trace.WithAttributes(dbSystemAttr))
+	return ctx, func(err *error) {
+		if p := recover(); p != nil {
+			span.SetStatus(codes.Error, "")
+			span.End()
+			panic(p)
+		}
+		setPGXError(span, *err)
+		span.End()
+	}
 }
 
 var dbSystemAttr = semconv.DBSystemNameKey.String(string(dbSystem))

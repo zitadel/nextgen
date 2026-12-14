@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
@@ -46,8 +47,8 @@ func (rs releaseStatements) CreateRelease(ctx context.Context, entity *domain.Re
 			entity.ProjectID,
 			entity.ID,
 			entity.ContentHash,
-			pointers,
-			metadata,
+			json.RawMessage(pointers),
+			json.RawMessage(metadata),
 		).Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}

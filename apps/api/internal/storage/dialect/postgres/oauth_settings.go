@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -36,7 +37,7 @@ func (o oauthSettingsStatements) CreateOAuthSettings(ctx context.Context, entity
 		return err
 	}
 	return withTransaction(ctx, o.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := tx.QueryRow(ctx, createOAuthSettingsStmt, entity.ProjectID, entity.ID, definition).
+		if err := tx.QueryRow(ctx, createOAuthSettingsStmt, entity.ProjectID, entity.ID, json.RawMessage(definition)).
 			Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}

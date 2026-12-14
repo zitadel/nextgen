@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -35,7 +36,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	}
 	origins := domain.NormalizeOrigins(project.Origins)
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := wrapError(tx.QueryRow(ctx, createProjectStmt, project.ID, project.Name, policy).
+		if err := wrapError(tx.QueryRow(ctx, createProjectStmt, project.ID, project.Name, json.RawMessage(policy)).
 			Scan(&project.ID, &project.CreatedAt, &project.UpdatedAt)); err != nil {
 			return err
 		}
@@ -129,7 +130,7 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 		return err
 	}
 	var updatedAt time.Time
-	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, projectID, encoded).Scan(&updatedAt))
+	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, projectID, json.RawMessage(encoded)).Scan(&updatedAt))
 }
 
 // ListProjects implements [service.ProjectStatements].

@@ -164,8 +164,9 @@ func TestAuthenticatedRequestTrace(t *testing.T) {
 
 	// The operation: its statements, with the audit event in its transaction.
 	apply := child(t, spans, child(t, spans, server, "UserService.PatchUser"), "UserService.ApplyActions")
-	child(t, spans, apply, "userStatements.PatchUser")
-	insertEvent := child(t, spans, child(t, spans, apply, "eventStatements.InsertEvent"), "pgx.query")
+	tx := child(t, spans, apply, "pgx.transaction")
+	child(t, spans, tx, "userStatements.PatchUser")
+	insertEvent := child(t, spans, child(t, spans, tx, "eventStatements.InsertEvent"), "pgx.query")
 	// The statement's first word: this insert reads what it inserts in a CTE.
 	assert.Contains(t, insertEvent.Attributes, attribute.String("db.operation.name", "WITH"))
 	// The queries no statement span is the parent of, which the verb tells

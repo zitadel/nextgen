@@ -3,8 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // withTransaction runs fn in a transaction when client can Begin.
@@ -12,13 +10,13 @@ import (
 // If client is not a beginner, runs fn on client as-is.
 // The check looks through [tracedExecutor]; fn gets a traced tx.
 func withTransaction(ctx context.Context, client queryExecutor, fn func(ctx context.Context, tx queryExecutor) error) (err error) {
-	beginner, ok := untraced(client).(interface {
-		Begin(ctx context.Context) (pgx.Tx, error)
-	})
+	b, ok := untraced(client).(beginner)
 	if !ok {
 		return fn(ctx, client)
 	}
-	tx, err := beginner.Begin(ctx)
+	ctx, end := startTransaction(ctx, b)
+	defer end(&err)
+	tx, err := b.Begin(ctx)
 	if err != nil {
 		return err
 	}

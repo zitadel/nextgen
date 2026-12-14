@@ -146,7 +146,7 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, authAttem
 	rows, err := as.client.Query(ctx, createAuthAttemptStmt,
 		authAttempt.ProjectID, authAttempt.ID, requiredChecks, authAttempt.TimeToLive,
 		authattempt.SessionIDArg(authAttempt.SessionID), authAttempt.Internal,
-		authattempt.EmptyStringArg(authAttempt.DeploymentID), authattempt.EmptyStringArg(authAttempt.ReleaseID), checkRowsJSON,
+		authattempt.EmptyStringArg(authAttempt.DeploymentID), authattempt.EmptyStringArg(authAttempt.ReleaseID), json.RawMessage(checkRowsJSON),
 		authattempt.EmptyStringArg(authAttempt.FlowID), authattempt.EmptyStringArg(authAttempt.CorrelationID))
 	if err != nil {
 		return wrapError(err)

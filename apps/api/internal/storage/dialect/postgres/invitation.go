@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,7 +52,7 @@ func (s invitationStatements) CreateInvitation(ctx context.Context, entity *doma
 		entity.ProjectID,
 		entity.ID,
 		string(entity.Type),
-		payload,
+		json.RawMessage(payload),
 		entity.EncryptedMetadata,
 		entity.CreatedBy,
 		invitation.CreatedByType(entity),

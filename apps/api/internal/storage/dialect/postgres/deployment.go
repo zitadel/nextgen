@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -63,7 +64,7 @@ func (ds deploymentStatements) CreateDeployment(ctx context.Context, entity *dom
 	var deployedAt time.Time
 	err = withTransaction(ctx, ds.client, func(ctx context.Context, tx queryExecutor) error {
 		if err := tx.QueryRow(ctx, createDeploymentStmt,
-			entity.ProjectID, entity.ID, entity.ReleaseID, entity.OriginKind.String(), metadata,
+			entity.ProjectID, entity.ID, entity.ReleaseID, entity.OriginKind.String(), json.RawMessage(metadata),
 		).Scan(&deployedAt); err != nil {
 			return wrapError(err)
 		}

@@ -3,12 +3,17 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type stubExecutor struct {
@@ -160,4 +165,74 @@ func TestWithTransaction_tracedNonBeginnerRunsDirectly(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, 1, exec.execs)
+}
+
+type failingTx struct {
+	stubTx
+	commitErr, rollbackErr error
+}
+
+func (tx *failingTx) Commit(context.Context) error   { return tx.commitErr }
+func (tx *failingTx) Rollback(context.Context) error { return tx.rollbackErr }
+
+type failingBeginner struct{ stubExecutor }
+
+func (*failingBeginner) Begin(context.Context) (pgx.Tx, error) { return nil, context.Canceled }
+
+func TestTransactionTrace(t *testing.T) {
+	cause := errors.New("private")
+	for _, tt := range []struct {
+		name                 string
+		client               queryExecutor
+		callbackErr, wantErr error
+	}{
+		{"begin", &failingBeginner{}, nil, context.Canceled},
+		{"commit", &stubBeginner{tx: &stubTx{}}, nil, nil},
+		{"commit failure", &txBeginner{tx: &failingTx{commitErr: cause}}, nil, cause},
+		{"rollback", &stubBeginner{tx: &stubTx{}}, cause, cause},
+		{"rollback failure", &txBeginner{tx: &failingTx{rollbackErr: context.Canceled}}, cause, context.Canceled},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spanExporter.Reset()
+			parent := sampledContext(t)
+			err := withTransaction(parent, traced(tt.client), func(ctx context.Context, tx queryExecutor) error {
+				// The inner Begin creates a savepoint on the same transaction.
+				return withTransaction(ctx, tx, func(ctx context.Context, _ queryExecutor) error {
+					return tt.callbackErr
+				})
+			})
+			require.ErrorIs(t, err, tt.wantErr)
+			if tt.callbackErr != nil {
+				require.ErrorIs(t, err, tt.callbackErr)
+			}
+			spans := spanExporter.GetSpans()
+			require.Len(t, spans, 1)
+			assert.Equal(t, "pgx.transaction", spans[0].Name)
+			assert.Equal(t, trace.SpanFromContext(parent).SpanContext(), spans[0].Parent)
+			assert.Empty(t, spans[0].Events)
+			assert.NotContains(t, fmt.Sprint(spans[0].Attributes), "private")
+			if tt.wantErr != nil {
+				assert.Equal(t, sdktrace.Status{Code: codes.Error}, spans[0].Status)
+			} else {
+				assert.Equal(t, codes.Unset, spans[0].Status.Code)
+			}
+		})
+	}
+}
+
+func TestTransactionTracePanic(t *testing.T) {
+	spanExporter.Reset()
+	tx := &stubTx{}
+	ctx := sampledContext(t)
+	assert.PanicsWithValue(t, "private", func() {
+		_ = withTransaction(ctx, &stubBeginner{tx: tx}, func(context.Context, queryExecutor) error {
+			panic("private")
+		})
+	})
+	assert.True(t, tx.rolledBack)
+	spans := spanExporter.GetSpans()
+	require.Len(t, spans, 1)
+	assert.Equal(t, sdktrace.Status{Code: codes.Error}, spans[0].Status)
+	assert.Empty(t, spans[0].Events)
+	assert.Equal(t, []attribute.KeyValue{dbSystemAttr}, spans[0].Attributes)
 }

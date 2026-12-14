@@ -278,7 +278,7 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 		if err := ensureManagedID(&uaID, domain.PrefixUserAgent); err != nil {
 			return err
 		}
-		if _, err := ss.client.Exec(ctx, insertUserAgentStmt, session.ProjectID, uaID, raw); err != nil {
+		if _, err := ss.client.Exec(ctx, insertUserAgentStmt, session.ProjectID, uaID, json.RawMessage(raw)); err != nil {
 			return fmt.Errorf("failed to insert user agent: %w", wrapError(err))
 		}
 		userAgentID = &uaID

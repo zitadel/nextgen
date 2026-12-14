@@ -71,7 +71,7 @@ func (s variableStatements) SetVariable(ctx context.Context, v *domain.Variable)
 	}
 	if _, err := s.client.Exec(ctx, setVariableStmt,
 		v.Owner.ProjectID, v.Name, v.Kind.String(),
-		encoded, v.IsSecret,
+		json.RawMessage(encoded), v.IsSecret,
 	); err != nil {
 		return wrapError(err)
 	}

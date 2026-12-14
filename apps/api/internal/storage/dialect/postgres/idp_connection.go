@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
@@ -88,7 +89,7 @@ func (s idpConnectionStatements) CreateIDPConnection(ctx context.Context, entity
 			entity.ProjectID,
 			entity.RevisionID,
 			entity.ID,
-			entity.Document,
+			json.RawMessage(entity.Document),
 		).Scan(&entity.UpdatedAt); err != nil {
 			return wrapError(err)
 		}
@@ -115,7 +116,7 @@ func (s idpConnectionStatements) ReviseIDPConnection(ctx context.Context, entity
 			entity.ProjectID,
 			revisionID,
 			entity.ID,
-			entity.Document,
+			json.RawMessage(entity.Document),
 		).Scan(&entity.UpdatedAt); err != nil {
 			return idpconnection.ReviseNotFound(wrapError(err))
 		}

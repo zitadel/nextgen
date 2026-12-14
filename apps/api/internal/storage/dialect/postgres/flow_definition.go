@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -71,7 +72,7 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 			entity.Name,
 			entity.SchemaVersion,
 			purposes,
-			content,
+			json.RawMessage(content),
 		).Scan(&entity.CreatedAt, &entity.UpdatedAt); err != nil {
 			return wrapError(err)
 		}

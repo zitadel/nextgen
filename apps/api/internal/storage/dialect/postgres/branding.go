@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -36,7 +37,7 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 		return err
 	}
 	return withTransaction(ctx, b.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.ID, definition).
+		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.ID, json.RawMessage(definition)).
 			Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}

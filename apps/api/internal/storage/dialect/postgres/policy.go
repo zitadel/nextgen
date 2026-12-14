@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
@@ -73,7 +74,7 @@ func (s policyStatements) CreatePolicy(ctx context.Context, entity *domain.Polic
 			entity.ProjectID,
 			entity.RevisionID,
 			entity.ID,
-			entity.Config,
+			json.RawMessage(entity.Config),
 		).Scan(&entity.UpdatedAt); err != nil {
 			return wrapError(err)
 		}
@@ -94,7 +95,7 @@ func (s policyStatements) RevisePolicy(ctx context.Context, entity *domain.Polic
 		entity.ProjectID,
 		revisionID,
 		entity.ID,
-		entity.Config,
+		json.RawMessage(entity.Config),
 	).Scan(&entity.UpdatedAt); err != nil {
 		return policystore.ReviseNotFound(wrapError(err))
 	}

@@ -18,6 +18,8 @@ type beginner interface {
 }
 
 func executeTransaction(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
+	ctx, end := startTransaction(ctx, begin)
+	defer end(&err)
 	tx, err := begin.Begin(ctx)
 	if err != nil {
 		return err

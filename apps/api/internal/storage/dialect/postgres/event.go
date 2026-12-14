@@ -151,7 +151,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		event.ClientID, event.TokenID, event.DelegationType, event.DelegationID, event.Grantor, event.Fingerprint,
 		nullString(event.RequestID), nullString(event.SessionID), nullString(event.FlowID), nullString(event.CorrelationID),
 		nullString(events.OperationStatusOf(event)), nullStatusClass(event.StatusClass),
-		[]byte(payload), []byte(metadata),
+		payload, metadata,
 	).Scan(&event.OccurredAt, &event.CreatedAt)
 	if err != nil {
 		return wrapError(err)
