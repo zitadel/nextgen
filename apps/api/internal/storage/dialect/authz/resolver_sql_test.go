@@ -494,7 +494,7 @@ func TestWriteCheckAuthz_PlatformOperatorArm(t *testing.T) {
 	var withOp recordingWriter
 	authz.WriteCheckAuthz(&withOp, testEnv(&withOp), base)
 	sql := withOp.b.String()
-	assert.Contains(t, sql, "WITH _check AS (")
+	assert.Contains(t, sql, "WITH _check AS MATERIALIZED (")
 	assert.Contains(t, sql, "CASE WHEN allowed THEN FALSE ELSE EXISTS (")
 	assert.Contains(t, sql, "edge.tupleset_relation = ?")
 
@@ -502,6 +502,6 @@ func TestWriteCheckAuthz_PlatformOperatorArm(t *testing.T) {
 	withoutOp.PlatformProjectID = ""
 	var plain recordingWriter
 	authz.WriteCheckAuthz(&plain, testEnv(&plain), withoutOp)
-	assert.NotContains(t, plain.b.String(), "WITH _check AS (")
+	assert.NotContains(t, plain.b.String(), "WITH _check")
 	assert.True(t, strings.HasSuffix(plain.b.String(), ", FALSE"))
 }
