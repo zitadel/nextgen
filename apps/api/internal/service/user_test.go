@@ -1475,18 +1475,29 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	}
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr).AnyTimes()
 	signedInOwner := "user_1"
-	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").Return(&domain.Session{
-		ProjectID: "proj_1",
-		ID:        "sess_own",
-		UserID:    &signedInOwner,
-		Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
-	}, nil).AnyTimes()
+	steps := &[]string{}
+	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").DoAndReturn(func(context.Context, string, string) error {
+		*steps = append(*steps, "lock")
+		return nil
+	}).AnyTimes()
+	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").DoAndReturn(func(context.Context, string, string) (*domain.Session, error) {
+		*steps = append(*steps, "session")
+		return &domain.Session{
+			ProjectID: "proj_1",
+			ID:        "sess_own",
+			UserID:    &signedInOwner,
+			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
+		}, nil
+	}).AnyTimes()
 
 	history := []*domain.UserPassword{}
 	if replaced != "" {
 		history = append(history, &domain.UserPassword{ID: replaced})
 	}
-	stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil).MaxTimes(1)
+	stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *domain.SetUserPassword) error {
+		*steps = append(*steps, "write")
+		return nil
+	}).MaxTimes(1)
 	stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "proj_1", "user_1").Return(history, nil).MaxTimes(1)
 
 	hasher := cryptomock.NewMockPasswordHasher(ctrl)
@@ -1497,6 +1508,7 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	require.NoError(t, err)
 
 	return changePasswordFixture{
+		steps: steps,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1578,6 +1590,15 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f.ends()
 
 		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password takes the sign-in lock, then reads the sign-in, then writes", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
 	})
 
 	t.Run("a first password set after a long sign-in is refused and changes nothing", func(t *testing.T) {

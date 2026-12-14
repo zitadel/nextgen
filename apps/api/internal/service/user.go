@@ -1296,8 +1296,6 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		verifiedPasswordID = current.ID
 	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
-	} else if err := requireRecentSignIn(ctx, s.v2Pool.Statements(), projectID, userID, input.Self.SessionID()); err != nil {
-		return err
 	}
 
 	set := NewSetUserPasswordAction(SetPasswordInput{
@@ -1308,6 +1306,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		SessionID:   input.Self.SessionID(),
 	}, s.hashers, s.passwords)
 	set.replaces = &verifiedPasswordID
+	set.requireRecentSignIn = verifiedPasswordID == ""
 	return s.ApplyActions(ctx,
 		set,
 		&endUserGrantsAction{ProjectID: projectID, UserID: userID},
@@ -1872,6 +1871,10 @@ type SetPasswordUserAction struct {
 	// replaces is the ID of the password this write must replace, empty when
 	// the user must still have none; nil replaces whatever there is.
 	replaces *string
+	// requireRecentSignIn is set for a self-service first password: the
+	// session that asks must have signed in recently, checked in the write's
+	// transaction after the user's sign-in methods are locked.
+	requireRecentSignIn bool
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
@@ -1918,6 +1921,14 @@ func (o *SetPasswordUserAction) Prepare(ctx context.Context) (err error) {
 }
 
 func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if o.requireRecentSignIn {
+		if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to set password")
+		}
+		if err := requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID); err != nil {
+			return err
+		}
+	}
 	pw := &domain.SetUserPassword{
 		ProjectID:   o.ProjectID,
 		UserID:      o.UserID,

@@ -83,13 +83,11 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 	if err := h.requirePasskeySignIn(ctx, self, ""); err != nil {
 		return nil, err
 	}
-	if err := h.requireRecentSignIn(ctx, self); err != nil {
-		return nil, err
-	}
 	name, err := passkeyNameOf(req.Name)
 	if err != nil {
 		return nil, err
 	}
+	sessionID := self.SessionID()
 	attestation, err := req.Attestation.MarshalJSON()
 	if err != nil {
 		return nil, domain.ErrAuthAttemptInvalidProof()
@@ -100,6 +98,7 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 		UserID:         self.UserID(),
 		Attestation:    attestation,
 		Name:           name,
+		SessionID:      &sessionID,
 	})
 	if err != nil {
 		return nil, err

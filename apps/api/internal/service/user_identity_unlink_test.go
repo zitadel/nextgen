@@ -226,4 +226,7 @@ type changePasswordFixture struct {
 	svc   service.UserService
 	stmts *servicemocks.MockAllStatements
 	self  domain.Self
+	// steps is the order of the sign-in lock, the sign-in read and the password
+	// write, as the change makes them.
+	steps *[]string
 }

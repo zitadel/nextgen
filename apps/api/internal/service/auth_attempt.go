@@ -167,6 +167,9 @@ type FinishPasskeyEnrollmentInput struct {
 	Attestation []byte
 	// Name optionally labels the credential; empty derives a name.
 	Name string
+	// SessionID is the session of a self-service enrollment, which must have
+	// signed in recently; nil when an administrator enrolls the user.
+	SessionID *string
 }
 
 type FinishPasskeyEnrollmentOutput struct {
@@ -1254,6 +1257,14 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 		return nil, err
 	}
 	err = s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().LockUserSignInMethods(ctx, attempt.ProjectID, input.UserID); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to store the passkey")
+		}
+		if input.SessionID != nil {
+			if err := requireRecentSignIn(ctx, tx.Statements(), attempt.ProjectID, input.UserID, *input.SessionID); err != nil {
+				return err
+			}
+		}
 		if txExtra != nil {
 			if err := txExtra(ctx, tx.Statements()); err != nil {
 				return err
