@@ -246,7 +246,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		}
 	} else if host, vouched, ok := claimedOriginFromContext(ctx); ok {
 		if !vouched {
-			if err := h.admitOrigin(ctx, state.ProjectID, host); err != nil {
+			if admitted, err = h.admitOrigin(ctx, state.ProjectID, host); err != nil {
 				return nil, err
 			}
 		}
