@@ -285,6 +285,13 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("renders no card when the session request is unauthenticated", async () => {
+    sessionStatus = 401;
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector("zl-page-shell")).toBeNull();
+  });
+
   it("shows the error when the session cannot be read", async () => {
     sessionStatus = 500;
     const element = mount();
