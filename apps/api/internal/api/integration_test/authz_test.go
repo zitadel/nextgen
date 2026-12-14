@@ -306,7 +306,7 @@ func TestManagementAuthz(t *testing.T) {
 			// typed unauthorized decode pins that a bearer is now mandatory.
 			resp, err := anon.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: helpers.TeamName()}, api.CreateTeamParams{ProjectID: victimID})
 			require.NoError(t, err)
-			require.IsType(t, &api.CreateTeamUnauthorized{}, resp, helpers.MustMarshal(t, resp))
+			require.IsType(t, &api.UnauthorizedResponse{}, resp, helpers.MustMarshal(t, resp))
 			assertAuthzError(t, resp, "auth.unauthorized")
 		})
 	})
@@ -333,8 +333,8 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, err)
 			require.IsType(t, &api.GetProjectNotFound{}, missingResp, helpers.MustMarshal(t, missingResp))
 
-			assert.Equal(t, "proj.not_found", string(foreignResp.(*api.GetProjectNotFound).Code))
-			assert.Equal(t, foreignResp.(*api.GetProjectNotFound).Code, missingResp.(*api.GetProjectNotFound).Code,
+			assert.Equal(t, "proj.not_found", string(foreignResp.(*api.GetProjectNotFound).Type))
+			assert.Equal(t, api.ErrorCode(foreignResp.(*api.GetProjectNotFound).Type), api.ErrorCode(missingResp.(*api.GetProjectNotFound).Type),
 				"foreign and nonexistent projects must answer identically")
 
 			okResp, err := ownClient.GetProject(t.Context(), api.GetProjectParams{ProjectID: victimID})
@@ -639,20 +639,16 @@ func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 }
 
 // errorResponseParts pulls the status and error body out of any error-shaped
-// response the generated client returns. Three shapes exist:
+// response the generated client returns. Two shapes exist:
 //
-//   - an operation whose contract declares an operation-specific default
-//     response decodes into a <Operation>ErrorResponseStatusCode wrapper, which
-//     carries the status beside a discriminated union of that operation's
-//     errors;
-//   - an operation still on the shared default decodes into the generic
-//     *api.ErrorDetailsStatusCode;
-//   - a declared status decodes into a bare ErrorDetails-shaped value that does
-//     not carry its status at all, reported here as 0.
+//   - a status the operation declares decodes into a type named after it: the
+//     operation's own (<Operation>NotFound) or one shared by every operation
+//     (UnauthorizedResponse), holding a discriminated union of its errors;
+//   - a status it does not declare decodes into the generic
+//     *api.ErrorDetailsStatusCode, which carries the status itself.
 //
-// The wrapper is matched structurally rather than by listing its types, so
-// wiring another operation to an operation-specific response needs no case
-// added here.
+// The status is read from the type's name rather than by listing the types, so
+// declaring another status needs no case added here.
 func errorResponseParts(t *testing.T, resp any) (status int, code, message string, ok bool) {
 	t.Helper()
 
@@ -661,12 +657,14 @@ func errorResponseParts(t *testing.T, resp any) (status int, code, message strin
 	}
 
 	body := resp
-	if v := reflect.Indirect(reflect.ValueOf(resp)); v.Kind() == reflect.Struct {
-		statusField := v.FieldByName("StatusCode")
-		responseField := v.FieldByName("Response")
-		if statusField.IsValid() && statusField.Kind() == reflect.Int && responseField.IsValid() {
-			status = int(statusField.Int())
-			body = responseField.Interface()
+	name := strings.TrimSuffix(reflect.Indirect(reflect.ValueOf(resp)).Type().Name(), "Response")
+	for _, declared := range []int{
+		http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
+		http.StatusMethodNotAllowed, http.StatusConflict, http.StatusGone, http.StatusTooManyRequests,
+		http.StatusInternalServerError, http.StatusNotImplemented, http.StatusServiceUnavailable,
+	} {
+		if strings.HasSuffix(name, strings.ReplaceAll(http.StatusText(declared), " ", "")) {
+			status = declared
 		}
 	}
 

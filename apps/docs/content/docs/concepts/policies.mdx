@@ -26,8 +26,10 @@ Two more policies are ones that `project create` does not write. `authentication
 what a session has to prove, with the setting `mfa_enabled`.
 `factor_enrollment` sets how a user enrolls an authentication method, with the
 settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
-accepts and deploys both files, but does not evaluate them yet. They do not
-change a sign-in or an enrollment in your project.
+accepts and deploys both files, but no sign-in and no enrollment evaluates
+them yet. They do not change a sign-in or an enrollment in your project. You
+can already [test](/docs/guides/test-policies#test-the-authentication-policy)
+what the `authentication` policy decides.
 
 With `"mfa_enabled": true`, Zitadel refuses a
 [release](/docs/concepts/releases-and-deployments) unless all of these hold:
@@ -80,7 +82,8 @@ which release a request is checked against, and what a rollback brings back.
 
 A policy test is a file of cases beside the policy,
 `.zitadel/policies/<policy>.test.json`. Each case is an input to the
-operation and the decision you expect. Zitadel evaluates each case with the
+operation and the decision you expect. A case of the `authentication` policy
+states the completed checks of a sign-in instead of an input. Zitadel evaluates each case with the
 operation's own check, exactly as a real call would be checked, and stores and
 changes nothing.
 

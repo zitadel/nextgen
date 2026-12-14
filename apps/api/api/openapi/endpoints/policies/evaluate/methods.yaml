@@ -17,7 +17,10 @@ post:
     terms (a password, not its length). The server derives what the policy
     checks with the code the live operation runs, guards included. `facts`
     states what the operation would look up at runtime, such as whether the
-    candidate matches one of the user's kept passwords.
+    candidate matches one of the user's kept passwords. The `authentication`
+    policy has no `input`: the request names the operation in `operation` and
+    states the completed checks in `facts`. Its refusal has `violations` and
+    no `code`.
 
     The decision and the names of the failed rules hold wherever the
     operation runs. `code` and `violations` are what an API call answers. A
@@ -79,6 +82,21 @@ post:
                 document_hosts: [client.example.com]
               input:
                 client_id: https://client.example.com/oauth/client-metadata.json
+          mfa:
+            summary: A handoff after a passkey with user verification
+            value:
+              policy: authentication
+              config:
+                mfa_enabled: true
+              operation: auth.attempt.hand_off
+              facts:
+                completed_factors:
+                  - method: passkey
+                    verified_at: '2026-04-28T15:32:00Z'
+                    payload:
+                      method: passkey
+                      credential_id: 'Y3JlZGVudGlhbDE='
+                      user_verified: true
   responses:
     '200':
       description: The decision the operation would reach.
@@ -103,5 +121,29 @@ post:
               value:
                 allowed: false
                 code: user.password_empty
+            mfa:
+              summary: The checks prove one factor type
+              value:
+                allowed: false
+                violations:
+                  mfa: true
+    '400':
+      $ref: errors/evaluatePolicy-bad-request.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/evaluatePolicy-forbidden.yaml
+    '404':
+      $ref: errors/evaluatePolicy-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: evaluatePolicy-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

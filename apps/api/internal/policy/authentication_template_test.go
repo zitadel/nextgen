@@ -30,7 +30,7 @@ func TestAuthentication_Bind(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"authentication","config":` + tt.config + `}`))
 			require.NoError(t, err)
-			b, err := e.Bind(t.Context(), authentication, inst)
+			_, err = e.Bind(t.Context(), authentication, inst)
 			if tt.wantSetting != "" {
 				require.ErrorIs(t, err, policy.ErrInvalidInstance)
 				violations := policy.Violations(err)
@@ -39,12 +39,40 @@ func TestAuthentication_Bind(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			// The rule is a placeholder until sign-in reads the policy: it
-			// reads no context and holds for every value.
-			d, err := b.Evaluate(t.Context(), map[string]any{})
+		})
+	}
+}
+
+func TestAuthentication_Mfa(t *testing.T) {
+	e, err := policy.New()
+	require.NoError(t, err)
+
+	tests := []struct {
+		name        string
+		config      string
+		factorTypes int
+		allow       bool
+	}{
+		{name: "not set, no factor type", config: `{}`, factorTypes: 0, allow: true},
+		{name: "not required, one factor type", config: `{"mfa_enabled": false}`, factorTypes: 1, allow: true},
+		{name: "required, no factor type", config: `{"mfa_enabled": true}`, factorTypes: 0},
+		{name: "required, one factor type", config: `{"mfa_enabled": true}`, factorTypes: 1},
+		{name: "required, two factor types", config: `{"mfa_enabled": true}`, factorTypes: 2, allow: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"authentication","config":` + tt.config + `}`))
 			require.NoError(t, err)
-			assert.True(t, d.Allow)
-			assert.Empty(t, d.Violations)
+			b, err := e.Bind(t.Context(), authentication, inst)
+			require.NoError(t, err)
+			d, err := b.Evaluate(t.Context(), map[string]any{"proof": map[string]any{"factor_types": tt.factorTypes}})
+			require.NoError(t, err)
+			assert.Equal(t, tt.allow, d.Allow)
+			if tt.allow {
+				assert.Empty(t, d.Violations)
+				return
+			}
+			assert.Equal(t, map[string]any{"mfa": true}, d.Violations)
 		})
 	}
 }
