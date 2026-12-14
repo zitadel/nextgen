@@ -336,6 +336,15 @@ describe("<zitadel-my-profile>", () => {
     });
   });
 
+  it("applies the theme the page was given to its own surface", async () => {
+    const element = mount('<test-my-profile theme="light"></test-my-profile>');
+
+    await vi.waitFor(() => {
+      expect(element.dataset.theme).toBe("light");
+    });
+    expect(element.hasAttribute("data-theme-dark")).toBe(false);
+  });
+
   it("hands every tab the theme the page resolved", async () => {
     tabs = [
       {

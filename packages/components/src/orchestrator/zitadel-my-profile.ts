@@ -272,7 +272,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
    * in, or the section's tab is no longer offered. Its `account-section-busy` event will not come.
    */
   override willUpdate(): void {
-    const gone = !this.tabs.some((tab) => tab.id === this.busySection);
+    super.willUpdate();
+    const gone =!this.tabs.some((tab) => tab.id === this.busySection);
     if (this.busySection !== "" && (!this.session.userId || gone)) {
       this.busySection = "";
     }
