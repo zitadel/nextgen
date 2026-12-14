@@ -220,6 +220,13 @@ SELECT EXISTS (
     WHERE project_id = $1 AND id = $2
 )
 `
+
+	userActiveStmt = `
+SELECT EXISTS (
+    SELECT 1 FROM zitadel_nextgen.users
+    WHERE project_id = $1 AND id = $2 AND status = 'active'
+)
+`
 )
 
 type userStatements struct{ statement }
@@ -800,6 +807,18 @@ func (us userStatements) UserExists(ctx context.Context, projectID, userID strin
 		return false, wrapError(err)
 	}
 	return exists, nil
+}
+
+func (us userStatements) UserActive(ctx context.Context, projectID, userID string) (bool, error) {
+	rows, err := us.client.Query(ctx, userActiveStmt, projectID, userID)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	active, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[bool])
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return active, nil
 }
 
 func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User, opts service.UserQueryOptions) error {
