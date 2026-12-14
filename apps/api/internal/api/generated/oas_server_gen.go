@@ -412,7 +412,7 @@ type Handler interface {
 	//
 	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-	// (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
+	// (`setUserPassword` or `updateMyPassword`), when its owner unlinks a provider account
 	// (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`), while its owner is not active,
 	// and when its owner is deleted.
 	//
