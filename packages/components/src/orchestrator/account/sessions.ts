@@ -79,7 +79,9 @@ function renderSession(
         key: session.session_id,
         label: context.text("account.sessions.sign_out"),
         item: device,
-        question: context.text("account.sessions.sign_out_question", { device }),
+        question: current
+          ? context.text("account.sessions.sign_out_this_device_question")
+          : context.text("account.sessions.sign_out_question", { device }),
         run: () => {
           if (current) {
             void context.signOut();
@@ -89,7 +91,7 @@ function renderSession(
             (client, init) => {
               return revokeOtherSession(client, session.session_id, init);
             },
-            { action: "revoke" },
+            { action: "revoke", successMessage: context.text("account.sessions.signed_out") },
           );
         },
       })}
@@ -157,6 +159,7 @@ export const sessionsSection: AccountSection<SessionsData> = {
                   {
                     action: "revoke",
                     reload: "always",
+                    successMessage: context.text("account.sessions.others_signed_out"),
                     errorMessage: () => {
                       return context.text("account.sessions.sign_out_others_error");
                     },

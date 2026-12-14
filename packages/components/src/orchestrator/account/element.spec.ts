@@ -207,6 +207,32 @@ describe("<zitadel-my-*> element", () => {
     expect(element.shadowRoot?.querySelector('[role="status"]')).toBe(status);
   });
 
+  it("links to the sign-in page when nobody is signed in", async ({ mount }) => {
+    clearSession();
+    const element = mount();
+    element.setAttribute("sign-in-url", "https://auth.example.com/ui/login");
+
+    await vi.waitFor(() => {
+      const link = element.shadowRoot?.querySelector<HTMLAnchorElement>("a.sign-in");
+      expect(link?.textContent?.trim()).toBe("Sign in");
+      expect(new URL(link?.href ?? "").pathname).toBe("/ui/login");
+    });
+  });
+
+  it("offers no sign-in link when nobody is signed in and no sign-in address is set", async ({
+    mount,
+  }) => {
+    clearSession();
+    const element = mount();
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector(".state")?.textContent?.trim()).toBe(
+        "You are not signed in.",
+      );
+    });
+    expect(element.shadowRoot?.querySelector("a.sign-in")).toBeNull();
+  });
+
   it("shows the error when the session cannot be read", async ({ server, mount }) => {
     server.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 500 })));
     const element = mount();

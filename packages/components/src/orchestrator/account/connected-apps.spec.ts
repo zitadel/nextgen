@@ -261,7 +261,7 @@ describe("the connected apps section", () => {
     await press(element, '[data-ask="*"]');
     await press(element, "[data-confirm]");
 
-    await shows(element, "section .state", "No apps are connected.");
+    await shows(element, "section .state", "All apps revoked.");
   });
 
   accountTest("keeps the apps when a revoke is refused", async ({ api, mount }) => {

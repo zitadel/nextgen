@@ -83,7 +83,7 @@ describe("the accounts section", () => {
     await press(element, '[data-ask="idl_1"]');
     await press(element, "[data-confirm]");
 
-    await shows(element, "section .state", "No accounts are linked.");
+    await shows(element, "section .state", "Account unlinked.");
   });
 
   accountTest("titles the account with its provider name", async ({ api, mount }) => {

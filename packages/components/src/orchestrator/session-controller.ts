@@ -77,6 +77,11 @@ export class SessionController implements ReactiveController {
 
   userId = "";
 
+  /**
+   * Whether the signed-out visitor's account was deleted, as opposed to signed out.
+   */
+  deleted = false;
+
   loading = false;
 
   private errorKey = "";
@@ -206,11 +211,14 @@ export class SessionController implements ReactiveController {
   /**
    * Forgets the identity the last read named, so a host that renders only for
    * a signed-in visitor stops rendering once the session is revoked.
+   *
+   * @param deleted - Whether the account was deleted, so the signed-out state says so.
    */
-  clearIdentity(): void {
+  clearIdentity(deleted = false): void {
     this.display = "";
     this.identifier = "";
     this.userId = "";
+    this.deleted = deleted;
     this.host.requestUpdate();
   }
 

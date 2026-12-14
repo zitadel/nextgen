@@ -153,7 +153,15 @@ function renderRename(passkey: ListMyPasskeys200PasskeysItem, context: AccountSe
         class="passkey-form"
       @submit=${(event: SubmitEvent) => {
         event.preventDefault();
-        const name = nameOf(event.currentTarget as HTMLFormElement);
+        const form = event.currentTarget as HTMLFormElement;
+        const name = nameOf(form);
+        const field = form.querySelector<ZlField>("[data-name]");
+        if (!name) {
+          if (field) {
+            field.error = context.text("account.passkeys.name_required");
+          }
+          return;
+        }
         void context.write(
           (client, init) => {
             return renamePasskey(client, context.projectId, passkey.id, name, init);
@@ -255,6 +263,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
               {
                 errorMessage: (error) => removeRefusal(context, error),
                 action: "remove",
+                successMessage: context.text("account.passkeys.removed"),
               },
             );
           },

@@ -31,7 +31,8 @@ export const accountBaseStyles: CSSResult[] = [
       text-align: left;
     }
     /* suppress-header: visually hidden, kept in the accessibility tree. */
-    .title.sr-only {
+    .title.sr-only,
+    .visually-hidden {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -193,20 +194,23 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
    * Forgets the identity, after a read found that nobody is signed in any more. It tells the page
    * with a `zl-session-ended` event that stays inside the widget's shadow tree, so the page can
    * switch to its own signed-out state.
+   *
+   * @param deleted - Whether the account was deleted, so the signed-out state says so.
    */
-  protected sessionEnded(): void {
-    this.session.clearIdentity();
+  protected sessionEnded(deleted = false): void {
+    this.session.clearIdentity(deleted);
     void emit(this, "zl-session-ended", undefined, { composed: false });
   }
 
   /**
    * Switches to the signed-out state and tells the app, after the server ended the session.
    *
+   * @param deleted - Whether the account was deleted rather than signed out.
    * @returns Once every `waitUntil` of a `zitadel-signout` listener settled.
    */
-  protected async signedOut(): Promise<void> {
-    const detail = { display: this.session.display, identifier: this.session.identifier };
-    this.sessionEnded();
+  protected async signedOut(deleted = false): Promise<void> {
+    const detail = { display: this.session.display, identifier: this.session.identifier, deleted };
+    this.sessionEnded(deleted);
     await emit(this, "zitadel-signout", detail, { waitForListeners: true });
   }
 }

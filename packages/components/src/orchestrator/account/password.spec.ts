@@ -137,6 +137,18 @@ describe("the password section", () => {
     expect(element.shadowRoot?.querySelector("form")).toBeNull();
   });
 
+  accountTest("hands the password manager the visitor's identifier", async ({ api, mount }) => {
+    api.use(hasPassword());
+    const element = mount("zitadel-my-password");
+
+    const username = await found<HTMLInputElement>(element, 'input[autocomplete="username"]');
+
+    await vi.waitFor(() => {
+      expect(username.value).toBe("alice@acme.com");
+    });
+    expect(username.classList.contains("visually-hidden")).toBe(true);
+  });
+
   accountTest("marks a repeat that does not match, and sends nothing", async ({ api, mount }) => {
     api.use(hasPassword());
     const element = mount("zitadel-my-password");

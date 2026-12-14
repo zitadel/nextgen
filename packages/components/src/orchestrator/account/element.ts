@@ -279,8 +279,14 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     const failed = signedOut && this.identitySettled && this.session.errorMessage !== "";
     const ended = signedOut && this.identitySettled && !failed;
     const loading = signedOut && !this.identitySettled ? this.text("account.identity.loading") : "";
+    const signInHref = ended ? signInAgainHref(this.signInUrl, window.location.href) : undefined;
     return html`
-      <div role="status" part=${loading || ended ? "state" : nothing} class=${loading || ended ? "state" : "live"}>${ended ? html`<slot name="signed-out">${this.text("account.signed_out")}</slot>` : loading}</div>
+      <div role="status" part=${loading || ended ? "state" : nothing} class=${loading || ended ? "state" : "live"}>${ended ? html`<slot name="signed-out">${this.text(this.session.deleted ? "account.deleted" : "account.signed_out")}</slot>` : loading}</div>
+      ${
+        signInHref
+          ? html`<p part="state" class="state"><a part="sign-in" class="sign-in" href=${signInHref}>${this.text("account.sign_in")}</a></p>`
+          : nothing
+      }
       ${
         failed
           ? html`<p part="state" class="state" role="alert">
@@ -385,6 +391,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     return {
       projectId: this.resolve().project.projectId,
       language: this.translations.language,
+      identifier: this.session.identifier,
       user: {
         userId: this.session.userId,
         display: this.session.display,
@@ -407,7 +414,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       reload: () => this.load(section),
       signOut: () => this.signOut(section),
       sessionEnded: () => this.sessionEnded(),
-      signedOut: () => this.signedOut(),
+      signedOut: (deleted) => this.signedOut(deleted),
     };
   }
 
@@ -582,8 +589,8 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     this.sessionEnded();
   }
 
-  protected override sessionEnded(): void {
+  protected override sessionEnded(deleted = false): void {
     this.sectionStates.clear();
-    super.sessionEnded();
+    super.sessionEnded(deleted);
   }
 }

@@ -152,7 +152,7 @@ describe("the deletion section", () => {
 
     await confirmDeletion(element);
 
-    await shows(element, '[part="state"]', "You are not signed in.");
+    await shows(element, '[part="state"]', "Your account was deleted.");
     await vi.waitFor(() => {
       expect(signedOut).toMatchObject([{ display: "", identifier: "alice@acme.com" }]);
     });
@@ -172,7 +172,7 @@ describe("the deletion section", () => {
         new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
       );
 
-    await shows(element, '[part="state"]', "You are not signed in.");
+    await shows(element, '[part="state"]', "Your account was deleted.");
   });
 
   accountTest("says the root account is managed by configuration", async ({ api, mount }) => {

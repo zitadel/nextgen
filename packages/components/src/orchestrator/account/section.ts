@@ -123,6 +123,11 @@ export interface AccountSectionContext {
    */
   readonly language: string;
   /**
+   * The identifier of the signed-in visitor, such as their login name or email, which a password
+   * manager stores with the password. An empty string when nobody is signed in.
+   */
+  readonly identifier: string;
+  /**
    * Who is signed in. A section is only ever drawn for a signed-in user.
    */
   readonly user: {
@@ -211,6 +216,8 @@ export interface AccountSectionContext {
    * Fires `zitadel-signout` and switches the element to its signed-out state, for a write that
    * signed the visitor out for good, as deleting the account does. Unlike
    * {@link AccountSectionContext.signOut} it sends nothing.
+   *
+   * @param deleted - Whether the account was deleted, so the signed-out state says so.
    */
-  signedOut(): Promise<void>;
+  signedOut(deleted?: boolean): Promise<void>;
 }

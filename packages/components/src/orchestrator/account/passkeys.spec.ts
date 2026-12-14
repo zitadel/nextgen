@@ -250,7 +250,7 @@ describe("the passkeys section", () => {
       http.patch("*/users/me/passkeys/upk_1", async ({ request }) => {
         const body = (await request.json()) as { name: string };
         list = [{ ...PASSKEY, name: body.name }];
-        return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json(list[0]);
       }),
     );
     const element = mount("zitadel-my-passkeys");
@@ -268,6 +268,49 @@ describe("the passkeys section", () => {
     await shows(element, '[data-passkey="upk_1"] .account-item-body > span', "Phone");
     await shows(element, 'section [role="status"]', "Your passkey was renamed.");
     expect(reported).toEqual([{ section: "passkeys", action: "rename" }]);
+  });
+
+  accountTest("announces a passkey that was removed", async ({ api, mount }) => {
+    let list = [PASSKEY];
+    api.use(
+      passkeys(() => {
+        return list;
+      }),
+      http.delete("*/users/me/passkeys/upk_1", () => {
+        list = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-ask="upk_1"]');
+    await press(element, "[data-confirm]");
+
+    await shows(element, 'section [role="status"]', "Your passkey was removed.");
+  });
+
+  accountTest("asks for a name before a passkey is renamed to nothing", async ({ api, mount }) => {
+    let sent = false;
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+      http.patch("*/users/me/passkeys/upk_1", () => {
+        sent = true;
+        return HttpResponse.json(PASSKEY);
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    await press(element, '[data-rename="upk_1"]');
+    (await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]')).value = "   ";
+    (await found<HTMLFormElement>(element, '[data-passkey="upk_1"] form')).requestSubmit();
+
+    const field = await found<ZlField>(element, '[data-passkey="upk_1"] [data-name]');
+    await vi.waitFor(() => {
+      expect(field.error).toBe("Enter a name for your passkey.");
+    });
+    expect(sent).toBe(false);
   });
 
   accountTest("words a refused name itself", async ({ api, mount }) => {

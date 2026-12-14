@@ -45,7 +45,7 @@ async function remove(context: AccountSectionContext): Promise<void> {
     },
   );
   if (deleted) {
-    await context.signedOut();
+    await context.signedOut(true);
   }
 }
 

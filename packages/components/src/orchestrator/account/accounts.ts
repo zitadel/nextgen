@@ -62,6 +62,7 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
             {
               errorMessage: (error) => unlinkRefusal(context, error),
               action: "unlink",
+              successMessage: context.text("account.accounts.unlinked"),
             },
           );
         },

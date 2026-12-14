@@ -210,7 +210,8 @@ export const accountHandlers: HttpHandler[] = [
     account.passkeys = account.passkeys.map((passkey) =>
       passkey.id === params.id ? { ...passkey, name: body.name } : passkey,
     );
-    return new HttpResponse(null, { status: 204 });
+    const renamed = account.passkeys.find((passkey) => passkey.id === params.id);
+    return HttpResponse.json(renamed);
   }),
   http.post("*/users/me/passkeys/registrations", () => {
     return HttpResponse.json(

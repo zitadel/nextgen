@@ -161,6 +161,33 @@ describe("<zitadel-my-profile>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("links to the sign-in page when nobody is signed in", async ({ mount }) => {
+    clearSession();
+    const element = mount(
+      '<test-my-profile sign-in-url="https://auth.example.com/ui/login"></test-my-profile>',
+    );
+
+    await vi.waitFor(() => {
+      expect(element.shadowRoot?.querySelector<HTMLAnchorElement>("a.sign-in")?.href).toBe(
+        "https://auth.example.com/ui/login?next=" +
+          encodeURIComponent(
+            `${window.location.pathname}${window.location.search}${window.location.hash}`,
+          ),
+      );
+    });
+  });
+
+  it("says the account was deleted when a child reports the deletion", async ({ mount }) => {
+    tabs = [tab("first")];
+    const element = mount();
+    await shows(element, "[data-body]", "Body of first");
+    const panel = element.shadowRoot?.querySelector<HTMLElement>(".panel");
+
+    panel?.dispatchEvent(new CustomEvent("zitadel-signout", { detail: { deleted: true } }));
+
+    await shows(element, ".state", "Your account was deleted.");
+  });
+
   it("shows the error when the session cannot be read", async ({ server, mount }) => {
     server.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 500 })));
     const element = mount();

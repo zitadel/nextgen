@@ -10,6 +10,7 @@ import { ZitadelMyElement, type ZitadelSectionBusyDetail } from "./account/eleme
 import { MY_TABS, type MyTab, type MyTabProps } from "./account/registry.js";
 import { apiRequestInit, readMyPasswordState } from "./api-client.js";
 import { stampExportparts } from "./exportparts.js";
+import { signInAgainHref } from "./return-path.js";
 
 import "../atoms/index.js";
 
@@ -405,8 +406,14 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     const failed = signedOut && this.identitySettled && this.session.errorMessage !== "";
     const ended = signedOut && this.identitySettled && !failed;
     const loading = signedOut && !this.identitySettled ? this.text("account.identity.loading") : "";
+    const signInHref = ended ? signInAgainHref(this.signInUrl, window.location.href) : undefined;
     return html`
-      <div role="status" part=${loading || ended ? "state" : nothing} class=${loading || ended ? "state" : "live"}>${ended ? html`<slot name="signed-out">${this.text("account.signed_out")}</slot>` : loading}</div>
+      <div role="status" part=${loading || ended ? "state" : nothing} class=${loading || ended ? "state" : "live"}>${ended ? html`<slot name="signed-out">${this.text(this.session.deleted ? "account.deleted" : "account.signed_out")}</slot>` : loading}</div>
+      ${
+        signInHref
+          ? html`<p part="state" class="state"><a part="sign-in" class="sign-in" href=${signInHref}>${this.text("account.sign_in")}</a></p>`
+          : nothing
+      }
       ${
         failed
           ? html`<p part="state" class="state" role="alert">
@@ -486,7 +493,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
         id=${labelled ? panelId(current) : nothing}
         role=${labelled ? "tabpanel" : nothing}
         aria-labelledby=${labelled ? tabId(current) : nothing}
-        @zitadel-signout=${() => this.sessionEnded()}
+        @zitadel-signout=${(event: CustomEvent<{ deleted?: boolean }>) => this.sessionEnded(event.detail.deleted)}
         @zl-session-ended=${() => this.sessionEnded()}
       >
         ${current.render(props)}

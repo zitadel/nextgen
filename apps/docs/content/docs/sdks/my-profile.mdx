@@ -108,7 +108,7 @@ The page emits these events. They bubble out of the page, so listen on the eleme
 | Event | Detail | Fires when | SDK prop |
 | --- | --- | --- | --- |
 | `zitadel-profile-update` | `{ section, action }` | A write in a section succeeded. | `onProfileUpdate` (Qwik: `onProfileUpdate$`) |
-| `zitadel-signout` | `{ display, identifier }` | The visitor signed out, or deleted the account. | `onSignout` |
+| `zitadel-signout` | `{ display, identifier, deleted }` | The visitor signed out, or deleted the account. `deleted` is `true` after a deletion. | `onSignout` |
 | `zitadel-session-error` | `{ status, code, message, phase }` | Loading the session or signing out failed. | `onSessionError` |
 
 `section` is the id of the section that changed, and `action` says what changed. A write that names no action reports `update`.
@@ -125,7 +125,7 @@ The page emits these events. They bubble out of the page, so listen on the eleme
 
 ## What a signed-out visitor sees
 
-The page shows no identity and no sections to a visitor who is not signed in. It shows "Loading your account…" until the session is checked, then "You are not signed in." If the session cannot be loaded, it shows "Could not load the session. Please try again." Sign the visitor in with the [login component](/docs/sdks/components#the-login), then reload the page. Sessions are described in [sessions and auth attempts](/docs/concepts/sessions-auth-attempts).
+The page shows no identity and no sections to a visitor who is not signed in. It shows "Loading your account…" until the session is checked, then "You are not signed in.", or "Your account was deleted." after the visitor deleted it. When the page sets `sign-in-url`, the signed-out state also shows a "Sign in" link to that page, which returns the visitor to the page they were on. If the session cannot be loaded, it shows "Could not load the session. Please try again." Sign the visitor in with the [login component](/docs/sdks/components#the-login), then reload the page. Sessions are described in [sessions and auth attempts](/docs/concepts/sessions-auth-attempts).
 
 The `<zitadel-session>` card shows such a visitor "You are not signed in." in place of its heading and sign-out button, also after they sign out on the card.
 
@@ -159,7 +159,7 @@ A successful save fires `zitadel-profile-update` with `section` set to `details`
 
 `<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry names the browser and operating system of the session, such as "Chrome on macOS", and shows the IP address, when the session began and "Expired" for an expired session. The entry keeps the raw user agent as a tooltip, and shows it unchanged when the browser or system is unknown. The session of the current browser is marked "This device".
 
-The visitor can sign out any listed session. Every sign-out asks the visitor to confirm first. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
+The visitor can sign out any listed session. Every sign-out asks the visitor to confirm first. Signing out another session removes it from the list. Signing out this browser asks "Sign out this device?" first, then ends the current session, and the page switches to its signed-out state. Signing out another session shows "Session signed out.", and signing out all other sessions shows "Other sessions signed out.".
 
 When another session is listed, the section shows "Sign out all other devices". It asks first, then signs out every other session and reads the list again. The current session is never signed out by this button. If one session cannot be signed out, the section shows an error and the list as it is now.
 
@@ -189,7 +189,7 @@ The visitor can unlink an account. Pressing Unlink asks for confirmation first. 
 
 The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
 
-A successful unlink reads the list again. It fires `zitadel-profile-update` with `section` set to `accounts` and `action` set to `unlink`.
+A successful unlink shows "Account unlinked." and reads the list again. It fires `zitadel-profile-update` with `section` set to `accounts` and `action` set to `unlink`.
 
 ### Connected apps
 
@@ -201,19 +201,19 @@ The visitor can revoke one app, or every app with "Revoke all". Each one asks fo
 
 The section cannot change the scopes of an app. It has no control to edit a grant, only to revoke it.
 
-A successful revoke reads the list again. Revoking one app and revoking all of them both fire `zitadel-profile-update` with `section` set to `apps` and `action` set to `revoke`.
+A successful revoke shows "App access revoked.", or "All apps revoked." for Revoke all, and reads the list again. Revoking one app and revoking all of them both fire `zitadel-profile-update` with `section` set to `apps` and `action` set to `revoke`.
 
 ### Passkeys
 
 `<zitadel-my-passkeys>` lists the passkeys the signed-in user can sign in with. Each entry shows the passkey's name, or "Passkey" when it has none, when it was added, and when it was last used, or "Never used".
 
-The visitor can type an optional name before adding a passkey with "Add passkey". The browser then asks for the passkey, and the name is sent with it. The visitor can rename a passkey in its row with "Rename". The visitor can remove a passkey, and removing asks for confirmation first. The confirmation says that the visitor can no longer sign in with the passkey, and that personal access tokens stop working.
+The visitor can type an optional name before adding a passkey with "Add passkey". The browser then asks for the passkey, and the name is sent with it. The visitor can rename a passkey in its row with "Rename". The visitor can remove a passkey, and removing asks for confirmation first. A removed passkey shows "Your passkey was removed." The confirmation says that the visitor can no longer sign in with the passkey, and that personal access tokens stop working.
 
 The server limits a name to 64 characters, and the section says when a name is refused. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
 
 A change that needs a recent sign-in, such as unlinking an account or adding or removing a passkey, is refused with the text "sign out and sign in again" and a 15-minute limit. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page. The link returns the visitor to the page they were on. Without `sign-in-url`, the section shows the message alone.
 
-A successful add shows "Your passkey was added." A successful rename shows "Your passkey was renamed." Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Renaming fires it with `action` set to `rename`, and removing fires it with `action` set to `remove`.
+A successful add shows "Your passkey was added." A successful rename shows "Your passkey was renamed.", and the server answers the renamed passkey. A name that is empty or only spaces is not sent: the field says "Enter a name for your passkey." The server does not accept an empty name, so a passkey cannot be left without one. Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Renaming fires it with `action` set to `rename`, and removing fires it with `action` set to `remove`.
 
 ### Delete account
 

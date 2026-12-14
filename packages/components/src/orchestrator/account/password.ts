@@ -211,6 +211,16 @@ export const passwordSection: AccountSection<PasswordData> = {
           }
         }}
       >
+        <input
+          class="visually-hidden"
+          type="text"
+          name="username"
+          autocomplete="username"
+          readonly
+          tabindex="-1"
+          aria-hidden="true"
+          .value=${context.identifier}
+        />
         ${
           data.hasPassword
             ? html`<zl-field

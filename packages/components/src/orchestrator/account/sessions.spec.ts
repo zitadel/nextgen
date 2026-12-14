@@ -121,6 +121,60 @@ describe("the sessions section", () => {
     },
   );
 
+  accountTest("asks to sign out this device by name", async ({ api, mount }) => {
+    api.use(
+      ...sessionReads(() => {
+        return BOTH;
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+
+    (await found(element, '[data-session="sess_here"] [data-ask]')).click();
+
+    await shows(
+      element,
+      '[data-session="sess_here"] [part="confirm-question"]',
+      "Sign out this device?",
+    );
+  });
+
+  accountTest("announces the session that was signed out", async ({ api, mount }) => {
+    let sessions = BOTH;
+    api.use(
+      ...sessionReads(() => {
+        return sessions;
+      }),
+      http.delete("*/sessions/sess_there", () => {
+        sessions = [BOTH[0] as (typeof BOTH)[number]];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+
+    await signOut(element, "sess_there");
+
+    await shows(element, "section .state", "Session signed out.");
+  });
+
+  accountTest("announces the other sessions that were signed out", async ({ api, mount }) => {
+    let sessions = BOTH;
+    api.use(
+      ...sessionReads(() => {
+        return sessions;
+      }),
+      http.delete("*/sessions/sess_there", () => {
+        sessions = [BOTH[0] as (typeof BOTH)[number]];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+
+    (await found(element, '[data-ask="others"]')).click();
+    (await found(element, "[data-confirm]")).click();
+
+    await shows(element, "section .state", "Other sessions signed out.");
+  });
+
   accountTest("signs this browser out and announces it", async ({ api, mount }) => {
     api.use(
       ...sessionReads(() => {

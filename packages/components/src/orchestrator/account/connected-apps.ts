@@ -75,7 +75,7 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
             (client, init) => {
               return revokeConsent(client, context.projectId, consent.id, init);
             },
-            { action: "revoke" },
+            { action: "revoke", successMessage: context.text("account.apps.revoked") },
           );
         },
       })}
@@ -132,7 +132,7 @@ export const connectedAppsSection: AccountSection<readonly ListMyConsents200Cons
               (client, init) => {
                 return revokeAllConsents(client, context.projectId, init);
               },
-              { action: "revoke" },
+              { action: "revoke", successMessage: context.text("account.apps.revoked_all") },
             );
           },
         })}
