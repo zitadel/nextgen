@@ -117,7 +117,7 @@ func TestMyPasskeys(t *testing.T) {
 	}
 	remove := func(t *testing.T, client *helpers.ApiClient, id string) api.DeleteMyPasskeyRes {
 		t.Helper()
-		resp, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{PasskeyID: id})
+		resp, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{PasskeyID: api.PasskeyID(id)})
 		require.NoError(t, err)
 		return resp
 	}
@@ -135,7 +135,7 @@ func TestMyPasskeys(t *testing.T) {
 	}
 	rename := func(t *testing.T, client *helpers.ApiClient, id, name string) api.UpdateMyPasskeyRes {
 		t.Helper()
-		resp, err := client.UpdateMyPasskey(t.Context(), &api.UpdateMyPasskeyRequest{Name: name}, api.UpdateMyPasskeyParams{PasskeyID: id})
+		resp, err := client.UpdateMyPasskey(t.Context(), &api.UpdateMyPasskeyRequest{Name: name}, api.UpdateMyPasskeyParams{PasskeyID: api.PasskeyID(id)})
 		require.NoError(t, err)
 		return resp
 	}
