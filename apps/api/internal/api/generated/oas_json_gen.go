@@ -34169,6 +34169,54 @@ func (s CompleteMyPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case RelNoDefaultCompleteMyPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedCompleteMyPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedCompleteMyPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -34207,6 +34255,15 @@ func (s *CompleteMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeCompleteMyPasskeyRegistrationConflict
 					found = true
+				case "rel.no_default":
+					s.Type = RelNoDefaultCompleteMyPasskeyRegistrationConflict
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedCompleteMyPasskeyRegistrationConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedCompleteMyPasskeyRegistrationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -34235,6 +34292,18 @@ func (s *CompleteMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeCompleteMyPasskeyRegistrationConflict:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
+	case RelNoDefaultCompleteMyPasskeyRegistrationConflict:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedCompleteMyPasskeyRegistrationConflict:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedCompleteMyPasskeyRegistrationConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -34270,6 +34339,38 @@ func (s CompleteMyPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.csrf_invalid")
 		{
 			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjOriginNotAllowedCompleteMyPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("proj.origin_not_allowed")
+		{
+			s := s.ProjOriginNotAllowed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPreviewNotLiveCompleteMyPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("proj.preview_not_live")
+		{
+			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -34374,6 +34475,12 @@ func (s *CompleteMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCompleteMyPasskeyRegistrationForbidden
 					found = true
+				case "proj.origin_not_allowed":
+					s.Type = ProjOriginNotAllowedCompleteMyPasskeyRegistrationForbidden
+					found = true
+				case "proj.preview_not_live":
+					s.Type = ProjPreviewNotLiveCompleteMyPasskeyRegistrationForbidden
+					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchCompleteMyPasskeyRegistrationForbidden
 					found = true
@@ -34402,6 +34509,14 @@ func (s *CompleteMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCompleteMyPasskeyRegistrationForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ProjOriginNotAllowedCompleteMyPasskeyRegistrationForbidden:
+		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case ProjPreviewNotLiveCompleteMyPasskeyRegistrationForbidden:
+		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchCompleteMyPasskeyRegistrationForbidden:
@@ -34480,6 +34595,38 @@ func (s CompleteMyPasskeyRegistrationNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjNotFoundCompleteMyPasskeyRegistrationNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundCompleteMyPasskeyRegistrationNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundCompleteMyPasskeyRegistrationNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -34528,6 +34675,12 @@ func (s *CompleteMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 				case "sch.not_found":
 					s.Type = SchNotFoundCompleteMyPasskeyRegistrationNotFound
 					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundCompleteMyPasskeyRegistrationNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundCompleteMyPasskeyRegistrationNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundCompleteMyPasskeyRegistrationNotFound
 					found = true
@@ -34551,6 +34704,14 @@ func (s *CompleteMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 		}
 	case SchNotFoundCompleteMyPasskeyRegistrationNotFound:
 		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundCompleteMyPasskeyRegistrationNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundCompleteMyPasskeyRegistrationNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundCompleteMyPasskeyRegistrationNotFound:
@@ -44211,6 +44372,54 @@ func (s CreateMyPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case RelNoDefaultCreateMyPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("rel.no_default")
+		{
+			s := s.RelNoDefault
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotDeployedCreateMyPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("rel.not_deployed")
+		{
+			s := s.RelNotDeployed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedCreateMyPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -44243,6 +44452,15 @@ func (s *CreateMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.invalid_state":
 					s.Type = AttInvalidStateCreateMyPasskeyRegistrationConflict
 					found = true
+				case "rel.no_default":
+					s.Type = RelNoDefaultCreateMyPasskeyRegistrationConflict
+					found = true
+				case "rel.not_deployed":
+					s.Type = RelNotDeployedCreateMyPasskeyRegistrationConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedCreateMyPasskeyRegistrationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -44263,6 +44481,18 @@ func (s *CreateMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttInvalidStateCreateMyPasskeyRegistrationConflict:
 		if err := s.AttInvalidState.Decode(d); err != nil {
+			return err
+		}
+	case RelNoDefaultCreateMyPasskeyRegistrationConflict:
+		if err := s.RelNoDefault.Decode(d); err != nil {
+			return err
+		}
+	case RelNotDeployedCreateMyPasskeyRegistrationConflict:
+		if err := s.RelNotDeployed.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedCreateMyPasskeyRegistrationConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -44538,6 +44768,38 @@ func (s CreateMyPasskeyRegistrationNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjNotFoundCreateMyPasskeyRegistrationNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundCreateMyPasskeyRegistrationNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundCreateMyPasskeyRegistrationNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -44583,6 +44845,12 @@ func (s *CreateMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCreateMyPasskeyRegistrationNotFound
 					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundCreateMyPasskeyRegistrationNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundCreateMyPasskeyRegistrationNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundCreateMyPasskeyRegistrationNotFound
 					found = true
@@ -44602,6 +44870,14 @@ func (s *CreateMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundCreateMyPasskeyRegistrationNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundCreateMyPasskeyRegistrationNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundCreateMyPasskeyRegistrationNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundCreateMyPasskeyRegistrationNotFound:

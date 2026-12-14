@@ -5,6 +5,8 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../../../../components/schemas/errors/auth-csrf_invalid.yaml'
+        - $ref: '../../../../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
+        - $ref: '../../../../../../../components/schemas/errors/proj-preview_not_live.yaml'
         - $ref: '../../../../../../../components/schemas/errors/sess-project_mismatch.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-passkey_disabled.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
@@ -13,6 +15,8 @@ content:
         propertyName: code
         mapping:
           auth.csrf_invalid: '../../../../../../../components/schemas/errors/auth-csrf_invalid.yaml'
+          proj.origin_not_allowed: '../../../../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
+          proj.preview_not_live: '../../../../../../../components/schemas/errors/proj-preview_not_live.yaml'
           sess.project_mismatch: '../../../../../../../components/schemas/errors/sess-project_mismatch.yaml'
           user.passkey_disabled: '../../../../../../../components/schemas/errors/user-passkey_disabled.yaml'
           user.root_protected: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
@@ -20,6 +24,10 @@ content:
     examples:
       auth.csrf_invalid:
         $ref: '../../../../../../../components/examples/errors/auth-csrf_invalid.yaml'
+      proj.origin_not_allowed:
+        $ref: '../../../../../../../components/examples/errors/proj-origin_not_allowed.yaml'
+      proj.preview_not_live:
+        $ref: '../../../../../../../components/examples/errors/proj-preview_not_live.yaml'
       sess.project_mismatch:
         $ref: '../../../../../../../components/examples/errors/sess-project_mismatch.yaml'
       user.passkey_disabled:

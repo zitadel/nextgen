@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 
 	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -199,12 +198,6 @@ type PinnedSignIn struct {
 	// providers the schema turns SSO on for, each at the revision the release
 	// pins. A provider the release does not pin counts for nothing.
 	SSOConnectionIDs []string
-}
-
-// linkCounts reports whether a linked account of the connection is a way in: the
-// schema enables its provider, or nothing is pinned and every account counts.
-func (m PinnedSignIn) linkCounts(connectionID string) bool {
-	return m.SSOAll || slices.Contains(m.SSOConnectionIDs, connectionID)
 }
 
 // pinnedSignInStatements reads the schema revisions a release pins and the

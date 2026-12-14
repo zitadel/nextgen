@@ -1989,20 +1989,16 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		}
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
 	}
-	// A linked account whose provider the schema does not enable is no way in,
-	// so removing it takes none away.
-	if o.methods.linkCounts(link.ConnectionID) {
-		left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
-			projectID:    o.ProjectID,
-			userID:       o.UserID,
-			PinnedSignIn: o.methods,
-		}, removedSignInMethod{linkID: link.ID})
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-		}
-		if !left {
-			return domain.ErrUserLastSignInMethod()
-		}
+	left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
+		projectID:    o.ProjectID,
+		userID:       o.UserID,
+		PinnedSignIn: o.methods,
+	}, removedSignInMethod{linkID: link.ID})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	if !left {
+		return domain.ErrUserLastSignInMethod()
 	}
 	if err := stmts.DeleteIDPIdentityLink(ctx, o.ProjectID, o.UserID, link.ID); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
