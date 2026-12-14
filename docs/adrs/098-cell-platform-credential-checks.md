@@ -176,11 +176,23 @@ alone chooses.
 | A revocation takes effect | On the next request                | Within 30 s                                                      |
 | Control plane unreachable | Not a case                         | 503 for platform accounts once kept answers expire               |
 
-A self-hosted server never sets a control plane URL and never takes the
-HTTP path. A self-hoster who runs cells later configures them as the cloud
-does. One contract test asks both answerers the same questions, so they
-cannot drift apart; the run without cells stays the release gate (ADR 097
-§8), and a lane with a control plane and two cells covers the HTTP path.
+The platform is read from its database in one place only: the control
+plane's answerer (introspection and the grant questions), which a server
+calls in process. HTTP is a transport around that same answerer, used only
+when the question crosses to another process: the control plane's endpoint
+calls it, and a cell's client adds the encoding, the cache and the timeout.
+There is no second implementation that reads the database.
+
+A self-hosted server never sets a control plane URL. So that the transport
+is not exercised only in the cloud, a CI lane runs the API suite with the
+server asking its own answerer over HTTP on every pull request; the run
+without cells stays the release gate (ADR 097 §8). A self-hoster who runs
+cells later configures them as the cloud does.
+
+Always asking over HTTP, a single server included, was rejected: every
+self-hosted server would pay for a call to itself, a URL and key to
+configure and a 30 s revocation bound, to protect a transport a test lane
+covers.
 
 ## Consequences
 
