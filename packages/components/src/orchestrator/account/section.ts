@@ -162,6 +162,10 @@ export interface AccountSectionContext {
    */
   type(value: string): void;
   /**
+   * Withdraws the success message of the section, such as the one a save left behind.
+   */
+  dismissNotice(): void;
+  /**
    * The text of a locale key in the language of the element, with its `{name}` placeholders
    * filled from `values`. A key with no text shows the key.
    *

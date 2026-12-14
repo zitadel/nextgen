@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
+import type { ZlButton } from "../../atoms/zl-button.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 
 const LINK = {
@@ -126,6 +127,23 @@ describe("the accounts section", () => {
       expect(detail.textContent).not.toContain("@");
     },
   );
+
+  accountTest("names each row's button after its item", async ({ api, mount }) => {
+    api.use(
+      links(() => {
+        return [LINK];
+      }),
+    );
+    const element = mount("zitadel-my-accounts");
+
+    const button = await found<ZlButton>(element, '[data-ask="idl_1"]');
+
+    await expect
+      .poll(() => {
+        return button.shadowRoot?.querySelector("button")?.getAttribute("aria-label");
+      })
+      .toBe("Unlink: Google");
+  });
 
   accountTest("names the provider in the unlink question", async ({ api, mount }) => {
     api.use(

@@ -78,6 +78,7 @@ function renderSession(
       ${renderConfirmed(context, {
         key: session.session_id,
         label: context.text("account.sessions.sign_out"),
+        item: device,
         question: context.text("account.sessions.sign_out_question", { device }),
         run: () => {
           if (current) {

@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
+import type { ZlButton } from "../../atoms/zl-button.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 import type { ZitadelMyApps } from "../zitadel-my-apps.js";
 
@@ -138,6 +139,43 @@ describe("the connected apps section", () => {
 
     const row = await found(element, '[data-consent="consent_notes"]');
     expect(row.querySelector(".account-scopes")?.textContent).toContain("custom.scope");
+  });
+
+  accountTest("names each row's button after its item", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, client_name: "Notes" }];
+      }),
+    );
+    const element = mount("zitadel-my-apps");
+
+    const button = await found<ZlButton>(element, '[data-ask="consent_notes"]');
+
+    await expect
+      .poll(() => {
+        return button.shadowRoot?.querySelector("button")?.getAttribute("aria-label");
+      })
+      .toBe("Revoke: Notes");
+  });
+
+  accountTest("does not name the confirmation after its question", async ({ api, mount }) => {
+    api.use(
+      consents(() => {
+        return [{ ...NOTES, client_name: "Notes" }];
+      }),
+    );
+    const element = mount("zitadel-my-apps");
+
+    await press(element, '[data-ask="consent_notes"]');
+
+    await shows(
+      element,
+      ".account-confirm span",
+      "Revoke access for Notes? It has to ask you again before it can reconnect.",
+    );
+    expect(element.shadowRoot?.querySelector(".account-confirm")?.hasAttribute("aria-label")).toBe(
+      false,
+    );
   });
 
   accountTest("names the app in the revoke question", async ({ api, mount }) => {

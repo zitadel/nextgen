@@ -17,6 +17,12 @@ export interface ConfirmedAction {
    */
   readonly label: string;
   /**
+   * The item the action acts on, such as the name of the session it signs out. The button's
+   * accessible name then says which item it is, not only its label. Leave it out for an action
+   * that is not on one item.
+   */
+  readonly item?: string;
+  /**
    * What the visitor is asked, saying what the action ends.
    */
   readonly question: string;
@@ -65,6 +71,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
       hierarchy="outline"
       size="small"
       label=${action.label}
+      .accessibleName=${action.item === undefined ? undefined : context.text("account.row_action", { action: action.label, item: action.item })}
       .disabled=${context.busy}
       @click=${() => {
         context.confirm(action.key);
@@ -75,7 +82,7 @@ export function renderConfirmed(context: AccountSectionContext, action: Confirme
   const ready =
     typed === undefined || context.typed.trim().toLowerCase() === typed.phrase.toLowerCase();
   return html`
-    <div part="confirm" class="account-confirm" role="group" aria-label=${action.question}>
+    <div part="confirm" class="account-confirm" role="group">
       <span part="confirm-question">${action.question}</span>
       ${
         typed

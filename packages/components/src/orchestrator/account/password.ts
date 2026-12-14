@@ -221,6 +221,7 @@ export const passwordSection: AccountSection<PasswordData> = {
               autocomplete="current-password"
               required
               .passwordToggle=${true}
+              .passwordToggleLabel=${context.text("action.show_password")}
             ></zl-field>`
             : nothing
         }
@@ -232,6 +233,7 @@ export const passwordSection: AccountSection<PasswordData> = {
           autocomplete="new-password"
           required
           .passwordToggle=${true}
+          .passwordToggleLabel=${context.text("action.show_password")}
         ></zl-field>
         <zl-field
           part="control"
@@ -241,6 +243,7 @@ export const passwordSection: AccountSection<PasswordData> = {
           autocomplete="new-password"
           required
           .passwordToggle=${true}
+          .passwordToggleLabel=${context.text("action.show_password")}
         ></zl-field>
         ${
           context.confirming === "change"

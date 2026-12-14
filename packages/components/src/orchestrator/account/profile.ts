@@ -379,6 +379,7 @@ async function save(
   context: AccountSectionContext,
   form: HTMLFormElement,
 ): Promise<void> {
+  context.dismissNotice();
   const controls = [...form.querySelectorAll<ProfileInput>("[data-path]")];
   for (const control of controls) {
     control.error = "";
@@ -395,6 +396,7 @@ async function save(
     for (const control of invalid) {
       control.error = context.text("account.details.field_invalid");
     }
+    invalid[0]?.focus();
     return;
   }
   const inputs = new Map(
@@ -490,6 +492,7 @@ function renderField(field: ProfileField, context: AccountSectionContext) {
       .options=${field.options.map((option) => {
         return { value: String(option), label: String(option) };
       })}
+      .placeholder=${context.text("account.details.select")}
       .value=${field.value}
       .required=${field.required}
     ></zl-select>`;

@@ -186,6 +186,23 @@ describe("the password section", () => {
     });
   });
 
+  accountTest(
+    "labels the show and hide toggles in the visitor's language",
+    async ({ api, mount }) => {
+      api.use(hasPassword());
+      const element = mount("zitadel-my-password");
+      element.lang = "de";
+
+      await vi.waitFor(async () => {
+        for (const name of ["current_password", "new_password", "repeat_password"]) {
+          expect((await found<ZlField>(element, `[name="${name}"]`)).passwordToggleLabel).toBe(
+            "Passwort anzeigen",
+          );
+        }
+      });
+    },
+  );
+
   accountTest("returns to the form when Cancel is pressed", async ({ api, mount }) => {
     api.use(hasPassword());
     const element = mount("zitadel-my-password");

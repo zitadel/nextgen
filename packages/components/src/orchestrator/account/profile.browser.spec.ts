@@ -98,3 +98,42 @@ describe("saving a partly typed date (chromium)", () => {
     expect(patches).toEqual([{ attributes: { birthday: "1990-01-01" } }]);
   });
 });
+
+describe("moving focus on a refused save (chromium)", () => {
+  it("moves focus to the first field the browser refuses", async ({ worker }) => {
+    worker.use(
+      http.get("*/users/me/schema", () => {
+        return HttpResponse.json({
+          id: "sch_1",
+          schema: {
+            required: ["email"],
+            properties: {
+              email: { type: "string", format: "email" },
+              givenName: { type: "string" },
+            },
+          },
+          metadata: {},
+        });
+      }),
+      http.get("*/users/me", () => {
+        return HttpResponse.json({
+          id: "user_test",
+          schema: "sch_1",
+          attributes: { email: "alice@acme.com", givenName: "Alice" },
+          metadata: {},
+        });
+      }),
+    );
+    await expect.poll(() => node('[data-path="email"]')).not.toBeNull();
+    const field = node('[data-path="email"]') as HTMLElement & { value: string };
+    field.value = "";
+
+    (node("form") as HTMLFormElement).requestSubmit();
+
+    await expect
+      .poll(() => {
+        return document.querySelector("zitadel-my-details")?.shadowRoot?.activeElement;
+      })
+      .toBe(field);
+  });
+});

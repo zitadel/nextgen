@@ -62,6 +62,13 @@ export class ZlButton extends LitElement {
 
   @property() accessor label: string | undefined = undefined;
 
+  /**
+   * The accessible name of the button, for a button whose visible label does not say what it acts
+   * on, such as a "Remove" in a list of items. Left unset, the name is the label.
+   */
+  @property({ attribute: "accessible-name" }) accessor accessibleName: string | undefined =
+    undefined;
+
   @property({ attribute: "data-testid" }) accessor testId: string | undefined = undefined;
 
   /**
@@ -118,6 +125,7 @@ export class ZlButton extends LitElement {
         type=${type}
         ?disabled=${blocked}
         aria-busy=${loading ? "true" : "false"}
+        aria-label=${this.accessibleName ?? nothing}
         data-testid=${this.nativeButtonTestId() ?? nothing}
         data-state=${this.forcedState ?? nothing}
         @click=${this.handleClick}
@@ -218,6 +226,7 @@ export const zlButtonManifest: AtomManifest = {
     "disabled",
     "block",
     "label",
+    "accessible-name",
     "data-testid",
   ],
   parts: ["root", "spinner"],

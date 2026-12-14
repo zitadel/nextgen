@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
 import type { ZlField } from "../../atoms/zl-field.js";
+import type { ZlButton } from "../../atoms/zl-button.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 import type { ZitadelProfileUpdateDetail } from "./element.js";
 
@@ -74,6 +75,23 @@ describe("the passkeys section", () => {
     (await found<HTMLFormElement>(element, "[data-add-form]")).requestSubmit();
 
     await shows(element, 'section [role="alert"]', "This browser does not support passkeys.");
+  });
+
+  accountTest("names each row's button after its item", async ({ api, mount }) => {
+    api.use(
+      passkeys(() => {
+        return [PASSKEY];
+      }),
+    );
+    const element = mount("zitadel-my-passkeys");
+
+    const button = await found<ZlButton>(element, '[data-ask="upk_1"]');
+
+    await expect
+      .poll(() => {
+        return button.shadowRoot?.querySelector("button")?.getAttribute("aria-label");
+      })
+      .toBe("Remove: Work laptop");
   });
 
   accountTest("asks before removing, and can be cancelled", async ({ api, mount }) => {

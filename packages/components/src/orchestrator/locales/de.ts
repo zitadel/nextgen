@@ -502,6 +502,8 @@ export const de: Locale = {
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",
   "account.details.saved": "Dein Profil wurde gespeichert.",
+  "account.details.select": "Auswählen…",
+  "account.row_action": "{action}: {item}",
   "account.details.conflict":
     "Dein Profil wurde während des Speicherns geändert. Bitte versuche es erneut.",
   "account.details.taken": "Bereits verwendet: {fields}.",

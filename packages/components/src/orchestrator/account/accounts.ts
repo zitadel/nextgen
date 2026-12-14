@@ -52,6 +52,7 @@ function renderLink(link: ListMyIdentityLinks200IdentityLinksItem, context: Acco
       ${renderConfirmed(context, {
         key: link.id,
         label: context.text("account.accounts.unlink"),
+        item: provider,
         question: context.text("account.accounts.unlink_question", { provider }),
         run: () => {
           void context.write(

@@ -521,6 +521,8 @@ export const en: Record<string, string> = {
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",
   "account.details.saved": "Your profile was saved.",
+  "account.details.select": "Select…",
+  "account.row_action": "{action}: {item}",
   "account.details.conflict": "Your profile changed while it was being saved. Please try again.",
   "account.details.taken": "Already in use: {fields}.",
   "account.details.invalid": "Check these fields: {fields}.",

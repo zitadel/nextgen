@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, vi } from "vitest";
 
+import type { ZlButton } from "../../atoms/zl-button.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 
 /** One session of the list. */
@@ -192,6 +193,23 @@ describe("the sessions section", () => {
 
     await found(element, '[data-session="sess_there"] [data-ask]');
     expect(deletes).toBe(0);
+  });
+
+  accountTest("names each sign-out button after its session", async ({ api, mount }) => {
+    api.use(
+      ...sessionReads(() => {
+        return BOTH;
+      }),
+    );
+    const element = mount("zitadel-my-sessions");
+
+    const button = await found<ZlButton>(element, '[data-session="sess_there"] [data-ask]');
+
+    await expect
+      .poll(() => {
+        return button.shadowRoot?.querySelector("button")?.getAttribute("aria-label");
+      })
+      .toMatch(/^Sign out: \S/);
   });
 
   accountTest(

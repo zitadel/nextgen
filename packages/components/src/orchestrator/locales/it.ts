@@ -487,6 +487,8 @@ export const it: Locale = {
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",
   "account.details.saved": "Il tuo profilo è stato salvato.",
+  "account.details.select": "Seleziona…",
+  "account.row_action": "{action}: {item}",
   "account.details.conflict": "Il tuo profilo è stato modificato durante il salvataggio. Riprova.",
   "account.details.taken": "Già in uso: {fields}.",
   "account.details.invalid": "Controlla questi campi: {fields}.",

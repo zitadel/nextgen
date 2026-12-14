@@ -236,6 +236,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
           size="small"
           hierarchy="secondary"
           label=${context.text("account.passkeys.rename")}
+          .accessibleName=${context.text("account.row_action", { action: context.text("account.passkeys.rename"), item: passkey.name })}
           .disabled=${context.busy}
           @click=${() => {
             context.confirm(`rename:${passkey.id}`);
@@ -244,6 +245,7 @@ function renderPasskey(passkey: ListMyPasskeys200PasskeysItem, context: AccountS
         ${renderConfirmed(context, {
           key: passkey.id,
           label: context.text("account.passkeys.remove"),
+          item: passkey.name,
           question: context.text("account.passkeys.remove_question"),
           run: () => {
             void context.write(

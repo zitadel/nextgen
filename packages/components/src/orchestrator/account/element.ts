@@ -394,6 +394,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       },
       typed: this.stateOf(section).typed,
       type: (value) => this.patchState(section, { typed: value }),
+      dismissNotice: () => this.patchState(section, { writeNotice: "" }),
       text: (key, values) => this.text(key, values),
       read: (request) => this.read(request),
       write: (request, options) => this.write(section, request, options),

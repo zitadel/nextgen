@@ -68,6 +68,7 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
       ${renderConfirmed(context, {
         key: consent.id,
         label: context.text("account.apps.revoke"),
+        item: app,
         question: context.text("account.apps.revoke_question", { app }),
         run: () => {
           void context.write(

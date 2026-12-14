@@ -1,8 +1,9 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ZlCheckbox } from "../../atoms/zl-checkbox.js";
 import type { ZlField } from "../../atoms/zl-field.js";
+import type { ZlSelect } from "../../atoms/zl-select.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 
 import { profileChanges, profileFields } from "./profile.js";
@@ -173,6 +174,25 @@ describe("the profile section", () => {
     expect((await found<ZlCheckbox>(element, '[data-path="newsletter"]')).checked).toBe(true);
   });
 
+  accountTest(
+    "words the empty choice of an enum in the visitor's language",
+    async ({ api, mount }) => {
+      api.use(
+        ...profileReads(() => {
+          return ATTRIBUTES;
+        }),
+      );
+      const element = mount("zitadel-my-details");
+      element.lang = "de";
+
+      await vi.waitFor(async () => {
+        expect((await found<ZlSelect>(element, '[data-path="plan"]')).placeholder).toBe(
+          "Auswählen…",
+        );
+      });
+    },
+  );
+
   accountTest("saves an edit and says so", async ({ api, mount }) => {
     let stored: Record<string, unknown> = ATTRIBUTES;
     api.use(
@@ -197,6 +217,35 @@ describe("the profile section", () => {
 
     await shows(element, 'section [role="status"]', "Your profile was saved.");
     expect((await found<ZlField>(element, '[data-path="givenName"]')).value).toBe("Alicia");
+  });
+
+  accountTest("clears the saved message when the next save is refused", async ({ api, mount }) => {
+    api.use(
+      ...profileReads(() => {
+        return ATTRIBUTES;
+      }),
+      http.patch("*/users/me", () => {
+        return HttpResponse.json({
+          id: "user_test",
+          schema: "sch_1",
+          attributes: ATTRIBUTES,
+          metadata: {},
+        });
+      }),
+    );
+    const element = mount("zitadel-my-details");
+    (await found<ZlField>(element, '[data-path="givenName"]')).value = "Alicia";
+    (await found<HTMLFormElement>(element, "form")).requestSubmit();
+    await shows(element, 'section [role="status"]', "Your profile was saved.");
+
+    (await found<ZlField>(element, '[data-path="email"]')).value = "";
+    (await found<HTMLFormElement>(element, "form")).requestSubmit();
+
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.querySelector('section [role="status"]')?.textContent ?? "";
+      })
+      .not.toContain("Your profile was saved.");
   });
 
   accountTest.for([
