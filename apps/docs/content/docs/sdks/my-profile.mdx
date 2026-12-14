@@ -227,7 +227,7 @@ A successful deletion fires `zitadel-profile-update` with `section` set to `dele
 
 ## Nest sections in the page
 
-Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown, unless they name one of the page's [slots](#fill-a-slot).
+Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it: picking a tab writes its ID into the hash and keeps the path and query. The hash is written only while it is empty or names a tab, so a hash-router app keeps its route in the hash. On such an app a reload opens the first tab, because the route names no tab. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown, unless they name one of the page's [slots](#fill-a-slot).
 
 ```html
 <zitadel-my-profile project-id="296547382910273" variant="page">
@@ -352,6 +352,10 @@ A preview deployment can disagree with the primary one about which sign-in metho
 Some sections change height when they ask you to confirm an action or show a message, so content below them moves. This is a known issue: a prompt is meant to appear inside the space the section already uses.
 
 A visitor who navigates away or presses Back while a request is running still sends it. The server finishes the change, but the page does not show the result.
+
+"Sign in again" returns the visitor only when the `sign-in-url` is on the same origin as the page. The login component returns only to a path on its own origin, so a sign-in page on another origin ends on that origin and does not come back to your app.
+
+The `<zitadel-session>` card can still show the visitor as signed in when its `post-sign-out-url` is refused. The sign-out has already happened, and the card shows the refusal beside the identity.
 
 A linked account whose provider the user schema lists but no sign-in step offers still counts as a way in, so removing the last such account is refused.
 
