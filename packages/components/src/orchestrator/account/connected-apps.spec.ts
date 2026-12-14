@@ -81,6 +81,22 @@ describe("the connected apps section", () => {
   });
 
   accountTest(
+    "names an app whose client ID is not a web address by that ID",
+    async ({ api, mount }) => {
+      api.use(
+        consents(() => {
+          return [{ ...NOTES, client_id: "shop:web" }];
+        }),
+      );
+
+      const element = mount("zitadel-my-apps");
+
+      const title = await found(element, '[data-consent="consent_notes"] [title]');
+      expect(title.textContent).toContain("shop:web");
+    },
+  );
+
+  accountTest(
     "words each granted scope from the locales of the element",
     async ({ api, mount }) => {
       api.use(

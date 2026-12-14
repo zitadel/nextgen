@@ -3,6 +3,7 @@ import { css, html, nothing } from "lit";
 
 import { t } from "../../styles/index.js";
 import { listConsents, revokeAllConsents, revokeConsent } from "../api-client.js";
+import { webAddress } from "../return-path.js";
 
 import { renderConfirmed } from "./confirm.js";
 import { breakableText, formatTimestamp, listStyles } from "./list.js";
@@ -17,7 +18,8 @@ const ALL = "*";
  * Draws one connected app with the scopes it was granted and its Revoke button.
  *
  * The app is named by its client name when the API has one. Otherwise it is named by the host of
- * its client ID when that is a URL, and by the client ID itself. The full client ID is the title.
+ * its client ID when that is an `http:` or `https:` address, and by the client ID itself. The full
+ * client ID is the title.
  * Each granted scope is one line of its wording: the app's `consent.scope.<scope>` when its locales
  * supply one, otherwise the default `account.apps.scope.<scope>`, and a scope without either keeps
  * its code.
@@ -25,12 +27,13 @@ const ALL = "*";
  * @param consent - What the user consented to.
  * @param context - The helpers for calling the API.
  * @returns The list entry.
- * @throws Never; a client ID that is not a URL is shown as it is.
+ * @throws Never; a client ID that is not a web address is shown as it is.
  */
 function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountSectionContext) {
   const app =
     consent.client_name ||
-    (URL.canParse(consent.client_id) ? new URL(consent.client_id).host : consent.client_id);
+    webAddress(consent.client_id, consent.client_id)?.host ||
+    consent.client_id;
   const lines = consent.scopes.map((scope) => {
     const consentKey = `consent.scope.${scope}`;
     const consentWording = context.text(consentKey);
