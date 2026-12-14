@@ -458,4 +458,65 @@ describe("<zitadel-my-profile>", () => {
       document.removeEventListener("account-section-busy", onDocument);
     }
   });
+
+  describe("the URL of the selected tab", () => {
+    afterEach(() => {
+      document.querySelector("base")?.remove();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("writes the picked tab into an empty hash and keeps the path and query", async () => {
+      tabs = [tab("first"), tab("second")];
+      window.history.replaceState(null, "", "/account/settings?view=full");
+      const element = mount();
+      await shows(element, "[data-body]", "Body of first");
+
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+
+      await shows(element, "[data-body]", "Body of second");
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe(
+        "/account/settings?view=full#second",
+      );
+    });
+
+    it("keeps the path when the page has a base address", async () => {
+      tabs = [tab("first"), tab("second")];
+      const base = document.createElement("base");
+      base.href = "/app/";
+      document.head.appendChild(base);
+      window.history.replaceState(null, "", "/account/settings");
+      const element = mount();
+      await shows(element, "[data-body]", "Body of first");
+
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+
+      await shows(element, "[data-body]", "Body of second");
+      expect(window.location.pathname).toBe("/account/settings");
+      expect(window.location.hash).toBe("#second");
+    });
+
+    it("replaces the hash of another tab with the picked one", async () => {
+      tabs = [tab("first"), tab("second")];
+      window.history.replaceState(null, "", "/account#first");
+      const element = mount();
+      await shows(element, "[data-body]", "Body of first");
+
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+
+      await shows(element, "[data-body]", "Body of second");
+      expect(window.location.hash).toBe("#second");
+    });
+
+    it("leaves a hash that names no tab alone, such as a hash router's route", async () => {
+      tabs = [tab("first"), tab("second")];
+      window.history.replaceState(null, "", "/account#/account");
+      const element = mount();
+      await shows(element, "[data-body]", "Body of first");
+
+      element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="second"]')?.click();
+
+      await shows(element, "[data-body]", "Body of second");
+      expect(window.location.hash).toBe("#/account");
+    });
+  });
 });

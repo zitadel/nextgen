@@ -575,14 +575,23 @@ export class ZitadelMyProfile extends ZitadelMyBase {
   /**
    * Selects a tab the user picked and writes its id into the URL hash, so a reload or a link opens
    * it. The entry is replaced rather than pushed, so the back button does not step through tabs.
+   * The path and query stay as they are, and the hash is written only when it is empty or names a
+   * tab, so a host page that routes on its hash, such as `#/account`, keeps its route.
    *
    * @param tab - The tab the user picked.
    */
   private selectTab(tab: MyTab): void {
     this.selected = tab.id;
-    if (typeof window !== "undefined") {
-      window.history.replaceState(window.history.state, "", `#${tab.id}`);
+    if (typeof window === "undefined") {
+      return;
     }
+    const url = new URL(window.location.href);
+    const current = url.hash.slice(1);
+    if (current !== "" && !this.tabs.some((candidate) => candidate.id === current)) {
+      return;
+    }
+    url.hash = tab.id;
+    window.history.replaceState(window.history.state, "", url);
   }
 
   /**
