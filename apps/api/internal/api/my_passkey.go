@@ -26,7 +26,13 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 	if err != nil {
 		return nil, err
 	}
-	if err := h.requirePasskeySignIn(ctx, self); err != nil {
+	// Read once: the passkey check below needs the user's schema, and the
+	// ceremony its name.
+	user, err := h.userService.GetMyUser(ctx, service.GetMyUserInput{Self: self})
+	if err != nil {
+		return nil, err
+	}
+	if err := h.requirePasskeySignIn(ctx, self, user.SchemaURL); err != nil {
 		return nil, err
 	}
 	origin, err := h.ownPasskeyOrigin(ctx, self.ProjectID(), params.Origin)
@@ -34,10 +40,6 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 		return nil, err
 	}
 	if err := h.requireRecentSignIn(ctx, self); err != nil {
-		return nil, err
-	}
-	user, err := h.userService.GetMyUser(ctx, service.GetMyUserInput{Self: self})
-	if err != nil {
 		return nil, err
 	}
 	input := service.BeginPasskeyEnrollmentInput{
@@ -78,7 +80,7 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 	if err != nil {
 		return nil, err
 	}
-	if err := h.requirePasskeySignIn(ctx, self); err != nil {
+	if err := h.requirePasskeySignIn(ctx, self, ""); err != nil {
 		return nil, err
 	}
 	if err := h.requireRecentSignIn(ctx, self); err != nil {
@@ -145,9 +147,10 @@ func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header
 }
 
 // requirePasskeySignIn refuses a passkey change while the user's schema, in the
-// release that serves the request, turns passkey sign-in off.
-func (h *Handler) requirePasskeySignIn(ctx context.Context, self domain.Self) error {
-	enabled, err := h.userService.PasskeySignInEnabled(ctx, service.GetPasskeySignInInput{ProjectID: self.ProjectID(), UserID: self.UserID()})
+// release that serves the request, turns passkey sign-in off. An empty
+// schemaURL has the service read it from the user.
+func (h *Handler) requirePasskeySignIn(ctx context.Context, self domain.Self, schemaURL string) error {
+	enabled, err := h.userService.PasskeySignInEnabled(ctx, service.GetPasskeySignInInput{ProjectID: self.ProjectID(), UserID: self.UserID(), SchemaURL: schemaURL})
 	if err != nil {
 		return err
 	}

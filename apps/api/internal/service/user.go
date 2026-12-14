@@ -172,6 +172,9 @@ type GetPasswordInput struct {
 type GetPasskeySignInInput struct {
 	ProjectID string
 	UserID    string
+	// SchemaURL is the user's schema, when the caller has read the user; the
+	// user is then not read again.
+	SchemaURL string
 }
 
 type ListIdentityLinksInput struct {
@@ -1476,7 +1479,12 @@ func (s *userService) PasskeySignInEnabled(ctx context.Context, input GetPasskey
 	ctx, end := startSpan(ctx, "UserService.PasskeySignInEnabled")
 	defer end(&err)
 
-	methods, err := s.pinnedSignInOf(ctx, GetPasswordInput{ProjectID: input.ProjectID, UserID: input.UserID})
+	var methods PinnedSignIn
+	if input.SchemaURL == "" {
+		methods, err = s.pinnedSignInOf(ctx, GetPasswordInput{ProjectID: input.ProjectID, UserID: input.UserID})
+	} else {
+		methods, err = pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.ProjectID, input.SchemaURL)
+	}
 	return methods.Passkey, err
 }
 

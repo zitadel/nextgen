@@ -1699,3 +1699,38 @@ func TestUserService_UnlinkMyIdentity(t *testing.T) {
 
 	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
 }
+
+// A caller that has read the user names its schema, and the user is not read
+// again: the mock expects no GetUser.
+func TestUserService_PasskeySignInEnabled_WithTheSchemaURL(t *testing.T) {
+	t.Parallel()
+
+	const (
+		created = "https://example.test/schema.json"
+		pinned  = "sch_pinned"
+	)
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	objectType := "human-user"
+	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", created).Return(&domain.JSONSchema{
+		ObjectType: &objectType,
+	}, nil)
+	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", pinned).Return(&domain.JSONSchema{
+		ObjectType: &objectType,
+		Schema:     []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":{"passkey":{"enabled":false}}}`),
+	}, nil)
+
+	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: []domain.ReleasePointer{{
+		Kind:       domain.ReleasePointerKindSchema,
+		Handle:     objectType,
+		RevisionID: pinned,
+	}}}})
+
+	enabled, err := svc.PasskeySignInEnabled(ctx, service.GetPasskeySignInInput{ProjectID: "proj_1", UserID: "user_1", SchemaURL: created})
+
+	require.NoError(t, err)
+	assert.False(t, enabled)
+}
