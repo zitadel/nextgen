@@ -333,6 +333,8 @@ export const it: Locale = {
   "account.identity.loading": "Caricamento del tuo account…",
   "account.signed_out": "Non hai effettuato l'accesso.",
   "account.deleted": "Il tuo account è stato eliminato.",
+  "account.session.changed":
+    "L'accesso è cambiato, quindi non è stato salvato nulla. Controlla la pagina e riprova.",
   "account.session.error": "Impossibile caricare la sessione. Riprova.",
   "account.session.signout_error": "Disconnessione non riuscita. Riprova.",
   "account.section.loading": "Caricamento…",

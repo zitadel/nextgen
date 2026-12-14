@@ -1,5 +1,7 @@
-import { UserSignInRequiredError } from "@zitadel/api/generated/errors";
+import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+import { AuthCsrfInvalidError, UserSignInRequiredError } from "@zitadel/api/generated/errors";
 import { adoptStyles, css, html, nothing, type LitElement, type TemplateResult } from "lit";
+import { state } from "lit/decorators.js";
 
 import { emit } from "../../internal/emit.js";
 import { syncStates } from "../../internal/states.js";
@@ -38,6 +40,11 @@ interface SectionState {
   readonly confirming: string;
   readonly typed: string;
   readonly signIn: boolean;
+  /**
+   * The request options with the CSRF token read along with the data, so a write of this data is
+   * refused once somebody else's session has replaced the one that read it.
+   */
+  readonly csrf: RequestInit | null;
 }
 
 /**
@@ -52,6 +59,7 @@ const INITIAL_SECTION_STATE: SectionState = {
   confirming: "",
   typed: "",
   signIn: false,
+  csrf: null,
 };
 
 /**
@@ -198,6 +206,14 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
   // The newest read of the section, so an older answer that arrives late is dropped.
   private latestRead: symbol | undefined;
 
+  // The user the section last drew for, so another user never sees or saves what it held.
+  private drawnFor = "";
+
+  /**
+   * Whether a write was refused because the sign-in behind the data had changed.
+   */
+  @state() private accessor staleWriteRefused = false;
+
   /**
    * The section this element draws. A subclass returns it from its tag file, where the section
    * itself is defined beside this file.
@@ -230,6 +246,17 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       adoptStyles(root, [...elementStyles, styles]);
     }
     return root;
+  }
+
+  /**
+   * Throws away everything the section holds once another user is signed in, before it draws.
+   */
+  override willUpdate(): void {
+    super.willUpdate();
+    if (this.drawnFor && this.session.userId && this.drawnFor !== this.session.userId) {
+      this.resetSections();
+    }
+    this.drawnFor = this.session.userId;
   }
 
   override updated(): void {
@@ -293,6 +320,11 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
           ? html`<p part="state" class="state" role="alert">
             ${this.text("account.session.error")}
           </p>`
+          : nothing
+      }
+      ${
+        !signedOut && this.staleWriteRefused
+          ? html`<p part="state" class="state" role="alert">${this.text("account.session.changed")}</p>`
           : nothing
       }
       ${signedOut ? nothing : this.renderSection(this.definition)}
@@ -425,9 +457,12 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     this.sectionStates.set(section.id, this.stateOf(section));
     const isOutdated = () => !this.session.userId || this.latestRead !== read;
     try {
+      // The token is read first: a sign-in that changes in between then refuses the write.
+      const { client, project } = this.resolve();
+      const csrf = await csrfRequestInit(client, project.projectId);
       const data = await section.load(this.contextFor(section));
       if (!isOutdated()) {
-        this.patchState(section, { status: "ready", data });
+        this.patchState(section, { status: "ready", data, csrf });
       }
     } catch (error) {
       if (isNoSession(error)) {
@@ -460,6 +495,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       return false;
     }
     const asked = this.stateOf(section).confirming;
+    const { csrf } = this.stateOf(section);
+    const user = this.session.userId;
+    this.staleWriteRefused = false;
     const control = this.shadowRoot?.activeElement ?? null;
     this.patchState(section, {
       busy: true,
@@ -470,9 +508,15 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       signIn: false,
     });
     try {
-      const { client, project } = this.resolve();
-      await request(client, await csrfRequestInit(client, project.projectId));
+      await request(this.resolve().client, csrf ?? apiRequestInit);
     } catch (error) {
+      if (this.session.userId !== user) {
+        return false;
+      }
+      if (error instanceof AuthCsrfInvalidError) {
+        this.refuseStaleWrite();
+        return false;
+      }
       if (isNoSession(error)) {
         this.sessionEnded();
         return false;
@@ -493,6 +537,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       }
       return false;
     }
+    if (this.session.userId !== user) {
+      return false;
+    }
     this.patchState(section, {
       busy: false,
       writeNotice: options.successMessage ?? "",
@@ -510,6 +557,30 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       await this.moveFocus(this.stateOf(section).confirming, asked);
     }
     return true;
+  }
+
+  /**
+   * Drops the state of the section, and with it the data, the typed text and any open question.
+   */
+  private resetSections(): void {
+    for (const [id, current] of this.sectionStates) {
+      if (current.busy) {
+        announceSectionBusy(this, { section: id, busy: false });
+      }
+    }
+    this.sectionStates.clear();
+    this.latestRead = undefined;
+  }
+
+  /**
+   * Starts over after the server refused a write whose data another sign-in had read, and has
+   * every element of the page read who is signed in again.
+   */
+  private refuseStaleWrite(): void {
+    this.resetSections();
+    this.staleWriteRefused = true;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT, { detail: null }));
+    this.requestUpdate();
   }
 
   /**

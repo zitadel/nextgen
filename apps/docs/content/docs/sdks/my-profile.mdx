@@ -129,6 +129,8 @@ The page shows no identity and no sections to a visitor who is not signed in. It
 
 The `<zitadel-session>` card shows such a visitor "You are not signed in." in place of its heading and sign-out button, also after they sign out on the card.
 
+When another user signs in while the page is open, every section drops what it holds, including typed text and open questions, and reads again. A change that was typed before is refused, even when the page has not heard of the new sign-in: the section says "Your sign-in changed, so nothing was saved." and reads again.
+
 ## Show one section
 
 Each account section has its own `<zitadel-my-*>` tag, which draws that section alone.

@@ -344,6 +344,8 @@ export const de: Locale = {
   "account.identity.loading": "Dein Konto wird geladen…",
   "account.signed_out": "Du bist nicht angemeldet.",
   "account.deleted": "Dein Konto wurde gelöscht.",
+  "account.session.changed":
+    "Deine Anmeldung hat sich geändert, daher wurde nichts gespeichert. Prüfe die Seite und versuche es erneut.",
   "account.session.error": "Die Sitzung konnte nicht geladen werden. Bitte versuche es erneut.",
   "account.session.signout_error": "Abmelden fehlgeschlagen. Bitte versuche es erneut.",
   "account.section.loading": "Wird geladen…",

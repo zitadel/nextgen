@@ -367,6 +367,8 @@ export const en: Record<string, string> = {
   "account.identity.loading": "Loading your account…",
   "account.signed_out": "You are not signed in.",
   "account.deleted": "Your account was deleted.",
+  "account.session.changed":
+    "Your sign-in changed, so nothing was saved. Check the page and try again.",
   "account.session.error": "Could not load the session. Please try again.",
   "account.session.signout_error": "Sign-out failed. Please try again.",
   "account.section.loading": "Loading…",

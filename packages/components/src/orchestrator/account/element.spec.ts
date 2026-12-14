@@ -7,7 +7,9 @@ import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
 
 import type { AccountSection, AccountSectionContext } from "./section.js";
+import { deleteAccount } from "../api-client.js";
 import { ZitadelMyElement, type ZitadelProfileUpdateDetail } from "./element.js";
+import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 
 /**
  * jsdom-friendly behaviour of the `<zitadel-my-*>` element base: who it says is signed in, and what
@@ -360,7 +362,12 @@ describe("<zitadel-my-*> element", () => {
     },
   );
 
-  it("switches to signed out when a write finds the session gone", async ({ mount }) => {
+  it("switches to signed out when a write finds the session gone", async ({ server, mount }) => {
+    server.use(
+      http.delete("*/users/me", () => {
+        return HttpResponse.json({ code: "auth.unauthorized", message: "no" }, { status: 401 });
+      }),
+    );
     let context: AccountSectionContext | undefined;
     section = listSection(
       "first",
@@ -373,7 +380,9 @@ describe("<zitadel-my-*> element", () => {
     await shows(element, '[data-list="first"]', "a");
 
     clearSession();
-    const succeeded = await context?.write(async () => undefined);
+    const succeeded = await context?.write((client, init) => {
+      return deleteAccount(client, "test", init);
+    });
 
     expect(succeeded).toBe(false);
     await shows(element, ".state", "You are not signed in.");
@@ -415,5 +424,88 @@ describe("<zitadel-my-*> element", () => {
       element.removeEventListener("account-section-busy", onElement);
       document.removeEventListener("account-section-busy", onDocument);
     }
+  });
+});
+
+/**
+ * Signs another user in the way another tab does: the cookie changes hands.
+ *
+ * @param userId - The id of the user who signs in.
+ */
+function signInAs(userId: string): void {
+  applySession({
+    project_id: "test",
+    user_id: userId,
+    user: {
+      user_id: userId,
+      identifier: "bob@acme.com",
+      identifier_property: "email",
+    },
+  });
+}
+
+/**
+ * The part of a section that holds what it read, once the read has settled.
+ *
+ * @param element - The mounted element.
+ * @returns The first node of the section that is neither a heading nor a message.
+ */
+async function content(element: Element): Promise<Element> {
+  await found(element, 'section[aria-busy="false"]');
+  return found(element, "section > :not(h2, p, slot[name=actions])");
+}
+
+describe("when another user signs in", () => {
+  accountTest.for([
+    "zitadel-my-details",
+    "zitadel-my-sessions",
+    "zitadel-my-password",
+    "zitadel-my-accounts",
+    "zitadel-my-apps",
+    "zitadel-my-passkeys",
+    "zitadel-my-deletion",
+  ] as const)("throws away what %s drew for the one before", async (tag, { api, mount }) => {
+    api.use(http.get("*/users/*", () => new HttpResponse(null, { status: 500 })));
+    const element = mount(tag);
+    const drawn = await content(element);
+
+    signInAs("user_other");
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed", { detail: null }));
+
+    await vi.waitFor(() => {
+      expect(drawn.isConnected).toBe(false);
+    });
+  });
+
+  accountTest("refuses a save made with the data of the one before", async ({ api, mount }) => {
+    api.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "of_the_first" }), {
+        once: true,
+      }),
+      http.delete("*/users/me", ({ request }) => {
+        if (request.headers.get("x-zitadel-csrf") === "csrf_test") {
+          return new HttpResponse(null, { status: 204 });
+        }
+        return HttpResponse.json({ code: "auth.csrf_invalid", message: "no" }, { status: 403 });
+      }),
+    );
+    const element = mount("zitadel-my-deletion");
+    (await found(element, '[data-ask="deletion"]')).click();
+    const field = await found(element, "[data-phrase]");
+    const input = await found<HTMLInputElement>(field, "input");
+    input.value = "Delete account";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    const confirm = await found<HTMLElement & { disabled: boolean }>(element, "[data-confirm]");
+    await vi.waitFor(() => {
+      expect(confirm.disabled).toBe(false);
+    });
+
+    confirm.click();
+
+    await shows(
+      element,
+      '.state[role="alert"]',
+      "Your sign-in changed, so nothing was saved. Check the page and try again.",
+    );
   });
 });
