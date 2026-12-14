@@ -19,11 +19,17 @@ const (
 	deleteIDPIdentityLinkStmt = `DELETE FROM zitadel_nextgen.idp_identity_links ` +
 		`WHERE project_id = $1 AND user_id = $2 AND id = $3`
 
+	idpIdentityLinkColumns = `l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at`
+
+	idpIdentityLinkQuery = `SELECT ` + idpIdentityLinkColumns + `
+FROM zitadel_nextgen.idp_identity_links l`
+
 	// One row per link, joined to the newest revision of its connection, whose
 	// document carries the display name. The join and the newest check read the
 	// connection's revisions through the unique index on (project_id,
-	// connection_id, created_at), so the name costs no extra query.
-	idpIdentityLinkQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,` +
+	// connection_id, created_at), so the name costs no extra query. Only the
+	// list a person reads their links from needs it.
+	idpIdentityLinkNamedQuery = `SELECT ` + idpIdentityLinkColumns + `,` +
 		` COALESCE(r.document->>'display_name', '')
 FROM zitadel_nextgen.idp_identity_links l
 JOIN zitadel_nextgen.idp_connection_revisions r
@@ -75,17 +81,26 @@ func (s idpIdentityLinkStatements) GetIDPIdentityLink(ctx context.Context, filte
 
 // ListIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
 func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkQuery, scanIDPIdentityLink, filter)
+}
+
+// ListNamedIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) ListNamedIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkNamedQuery, scanNamedIDPIdentityLink, filter)
+}
+
+func (s idpIdentityLinkStatements) listIDPIdentityLinks(ctx context.Context, query string, scan pgx.RowToFunc[*domain.IDPIdentityLink], filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
 	links, nextCursor, err := pagination.Page(filter.Pagination, idpidentitylink.Schema, func(limit uint32) ([]*domain.IDPIdentityLink, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, idpIdentityLinkQuery, filter, idpidentitylink.Schema); err != nil {
+		if err := compileRead(&compiler, query, filter, idpidentitylink.Schema); err != nil {
 			return nil, err
 		}
 		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 		if err != nil {
 			return nil, wrapError(err)
 		}
-		links, err := pgx.CollectRows(rows, scanIDPIdentityLink)
+		links, err := pgx.CollectRows(rows, scan)
 		if err != nil {
 			return nil, wrapError(err)
 		}
@@ -110,6 +125,21 @@ func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, pr
 }
 
 func scanIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error) {
+	link := new(domain.IDPIdentityLink)
+	if err := row.Scan(
+		&link.ProjectID,
+		&link.ID,
+		&link.ConnectionID,
+		&link.Subject,
+		&link.UserID,
+		&link.CreatedAt,
+	); err != nil {
+		return nil, err
+	}
+	return link, nil
+}
+
+func scanNamedIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error) {
 	link := new(domain.IDPIdentityLink)
 	if err := row.Scan(
 		&link.ProjectID,

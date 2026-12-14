@@ -1044,7 +1044,7 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 	ctx, end := startSpan(ctx, "UserService.ListIdentityLinks")
 	defer end(&err)
 
-	result, err := s.v2Pool.Statements().ListIDPIdentityLinks(
+	result, err := s.v2Pool.Statements().ListNamedIDPIdentityLinks(
 		ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
 			Filter: database.And(
 				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), input.ProjectID),
