@@ -153,7 +153,7 @@ describe("team detail", () => {
     );
     await renderDetail(SETTINGS_PATH);
 
-    const switcher = await screen.findByRole("button", { name: "Switch team" });
+    const switcher = await screen.findByRole("button", { name: /^Switch team/ });
     await waitFor(() => expect(switcher).toHaveTextContent("Acme Web"));
 
     const field = await screen.findByLabelText("Team name");
@@ -164,7 +164,7 @@ describe("team detail", () => {
     await waitFor(() => expect(switcher).toHaveTextContent("Acme Group"));
   });
 
-  it("lands on Users, and lists the team's pages under a way back to Teams", async () => {
+  it("lands on Users, and lists the team's pages", async () => {
     server.use(http.get(TEAM_URL, () => HttpResponse.json(team())));
     const router = await renderDetail(`/teams/${TEAM_ID}`);
 
@@ -172,12 +172,7 @@ describe("team detail", () => {
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(USERS_PATH));
     // The selected project comes along.
     expect(router.state.resolvedLocation?.search).toMatchObject({ project: TEST_PROJECT_ID });
-    expect(nav.getByRole("link", { name: "Team: back to Teams" })).toHaveAttribute(
-      "href",
-      scopedPath("/teams"),
-    );
     expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual([
-      "Team",
       "Users",
       "Team settings",
     ]);

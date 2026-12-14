@@ -83,7 +83,11 @@ between files are the sign the component is missing.
   show the platform project's name, or list or remember it as a project.
 - The bar names where the person is (D44): on a root screen the root alone
   (`Platform`, or `All projects` without platform access); in a project, the
-  root then the project.
+  project, after `Platform` only with platform access.
+- The logo opens the selected project's Overview (`/`), and Projects only while
+  the platform project is selected; the `_authed` guard picks the project.
+- A drawer opened from a list's row has no trigger: pass `FormSheet` the
+  control the list hangs from as `returnFocus`.
 - Project settings opens its own list too (`nav.view: "project-settings"`,
   D40); add a project setting as a page there, never as a tab.
 - An open team shows a list of its own (`nav.view: "team"`, [ADR 0005](docs/adrs/0005-team-navigation.md) §2);

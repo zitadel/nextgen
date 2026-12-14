@@ -36,8 +36,9 @@ import {
  * no selection for anyone else, so going up never leaves a project selected
  * that the bar does not name (D44). Any
  * screen opened without a selection is redirected to itself with the default
- * one, so a single-project person gets it wherever they arrive. With no default
- * — several projects to choose from — an unscoped screen renders as it is, and
+ * one: a person's only project, or with several the one they opened last in
+ * this browser, unless they have platform access. With no default, an unscoped
+ * screen renders as it is, and
  * one declaring `staticData.scope: "project"` goes to Projects, carrying the
  * requested location in `?next=` so choosing a project ends there. The landing,
  * `/`, carries none: choosing a project then opens its Overview.
@@ -88,7 +89,12 @@ export const Route = createFileRoute("/_authed")({
       });
     }
     if (!search.project && leaf) {
-      const project = await resolveDefaultProjectScope();
+      // Someone who may act on the platform lands at its root, as before:
+      // the project they opened last is theirs to pick from the bar.
+      const operator = await readPlatformAccess().catch(() => undefined);
+      const project = await resolveDefaultProjectScope(
+        operator ? undefined : (session.user_id ?? undefined),
+      );
       if (project) {
         throw redirect({
           to: withoutTrailingSlash(leaf.fullPath),

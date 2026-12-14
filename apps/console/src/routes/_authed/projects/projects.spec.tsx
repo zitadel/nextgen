@@ -104,20 +104,18 @@ describe("projects screen", () => {
     ).toBeInTheDocument();
   });
 
-  it("is the home, a list like any other, with how projects work behind New project", async () => {
+  it("is a list like any other, with how projects work behind New project", async () => {
     server.use(
       http.get(PROJECTS_URL, () => HttpResponse.json({ projects: [listed("proj_1", "River")] })),
     );
     await renderProjects();
 
     await screen.findByRole("link", { name: "River" });
-    // The home heads the account's list in the sidebar, behind the logo too.
+    // Projects heads the account's list in the sidebar. The logo leads home,
+    // to a project's Overview, not here.
     const nav = within(screen.getByRole("navigation", { name: "Account" }));
     expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/projects\b/),
-    );
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
 
     // The guide is with the command, not under a list that can run to pages.
     const GUIDE = { name: "From your app’s folder to production" };
@@ -656,7 +654,8 @@ describe("projects screen", () => {
     expect(await screen.findByRole("button", { name: /^Switch project/ })).toHaveTextContent(
       "All projects",
     );
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/projects");
+    // Nor does the logo hold it: home is for the guard to resolve.
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
   });
 });
 

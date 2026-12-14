@@ -236,7 +236,7 @@ describe("app shell navigation", () => {
     expect(arrowed).toEqual(["Events", "Project settings"]);
   });
 
-  it("draws the home, Projects, in the frame every screen has", async () => {
+  it("draws Projects, where home lands with several to choose from, in the frame every screen has", async () => {
     // Several to choose from, so `/` lands on Projects with nothing selected.
     server.use(
       http.get(MY_PROJECTS, () =>
@@ -276,7 +276,8 @@ describe("app shell navigation", () => {
     expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent(
       "All projects",
     );
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/projects");
+    // The logo leads home, which the guard resolves: here, back to this choice.
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     // Search heads the sidebar, not the bar, where it would sit a row above
     // the list's own search.
     const sidebar = within(document.querySelector('[data-slot="sidebar"]') as HTMLElement);
@@ -392,21 +393,32 @@ describe("app shell navigation", () => {
     );
   });
 
-  it("goes home to Projects from the logo", async () => {
-    const router = renderShell();
+  it("goes home to the selected project's Overview from the logo", async () => {
+    const router = renderShell(scopedPath("/users", "proj_1"));
     await screen.findByRole("link", { name: /^Users/ });
 
     await userEvent.click(screen.getByRole("link", { name: "Home" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
-    // Projects is the root's, so it holds the root, not the project left
-    // behind (D44): for someone who may not act on the platform, no selection.
-    // The bar names that root, their projects alone, and no project before it.
-    expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
-    const bar = within(screen.getByRole("navigation", { name: "Context" }));
-    const pill = bar.getByRole("button", { name: /^Switch project/ });
-    await waitFor(() => expect(pill).toHaveTextContent("All projects"));
-    expect(pill).not.toHaveTextContent("console-dev");
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
+    // The link names no project: the guard selects the one they can act on.
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    const nav = within(await screen.findByRole("navigation", { name: "Primary" }));
+    expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("data-active", "true");
+    expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent(
+      "console-dev",
+    );
+  });
+
+  it("heads an ordinary person's bar with the project's pill, no way up before it", async () => {
+    renderShell(scopedPath("/users", "proj_1"));
+    const bar = within(await screen.findByRole("navigation", { name: "Context" }));
+    await waitFor(() =>
+      expect(bar.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("console-dev"),
+    );
+
     expect(bar.queryByRole("link", { name: "All projects" })).not.toBeInTheDocument();
+    expect(bar.queryAllByRole("link")).toHaveLength(0);
   });
 
   it("does not advertise screens that have no endpoint behind them", async () => {
@@ -463,6 +475,11 @@ describe("platform root", () => {
     const pill = screen.getByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
     expect(pill).not.toHaveTextContent("console-dev");
+    // The platform has no Overview, so its home is Projects, holding it.
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      scopedPath("/projects", "proj_platform"),
+    );
     // None of the platform's rows is marked while the screen is not its own.
     expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "true");
     expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "false");
@@ -482,7 +499,7 @@ describe("platform root", () => {
     ).toHaveLength(1);
   });
 
-  it("offers the platform apart from the projects, checked at the root, never as a recent one", async () => {
+  it("offers the platform before the projects, checked at the root, never as a recent one", async () => {
     // A browser that kept the platform project as a recent one, as before D42.
     localStorage.setItem(
       RECENT_KEY,
@@ -496,21 +513,22 @@ describe("platform root", () => {
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
 
     await userEvent.click(pill);
-    const list = within(await screen.findByRole("listbox"));
-    // Its own section, first, and the row the pill stands for.
-    const own = within(await list.findByRole("group", { name: "Platform" }));
-    const row = own.getByRole("option", { name: /^Platform/ });
-    expect(row.querySelector(".lucide-check")).not.toBeNull();
-    // The projects follow, none of them it, and none checked.
-    const recent = within(list.getByRole("group", { name: "Recent" }));
-    expect(recent.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      expect.stringContaining("console-dev"),
+    const listbox = await screen.findByRole("listbox");
+    const list = within(listbox);
+    // First, once, and the row the pill stands for; the projects follow, none
+    // of them it, and none checked.
+    const project = await list.findByRole("option", { name: /console-dev/ });
+    expect(rows(listbox)).toEqual([
+      "Platform · Above every project",
+      "console-dev · proj_1",
+      "New project",
     ]);
-    expect(recent.getByRole("option").querySelector(".lucide-check")).toBeNull();
-    expect(list.getAllByRole("option", { name: /Platform/ })).toHaveLength(1);
+    const row = list.getByRole("option", { name: /^Platform/ });
+    expect(row.querySelector(".lucide-check")).not.toBeNull();
+    expect(project.querySelector(".lucide-check")).toBeNull();
 
     // Choosing a project keeps the screen, now the project's, under the root.
-    await userEvent.click(recent.getByRole("option", { name: /console-dev/ }));
+    await userEvent.click(project);
     await waitFor(() =>
       expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
     );
@@ -1122,10 +1140,18 @@ describe("team switcher", () => {
     { id: "team_b", name: "Acme Billing", status: "active", created_at: "", updated_at: "" },
   ];
 
+  /** Opens the list from the switcher once it names `name`. */
+  async function openList(name: string) {
+    const switcher = await screen.findByRole("button", { name: /^Switch team/ });
+    await waitFor(() => expect(switcher).toHaveTextContent(name));
+    await userEvent.click(switcher);
+    return { switcher, list: await screen.findByRole("listbox", { name: "Teams" }) };
+  }
+
   it("is absent until a team is open", async () => {
     renderShell();
     await screen.findByRole("button", { name: /^Switch project/ });
-    expect(screen.queryByRole("button", { name: "Switch team" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Switch team/ })).not.toBeInTheDocument();
   });
 
   it("names the open team, and keeps Team settings open when switching to another", async () => {
@@ -1136,13 +1162,20 @@ describe("team switcher", () => {
       ),
     );
     const router = renderShell(scopedPath("/teams/team_a/settings", "proj_1"));
-    const switcher = await screen.findByRole("button", { name: "Switch team" });
-    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
-
-    await userEvent.click(switcher);
-    const list = within(await screen.findByRole("list", { name: "Switch team" }));
-    expect(list.getByText("Acme Inc").closest("li")).toHaveAttribute("aria-current", "true");
-    await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
+    const { list } = await openList("Acme Inc");
+    expect(screen.getByRole("dialog", { name: "Teams" })).toContainElement(list);
+    // Each team with its id beneath, the open one checked, over the two ways on.
+    expect(rows(list)).toEqual([
+      "Acme Inc · team_a",
+      "Acme Billing · team_b",
+      "All teams",
+      "New team",
+    ]);
+    const checked = within(list)
+      .getAllByRole("option")
+      .filter((option) => option.querySelector(".lucide-check"));
+    expect(checked).toEqual([within(list).getByRole("option", { name: /^Acme Inc/ })]);
+    await userEvent.click(within(list).getByRole("option", { name: /^Acme Billing/ }));
 
     await waitFor(() =>
       expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/settings"),
@@ -1159,12 +1192,8 @@ describe("team switcher", () => {
       http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
     );
     const router = renderShell(scopedPath("/teams/team_a/users", "proj_1"));
-    const switcher = await screen.findByRole("button", { name: "Switch team" });
-    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
-
-    await userEvent.click(switcher);
-    const list = within(await screen.findByRole("list", { name: "Switch team" }));
-    await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
+    const { list } = await openList("Acme Inc");
+    await userEvent.click(within(list).getByRole("option", { name: /^Acme Billing/ }));
 
     await waitFor(() =>
       expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/users"),
@@ -1182,12 +1211,8 @@ describe("team switcher", () => {
       http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
     );
     const router = renderShell(scopedPath("/teams/team_a/users?relation=owned", "proj_1"));
-    const switcher = await screen.findByRole("button", { name: "Switch team" });
-    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
-
-    await userEvent.click(switcher);
-    const list = within(await screen.findByRole("list", { name: "Switch team" }));
-    await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
+    const { list } = await openList("Acme Inc");
+    await userEvent.click(within(list).getByRole("option", { name: /^Acme Billing/ }));
 
     await waitFor(() =>
       expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/users"),
@@ -1196,6 +1221,75 @@ describe("team switcher", () => {
       relation: "owned",
       project: "proj_1",
     });
+  });
+
+  it("narrows the list as a name or an id is typed", async () => {
+    server.use(
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
+      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+        HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
+      ),
+    );
+    renderShell(scopedPath("/teams/team_a/settings", "proj_1"));
+
+    const { list } = await openList("Acme Inc");
+    const field = screen.getByRole("combobox", { name: "Find a team" });
+    await waitFor(() => expect(field).toHaveFocus());
+
+    const teams = () => rows(list).filter((row) => row !== "All teams" && row !== "New team");
+
+    await userEvent.keyboard("inc");
+    await waitFor(() => expect(teams()).toEqual(["Acme Inc · team_a"]));
+
+    // By id too: two teams may share a name.
+    await userEvent.clear(field);
+    await userEvent.keyboard("team_b");
+    await waitFor(() => expect(teams()).toEqual(["Acme Billing · team_b"]));
+
+    await userEvent.clear(field);
+    await userEvent.keyboard("zzz");
+    expect(await within(list).findByText("No matching teams")).toBeInTheDocument();
+  });
+
+  it("keeps All teams and New team beneath whatever is typed", async () => {
+    server.use(
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
+      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+        HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
+      ),
+    );
+    renderShell(scopedPath("/teams/team_a/settings", "proj_1"));
+
+    const { list } = await openList("Acme Inc");
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Find a team" })).toHaveFocus(),
+    );
+
+    // A search that finds nothing is not a dead end.
+    await userEvent.keyboard("zzz");
+    expect(await within(list).findByText("No matching teams")).toBeInTheDocument();
+    expect(rows(list)).toEqual(["All teams", "New team"]);
+  });
+
+  it("leads to Teams, the list of them, keeping the selected project", async () => {
+    server.use(
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
+      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+        HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
+      ),
+    );
+    const router = renderShell(scopedPath("/teams/team_a/settings", "proj_1"));
+
+    const { list } = await openList("Acme Inc");
+    await userEvent.click(within(list).getByRole("option", { name: "All teams" }));
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({
+      project: "proj_1",
+      status: "active",
+    });
+    expect(screen.queryByRole("listbox", { name: "Teams" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Switch team/ })).not.toBeInTheDocument();
   });
 
   it("adds a team from beneath the list and opens it", async () => {
@@ -1217,16 +1311,11 @@ describe("team switcher", () => {
       }),
     );
     const router = renderShell(scopedPath("/teams/team_a", "proj_1"));
-    const switcher = await screen.findByRole("button", { name: "Switch team" });
-    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
+    const { list } = await openList("Acme Inc");
+    await userEvent.click(within(list).getByRole("option", { name: "New team" }));
 
-    await userEvent.click(switcher);
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "All teams" })).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "Add team" }));
-
-    // The popover closes; the drawer opens in its place.
-    expect(screen.queryByRole("list", { name: "Switch team" })).not.toBeInTheDocument();
+    // The list closes; the drawer opens in its place.
+    expect(screen.queryByRole("listbox", { name: "Teams" })).not.toBeInTheDocument();
     const drawer = await screen.findByRole("dialog", { name: "Add team" });
     await userEvent.type(within(drawer).getByLabelText("Team name"), "Acme Labs");
     await userEvent.click(within(drawer).getByRole("button", { name: "Add team" }));
@@ -1282,7 +1371,7 @@ describe("theme toggle", () => {
  *
  * Its list is a combobox: a search field over the selected project, the ones
  * opened recently and, while all of them fit on the first page, the rest by
- * name, with Projects beneath.
+ * name, with New project beneath.
  */
 describe("project pill", () => {
   /** Opens the list from the pill once it names `name`. */
@@ -1329,7 +1418,7 @@ describe("project pill", () => {
     expect(within(list).queryByRole("separator")).not.toBeInTheDocument();
   });
 
-  it("opens on a search field above the selected project, the rest by name, and Projects", async () => {
+  it("opens on a search field above the selected project, the rest by name, and New project", async () => {
     server.use(
       http.get(MY_PROJECTS, () =>
         HttpResponse.json({
@@ -1350,13 +1439,16 @@ describe("project pill", () => {
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: "Find a project" })).toHaveFocus(),
     );
-    expect(rows(within(list).getByRole("group", { name: "Recent" }))).toEqual(["Delta · proj_2"]);
-    // By name, in any case, rather than in the order the server keeps them.
-    expect(rows(within(list).getByRole("group", { name: "Projects" }))).toEqual([
+    // The selected one, then the rest by name, in any case, rather than in the
+    // order the server keeps them.
+    expect(rows(list)).toEqual([
+      "Delta · proj_2",
       "alpha · proj_3",
       "River · proj_1",
+      "New project",
     ]);
-    expect(within(list).getByRole("option", { name: "All projects" })).toBeInTheDocument();
+    // One list, with no caption over any part of it.
+    expect(within(list).queryAllByRole("group", { name: /./ })).toHaveLength(0);
   });
 
   it("lists the projects opened recently after the selected one, while they are still there", async () => {
@@ -1382,11 +1474,12 @@ describe("project pill", () => {
     renderShell(scopedPath("/teams", "proj_2"));
 
     const { list } = await openList("Delta");
-    expect(rows(within(list).getByRole("group", { name: "Recent" }))).toEqual([
+    expect(rows(list)).toEqual([
       "Delta · proj_2",
       "alpha · proj_3",
+      "River · proj_1",
+      "New project",
     ]);
-    expect(rows(within(list).getByRole("group", { name: "Projects" }))).toEqual(["River · proj_1"]);
   });
 
   it("opens on the selected and recent projects alone once they run past one page", async () => {
@@ -1409,7 +1502,7 @@ describe("project pill", () => {
 
     const { list } = await openList("Delta");
     // The first page is only the oldest projects: listing it would say nothing.
-    expect(rows(list)).toEqual(["Delta · proj_2", "Zephyr · zephyr.example.com", "All projects"]);
+    expect(rows(list)).toEqual(["Delta · proj_2", "Zephyr · zephyr.example.com", "New project"]);
   });
 
   it("tells projects of one name apart by their site's host, or else their id", async () => {
@@ -1444,9 +1537,11 @@ describe("project pill", () => {
     renderShell(scopedPath("/teams", "proj_1"));
 
     const { list } = await openList("River");
-    expect(rows(within(list).getByRole("group", { name: "Projects" }))).toEqual([
+    expect(rows(list)).toEqual([
+      "River · proj_1",
       "maxtest1 · shop.example.com",
       "maxtest1 · proj_b",
+      "New project",
     ]);
   });
 
@@ -1615,7 +1710,7 @@ describe("project pill", () => {
 
     const { list } = await openList("River");
     await userEvent.keyboard("del");
-    await waitFor(() => expect(rows(list)).toEqual(["Delta · proj_2", "All projects"]));
+    await waitFor(() => expect(rows(list)).toEqual(["Delta · proj_2", "New project"]));
     await userEvent.keyboard("{Enter}");
 
     await waitFor(() =>
@@ -1659,7 +1754,7 @@ describe("project pill", () => {
     expect(pill).toHaveTextContent("Delta");
 
     // The match the server sent is what Enter picks, though it landed after
-    // the typing, while Projects was the only row to highlight.
+    // the typing, while New project was the only row to highlight.
     await waitFor(() => expect(zephyr).toHaveAttribute("aria-selected", "true"));
     await userEvent.keyboard("{Enter}");
     await waitFor(() =>
@@ -1684,8 +1779,8 @@ describe("project pill", () => {
     const { pill, list } = await openList("River");
     await userEvent.keyboard("zzz");
     expect(await within(list).findByText("No matching projects")).toBeInTheDocument();
-    // Projects stays beneath: a search that finds nothing is not a dead end.
-    expect(within(list).getByRole("option", { name: "All projects" })).toBeInTheDocument();
+    // New project stays beneath: a search that finds nothing is not a dead end.
+    expect(within(list).getByRole("option", { name: "New project" })).toBeInTheDocument();
 
     await userEvent.keyboard("{Escape}");
     await waitFor(() =>
@@ -1700,14 +1795,23 @@ describe("project pill", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens Projects from beneath the list", async () => {
+  it("opens the New project drawer from beneath the list", async () => {
     const router = renderShell(scopedPath("/teams", "proj_1"));
 
     const { list } = await openList("console-dev");
-    await userEvent.click(within(list).getByRole("option", { name: "All projects" }));
+    await userEvent.click(within(list).getByRole("option", { name: "New project" }));
 
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    // The list closes; the drawer opens in its place, over the screen it was
+    // opened on.
+    expect(await screen.findByRole("dialog", { name: "New project" })).toBeInTheDocument();
     expect(screen.queryByRole("listbox", { name: "Projects" })).not.toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/teams");
+
+    // Closed, it hands focus back to the pill its list hung from.
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Switch project: console-dev" })).toHaveFocus(),
+    );
   });
 
   it("says there are no projects instead of loading forever", async () => {

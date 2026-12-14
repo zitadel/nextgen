@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type FormEvent, Fragment, type ReactNode, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, type RefObject, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -34,16 +34,20 @@ export const SHEET_LEGEND = "font-serif text-sm leading-5 font-normal";
  *
  * Opened by its `trigger`, or, without one, by the caller through `open` and
  * `onOpenChange`: for a trigger inside a popover, which unmounts with it.
+ * Closing then leaves focus on `returnFocus`, the control the popover hangs
+ * from, since the drawer has no trigger of its own to hand it back to.
  */
 export function FormSheet({
   trigger,
   open: openProp,
   onOpenChange,
+  returnFocus,
   children,
 }: {
   trigger?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
   children: (close: () => void) => ReactNode;
 }) {
   const [openState, setOpenState] = useState(false);
@@ -59,7 +63,16 @@ export function FormSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-      <SheetContent side="right" showCloseButton={false} className="w-full gap-0 p-0 sm:max-w-130">
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 p-0 sm:max-w-130"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocus?.current) return;
+          event.preventDefault();
+          returnFocus.current.focus();
+        }}
+      >
         <Fragment key={opening.count}>{children(() => setOpen(false))}</Fragment>
       </SheetContent>
     </Sheet>

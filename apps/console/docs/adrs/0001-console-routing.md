@@ -325,6 +325,22 @@ the sidebar.
 > heading row that leads back to Teams. Its rows' paths carry `$teamId`, which
 > each link keeps from the URL.
 
+> **Amendment (2026-12-14):** the logo opens the selected project's Overview,
+> `/`, and Projects only while the platform project is the selection. With
+> several projects and no `?project=`, the `_authed` guard selects the one the
+> person opened last in this browser that they can still act on: one listed on
+> the first page of their projects, or read by id while more pages follow (a
+> refused one is forgotten). With none of those it goes to Projects as D22 and
+> D35 have it. Someone who may act on the platform project gets no such
+> default and lands on Projects. This replaces D24's logo. Inside a project
+> the bar starts with the project's pill; only someone who may act on the
+> platform project has the root, `Platform`, before it, which replaces D44's
+> `All projects` link there. The pill's list is one run of rows with no
+> sections, the platform first, and its footer is `New project`, which opens
+> the New project drawer; this replaces D24's `All projects` in the list and
+> D44's section for the platform. The team list has no heading row: the way
+> out of a team is the team switcher's `All teams` (Console ADR 0005 §2).
+
 ## Consequences
 
 - **One canonical router.** `main.tsx` renders the factory from `router.tsx`;

@@ -1,9 +1,9 @@
 # Console ADR 0005: Team navigation
 
 > **Status:** Accepted (§1 and §3, shipped with #1803); §2's sidebar is
-> accepted and built (amended 2026-12-07); §4 is a recorded target, decided
+> accepted and built (amended 2026-12-07, 2026-12-14); §4 is a recorded target, decided
 > when accounts matter
-> **Date:** 2026-10-21; accepted 2026-10-22; amended 2026-12-07
+> **Date:** 2026-10-21; accepted 2026-10-22; amended 2026-12-07, 2026-12-14
 > **Implementation state:** §3 is implemented. §2's sidebar, way back, top bar
 > and route are implemented, with Users and Team settings
 > (`src/routes/_authed/teams/$teamId/`), and replace §1's tabs. §2's
@@ -68,6 +68,11 @@ A refused member read costs the Users tab its list, not the page.
 > The sidebar is built now, with the pages a team has; the configuration
 > entries still wait for their team audience.
 
+> **Amended (2026-12-14):** the team's list first sat under a heading that
+> led back to Teams, and the team switcher listed the teams over an `Add team`
+> action. The list holds the team's pages only, and the way back is the team
+> switcher's `All teams`.
+
 Opening a team swaps the sidebar for the team's list, following Vercel's
 model:
 
@@ -81,12 +86,14 @@ model:
   and IdPs join as pages when they are built, never as tabs. Each
   configuration entry lists the project's resources and the team's overrides
   of them; an override is a resource whose `audience.team_ids` names the team.
-- **Way back:** the list's heading leads back to Teams, as the Project
-  settings heading leads back to the project (D40). The top bar's project
-  switcher still leads to the project; from a team's page it opens the new
+- **Way back:** the team switcher's `All teams` opens Teams, the list of
+  them; the team's list has no heading row. The top bar's project
+  switcher still leads to the project; from a team's page it opens the chosen
   project's Overview, since the team belongs to the one left behind.
-- **Top bar:** `Project ▾ / Team ▾`, two real switchers. Switching team keeps
-  the current section.
+- **Top bar:** `Project ▾ / Team ▾`, two real switchers, each a searchable
+  list. The team's finds a team by name or id and shows the id under each
+  name; beneath its rows are `All teams` and `New team`, which opens the Add
+  team drawer and then the new team. Switching team keeps the current section.
 - **Route:** the team id stays in the path (`/teams/$teamId/...`), so the
   view comes from the route, as the account list does (`app-shell.tsx`), and
   a team URL survives a refresh.
