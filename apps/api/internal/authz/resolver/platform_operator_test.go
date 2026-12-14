@@ -26,31 +26,26 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 		ObjectType:        "project",
 		Relation:          "editor",
 	}
-	asked := domain.AuthzPlatformCheckParams{
-		PlatformProjectID: "proj_platform",
-		UserID:            "user_op",
-		ObjectType:        "project",
-		Relation:          "editor",
-	}
 
-	setup := func(t *testing.T, allowed, foothold bool) *mocks.MockAuthzResolverStatements {
+	setup := func(t *testing.T, allowed, foothold, platformOp bool) *mocks.MockAuthzResolverStatements {
 		t.Helper()
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(allowed, foothold, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(allowed, foothold, platformOp, nil)
 		return stmts
 	}
 
-	t.Run("grants answer first and the operator path is not asked", func(t *testing.T) {
-		stmts := setup(t, true, true)
+	t.Run("grants answer first and keep PathGrant", func(t *testing.T) {
+		stmts := setup(t, true, true, false)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)
 		assert.Equal(t, resolver.PathGrant, path)
 	})
 
-	t.Run("an operator is allowed where no grant reaches", func(t *testing.T) {
-		stmts := setup(t, false, false)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(true, nil)
+	t.Run("an operator is allowed in one CheckAuthz round trip where no grant reaches", func(t *testing.T) {
+		// No CheckPlatformOperator expectation: CheckAuthz returns the operator
+		// verdict in the same round trip.
+		stmts := setup(t, false, false, true)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)
@@ -58,8 +53,7 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 	})
 
 	t.Run("anyone else keeps the grant answer", func(t *testing.T) {
-		stmts := setup(t, false, true)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(false, nil)
+		stmts := setup(t, false, true, false)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionForbidden, d)
@@ -83,8 +77,7 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 	}
 	for name, change := range ineligible {
 		t.Run(name+" never reaches the operator path", func(t *testing.T) {
-			stmts := setup(t, false, false)
-			// No CheckPlatformOperator expectation: gomock fails the test if it is asked.
+			stmts := setup(t, false, false, true)
 			d, path, err := resolver.New().CheckPath(t.Context(), stmts, change(operator))
 			require.NoError(t, err)
 			assert.Equal(t, resolver.DecisionNotFound, d)
@@ -93,8 +86,8 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 	}
 
 	t.Run("the answer is memoized with its path", func(t *testing.T) {
-		stmts := setup(t, false, false)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), asked).Return(true, nil).Times(1)
+		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, true, nil).Times(1)
 		r := resolver.New()
 		for range 2 {
 			d, path, err := r.CheckPath(t.Context(), stmts, operator)
@@ -102,6 +95,37 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 			assert.Equal(t, resolver.DecisionAllow, d)
 			assert.Equal(t, resolver.PathPlatformOperator, path)
 		}
+	})
+
+	t.Run("a resolved operator verdict is reused across projects and PlatformOperator calls", func(t *testing.T) {
+		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
+		// First check evaluates platform operator inline in CheckAuthz.
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Cond(func(p domain.AuthzCheckParams) bool {
+			return p.ProjectID == "proj_customer" && p.PlatformProjectID == "proj_platform"
+		})).Return(false, false, true, nil).Times(1)
+		// Second check on a different project omits PlatformProjectID because
+		// the operator verdict for (proj_platform, user_op, project, editor) is memoized.
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Cond(func(p domain.AuthzCheckParams) bool {
+			return p.ProjectID == "proj_other" && p.PlatformProjectID == ""
+		})).Return(false, false, false, nil).Times(1)
+
+		r := resolver.New()
+		d1, path1, err := r.CheckPath(t.Context(), stmts, operator)
+		require.NoError(t, err)
+		assert.Equal(t, resolver.DecisionAllow, d1)
+		assert.Equal(t, resolver.PathPlatformOperator, path1)
+
+		otherProj := operator
+		otherProj.ProjectID = "proj_other"
+		d2, path2, err := r.CheckPath(t.Context(), stmts, otherProj)
+		require.NoError(t, err)
+		assert.Equal(t, resolver.DecisionAllow, d2)
+		assert.Equal(t, resolver.PathPlatformOperator, path2)
+
+		// PlatformOperator for the same (objectType, relation) hits the memo too.
+		op, err := r.PlatformOperator(t.Context(), stmts, operator)
+		require.NoError(t, err)
+		assert.True(t, op)
 	})
 }
 
@@ -117,17 +141,20 @@ func TestPlatformOperator(t *testing.T) {
 		Relation:          "viewer",
 	}
 
-	t.Run("asks storage without a target project", func(t *testing.T) {
+	t.Run("asks storage without a target project and memoizes the result", func(t *testing.T) {
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
 		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
 			PlatformProjectID: "proj_platform",
 			UserID:            "user_op",
 			ObjectType:        "project",
 			Relation:          "viewer",
-		}).Return(true, nil)
-		ok, err := resolver.New().PlatformOperator(t.Context(), stmts, req)
-		require.NoError(t, err)
-		assert.True(t, ok)
+		}).Return(true, nil).Times(1)
+		r := resolver.New()
+		for range 2 {
+			ok, err := r.PlatformOperator(t.Context(), stmts, req)
+			require.NoError(t, err)
+			assert.True(t, ok)
+		}
 	})
 
 	t.Run("answers no for a user homed elsewhere without asking", func(t *testing.T) {

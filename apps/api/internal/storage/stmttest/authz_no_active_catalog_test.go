@@ -44,10 +44,15 @@ func TestAuthzResolver_NoActiveCatalogDenies(t *testing.T) {
 
 		// With the catalog active, the same params allow: the denial below
 		// comes from the missing catalog, not from the fixture.
-		allowed, foothold, err := d.stmts.CheckAuthz(ctx, params)
+		allowed, foothold, _, err := d.stmts.CheckAuthz(ctx, params)
 		require.NoError(t, err)
 		require.True(t, allowed)
 		require.True(t, foothold)
+		opCheckAllowed, opCheckFoothold, opCheckIsOp, err := d.stmts.CheckAuthz(ctx, listParams.AuthzCheckParams)
+		require.NoError(t, err)
+		require.False(t, opCheckAllowed)
+		require.False(t, opCheckFoothold)
+		require.True(t, opCheckIsOp)
 		isOperator, err := d.stmts.CheckPlatformOperator(ctx, operatorParams)
 		require.NoError(t, err)
 		require.True(t, isOperator)
@@ -60,10 +65,16 @@ func TestAuthzResolver_NoActiveCatalogDenies(t *testing.T) {
 			require.NoError(t, d.setCatalogStatus(context.Background(), domain.SystemCatalogID, domain.AuthzCatalogStatusActive))
 		})
 
-		allowed, foothold, err = d.stmts.CheckAuthz(ctx, params)
+		allowed, foothold, _, err = d.stmts.CheckAuthz(ctx, params)
 		require.NoError(t, err)
 		assert.False(t, allowed)
 		assert.True(t, foothold, "the foothold does not read the catalog")
+
+		opCheckAllowed, opCheckFoothold, opCheckIsOp, err = d.stmts.CheckAuthz(ctx, listParams.AuthzCheckParams)
+		require.NoError(t, err)
+		assert.False(t, opCheckAllowed)
+		assert.False(t, opCheckFoothold)
+		assert.False(t, opCheckIsOp)
 
 		isOperator, err = d.stmts.CheckPlatformOperator(ctx, operatorParams)
 		require.NoError(t, err)
