@@ -11,6 +11,7 @@
     "src/components.ts"
   ],
   "tsconfig": "tsconfig.lib.json",
+  "highlightLanguages": ["bash", "css", "html", "javascript", "json", "jsx", "markdown", "svelte", "ts", "tsx", "typescript"],
   "readme": "docs/cover.md",
   "out": "dist/api-docs"
 }
