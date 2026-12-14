@@ -477,6 +477,32 @@ describe("when another user signs in", () => {
     });
   });
 
+  accountTest("drops the data when a sign-out comes first", async ({ api, mount }) => {
+    api.use(http.get("*/users/*", () => new HttpResponse(null, { status: 500 })));
+    const element = mount("zitadel-my-accounts");
+    const drawn = await content(element);
+
+    clearSession();
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed", { detail: null }));
+    await shows(element, ".state", "You are not signed in.");
+    signInAs("user_other");
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed", { detail: null }));
+
+    await content(element);
+    expect(drawn.isConnected).toBe(false);
+  });
+
+  accountTest("hears a sign-out made elsewhere on the page", async ({ api, mount }) => {
+    api.use(http.get("*/users/*", () => new HttpResponse(null, { status: 500 })));
+    const element = mount("zitadel-my-accounts");
+    await content(element);
+
+    clearSession();
+    document.body.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true }));
+
+    await shows(element, ".state", "You are not signed in.");
+  });
+
   accountTest("refuses a save made with the data of the one before", async ({ api, mount }) => {
     api.use(
       http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "of_the_first" }), {

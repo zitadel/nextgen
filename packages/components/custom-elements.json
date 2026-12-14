@@ -7717,6 +7717,13 @@
             },
             {
               "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach."
+            },
+            {
+              "kind": "field",
               "name": "translations",
               "privacy": "protected",
               "readonly": true,
@@ -8510,7 +8517,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again."
@@ -8660,6 +8667,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -13128,6 +13146,16 @@
             },
             {
               "kind": "method",
+              "name": "reread",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Reads who is signed in again, as after another part of the page ended the session."
+            },
+            {
+              "kind": "method",
               "name": "hostConnected",
               "return": {
                 "type": {
@@ -16610,7 +16638,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -16776,6 +16804,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -17735,7 +17774,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -17901,6 +17940,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -18836,7 +18886,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -19002,6 +19052,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -19925,7 +19986,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -20091,6 +20152,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -21050,7 +21122,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -21216,6 +21288,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -22151,7 +22234,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -22317,6 +22400,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -23197,6 +23291,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
@@ -24118,7 +24223,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "description": "Starts over after the server refused a write whose data another sign-in had read, and has\nevery element of the page read who is signed in again.",
@@ -24284,6 +24389,17 @@
               "privacy": "protected",
               "readonly": true,
               "default": "new SessionController( this, () => this.resolve(), (key) => this.text(key), undefined, () => { this.identitySettled = true; }, )",
+              "inheritedFrom": {
+                "name": "ZitadelMyBase",
+                "module": "src/orchestrator/account/base.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onPageSignout",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads who is signed in again once another element of the page signed the visitor out, which\nthe tabs' announcement does not reach.",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"

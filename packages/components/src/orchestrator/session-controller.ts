@@ -149,6 +149,13 @@ export class SessionController implements ReactiveController {
   }
 
   /**
+   * Reads who is signed in again, as after another part of the page ended the session.
+   */
+  reread(): void {
+    this.onSessionChanged();
+  }
+
+  /**
    * Reads the identity and starts hearing other tabs' session changes.
    */
   hostConnected(): void {

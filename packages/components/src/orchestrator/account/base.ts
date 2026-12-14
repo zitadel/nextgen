@@ -136,6 +136,26 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
   );
 
   /**
+   * Reads who is signed in again once another element of the page signed the visitor out, which
+   * the tabs' announcement does not reach.
+   */
+  private readonly onPageSignout = (event: Event): void => {
+    if (event.composedPath()[0] !== this) {
+      this.session.reread();
+    }
+  };
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener("zitadel-signout", this.onPageSignout);
+  }
+
+  override disconnectedCallback(): void {
+    document.removeEventListener("zitadel-signout", this.onPageSignout);
+    super.disconnectedCallback();
+  }
+
+  /**
    * The dictionary and the language of the element.
    */
   protected readonly translations = new LocaleController(this, () => {

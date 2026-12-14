@@ -108,8 +108,8 @@ The page emits these events. They bubble out of the page, so listen on the eleme
 | Event | Detail | Fires when | SDK prop |
 | --- | --- | --- | --- |
 | `zitadel-profile-update` | `{ section, action }` | A write in a section succeeded. | `onProfileUpdate` (Qwik: `onProfileUpdate$`) |
-| `zitadel-signout` | `{ display, identifier, deleted }` | The visitor signed out, or deleted the account. `deleted` is `true` after a deletion. | `onSignout` |
-| `zitadel-session-error` | `{ status, code, message, phase }` | Loading the session or signing out failed. | `onSessionError` |
+| `zitadel-signout` | `{ display, identifier, deleted }` | The visitor signed out, or deleted the account. `deleted` is `true` after a deletion. | `onSignout` (Qwik: `onSignout$`) |
+| `zitadel-session-error` | `{ status, code, message, phase }` | Loading the session or signing out failed. | `onSessionError` (Qwik: `onSessionError$`) |
 
 `section` is the id of the section that changed, and `action` says what changed. A write that names no action reports `update`.
 

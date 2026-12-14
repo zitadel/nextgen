@@ -253,7 +253,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
    */
   override willUpdate(): void {
     super.willUpdate();
-    if (this.drawnFor && this.session.userId && this.drawnFor !== this.session.userId) {
+    if (this.drawnFor && this.drawnFor !== this.session.userId) {
       this.resetSections();
     }
     this.drawnFor = this.session.userId;
@@ -465,21 +465,23 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         this.patchState(section, { status: "ready", data, csrf });
       }
     } catch (error) {
+      if (isOutdated()) {
+        return;
+      }
       if (isNoSession(error)) {
         this.sessionEnded();
         return;
       }
-      if (!isOutdated()) {
-        this.patchState(section, { status: "error" });
-      }
+      this.patchState(section, { status: "error" });
     }
   }
 
   private async read<Result>(request: AccountRequest<Result>): Promise<Result> {
+    const user = this.session.userId;
     try {
       return await request(this.resolve().client, apiRequestInit);
     } catch (error) {
-      if (isNoSession(error)) {
+      if (this.session.userId === user && isNoSession(error)) {
         this.sessionEnded();
       }
       throw error;
@@ -514,7 +516,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         return false;
       }
       if (error instanceof AuthCsrfInvalidError) {
-        this.refuseStaleWrite();
+        await this.refuseStaleWrite();
         return false;
       }
       if (isNoSession(error)) {
@@ -537,8 +539,10 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       }
       return false;
     }
+    // The server made the change. With nobody signed in now, the section still reports it, as a
+    // deletion must; with another user signed in, nothing of it is theirs.
     if (this.session.userId !== user) {
-      return false;
+      return !this.session.userId;
     }
     this.patchState(section, {
       busy: false,
@@ -576,11 +580,13 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
    * Starts over after the server refused a write whose data another sign-in had read, and has
    * every element of the page read who is signed in again.
    */
-  private refuseStaleWrite(): void {
+  private async refuseStaleWrite(): Promise<void> {
     this.resetSections();
     this.staleWriteRefused = true;
     document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT, { detail: null }));
     this.requestUpdate();
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("section")?.focus();
   }
 
   /**
@@ -662,6 +668,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
 
   protected override sessionEnded(deleted = false): void {
     this.sectionStates.clear();
+    this.staleWriteRefused = false;
     super.sessionEnded(deleted);
   }
 }
