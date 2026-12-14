@@ -36691,32 +36691,18 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/proj-mismatch"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-origin_not_allowed"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-preview_not_live"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "proj.mismatch": "#/components/schemas/proj-mismatch",
-                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live"
+                  "proj.mismatch": "#/components/schemas/proj-mismatch"
                 }
               }
             },
             "examples": {
               "proj.mismatch": {
                 "$ref": "#/components/examples/proj-mismatch"
-              },
-              "proj.origin_not_allowed": {
-                "$ref": "#/components/examples/proj-origin_not_allowed"
-              },
-              "proj.preview_not_live": {
-                "$ref": "#/components/examples/proj-preview_not_live"
               }
             }
           }
@@ -36764,9 +36750,6 @@
                   "$ref": "#/components/schemas/rel-no_default"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-not_deployed"
-                },
-                {
                   "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
@@ -36774,7 +36757,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "rel.no_default": "#/components/schemas/rel-no_default",
-                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
@@ -36782,9 +36764,6 @@
             "examples": {
               "rel.no_default": {
                 "$ref": "#/components/examples/rel-no_default"
-              },
-              "rel.not_deployed": {
-                "$ref": "#/components/examples/rel-not_deployed"
               },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"

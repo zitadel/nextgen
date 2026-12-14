@@ -8,11 +8,14 @@ package service
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/zitadel/nextgen/api/internal/erroranalysis/testdata/fixture/domain"
 )
 
 type FixtureService interface {
+	PinnedEmpty() error
+	PinnedOther(mode string) error
 	AsPointerTarget() error
 	AsInCondition() error
 	AsTypeFirstResult() error
@@ -85,4 +88,18 @@ func (s *fixtureService) mutualB() error {
 		return domain.ErrFixtureB()
 	}
 	return s.MutualA()
+}
+
+func (s *fixtureService) PinnedEmpty() error { return s.byMode("") }
+
+func (s *fixtureService) PinnedOther(mode string) error { return s.byMode(mode) }
+
+// byMode reassigns its parameter the way RuntimeResolver.resolve trims its
+// origin, then answers each branch with its own error.
+func (s *fixtureService) byMode(mode string) error {
+	mode = strings.TrimSpace(mode)
+	if mode == "" {
+		return domain.ErrFixtureA()
+	}
+	return domain.ErrFixtureB()
 }

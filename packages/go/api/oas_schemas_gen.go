@@ -21479,10 +21479,9 @@ func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes() {}
 // CreateAuthAttemptConflict represents sum type.
 type CreateAuthAttemptConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           CreateAuthAttemptConflictType
-	RelNoDefault   RelNoDefault
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
+	Type         CreateAuthAttemptConflictType
+	RelNoDefault RelNoDefault
+	RelRevoked   RelRevoked
 }
 
 // CreateAuthAttemptConflictType is oneOf type of CreateAuthAttemptConflict.
@@ -21490,19 +21489,13 @@ type CreateAuthAttemptConflictType string
 
 // Possible values for CreateAuthAttemptConflictType.
 const (
-	RelNoDefaultCreateAuthAttemptConflict   CreateAuthAttemptConflictType = "rel.no_default"
-	RelNotDeployedCreateAuthAttemptConflict CreateAuthAttemptConflictType = "rel.not_deployed"
-	RelRevokedCreateAuthAttemptConflict     CreateAuthAttemptConflictType = "rel.revoked"
+	RelNoDefaultCreateAuthAttemptConflict CreateAuthAttemptConflictType = "rel.no_default"
+	RelRevokedCreateAuthAttemptConflict   CreateAuthAttemptConflictType = "rel.revoked"
 )
 
 // IsRelNoDefault reports whether CreateAuthAttemptConflict is RelNoDefault.
 func (s CreateAuthAttemptConflict) IsRelNoDefault() bool {
 	return s.Type == RelNoDefaultCreateAuthAttemptConflict
-}
-
-// IsRelNotDeployed reports whether CreateAuthAttemptConflict is RelNotDeployed.
-func (s CreateAuthAttemptConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedCreateAuthAttemptConflict
 }
 
 // IsRelRevoked reports whether CreateAuthAttemptConflict is RelRevoked.
@@ -21528,27 +21521,6 @@ func (s CreateAuthAttemptConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
 func NewRelNoDefaultCreateAuthAttemptConflict(v RelNoDefault) CreateAuthAttemptConflict {
 	var s CreateAuthAttemptConflict
 	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets CreateAuthAttemptConflict to RelNotDeployed.
-func (s *CreateAuthAttemptConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedCreateAuthAttemptConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if CreateAuthAttemptConflict is RelNotDeployed.
-func (s CreateAuthAttemptConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedCreateAuthAttemptConflict returns new CreateAuthAttemptConflict from RelNotDeployed.
-func NewRelNotDeployedCreateAuthAttemptConflict(v RelNotDeployed) CreateAuthAttemptConflict {
-	var s CreateAuthAttemptConflict
-	s.SetRelNotDeployed(v)
 	return s
 }
 
@@ -21578,10 +21550,8 @@ func (*CreateAuthAttemptConflict) createAuthAttemptRes() {}
 // CreateAuthAttemptForbidden represents sum type.
 type CreateAuthAttemptForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 CreateAuthAttemptForbiddenType
-	ProjMismatch         ProjMismatch
-	ProjOriginNotAllowed ProjOriginNotAllowed
-	ProjPreviewNotLive   ProjPreviewNotLive
+	Type         CreateAuthAttemptForbiddenType
+	ProjMismatch ProjMismatch
 }
 
 // CreateAuthAttemptForbiddenType is oneOf type of CreateAuthAttemptForbidden.
@@ -21589,24 +21559,12 @@ type CreateAuthAttemptForbiddenType string
 
 // Possible values for CreateAuthAttemptForbiddenType.
 const (
-	ProjMismatchCreateAuthAttemptForbidden         CreateAuthAttemptForbiddenType = "proj.mismatch"
-	ProjOriginNotAllowedCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateAuthAttemptForbidden   CreateAuthAttemptForbiddenType = "proj.preview_not_live"
+	ProjMismatchCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.mismatch"
 )
 
 // IsProjMismatch reports whether CreateAuthAttemptForbidden is ProjMismatch.
 func (s CreateAuthAttemptForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchCreateAuthAttemptForbidden
-}
-
-// IsProjOriginNotAllowed reports whether CreateAuthAttemptForbidden is ProjOriginNotAllowed.
-func (s CreateAuthAttemptForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedCreateAuthAttemptForbidden
-}
-
-// IsProjPreviewNotLive reports whether CreateAuthAttemptForbidden is ProjPreviewNotLive.
-func (s CreateAuthAttemptForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveCreateAuthAttemptForbidden
 }
 
 // SetProjMismatch sets CreateAuthAttemptForbidden to ProjMismatch.
@@ -21627,48 +21585,6 @@ func (s CreateAuthAttemptForbidden) GetProjMismatch() (v ProjMismatch, ok bool) 
 func NewProjMismatchCreateAuthAttemptForbidden(v ProjMismatch) CreateAuthAttemptForbidden {
 	var s CreateAuthAttemptForbidden
 	s.SetProjMismatch(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets CreateAuthAttemptForbidden to ProjOriginNotAllowed.
-func (s *CreateAuthAttemptForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedCreateAuthAttemptForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateAuthAttemptForbidden is ProjOriginNotAllowed.
-func (s CreateAuthAttemptForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedCreateAuthAttemptForbidden(v ProjOriginNotAllowed) CreateAuthAttemptForbidden {
-	var s CreateAuthAttemptForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets CreateAuthAttemptForbidden to ProjPreviewNotLive.
-func (s *CreateAuthAttemptForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveCreateAuthAttemptForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateAuthAttemptForbidden is ProjPreviewNotLive.
-func (s CreateAuthAttemptForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveCreateAuthAttemptForbidden(v ProjPreviewNotLive) CreateAuthAttemptForbidden {
-	var s CreateAuthAttemptForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 

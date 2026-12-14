@@ -5,6 +5,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -203,8 +204,35 @@ func (f *frame) walkStmts(list []ast.Stmt, sig *types.Signature, out codeSet) bo
 		if f.walkStmt(stmt, sig, out) {
 			changed = true
 		}
+		// What follows a statement that always leaves the function cannot
+		// run: a guard on a pinned parameter rules out the rest of the body.
+		if f.leaves(stmt) {
+			break
+		}
 	}
 	return changed
+}
+
+// leaves reports whether stmt always returns from the function, under the
+// constants the call site bound. It knows returns, blocks and if statements;
+// anything else is taken to fall through, which only keeps more codes.
+func (f *frame) leaves(stmt ast.Stmt) bool {
+	switch s := stmt.(type) {
+	case *ast.ReturnStmt:
+		return true
+	case *ast.BlockStmt:
+		return slices.ContainsFunc(s.List, f.leaves)
+	case *ast.IfStmt:
+		switch f.condValue(s.Cond) {
+		case condTrue:
+			return f.leaves(s.Body)
+		case condFalse:
+			return f.leaves(s.Else)
+		default:
+			return f.leaves(s.Body) && f.leaves(s.Else)
+		}
+	}
+	return false
 }
 
 func (f *frame) walkStmt(stmt ast.Stmt, sig *types.Signature, out codeSet) bool {

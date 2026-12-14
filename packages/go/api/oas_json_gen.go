@@ -35625,22 +35625,6 @@ func (s CreateAuthAttemptConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNotDeployedCreateAuthAttemptConflict:
-		e.FieldStart("code")
-		e.Str("rel.not_deployed")
-		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case RelRevokedCreateAuthAttemptConflict:
 		e.FieldStart("code")
 		e.Str("rel.revoked")
@@ -35686,9 +35670,6 @@ func (s *CreateAuthAttemptConflict) Decode(d *jx.Decoder) error {
 				case "rel.no_default":
 					s.Type = RelNoDefaultCreateAuthAttemptConflict
 					found = true
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedCreateAuthAttemptConflict
-					found = true
 				case "rel.revoked":
 					s.Type = RelRevokedCreateAuthAttemptConflict
 					found = true
@@ -35708,10 +35689,6 @@ func (s *CreateAuthAttemptConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case RelNoDefaultCreateAuthAttemptConflict:
 		if err := s.RelNoDefault.Decode(d); err != nil {
-			return err
-		}
-	case RelNotDeployedCreateAuthAttemptConflict:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
 			return err
 		}
 	case RelRevokedCreateAuthAttemptConflict:
@@ -35762,38 +35739,6 @@ func (s CreateAuthAttemptForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjOriginNotAllowedCreateAuthAttemptForbidden:
-		e.FieldStart("code")
-		e.Str("proj.origin_not_allowed")
-		{
-			s := s.ProjOriginNotAllowed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPreviewNotLiveCreateAuthAttemptForbidden:
-		e.FieldStart("code")
-		e.Str("proj.preview_not_live")
-		{
-			s := s.ProjPreviewNotLive
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -35823,12 +35768,6 @@ func (s *CreateAuthAttemptForbidden) Decode(d *jx.Decoder) error {
 				case "proj.mismatch":
 					s.Type = ProjMismatchCreateAuthAttemptForbidden
 					found = true
-				case "proj.origin_not_allowed":
-					s.Type = ProjOriginNotAllowedCreateAuthAttemptForbidden
-					found = true
-				case "proj.preview_not_live":
-					s.Type = ProjPreviewNotLiveCreateAuthAttemptForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -35845,14 +35784,6 @@ func (s *CreateAuthAttemptForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case ProjMismatchCreateAuthAttemptForbidden:
 		if err := s.ProjMismatch.Decode(d); err != nil {
-			return err
-		}
-	case ProjOriginNotAllowedCreateAuthAttemptForbidden:
-		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
-			return err
-		}
-	case ProjPreviewNotLiveCreateAuthAttemptForbidden:
-		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	default:

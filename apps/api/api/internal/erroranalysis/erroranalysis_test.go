@@ -178,6 +178,20 @@ func TestMutualRecursionDoesNotPoisonTheCache(t *testing.T) {
 	}
 }
 
+// TestPinnedBranchThatReturnsEndsTheWalk covers a guard clause on a parameter
+// the call site pinned to a constant: what follows the guard cannot run.
+func TestPinnedBranchThatReturnsEndsTheWalk(t *testing.T) {
+	cases := map[string][]string{
+		"PinnedEmpty": {"domain.ErrFixtureA"},
+		"PinnedOther": {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+	}
+	for name, want := range cases {
+		if got := fixtureErrors(t, name); !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
+
 // TestHandlerAuthzGatePropagatesResourceAccessErrors pins the call-site path
 // this PR relies on: Handler methods call requireProjectAccess with a package
 // resourceAccess row, the Handler wrapper forwards that row into the package
