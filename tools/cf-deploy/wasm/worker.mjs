@@ -213,6 +213,18 @@ async function serve(req, env, runtime) {
 export class Login extends DurableObject {
   runtime = new LoginRuntime(true);
 
+  // Colo this object runs in. An object never moves after creation.
+  async where() {
+    this.colo ??= (async () => {
+      const trace = await (await fetch("https://www.cloudflare.com/cdn-cgi/trace")).text();
+      return /^colo=(\w+)$/m.exec(trace)?.[1] ?? "";
+    })().catch((e) => {
+      this.colo = undefined;
+      throw e;
+    });
+    return this.colo;
+  }
+
   fetch(req) {
     if (req.headers.get("X-Nextgen-Database") !== "durable") {
       return new Response(null, { status: 403 });
@@ -221,12 +233,38 @@ export class Login extends DurableObject {
   }
 }
 
+// The database is in AWS eu-central-1 (Frankfurt). Location hints are best
+// effort and apply only when an object is created: "weur" never produced an
+// FRA object in 25 tries, "eeur" did in 14 of 20. Create candidates with
+// "eeur" and keep the first that runs in FRA. Unused candidates stay idle.
+const COLO = "FRA";
+const CANDIDATES = 12;
+let chosen;
+async function loginObject(env) {
+  const ns = env.LOGIN.jurisdiction("eu");
+  chosen ??= (async () => {
+    for (let i = 0; i < CANDIDATES; i++) {
+      const stub = ns.get(ns.idFromName(`${release.slot}:${i}`), { locationHint: "eeur" });
+      if ((await stub.where()) === COLO) return i;
+    }
+    throw Error("placement");
+  })().catch((e) => {
+    chosen = undefined;
+    throw e;
+  });
+  const i = await chosen;
+  return ns.get(ns.idFromName(`${release.slot}:${i}`));
+}
+
 const plain = new LoginRuntime(false);
 export default {
   async fetch(req, env) {
     if (req.headers.get("X-Nextgen-Database") === "durable") {
-      const ns = env.LOGIN.jurisdiction("eu");
-      return ns.get(ns.idFromName(release.slot), { locationHint: "weur" }).fetch(req);
+      try {
+        return await (await loginObject(env)).fetch(req);
+      } catch {
+        return new Response(null, { status: 503, headers: { "X-Nextgen-Wasm-Error": "placement" } });
+      }
     }
     return serve(req, env, plain);
   },

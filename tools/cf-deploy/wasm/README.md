@@ -91,13 +91,16 @@ deployment token does not need Hyperdrive management permissions.
 
 Use `durable` as an engine name. The runner prefixes the opt-in cookie with
 `do.`. After verifying and stripping the cookie, the API Worker sends the
-request through the private Wasm Worker to one EU Login object per release.
-The first lookup hints at Western Europe. Check the observed placement and
-database latency before interpreting results. The ordinary native route,
+request through the private Wasm Worker to an EU Login object in Frankfurt,
+next to the database. Location hints apply only when an object is created
+and are best effort: `weur` never landed in FRA in 25 tries, `eeur` did in
+14 of 20. The Worker creates candidates per release with `eeur`, asks each
+for its colo and uses the first one in FRA. It answers 503 with
+`X-Nextgen-Wasm-Error: placement` if none of 12 candidates lands there. The ordinary native route,
 direct Wasm and Hyperdrive modes remain available.
 
-The object owns the Go instance, callbacks and direct pgx pool. The pool
-verifies TLS, the preview database and role on connect. It allows two
+The object owns the Go instance, callbacks and direct pgx pool. The Worker
+runtime negotiates TLS (`startTls` with host verification). The pool checks the preview database and role on connect. It allows two
 connections, checks for idle clients every 15 seconds and retires them
 after a minute idle or ten minutes of age. An eviction or disconnect can
 force a new connection. Each object serializes requests while its Go
