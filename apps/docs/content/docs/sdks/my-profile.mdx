@@ -367,6 +367,8 @@ The SDKs read the profile through hooks, but they have no hook that changes it. 
 
 A password change keeps the caller's session token. A stolen copy of that cookie keeps working until the session ends. This is accepted, because renewing the token is future work.
 
+The server records a wrong current password, but does not limit the number of guesses. This is accepted until the server has a rate limiter that any method can use.
+
 A sign-in begun with the old password can finish after the change. It cannot make changes that need a recent sign-in. This is accepted. The full fix is a session-wide rule that ignores sign-ins older than the password. It is future work, in the session exchange and `endOtherSessionsAction`.
 
 Removing a passkey or a linked account does not sign any device out. This is accepted, because you can end a lost device's sessions on the Sessions screen.
