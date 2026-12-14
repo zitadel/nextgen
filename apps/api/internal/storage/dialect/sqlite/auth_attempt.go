@@ -88,7 +88,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 type authAttemptStatements struct{ statement }
 
 func newAuthAttemptStatements(client queryExecutor) authAttemptStatements {
-	return authAttemptStatements{statement: statement{client: client}}
+	return authAttemptStatements{client: client}
 }
 
 // CreateAuthAttempt implements [service.AuthAttemptStatements].

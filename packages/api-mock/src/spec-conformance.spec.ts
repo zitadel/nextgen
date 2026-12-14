@@ -892,6 +892,46 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(body.details.details).toContain('targets unknown step "missing"');
   });
 
+  test("POST /flow_definitions refuses sso_providers on a schema that does not enable sso, as the server does", async () => {
+    const schema = await fetch(`${API}/schemas?project_id=proj_conformance_sso`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        kind: "user-schema",
+        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+        objectType: "conformance-sso",
+        "x-auth-methods": { passkey: { enabled: true } },
+        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
+      }),
+    });
+    const { id } = (await schema.json()) as { id: string };
+    const flowDefinition = validFlowDefinitionBody();
+    flowDefinition.user_schema = id;
+    flowDefinition.steps = [
+      {
+        name: "identifier",
+        fields: ["email"],
+        sso_providers: ["google"],
+        actions: [{ name: "submit", kind: "submit", text_key: "submit", primary: true }],
+        transitions: { submit: { target: "done" }, sso_authenticated: { target: "done" } },
+      },
+      { name: "done", complete: "show" },
+    ];
+
+    const res = await fetch(`${API}/flow_definitions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ project_id: "proj_conformance_sso", flow_definition: flowDefinition }),
+    });
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string; details: { details: string } };
+    expect(body.code).toBe("flowdef.invalid");
+    expect(body.details.details).toBe(
+      'step "identifier": offers sso_providers but "sso" is not an enabled authentication method',
+    );
+  });
+
   test("POST /flow_definitions refuses a key the definition does not have, as the server does", async () => {
     const res = await fetch(`${API}/flow_definitions`, {
       method: "POST",
@@ -2312,6 +2352,59 @@ describe("api-mock releases and deployments", () => {
       })
     ).json()) as { policies: unknown[] };
     expect(listed.policies).toEqual([]);
+  });
+
+  test("evaluates an authentication policy on the stated checks, as the server counts them", async () => {
+    const project = await newProject("policy-evaluate-authentication");
+    const evaluate = (body: object): Promise<Response> =>
+      fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          policy: "authentication",
+          config: { mfa_enabled: true },
+          operation: "auth.attempt.hand_off",
+          ...body,
+        }),
+      });
+    const verified_at = "2026-04-28T15:32:00Z";
+    const password = { method: "password", verified_at };
+    const passkey = (user_verified: boolean): object => ({
+      method: "passkey",
+      verified_at,
+      payload: { method: "passkey", credential_id: "Y3JlZGVudGlhbDE", user_verified },
+    });
+    const decision = async (...completed_factors: object[]): Promise<unknown> =>
+      (await evaluate({ facts: { completed_factors } })).json();
+    const denied = { allowed: false, violations: { mfa: true } };
+
+    expect(await decision()).toEqual(denied);
+    expect(await decision(password)).toEqual(denied);
+    expect(await decision(passkey(false))).toEqual(denied);
+    expect(await decision({ method: "sso", verified_at }, passkey(false))).toEqual(denied);
+    expect(await decision(passkey(true))).toEqual({ allowed: true });
+    expect(await decision(password, passkey(false))).toEqual({ allowed: true });
+    expect(
+      await (await evaluate({ config: {}, facts: { completed_factors: [password] } })).json(),
+    ).toEqual({ allowed: true });
+
+    for (const malformed of [
+      { operation: undefined },
+      { operation: "user.create" },
+      { completed_factors: [] },
+      { facts: { completed_factors: [{ method: "passkey", verified_at }] } },
+      {
+        facts: {
+          completed_factors: [
+            { ...password, payload: (passkey(true) as { payload: object }).payload },
+          ],
+        },
+      },
+    ]) {
+      const res = await evaluate(malformed);
+      expect(res.status, JSON.stringify(malformed)).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
+    }
   });
 
   test("evaluates a client admission policy as the OAuth server would, fetching nothing", async () => {
@@ -3852,6 +3945,16 @@ describe("api-mock error paths — each refusal a handler names", () => {
         .replace(policy.id, "pol_missing")
         .replace(policy.revision_id, "polrev_missing");
       await expectRefusal(await send("GET", `${missing}?project_id=${id}`), 404, "pol.not_found");
+    }
+    for (const body of [
+      { policy: "authentication", config: { mfa_enabled: true } },
+      {
+        policy: "factor_enrollment",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      },
+    ]) {
+      const accepted = await send("POST", `/policies?project_id=${id}`, body);
+      expect(accepted.status, body.policy).toBe(201);
     }
   });
 

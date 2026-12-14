@@ -111,6 +111,29 @@ func TestBindPublicRequest_NoSlotIsNoop(t *testing.T) {
 	BindPublicRequest(t.Context(), "proj_1", "flow_1", "sess_1")
 }
 
+func TestBindPublicClient_StampsSlot(t *testing.T) {
+	ctx := WithActorSlot(t.Context())
+	BindPublicClient(ctx, "app_1")
+
+	slot, ok := ActorSlotFromContext(ctx)
+	require.True(t, ok)
+	assert.Equal(t, "app_1", slot.ClientID)
+	assert.False(t, slot.Authenticated)
+}
+
+func TestBindPublicClient_EmptyClientIsNoop(t *testing.T) {
+	ctx := WithActorSlot(t.Context())
+	BindPublicClient(ctx, "")
+
+	slot, ok := ActorSlotFromContext(ctx)
+	require.True(t, ok)
+	assert.Empty(t, slot.ClientID)
+}
+
+func TestBindPublicClient_NoSlotIsNoop(t *testing.T) {
+	BindPublicClient(t.Context(), "app_1")
+}
+
 func TestBindFlow_StampsOnlyTheFlowOfARequestWithNone(t *testing.T) {
 	ctx := WithActorSlot(t.Context())
 	slot, ok := ActorSlotFromContext(ctx)

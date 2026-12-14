@@ -4,6 +4,11 @@ description: |
   Payload for `user.updated`. The attribute rules are those of `user.created`:
   the keys written, plus values only for fields marked `x-audit`.
 properties:
+  schema_id:
+    type: string
+    description: |
+      The schema the update moved the user to. Absent when the user stayed on
+      their schema.
   attribute_keys:
     type: array
     items:

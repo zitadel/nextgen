@@ -47,9 +47,12 @@ func main() {
 ```
 
 Every operation answers one of its response types (`res` above): the
-successful one, or an error response the API documents, which is why the
-example asserts the type. The same code runs as `api/example_test.go` against a
-test server.
+successful one, or the error response for an HTTP status code the operation
+documents, such as `GetProjectNotFound`, which is why the example asserts the
+type. Each error response holds the errors that status can carry, told apart by
+their code. A status the operation does not document comes back as `err`, an
+`*api.ErrorDetailsStatusCode` with the status and the error body. The same
+code runs as `api/example_test.go` against a test server.
 
 The client is generated from the OpenAPI source in
 [`apps/api/api/openapi`](../../apps/api/api/openapi) by `turbo run generate

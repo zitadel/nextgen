@@ -187,7 +187,7 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
       // Browser-facing URLs (claim, dashboard) must use the host-visible port
       // published above, not the cloud default the server config falls back to.
       "--env",
-      `NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:${spec.port}`,
+      `NEXTGEN_SERVER_PUBLIC_BASE=http://127.0.0.1:${spec.port}`,
     ];
     // The platform project and the local admin travel together: the admin is a
     // user of that project. A caller that wants a bare single-project instance

@@ -192,11 +192,11 @@ export class Repository {
     return this.perform(new DiffSince(commit, paths, options));
   }
 
-  /** {@link diffSince}, uncoloured and split into one entry per changed file. */
+  /** {@link diffSince}, split into one entry per changed file. */
   diffFilesSince(
     commit: string,
     paths: readonly string[],
-    options: Omit<DiffOptions, "color"> = {},
+    options: DiffOptions = {},
   ): Promise<DiffedFile[] | null> {
     return this.perform(new DiffFilesSince(commit, paths, options));
   }

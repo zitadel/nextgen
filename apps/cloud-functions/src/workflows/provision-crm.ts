@@ -1,6 +1,7 @@
 import type { SignupAttribution } from "../contract";
 import type { Caller, CrmWrite } from "../ports";
 import { onboardingSystems } from "../systems";
+import { withOutcome } from "./outcome";
 
 /**
  * A person's records in the CRM (root ADR 084 §3, §7): their contact, to
@@ -19,9 +20,11 @@ import { onboardingSystems } from "../systems";
  */
 export async function provisionCrm(person: Caller, attribution?: SignupAttribution): Promise<void> {
   "use workflow";
-  const { contact_id } = await upsertContact(person, attribution);
-  await ensureLead(person, contact_id);
-  await subscribe(person);
+  await withOutcome("provision-crm", async () => {
+    const { contact_id } = await upsertContact(person, attribution);
+    await ensureLead(person, contact_id);
+    await subscribe(person);
+  });
 }
 
 async function upsertContact(

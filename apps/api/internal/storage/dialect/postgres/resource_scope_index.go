@@ -46,9 +46,7 @@ type resourceScopeStatements struct{ statement }
 
 func newResourceScopeStatements(client queryExecutor) resourceScopeStatements {
 	return resourceScopeStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

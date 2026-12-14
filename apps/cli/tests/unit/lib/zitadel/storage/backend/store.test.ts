@@ -725,6 +725,63 @@ describe("Store.inlineReferences", () => {
       },
     );
 
+    it.for([
+      "../../.env",
+      "../../.env.local",
+      "../../.ENV.production",
+      "../secret",
+      "../secret.tmp-abc",
+      "../local/runtime.json",
+    ])("refuses a reference to the secret file %s", async (ref, { dir, other }) => {
+      const { store } = open(dir, other);
+
+      const error = thrownBy(() => {
+        return store.inlineReferences(aBrandingReferencing(ref), "omit");
+      });
+
+      expect(error).toMatchObject({
+        message: `$file ${JSON.stringify(ref)} points at a secret file`,
+      });
+    });
+
+    it("refuses a reference through a symlink to a secret file", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      await project.write({ ".env.local": "TOKEN=x" });
+      await project.symlink(".env.local", TEMPLATE);
+
+      const error = thrownBy(() => {
+        return store.inlineReferences(aBrandingReferencing("./login.liquid"), "omit");
+      });
+
+      expect(error).toMatchObject({ message: '$file "./login.liquid" points at a secret file' });
+    });
+
+    it.for(["../../ENV~1.LOC", "../../.zitadel./secret", "./login.liquid::$DATA"])(
+      "refuses %s on Windows, which can read it as another file",
+      async (ref, { dir, other, terminal }) => {
+        const { store } = open(dir, other);
+        terminal.platform("win32");
+
+        const error = thrownBy(() => {
+          return store.inlineReferences(aBrandingReferencing(ref), "omit");
+        });
+
+        expect(error).toBeInstanceOf(ConfigError);
+        expect(error).toMatchObject({
+          message: `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
+        });
+      },
+    );
+
+    it("inlines .env.example, which holds no secret", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      await project.write({ ".env.example": "TOKEN=" });
+
+      const body = store.inlineReferences(aBrandingReferencing("../../.env.example"), "throw");
+
+      expect(Object.values(body)).toContain("TOKEN=");
+    });
+
     it("refuses a reference that climbs out of the project", async ({ dir, other }) => {
       const { store } = open(dir, other);
 

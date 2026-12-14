@@ -1,3 +1,4 @@
+import { Folder } from "@/lib/folder";
 import type { ServerAddresses } from "@/lib/environment";
 import { serverFlag } from "@/cli/core/flags";
 import type { BaseCommand } from "@/cli/core";
@@ -203,8 +204,8 @@ export function LocalServerCommand<TBase extends CommandClass<BaseCommand>>(
      * @param cwd - The folder; the command's own unless a caller names another.
      * @returns That folder's server.
      */
-    protected serverInThisFolder(cwd = this.cwd): LocalRuntime {
-      return LocalRuntime.forFolder(cwd, {
+    protected serverInThisFolder(cwd?: string): LocalRuntime {
+      return LocalRuntime.forFolder(cwd === undefined ? this.folder : Folder.of(cwd), {
         cliVersion: this.config.version,
         progress: (message) => {
           this.info(message);

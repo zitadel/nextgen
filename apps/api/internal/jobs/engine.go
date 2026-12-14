@@ -155,7 +155,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		var wg sync.WaitGroup
 		n := e.cfg.Concurrency
 		wg.Add(n)
-		for i := 0; i < n; i++ {
+		for range n {
 			go func() {
 				defer wg.Done()
 				e.poll(loopCtx)
@@ -354,10 +354,7 @@ func recordTakeLag(ctx context.Context, result domain.TakeResult, takenAt time.T
 	if !ok || runAt.IsZero() {
 		return
 	}
-	lag := takenAt.Sub(runAt)
-	if lag < 0 {
-		lag = 0
-	}
+	lag := max(takenAt.Sub(runAt), 0)
 	metrics.RecordJobTakeLag(ctx, takeName(result), lag)
 }
 

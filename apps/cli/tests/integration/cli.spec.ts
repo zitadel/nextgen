@@ -61,7 +61,7 @@ async function suggestedCommandIds(): Promise<Set<string>> {
 }
 
 /**
- * What a project's environment lacks when a deploy runs before setup, as the
+ * What a project's environment lacks when a deploy runs before the project exists, as the
  * envelope says it.
  */
 const CONSULTED = [
@@ -77,7 +77,7 @@ const CONSULTED = [
 /**
  * How the refusal tells the developer to give the project an id.
  */
-const NOT_SET_UP_HINT = `Consulted, in order: ${CONSULTED.join(", ")}. Set ZITADEL_PROJECT_ID in .env.development.local or the process environment, or run ${expectedPublicCliCommand("env add development")}.`;
+const NOT_SET_UP_HINT = `Consulted, in order: ${CONSULTED.join(", ")}. Set ZITADEL_PROJECT_ID in .env.development.local or the process environment, or create the project.`;
 
 /**
  * What the envelope says of a directory with no local server started in it.
@@ -106,7 +106,9 @@ describe("the cli", () => {
           code: "E_VALIDATION",
           message: "ZITADEL_PROJECT_ID is not set for the development environment",
           hint: NOT_SET_UP_HINT,
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
           details: {
             environment: "development",
             variable: "ZITADEL_PROJECT_ID",
@@ -131,7 +133,9 @@ describe("the cli", () => {
           code: "E_VALIDATION",
           message: "ZITADEL_PROJECT_ID is not set for the development environment",
           hint: NOT_SET_UP_HINT,
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
           details: {
             environment: "development",
             variable: "ZITADEL_PROJECT_ID",
@@ -156,7 +160,9 @@ describe("the cli", () => {
           code: "E_VALIDATION",
           message: "ZITADEL_PROJECT_ID is not set for the development environment",
           hint: NOT_SET_UP_HINT,
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
           details: {
             environment: "development",
             variable: "ZITADEL_PROJECT_ID",
@@ -169,7 +175,7 @@ describe("the cli", () => {
 
   describe("against a valid server", () => {
     describe("--json", () => {
-      it("names the failure when run before setup", async () => {
+      it("names the failure when run before the project exists", async () => {
         const app = await anApp();
 
         const result = await app.deploy();
@@ -182,7 +188,9 @@ describe("the cli", () => {
           code: "E_VALIDATION",
           message: "ZITADEL_PROJECT_ID is not set for the development environment",
           hint: NOT_SET_UP_HINT,
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
           details: {
             environment: "development",
             variable: "ZITADEL_PROJECT_ID",
@@ -199,12 +207,12 @@ describe("the cli", () => {
         expect(result).toFailWith("E_VALIDATION");
       });
 
-      it("points at setup as the way out", async () => {
+      it("points at project create as the way out", async () => {
         const app = await anApp();
 
         const result = await app.deploy();
 
-        expect(result).toSuggestExactly(`setup --cwd ${app.path}`);
+        expect(result).toSuggestExactly(`project create --origin '<url>' --cwd ${app.path}`);
       });
 
       it("has no server of its own when nothing names one", async () => {
@@ -225,11 +233,13 @@ describe("the cli", () => {
               message: "zitadel.json has not been created yet.",
             },
             next_actions: [
-              "From your app directory, run setup; the CLI will detect the framework or ask in an empty directory.",
+              "From your app's directory, create a project with the URL the app is served from, then deploy its configuration. An agent connected to Zitadel does it with the zitadel-add-login skill.",
             ],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --server local --cwd ${app.path}`),
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
             ],
           },
           warnings: [],
@@ -258,11 +268,13 @@ describe("the cli", () => {
               message: "zitadel.json has not been created yet.",
             },
             next_actions: [
-              "From your app directory, run setup; the CLI will detect the framework or ask in an empty directory.",
+              "From your app's directory, create a project with the URL the app is served from, then deploy its configuration. An agent connected to Zitadel does it with the zitadel-add-login skill.",
             ],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --server local --cwd ${app.path}`),
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
             ],
           },
           warnings: [],
@@ -295,7 +307,6 @@ describe("the cli", () => {
             next_actions: [],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --force --cwd ${app.path}`),
               expectedPublicCliCommand(`doctor --fix --cwd ${app.path}`),
             ],
           },
@@ -315,7 +326,7 @@ describe("the cli", () => {
         const suggested = await suggestedCommandIds();
 
         expect([...suggested].sort()).toEqual(
-          expect.arrayContaining(["deploy", "doctor", "setup"]),
+          expect.arrayContaining(["deploy", "doctor", "project:create"]),
         );
         for (const command of suggested) {
           expect(visible, `${command} is suggested but not a visible command`).toContain(command);
@@ -342,11 +353,13 @@ describe("the cli", () => {
               message: "zitadel.json has not been created yet.",
             },
             next_actions: [
-              "From your app directory, run setup; the CLI will detect the framework or ask in an empty directory.",
+              "From your app's directory, create a project with the URL the app is served from, then deploy its configuration. An agent connected to Zitadel does it with the zitadel-add-login skill.",
             ],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --server local --cwd ${app.path}`),
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
             ],
           },
           warnings: [],
@@ -406,11 +419,13 @@ describe("the cli", () => {
               message: "zitadel.json has not been created yet.",
             },
             next_actions: [
-              "From your app directory, run setup; the CLI will detect the framework or ask in an empty directory.",
+              "From your app's directory, create a project with the URL the app is served from, then deploy its configuration. An agent connected to Zitadel does it with the zitadel-add-login skill.",
             ],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --server local --cwd ${app.path}`),
+              expectedPublicCliCommand(
+                `project create --origin '<url>' --server local --cwd ${app.path}`,
+              ),
             ],
           },
           warnings: [],
@@ -485,10 +500,10 @@ describe("the cli", () => {
         const refusals = [
           [
             "a short typo of a subcommand",
-            ["env", "ad"],
-            "env:ad",
-            "env ad is not a zitadel command",
-            ["env add --help", "env --help"],
+            ["env", "lis"],
+            "env:lis",
+            "env lis is not a zitadel command",
+            ["env list --help", "env --help"],
             127,
           ],
           [
@@ -521,14 +536,6 @@ describe("the cli", () => {
             "policy:lst",
             "policy lst is not a zitadel command",
             ["policy list --help", "policy --help"],
-            127,
-          ],
-          [
-            "a typo of an alias",
-            ["ejct"],
-            "ejct",
-            "ejct is not a zitadel command",
-            ["eject --help"],
             127,
           ],
           [

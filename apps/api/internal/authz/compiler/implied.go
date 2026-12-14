@@ -3,6 +3,7 @@ package compiler
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/authz"
 	"github.com/zitadel/nextgen/internal/authz/profile"
@@ -107,12 +108,12 @@ func rewriteReadsTupleset(rewrite authz.Rewrite, name string) bool {
 }
 
 func impliedTuplesetNames() string {
-	names := ""
+	var names strings.Builder
 	for i, tupleset := range domain.AuthzImpliedTuplesets {
 		if i > 0 {
-			names += ", "
+			names.WriteString(", ")
 		}
-		names += tupleset.ObjectType + "#" + tupleset.Relation
+		names.WriteString(tupleset.ObjectType + "#" + tupleset.Relation)
 	}
-	return names
+	return names.String()
 }

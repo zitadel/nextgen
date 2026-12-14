@@ -277,7 +277,7 @@ func TestAuthAttemptService_VerifyProof_user_metrics(t *testing.T) {
 
 func TestFlowService_metrics(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
-	state := &flowengine.State{ProjectID: def.ProjectID, AuthAttemptID: "att-1", Progress: flowengine.Progress{DefinitionID: def.ID}}
+	state := &flowengine.State{ProjectID: def.ProjectID, AuthAttemptID: "att-1", DefinitionID: def.ID}
 	completeStep := &flowengine.Step{Name: "done", Complete: new(domain.FlowStepCompleteRedirect)}
 
 	for _, tc := range []struct {

@@ -38,7 +38,7 @@ export const test = base.extend<{
  * `test` that records what is said through `log` in every test, and stops recording when it ends.
  * `recorded` is the sink, as in `test`, to read the lines or to stop it early.
  */
-export const recording = test.extend<{ listening: RecordedLog }>({
+const recording = test.extend<{ listening: RecordedLog }>({
   listening: [
     async ({ recorded }, use) => {
       await use(recorded);

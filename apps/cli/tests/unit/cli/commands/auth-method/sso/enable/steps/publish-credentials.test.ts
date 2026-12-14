@@ -9,6 +9,7 @@ import { Connection } from "@/lib/zitadel";
 import { anAcmeSsoConnection } from "@tests/helpers/connections";
 import { clientId, clientSecret } from "@tests/helpers/idp-values";
 import { aSuggest } from "@tests/helpers/suggestions";
+import { Folder } from "@/lib/folder";
 
 describe("PublishCredentials", () => {
   it("stops the run when it was interrupted while publishing, so no file is written", async () => {
@@ -26,7 +27,7 @@ describe("PublishCredentials", () => {
         projectId: "proj_1",
         server: "http://localhost:1",
         environment: await Environment.resolve({
-          cwd: "/tmp/app",
+          folder: Folder.of("/tmp/app"),
           env: {},
           servers: ZitadelRuntime,
         }),

@@ -22,7 +22,7 @@ FROM idp_identity_links`
 type idpIdentityLinkStatements struct{ statement }
 
 func newIDPIdentityLinkStatements(client queryExecutor) idpIdentityLinkStatements {
-	return idpIdentityLinkStatements{statement: statement{client: client}}
+	return idpIdentityLinkStatements{client: client}
 }
 
 // CreateIDPIdentityLink implements [service.IDPIdentityLinkStatements].

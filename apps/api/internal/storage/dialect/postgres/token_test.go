@@ -73,7 +73,7 @@ func TestTokenStatements_CRUD_OIDCAccessToken(t *testing.T) {
 	require.NoError(t, testPool.CreateToken(t.Context(), tok))
 	requireGeneratedTokenID(t, tok.TokenID)
 	t.Cleanup(func() {
-		_ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+		_, _ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 	})
 
 	got, err := testPool.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -97,7 +97,8 @@ func TestTokenStatements_CRUD_OIDCAccessToken(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed.Items, 1)
 
-	require.NoError(t, testPool.DeleteTokenByID(t.Context(), projectID, tok.TokenID))
+	_, err = testPool.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
+	require.NoError(t, err)
 
 	_, err = testPool.GetTokenByID(t.Context(), projectID, tok.TokenID)
 	assert.ErrorIs(t, err, new(database.NoRowFoundError))
@@ -118,7 +119,7 @@ func TestTokenStatements_SessionToken(t *testing.T) {
 	require.NoError(t, testPool.CreateToken(t.Context(), tok))
 	requireGeneratedTokenID(t, tok.TokenID)
 	t.Cleanup(func() {
-		_ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+		_, _ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 	})
 
 	got, err := testPool.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -145,7 +146,7 @@ func TestTokenStatements_SAMLAssertion(t *testing.T) {
 	require.NoError(t, testPool.CreateToken(t.Context(), tok))
 	requireGeneratedTokenID(t, tok.TokenID)
 	t.Cleanup(func() {
-		_ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+		_, _ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 	})
 
 	got, err := testPool.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -173,7 +174,7 @@ func TestTokenStatements_PersonalAccessToken(t *testing.T) {
 	require.NoError(t, testPool.CreateToken(t.Context(), tok))
 	requireGeneratedTokenID(t, tok.TokenID)
 	t.Cleanup(func() {
-		_ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+		_, _ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 	})
 
 	got, err := testPool.GetTokenByID(t.Context(), projectID, tok.TokenID)
@@ -220,7 +221,7 @@ func TestTokenStatements_CreateKeepsPresetTokenID(t *testing.T) {
 	}
 	require.NoError(t, testPool.CreateToken(t.Context(), tok))
 	t.Cleanup(func() {
-		_ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+		_, _ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 	})
 	assert.Equal(t, wantID, tok.TokenID)
 	got, err := testPool.GetTokenByID(t.Context(), projectID, wantID)
@@ -265,7 +266,7 @@ func TestTokenStatements_List_NextCursorRequiresOrderBy(t *testing.T) {
 		require.NoError(t, testPool.CreateToken(t.Context(), tok))
 		requireGeneratedTokenID(t, tok.TokenID)
 		t.Cleanup(func() {
-			_ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
+			_, _ = testPool.DeleteTokenByID(context.Background(), projectID, tok.TokenID)
 		})
 	}
 

@@ -64,6 +64,19 @@ export class SignIn {
   }
 
   /**
+   * The sign-in at `server` for this run, where one can be kept: a machine
+   * with no config directory has nobody signed in, which a command that only
+   * looks for a sign-in takes as that rather than as an error.
+   *
+   * @param server - The server's URL.
+   * @param run - The run's environment and signal.
+   * @returns The sign-in, or undefined when the machine has no config directory.
+   */
+  static findAt(server: string, run: SignInRun): SignIn | undefined {
+    return telemetryConfigDir(run.env) === undefined ? undefined : SignIn.at(server, run);
+  }
+
+  /**
    * Where the sign-ins are kept.
    *
    * @returns The file's path.

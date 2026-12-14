@@ -164,8 +164,7 @@ const captureFrames = 2 // Capture and NewReportLocation between caller and runt
 func deepestReportLocation(err error) *sloggcp.ReportLocation {
 	var deepest *sloggcp.ReportLocation
 	for err != nil {
-		var rle sloggcp.ReportLocationError
-		if errors.As(err, &rle) {
+		if rle, ok := errors.AsType[sloggcp.ReportLocationError](err); ok {
 			if loc := rle.ReportLocation(); loc != nil {
 				deepest = loc
 			}
@@ -179,10 +178,9 @@ func deepestStack(err error) *stack {
 	var deepest *stack
 	for err != nil {
 		var src stackSource
-		var ste sloggcp.StackTraceError
 		if errors.As(err, &src) && src.originStack() != nil {
 			deepest = src.originStack()
-		} else if errors.As(err, &ste) {
+		} else if ste, ok := errors.AsType[sloggcp.StackTraceError](err); ok {
 			if trace, ok := ste.StackTrace(); ok && len(trace) > 0 {
 				deepest = &stack{text: trace}
 			}

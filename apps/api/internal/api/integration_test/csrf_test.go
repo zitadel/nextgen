@@ -198,14 +198,14 @@ func TestSessionCSRF(t *testing.T) {
 			api.CreateTeamParams{ProjectID: api.ProjectID(home.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.CreateTeamForbidden{}, team, helpers.MustMarshal(t, team))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), team.(*api.CreateTeamForbidden).Code)
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(team.(*api.CreateTeamForbidden).Type))
 
 		patch := &api.PatchMyUserRequest{}
 		require.NoError(t, patch.UnmarshalJSON([]byte(`{"attributes":{"nickname":"Myself"}}`)))
 		me, err := session.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyUserForbidden{}, me, helpers.MustMarshal(t, me))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), me.(*api.UpdateMyUserForbidden).Code)
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(me.(*api.UpdateMyUserForbidden).Type))
 
 		claim, err := session.CompleteProjectClaim(t.Context(), &api.CompleteClaimRequest{ChallengeID: "ch_any"},
 			api.CompleteProjectClaimParams{ProjectID: api.ProjectID(home.ID)})

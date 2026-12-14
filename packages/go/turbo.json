@@ -19,9 +19,15 @@
       "command": ["go", "vet", "./..."],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
     },
-    // The lint group: vet and format do the work. A Go module's task always
+    // Fails when go fix's modernizers would rewrite a file (`go fix ./...`
+    // applies them), as the server's `fix` does.
+    "fix": {
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    // The lint group: vet, fix and format do the work. A Go module's task always
     // gets turbo's built-in command (go vet for lint), hence the no-op.
-    "lint": { "extends": false, "dependsOn": ["vet", "format"], "command": ["node", "-e", "0"] },
+    "lint": { "extends": false, "dependsOn": ["vet", "fix", "format"], "command": ["node", "-e", "0"] },
     "build": { "extends": false },
     // No coverage report here: `outputs` is the shared shape's Vitest file.
     "test": {

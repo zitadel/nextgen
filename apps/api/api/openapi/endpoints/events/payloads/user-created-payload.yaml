@@ -13,3 +13,8 @@ properties:
   attributes:
     type: object
     additionalProperties: true
+  lifecycle_owner_team_id:
+    type: string
+    description: |
+      The team that owns the user's lifecycle, set when the user was created
+      with `lifecycle_owner_team_id`. Absent for a self-owned user.

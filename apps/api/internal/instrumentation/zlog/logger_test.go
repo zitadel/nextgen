@@ -37,8 +37,8 @@ func TestNewLogger_carriesServiceAndVersion(t *testing.T) {
 
 // A stream's attributes never land on one of the line's own top-level keys:
 // the service stream's group sat on service, and in the JSON line the later
-// object overrode the service string every line carries, so Datadog filed the
-// line under the object instead of the server's service.
+// object overrode the service string every line carries, so a log backend filed
+// the line under the object instead of the server's service.
 func TestWithStream_keepsLineKeys(t *testing.T) {
 	for _, stream := range zlog.StreamValues() {
 		t.Run(stream.String(), func(t *testing.T) {
