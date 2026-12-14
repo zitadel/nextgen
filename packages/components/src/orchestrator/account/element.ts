@@ -66,6 +66,23 @@ export interface ZitadelSectionBusyDetail {
 }
 
 /**
+ * Tells the page that holds a section that the section started or stopped a write. The event does
+ * not bubble, so it reaches the page's own listeners only and never the document.
+ *
+ * @param target - The section element.
+ * @param detail - Which section, and whether it is busy now.
+ */
+function announceSectionBusy(target: EventTarget, detail: ZitadelSectionBusyDetail): void {
+  target.dispatchEvent(
+    new CustomEvent<ZitadelSectionBusyDetail>("account-section-busy", {
+      bubbles: false,
+      composed: false,
+      detail,
+    }),
+  );
+}
+
+/**
  * The detail of `zitadel-profile-update`: which section of the account area changed, and what the
  * visitor did to it.
  */
@@ -353,13 +370,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       ...patch,
     });
     if (patch.busy !== undefined && patch.busy !== wasBusy) {
-      this.dispatchEvent(
-        new CustomEvent<ZitadelSectionBusyDetail>("account-section-busy", {
-          bubbles: true,
-          composed: false,
-          detail: { section: section.id, busy: patch.busy },
-        }),
-      );
+      announceSectionBusy(this, { section: section.id, busy: patch.busy });
     }
     this.requestUpdate();
   }

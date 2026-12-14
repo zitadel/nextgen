@@ -13,6 +13,8 @@ import { stampExportparts } from "./exportparts.js";
 
 import "../atoms/index.js";
 
+const SECTION_BUSY = "account-section-busy";
+
 /**
  * Whether a section's own project setting is unset, so the page may hand it its own. A value the
  * page handed over earlier counts as unset too, so a change of the page's value reaches the section.
@@ -234,6 +236,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       this.selectFromHash();
       window.addEventListener("hashchange", this.onHashChange);
     }
+    this.addEventListener(SECTION_BUSY, this.onSectionBusy, { capture: true });
+    this.renderRoot.addEventListener(SECTION_BUSY, this.onSectionBusy, { capture: true });
   }
 
   override disconnectedCallback(): void {
@@ -241,6 +245,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     if (typeof window !== "undefined") {
       window.removeEventListener("hashchange", this.onHashChange);
     }
+    this.removeEventListener(SECTION_BUSY, this.onSectionBusy, { capture: true });
+    this.renderRoot.removeEventListener(SECTION_BUSY, this.onSectionBusy, { capture: true });
   }
 
   /**
@@ -297,7 +303,6 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     return html`
       <zl-page-shell
         ?data-widget=${this.variant !== "page"}
-        @account-section-busy=${this.onSectionBusy}
       >
         ${this.renderSlots()}
         <zl-card ?data-suppress-header=${this.suppressHeader}>

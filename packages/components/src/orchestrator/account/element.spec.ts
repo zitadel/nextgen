@@ -328,4 +328,42 @@ describe("<zitadel-my-*> element", () => {
     expect(succeeded).toBe(false);
     await shows(element, ".state", "You are not signed in.");
   });
+  it("keeps the busy signal of a write away from the document", async () => {
+    server.use(csrfAnswers());
+    let context: AccountSectionContext | undefined;
+    section = listSection(
+      "first",
+      async () => ["a"],
+      (current) => {
+        context = current;
+      },
+    );
+    const element = mount();
+    await shows(element, '[data-list="first"]', "a");
+    const own: boolean[] = [];
+    const onElement = (event: Event) => {
+      own.push((event as CustomEvent<{ busy: boolean }>).detail.busy);
+    };
+    let documentHeard = 0;
+    const onDocument = () => {
+      documentHeard += 1;
+    };
+    element.addEventListener("account-section-busy", onElement);
+    document.addEventListener("account-section-busy", onDocument);
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const writing = context?.write(() => pending);
+
+      expect(own).toEqual([true]);
+      expect(documentHeard).toBe(0);
+      release();
+      await writing;
+    } finally {
+      element.removeEventListener("account-section-busy", onElement);
+      document.removeEventListener("account-section-busy", onDocument);
+    }
+  });
 });

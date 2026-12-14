@@ -8658,9 +8658,6 @@
               }
             },
             {
-              "name": "account-section-busy"
-            },
-            {
               "name": "zl-session-ended",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
@@ -9004,7 +9001,7 @@
           "type": {
             "text": "AccountSection<readonly ListMyPasskeys200PasskeysItem[]>"
           },
-          "default": "{ id: \"passkeys\", title: \"account.passkeys.title\", styles: css` ${listStyles} .passkey-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: ${t.spacing[\"2\"]}; } .passkey-form zl-field { flex: 1 1 12rem; } `, load(context) { return context.read((client, init) => { return listPasskeys(client, context.projectId, init); }); }, render(passkeys, context) { return html` ${ passkeys.length === 0 ? html`<slot name=\"empty\" data-empty><p part=\"note\" class=\"account-note\">${context.text(\"account.passkeys.empty\")}</p></slot>` : html`<ul part=\"list\" class=\"account-list\"> ${passkeys.map((passkey) => { return renderPasskey(passkey, context); })} </ul>` } <form part=\"form\" class=\"passkey-form\" data-add-form @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const name = nameOf(form); void context .write( (client, init) => { return register(client, context.projectId, name, init); }, { errorMessage: (error) => addRefusal(context, error), successMessage: context.text(\"account.passkeys.saved\"), action: \"add\", }, ) .then((added) => { if (added) { form.reset(); } }); }} > <zl-field part=\"control\" name=\"name\" data-name label=${context.text(\"account.passkeys.name_optional\")} ></zl-field> <zl-button part=\"action\" type=\"submit\" data-add size=\"small\" label=${context.text(\"account.passkeys.add\")} .disabled=${context.busy} ></zl-button> </form> `; }, }",
+          "default": "{ id: \"passkeys\", title: \"account.passkeys.title\", styles: css` ${listStyles} .passkey-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: ${t.spacing[\"2\"]}; } .passkey-form zl-field { flex: 1 1 12rem; } `, load(context) { return context.read((client, init) => { return listPasskeys(client, context.projectId, init); }); }, render(passkeys, context) { return html` ${ passkeys.length === 0 ? html`<slot name=\"empty\" data-empty><p part=\"note\" class=\"account-note\">${context.text(\"account.passkeys.empty\")}</p></slot>` : html`<ul part=\"list\" class=\"account-list\"> ${passkeys.map((passkey) => { return renderPasskey(passkey, context); })} </ul>` } ${ context.signInRequired ? nothing : html`<form part=\"form\" class=\"passkey-form\" data-add-form @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const name = nameOf(form); void context .write( (client, init) => { return register(client, context.projectId, name, init); }, { errorMessage: (error) => addRefusal(context, error), successMessage: context.text(\"account.passkeys.saved\"), action: \"add\", }, ) .then((added) => { if (added) { form.reset(); } }); }} > <zl-field part=\"control\" name=\"name\" data-name label=${context.text(\"account.passkeys.name_optional\")} ></zl-field> <zl-button part=\"action\" type=\"submit\" data-add size=\"small\" label=${context.text(\"account.passkeys.add\")} .disabled=${context.busy} ></zl-button> </form>` } `; }, }",
           "description": "The passkeys the signed-in user can sign in with, with a way to add, rename and remove them."
         }
       ],
@@ -9029,7 +9026,7 @@
           "type": {
             "text": "AccountSection<PasswordData>"
           },
-          "default": "{ id: \"password\", title: \"account.password.title\", styles: css` ${listStyles} .password { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const state = await context.read((client, init) => { return readMyPasswordState(client, context.projectId, init); }); return { hasPassword: Boolean(state.set_at), enabled: state.enabled, }; }, render(data, context) { if (!data.enabled) { return html`<p part=\"state\" class=\"state\"> ${context.text(\"account.password.disabled\")} </p>`; } const label = data.hasPassword ? context.text(\"account.password.change\") : context.text(\"account.password.set\"); return html` <form part=\"form\" class=\"password\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; if (fieldsValid(context, form)) { context.confirm(\"change\"); } }} > ${ data.hasPassword ? html`<zl-field part=\"control\" name=\"current_password\" type=\"password\" label=${context.text(\"account.password.current\")} autocomplete=\"current-password\" required .passwordToggle=${true} ></zl-field>` : nothing } <zl-field part=\"control\" name=\"new_password\" type=\"password\" label=${context.text(\"account.password.new\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> <zl-field part=\"control\" name=\"repeat_password\" type=\"password\" label=${context.text(\"account.password.repeat\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> ${ context.confirming === \"change\" ? renderConfirmed(context, { key: \"change\", label, question: context.text(\"account.password.change_question\"), run: (event: Event) => { const form = (event.currentTarget as HTMLElement).closest(\"form\"); if (form) { void change(context, form); } }, }) : html`<zl-button part=\"action\" type=\"submit\" data-ask=\"change\" label=${label} .loading=${context.busy} ></zl-button>` } </form> `; }, }",
+          "default": "{ id: \"password\", title: \"account.password.title\", styles: css` ${listStyles} .password { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const state = await context.read((client, init) => { return readMyPasswordState(client, context.projectId, init); }); return { hasPassword: Boolean(state.set_at), enabled: state.enabled, }; }, render(data, context) { if (!data.enabled) { return html`<p part=\"state\" class=\"state\"> ${context.text(\"account.password.disabled\")} </p>`; } if (context.signInRequired) { return html``; } const label = data.hasPassword ? context.text(\"account.password.change\") : context.text(\"account.password.set\"); return html` <form part=\"form\" class=\"password\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; if (fieldsValid(context, form)) { context.confirm(\"change\"); } }} > ${ data.hasPassword ? html`<zl-field part=\"control\" name=\"current_password\" type=\"password\" label=${context.text(\"account.password.current\")} autocomplete=\"current-password\" required .passwordToggle=${true} ></zl-field>` : nothing } <zl-field part=\"control\" name=\"new_password\" type=\"password\" label=${context.text(\"account.password.new\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> <zl-field part=\"control\" name=\"repeat_password\" type=\"password\" label=${context.text(\"account.password.repeat\")} autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> ${ context.confirming === \"change\" ? renderConfirmed(context, { key: \"change\", label, question: context.text(\"account.password.change_question\"), run: (event: Event) => { const form = (event.currentTarget as HTMLElement).closest(\"form\"); if (form) { void change(context, form); } }, }) : html`<zl-button part=\"action\" type=\"submit\" data-ask=\"change\" label=${label} .loading=${context.busy} ></zl-button>` } </form> `; }, }",
           "description": "Changing the password of the signed-in user, or setting the first one."
         }
       ],
@@ -16611,13 +16608,6 @@
               }
             },
             {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
               "name": "zl-session-ended",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
@@ -17649,13 +17639,6 @@
               }
             },
             {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
               "name": "zl-session-ended",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
@@ -18663,13 +18646,6 @@
               }
             },
             {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
               "name": "zl-session-ended",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
@@ -19662,13 +19638,6 @@
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
-              }
-            },
-            {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
               }
             },
             {
@@ -20703,13 +20672,6 @@
               }
             },
             {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
               "name": "zl-session-ended",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
@@ -21717,13 +21679,6 @@
               }
             },
             {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
-              }
-            },
-            {
               "name": "zl-session-ended",
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
@@ -22035,7 +21990,7 @@
               "type": {
                 "text": "string"
               },
-              "privacy": "private",
+              "privacy": "protected",
               "default": "\"\"",
               "description": "The section whose write or sign-out is running, or empty. Its tab stays open; the others wait."
             },
@@ -22075,6 +22030,26 @@
                 }
               },
               "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "isTabDisabled",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "tab",
+                  "type": {
+                    "text": "MyTab"
+                  },
+                  "description": "The tab."
+                }
+              ],
+              "description": "Whether a tab is disabled: while a section writes, every tab but its own."
             },
             {
               "kind": "field",
@@ -23560,13 +23535,6 @@
               "inheritedFrom": {
                 "name": "ZitadelMyBase",
                 "module": "src/orchestrator/account/base.ts"
-              }
-            },
-            {
-              "name": "account-section-busy",
-              "inheritedFrom": {
-                "name": "ZitadelMyElement",
-                "module": "src/orchestrator/account/element.ts"
               }
             },
             {

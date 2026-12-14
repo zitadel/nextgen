@@ -6,6 +6,8 @@ import { html } from "lit";
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
 
+import type { AccountSection, AccountSectionContext } from "./account/section.js";
+import { ZitadelMyElement } from "./account/element.js";
 import type { MyTab } from "./account/registry.js";
 import { ZitadelMyProfile } from "./zitadel-my-profile.js";
 
@@ -26,11 +28,11 @@ const server = setupServer(
   ...setupMockHandlers().handlers,
 );
 
-let tabs: readonly MyTab[] = [];
+let tabs: readonly MyTab[] | undefined = [];
 
 class TestProfile extends ZitadelMyProfile {
   protected override get tabs(): readonly MyTab[] {
-    return tabs;
+    return tabs ?? super.tabs;
   }
 
   endSession(): void {
@@ -43,6 +45,40 @@ class TestProfile extends ZitadelMyProfile {
 }
 
 customElements.define("test-my-profile", TestProfile);
+
+let writerContext: AccountSectionContext | undefined;
+
+/** A nested section that lists one item and keeps the context it was drawn with. */
+function nestedSection(id: string, keep: (context: AccountSectionContext) => void): AccountSection {
+  return {
+    id,
+    title: `Title of ${id}`,
+    emptyMessage: `No ${id} yet.`,
+    load: async () => ["a"],
+    isEmpty: (data: readonly string[]) => data.length === 0,
+    render: (_data: readonly string[], context: AccountSectionContext) => {
+      keep(context);
+      return html`<p data-body=${id}>Body of ${id}</p>`;
+    },
+  };
+}
+
+class TestWriter extends ZitadelMyElement {
+  protected override get definition(): AccountSection {
+    return nestedSection("writer", (context) => {
+      writerContext = context;
+    });
+  }
+}
+
+class TestReader extends ZitadelMyElement {
+  protected override get definition(): AccountSection {
+    return nestedSection("reader", () => undefined);
+  }
+}
+
+customElements.define("test-my-writer", TestWriter);
+customElements.define("test-my-reader", TestReader);
 
 /** A tab whose body is a paragraph naming the tab. */
 function tab(id: string): MyTab {
@@ -360,5 +396,61 @@ describe("<zitadel-my-profile>", () => {
         "dark",
       );
     });
+  });
+  it("disables the other tabs while a nested section's real write runs", async () => {
+    server.use(http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })));
+    writerContext = undefined;
+    tabs = undefined;
+    const element = mount(
+      "<test-my-profile><test-my-writer></test-my-writer><test-my-reader></test-my-reader></test-my-profile>",
+    );
+    await vi.waitFor(() => {
+      expect(writerContext).toBeDefined();
+    });
+    const reader = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="reader"]');
+    const writer = () => element.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="writer"]');
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const writing = writerContext?.write(() => pending);
+    await element.updateComplete;
+
+    expect(reader()?.disabled).toBe(true);
+    expect(writer()?.disabled).toBe(false);
+    release();
+    await writing;
+    await element.updateComplete;
+    expect(reader()?.disabled).toBe(false);
+  });
+
+  it("keeps a nested section's busy signal away from the document", async () => {
+    server.use(http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf_test" })));
+    writerContext = undefined;
+    tabs = undefined;
+    const element = mount(
+      "<test-my-profile><test-my-writer></test-my-writer><test-my-reader></test-my-reader></test-my-profile>",
+    );
+    await vi.waitFor(() => {
+      expect(writerContext).toBeDefined();
+    });
+    let documentHeard = 0;
+    const onDocument = () => {
+      documentHeard += 1;
+    };
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    document.addEventListener("account-section-busy", onDocument);
+    try {
+      const writing = writerContext?.write(() => pending);
+      expect(documentHeard).toBe(0);
+      release();
+      await writing;
+    } finally {
+      document.removeEventListener("account-section-busy", onDocument);
+    }
   });
 });
