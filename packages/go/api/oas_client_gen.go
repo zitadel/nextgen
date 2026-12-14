@@ -2388,6 +2388,10 @@ type Invoker interface {
 	// request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
 	// so the session cookie is the only thing that guards it.
 	//
+	// The session that made the request stays signed in, but a password it set or changed is newer than
+	// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
+	// Until it does, such a change is refused with `user.sign_in_required`.
+	//
 	// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 	// `GET /sessions/me/csrf` returns.
 	//
@@ -24379,6 +24383,10 @@ func (c *Client) sendUpdateMyPasskey(ctx context.Context, request *UpdateMyPassk
 // transaction: a browser that signed in before the change is signed out, and the session that made the
 // request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
 // so the session cookie is the only thing that guards it.
+//
+// The session that made the request stays signed in, but a password it set or changed is newer than
+// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
+// Until it does, such a change is refused with `user.sign_in_required`.
 //
 // A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 // `GET /sessions/me/csrf` returns.
