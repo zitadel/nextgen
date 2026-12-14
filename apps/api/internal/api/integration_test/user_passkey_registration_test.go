@@ -194,7 +194,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, &api.FinishUserPasskeyRegistrationResponse{}, resp)
-		assert.Contains(t, helpers.MustMarshal(t, resp), "att.invalid_request", helpers.MustMarshal(t, resp))
+		assert.Contains(t, helpers.MustMarshal(t, resp), "att.not_found", helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("registration_id_is_invisible_on_the_attempt_surface", func(t *testing.T) {

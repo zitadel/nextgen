@@ -757,7 +757,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
 	})
 
-	t.Run("a linked account of a provider the deployed schema does not enable is refused when it is the last way in", func(t *testing.T) {
+	t.Run("a linked account of a provider the deployed schema does not enable can be dropped, as it is no way in", func(t *testing.T) {
 		deployed := newIdpFixture(t)
 		connection := deployed.create(t, helpers.OIDCConnection("google"))
 		other := helpers.OIDCConnection("github")
@@ -774,9 +774,9 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), dropped))
 		releaseOnlyGoogle(t, deployed, connection)
 
-		status, code := refusal(t, unlink(t, deployedClient(t, deployed, user.ID), dropped.ID))
-		assert.Equal(t, http.StatusConflict, status)
-		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
+		client := deployedClient(t, deployed, user.ID)
+		assert.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, dropped.ID))
+		assert.Empty(t, remaining(t, client))
 	})
 
 	t.Run("unlinking records the event", func(t *testing.T) {

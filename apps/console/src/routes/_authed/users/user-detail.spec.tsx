@@ -1656,7 +1656,11 @@ describe("user detail", () => {
     it.each([
       [
         "a password",
-        { password: { set_at: "2026-04-28T13:32:00Z", enabled: true }, passkeys: [], identityLinks: [] },
+        {
+          password: { set_at: "2026-04-28T13:32:00Z", enabled: true },
+          passkeys: [],
+          identityLinks: [],
+        },
       ],
       [
         "a passkey",
