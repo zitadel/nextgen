@@ -343,13 +343,15 @@ The account elements take no template. The login component's template is a serve
 
 ## Known limits and future work
 
-A nested section loads with the page, even when its tab is not selected,. A nested section that uses a different `configureZitadel` project can show the visitor as signed out, because it reads a session that belongs to that project.
+A nested section loads with the page, even when its tab is not selected. A nested section that uses a different `configureZitadel` project can show the visitor as signed out, because it reads a session that belongs to that project.
 
 The page cannot know in advance which sign-in methods the project has turned off. Each section learns this from its own request, so a section for a turned-off method shows its message after the page has loaded. A future list endpoint would let the page hide those sections up front.
 
 A visitor who navigates away or presses Back while a request is running still sends it. The server finishes the change, but the page does not show the result.
 
 A passkey added during a password change stays after the change. An email address can be changed without a fresh sign-in, because the details section does not ask for one.
+
+The account sections do not receive your project branding, so their light or dark mode does not follow it. Set `theme="light"` or `theme="dark"` on the component to match your app.
 
 The SDKs read the profile through hooks, but they have no hook that changes it. A change goes through a section or the API.
 
