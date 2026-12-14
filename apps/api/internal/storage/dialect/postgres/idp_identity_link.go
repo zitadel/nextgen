@@ -109,14 +109,6 @@ func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, pr
 	return nil
 }
 
-// LockUserSignInMethods implements [service.IDPIdentityLinkStatements]. It
-// takes the lock a password change takes, so an unlink and a password change
-// of one user do not run side by side.
-func (s idpIdentityLinkStatements) LockUserSignInMethods(ctx context.Context, projectID, userID string) error {
-	_, err := s.client.Exec(ctx, lockUserForPasswordStmt, projectID, userID)
-	return wrapError(err)
-}
-
 func scanIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error) {
 	link := new(domain.IDPIdentityLink)
 	if err := row.Scan(

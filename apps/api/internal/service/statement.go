@@ -440,10 +440,6 @@ type IDPIdentityLinkStatements interface {
 	// DeleteIDPIdentityLink removes the user's link with the given id. A link
 	// the user does not have returns *database.NoRowFoundError.
 	DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error
-	// LockUserSignInMethods serializes the changes to how one user signs in
-	// until the caller's transaction ends: a second caller waits here, then
-	// reads what the first one left. An unknown user locks nothing.
-	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
 	// ListIDPIdentityLinks pages the links matching filter. No match returns an
 	// empty page, so a caller needs UserExists to tell an unknown user from a
 	// user with no links.
@@ -805,6 +801,10 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserSignInMethods serializes the changes to how one user signs in
+	// until the caller's transaction ends: a second caller waits here, then
+	// reads what the first one left. An unknown user locks nothing.
+	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
 	// sessions and active memberships, and holds the rows until the
 	// transaction ends where the dialect locks rows. The caller holds the

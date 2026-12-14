@@ -111,13 +111,6 @@ func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, pr
 	return nil
 }
 
-// LockUserSignInMethods implements [service.IDPIdentityLinkStatements]. A
-// transaction already holds SQLite's one write lock from BEGIN IMMEDIATE, so
-// there is nothing further to take.
-func (s idpIdentityLinkStatements) LockUserSignInMethods(context.Context, string, string) error {
-	return nil
-}
-
 func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 	var (
 		link        domain.IDPIdentityLink

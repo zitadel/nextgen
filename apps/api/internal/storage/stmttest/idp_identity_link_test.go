@@ -336,11 +336,3 @@ func TestIDPIdentityLinkStatements_DeleteMissIsNoRowFound(t *testing.T) {
 		assert.NoError(t, err, "the link survives every refused delete")
 	})
 }
-
-func TestIDPIdentityLinkStatements_LockUserSignInMethods(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		f := newIDPIdentityLinkFixture(t, d.stmts)
-		assert.NoError(t, d.stmts.LockUserSignInMethods(t.Context(), f.projectID, f.userID))
-		assert.NoError(t, d.stmts.LockUserSignInMethods(t.Context(), f.projectID, "user_unknown"), "an unknown user locks nothing")
-	})
-}
