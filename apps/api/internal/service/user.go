@@ -1259,6 +1259,8 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // A password change keeps the caller's session token. A stolen copy of that
 // cookie keeps working until the session ends. This is accepted, because
 // renewing the token is future work.
+// Guesses of the current password are recorded but not limited. This is
+// accepted until the server has a rate limiter that any method can use.
 //
 // @param ctx the request context.
 // @param input the caller and the passwords; CurrentPassword is ignored when the
