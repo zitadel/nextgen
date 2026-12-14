@@ -573,7 +573,7 @@ type CompleteUserPasskeyRegistrationParams struct {
 	UserID UserID
 	// The `registration_id` that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returns.
-	RegistrationID string
+	RegistrationID AttemptID
 }
 
 func unpackCompleteUserPasskeyRegistrationParams(packed middleware.Parameters) (params CompleteUserPasskeyRegistrationParams) {
@@ -589,7 +589,7 @@ func unpackCompleteUserPasskeyRegistrationParams(packed middleware.Parameters) (
 			Name: "registration_id",
 			In:   "path",
 		}
-		params.RegistrationID = packed[key].(string)
+		params.RegistrationID = packed[key].(AttemptID)
 	}
 	return params
 }
@@ -674,17 +674,32 @@ func decodeCompleteUserPasskeyRegistrationParams(args [2]string, argsEscaped boo
 			})
 
 			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotRegistrationIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRegistrationIDVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
+				params.RegistrationID = AttemptID(paramsDotRegistrationIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.RegistrationID.Validate(); err != nil {
 					return err
 				}
-
-				params.RegistrationID = c
 				return nil
 			}(); err != nil {
 				return err
@@ -2211,7 +2226,7 @@ func decodeDeleteGrantParams(args [1]string, argsEscaped bool, r *http.Request) 
 type DeleteMyIdentityLinkParams struct {
 	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
 	// returns.
-	IdentityLinkID string
+	IdentityLinkID IdentityLinkID
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -2231,7 +2246,7 @@ func unpackDeleteMyIdentityLinkParams(packed middleware.Parameters) (params Dele
 			Name: "identity_link_id",
 			In:   "path",
 		}
-		params.IdentityLinkID = packed[key].(string)
+		params.IdentityLinkID = packed[key].(IdentityLinkID)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -2266,36 +2281,31 @@ func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.
 			})
 
 			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotIdentityLinkIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIdentityLinkIDVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.IdentityLinkID = c
+				params.IdentityLinkID = IdentityLinkID(paramsDotIdentityLinkIDVal)
 				return nil
 			}(); err != nil {
 				return err
 			}
 			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^idplink_[a-zA-Z0-9_-]+$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.IdentityLinkID)); err != nil {
-					return errors.Wrap(err, "string")
+				if err := params.IdentityLinkID.Validate(); err != nil {
+					return err
 				}
 				return nil
 			}(); err != nil {
@@ -2381,7 +2391,7 @@ func decodeDeleteMyIdentityLinkParams(args [1]string, argsEscaped bool, r *http.
 // DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
 type DeleteMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
-	PasskeyID string
+	PasskeyID PasskeyID
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -2401,7 +2411,7 @@ func unpackDeleteMyPasskeyParams(packed middleware.Parameters) (params DeleteMyP
 			Name: "passkey_id",
 			In:   "path",
 		}
-		params.PasskeyID = packed[key].(string)
+		params.PasskeyID = packed[key].(PasskeyID)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -2436,36 +2446,31 @@ func decodeDeleteMyPasskeyParams(args [1]string, argsEscaped bool, r *http.Reque
 			})
 
 			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.PasskeyID = c
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
 				return nil
 			}(); err != nil {
 				return err
 			}
 			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^upk_[a-zA-Z0-9_-]+$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.PasskeyID)); err != nil {
-					return errors.Wrap(err, "string")
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
 				}
 				return nil
 			}(); err != nil {
@@ -17814,7 +17819,7 @@ func decodeSubmitFlowStepParams(args [1]string, argsEscaped bool, r *http.Reques
 // UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
 type UpdateMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
-	PasskeyID string
+	PasskeyID PasskeyID
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//
@@ -17834,7 +17839,7 @@ func unpackUpdateMyPasskeyParams(packed middleware.Parameters) (params UpdateMyP
 			Name: "passkey_id",
 			In:   "path",
 		}
-		params.PasskeyID = packed[key].(string)
+		params.PasskeyID = packed[key].(PasskeyID)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -17869,36 +17874,31 @@ func decodeUpdateMyPasskeyParams(args [1]string, argsEscaped bool, r *http.Reque
 			})
 
 			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
 					return err
 				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.PasskeyID = c
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
 				return nil
 			}(); err != nil {
 				return err
 			}
 			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^upk_[a-zA-Z0-9_-]+$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.PasskeyID)); err != nil {
-					return errors.Wrap(err, "string")
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
 				}
 				return nil
 			}(); err != nil {

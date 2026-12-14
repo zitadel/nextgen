@@ -282,7 +282,7 @@ func (s *myUserService) PasswordSignInEnabled(context.Context, service.GetPasswo
 	return true, nil
 }
 
-func (s *myUserService) PasskeySignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+func (s *myUserService) PasskeySignInEnabled(context.Context, service.GetPasskeySignInInput) (bool, error) {
 	return true, nil
 }
 

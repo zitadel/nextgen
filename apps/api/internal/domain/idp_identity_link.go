@@ -15,7 +15,7 @@ type IDPIdentityLink struct {
 	ID           string
 	ConnectionID string
 	// ConnectionName is the display name of the connection, read from the
-	// newest revision of its document. Reads fill it; a write leaves it empty.
+	// newest revision of its document. Only the named list fills it.
 	ConnectionName string
 	// Subject is the provider's identifier for the account, compared as an
 	// exact string. Never empty.

@@ -17,11 +17,17 @@ const (
 
 	deleteIDPIdentityLinkStmt = `DELETE FROM idp_identity_links WHERE project_id = ? AND user_id = ? AND id = ?`
 
+	idpIdentityLinkColumns = `l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at`
+
+	idpIdentityLinkQuery = `SELECT ` + idpIdentityLinkColumns + `
+FROM idp_identity_links l`
+
 	// One row per link, joined to the newest revision of its connection, whose
 	// document carries the display name. The join and the newest check read the
 	// connection's revisions through the unique index on (project_id,
-	// connection_id, created_at), so the name costs no extra query.
-	idpIdentityLinkQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,` +
+	// connection_id, created_at), so the name costs no extra query. Only the
+	// list a person reads their links from needs it.
+	idpIdentityLinkNamedQuery = `SELECT ` + idpIdentityLinkColumns + `,` +
 		` COALESCE(json_extract(r.document, '$.display_name'), '')
 FROM idp_identity_links l
 JOIN idp_connection_revisions r
@@ -76,10 +82,19 @@ func (s idpIdentityLinkStatements) GetIDPIdentityLink(ctx context.Context, filte
 
 // ListIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
 func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkQuery, scanIDPIdentityLink, filter)
+}
+
+// ListNamedIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) ListNamedIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkNamedQuery, scanNamedIDPIdentityLink, filter)
+}
+
+func (s idpIdentityLinkStatements) listIDPIdentityLinks(ctx context.Context, query string, scan func(*sql.Rows) (*domain.IDPIdentityLink, error), filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
 	links, nextCursor, err := pagination.Page(filter.Pagination, idpidentitylink.Schema, func(limit uint32) ([]*domain.IDPIdentityLink, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, idpIdentityLinkQuery, filter, idpidentitylink.Schema); err != nil {
+		if err := compileRead(&compiler, query, filter, idpidentitylink.Schema); err != nil {
 			return nil, err
 		}
 		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
@@ -87,7 +102,7 @@ func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, fil
 			return nil, wrapError(err)
 		}
 		defer rows.Close()
-		links, err := collectRows(rows, scanIDPIdentityLink)
+		links, err := collectRows(rows, scan)
 		if err != nil {
 			return nil, wrapError(err)
 		}
@@ -111,14 +126,26 @@ func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, pr
 	return nil
 }
 
-// LockUserSignInMethods implements [service.IDPIdentityLinkStatements]. A
-// transaction already holds SQLite's one write lock from BEGIN IMMEDIATE, so
-// there is nothing further to take.
-func (s idpIdentityLinkStatements) LockUserSignInMethods(context.Context, string, string) error {
-	return nil
+func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
+	var (
+		link        domain.IDPIdentityLink
+		createdNano int64
+	)
+	if err := rows.Scan(
+		&link.ProjectID,
+		&link.ID,
+		&link.ConnectionID,
+		&link.Subject,
+		&link.UserID,
+		&createdNano,
+	); err != nil {
+		return nil, err
+	}
+	link.CreatedAt = timeFromUnixNano(createdNano)
+	return &link, nil
 }
 
-func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
+func scanNamedIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 	var (
 		link        domain.IDPIdentityLink
 		createdNano int64

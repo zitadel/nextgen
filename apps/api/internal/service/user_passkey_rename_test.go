@@ -17,18 +17,19 @@ import (
 
 // A person renames a passkey of theirs, and the rename is recorded with the
 // passkey's ID and never with its name.
-func TestRenameUserPasskeyAction(t *testing.T) {
+func TestRenamePasskeyUserAction(t *testing.T) {
 	t.Parallel()
 
 	const (
 		project = "proj_1"
 		user    = "user_1"
+		session = "sess_1"
 		passkey = "upk_1"
 	)
 	noRow := database.NewNoRowFoundError(nil)
-	rename := func(t *testing.T) *service.RenameUserPasskeyAction {
+	rename := func(t *testing.T) *service.RenamePasskeyUserAction {
 		t.Helper()
-		return service.NewRenameUserPasskeyAction(project, user, passkey, "Work laptop")
+		return service.NewRenamePasskeyUserAction(project, user, session, passkey, "Work laptop")
 	}
 
 	t.Run("a passkey the user does not have is not found", func(t *testing.T) {
@@ -68,6 +69,8 @@ func TestRenameUserPasskeyAction(t *testing.T) {
 		assert.Equal(t, "user_passkey", *event.EntityType)
 		require.NotNil(t, event.EntityID)
 		assert.Equal(t, passkey, *event.EntityID)
+		require.NotNil(t, event.SessionID)
+		assert.Equal(t, session, *event.SessionID)
 		assert.JSONEq(t, `{"user_id":"user_1","factor_id":"upk_1"}`, string(event.Payload))
 	})
 }

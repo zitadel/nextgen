@@ -842,9 +842,7 @@ func TestEndOtherSessionsAction(t *testing.T) {
 	t.Run("every session but the caller's ends, and each is recorded", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
-		events := f.ends("sess_own", "sess_other")
-		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(nil)
-		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_other").Return(nil)
+		events := f.ends("sess_other")
 
 		require.NoError(t, f.change(t))
 
@@ -856,21 +854,23 @@ func TestEndOtherSessionsAction(t *testing.T) {
 		assert.JSONEq(t, `{"reason":"revoked"}`, string((*events)[2].Payload))
 	})
 
-	t.Run("a session that ended in the meantime is not a failure", func(t *testing.T) {
+	t.Run("with no other session left, only the password is recorded", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
-		f.ends("sess_other")
-		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(domain.ErrSessionNotFound())
-		f.stmts.EXPECT().DeleteTokensBySessionID(gomock.Any(), "proj_1", "sess_other").Return(nil)
+		events := f.ends()
 
 		require.NoError(t, f.change(t))
+
+		require.Len(t, *events, 1)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordSet, (*events)[0].EventType)
 	})
 
-	t.Run("a session that cannot be ended fails the change", func(t *testing.T) {
+	t.Run("sessions that cannot be ended fail the change", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
-		f.ends("sess_other")
-		f.stmts.EXPECT().DeleteSessionByID(gomock.Any(), "proj_1", "sess_other").Return(errors.New("database is gone"))
+		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
+		f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return(nil, errors.New("database is gone"))
+		f.records()
 
 		assert.ErrorIs(t, f.change(t), domain.ErrInternal(nil))
 	})

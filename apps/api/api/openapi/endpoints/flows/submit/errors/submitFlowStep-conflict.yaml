@@ -11,12 +11,10 @@ content:
         - $ref: '../../../../components/schemas/errors/att-stale_challenge.yaml'
         - $ref: '../../../../components/schemas/errors/flow-restart_required.yaml'
         - $ref: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
-        - $ref: '../../../../components/schemas/errors/proj-last_owner.yaml'
         - $ref: '../../../../components/schemas/errors/rel-not_deployed.yaml'
         - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../components/schemas/errors/user-already_exists.yaml'
         - $ref: '../../../../components/schemas/errors/user-conflict.yaml'
-        - $ref: '../../../../components/schemas/errors/user-last_sign_in_method.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -27,12 +25,10 @@ content:
           att.stale_challenge: '../../../../components/schemas/errors/att-stale_challenge.yaml'
           flow.restart_required: '../../../../components/schemas/errors/flow-restart_required.yaml'
           flow.sso_user_schema_mismatch: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
-          proj.last_owner: '../../../../components/schemas/errors/proj-last_owner.yaml'
           rel.not_deployed: '../../../../components/schemas/errors/rel-not_deployed.yaml'
           rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
           user.already_exists: '../../../../components/schemas/errors/user-already_exists.yaml'
           user.conflict: '../../../../components/schemas/errors/user-conflict.yaml'
-          user.last_sign_in_method: '../../../../components/schemas/errors/user-last_sign_in_method.yaml'
     examples:
       att.already_handed_off:
         $ref: '../../../../components/examples/errors/att-already_handed_off.yaml'
@@ -48,8 +44,6 @@ content:
         $ref: '../../../../components/examples/errors/flow-restart_required.yaml'
       flow.sso_user_schema_mismatch:
         $ref: '../../../../components/examples/errors/flow-sso_user_schema_mismatch.yaml'
-      proj.last_owner:
-        $ref: '../../../../components/examples/errors/proj-last_owner.yaml'
       rel.not_deployed:
         $ref: '../../../../components/examples/errors/rel-not_deployed.yaml'
       rel.revoked:
@@ -58,5 +52,3 @@ content:
         $ref: '../../../../components/examples/errors/user-already_exists.yaml'
       user.conflict:
         $ref: '../../../../components/examples/errors/user-conflict.yaml'
-      user.last_sign_in_method:
-        $ref: '../../../../components/examples/errors/user-last_sign_in_method.yaml'

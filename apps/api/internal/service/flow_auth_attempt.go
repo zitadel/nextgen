@@ -281,7 +281,7 @@ func (a *FlowAuthAttempts) verifyPasskeyRegistration(ctx context.Context, in flo
 		ChallengeID: in.ChallengeID,
 		Proof: PasskeyRegistrationProof{
 			AttestationResponse: in.Proof,
-			CreateUser: func(ctx context.Context, userID string) ([]UserAction, error) {
+			CreateUser: func(ctx context.Context, userID string) (*CreateUserAction, error) {
 				// Spent once, before the user exists: a registration that
 				// fails after this still costs the proof, as a password
 				// sign-up's does.
@@ -292,7 +292,7 @@ func (a *FlowAuthAttempts) verifyPasskeyRegistration(ctx context.Context, in flo
 				if err := a.protection.Consume(ctx, signUp.State, signUp.GateProofs[domain.SignupGate]); err != nil {
 					return nil, err
 				}
-				return []UserAction{NewCreateUserAction(
+				return NewCreateUserAction(
 					CreateUserInput{
 						ProjectID:  in.ProjectID,
 						SchemaURL:  signUp.UserSchemaURL,
@@ -300,7 +300,7 @@ func (a *FlowAuthAttempts) verifyPasskeyRegistration(ctx context.Context, in flo
 						ID:         userID,
 					},
 					a.schemaStore,
-				)}, nil
+				), nil
 			},
 		},
 	})

@@ -157,7 +157,7 @@ delete:
   summary: Delete my account
   description: |
     Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`)
-    does: their sessions end, their credentials, memberships and grants go,
+    does. Their sessions end, their credentials, memberships and grants go,
     and it cannot be undone. The response clears the session cookie.
 
     The session must have signed in within the last 15 minutes, and since the

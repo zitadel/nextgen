@@ -121,6 +121,8 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		require.NoError(t, action(true).Apply(t.Context(), stmts))
 		require.Len(t, *events, 1)
 		assert.Equal(t, domain.EventTypeAuthFactorPasskeyRemoved, (*events)[0].EventType)
+		require.NotNil(t, (*events)[0].SessionID)
+		assert.Equal(t, session, *(*events)[0].SessionID)
 		assert.JSONEq(t, `{"user_id":"user_1","factor_id":"upk_1"}`, string((*events)[0].Payload))
 	})
 

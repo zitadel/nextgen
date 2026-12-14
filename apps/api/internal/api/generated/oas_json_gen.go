@@ -34556,54 +34556,6 @@ func (s CompleteMyPasskeyRegistrationBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_empty")
-		{
-			s := s.UserPasswordEmpty
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_policy_violation")
-		{
-			s := s.UserPasswordPolicyViolation
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_too_long")
-		{
-			s := s.UserPasswordTooLong
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -34645,15 +34597,6 @@ func (s *CompleteMyPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error {
 				case "user.invalid":
 					s.Type = UserInvalidCompleteMyPasskeyRegistrationBadRequest
 					found = true
-				case "user.password_empty":
-					s.Type = UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest
-					found = true
-				case "user.password_policy_violation":
-					s.Type = UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest
-					found = true
-				case "user.password_too_long":
-					s.Type = UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -34686,18 +34629,6 @@ func (s *CompleteMyPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case UserInvalidCompleteMyPasskeyRegistrationBadRequest:
 		if err := s.UserInvalid.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest:
-		if err := s.UserPasswordEmpty.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest:
-		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest:
-		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -36042,54 +35973,6 @@ func (s CompleteUserPasskeyRegistrationBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_empty")
-		{
-			s := s.UserPasswordEmpty
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_policy_violation")
-		{
-			s := s.UserPasswordPolicyViolation
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_too_long")
-		{
-			s := s.UserPasswordTooLong
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -36131,15 +36014,6 @@ func (s *CompleteUserPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error 
 				case "user.invalid":
 					s.Type = UserInvalidCompleteUserPasskeyRegistrationBadRequest
 					found = true
-				case "user.password_empty":
-					s.Type = UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest
-					found = true
-				case "user.password_policy_violation":
-					s.Type = UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest
-					found = true
-				case "user.password_too_long":
-					s.Type = UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -36172,18 +36046,6 @@ func (s *CompleteUserPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error 
 		}
 	case UserInvalidCompleteUserPasskeyRegistrationBadRequest:
 		if err := s.UserInvalid.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest:
-		if err := s.UserPasswordEmpty.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest:
-		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest:
-		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -87715,97 +87577,6 @@ func (s *GetFlowStepConflict) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetFlowStepConflict) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes GetFlowStepForbidden as json.
-func (s GetFlowStepForbidden) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case UserSignInRequiredGetFlowStepForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetFlowStepForbidden from json.
-func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetFlowStepForbidden to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredGetFlowStepForbidden
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case UserSignInRequiredGetFlowStepForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetFlowStepForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetFlowStepForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -184407,22 +184178,6 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjLastOwnerSubmitFlowStepConflict:
-		e.FieldStart("code")
-		e.Str("proj.last_owner")
-		{
-			s := s.ProjLastOwner
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case RelNotDeployedSubmitFlowStepConflict:
 		e.FieldStart("code")
 		e.Str("rel.not_deployed")
@@ -184487,22 +184242,6 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserLastSignInMethodSubmitFlowStepConflict:
-		e.FieldStart("code")
-		e.Str("user.last_sign_in_method")
-		{
-			s := s.UserLastSignInMethod
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -184550,9 +184289,6 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "flow.sso_user_schema_mismatch":
 					s.Type = FlowSSOUserSchemaMismatchSubmitFlowStepConflict
 					found = true
-				case "proj.last_owner":
-					s.Type = ProjLastOwnerSubmitFlowStepConflict
-					found = true
 				case "rel.not_deployed":
 					s.Type = RelNotDeployedSubmitFlowStepConflict
 					found = true
@@ -184564,9 +184300,6 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 					found = true
 				case "user.conflict":
 					s.Type = UserConflictSubmitFlowStepConflict
-					found = true
-				case "user.last_sign_in_method":
-					s.Type = UserLastSignInMethodSubmitFlowStepConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -184610,10 +184343,6 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		if err := s.FlowSSOUserSchemaMismatch.Decode(d); err != nil {
 			return err
 		}
-	case ProjLastOwnerSubmitFlowStepConflict:
-		if err := s.ProjLastOwner.Decode(d); err != nil {
-			return err
-		}
 	case RelNotDeployedSubmitFlowStepConflict:
 		if err := s.RelNotDeployed.Decode(d); err != nil {
 			return err
@@ -184628,10 +184357,6 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		}
 	case UserConflictSubmitFlowStepConflict:
 		if err := s.UserConflict.Decode(d); err != nil {
-			return err
-		}
-	case UserLastSignInMethodSubmitFlowStepConflict:
-		if err := s.UserLastSignInMethod.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -184726,22 +184451,6 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserSignInRequiredSubmitFlowStepForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -184780,9 +184489,6 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSubmitFlowStepForbidden
 					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredSubmitFlowStepForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -184811,10 +184517,6 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSubmitFlowStepForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredSubmitFlowStepForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -185338,43 +185040,11 @@ func (s SubmitFlowStepNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserIdentityLinkNotFoundSubmitFlowStepNotFound:
-		e.FieldStart("code")
-		e.Str("user.identity_link_not_found")
-		{
-			s := s.UserIdentityLinkNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case UserNotFoundSubmitFlowStepNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
 		{
 			s := s.UserNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasskeyNotFoundSubmitFlowStepNotFound:
-		e.FieldStart("code")
-		e.Str("user.passkey_not_found")
-		{
-			s := s.UserPasskeyNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -185427,14 +185097,8 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 				case "rel.not_found":
 					s.Type = RelNotFoundSubmitFlowStepNotFound
 					found = true
-				case "user.identity_link_not_found":
-					s.Type = UserIdentityLinkNotFoundSubmitFlowStepNotFound
-					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundSubmitFlowStepNotFound
-					found = true
-				case "user.passkey_not_found":
-					s.Type = UserPasskeyNotFoundSubmitFlowStepNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -185470,16 +185134,8 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 		if err := s.RelNotFound.Decode(d); err != nil {
 			return err
 		}
-	case UserIdentityLinkNotFoundSubmitFlowStepNotFound:
-		if err := s.UserIdentityLinkNotFound.Decode(d); err != nil {
-			return err
-		}
 	case UserNotFoundSubmitFlowStepNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserPasskeyNotFoundSubmitFlowStepNotFound:
-		if err := s.UserPasskeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -208056,54 +207712,6 @@ func (s VerifyAuthAttemptChallengeBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_empty")
-		{
-			s := s.UserPasswordEmpty
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_policy_violation")
-		{
-			s := s.UserPasswordPolicyViolation
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest:
-		e.FieldStart("code")
-		e.Str("user.password_too_long")
-		{
-			s := s.UserPasswordTooLong
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -208145,15 +207753,6 @@ func (s *VerifyAuthAttemptChallengeBadRequest) Decode(d *jx.Decoder) error {
 				case "user.invalid":
 					s.Type = UserInvalidVerifyAuthAttemptChallengeBadRequest
 					found = true
-				case "user.password_empty":
-					s.Type = UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest
-					found = true
-				case "user.password_policy_violation":
-					s.Type = UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest
-					found = true
-				case "user.password_too_long":
-					s.Type = UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -208186,18 +207785,6 @@ func (s *VerifyAuthAttemptChallengeBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case UserInvalidVerifyAuthAttemptChallengeBadRequest:
 		if err := s.UserInvalid.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest:
-		if err := s.UserPasswordEmpty.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest:
-		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
-			return err
-		}
-	case UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest:
-		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -208427,22 +208014,6 @@ func (s VerifyAuthAttemptChallengeNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserNotFoundVerifyAuthAttemptChallengeNotFound:
-		e.FieldStart("code")
-		e.Str("user.not_found")
-		{
-			s := s.UserNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -208472,9 +208043,6 @@ func (s *VerifyAuthAttemptChallengeNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundVerifyAuthAttemptChallengeNotFound
 					found = true
-				case "user.not_found":
-					s.Type = UserNotFoundVerifyAuthAttemptChallengeNotFound
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -208491,10 +208059,6 @@ func (s *VerifyAuthAttemptChallengeNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundVerifyAuthAttemptChallengeNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserNotFoundVerifyAuthAttemptChallengeNotFound:
-		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:

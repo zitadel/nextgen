@@ -1865,7 +1865,7 @@ func TestPasskeySignInDisabledIsReported(t *testing.T) {
 	}}}
 	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: release})
 
-	enabled, err := harness.EnsureUserService(t).PasskeySignInEnabled(ctx, service.GetPasswordInput{ProjectID: project.ID, UserID: user.ID})
+	enabled, err := harness.EnsureUserService(t).PasskeySignInEnabled(ctx, service.GetPasskeySignInInput{ProjectID: project.ID, UserID: user.ID})
 	require.NoError(t, err)
 	assert.False(t, enabled)
 }

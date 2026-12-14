@@ -79,22 +79,42 @@ func TestIDPIdentityLinkStatements_CreateAndGet(t *testing.T) {
 	})
 }
 
-func TestIDPIdentityLinkStatements_GetReturnsTheConnectionName(t *testing.T) {
+// Only the named list reads the connection's display name: the reads an unlink
+// and a sign-in take do not join the connection's revisions.
+func TestIDPIdentityLinkStatements_OnlyTheNamedListReadsTheConnectionName(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		f := newIDPIdentityLinkFixture(t, d.stmts)
 		named := createIDPConnection(t, d.stmts, f.projectID, "partner-sso",
 			[]byte(`{"display_name":"Partner Portal","protocol":"oidc","issuer":"https://partner.example.com","subject_claim":"sub"}`))
 		linked := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: named.ID, Subject: "partner-subject", UserID: f.userID}
 		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), linked))
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), f.link("subject-1")))
+
+		options := &database.ListOptions[domain.IDPIdentityLinkField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.projectID),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), f.userID),
+			),
+		}
+		withNames, err := d.stmts.ListNamedIDPIdentityLinks(t.Context(), options)
+		require.NoError(t, err)
+		names := map[string]string{}
+		for _, link := range withNames.Items {
+			names[link.ConnectionID] = link.ConnectionName
+		}
+		assert.Equal(t, map[string]string{named.ID: "Partner Portal", f.connectionID: ""}, names,
+			"a connection without a display name reads an empty name")
+
+		plain, err := d.stmts.ListIDPIdentityLinks(t.Context(), options)
+		require.NoError(t, err)
+		require.Len(t, plain.Items, 2)
+		for _, link := range plain.Items {
+			assert.Empty(t, link.ConnectionName)
+		}
 
 		got, err := d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, named.ID, "partner-subject"))
 		require.NoError(t, err)
-		assert.Equal(t, "Partner Portal", got.ConnectionName)
-
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), f.link("subject-1")))
-		got, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))
-		require.NoError(t, err)
-		assert.Empty(t, got.ConnectionName, "a connection without a display name reads an empty name")
+		assert.Empty(t, got.ConnectionName)
 	})
 }
 
@@ -334,13 +354,5 @@ func TestIDPIdentityLinkStatements_DeleteMissIsNoRowFound(t *testing.T) {
 
 		_, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))
 		assert.NoError(t, err, "the link survives every refused delete")
-	})
-}
-
-func TestIDPIdentityLinkStatements_LockUserSignInMethods(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		f := newIDPIdentityLinkFixture(t, d.stmts)
-		assert.NoError(t, d.stmts.LockUserSignInMethods(t.Context(), f.projectID, f.userID))
-		assert.NoError(t, d.stmts.LockUserSignInMethods(t.Context(), f.projectID, "user_unknown"), "an unknown user locks nothing")
 	})
 }

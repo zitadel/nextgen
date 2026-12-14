@@ -96,8 +96,7 @@ func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParam
 		return nil, err
 	}
 	err = h.userService.DeleteMyUser(ctx, service.DeleteMyUserInput{
-		Self:      self,
-		SessionID: requestSessionID(ctx),
+		Self: self,
 	})
 	if err != nil {
 		return nil, err
@@ -602,9 +601,8 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 		return nil, err
 	}
 	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
-		Self:      self,
-		SessionID: requestSessionID(ctx),
-		LinkID:    params.IdentityLinkID,
+		Self:   self,
+		LinkID: string(params.IdentityLinkID),
 	})
 	if err != nil {
 		return nil, err
@@ -624,7 +622,7 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 	}
 	err = h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
 		Self:      self,
-		PasskeyID: params.PasskeyID,
+		PasskeyID: string(params.PasskeyID),
 		Name:      req.Name,
 	})
 	if err != nil {
@@ -647,7 +645,7 @@ func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string
 	if err == nil {
 		return resolved, nil
 	}
-	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrReleaseNoDefault().Code {
+	if errors.Is(err, domain.ErrReleaseNoDefault()) {
 		return ctx, nil
 	}
 	return nil, err

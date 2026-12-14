@@ -291,12 +291,18 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 	// The parked row is claimed before the user is created, so a concurrent
 	// request on the same attempt loses on the row (ErrSSOStateInvalid), not on
 	// a unique value, and is not mistaken for a collision.
-	actions := []UserAction{&ssoClaimAction{bind: bind}, createUser}
-	if in.Password != "" {
-		actions = append(actions, NewSetUserPasswordAction(SetPasswordInput{ProjectID: in.ProjectID, UserID: userID, Password: in.Password, NewUser: true}, r.hashers, r.passwords))
+	claim := &ssoClaimAction{bind: bind}
+	link := &ssoLinkAction{subject: in.Subject, bind: bind}
+	// Each action is an argument of its own, never a spread slice: the OpenAPI
+	// error analyzer reads their types here, and would otherwise credit this
+	// path with the errors of every user action.
+	if in.Password == "" {
+		err = r.users.ApplyActions(ctx, claim, createUser, link)
+	} else {
+		setPassword := NewSetUserPasswordAction(SetPasswordInput{ProjectID: in.ProjectID, UserID: userID, Password: in.Password, NewUser: true}, r.hashers, r.passwords)
+		err = r.users.ApplyActions(ctx, claim, createUser, setPassword, link)
 	}
-	actions = append(actions, &ssoLinkAction{subject: in.Subject, bind: bind})
-	if err := r.users.ApplyActions(ctx, actions...); err != nil {
+	if err != nil {
 		if unique, ok := errors.AsType[*database.UniqueError](err); ok {
 			// Audited like a create through the user API.
 			emitUserCreateFailedBestEffort(ctx, r.db.Statements(), in.ProjectID, unique)

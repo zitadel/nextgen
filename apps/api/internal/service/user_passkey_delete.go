@@ -105,6 +105,7 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 		EntityType: "user_passkey",
 		EntityID:   passkey.ID,
 		UserID:     o.UserID,
+		SessionID:  optionalString(o.SessionID),
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: passkey.ID,

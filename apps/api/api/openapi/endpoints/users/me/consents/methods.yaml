@@ -72,7 +72,7 @@ delete:
   x-zitadel-self: true
   summary: Revoke all my consents
   description: |
-    Disconnects every app at once: revokes all of the signed-in user's
+    Disconnects every app at once. It revokes all of the signed-in user's
     consents and ends every refresh token any client holds for the user,
     including the project's own clients that never asked for consent, and
     every authorization code not redeemed yet.

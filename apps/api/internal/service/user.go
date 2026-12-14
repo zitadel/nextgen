@@ -60,6 +60,8 @@ type SetPasswordInput struct {
 	// administrator must not learn whether a guess matches an old one. No
 	// caller sets it yet; the self-service change and reset journeys will.
 	SelfService bool
+	// SessionID is the session of a self-service set, which its event records.
+	SessionID string
 	// NewUser is true when the set is part of creating the user, who does not
 	// exist when the password is checked.
 	NewUser bool
@@ -102,34 +104,26 @@ type PatchMyUserInput struct {
 // UnlinkMyIdentityInput is a user removing a provider account from their own
 // user.
 type UnlinkMyIdentityInput struct {
-	// SessionID is the session of the request's cookie.
-	SessionID string
 	// Self is the caller, from their verified session (domain.SelfFromSession).
 	Self   domain.Self
 	LinkID string
 }
 
-// RecentSignInInput names the caller and the session they ask with.
+// RecentSignInInput names the caller, whose session is the one they ask with.
 type RecentSignInInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
 	Self domain.Self
-	// SessionID is the session of the request's cookie.
-	SessionID string
 }
 
 // DeleteMyUserInput is a user deleting their own account.
 type DeleteMyUserInput struct {
 	Self domain.Self
-	// SessionID is the session that asks, whose sign-in must be recent.
-	SessionID string
 }
 
 // DeleteMyPasskeyInput is a user removing one of their own passkeys.
 type DeleteMyPasskeyInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
-	Self domain.Self
-	// SessionID is the session of the request's cookie.
-	SessionID string
+	Self      domain.Self
 	PasskeyID string
 }
 
@@ -172,6 +166,15 @@ type ListPasskeysInput struct {
 type GetPasswordInput struct {
 	ProjectID string
 	UserID    string
+}
+
+// GetPasskeySignInInput names the user whose passkey sign-in is read.
+type GetPasskeySignInInput struct {
+	ProjectID string
+	UserID    string
+	// SchemaURL is the user's schema, when the caller has read the user; the
+	// user is then not read again.
+	SchemaURL string
 }
 
 type ListIdentityLinksInput struct {
@@ -266,7 +269,7 @@ type UserService interface {
 	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	// PasskeySignInEnabled reports whether the user's schema, in the release
 	// that serves the request, turns passkey sign-in on.
-	PasskeySignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
+	PasskeySignInEnabled(ctx context.Context, input GetPasskeySignInInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
@@ -465,7 +468,7 @@ func (s *userService) DeleteMyUser(ctx context.Context, input DeleteMyUserInput)
 
 	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
 	return s.ApplyActions(ctx,
-		NewRecentSignInUserAction(projectID, userID, input.SessionID),
+		NewRecentSignInUserAction(projectID, userID, input.Self.SessionID()),
 		NewDeleteUserAction(DeleteUserInput{ProjectID: projectID, UserID: userID}),
 	)
 }
@@ -1044,7 +1047,7 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 	ctx, end := startSpan(ctx, "UserService.ListIdentityLinks")
 	defer end(&err)
 
-	result, err := s.v2Pool.Statements().ListIDPIdentityLinks(
+	result, err := s.v2Pool.Statements().ListNamedIDPIdentityLinks(
 		ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
 			Filter: database.And(
 				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), input.ProjectID),
@@ -1283,7 +1286,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	var verifiedPasswordID string
 	if err == nil {
 		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
-			if de, ok := errors.AsType[domain.Error](err); ok && de.Code == domain.ErrUserPasswordInvalid().Code {
+			if errors.Is(err, domain.ErrUserPasswordInvalid()) {
 				return s.recordFailedPasswordCheck(ctx, input.Self, current.ID, err)
 			}
 			return err
@@ -1300,6 +1303,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		UserID:      userID,
 		Password:    input.NewPassword,
 		SelfService: true,
+		SessionID:   input.Self.SessionID(),
 	}, s.hashers, s.passwords)
 	set.replaces = &verifiedPasswordID
 	return s.ApplyActions(ctx,
@@ -1379,7 +1383,7 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 	return s.ApplyActions(ctx, NewUnlinkIdentityUserAction(
 		input.Self.ProjectID(),
 		input.Self.UserID(),
-		input.SessionID,
+		input.Self.SessionID(),
 		input.LinkID,
 		methods,
 	))
@@ -1390,7 +1394,7 @@ func (s *userService) RequireRecentSignIn(ctx context.Context, input RecentSignI
 	ctx, end := startSpan(ctx, "UserService.RequireRecentSignIn")
 	defer end(&err)
 
-	return requireRecentSignIn(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), input.Self.UserID(), input.SessionID)
+	return requireRecentSignIn(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID())
 }
 
 // DeleteMyPasskey implements [UserService]. The schema is read before the
@@ -1410,7 +1414,7 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 	return s.ApplyActions(ctx, NewDeletePasskeyUserAction(
 		input.Self.ProjectID(),
 		input.Self.UserID(),
-		input.SessionID,
+		input.Self.SessionID(),
 		input.PasskeyID,
 		methods,
 	))
@@ -1426,7 +1430,7 @@ func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskey
 	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
 	defer end(&err)
 
-	return s.ApplyActions(ctx, NewRenameUserPasskeyAction(input.Self.ProjectID(), input.Self.UserID(), input.PasskeyID, input.Name))
+	return s.ApplyActions(ctx, NewRenamePasskeyUserAction(input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID(), input.PasskeyID, input.Name))
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
@@ -1471,11 +1475,16 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 // @param input the project and the user.
 // @returns whether passkey sign-in is enabled for the user.
 // @throws domain.ErrUserNotFound when the user does not exist, or an internal error when the schema cannot be read.
-func (s *userService) PasskeySignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
+func (s *userService) PasskeySignInEnabled(ctx context.Context, input GetPasskeySignInInput) (_ bool, err error) {
 	ctx, end := startSpan(ctx, "UserService.PasskeySignInEnabled")
 	defer end(&err)
 
-	methods, err := s.pinnedSignInOf(ctx, input)
+	var methods PinnedSignIn
+	if input.SchemaURL == "" {
+		methods, err = s.pinnedSignInOf(ctx, GetPasswordInput{ProjectID: input.ProjectID, UserID: input.UserID})
+	} else {
+		methods, err = pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.ProjectID, input.SchemaURL)
+	}
 	return methods.Passkey, err
 }
 
@@ -1927,6 +1936,7 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 		EntityType: "user_password",
 		EntityID:   pw.ID,
 		UserID:     o.UserID,
+		SessionID:  optionalString(o.SessionID),
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: pw.ID,
@@ -1962,105 +1972,6 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 		return domain.ErrUserConflict()
 	}
 	return nil
-}
-
-// ---- Unlink Identity ACTION -----------------------------------------------------
-
-// UnlinkIdentityUserAction removes one provider account from a user, and
-// refuses when that account is the only way the user can sign in: a password
-// the schema lets them use, a passkey the schema lets them use, or another
-// linked account. It locks the user first, so two unlinks, or an unlink and a
-// password change, cannot each see a way left that the other removes.
-type UnlinkIdentityUserAction struct {
-	ProjectID string
-	UserID    string
-	// SessionID is the session that asks, which must have signed in recently.
-	SessionID string
-	LinkID    string
-
-	methods PinnedSignIn
-	// tokenProjectID is the project whose people hold personal access
-	// tokens; [userService.ApplyActions] sets it.
-	tokenProjectID string
-}
-
-// NewUnlinkIdentityUserAction returns the action that removes one of a user's
-// identity links. methods is the set of ways in the user's schema turns on:
-// only a method the schema enables counts as another way in.
-func NewUnlinkIdentityUserAction(projectID, userID, sessionID, linkID string, methods PinnedSignIn) *UnlinkIdentityUserAction {
-	return &UnlinkIdentityUserAction{
-		ProjectID: projectID,
-		UserID:    userID,
-		SessionID: sessionID,
-		LinkID:    linkID,
-		methods:   methods,
-	}
-}
-
-// EndPersonalAccessTokensIn names the project whose people hold personal
-// access tokens: removing a way to sign in ends theirs in its transaction
-// (ADR 095 §3).
-func (o *UnlinkIdentityUserAction) EndPersonalAccessTokensIn(projectID string) {
-	o.tokenProjectID = projectID
-}
-
-func (o *UnlinkIdentityUserAction) Prepare(context.Context) error { return nil }
-
-// Apply implements [UserAction]. Removing a passkey or a linked account does not
-// sign any device out. This is accepted, because you can end a lost device's
-// sessions on the Sessions screen.
-func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatements) error {
-	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-	}
-	if err := requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID); err != nil {
-		return err
-	}
-	link, err := stmts.GetIDPIdentityLink(ctx, database.And(
-		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), o.ProjectID),
-		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), o.UserID),
-		database.Equal(database.Col(domain.IDPIdentityLinkFieldID), o.LinkID),
-	))
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrUserIdentityLinkNotFound()
-		}
-		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-	}
-	left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
-		projectID:    o.ProjectID,
-		userID:       o.UserID,
-		PinnedSignIn: o.methods,
-	}, removedSignInMethod{linkID: link.ID})
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-	}
-	if !left {
-		return domain.ErrUserLastSignInMethod()
-	}
-	if err := stmts.DeleteIDPIdentityLink(ctx, o.ProjectID, o.UserID, link.ID); err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrUserIdentityLinkNotFound()
-		}
-		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-	}
-	if o.tokenProjectID != "" && o.ProjectID == o.tokenProjectID {
-		if err := endPersonalAccessTokens(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonIdentityUnlinked, time.Now().UTC()); err != nil {
-			return err
-		}
-	}
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeIDPIdentityLinkDeleted,
-		Category:   domain.EventCategoryEntity,
-		ProjectID:  o.ProjectID,
-		EntityType: "idp_identity_link",
-		EntityID:   link.ID,
-		UserID:     o.UserID,
-		Payload: domain.IDPIdentityLinkDeletedPayload{
-			ConnectionID: link.ConnectionID,
-			UserID:       o.UserID,
-		},
-	})
 }
 
 // UserStatementsLookup adapts [UserStatements] to [UserLookup] for AuthAttemptService.

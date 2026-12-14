@@ -602,7 +602,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 	}
 	unlink := func(t *testing.T, client *helpers.ApiClient, id string) api.DeleteMyIdentityLinkRes {
 		t.Helper()
-		resp, err := client.DeleteMyIdentityLink(t.Context(), api.DeleteMyIdentityLinkParams{IdentityLinkID: id})
+		resp, err := client.DeleteMyIdentityLink(t.Context(), api.DeleteMyIdentityLinkParams{IdentityLinkID: api.IdentityLinkID(id)})
 		require.NoError(t, err)
 		return resp
 	}

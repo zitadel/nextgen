@@ -110,7 +110,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Name:        api.NewOptString("Work laptop"),
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(userID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, finishResp, helpers.MustMarshal(t, finishResp))
@@ -152,7 +152,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Attestation: garbage,
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(userID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, &api.FinishUserPasskeyRegistrationResponse{}, rejectedResp)
@@ -163,7 +163,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(userID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, retryResp, helpers.MustMarshal(t, retryResp))
@@ -190,7 +190,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(otherID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, &api.FinishUserPasskeyRegistrationResponse{}, resp)
@@ -260,7 +260,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(userID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, finished, helpers.MustMarshal(t, finished))
@@ -275,7 +275,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(userID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, first, helpers.MustMarshal(t, first))
@@ -284,7 +284,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
 			UserID:         api.UserID(userID),
-			RegistrationID: begun.RegistrationID,
+			RegistrationID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, &api.FinishUserPasskeyRegistrationResponse{}, second)

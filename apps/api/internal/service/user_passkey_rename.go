@@ -9,28 +9,31 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// RenameUserPasskeyAction changes the name of one of a user's passkeys on
+// RenamePasskeyUserAction changes the name of one of a user's passkeys on
 // their own request. Only the name changes, and the change is recorded in the
 // same transaction.
-type RenameUserPasskeyAction struct {
+type RenamePasskeyUserAction struct {
 	ProjectID string
 	UserID    string
+	SessionID string
 	PasskeyID string
 	Name      string
 }
 
-// NewRenameUserPasskeyAction returns the action that names the passkey
+// NewRenamePasskeyUserAction returns the action that names the passkey
 // passkeyID of a user name.
 //
 // @param projectID the project the user belongs to.
 // @param userID the user who owns the passkey.
+// @param sessionID the session that asks for the rename, which the event records.
 // @param passkeyID the ID of the passkey to rename.
 // @param name the new name of the passkey.
 // @returns the action, ready to be applied in a transaction.
-func NewRenameUserPasskeyAction(projectID, userID, passkeyID, name string) *RenameUserPasskeyAction {
-	return &RenameUserPasskeyAction{
+func NewRenamePasskeyUserAction(projectID, userID, sessionID, passkeyID, name string) *RenamePasskeyUserAction {
+	return &RenamePasskeyUserAction{
 		ProjectID: projectID,
 		UserID:    userID,
+		SessionID: sessionID,
 		PasskeyID: passkeyID,
 		Name:      name,
 	}
@@ -40,7 +43,7 @@ func NewRenameUserPasskeyAction(projectID, userID, passkeyID, name string) *Rena
 // transaction.
 //
 // @returns nil.
-func (o *RenameUserPasskeyAction) Prepare(context.Context) error { return nil }
+func (o *RenamePasskeyUserAction) Prepare(context.Context) error { return nil }
 
 // Apply implements [UserAction]. A passkey the user does not have answers
 // user.passkey_not_found, as one that does not exist does.
@@ -49,7 +52,7 @@ func (o *RenameUserPasskeyAction) Prepare(context.Context) error { return nil }
 // @param stmts the statements of the transaction.
 // @returns user.passkey_not_found when the passkey is not the user's, an
 // internal error when the write fails, or the error of recording the rename.
-func (o *RenameUserPasskeyAction) Apply(ctx context.Context, stmts AllStatements) error {
+func (o *RenamePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	filter := database.And(
 		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), o.ProjectID),
 		database.Equal(database.Col(domain.UserPasskeyFieldUserID), o.UserID),
@@ -69,6 +72,7 @@ func (o *RenameUserPasskeyAction) Apply(ctx context.Context, stmts AllStatements
 		EntityType: "user_passkey",
 		EntityID:   o.PasskeyID,
 		UserID:     o.UserID,
+		SessionID:  optionalString(o.SessionID),
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: o.PasskeyID,
