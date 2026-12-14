@@ -27032,7 +27032,7 @@ snapshots:
   '@vercel/queue@0.11.1(@opentelemetry/api@1.9.1)':
     dependencies:
       '@vercel/oidc': 3.8.10
-      minimatch: 11.0.9
+      minimatch: 11.0.12
       mixpart: 0.0.6
       picocolors: 1.1.1
     optionalDependencies:
