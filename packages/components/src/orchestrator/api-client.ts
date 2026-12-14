@@ -116,6 +116,12 @@ export async function exchangeSession(
  * same server, which the server refuses (`403 sess.project_mismatch`) or a
  * server that predates the parameter answers for, resolves to `null`: it is
  * live, but not this app's. Any other failure rejects.
+ *
+ * @param client - The API client to send the read with.
+ * @param projectId - The project whose session to read; empty reads any.
+ * @returns The session, or `null` when it belongs to another project.
+ * @throws When the read fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
  */
 export async function getSession(
   client: ZitadelClient,
@@ -147,8 +153,15 @@ export async function getSession(
  * out in another tab or expired (`401 auth.unauthorized`), and a session of
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
+ *
+ * @param client - The API client to send the calls with.
+ * @param projectId - The project whose session to revoke.
+ * @returns `true` once this call revoked a session, `false` when there was
+ *   none to revoke or the cookie holds another project's session, which stays.
+ * @throws When the revoke fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
  */
-export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
+export async function revokeSession(client: ZitadelClient, projectId: string): Promise<boolean> {
   const params = projectId ? { project_id: projectId } : undefined;
   try {
     const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
@@ -156,10 +169,11 @@ export async function revokeSession(client: ZitadelClient, projectId: string): P
       ...apiRequestInit,
       headers: { [CSRF_HEADER]: csrf_token },
     });
+    return true;
   } catch (error) {
     const code = apiErrorCode(error);
     if (code === "auth.unauthorized" || code === "sess.project_mismatch") {
-      return;
+      return false;
     }
     throw error;
   }

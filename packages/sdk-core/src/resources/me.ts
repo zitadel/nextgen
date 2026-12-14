@@ -330,11 +330,11 @@ type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot
  * reads. On a server it builds nothing and keeps nothing: every call returns one store
  * that stays `loading`, so distinct options do not fill a cache for the life of the process.
  *
- * A store does not read on `zitadel-signout` itself: every account store reads again when the
- * page's session store answers with another signed-in user, so an in-place sign-in and a sign-out
- * both reach it. A store is released once nothing has subscribed to it for nanostores' unmount
- * delay: it leaves the map and stops hearing the page's events, so the next caller with the same
- * options gets a new store that reads again.
+ * A store does not read on `zitadel-signout` or `zitadel-session-changed` itself: every account
+ * store reads again when the page's session store answers with another signed-in user, so an
+ * in-place sign-in and a sign-out both reach it. A store is released once nothing has subscribed to
+ * it for nanostores' unmount delay: it leaves the map and stops hearing the page's events, so the
+ * next caller with the same options gets a new store that reads again.
  *
  * @param op - The operation name.
  * @returns The function that returns the shared store for a set of options.
@@ -368,7 +368,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         deepFreeze(next.data);
         return next;
       },
-      readsOnSignOut: false,
+      readsOnSessionChange: false,
       mounted: () => {
         // A store released while a caller kept it comes back on that caller's next subscribe.
         if (!stores.has(key)) {
