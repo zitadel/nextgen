@@ -64924,14 +64924,14 @@ func (*ListUserPasskeysNotFound) listUserPasskeysRes() {}
 // Response containing the user's passkeys.
 // Ref: #
 type ListUserPasskeysResponse struct {
-	Passkeys []ListUserPasskeysResponsePasskeysItem `json:"passkeys"`
+	Passkeys []UserPasskey `json:"passkeys"`
 	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
 	// no more results.
 	NextPageToken OptNilPageToken `json:"next_page_token"`
 }
 
 // GetPasskeys returns the value of Passkeys.
-func (s *ListUserPasskeysResponse) GetPasskeys() []ListUserPasskeysResponsePasskeysItem {
+func (s *ListUserPasskeysResponse) GetPasskeys() []UserPasskey {
 	return s.Passkeys
 }
 
@@ -64941,7 +64941,7 @@ func (s *ListUserPasskeysResponse) GetNextPageToken() OptNilPageToken {
 }
 
 // SetPasskeys sets the value of Passkeys.
-func (s *ListUserPasskeysResponse) SetPasskeys(val []ListUserPasskeysResponsePasskeysItem) {
+func (s *ListUserPasskeysResponse) SetPasskeys(val []UserPasskey) {
 	s.Passkeys = val
 }
 
@@ -64979,57 +64979,6 @@ func (s *ListUserPasskeysResponseHeaders) SetResponse(val ListUserPasskeysRespon
 }
 
 func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes() {}
-
-type ListUserPasskeysResponsePasskeysItem struct {
-	// The unique identifier of the passkey.
-	ID string `json:"id"`
-	// The name of the passkey.
-	Name string `json:"name"`
-	// The timestamp when the passkey was created.
-	CreatedAt time.Time `json:"created_at"`
-	// The timestamp when the passkey last signed the user in. Absent when it has never been used.
-	LastUsedAt OptDateTime `json:"last_used_at"`
-}
-
-// GetID returns the value of ID.
-func (s *ListUserPasskeysResponsePasskeysItem) GetID() string {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *ListUserPasskeysResponsePasskeysItem) GetName() string {
-	return s.Name
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *ListUserPasskeysResponsePasskeysItem) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetLastUsedAt returns the value of LastUsedAt.
-func (s *ListUserPasskeysResponsePasskeysItem) GetLastUsedAt() OptDateTime {
-	return s.LastUsedAt
-}
-
-// SetID sets the value of ID.
-func (s *ListUserPasskeysResponsePasskeysItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *ListUserPasskeysResponsePasskeysItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *ListUserPasskeysResponsePasskeysItem) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetLastUsedAt sets the value of LastUsedAt.
-func (s *ListUserPasskeysResponsePasskeysItem) SetLastUsedAt(val OptDateTime) {
-	s.LastUsedAt = val
-}
 
 // ListUserTeamsForbidden represents sum type.
 type ListUserTeamsForbidden struct {
@@ -121287,11 +121236,6 @@ func NewUserRootProtectedUpdateMyPasskeyForbidden(v UserRootProtected) UpdateMyP
 
 func (*UpdateMyPasskeyForbidden) updateMyPasskeyRes() {}
 
-// UpdateMyPasskeyNoContent is response for UpdateMyPasskey operation.
-type UpdateMyPasskeyNoContent struct{}
-
-func (*UpdateMyPasskeyNoContent) updateMyPasskeyRes() {}
-
 // UpdateMyPasskeyNotFound represents sum type.
 type UpdateMyPasskeyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -126576,6 +126520,61 @@ func (s *UserNotFoundDetails) init() UserNotFoundDetails {
 	}
 	return m
 }
+
+// One of the user's passkeys, without the credential itself.
+// Ref: #
+type UserPasskey struct {
+	// The unique identifier of the passkey.
+	ID string `json:"id"`
+	// The name of the passkey.
+	Name string `json:"name"`
+	// The timestamp when the passkey was created.
+	CreatedAt time.Time `json:"created_at"`
+	// The timestamp when the passkey last signed the user in. Absent when it has never been used.
+	LastUsedAt OptDateTime `json:"last_used_at"`
+}
+
+// GetID returns the value of ID.
+func (s *UserPasskey) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *UserPasskey) GetName() string {
+	return s.Name
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *UserPasskey) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetLastUsedAt returns the value of LastUsedAt.
+func (s *UserPasskey) GetLastUsedAt() OptDateTime {
+	return s.LastUsedAt
+}
+
+// SetID sets the value of ID.
+func (s *UserPasskey) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *UserPasskey) SetName(val string) {
+	s.Name = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *UserPasskey) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetLastUsedAt sets the value of LastUsedAt.
+func (s *UserPasskey) SetLastUsedAt(val OptDateTime) {
+	s.LastUsedAt = val
+}
+
+func (*UserPasskey) updateMyPasskeyRes() {}
 
 // Merged schema.
 // Ref: #

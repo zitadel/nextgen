@@ -289,7 +289,7 @@ type UserService interface {
 	// only way they can sign in. It needs a recent sign-in.
 	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
 	// RenameMyPasskey changes the name of one of the caller's own passkeys.
-	RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) error
+	RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (*domain.UserPasskey, error)
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -1427,12 +1427,24 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 // does not exist does.
 //
 // @param input carries the caller and the passkey ID and the new name.
-// @returns an error when the passkey is not the caller's or the write fails.
-func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (err error) {
+// @returns the renamed passkey, read back after the write, or an error when the passkey is not the caller's or the write fails.
+func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (_ *domain.UserPasskey, err error) {
 	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
 	defer end(&err)
 
-	return s.ApplyActions(ctx, NewRenamePasskeyUserAction(input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID(), input.PasskeyID, input.Name))
+	err = s.ApplyActions(ctx, NewRenamePasskeyUserAction(input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID(), input.PasskeyID, input.Name))
+	if err != nil {
+		return nil, err
+	}
+	passkey, err := s.v2Pool.Statements().GetUserPasskey(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), input.Self.ProjectID()),
+		database.Equal(database.Col(domain.UserPasskeyFieldUserID), input.Self.UserID()),
+		database.Equal(database.Col(domain.UserPasskeyFieldID), input.PasskeyID),
+	))
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the renamed passkey")
+	}
+	return passkey, nil
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {

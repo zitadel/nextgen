@@ -267,8 +267,8 @@ func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteM
 	return errors.New("unexpected DeleteMyPasskey")
 }
 
-func (s *stubQueryUsersService) RenameMyPasskey(context.Context, service.RenameMyPasskeyInput) error {
-	return errors.New("unexpected RenameMyPasskey")
+func (s *stubQueryUsersService) RenameMyPasskey(context.Context, service.RenameMyPasskeyInput) (*domain.UserPasskey, error) {
+	return nil, errors.New("unexpected RenameMyPasskey")
 }
 
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
