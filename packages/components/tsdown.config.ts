@@ -51,6 +51,7 @@ const THIRD_PARTY = [
   "dompurify",
   "lucide",
   /^lucide\//,
+  "bowser",
 ] as const;
 
 // The HTML and CSS inside the Lit templates are intentionally not minified:

@@ -119,8 +119,9 @@ test; a warm `.vitest` cache brings that down to seconds.
 
 ## Build
 
-`tsdown.config.ts` keeps `lit`, `@lit/task`, `liquidjs`, `dompurify` and `lucide` external
-in the library build so consumers share one copy; never bundle them there.
+`tsdown.config.ts` keeps `lit`, `@lit/task`, `liquidjs`, `dompurify`, `lucide` and `bowser` external
+in the library build so consumers share one copy; never bundle them there. The standalone build
+inlines all of them.
 
 ## Bundle size
 
