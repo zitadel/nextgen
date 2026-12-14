@@ -329,7 +329,7 @@ describe("deploy", () => {
         await app.deploy();
 
         const [edited] = await app.publishedPolicies();
-        expect(first).toMatchObject({ operation: PASSWORD_POLICY, config: { min_length: 12 } });
+        expect(first).toMatchObject({ policy: PASSWORD_POLICY, config: { min_length: 12 } });
         expect(edited).toMatchObject({ id: first?.id, config: { min_length: 14 } });
         expect(edited?.revision_id).not.toBe(first?.revision_id);
       });
@@ -348,13 +348,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
           message:
-            "Configuration validation failed (1 issue):\n  - .zitadel/policies/auth.factor.password.set.json: config.min_length Too small: expected number to be >=1",
+            "Configuration validation failed (1 issue):\n  - .zitadel/policies/password.json: config.min_length Too small: expected number to be >=1",
           hint: "Fix the files named above and rerun; no changes were made.",
           details: {
             issues: [
               {
                 rule: "contract/policy",
-                path: ".zitadel/policies/auth.factor.password.set.json",
+                path: ".zitadel/policies/password.json",
                 message: "config.min_length Too small: expected number to be >=1",
               },
             ],
@@ -376,7 +376,7 @@ describe("deploy", () => {
       it("stops before sending a policy file not named after its operation", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        await app.writePasswordPolicy({ min_length: 12 }, { name: "password" });
+        await app.writePasswordPolicy({ min_length: 12 }, { name: "passwords" });
 
         const result = await app.deploy();
 
@@ -387,15 +387,14 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
           message:
-            "Configuration validation failed (1 issue):\n  - .zitadel/policies/password.json: holds the auth.factor.password.set policy, so it must be named auth.factor.password.set.json",
+            "Configuration validation failed (1 issue):\n  - .zitadel/policies/passwords.json: holds the password policy, so it must be named password.json",
           hint: "Fix the files named above and rerun; no changes were made.",
           details: {
             issues: [
               {
                 rule: "contract/policy",
-                path: ".zitadel/policies/password.json",
-                message:
-                  "holds the auth.factor.password.set policy, so it must be named auth.factor.password.set.json",
+                path: ".zitadel/policies/passwords.json",
+                message: "holds the password policy, so it must be named password.json",
               },
             ],
           },
@@ -416,7 +415,7 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
           message: "release: the bundle has invalid resources",
-          hint: "policy auth.factor.password.set: policy: invalid.",
+          hint: "policy password: policy: invalid.",
           details: {
             status: 400,
             url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
@@ -428,7 +427,7 @@ describe("deploy", () => {
                   {
                     kind: "policy",
                     index: 0,
-                    handle: "auth.factor.password.set",
+                    handle: "password",
                     code: "pol.invalid",
                     message: "policy: invalid",
                     details: {

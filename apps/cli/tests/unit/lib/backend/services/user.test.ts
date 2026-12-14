@@ -4,9 +4,12 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { ForbiddenError } from "@/lib/backend/errors";
+import { ConflictError, ForbiddenError, InvalidError, NotFoundError } from "@/lib/backend/errors";
 import { UserService } from "@/lib/backend/services/user";
 import { answering, refusal } from "@tests/helpers/api-answers";
+
+/** A user as the server lists and reads them. */
+const ADA = { id: "user_1", identifier: "ada@example.com" } as const;
 
 /** Answers what a user holds: a password, no passkey and one identity link. */
 function answeringCredentials(server: SetupServer): void {
@@ -14,6 +17,166 @@ function answeringCredentials(server: SetupServer): void {
   answering(server, "listUserPasskeys", { passkeys: [] });
   answering(server, "listUserIdentityLinks", { identity_links: [{ id: "lnk_1" }] });
 }
+
+describe("UserService.get", () => {
+  it("finds a user by their identifier, ignoring case", async ({ server, client }) => {
+    answering(server, "queryUsers", { users: [ADA] });
+
+    await expect(new UserService(client).get("Ada@Example.com")).resolves.toEqual(ADA);
+  });
+
+  it.for([
+    { identifier: "straße@example.com", reference: "STRASSE@example.com" },
+    { identifier: "ẞ@example.com", reference: "ss@example.com" },
+  ])(
+    "folds $reference in full to find $identifier, as the server does",
+    async (testCase, { server, client }) => {
+      answering(server, "queryUsers", {
+        users: [{ id: "user_1", identifier: testCase.identifier }],
+      });
+
+      await expect(new UserService(client).get(testCase.reference)).resolves.toEqual({
+        id: "user_1",
+        identifier: testCase.identifier,
+      });
+    },
+  );
+
+  it("asks for the first two users whose identifier starts with it", async ({ server, client }) => {
+    const queried = answering(server, "queryUsers", { users: [ADA] });
+
+    await new UserService(client).get("ada@example.com");
+
+    expect(queried.map(({ body }) => body)).toEqual([
+      {
+        limit: 2,
+        filter: [{ field: "identifier", operation: "starts_with", value: "ada@example.com" }],
+      },
+    ]);
+  });
+
+  it("finds an identifier spelled as a user id by the identifier when no user has that id", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "getUser", refusal(404, "user.not_found"));
+    answering(server, "queryUsers", { users: [{ id: "user_1", identifier: "user_alice" }] });
+
+    await expect(new UserService(client).get("user_alice")).resolves.toEqual({
+      id: "user_1",
+      identifier: "user_alice",
+    });
+  });
+
+  it("reads a reference spelled as a user id as one", async ({ server, client }) => {
+    answering(server, "getUser", ADA);
+
+    await expect(new UserService(client).get("user_1")).resolves.toEqual(ADA);
+  });
+
+  it("fails as the server failed when reading an id fails otherwise", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "getUser", refusal(403, "user.permission_denied"));
+
+    const error = await rejectionOf(() => {
+      return new UserService(client).get("user_1");
+    });
+
+    expect(error).toBeInstanceOf(ForbiddenError);
+  });
+
+  describe("when the project holds no such user", () => {
+    it.for([
+      {
+        reference: "ada@example.com",
+        answers: [],
+      },
+      {
+        reference: "user_9",
+        answers: [["getUser", refusal(404, "user.not_found")]],
+      },
+    ] as const)("refuses $reference as not found", async (testCase, { server, client }) => {
+      answering(server, "queryUsers", {
+        users: [{ id: "user_1", identifier: `${testCase.reference}.au` }],
+      });
+      testCase.answers.forEach(([operation, answer]) => {
+        answering(server, operation, answer);
+      });
+
+      const error = await rejectionOf(() => {
+        return new UserService(client).get(testCase.reference);
+      });
+
+      expect(error).toBeInstanceOf(NotFoundError);
+      expect(error).toMatchObject({
+        message: `No user named "${testCase.reference}"`,
+        hint: "Run `user list` to see the users this project has.",
+      });
+    });
+  });
+
+  describe("when users of more than one schema have the identifier", () => {
+    it("refuses it as naming more than one user", async ({ server, client }) => {
+      answering(server, "queryUsers", {
+        users: [
+          { id: "user_1", identifier: "ada@example.com" },
+          { id: "user_2", identifier: "Ada@Example.com" },
+        ],
+      });
+
+      const error = await rejectionOf(() => {
+        return new UserService(client).get("ada@example.com");
+      });
+
+      expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toMatchObject({
+        message: 'More than one user is named "ada@example.com"',
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: { reference: "ada@example.com", users: ["user_1", "user_2"] },
+      });
+    });
+
+    it("finds the one user when the second only starts with it", async ({ server, client }) => {
+      answering(server, "queryUsers", {
+        users: [ADA, { id: "user_2", identifier: "ada@example.com.au" }],
+      });
+
+      await expect(new UserService(client).get("ada@example.com")).resolves.toEqual(ADA);
+    });
+  });
+
+  describe("when the reference folds to as many characters as the server searches by", () => {
+    it("refuses it rather than search by an identifier the server cuts short", async ({
+      server,
+      client,
+    }) => {
+      const reference = `${"ß".repeat(128)}a`;
+      answering(server, "queryUsers", {
+        users: [{ id: "user_1", identifier: reference }],
+      });
+
+      const error = await rejectionOf(() => {
+        return new UserService(client).get(reference);
+      });
+
+      expect(error).toBeInstanceOf(InvalidError);
+      expect(error).toMatchObject({
+        message: `"${reference}" is too long to find a user by`,
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: { reference },
+      });
+    });
+
+    it("still reads it as a user id", async ({ server, client }) => {
+      const reference = `user_${"a".repeat(256)}`;
+      answering(server, "getUser", { id: reference });
+
+      await expect(new UserService(client).get(reference)).resolves.toEqual({ id: reference });
+    });
+  });
+});
 
 describe("UserService.exists", () => {
   it("is true for a project that has a user", async ({ server, client }) => {

@@ -1,5 +1,9 @@
 import { globSync } from "node:fs";
 import { builtinModules } from "node:module";
+import { fileURLToPath } from "node:url";
+
+/** The repository root: this file lives at packages/vitest-config/src/. */
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 /**
  * Shared Vitest `test` defaults, spread into every project's own config, which
@@ -51,9 +55,15 @@ export const baseTest = {
   // (e.g. `test:browser`) can override just this via `--outputFile.junit=…`.
   reporters: ["default", "junit"],
   outputFile: { junit: "./test-output/vitest/junit.xml" },
+  // Written only when a run passes `--coverage` (the `test` scripts do; the
+  // lanes that share a package's cwd with `test` must not, since v8 empties
+  // the reports directory first). The lcov paths are repo-relative: Codecov
+  // gets every package's report as its own flag, and two dozen packages have
+  // a `src/index.ts`, so a package-relative path would be ambiguous.
   coverage: {
     provider: "v8",
     reportsDirectory: "./test-output/vitest/coverage",
+    reporter: ["text-summary", ["lcovonly", { projectRoot: repoRoot }]],
     // Every source extension in use across the workspace (.ts/.tsx/.svelte),
     // plus .vue defensively for the Vue SDK. Keep in sync with a
     // `find */src -type f` extension sweep when adding a new framework.

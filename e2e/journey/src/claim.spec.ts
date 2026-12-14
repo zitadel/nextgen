@@ -9,7 +9,7 @@ import { journeyMetadataOrSkip, runCli } from "./support";
 
 /**
  * The local ownership journey. `zitadel start` boots the server with the
- * platform project and a local admin, and `zitadel setup --server local`
+ * platform project and a local admin, and `zitadel project create --server local`
  * attaches the new project to that admin's team, so on a local server:
  *
  * - the prepared app is owned from the start and `zitadel claim` has nothing
@@ -21,24 +21,26 @@ import { journeyMetadataOrSkip, runCli } from "./support";
  *
  * Claiming an anonymous project stays a cloud journey. These checks are
  * framework-independent; one suite proves them end to end without slowing
- * every lane (same reasoning as the doctor drift probe).
+ * every lane.
  */
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
 
-test("a local project is owned from setup, and the console signs the local admin in", async ({
+test("a local project is owned from creation, and the console signs the local admin in", async ({
   page,
 }) => {
   const metadata = await journeyMetadataOrSkip();
   const serverOrigin = new URL(metadata.localRuntimeUrl).origin;
 
-  // setup already attached the project to the local admin's team.
+  // project create already attached the project to the local admin's team.
   const secret = JSON.parse(await readFile(join(metadata.appDir, ".zitadel/secret"), "utf8")) as {
     project_id: string;
     team_id?: string;
     claimed_at?: string;
   };
-  expect(secret.team_id, "local setup must leave the project owned").toEqual(expect.any(String));
+  expect(secret.team_id, "project create on a local server must leave the project owned").toEqual(
+    expect.any(String),
+  );
   expect(secret.claimed_at).toEqual(expect.any(String));
 
   // So claim has nothing to do.
@@ -71,7 +73,7 @@ test("a local project is owned from setup, and the console signs the local admin
   expect(me.body.user?.identifier).toBe(consoleLink.data?.signed_in_as);
 });
 
-test("the setup admin can invite a colleague and remove them, and the colleague sees it", async ({
+test("the local admin can invite a colleague and remove them, and the colleague sees it", async ({
   browser,
   page,
 }) => {

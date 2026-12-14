@@ -1,0 +1,54 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from Qwik Router components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { useSession } from "@zitadel/sdk-qwik-router/components";
+
+export const AccountMenu = component$(() => {
+  const session = useSession();
+  if (session.status === "loading") return null;
+  if (session.status === "error") return <span role="alert">Session unavailable</span>;
+  return session.status === "authenticated"
+    ? <a href="/profile">{session.session?.display ?? session.session?.identifier ?? "Account"}</a>
+    : <a href="/login">Sign in</a>;
+});
+```
+
+The result is a Qwik store. Read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/qwik-router#wire-the-sdks-into-your-app).
+
+A resumed Qwik Router page runs no module-scope code in the browser. Call `configureZitadel()` inside a `useVisibleTask$` with `{ strategy: "document-ready" }`, in the component that renders the header. The hook reads again once that call runs.
+
+```tsx
+import { component$, useVisibleTask$ } from "@qwik.dev/core";
+import { configureZitadel } from "@zitadel/sdk-qwik-router/client";
+
+export const Header = component$(() => {
+  useVisibleTask$(
+    () => {
+      configureZitadel({ projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+    },
+    { strategy: "document-ready" },
+  );
+
+  return <header>{/* Your header, which uses the hook. */}</header>;
+});
+```
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a `routeLoader$`, action or endpoint, use `getAuth(ev)`. Enforce access on the server as well.

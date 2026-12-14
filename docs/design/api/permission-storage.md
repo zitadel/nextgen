@@ -12,8 +12,8 @@
 > see [`url-architecture.md`](url-architecture.md).
 
 Wave 0 froze **tables, PKs, indexes, dual-write rules, and locked decisions**.
-Wave 1 (#422) ships Goose migrations (Postgres `000015_authz_mvp`, Spanner
-`000018_authz_mvp`, SQLite `000002_authz_mvp`), catalog tables aligned to #720 `CatalogMutations`
+Wave 1 (#422) ships Goose migrations (Postgres `000015_authz_mvp`,
+SQLite `000002_authz_mvp`), catalog tables aligned to #720 `CatalogMutations`
 (typed relations, expression edges, relation references, closure with depth),
 `PersistCatalogVersion` to save compiler output, hand-seeded system catalog
 `cat_sys_1` (OpenFGA-style model pending #420 auto-compile), statement helpers,
@@ -163,11 +163,7 @@ flowchart TB
 ## Tables (DDL strawman)
 
 Conventions match existing migrations: Postgres schema `zitadel_nextgen`,
-`TEXT COLLATE "C"`, `TIMESTAMPTZ`; Spanner uses `STRING(MAX)` / `TIMESTAMP`,
-no schema prefix, and often `ON DELETE NO ACTION` where Postgres uses
-`RESTRICT` (see `team_memberships`). Where the Postgres strawman uses
-`ON DELETE CASCADE` (including `authz_membership_edges` → teams), Spanner
-matches with `CASCADE` — do not translate that to `NO ACTION`.
+`TEXT COLLATE "C"`, `TIMESTAMPTZ`.
 
 ### `resource_scope_index`
 
@@ -212,7 +208,7 @@ removed by the project FK cascade.
 
 **Dialect note:** the composite FK to `teams (project_id, id)` uses Postgres
 **MATCH SIMPLE**: when `team_id` is NULL, the FK is not enforced (project-scoped
-rows are valid). Spanner migrations must preserve the same null-skip behavior.
+rows are valid).
 
 **Delete note:** RSI uses `ON DELETE CASCADE` so flat-by-ID lookups cannot return
 deleted resource ids. `team_memberships` stays `RESTRICT` / lifecycle-gated per
@@ -220,10 +216,6 @@ deleted resource ids. `team_memberships` stays `RESTRICT` / lifecycle-gated per
 explicit, not an index cascade.
 
 **D12:** do not hash-partition this table in Wave 1.
-
-**Spanner:** same columns; PK `(resource_kind, project_id, resource_id)`; prefer matching existing FK
-delete semantics on teams. Composite PK / interleave for locality is a separate
-dialect decision, also deferred until measured.
 
 ### `authz_catalogs`
 
@@ -427,8 +419,7 @@ CREATE UNIQUE INDEX authz_assignments_unique_active
 ```
 
 **Relation identity:** grants store `(object_type, relation)` (e.g. `project` /
-`viewer`), not a single `project#viewer` string. Spanner `active_unique_key`
-includes `object_type`.
+`viewer`), not a single `project#viewer` string.
 
 ### `authz_membership_edges`
 

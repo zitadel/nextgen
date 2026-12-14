@@ -85,7 +85,7 @@ function errorsMarkdown(operations: ApiOperation[], apiUrl: string, links: Links
   const rateLimited = operations.filter((operation) => operation.rateLimited);
   return [
     `Every error the API returns is the [error envelope](${apiUrl}#errors), a JSON object whose \`code\` says what went wrong. This page lists every code the server defines, generated from the API's error schemas, with what it means and the operations that can return it. An operation's error set, the codes it can return, is generated from the server's code.`,
-    "The API document ties no code to an HTTP status: branch on `code`, not on the status.",
+    "The API document lists each operation's codes under the HTTP status they are sent with. One status can carry several codes, so branch on `code`.",
     ...(rateLimited.length > 0
       ? [
           "## Too many requests [#too-many-requests]",

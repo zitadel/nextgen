@@ -1,6 +1,6 @@
 import { appendFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
@@ -28,12 +28,8 @@ export async function prepareApp(options = {}) {
   const zitadelPort = optionalPort(env.JOURNEY_ZITADEL_PORT, "JOURNEY_ZITADEL_PORT");
   const runtime = localRuntime(env.JOURNEY_RUNTIME);
   const preset = options.preset ?? env.JOURNEY_PRESET ?? "";
-  const preexistingApp = options.preexistingApp ?? env.JOURNEY_PREEXISTING_APP === "1";
-  // The runner's suite: `frameworks`, or `testkit`, which scaffolds the app
-  // for the kit's own consumer suite and runs none of the journey specs.
-  const suite = options.suite ?? (env.JOURNEY_SUITE || "frameworks");
   // `local`, or the remote lane's https edge in front of the same local runtime.
-  const setupServer = options.setupServer ?? (env.JOURNEY_SETUP_SERVER || "local");
+  const server = options.server ?? (env.JOURNEY_SERVER || "local");
   const fs = {
     appendFile: options.appendFile ?? appendFile,
     cp: options.cp ?? cp,
@@ -53,30 +49,25 @@ export async function prepareApp(options = {}) {
   const npmEnv = npmEnvironment(env, registryUrl, outputDir);
 
   await fs.rm(appDir, { recursive: true, force: true });
-  await fs.mkdir(appDir, { recursive: true });
   await fs.mkdir(outputDir, { recursive: true });
   await fs.mkdir(npmEnv.TMPDIR, { recursive: true });
 
-  if (preexistingApp) {
-    // The pre-existing-app lane (ADR 044): seed a minimal host app before any
-    // CLI step so setup meets a detectable framework instead of an empty,
-    // scaffoldable directory — the hinge that flips the emitted pages to the
-    // widget posture. The fixture is the checked-in source of truth for what
-    // "minimal pre-existing" means per framework.
-    await seedPreexistingApp({
-      appDir,
-      cp: fs.cp,
-      frameworkId: framework.id,
-      readFile: fs.readFile,
-    });
-  }
-
-  // How long each CLI step took, for the runner's timing table (timings.mjs).
+  // How long each step took, for the runner's timing table (timings.mjs).
   // Written in `finally`, so a failed step is in it too.
   const phases = [];
   let startJson;
-  let setupJson;
+  let createJson;
   try {
+    // The framework's conformance app, the hand-kept app wired as its SDK's
+    // skill says, stands in for the customer's own: installed from the
+    // journey registry, then linked to a new project and deployed, as an
+    // agent does with the zitadel-add-login skill.
+    await timePhase(phases, "copy", () =>
+      copyFixtureApp({ appDir, appPort, framework, fs, repoRoot }),
+    );
+    await timePhase(phases, "install", () =>
+      runInstall({ appDir, env: npmEnv, outputDir, runCapture: runCaptureFn, fs }),
+    );
     await timePhase(phases, "doctor", () =>
       runCliJsonStep({
         appDir,
@@ -101,45 +92,39 @@ export async function prepareApp(options = {}) {
         writeFile: fs.writeFile,
       }),
     );
-    setupJson = await timePhase(phases, "setup", () =>
+    createJson = await timePhase(phases, "project-create", () =>
       runCliJsonStep({
         appDir,
         cliPackage,
         env: npmEnv,
         outputDir,
         runCapture: runCaptureFn,
-        step: "setup",
+        step: "project-create",
         stepArgs: [
-          "setup",
-          "--framework",
-          framework.id,
+          "project",
+          "create",
+          "--origin",
+          appUrl,
           "--server",
-          setupServer,
-          "--dev-port",
-          String(appPort),
-          // A fresh app dir holds only what `start` just left there, which setup
-          // scaffolds beside as the quickstart does: no --force. The pre-existing
-          // lane keeps the --force it has always passed; there setup patches a
-          // detected app.
-          ...(preexistingApp ? ["--force"] : []),
+          server,
+          ...(framework.publicPrefix ? ["--public-prefix", framework.publicPrefix] : []),
           ...(preset ? ["--preset", preset] : []),
         ],
         writeFile: fs.writeFile,
       }),
     );
-    if (framework.id === "next" && suite === "frameworks" && !preset && !preexistingApp) {
-      await timePhase(phases, "drift", () =>
-        runManagedFileDriftProbe({
-          appDir,
-          cliPackage,
-          env: npmEnv,
-          fs,
-          outputDir,
-          runCapture: runCaptureFn,
-          stepArgsFor: (base) => withRuntime(withPort(base, zitadelPort), runtime),
-        }),
-      );
-    }
+    await timePhase(phases, "deploy", () =>
+      runCliJsonStep({
+        appDir,
+        cliPackage,
+        env: npmEnv,
+        outputDir,
+        runCapture: runCaptureFn,
+        step: "deploy",
+        stepArgs: ["deploy", "--message", "Default configuration"],
+        writeFile: fs.writeFile,
+      }),
+    );
   } catch (error) {
     await collectLocalRuntimeLogs({
       appDir,
@@ -154,18 +139,11 @@ export async function prepareApp(options = {}) {
     await fs.writeFile(join(outputDir, "timings.json"), `${JSON.stringify(phases, null, 2)}\n`);
   }
 
-  await assertNoNestedApp(appDir, fs.readFile);
   await assertLocalPackageResolution({
     appDir,
     readFile: fs.readFile,
     registryUrl,
     sdkPackage,
-  });
-  await assertDevScriptServesSetupPort({
-    appDir,
-    framework,
-    port: appPort,
-    readFile: fs.readFile,
   });
 
   const metadata = {
@@ -176,15 +154,15 @@ export async function prepareApp(options = {}) {
     framework: framework.id,
     frameworkDisplayName: framework.displayName,
     localRuntimeUrl: startJson?.data?.urls?.api ?? null,
-    preexistingApp,
     preset: preset || null,
+    projectCreatePath: join(outputDir, "project-create.json"),
+    projectId: createJson?.data?.project_id ?? null,
     runtime,
     outputDir,
     registryUrl,
     runtimeMetadataPath: join(appDir, ".zitadel/local/runtime.json"),
     sdkPackage,
-    setupPath: join(outputDir, "setup.json"),
-    setupServer: setupJson?.data?.server ?? null,
+    server: createJson?.data?.server ?? null,
     startPath: join(outputDir, "start.json"),
     expectsProtectedRouteRedirect: framework.expectsProtectedRouteRedirect,
   };
@@ -197,9 +175,6 @@ export async function prepareApp(options = {}) {
   if (preset) {
     await exportEnv("JOURNEY_PRESET", preset, fs.appendFile, env);
   }
-  if (preexistingApp) {
-    await exportEnv("JOURNEY_PREEXISTING_APP", "1", fs.appendFile, env);
-  }
   await exportEnv("JOURNEY_OUTPUT_DIR", outputDir, fs.appendFile, env);
   await exportOutput("app_dir", appDir, fs.appendFile, env);
   await exportOutput("framework", framework.id, fs.appendFile, env);
@@ -209,6 +184,166 @@ export async function prepareApp(options = {}) {
     console.log(JSON.stringify(metadata, null, 2));
   }
   return metadata;
+}
+
+/**
+ * What a conformance fixture holds for its own lane, or a run left behind,
+ * and the copied app does without: the lane's Playwright config and spec, its
+ * turbo config, and installs and build output.
+ */
+const FIXTURE_LANE_FILES = new Set([
+  "conformance.spec.ts",
+  "playwright.config.mts",
+  "turbo.json",
+  "node_modules",
+  ".turbo",
+  ".next",
+  ".nuxt",
+  ".output",
+  ".svelte-kit",
+  ".angular",
+  "dist",
+  "playwright-report",
+  "test-results",
+]);
+
+/** The workspace packages a fixture lane needs and an app of a customer does not. */
+const FIXTURE_LANE_PACKAGES = new Set([
+  "@zitadel/conformance",
+  "@zitadel/testing",
+  "@playwright/test",
+]);
+
+/**
+ * Copies `conformance/fixtures/<framework>` into the app directory as an app
+ * of a customer: without the lane's files, named `myapp`, its `@zitadel/*`
+ * packages taken from the journey registry, its other packages at the exact
+ * versions the workspace's lockfile installed for the conformance app (else
+ * its `catalog:` range from pnpm-workspace.yaml), and its dev server on the
+ * journey's port. Exact versions keep npm from resolving a catalog range past
+ * a package another one pins (`@angular/forms` peers on one `@angular/core`).
+ */
+export async function copyFixtureApp({ appDir, appPort, framework, fs, repoRoot }) {
+  const fixtureDir = join(repoRoot, "conformance", "fixtures", framework.id);
+  await fs.cp(fixtureDir, appDir, {
+    recursive: true,
+    filter: (source) => {
+      const rel = relative(fixtureDir, source);
+      return rel === "" || !FIXTURE_LANE_FILES.has(rel.split(sep)[0]);
+    },
+  });
+  const catalog = parseCatalog(await fs.readFile(join(repoRoot, "pnpm-workspace.yaml"), "utf8"));
+  const manifestPath = join(appDir, "package.json");
+  const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+  const installed = await installedVersions(manifest, { fixtureDir, fs });
+  await fs.writeFile(
+    manifestPath,
+    `${JSON.stringify(customerManifest(manifest, { appPort, catalog, installed }), null, 2)}\n`,
+  );
+}
+
+/**
+ * The version pnpm installed for each of the fixture's dependencies, read
+ * from its `node_modules`; a package the workspace has not installed is left
+ * out, and keeps its range.
+ */
+async function installedVersions(manifest, { fixtureDir, fs }) {
+  const installed = new Map();
+  for (const field of ["dependencies", "devDependencies"]) {
+    for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
+      if (spec.startsWith("workspace:")) continue;
+      try {
+        const pkg = JSON.parse(
+          await fs.readFile(join(fixtureDir, "node_modules", name, "package.json"), "utf8"),
+        );
+        if (typeof pkg.version === "string") installed.set(name, pkg.version);
+      } catch {
+        // Not installed in this checkout: the range stands.
+      }
+    }
+  }
+  return installed;
+}
+
+/**
+ * The fixture's package.json as a customer's app would have it. A dev script
+ * that names its port gets the journey's, which project create admits as the
+ * app's origin; the runner passes it on the command line too. `installed`
+ * pins a package to the version the workspace installed.
+ */
+export function customerManifest(manifest, { appPort, catalog, installed = new Map() }) {
+  const { conformance: _lane, ...rest } = manifest;
+  const scripts = { ...(rest.scripts ?? {}) };
+  delete scripts.conformance;
+  if (typeof scripts.dev === "string") {
+    scripts.dev = scripts.dev.replace(/--port[=\s]+\d+/, `--port ${appPort}`);
+  }
+  const result = { ...rest, name: "myapp", scripts };
+  for (const field of ["dependencies", "devDependencies"]) {
+    if (!rest[field]) continue;
+    const dependencies = {};
+    for (const [name, spec] of Object.entries(rest[field])) {
+      if (FIXTURE_LANE_PACKAGES.has(name)) continue;
+      dependencies[name] = resolveSpec(name, spec, catalog, installed);
+    }
+    result[field] = dependencies;
+  }
+  return result;
+}
+
+function resolveSpec(name, spec, catalog, installed) {
+  if (spec.startsWith("workspace:")) {
+    // The journey registry serves the packed workspace packages, and only them, as `latest`.
+    return "latest";
+  }
+  const version = installed.get(name);
+  if (version) {
+    return version;
+  }
+  if (spec === "catalog:") {
+    const version = catalog.get(name);
+    if (!version) {
+      throw new Error(`pnpm-workspace.yaml's catalog has no version for ${name}`);
+    }
+    return version;
+  }
+  return spec;
+}
+
+/**
+ * The default catalog of pnpm-workspace.yaml, `name -> version`. Its entries
+ * are one `name: version` line each, the name quoted when it is scoped.
+ */
+export function parseCatalog(text) {
+  const catalog = new Map();
+  let inCatalog = false;
+  for (const line of text.split("\n")) {
+    if (/^catalog:\s*$/.test(line)) {
+      inCatalog = true;
+      continue;
+    }
+    if (!inCatalog) continue;
+    if (/^\S/.test(line)) break;
+    const entry = line.match(/^\s+("?)([^"\s#][^"]*?)\1:\s*(\S+)\s*(?:#.*)?$/);
+    if (entry) {
+      catalog.set(entry[2], entry[3].replace(/^["']|["']$/g, ""));
+    }
+  }
+  return catalog;
+}
+
+async function runInstall(input) {
+  const result = await input.runCapture("npm", ["install"], {
+    cwd: input.appDir,
+    env: input.env,
+  });
+  await input.fs.writeFile(
+    join(input.outputDir, "install.log"),
+    `${result.stdout}\n${result.stderr}`,
+  );
+  if (result.code !== 0) {
+    throw new Error(`npm install exited ${result.code}:\n${result.stderr.slice(-4000)}`);
+  }
 }
 
 export function cliStepArgs(cliPackage, stepArgs, cwd) {
@@ -255,83 +390,6 @@ async function runCliJsonStep(input) {
   return parsed;
 }
 
-/**
- * Journey-level proof of the doctor managed-files contract on the freshly
- * generated app: deleting the scaffolded request boundary must fail
- * `doctor`, and `doctor --fix` must restore the file and pass. Runs in the
- * fresh-app Next suite only (no preset, no pre-existing app, not the
- * testkit's scaffold) — the contract is framework-neutral and unit-covered
- * in apps/cli; one suite proves the published consumer path end to end
- * without slowing the others. Writes `doctor-drift.json` and
- * `doctor-fix.json` artifacts that `contract.spec.ts` asserts on.
- */
-async function runManagedFileDriftProbe(input) {
-  const boundary = await firstExistingFile(
-    input.appDir,
-    ["proxy.ts", "middleware.ts"],
-    input.fs.readFile,
-  );
-  await input.fs.rm(join(input.appDir, boundary));
-  await runCliJsonStep({
-    appDir: input.appDir,
-    cliPackage: input.cliPackage,
-    env: input.env,
-    expectFailure: true,
-    outputDir: input.outputDir,
-    runCapture: input.runCapture,
-    step: "doctor-drift",
-    stepArgs: input.stepArgsFor(["doctor"]),
-    writeFile: input.fs.writeFile,
-  });
-  await runCliJsonStep({
-    appDir: input.appDir,
-    cliPackage: input.cliPackage,
-    env: input.env,
-    outputDir: input.outputDir,
-    runCapture: input.runCapture,
-    step: "doctor-fix",
-    stepArgs: input.stepArgsFor(["doctor", "--fix"]),
-    writeFile: input.fs.writeFile,
-  });
-  const restored = await input.fs.readFile(join(input.appDir, boundary), "utf8");
-  if (!restored.includes("zitadel-cli: managed-file")) {
-    throw new Error(`doctor --fix did not restore the managed ${boundary}`);
-  }
-}
-
-/**
- * Copies the checked-in minimal pre-existing app for `frameworkId` into the
- * app directory. The fixture must stay exactly detectable (for Next: a `next`
- * dependency plus an `app/` directory; for Nuxt: a `nuxt` dependency) and
- * bootable via `npm run dev`, so setup exercises the ADR 044 widget-posture
- * path against a realistic host app.
- */
-async function seedPreexistingApp(input) {
-  const fixtureDir = resolve(here, "../fixtures/preexisting", input.frameworkId);
-  try {
-    await input.readFile(join(fixtureDir, "package.json"), "utf8");
-  } catch (error) {
-    throw new Error(
-      `no pre-existing-app fixture for framework "${input.frameworkId}" ` +
-        `(expected ${fixtureDir}); the lane covers the route-based frameworks only (ADR 044)`,
-      { cause: error },
-    );
-  }
-  await input.cp(fixtureDir, input.appDir, { recursive: true });
-}
-
-async function firstExistingFile(dir, candidates, readFileFn) {
-  for (const candidate of candidates) {
-    try {
-      await readFileFn(join(dir, candidate), "utf8");
-      return candidate;
-    } catch {
-      // try the next candidate
-    }
-  }
-  throw new Error(`none of ${candidates.join(", ")} exists in ${dir}`);
-}
-
 async function collectLocalRuntimeLogs(input) {
   let result;
   try {
@@ -351,48 +409,6 @@ async function collectLocalRuntimeLogs(input) {
   await input.writeFile(join(input.outputDir, "logs.stderr.log"), result.stderr);
 }
 
-async function assertNoNestedApp(appDir, readFileFn) {
-  try {
-    await readFileFn(join(appDir, "myapp", "package.json"), "utf8");
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return;
-    }
-    throw error;
-  }
-  throw new Error("setup scaffolded a nested myapp directory instead of using the app root");
-}
-
-/**
- * Fails when the framework CLI whose port comes only from the command line
- * (`next dev`, `nuxt dev`) was left without one, because `setup` registered
- * `http://localhost:<port>` as the project's only allowed origin and the dev
- * server has to land there.
- *
- * The journey itself cannot catch that: it always starts the app with an
- * explicit `--port` (see `devServerArgs` in frameworks.mjs), so a scaffolded
- * script that would have defaulted to 3000 — and been rejected as an origin
- * on the first submit — still runs on the right port here. Asserting on the
- * written script closes that blind spot without changing how the lanes launch.
- * Frameworks that pin the port in their own dev-server config instead (Vite's
- * `server.port`, Angular's `serve.options.port`) are not checked here.
- */
-async function assertDevScriptServesSetupPort({ appDir, framework, port, readFile }) {
-  if (!["next", "nuxt"].includes(framework.id)) {
-    return;
-  }
-  const appPackage = JSON.parse(await readFile(join(appDir, "package.json"), "utf8"));
-  const dev = appPackage.scripts?.dev ?? "";
-  const match = dev.match(/-p\s+(\d+)|--port[=\s]+(\d+)|(?:^|\s)PORT=(\d+)/);
-  const declared = match ? Number(match[1] ?? match[2] ?? match[3]) : undefined;
-  if (declared !== port) {
-    throw new Error(
-      `${framework.id} dev script must serve the port setup registered as the project origin ` +
-        `(${port}), else login fails with "origin is not allowed for this project"; got ${JSON.stringify(dev)}`,
-    );
-  }
-}
-
 async function assertLocalPackageResolution(input) {
   const appPackage = JSON.parse(await input.readFile(join(input.appDir, "package.json"), "utf8"));
   const dependencies = {
@@ -400,7 +416,7 @@ async function assertLocalPackageResolution(input) {
     ...(appPackage.devDependencies ?? {}),
   };
   if (!dependencies[input.sdkPackage]) {
-    throw new Error(`generated package.json does not depend on ${input.sdkPackage}`);
+    throw new Error(`the app's package.json does not depend on ${input.sdkPackage}`);
   }
 
   const packageLockText = await readOptionalFile(
@@ -426,7 +442,7 @@ async function assertLocalPackageResolution(input) {
     return;
   }
 
-  throw new Error("generated app has no supported lockfile (package-lock.json or pnpm-lock.yaml)");
+  throw new Error("the app has no supported lockfile (package-lock.json or pnpm-lock.yaml)");
 }
 
 function assertNpmLockfileResolution(input) {

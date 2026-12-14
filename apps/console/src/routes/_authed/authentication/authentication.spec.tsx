@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { formatDate } from "@/lib/date";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { createAppRouter } from "../../../router";
 
@@ -247,6 +248,10 @@ describe("authentication screen", () => {
     expect(row("Google").getByText("Customer users")).toBeInTheDocument();
     expect(row("GitHub").getByText("Not used")).toBeInTheDocument();
     expect(table.getAllByText(formatDate(UPDATED_AT))).toHaveLength(2);
+    expectPinnedMenu(
+      table.getByRole("columnheader", { name: "Actions" }),
+      table.getByRole("button", { name: "Actions for Google" }),
+    );
 
     // One read serves both tabs, newest first: the API sorts ascending by default.
     expect(bodies).toHaveLength(1);

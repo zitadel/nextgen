@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"errors"
 	"testing"
 
@@ -183,4 +185,72 @@ func TestMasterKeys_Rotating(t *testing.T) {
 		assert.Equal(t, "current", rotating.EncryptionKey.ID)
 		assert.NotNil(t, rotating.GetByKeyID("previous"), "the key being rotated out still unwraps")
 	}
+}
+
+// An AES-256 master key wraps with A256KW, which a quantum computer does not
+// break; a legacy RSA key keeps working but reports that it should be
+// rotated away from.
+func TestMasterKey_AESRoundTrip(t *testing.T) {
+	material := make([]byte, MasterKeySize)
+	for i := range material {
+		material[i] = byte(i)
+	}
+	key, err := NewAESMasterKey("aes", material, true)
+	require.NoError(t, err)
+	assert.Equal(t, jose.A256KW, key.Algorithm())
+	assert.False(t, key.QuantumVulnerable())
+
+	wrapped, err := key.Encrypt("project key material")
+	require.NoError(t, err)
+	header, err := DecodeJWEHeader(wrapped)
+	require.NoError(t, err)
+	assert.Equal(t, "aes", header.KeyID)
+	assert.Equal(t, jose.A256KW, header.KeyAlgorithm)
+	assert.Equal(t, jose.A256GCM, header.EncryptionAlgorithm)
+
+	decrypted, err := key.Decrypt(wrapped)
+	require.NoError(t, err)
+	assert.Equal(t, "project key material", decrypted)
+
+	t.Run("another AES key cannot unwrap it", func(t *testing.T) {
+		other, err := NewAESMasterKey("aes", make([]byte, MasterKeySize), true)
+		require.NoError(t, err)
+		_, err = other.Decrypt(wrapped)
+		assert.Error(t, err)
+	})
+
+	t.Run("a key of the other type under the same kid cannot unwrap it", func(t *testing.T) {
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		rsaMasterKey := NewMasterKey("aes", *rsaKey, true)
+
+		// RSA under the AES key's kid refuses the A256KW value...
+		_, err = rsaMasterKey.Decrypt(wrapped)
+		assert.Error(t, err)
+
+		// ...and the AES key refuses an RSA-OAEP value under its kid.
+		rsaWrapped, err := rsaMasterKey.Encrypt("project key material")
+		require.NoError(t, err)
+		_, err = key.Decrypt(rsaWrapped)
+		assert.Error(t, err)
+	})
+
+	t.Run("rejects key material that is not 256 bits", func(t *testing.T) {
+		for _, size := range []int{0, 16, 24, 31, 33, 64} {
+			_, err := NewAESMasterKey("aes", make([]byte, size), true)
+			assert.Error(t, err, "size %d", size)
+		}
+	})
+
+	t.Run("does not keep the caller's slice", func(t *testing.T) {
+		input := make([]byte, MasterKeySize)
+		k, err := NewAESMasterKey("aes", input, true)
+		require.NoError(t, err)
+		enc, err := k.Encrypt("x")
+		require.NoError(t, err)
+		input[0] = 0xff
+		got, err := k.Decrypt(enc)
+		require.NoError(t, err)
+		assert.Equal(t, "x", got)
+	})
 }

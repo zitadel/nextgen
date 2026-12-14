@@ -8,6 +8,7 @@ import (
 
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
@@ -106,6 +107,10 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 		}
 		if state.err == nil {
 			ctx = op.ContextWithIssuer(ctx, state.issuer.URL.String())
+			// The project admitted the request, so its request.api names it
+			// (ADR 048 §5). An issuer the project does not admit records none:
+			// anyone can make up a project ID.
+			audit.BindPublicRequest(ctx, state.issuer.ProjectID, "", "")
 		} else {
 			state.issuer = Issuer{}
 		}

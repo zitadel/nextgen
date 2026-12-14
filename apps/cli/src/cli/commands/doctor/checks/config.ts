@@ -8,6 +8,6 @@ export class ConfigCheck extends AbstractSanityCheck {
   protected readonly summary = "zitadel.json parses";
 
   protected async verify(ctx: CheckContext): Promise<void> {
-    await Project.at(ctx.cwd).config();
+    await Project.at(ctx.folder).config();
   }
 }

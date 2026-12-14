@@ -5,9 +5,8 @@ import { cn } from "@/lib/utils";
 /**
  * The lifecycle status pill, shared by every resource that has one — users
  * (`active`, `suspended`, `deactivated`, `pending_purge`), teams (`active`,
- * `deactivated`), deployments (`live`, `inactive`), login flows (`draft`) and
- * a release's OAuth authorization server (`on`, `off`), and by a project's
- * members for access that has `expired`.
+ * `deactivated`), deployments (`live`, `inactive`) and login flows (`draft`),
+ * and by a project's members for access that has `expired`.
  *
  * `Badge` is the design-system component and already carries every
  * dimension of the pill — `h-5`, `gap-1`, `px-2 py-0.5`, `rounded-full`,
@@ -41,14 +40,12 @@ export type StatusTone = "positive" | "caution" | "critical" | "neutral";
 const STATUS_TONE: Record<string, StatusTone> = {
   active: "positive",
   live: "positive",
-  on: "positive",
   suspended: "caution",
   pending_purge: "critical",
   expired: "critical",
   deactivated: "neutral",
   inactive: "neutral",
   draft: "neutral",
-  off: "neutral",
 };
 
 /** A status's tone; `neutral` for one the console does not know. */

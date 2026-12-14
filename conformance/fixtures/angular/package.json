@@ -5,8 +5,6 @@
   "license": "MIT",
   "scripts": {
     "dev": "node zitadel-ng.cjs serve",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -34,7 +32,6 @@
   "conformance": {
     "framework": "angular",
     "appPort": 3218,
-    "zitadelPort": 8218,
-    "generatePort": 8318
+    "zitadelPort": 8218
   }
 }

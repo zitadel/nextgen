@@ -1,7 +1,11 @@
 import "server-only";
 
 import { getZitadelConfig } from "@zitadel/sdk-core/config";
-import { checkOpaqueSessionToken, jwtNamesProject } from "@zitadel/sdk-core/middleware";
+import {
+  checkOpaqueSessionToken,
+  jwtNamesProject,
+  type ZitadelServerConnection,
+} from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 import { headers } from "next/headers";
 import { cache } from "react";
@@ -146,9 +150,6 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
   }
 
   const {
-    projectId = process.env.ZITADEL_PROJECT_ID ||
-      process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ||
-      getZitadelConfig()?.projectId,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -156,7 +157,7 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
     jwksTimeoutMs,
     opaqueTokenTimeoutMs = 5000,
   } = options;
-  const url = options.url || process.env.ZITADEL_URL || "http://localhost:8080";
+  const { url, projectId } = authConnection(options);
 
   if (!projectId) {
     warnMissingProject();
@@ -217,6 +218,28 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
     };
   }
   return { isAuthenticated: false, session: null };
+}
+
+/**
+ * Resolves the backend and the project that {@link getAuth} judges a session by.
+ *
+ * The project is `options.projectId`, else `ZITADEL_PROJECT_ID`, else
+ * `NEXT_PUBLIC_ZITADEL_PROJECT_ID`, else the project of `configureZitadel()` when it has run in this
+ * server runtime. The backend URL is `options.url`, else `ZITADEL_URL`, else
+ * `http://localhost:8080`, and an empty value counts as unset. `getMe` reads the signed-in user's
+ * data from the same backend and project.
+ *
+ * @param options - The verification settings that `getAuth` was given.
+ * @returns The backend URL and the project, which is `undefined` when none is configured.
+ */
+export function authConnection(options: ZitadelAuthOptions): ZitadelServerConnection {
+  const projectId =
+    options.projectId ??
+    (process.env.ZITADEL_PROJECT_ID ||
+      process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ||
+      getZitadelConfig()?.projectId);
+  const url = options.url || process.env.ZITADEL_URL || "http://localhost:8080";
+  return { url, projectId };
 }
 
 let warnedMissingProject = false;

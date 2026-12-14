@@ -31,7 +31,7 @@ const SIGNED_IN = {
 
 async function mount(): Promise<View> {
   const { result, unmount } = renderHook(() => {
-    return useBindResource("useThing", sessionStore());
+    return useBindResource("useThing", "session");
   });
   return {
     keys: () => Object.keys(result.current).sort(),
@@ -51,7 +51,7 @@ function Probe({
 }: {
   onRender: (bound: { status: string; refresh: () => Promise<unknown> }) => void;
 }): ReactElement {
-  const bound = useBindResource("useThing", sessionStore());
+  const bound = useBindResource("useThing", "session");
   onRender(bound);
   return <span>{bound.status}</span>;
 }
@@ -107,7 +107,7 @@ describe("useBindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      useBindResource("useThing", sessionStore());
+      useBindResource("useThing", "session");
     }).toThrow(/useThing\(\)/);
   });
 

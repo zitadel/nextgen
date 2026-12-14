@@ -26,6 +26,12 @@ export type DockerResult = {
   stderr: string;
 };
 
+/** How long listing the running containers may take before Docker counts as not answering. */
+const DISCOVERY_TIMEOUT_MS = 2_000;
+
+/** The label that names the host data folder of a local server container. */
+const DATA_DIR_LABEL = "com.zitadel.data-dir";
+
 /** Where the local admin's bootstrap user document is mounted in the container. */
 const CONTAINER_ADMIN_USER_FILE = "/var/lib/zitadel/bootstrap/admin-user.json";
 
@@ -141,6 +147,17 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
   }
 
   /**
+   * Stops and removes a container this run just started: its name cannot be another's,
+   * so it is stopped the same way as a recorded one.
+   *
+   * @param server - The container `launch` returned.
+   * @returns What stopping it did: `stale` when it was already gone.
+   */
+  terminateLaunched(server: Launched<DockerRuntimeMetadata>): Promise<StopOutcome> {
+    return this.terminate(server);
+  }
+
+  /**
    * The `docker run` arguments. The container's port is published on loopback
    * only, so a local server is not reachable from the network. Project variables
    * are passed as bare `--env NAME` so Docker copies them from the client's
@@ -152,6 +169,8 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
       "--detach",
       "--name",
       spec.containerName,
+      "--label",
+      `${DATA_DIR_LABEL}=${spec.dataDir}`,
       "--publish",
       `127.0.0.1:${spec.port}:${CONTAINER_HTTP_PORT}`,
       "--volume",
@@ -168,7 +187,7 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
       // Browser-facing URLs (claim, dashboard) must use the host-visible port
       // published above, not the cloud default the server config falls back to.
       "--env",
-      `NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:${spec.port}`,
+      `NEXTGEN_SERVER_PUBLIC_BASE=http://127.0.0.1:${spec.port}`,
     ];
     // The platform project and the local admin travel together: the admin is a
     // user of that project. A caller that wants a bare single-project instance
@@ -276,6 +295,22 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
   }
 
   /**
+   * The data folders of the local server containers that are running, whichever
+   * folder started them. Empty where Docker is not installed or does not answer
+   * within {@link DISCOVERY_TIMEOUT_MS}: it then runs no container anyone can use.
+   */
+  static async running(): Promise<string[]> {
+    const listed = await runDocker(
+      ["ps", "--filter", `label=${DATA_DIR_LABEL}`, "--format", `{{.Label "${DATA_DIR_LABEL}"}}`],
+      {},
+      DISCOVERY_TIMEOUT_MS,
+    ).catch(() => {
+      return undefined;
+    });
+    return listed?.status === 0 ? listed.stdout.split("\n").filter(Boolean) : [];
+  }
+
+  /**
    * Stops and removes the container. `false` when there was none to remove,
    * which is also the answer where Docker is not installed: the default runtime
    * runs without it, so `stop`, `reset` and a `start` that moves a directory off
@@ -365,8 +400,9 @@ export class DockerLauncher implements Launcher<DockerRuntimeMetadata> {
 async function runDocker(
   args: string[],
   env: Readonly<Record<string, string>> = {},
+  timeout?: number,
 ): Promise<DockerResult> {
-  const result = await execa("docker", args, { stdin: "ignore", env, reject: false });
+  const result = await execa("docker", args, { stdin: "ignore", env, reject: false, timeout });
   if (result.code !== undefined) {
     throw result;
   }

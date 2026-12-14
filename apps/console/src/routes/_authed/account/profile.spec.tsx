@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { consoleSessionProject } from "@/auth/session";
 import { avatarVars } from "@/components/user-avatar";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
@@ -14,7 +15,11 @@ import { createAppRouter } from "../../../router";
 vi.mock("@/auth/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/auth/session")>();
   const { makeTestSession } = await import("@/test/session.fixture");
-  return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
+  return {
+    ...actual,
+    fetchSession: vi.fn(async () => makeTestSession()),
+    consoleSessionProject: vi.fn(actual.consoleSessionProject),
+  };
 });
 
 const ME_URL = "http://localhost/api/v1/users/me";
@@ -61,7 +66,10 @@ async function renderAt(path: string) {
 }
 
 describe("profile", () => {
-  beforeEach(() => server.use(schema(DEFAULT_SCHEMA)));
+  beforeEach(() => {
+    server.use(schema(DEFAULT_SCHEMA));
+    vi.mocked(consoleSessionProject).mockReturnValue(undefined);
+  });
 
   it("shows the signed-in person's email, disabled", async () => {
     server.use(http.get(ME_URL, () => HttpResponse.json(me())));
@@ -354,6 +362,32 @@ describe("settings profile, generated from the schema", () => {
     // The connections are not readable here, so the id names the provider.
     expect(screen.getByText("idp_google")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "idp_google" })).not.toBeInTheDocument();
+  });
+
+  it("names a linked account by its provider when the connections can be read", async () => {
+    // The connections are read from the console's own project.
+    vi.mocked(consoleSessionProject).mockReturnValue({ project_id: "proj_test" });
+    server.use(
+      http.get(ME_URL, () => HttpResponse.json(me())),
+      http.get(LINKS_URL, () =>
+        HttpResponse.json({
+          identity_links: [
+            { id: "link_1", connection_id: "idp_google", created_at: "2026-09-02T10:00:00Z" },
+          ],
+        }),
+      ),
+      http.post("*/api/v1/idps/query", () =>
+        HttpResponse.json({
+          idps: [{ id: "idp_google", definition: { display_name: "Google" } }],
+        }),
+      ),
+    );
+    await renderAt("/account");
+
+    expect(await screen.findByText("Google")).toBeInTheDocument();
+    expect(screen.queryByText("idp_google")).not.toBeInTheDocument();
+    // The profile is the person's own page: the provider is named, not linked.
+    expect(screen.queryByRole("link", { name: "Google" })).not.toBeInTheDocument();
   });
 
   it("says so when the person has no sign-in methods beyond their identifier", async () => {

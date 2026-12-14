@@ -22,7 +22,7 @@ const (
 type signupProtectionStatements struct{ statement }
 
 func newSignupProtectionStatements(client queryExecutor) signupProtectionStatements {
-	return signupProtectionStatements{statement: statement{client: client}}
+	return signupProtectionStatements{client: client}
 }
 func (s signupProtectionStatements) GetSignupChallenge(ctx context.Context, projectID, flowID string) (*domain.SignupChallengeRecord, error) {
 	var record domain.SignupChallengeRecord

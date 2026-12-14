@@ -19,8 +19,8 @@ const LONG_ENOUGH = {
 };
 
 const EVALUATE_URL = /^http:\/\/mock\.zitadel\.test\/api\/v1\/policies\/evaluate\?project_id=proj-/;
-const POLICY_FILE = ".zitadel/policies/auth.factor.password.set.json";
-const TEST_FILE = ".zitadel/policies/auth.factor.password.set.test.json";
+const POLICY_FILE = ".zitadel/policies/password.json";
+const TEST_FILE = ".zitadel/policies/password.test.json";
 const TOO_SHORT_REFUSED = {
   allowed: false,
   code: "user.password_policy_violation",
@@ -115,9 +115,9 @@ describe("policy test", () => {
           data: {
             title: "2 passed",
             source: "files",
-            operations: [
+            policies: [
               {
-                operation: "auth.factor.password.set",
+                name: "password",
                 file: TEST_FILE,
                 policy: { file: POLICY_FILE },
                 cases: [
@@ -158,12 +158,12 @@ describe("policy test", () => {
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
           message: "1 of 1 policy test cases failed",
-          hint: `auth.factor.password.set  (${POLICY_FILE})\n  ✗ too short: expected allowed, got refused (user.password_policy_violation: min_length)\n\n0 passed, 1 failed`,
+          hint: `password  (${POLICY_FILE})\n  ✗ too short: expected allowed, got refused (user.password_policy_violation: min_length)\n\n0 passed, 1 failed`,
           details: {
             source: "files",
-            operations: [
+            policies: [
               {
-                operation: "auth.factor.password.set",
+                name: "password",
                 file: TEST_FILE,
                 policy: { file: POLICY_FILE },
                 cases: [
@@ -179,6 +179,58 @@ describe("policy test", () => {
             passed: 0,
             failed: 1,
           },
+        });
+      });
+
+      it("tests the authentication policy on the checks each case states", async () => {
+        const app = await aSetUpApp();
+        const verified_at = "2026-04-28T15:32:00Z";
+        const cases = [
+          {
+            name: "password only",
+            operation: "auth.attempt.hand_off",
+            facts: { completed_factors: [{ method: "password", verified_at }] },
+            expect: { allowed: false, violations: ["mfa"] },
+          },
+          {
+            name: "passkey with user verification",
+            operation: "auth.attempt.hand_off",
+            facts: {
+              completed_factors: [
+                {
+                  method: "passkey",
+                  verified_at,
+                  payload: {
+                    method: "passkey",
+                    credential_id: "Y3JlZGVudGlhbDE",
+                    user_verified: true,
+                  },
+                },
+              ],
+            },
+            expect: { allowed: true },
+          },
+        ];
+        const writeTest = (content: object[]): Promise<void> =>
+          app.writeProjectFile(
+            ".zitadel/policies/authentication.test.json",
+            JSON.stringify({ policy: "authentication", cases: content }),
+          );
+        await app.writeProjectFile(
+          ".zitadel/policies/authentication.json",
+          JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }),
+        );
+
+        await writeTest(cases);
+        const passing = await app.testPolicies(["authentication", "--json"]);
+        await writeTest([{ ...cases[0], expect: { allowed: true } }, cases[1] as object]);
+        const failing = await app.testPolicies(["authentication", "--json"]);
+
+        expect(passing).toSucceed();
+        expect(app.envelopeOf<{ title: string }>(passing).data.title).toBe("2 passed");
+        expect(failing).toFailWith("E_VALIDATION");
+        expect(app.envelopeOf<{ message: string }>(failing)).toMatchObject({
+          message: "1 of 2 policy test cases failed",
         });
       });
 
@@ -201,9 +253,9 @@ describe("policy test", () => {
             title: "1 passed",
             source: "release",
             release_id: releaseId,
-            operations: [
+            policies: [
               {
-                operation: "auth.factor.password.set",
+                name: "password",
                 file: TEST_FILE,
                 policy: { revision_id: expect.stringMatching(/^polrev_/) },
                 cases: [
@@ -241,9 +293,9 @@ describe("policy test", () => {
             title: "1 passed",
             source: "release",
             release_id: releaseId,
-            operations: [
+            policies: [
               {
-                operation: "auth.factor.password.set",
+                name: "password",
                 file: TEST_FILE,
                 policy: null,
                 cases: [
@@ -278,9 +330,9 @@ describe("policy test", () => {
           data: {
             title: "1 passed",
             source: "files",
-            operations: [
+            policies: [
               {
-                operation: "auth.factor.password.set",
+                name: "password",
                 file: TEST_FILE,
                 policy: { file: POLICY_FILE },
                 cases: [
@@ -416,7 +468,7 @@ describe("policy test", () => {
 
         const result = await app.testPolicies();
 
-        expect(result).toPrint(`auth.factor.password.set  (${POLICY_FILE})`);
+        expect(result).toPrint(`password  (${POLICY_FILE})`);
       });
 
       it("names the release it tested, piped", async () => {
@@ -478,7 +530,7 @@ describe("policy test", () => {
         const result = await app.testPolicies();
 
         expect(result).toPrint(
-          "No policy test files in .zitadel/policies/. Add <operation>.test.json beside a policy; .zitadel/policies/README.md shows one.",
+          "No policy test files in .zitadel/policies/. Add <policy>.test.json beside a policy; .zitadel/policies/README.md shows one.",
         );
       });
 

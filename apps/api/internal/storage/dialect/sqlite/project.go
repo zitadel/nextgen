@@ -37,7 +37,7 @@ RETURNING id`
 type projectStatements struct{ statement }
 
 func newProjectStatements(client queryExecutor) projectStatements {
-	return projectStatements{statement: statement{client: client}}
+	return projectStatements{client: client}
 }
 
 // CreateProject implements [service.ProjectStatements].

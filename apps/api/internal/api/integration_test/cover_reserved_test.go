@@ -16,6 +16,7 @@ import (
 
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
@@ -27,13 +28,19 @@ var (
 	reserved     helpers.Harness
 )
 
+// reservedRootID is the reserved harness's root account (ADR 098 §2), a user
+// TestRootAccountIsManagedByConfiguration creates: no other test names it.
+var reservedRootID = "user_root" + helpers.RandString(8)
+
 // reservedHarness is a deployment as `zitadel start` makes it: the reserved
-// platform project (platform.bootstrap_project) and no platform.operators.
-// It shares the package's database.
+// platform project (platform.bootstrap_project), no platform.operators, and
+// platform.root_user_id. It shares the package's database. Every test on the
+// reserved project uses this one harness: the project's keys are encrypted
+// with its master key.
 func reservedHarness(t *testing.T) *helpers.Harness {
 	t.Helper()
 	reservedOnce.Do(func() {
-		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true}
+		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true, RootUserID: reservedRootID}
 	})
 	return &reserved
 }
@@ -166,10 +173,9 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		// The project has no deployment, so the password policy the write
 		// reads next is not found: that answer comes from the service, past
 		// every permission check.
-		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCode)
+		answered, ok := reset.(*api.SetUserPasswordConflict)
 		require.True(t, ok, helpers.MustMarshal(t, reset))
-		assert.Equal(t, http.StatusConflict, answered.StatusCode, helpers.MustMarshal(t, reset))
-		assert.Contains(t, string(helpers.MustMarshal(t, answered.Response)), `"code":"rel.no_default"`)
+		assert.Equal(t, "rel.no_default", answered.RelNoDefault.Code, helpers.MustMarshal(t, reset))
 
 		status, body = reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
 		assert.Equal(t, http.StatusNoContent, status, body)
@@ -273,11 +279,23 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		_, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, refused)))
 		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
 
+		// Nor does an admin create an account under such a team: for a request
+		// that names only the owner, this is the handler's one check on the
+		// team the user ends up in.
+		status, body := reservedCall(t, h, admin, http.MethodPost,
+			"/users?project_id="+platform.ID+"&lifecycle_owner_team_id="+lifecycleTeamID,
+			string(helpers.MustMarshal(t, map[string]any{
+				"schema":     test_data.UserSchemaURL,
+				"attributes": h.EnsureTestData(t).Generator.GenerateUser(t, "cover.lifecycleowner@example.com"),
+			})))
+		_, reason = coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason, "creating a user a team owns is an operator's on the platform project")
+
 		// Whoever deactivates it, the cascade may not end the project's last owner.
 		err = h.EnsureTeamService(t).Delete(t.Context(), platform.ID, lifecycleTeamID)
 		require.ErrorIs(t, err, domain.ErrProjectLastOwner([]string{owned.ID}))
 
-		status, body := reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
 	})

@@ -121,13 +121,6 @@ const NAMED = Object.entries(COMMANDS)
     return second.words.length - first.words.length;
   });
 
-/**
- * What `zitadel init` writes into a customer's project as documentation. It is
- * read by no run, so there is no selector to carry, and no sweep may touch it
- * (`src/lib/orca/AGENTS.md`).
- */
-const STATIC_DOCS = "lib/orca/";
-
 /** What a person can read in a string: a literal, or a piece of a template. */
 type Prose = ts.StringLiteralLike | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail;
 
@@ -223,9 +216,7 @@ describe("a command that takes the run's selector", () => {
 
   it("is named nowhere in the source", async () => {
     const root = join(import.meta.dirname, "../../../../src");
-    const files = (await sourcesUnder(root)).filter((file) => {
-      return !file.startsWith(STATIC_DOCS);
-    });
+    const files = await sourcesUnder(root);
     const found = await Promise.all(
       files.map(async (file) => {
         return scopedCommandsNamedIn(await readFile(join(root, file), "utf8")).map((line) => {
