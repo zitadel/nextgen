@@ -1,4 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, tracing } from "cloudflare:workers";
 import release from "./release.json" with { type: "json" };
 import { route } from "./routes.mjs";
 
@@ -122,9 +122,49 @@ async function serve(req: Request, env: Env) {
   }
 }
 
+// A span starts in the API Worker, downstream of the gateway. Drain the small
+// login response before ending it so both engines cover the complete response.
+function loginStep(path: string) {
+  if (path === "/api/v1/flows") return "start";
+  if (/^\/api\/v1\/flows\/[^/]+\/submit$/.test(path)) return "submit";
+  if (path === "/api/v1/sessions/exchange") return "exchange";
+  return null;
+}
+
+async function traced(req: Request, env: Env, step: string) {
+  return tracing.enterSpan("nextgen.login", async (span) => {
+    const start = Date.now();
+    const response = await serve(req, env);
+    const data = response.body ? await response.arrayBuffer() : null;
+    const elapsed = Date.now() - start;
+    const result = new Response(data, response);
+    const engine = result.headers.get("X-Nextgen-Engine") ?? "container";
+    const { traceId, spanId } = span.spanContext();
+    span.setAttribute("nextgen.step", step);
+    span.setAttribute("nextgen.engine", engine);
+    span.setAttribute("nextgen.status", result.status);
+    span.setAttribute("nextgen.wall_ms", elapsed);
+    result.headers.set("X-Nextgen-Trace", traceId);
+    result.headers.set("X-Nextgen-Span", spanId);
+    result.headers.set("X-Nextgen-Wall", String(elapsed));
+    console.log({
+      event: "login_span",
+      traceId,
+      spanId,
+      engine,
+      step,
+      status: result.status,
+      elapsed,
+    });
+    return result;
+  });
+}
+
 export default {
   async fetch(req: Request, env: Env) {
-    const res = await serve(req, env);
+    const step =
+      release.experiment && req.method === "POST" ? loginStep(new URL(req.url).pathname) : null;
+    const res = step ? await traced(req, env, step) : await serve(req, env);
     const result = new Response(res.body, res);
     result.headers.set("X-Nextgen-Service", "api");
     result.headers.set("X-Nextgen-Service-Release", release.slot);

@@ -1,4 +1,3 @@
-import { removeHyperdrive } from "./wasm/hyperdrive.mjs";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkName, previewMigrator } from "./database.mjs";
@@ -103,7 +102,7 @@ function removeServices(services) {
   }
 }
 
-async function clean(pr) {
+function clean(pr) {
   const { ref } = preview(pr);
   const current = inventory();
   const { worker, services, tags, ids } = resources(pr, current);
@@ -119,7 +118,6 @@ async function clean(pr) {
   } else if (!candidates(current).includes(pr)) return;
   if (!worker && !services.some((w) => w.name.endsWith("-api")) && !tags.length && !ids.length) {
     removeServices(services);
-    await removeHyperdrive(pr);
     return;
   }
   const binary = join(need("RUNNER_TEMP"), "launcher");
@@ -135,10 +133,6 @@ async function clean(pr) {
   });
   for (const id of ids) pscale("delete", id, "--force");
   for (const tag of tags) cloudflare(["containers", "images", "delete", tag, "--force"]);
-  // Hyperdrive has a separate permission. A failure must still be reported,
-  // but it cannot block database, credential or image removal. The preview
-  // launcher force-closes any remaining pooled connections on drop.
-  await removeHyperdrive(pr);
 }
 
 if (import.meta.main) {
@@ -147,6 +141,6 @@ if (import.meta.main) {
       need("GITHUB_EVENT_NAME") === "pull_request" ? [need("PR")] : candidates(inventory());
     for (const pr of prs) preview(pr);
     appendFileSync(need("GITHUB_OUTPUT"), `prs=${JSON.stringify(prs)}\n`);
-  } else if (process.argv[2] === "delete") await clean(need("PR"));
+  } else if (process.argv[2] === "delete") clean(need("PR"));
   else throw new Error("Expected list or delete");
 }

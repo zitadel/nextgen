@@ -1,3 +1,4 @@
+import { experiment } from "./wasm/hyperdrive.mjs";
 import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dir, need, plan } from "./lifecycle.mjs";
@@ -20,6 +21,8 @@ if (
   if (!/^[a-f0-9]{64}$/.test(process.env.CF_WASM_BENCH_SHA256))
     throw new Error("Invalid benchmark digest");
   release.benchmarkHash = process.env.CF_WASM_BENCH_SHA256;
+  if (process.env.CF_TRACE_4022)
+    release.experiment = experiment(JSON.parse(process.env.CF_TRACE_4022));
 }
 const { services } = JSON.parse(readFileSync(join(source, "vercel.json"), "utf8"));
 const policy = services.console.headers

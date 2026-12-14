@@ -19,10 +19,20 @@ export default defineConfig({
     compatibilityDate: "2026-12-09",
     workersDev: false,
     previewUrls: false,
+    ...(release.experiment
+      ? {
+          observability: {
+            enabled: true,
+            redactQueryString: true,
+            logs: { enabled: false },
+            traces: { enabled: true, headSamplingRate: 1, persist: true },
+          },
+        }
+      : {}),
     placement: { region: "aws:eu-central-1" },
     env: {
-      ...(process.env.PREVIEW_HYPERDRIVE_ID
-        ? { HYPERDRIVE: bindings.hyperdrive({ id: process.env.PREVIEW_HYPERDRIVE_ID }) }
+      ...(release.experiment?.id
+        ? { HYPERDRIVE: bindings.hyperdrive({ id: release.experiment?.id }) }
         : {}),
       HASH: bindings.durableObject({ worker: name, exportName: "Hasher" }),
       CLOUD_DATABASE_URL: bindings.secret(),

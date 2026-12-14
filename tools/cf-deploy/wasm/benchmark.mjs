@@ -73,6 +73,9 @@ try {
             ?.match(/(?:boot|tcp|pg|hash|hash_failed);dur=[0-9.]+/g)
             ?.join(", "),
           Number(h["x-nextgen-wasm-memory"]) || null,
+          h["x-nextgen-trace"] || null,
+          h["x-nextgen-span"] || null,
+          Number(h["x-nextgen-wall"]) || null,
         ]);
       }
       return out;
@@ -144,6 +147,9 @@ try {
           ui: ui - start,
           projects: end - start,
           post: steps.map((r) => r[3]),
+          server: steps.every((r) => r[10] && r[11] && r[12])
+            ? steps.reduce((s, r) => s + r[12], 0)
+            : null,
           sum: steps.reduce((s, r) => s + r[3], 0),
           requests,
           logout: true,

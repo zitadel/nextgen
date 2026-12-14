@@ -205,21 +205,39 @@ test("forward only edge-controlled request metadata", () => {
     assert.ok(!headers.has(key));
 });
 
-test("the Hyperdrive experiment uses only the preview database and the granted application role", async () => {
-  const { specification, owns } = await import("./wasm/hyperdrive.mjs");
-  const release = { ...plan({ ...config, pr: "4022" }, now), benchmarkHash: "d".repeat(64) };
-  const url = "postgresql://role:synthetic@demo.psdb.cloud:6432/postgres?sslmode=verify-full";
-  const cfg = specification(release, url);
-  assert.equal(cfg.origin.port, 5432);
-  assert.equal(cfg.origin.database, "preview_cf_pr_4022_454ae7bf");
-  assert.equal(cfg.origin_connection_limit, 5);
-  assert.equal(cfg.caching.disabled, true);
-  const existing = { ...cfg, id: "b".repeat(32) };
-  assert.equal(owns(existing), true);
-  assert.equal(owns({ ...existing, name: "preview" }), false);
-  assert.equal(owns({ ...existing, origin: { ...cfg.origin, database: "postgres" } }), false);
-  assert.throws(() => specification({ ...release, target: "production" }, url));
-  assert.throws(() => specification(plan(config, now), url));
-  assert.throws(() => specification(release, url.replace("role", "postgres")));
-  assert.throws(() => specification(release, url.replace(":6432", ":5432")));
+test("only the designated short-lived role can receive preview 4022 grants", async () => {
+  const { checkTraceRole } = await import("./wasm/hyperdrive.mjs");
+  const experiment = {
+    id: "a".repeat(32),
+    role: "ng_cf_pr_4022_1234567890123_1",
+    roleId: "b".repeat(12),
+  };
+  const rel = {
+    ...plan({ ...config, pr: "4022" }, now),
+    benchmarkHash: "c".repeat(64),
+    experiment,
+  };
+  const host = "demo.psdb.cloud",
+    db = "preview_cf_pr_4022_454ae7bf";
+  const row = {
+    id: experiment.roleId,
+    name: experiment.role,
+    username: "test.branch",
+    access_host_url: host,
+    status: "active",
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  assert.equal(checkTraceRole(rel, [row], host, db), "test");
+  for (const change of [
+    { id: "other" },
+    { name: "other" },
+    { with_replication: true },
+    { expires_at: null },
+    { username: "invalid" },
+  ]) {
+    assert.throws(() => checkTraceRole(rel, [{ ...row, ...change }], host, db));
+  }
+  assert.throws(() => checkTraceRole(rel, [row], host, "postgres"));
+  assert.throws(() => checkTraceRole({ ...rel, target: "production" }, [row], host, db));
 });

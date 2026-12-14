@@ -12,7 +12,11 @@ const shared = {
     enabled: true,
     redactQueryString: true,
     logs: { enabled: true, invocationLogs: false, persist: true },
-    traces: { enabled: true, headSamplingRate: 0.1, persist: true },
+    traces: {
+      enabled: true,
+      headSamplingRate: release.experiment && (unit === "gateway" || unit === "api") ? 1 : 0.1,
+      persist: true,
+    },
   },
 } as const;
 

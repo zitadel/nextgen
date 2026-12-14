@@ -71,10 +71,15 @@ path after verifying that token. The same Wasm module calls the binding's
 local socket using its transient credentials. Hyperdrive owns the encrypted
 upstream connection. The direct variant still verifies TLS with pgx.
 
-The deployment creates or rotates only `nextgen-cf-pr-4022-pg` on
-`preview_cf_pr_4022_454ae7bf`. It uses the application's existing preview
-role on port 5432, caps origin connections at five and disables query
-caching. No other PR or shared Hyperdrive configuration participates.
-The deployment and cleanup jobs need Hyperdrive Write in the preview account.
-Set `CF_HYPERDRIVE_TOKEN` in the preview environment if the existing deployment
-token lacks this permission. Only the binding ID goes to the build.
+The temporary comparison uses a separate cache-disabled pool on
+`preview_cf_pr_4022_454ae7bf` with a four-hour application role and five
+origin connections at most. The GitHub preview variable `CF_TRACE_4022`
+contains only its binding ID, role name and role ID. While set, this preview
+captures all login traces. The `nextgen.login` spans measure the private API
+Worker from dispatch through reading the response. Match the four spans with
+the trace and span IDs in the runner output. Summing them excludes client
+travel and time between requests.
+
+After the experiment unset the variable, redeploy without the binding and
+retire only the temporary pool and role by their recorded IDs. The preview
+deployment token does not need Hyperdrive management permissions.

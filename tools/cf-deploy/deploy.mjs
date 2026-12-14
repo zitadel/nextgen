@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { prepare } from "./database.mjs";
-import { bindHyperdrive } from "./wasm/hyperdrive.mjs";
 import { accessHeaders, cloudflare, dir, need, previewKey } from "./lifecycle.mjs";
 
 const release = JSON.parse(readFileSync(join(dir, "release.json"), "utf8"));
@@ -26,7 +25,6 @@ try {
     cloudflare(["deploy", "--prebuilt"], { cwd: join(dir, unit) });
   }
   const url = prepare(release, keys, temporary);
-  if (release.benchmarkHash) await bindHyperdrive(release, url);
   const secrets = join(temporary, "secrets.json");
   writeFileSync(secrets, JSON.stringify({ ...keys, CLOUD_DATABASE_URL: url }), {
     mode: 0o600,

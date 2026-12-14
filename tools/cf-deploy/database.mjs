@@ -1,3 +1,4 @@
+import { checkTraceRole } from "./wasm/hyperdrive.mjs";
 import { launcher, need, preview, pscale, run } from "./lifecycle.mjs";
 
 function connection(value, port) {
@@ -63,6 +64,9 @@ function grant(migrator, app, db) {
     pg_has_role(current_user,'pg_write_all_data','MEMBER') OR
     has_schema_privilege(current_user,'zitadel_nextgen','CREATE'))`,
   );
+  grantRole(migrator, db, role);
+}
+function grantRole(migrator, db, role) {
   if (!/^[a-zA-Z0-9_.-]+$/.test(role) || role.toLowerCase() === "public")
     throw new Error("Unsafe application role");
   sql(
@@ -126,6 +130,21 @@ export function prepare(release, keys, dataDir) {
     run(launcher, ["migrate"], { quiet: true, env });
     run(launcher, ["seed"], { quiet: true, env });
     grant(migrator, app, db);
+    if (release.experiment) {
+      const cfg = release.experiment;
+      const rows = pscale("list", "--name", cfg.role, "--per-page", "100");
+      const role = checkTraceRole(release, rows, migrator.hostname, db);
+      const checked = sql(
+        migrator,
+        db,
+        `SELECT rolname FROM pg_roles WHERE rolname='${role}'
+        AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR
+        pg_has_role(rolname,'postgres','MEMBER') OR pg_has_role(rolname,'pg_read_all_data','MEMBER')
+        OR pg_has_role(rolname,'pg_write_all_data','MEMBER') OR has_schema_privilege(rolname,'zitadel_nextgen','CREATE'))`,
+      );
+      if (checked !== role) throw Error("Expected a restricted temporary role");
+      grantRole(migrator, db, checked);
+    }
     app.port = "6432";
     return app.href;
   }
