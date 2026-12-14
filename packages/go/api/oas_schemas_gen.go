@@ -112480,7 +112480,6 @@ type SetUserPasswordForbidden struct {
 	ProjPreviewNotLive    ProjPreviewNotLive
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
-	UserSignInRequired    UserSignInRequired
 }
 
 // SetUserPasswordForbiddenType is oneOf type of SetUserPasswordForbidden.
@@ -112493,7 +112492,6 @@ const (
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
 	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
-	UserSignInRequiredSetUserPasswordForbidden    SetUserPasswordForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordForbidden is AuthScopeInsufficient.
@@ -112519,11 +112517,6 @@ func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
 func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSetUserPasswordForbidden
-}
-
-// IsUserSignInRequired reports whether SetUserPasswordForbidden is UserSignInRequired.
-func (s SetUserPasswordForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredSetUserPasswordForbidden
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordForbidden to AuthScopeInsufficient.
@@ -112628,27 +112621,6 @@ func (s SetUserPasswordForbidden) GetUserRootProtected() (v UserRootProtected, o
 func NewUserRootProtectedSetUserPasswordForbidden(v UserRootProtected) SetUserPasswordForbidden {
 	var s SetUserPasswordForbidden
 	s.SetUserRootProtected(v)
-	return s
-}
-
-// SetUserSignInRequired sets SetUserPasswordForbidden to UserSignInRequired.
-func (s *SetUserPasswordForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredSetUserPasswordForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if SetUserPasswordForbidden is UserSignInRequired.
-func (s SetUserPasswordForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredSetUserPasswordForbidden returns new SetUserPasswordForbidden from UserSignInRequired.
-func NewUserSignInRequiredSetUserPasswordForbidden(v UserSignInRequired) SetUserPasswordForbidden {
-	var s SetUserPasswordForbidden
-	s.SetUserSignInRequired(v)
 	return s
 }
 

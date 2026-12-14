@@ -26,7 +26,7 @@ func ErrUserPasswordInvalid() Error {
 }
 
 // ErrUserSignInRequired refuses a change to the caller's own account that
-// needs a recent sign-in, such as adding or removing a passkey: their session
+// needs a recent sign-in, such as setting a first password: their session
 // last proved a credential longer ago than [PersonalAccessTokenSignInWindow],
 // or before their current password was set (ADR 095 §5). The session itself
 // stays valid, so this is no 401.

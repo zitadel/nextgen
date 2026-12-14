@@ -9529,10 +9529,10 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
 // deployment that serves the request, turns password sign-in on; a UI hides its password section when
-// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
-// in front of the app forwards. A request with neither reads the project's newest primary deployment.
-// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
-// refused with `rel.not_deployed`.
+// it is `false`. The request is served the deployment of the host a proxy in front of the app
+// forwards, when the server cannot vouch for that host, and otherwise the project's newest primary
+// deployment. A project with no deployment at all reads it as `true`. An origin with nothing deployed
+// to it is refused with `rel.not_deployed`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -26023,13 +26023,9 @@ func (s *Server) handleUpdateMyPasskeyRequest(args [1]string, argsEscaped bool, 
 // one, and a wrong one answers `user.password_invalid` without changing anything.
 //
 // A user with no password, such as one who signs in with a passkey or an identity provider only, sets
-// a first one without a current password. That request needs a recent sign-in, as adding a passkey
-// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
-// changes. Such a request needs no `current_password`, and any value it carries is ignored.
-//
-// The rule for every change of a way to sign in, and for deleting the account, is the same: it needs a
-// recent sign-in or the current password. A rename, an email change, a session revoke or an app
-// disconnect needs neither.
+// a first one without a current password. That request needs a recent sign-in: a session that signed
+// in too long ago is refused with `user.sign_in_required` and nothing changes. Such a request needs no
+// `current_password`, and any value it carries is ignored.
 //
 // The new password goes through the same password policy as every other way of setting one, and
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.
@@ -26049,7 +26045,6 @@ func (s *Server) handleUpdateMyPasskeyRequest(args [1]string, argsEscaped bool, 
 //
 // The session that made the request stays signed in, but a password it set or changed is newer than
 // its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
-// Until it does, such a change is refused with `user.sign_in_required`.
 //
 // A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 // `GET /sessions/me/csrf` returns.
