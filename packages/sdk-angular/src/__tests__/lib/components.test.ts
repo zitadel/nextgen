@@ -282,6 +282,22 @@ describe.each([
   );
 });
 
+describe("ZitadelMyProfile nesting", () => {
+  it("takes a section nested inside the Angular host as its tab", async () => {
+    const { container } = await render(
+      `<zitadel-auth-my-profile [project]="project"><zitadel-auth-my-details></zitadel-auth-my-details></zitadel-auth-my-profile>`,
+      {
+        imports: [ZitadelMyProfile, ZitadelMyDetails],
+        componentProperties: { project },
+      },
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('zitadel-my-profile > [slot="details"]')).not.toBeNull();
+    });
+  });
+});
+
 describe("ZitadelSession", () => {
   it("passes its children to the slots of the element", async () => {
     const { container } = await render(
