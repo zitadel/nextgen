@@ -92,6 +92,10 @@ type DelegationStatements interface {
 	// GetDelegation returns the delegation, revoked, expired or not, or a
 	// [database.NoRowFoundError].
 	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// GetDelegationForVerification returns the delegation together with whether
+	// its user is currently active, in one round trip, or a
+	// [database.NoRowFoundError].
+	GetDelegationForVerification(ctx context.Context, projectID, id string) (delegation *domain.Delegation, userActive bool, err error)
 	// ListDelegations returns a page of the delegations that match opts.
 	// The caller scopes it to a project with a project_id filter.
 	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
@@ -561,6 +565,10 @@ type TokenStatements interface {
 	Statements
 	CreateToken(ctx context.Context, entity *domain.Token) error
 	GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error)
+	// GetTokenForVerification returns the token together with whether its
+	// owning user is currently active, in one round trip, or a
+	// [database.NoRowFoundError].
+	GetTokenForVerification(ctx context.Context, projectID, tokenID string) (token *domain.Token, ownerActive bool, err error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
 	// DeleteTokenByID deletes the token. deleted is false when no row matched;
 	// that is no error, so callers that emit auth.token.revoked skip the event.
@@ -811,6 +819,9 @@ type UserStatements interface {
 	// commits. The events of the delete then name exactly what it removed.
 	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
 	UserExists(ctx context.Context, projectID, userID string) (bool, error)
+	// UserActive reports whether userID exists in projectID with status active,
+	// without hydrating user attributes.
+	UserActive(ctx context.Context, projectID, userID string) (bool, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -983,6 +994,19 @@ type AuthRequestStatements interface {
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
 }
 
+// RefreshGrantVerification carries the row state AccessTokenVerifier needs to
+// check a grant-backed access token in one database round trip.
+type RefreshGrantVerification struct {
+	Grant      *domain.RefreshGrant
+	UserActive bool
+	// Session holds the lightweight header of the grant's session (id,
+	// token_id, user_id, created_at, expires_at), or nil when the session no
+	// longer exists.
+	Session *domain.Session
+	// SessionActive reports whether Session has at least one verified check.
+	SessionActive bool
+}
+
 // RefreshGrantStatements persists the grants clients renew with refresh tokens
 // (ADR 037). A row is written when a code is redeemed for a refresh token,
 // updated on every rotation and deleted when the grant ends.
@@ -994,6 +1018,10 @@ type RefreshGrantStatements interface {
 	// GetRefreshGrant returns the grant, expired or not, or a
 	// [database.NoRowFoundError].
 	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// GetRefreshGrantForVerification returns the grant, whether its user is
+	// active, and the lightweight session header + active-check flag in one
+	// round trip, or a [database.NoRowFoundError] when the grant does not exist.
+	GetRefreshGrantForVerification(ctx context.Context, projectID, id string) (*RefreshGrantVerification, error)
 	// RotateRefreshGrant makes nextTokenID the grant's current token and
 	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
 	// A grant whose current token is no longer tokenID, or an unknown one, is

@@ -208,6 +208,9 @@ type Credential struct {
 	// lists a tool only to a credential that covers its operation. Nil covers
 	// nothing.
 	Covers func(operationID string, scopes []string) bool
+	// Enrich, when set, attaches verified credential state to each in-process
+	// API request context so the API skips re-verifying the same bearer.
+	Enrich func(ctx context.Context) context.Context
 }
 
 // covers reports whether the credential may be used on an operation.
@@ -780,6 +783,9 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 				return asked, nil
 			}
 			confirmed = outcome == metrics.MCPConfirmationAccepted
+		}
+		if from.credential.Enrich != nil {
+			inner = inner.WithContext(from.credential.Enrich(inner.Context()))
 		}
 		if s.cfg.Annotate != nil {
 			inner = inner.WithContext(s.cfg.Annotate(inner.Context(), callOf(req, from.request, confirmed)))
