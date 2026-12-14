@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/branding"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -27,13 +28,35 @@ type CreateBrandingInput struct {
 // (ADR 040). Revisions are create-only. Flow responses resolve through
 // [ResolveFlowBranding].
 type BrandingService struct {
-	v2Pool *DB
+	v2Pool    *DB
+	revisions cache.Cache[BrandingRevisionKey, *domain.Branding]
 }
 
-func NewBrandingService(v2Pool *DB) *BrandingService {
-	return &BrandingService{
-		v2Pool: v2Pool,
+// BrandingRevisionKey names one stored branding revision.
+type BrandingRevisionKey struct {
+	ProjectID  string
+	RevisionID string
+}
+
+// BrandingServiceOption configures a BrandingService.
+type BrandingServiceOption func(*BrandingService)
+
+// WithBrandingRevisionCache keeps immutable branding revisions in revisions.
+// Revisions are create-only and never edited or deleted individually, so an
+// entry needs no invalidation.
+func WithBrandingRevisionCache(revisions cache.Cache[BrandingRevisionKey, *domain.Branding]) BrandingServiceOption {
+	return func(s *BrandingService) { s.revisions = revisions }
+}
+
+func NewBrandingService(v2Pool *DB, opts ...BrandingServiceOption) *BrandingService {
+	s := &BrandingService{
+		v2Pool:    v2Pool,
+		revisions: cache.Disabled[BrandingRevisionKey, *domain.Branding]{},
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Create validates and publishes a new branding revision.
@@ -148,6 +171,11 @@ func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *dom
 	ctx, end := startSpan(ctx, "BrandingService.Get")
 	defer end(&err)
 
+	key := BrandingRevisionKey{ProjectID: projectID, RevisionID: id}
+	if entity, ok := s.revisions.Get(key); ok {
+		return entity, nil
+	}
+
 	entity, err := s.v2Pool.Statements().GetBrandingByID(ctx, projectID, id)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -155,6 +183,7 @@ func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *dom
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get branding revision from database")
 	}
+	s.revisions.Add(key, entity)
 	return entity, nil
 }
 

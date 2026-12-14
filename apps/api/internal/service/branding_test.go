@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -99,4 +100,31 @@ func TestBrandingServiceGetNotFound(t *testing.T) {
 	var domErr domain.Error
 	require.True(t, errors.As(err, &domErr))
 	assert.Equal(t, domain.ErrBrandingNotFound().Code, domErr.Code)
+}
+
+func TestBrandingServiceGetCachesImmutableRevisions(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	statements := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(statements).AnyTimes()
+
+	revisions, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, 16)
+	require.NoError(t, err)
+	svc := service.NewBrandingService(service.NewPool(pool), service.WithBrandingRevisionCache(revisions))
+
+	stored := &domain.Branding{ProjectID: "proj_1", ID: "brnd_1", Layout: domain.BrandingLayoutSplit}
+	statements.EXPECT().GetBrandingByID(gomock.Any(), "proj_1", "brnd_1").Return(stored, nil).Times(1)
+	statements.EXPECT().GetBrandingByID(gomock.Any(), "proj_1", "brnd_missing").Return(nil, &database.NoRowFoundError{}).Times(2)
+
+	first, err := svc.Get(t.Context(), "proj_1", "brnd_1")
+	require.NoError(t, err)
+	second, err := svc.Get(t.Context(), "proj_1", "brnd_1")
+	require.NoError(t, err)
+	assert.Same(t, first, second)
+
+	// Missing revisions must not be cached.
+	_, err = svc.Get(t.Context(), "proj_1", "brnd_missing")
+	require.Error(t, err)
+	_, err = svc.Get(t.Context(), "proj_1", "brnd_missing")
+	require.Error(t, err)
 }

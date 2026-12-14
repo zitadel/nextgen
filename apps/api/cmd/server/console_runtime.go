@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
@@ -131,6 +133,49 @@ func consoleAnalyticsEnvironment(facts serviceping.Facts, vercelEnv string) stri
 // request: the default project changes when `zitadel project create` creates the
 // deployment's first project, without a server restart.
 type runtimeResolver func(ctx context.Context) (consoleRuntime, error)
+
+// withCachedConsoleRuntime caches a resolved console runtime document for ttl
+// once a default project exists. Uninitialized deployments (empty
+// ConsoleProjectID) and errors are never cached, so creating the first project
+// takes effect immediately without waiting for the TTL.
+func withCachedConsoleRuntime(resolve runtimeResolver, ttl time.Duration) runtimeResolver {
+	return withCachedConsoleRuntimeClock(resolve, ttl, time.Now)
+}
+
+func withCachedConsoleRuntimeClock(resolve runtimeResolver, ttl time.Duration, now func() time.Time) runtimeResolver {
+	if ttl <= 0 {
+		return resolve
+	}
+	var (
+		mu        sync.Mutex
+		cached    consoleRuntime
+		expiresAt time.Time
+		hasCached bool
+	)
+	return func(ctx context.Context) (consoleRuntime, error) {
+		current := now()
+		mu.Lock()
+		if hasCached && current.Before(expiresAt) {
+			meta := cached
+			mu.Unlock()
+			return meta, nil
+		}
+		mu.Unlock()
+
+		meta, err := resolve(ctx)
+		if err != nil {
+			return consoleRuntime{}, err
+		}
+		if meta.ConsoleProjectID != "" {
+			mu.Lock()
+			cached = meta
+			expiresAt = now().Add(ttl)
+			hasCached = true
+			mu.Unlock()
+		}
+		return meta, nil
+	}
+}
 
 // standaloneRuntimeResolver resolves the standalone runtime document from
 // the deployment's default project (configured pin or first-created),
