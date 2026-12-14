@@ -370,6 +370,11 @@ export interface ZitadelSignoutDetail extends ZitadelNavigationDetail {
    * It is an empty string when none was resolved.
    */
   readonly identifier: string;
+  /**
+   * Whether the account was deleted rather than the visitor signing out. `true` after a deletion;
+   * a sign-out leaves it unset.
+   */
+  readonly deleted?: boolean;
 }
 
 /* ───────────────────────────  Widget contract  ───────────────────────────
