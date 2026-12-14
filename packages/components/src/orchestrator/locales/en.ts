@@ -330,6 +330,7 @@ export const en: Record<string, string> = {
    */
   "error.invalid_credentials": "Wrong password.",
   "error.required": "This field is required.",
+  "error.incomplete_value": "Enter a complete value.",
 
   // --- Generic field-rule fallbacks ({0} = field label) ---
   // Used by `localiseFlowErrorKeys` (liquid.ts) when no field-specific

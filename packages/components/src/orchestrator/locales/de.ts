@@ -307,6 +307,7 @@ export const de: Locale = {
   "error.email_exists": "Ein Konto mit dieser E-Mail-Adresse existiert bereits.",
   "error.invalid_credentials": "Falsches Passwort.",
   "error.required": "Dieses Feld ist erforderlich.",
+  "error.incomplete_value": "Gib einen vollständigen Wert ein.",
 
   // --- Generische Feldregel-Fallbacks ({0} = Feldbezeichnung) ---
   "error.field_required": "{0} ist erforderlich.",

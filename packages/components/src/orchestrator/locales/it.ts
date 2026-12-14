@@ -297,6 +297,7 @@ export const it: Locale = {
   "error.email_exists": "Esiste già un account con questo indirizzo e-mail.",
   "error.invalid_credentials": "Password errata.",
   "error.required": "Questo campo è obbligatorio.",
+  "error.incomplete_value": "Inserisci un valore completo.",
 
   // --- Fallback generici per regole di campo ({0} = etichetta del campo) ---
   "error.field_required": "{0} è obbligatorio.",

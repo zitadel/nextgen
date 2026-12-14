@@ -501,6 +501,7 @@ function renderField(field: ProfileField, context: AccountSectionContext) {
     label=${field.label}
     autocomplete=${autocompleteOf(field)}
     type=${field.control}
+    bad-input-message=${context.text("error.incomplete_value")}
     .value=${field.value}
     .required=${field.required}
   ></zl-field>`;

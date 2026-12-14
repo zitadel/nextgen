@@ -48,19 +48,42 @@ describe("<zl-field> form participation (chromium)", () => {
     expect(form.checkValidity()).toBe(true);
   });
 
-  it("shows the field error for a partly typed date and sends nothing", async () => {
-    const { form, field } = mount(`<form><zl-field name="birthday" type="date"></zl-field></form>`);
+  it("keeps the error of a partly typed date hidden until the field is left, and sends nothing", async () => {
+    const { form, field } = mount(
+      `<form><zl-field name="birthday" type="date" bad-input-message="Enter a complete value."></zl-field></form>`,
+    );
     await field.updateComplete;
     const native = field.shadowRoot?.querySelector("input") as HTMLInputElement;
     await userEvent.click(native);
     await userEvent.keyboard("1215");
     await field.updateComplete;
+
     expect(native.validity.badInput).toBe(true);
-    expect(field.shadowRoot?.querySelector(".zr-field__error")?.textContent).toContain(
-      "Enter a complete value.",
-    );
+    expect(field.shadowRoot?.querySelector(".zr-field__error")?.textContent?.trim()).toBe("");
     expect(form.checkValidity()).toBe(false);
     expect(new FormData(form).get("birthday")).toBeNull();
+
+    await userEvent.click(document.body);
+    await field.updateComplete;
+    expect(field.shadowRoot?.querySelector(".zr-field__error")?.textContent?.trim()).toBe(
+      "Enter a complete value.",
+    );
+  });
+
+  it("shows the translated bad-input message when the form is submitted with a partly typed date", async () => {
+    const { form, field } = mount(
+      `<form><zl-field name="birthday" type="date" bad-input-message="Gib einen vollständigen Wert ein."></zl-field></form>`,
+    );
+    await field.updateComplete;
+    const native = field.shadowRoot?.querySelector("input") as HTMLInputElement;
+    await userEvent.click(native);
+    await userEvent.keyboard("1215");
+    form.requestSubmit();
+    await field.updateComplete;
+
+    expect(field.shadowRoot?.querySelector(".zr-field__error")?.textContent?.trim()).toBe(
+      "Gib einen vollständigen Wert ein.",
+    );
   });
 
   it("clears the field error once the date is complete", async () => {
