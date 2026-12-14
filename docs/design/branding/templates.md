@@ -65,37 +65,36 @@ The bundled default is the reference: `packages/components/src/orchestrator/temp
     <h1 slot="header" class="zl-card-title">{{ step.texts.title_key | t: identity.display_name }}</h1>
 
     {% for f in fields %}
-      {% assign field_err = f.name | fieldError: errors %}
       {% case f.type %}
       {% when 'checkbox' %}
-        <zl-checkbox name="{{ f.name }}" label="{{ f.text_key | t }}" value="true"></zl-checkbox>
+        <zl-checkbox name="{{ f.name }}" label="{{ f.label }}" value="true"></zl-checkbox>
       {% when 'select' %}
-        <zl-select name="{{ f.name }}" label="{{ f.text_key | t }}"
-          options='{{ f.validation.enum | selectOptions | json }}'></zl-select>
+        <zl-select name="{{ f.name }}" label="{{ f.label }}"
+          options='{{ f.options | json }}'></zl-select>
       {% else %}
-        <zl-field name="{{ f.name }}" label="{{ f.text_key | t }}" type="{{ f.type }}"
+        <zl-field name="{{ f.name }}" label="{{ f.label }}" type="{{ f.type }}"
           value="{{ f.value }}" {% if f.required %}required{% endif %}
           {% if f.read_only %}readonly{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}></zl-field>
+          {% if f.error != "" %}invalid error="{{ f.error }}"{% endif %}></zl-field>
       {% endcase %}
     {% endfor %}
 
     {% for err in errors %}
       {% if err | formLevelError %}
-        <zl-alert data-zl-step-error>{{ err.text_key | t }}</zl-alert>
+        <zl-alert data-zl-step-error>{{ err.text }}</zl-alert>
       {% endif %}
     {% endfor %}
 
     {% for a in actions %}
       {% if a.primary %}
         <zl-button hierarchy="primary" type="submit" block action="{{ a.name }}"
-          label="{{ a.text_key | t }}" {% if loading %}loading{% endif %}></zl-button>
+          label="{{ a.label }}" {% if a.loading %}loading{% endif %}></zl-button>
       {% endif %}
     {% endfor %}
 
     {% if challenge %}
-      <zl-passkey challenge-id="{{ challenge.challenge_id }}"
-        options='{{ challenge.options | json }}'></zl-passkey>
+      <zl-passkey ceremony="{{ challenge.ceremony }}" method="{{ challenge.submit_method }}"
+        challenge-id="{{ challenge.challenge_id }}" options='{{ challenge.options | json }}'></zl-passkey>
     {% endif %}
 
     {% mandatory_gates %}
@@ -108,6 +107,14 @@ Notes:
 - The `typography.font_url` stylesheet is injected by the orchestrator when the element runs as `variant="page"`; the template does not emit the `<link>` tag itself.
 - `actions` is an ordered array of entries carrying `name` and a `primary: true` flag on the primary entry ([ADR 021](../../adrs/021-ordered-arrays-for-step-fields-actions-gates.md)); look an action up with `{% assign submit = actions | where: "name", "submit" | first %}`. There is no `actions.primary` alias.
 - `register` and `sign_in` render as links carrying `data-action`. `recover` is passed to the password `<zl-field>` as `forgot-password-action`, and renders as a `data-action` link only on a step with no password field. Other secondary actions render as `<zl-button hierarchy="secondary">`.
+- Beside its wire data, each entry carries the values a template writes on its atom, worked out by the same filters a template could call itself (`template-values.ts`):
+  - a field: `label`, `placeholder`, `help` (its help text, or the rule it must meet), `error`, `testid` and, for a select, `options`;
+  - an action: `label`, `testid` and `loading`, true on the one control a submit in flight started;
+  - a message: `text`; a form-level error: `heading` and `text`;
+  - `challenge`: `ceremony` and `submit_method`; `consent`: `choices`.
+
+  They are values only. Which atom draws an entry, which action is the primary button and what the account chip offers stay in the template, so an ejected template shows every attribute it renders.
+- Labels an atom shows that are the login's own words (`<zl-consent>`'s row labels, `<zl-passkey>`'s `pending-label` and `cancel-label`, `<zl-sso-providers>`'s `label-format`) come from the login's locale when the template leaves them out (`atom-labels.ts`). An attribute the template writes wins.
 - `{% mandatory_gates %}` appends any required field and the primary action the template left out. The authoring validator requires the tag ([`validator.md`](validator.md)).
 
 ## Built-in set and the design catalog

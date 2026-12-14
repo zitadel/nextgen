@@ -26,7 +26,14 @@ release rather than publishing another. Roll back a deployment with
 - Compose `<zl-*>` atoms and plain structural HTML. No `<script>`, no
   `<style>`, no inline event handlers — theming happens through design
   tokens, not template CSS.
-- User-facing copy goes through translation keys: `{{ "key" | t }}`.
+- User-facing copy goes through translation keys: `{{ "key" | t }}`. Each
+  field, action, message and error also carries its words ready to write:
+  `{{ f.label }}`, `{{ f.error }}`, `{{ f.help }}`, `{{ a.label }}`,
+  `{{ err.text }}`. An action's `a.loading` is true on the one control a
+  submit in flight started.
+- Write only the attributes a component takes. `zitadel deploy` rejects one it
+  does not take, such as a misspelt `sise="small"` on `<zl-button>`, since
+  the login would drop it.
 - Keep the trailing `{% mandatory_gates %}` tag: it appends any required
   field and the primary action your template left out, so the step stays
   submittable.

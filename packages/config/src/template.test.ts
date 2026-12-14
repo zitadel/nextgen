@@ -76,6 +76,57 @@ describe("validateLoginTemplate", () => {
   });
 });
 
+describe("validateLoginTemplate: atoms", () => {
+  it("accepts the attributes an atom takes, and those any element may carry", () => {
+    expect(
+      rules(
+        `<zl-field name="email" label="{{ f.label }}" {% if f.required %}required{% endif %} data-testid="x" aria-describedby="y" class="c"></zl-field>{% mandatory_gates %}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("rejects an attribute the atom does not take", () => {
+    const issues = validateLoginTemplate(
+      `<zl-button hierarchy="primary" sise="small"></zl-button>{% mandatory_gates %}`,
+    );
+    expect(issues).toEqual([
+      expect.objectContaining({
+        severity: "error",
+        rule: "atom-attributes",
+        message: expect.stringContaining('<zl-button> does not take "sise"'),
+      }),
+    ]);
+  });
+
+  it("reads an attribute a Liquid tag writes", () => {
+    expect(
+      rules(`<zl-field {% if f.read_only %}read-only{% endif %}></zl-field>{% mandatory_gates %}`),
+    ).toContain("atom-attributes");
+  });
+
+  it("does not end the tag at a > in a value or in Liquid", () => {
+    expect(
+      rules(
+        `<zl-select options='{{ f.options | json }}' label="a > b" {% if n > 1 %}required{% endif %}></zl-select>{% mandatory_gates %}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("rejects an atom that does not exist", () => {
+    expect(rules(`<zl-feild name="x"></zl-feild>{% mandatory_gates %}`)).toContain(
+      "atom-attributes",
+    );
+  });
+
+  it("ignores atoms named in comments", () => {
+    expect(
+      rules(
+        `{% comment %}<zl-account> shows <zl-nothing foo>{% endcomment %}<!-- <zl-x y> -->{% mandatory_gates %}`,
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("branding designs", () => {
   it("every shipped design passes the authoritative validator", () => {
     for (const design of BRANDING_DESIGNS) {

@@ -15,6 +15,8 @@ export default defineConfig({
     server: "src/server.ts",
     template: "src/template.ts",
     "template-tags": "src/template-tags.ts",
+    "template-attributes": "src/template-attributes.ts",
+    atoms: "src/generated/atoms.ts",
     validate: "src/validation/index.ts",
   },
   outDir: "dist",

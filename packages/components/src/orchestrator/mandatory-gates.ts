@@ -13,7 +13,8 @@
  * the actions. Nobody is asked to allow a client they are not shown. Every
  * summary gets the step's own `choices` (and `name`), whatever the template
  * put there: the scopes are the server's, and nobody grants one they were
- * not shown as ticked. Words the template left out are filled in.
+ * not shown as ticked. Words the template left out are filled in, on the
+ * summary and on the other atoms with labels of their own (`fillAtomLabels`).
  *
  * Implementation: the LiquidJS `{% mandatory_gates %}` tag emits a unique
  * marker comment. After Liquid renders, this patcher parses the produced
@@ -26,6 +27,7 @@
  */
 import type { CreateFlow201Step } from "@zitadel/api/generated/model";
 
+import { fillAtomLabels } from "./atom-labels.js";
 import { CONSENT_CHOICE_DATA_ATTRIBUTES, consentChoiceAttributes } from "./consent-choices.js";
 import type { Locale } from "./locales/en.js";
 
@@ -67,6 +69,7 @@ export function patchMandatoryGates(html: string, step: CreateFlow201Step, local
     }
   }
 
+  fillAtomLabels(fragment, locale);
   return template.innerHTML;
 }
 
@@ -128,12 +131,6 @@ function missingConsent(
   for (const [name, value] of Object.entries(consentChoiceAttributes(consent.scopes, locale))) {
     el.setAttribute(name, value);
   }
-  el.setAttribute("client-label", lookup(locale, "consent.client"));
-  el.setAttribute("document-label", lookup(locale, "consent.document"));
-  el.setAttribute("redirect-label", lookup(locale, "consent.redirect"));
-  el.setAttribute("resource-label", lookup(locale, "consent.resource"));
-  el.setAttribute("scopes-label", lookup(locale, "consent.scopes"));
-  el.setAttribute("no-scopes-label", lookup(locale, "consent.no_scopes"));
   return el;
 }
 
