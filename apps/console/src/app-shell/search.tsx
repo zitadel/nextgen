@@ -16,7 +16,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { SIDEBAR_FIELD, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import type { ProjectRef } from "@/features/projects/model";
@@ -39,11 +39,11 @@ import {
 import { recentHits, rememberHit } from "@/features/search/recents";
 import { AddTeamSheet } from "@/features/teams/components/add-team-sheet";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
-import { cn } from "@/lib/utils";
 import { useRootSearch } from "@/features/platform/access";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
 import type { NavIcon } from "@/nav";
+import { cn } from "@/lib/utils";
 import {
   type NavItem,
   PROJECT_SETTINGS_PATH,
@@ -86,13 +86,10 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        variant="outline"
         tooltip="Search"
         onClick={onOpen}
         aria-keyshortcuts="Meta+K Control+K"
-        // A field, not a row: the card's fill and muted text, which hovering
-        // keeps, where a row would take the accent.
-        className="bg-card pr-1.5 text-muted-foreground hover:bg-card hover:text-muted-foreground"
+        className={SEARCH_FIELD}
       >
         <Search aria-hidden />
         <span className="truncate">Search…</span>
@@ -104,6 +101,9 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
     </SidebarMenuItem>
   );
 }
+
+/** The sidebar's field, in muted text that hovering keeps outside the rail. */
+const SEARCH_FIELD = `${SIDEBAR_FIELD} text-muted-foreground hover:text-muted-foreground group-data-[collapsible=icon]:hover:text-sidebar-accent-foreground`;
 
 /** The palette's open state plus the global ⌘K / Ctrl K toggle. */
 export function useSearchShortcut(): [boolean, (open: boolean) => void] {
