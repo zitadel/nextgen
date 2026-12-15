@@ -423,40 +423,24 @@ func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, le
 
 // Heartbeat implements [service.JobStatements].
 func (s jobStatements) Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (bool, error) {
-	now := nowUnixNano()
-	leaseUntil := now + leaseFor.Nanoseconds()
 	stmt := heartbeatJobStmt
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = heartbeatScheduleStmt
 	}
-	res, err := s.client.Exec(ctx, stmt, leaseUntil, id, leaseToken, now)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return n > 0, nil
+	return s.execLease(ctx, func(now int64) (string, []any) {
+		return stmt, []any{now + leaseFor.Nanoseconds(), id, leaseToken, now}
+	})
 }
 
 // Complete implements [service.JobStatements].
 func (s jobStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
-	now := nowUnixNano()
 	stmt := completeJobStmt
-	args := []any{now, id, leaseToken, now}
 	if domain.PrefixJobSchedule.Matches(id) {
 		stmt = completeScheduleStmt
 	}
-	res, err := s.client.Exec(ctx, stmt, args...)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return n > 0, nil
+	return s.execLease(ctx, func(now int64) (string, []any) {
+		return stmt, []any{now, id, leaseToken, now}
+	})
 }
 
 // Fail implements [service.JobStatements].
@@ -465,28 +449,38 @@ func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause er
 	if cause != nil {
 		msg = cause.Error()
 	}
-	now := nowUnixNano()
 	if domain.PrefixJobSchedule.Matches(id) {
-		res, err := s.client.Exec(ctx, failScheduleStmt, now, msg, id, leaseToken, now)
+		return s.execLease(ctx, func(now int64) (string, []any) {
+			return failScheduleStmt, []any{now, msg, id, leaseToken, now}
+		})
+	}
+	return s.execLease(ctx, func(now int64) (string, []any) {
+		nextRun := now + backoff.Nanoseconds()
+		return failJobStmt, []any{nextRun, nextRun, now, nextRun, nextRun, msg, id, leaseToken, now}
+	})
+}
+
+// execLease runs one lease-checked UPDATE and reports whether it matched.
+// The clock is read only once the transaction holds the pool's single
+// connection: sampled earlier, a call that waited for the connection past the
+// lease would still see the lease as live and finish work that Take must
+// reclaim (ADR 065 §3).
+func (s jobStatements) execLease(ctx context.Context, build func(now int64) (string, []any)) (bool, error) {
+	var applied bool
+	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		stmt, args := build(nowUnixNano())
+		res, err := tx.Exec(ctx, stmt, args...)
 		if err != nil {
-			return false, wrapError(err)
+			return wrapError(err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return false, wrapError(err)
+			return wrapError(err)
 		}
-		return n > 0, nil
-	}
-	nextRun := now + backoff.Nanoseconds()
-	res, err := s.client.Exec(ctx, failJobStmt, nextRun, nextRun, now, nextRun, nextRun, msg, id, leaseToken, now)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return n > 0, nil
+		applied = n > 0
+		return nil
+	})
+	return applied, err
 }
 
 // DeleteCompleted implements [service.JobStatements].
