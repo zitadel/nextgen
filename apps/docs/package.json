@@ -22,6 +22,7 @@
     "@fumadocs/story": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
     "@vercel/analytics": "catalog:",
+    "@vercel/otel": "catalog:",
     "@vercel/speed-insights": "catalog:",
     "@zitadel/api": "workspace:*",
     "@zitadel/api-mock": "workspace:*",

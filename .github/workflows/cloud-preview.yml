@@ -10,6 +10,9 @@
 #                     migrates and seeds before it serves
 #   cloud-functions,  the Next.js apps as standalone servers
 #   docs, website     (deploy/cloud/web)
+#   otel              the OpenTelemetry collector (deploy/cloud/otel): the
+#                     others send it OTLP, it writes Cloud Trace, Cloud
+#                     Monitoring and Cloud Logging
 #
 # Vercel previews stay the merge gate while this runs beside them.
 #
@@ -149,6 +152,7 @@ jobs:
             echo "${name}=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")" >>"$GITHUB_OUTPUT"
           }
           push server deploy/cloud/image
+          push otel deploy/cloud/otel
           for app in cloud-functions docs website; do
             push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
           done
@@ -157,8 +161,8 @@ jobs:
       # server gets it as its public base and console origin. Scales from
       # zero to one instance. The containers share the instance's network:
       # each listens on a port of its own on localhost, and only the
-      # router's (8080) takes requests from outside. The router starts once
-      # the others answer their startup probes.
+      # router's (8080) takes requests from outside. The collector starts
+      # first, the router last, once the others answer their startup probes.
       - name: Deploy
         id: deploy
         env:
@@ -166,11 +170,13 @@ jobs:
           FUNCTIONS_IMAGE: ${{ steps.image.outputs.cloud-functions }}
           DOCS_IMAGE: ${{ steps.image.outputs.docs }}
           WEBSITE_IMAGE: ${{ steps.image.outputs.website }}
+          OTEL_IMAGE: ${{ steps.image.outputs.otel }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           url="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
           echo "url=$url" >>"$GITHUB_OUTPUT"
           probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
+          otlp="OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"
           gcloud run deploy "$SERVICE" --quiet \
             --project="$PROJECT" --region="$REGION" \
             --service-account="$RUN_SA" \
@@ -185,18 +191,25 @@ jobs:
               --depends-on=server,cloud-functions,docs,website \
               --set-env-vars="ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
             --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
+              --depends-on=otel \
               --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
-              --set-env-vars="PORT=8081,NEXTGEN_ENV=preview,NEXTGEN_SERVER_PUBLIC_BASE=${url},NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-env-vars="PORT=8081,${otlp},NEXTGEN_ENV=preview,NEXTGEN_SERVER_PUBLIC_BASE=${url},NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
               --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
             --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
+              --depends-on=otel \
               --startup-probe="tcpSocket.port=5180,${probe}" \
-              --set-env-vars="PORT=5180,NEXTGEN_ENV=preview,CLOUD_ZITADEL_URL=http://127.0.0.1:8081,WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180,WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
+              --set-env-vars="PORT=5180,${otlp},NEXTGEN_ENV=preview,CLOUD_ZITADEL_URL=http://127.0.0.1:8081,WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180,WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
             --container=docs --image="$DOCS_IMAGE" --cpu=0.5 --memory=512Mi \
+              --depends-on=otel \
               --startup-probe="tcpSocket.port=3003,${probe}" \
-              --set-env-vars="PORT=3003" \
+              --set-env-vars="PORT=3003,NEXTGEN_ENV=preview,${otlp}" \
             --container=website --image="$WEBSITE_IMAGE" --cpu=0.5 --memory=512Mi \
+              --depends-on=otel \
               --startup-probe="tcpSocket.port=3004,${probe}" \
-              --set-env-vars="PORT=3004"
+              --set-env-vars="PORT=3004,NEXTGEN_ENV=preview,${otlp}" \
+            --container=otel --image="$OTEL_IMAGE" --cpu=0.5 --memory=256Mi \
+              --startup-probe="httpGet.path=/,httpGet.port=13133,${probe}" \
+              --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT}"
 
       - name: Check the preview
         env:
@@ -212,6 +225,7 @@ jobs:
             echo "- Console: $URL/console/"
             echo "- Website: $URL/"
             echo "- Docs: $URL/docs"
+            echo "- Traces: https://console.cloud.google.com/traces/explorer?project=${PROJECT}"
             echo "- Commit: \`${COMMIT}\`"
           } >>"$GITHUB_STEP_SUMMARY"
 
