@@ -5,6 +5,7 @@ package stmttest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -1141,6 +1142,26 @@ func TestEventStatements_ListEventsByValues(t *testing.T) {
 		assert.Equal(t, []string{e1.ID, e2.ID, e4.ID, e5.ID}, []string{
 			ascPage.Items[0].ID, ascPage.Items[1].ID, ascPage.Items[2].ID, ascPage.Items[3].ID,
 		})
+
+		// 501 distinct values, past SQLite's 500 terms of one compound SELECT:
+		// the read runs in bounded statements and pages as one list.
+		// The two categories sit in different statements.
+		many := []string{string(domain.EventCategoryAuth)}
+		for i := range 499 {
+			many = append(many, fmt.Sprintf("unknown_%d", i))
+		}
+		many = append(many, string(domain.EventCategoryEntity))
+		require.Len(t, events.Unique(many), 501)
+		manyPage1, err := d.stmts.ListEventsByValues(ctx, descOpts(2, nil), domain.EventFieldCategory, many)
+		require.NoError(t, err)
+		require.Len(t, manyPage1.Items, 2)
+		assert.Equal(t, []string{e5.ID, e4.ID}, []string{manyPage1.Items[0].ID, manyPage1.Items[1].ID})
+		require.NotEmpty(t, manyPage1.NextCursor)
+		manyPage2, err := d.stmts.ListEventsByValues(ctx, descOpts(2, manyPage1.NextCursor), domain.EventFieldCategory, many)
+		require.NoError(t, err)
+		require.Len(t, manyPage2.Items, 2)
+		assert.Equal(t, []string{e2.ID, e1.ID}, []string{manyPage2.Items[0].ID, manyPage2.Items[1].ID})
+		assert.Empty(t, manyPage2.NextCursor)
 	})
 }
 

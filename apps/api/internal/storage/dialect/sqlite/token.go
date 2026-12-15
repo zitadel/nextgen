@@ -49,7 +49,7 @@ FROM tokens t
 LEFT JOIN sessions s
 	ON s.project_id = t.project_id AND s.id = t.session_id
 LEFT JOIN users u
-	ON u.project_id = s.project_id AND u.id = s.user_id
+	ON u.project_id = t.project_id AND u.id = t.user_id
 WHERE t.project_id = ? AND t.token_id = ?`
 )
 

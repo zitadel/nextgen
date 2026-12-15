@@ -53,7 +53,7 @@ FROM zitadel_nextgen.tokens t
 LEFT JOIN zitadel_nextgen.sessions s
 	ON s.project_id = t.project_id AND s.id = t.session_id
 LEFT JOIN zitadel_nextgen.users u
-	ON u.project_id = s.project_id AND u.id = s.user_id
+	ON u.project_id = t.project_id AND u.id = t.user_id
 WHERE t.project_id = $1 AND t.token_id = $2`
 
 type tokenStatements struct{ statement }

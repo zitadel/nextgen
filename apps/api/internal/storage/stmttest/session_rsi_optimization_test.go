@@ -39,6 +39,28 @@ func TestTokenStatements_GetTokenWithSession(t *testing.T) {
 		assert.True(t, inactiveStatus.Exists)
 		assert.False(t, inactiveStatus.UserActive)
 
+		// UserActive is the token's user, not the session's: a token naming
+		// another, active user reads active although the session's user (now
+		// deactivated) is not, and inactive once that user is deactivated.
+		other := newTestUser(t, projectID, schemaURL, "user-tok-other-"+uniqueSuffix(t), "tokother@example.com", "Tok Other")
+		require.NoError(t, d.stmts.CreateUser(ctx, other))
+		sessionID := exchanged.ID
+		otherTok := &domain.Token{
+			ProjectID: projectID,
+			UserID:    other.ID,
+			SessionID: &sessionID,
+			Type:      domain.TokenTypeSessionToken,
+		}
+		require.NoError(t, d.stmts.CreateToken(ctx, otherTok))
+		_, otherStatus, err := d.stmts.GetTokenWithSession(ctx, projectID, otherTok.TokenID)
+		require.NoError(t, err)
+		assert.True(t, otherStatus.Exists)
+		assert.True(t, otherStatus.UserActive)
+		require.NoError(t, d.stmts.DeactivateUser(ctx, projectID, other.ID))
+		_, otherStatus, err = d.stmts.GetTokenWithSession(ctx, projectID, otherTok.TokenID)
+		require.NoError(t, err)
+		assert.False(t, otherStatus.UserActive)
+
 		// A project token has no linked session -> Exists and UserActive are false.
 		projectTok := &domain.Token{
 			ProjectID: projectID,

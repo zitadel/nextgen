@@ -131,19 +131,21 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 	if h == nil || h.pool == nil {
 		return false, domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	stmts := h.pool.Statements()
+	return checkEventsAccess(ctx, h.pool.Statements(), projectID)
+}
+
+// checkEventsAccess is requireEventsAccess on stmts. The admin question is asked
+// even when the platform operator path allowed the read: that path answers
+// for the relation asked, and a relation a platform role reaches for viewer
+// need not reach admin.
+func checkEventsAccess(ctx context.Context, stmts service.AuthzResolverStatements, projectID string) (clientVisible bool, err error) {
 	r := resolverFromContext(ctx)
-	dec, path, err := checkProjectAccessPath(ctx, r, stmts, projectID, opRead, nil)
+	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
 	if err != nil {
 		return false, mapCeilingError(err, eventsAccess, opRead, nil)
 	}
 	if err := mapAuthzDecision(dec, eventsAccess, opRead); err != nil {
 		return false, err
-	}
-	// A platform operator administers every project (ADR 075 §3), so skip the
-	// second admin check when the operator path already allowed the read.
-	if path == resolver.PathPlatformOperator {
-		return true, nil
 	}
 	admin, err := checkProjectAccess(ctx, r, stmts, projectID, opAdminRead, nil)
 	if err != nil {

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -402,8 +401,23 @@ func (e eventStatements) ListEvents(ctx context.Context, filter *database.ListOp
 // runs as its own ordered, limited index-range arm in a single UNION ALL query
 // so the planner stays on the leading index and stops each arm at the page
 // probe limit, then merges the bounded arms in SQL in one round trip.
+//
+// More values than [events.MaxValuesPerStatement] run as several such
+// statements whose pages merge in Go ([events.ListBatched]): SQLite refuses a
+// compound SELECT of more than 500 terms.
 func (e eventStatements) ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error) {
-	distinct := uniqueStrings(values)
+	distinct := events.Unique(values)
+	if len(distinct) > events.MaxValuesPerStatement {
+		return events.ListBatched(ctx, func(ctx context.Context, opts *database.ListOptions[domain.EventField], batch []string) (*database.ListResult[*domain.Event], error) {
+			return e.listEventsByValues(ctx, opts, field, batch)
+		}, opts, distinct, events.MaxValuesPerStatement)
+	}
+	return e.listEventsByValues(ctx, opts, field, distinct)
+}
+
+// listEventsByValues is ListEventsByValues for distinct values, in one
+// statement.
+func (e eventStatements) listEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, distinct []string) (*database.ListResult[*domain.Event], error) {
 	if len(distinct) == 0 {
 		return &database.ListResult[*domain.Event]{Items: []*domain.Event{}}, nil
 	}
@@ -445,16 +459,6 @@ func (e eventStatements) ListEventsByValues(ctx context.Context, opts *database.
 		Items:      items,
 		NextCursor: nextCursor,
 	}, nil
-}
-
-func uniqueStrings(values []string) []string {
-	distinct := make([]string, 0, len(values))
-	for _, v := range values {
-		if !slices.Contains(distinct, v) {
-			distinct = append(distinct, v)
-		}
-	}
-	return distinct
 }
 
 // ScanEvents implements [service.EventStatements]. It reads the rows of one

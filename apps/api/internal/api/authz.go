@@ -647,49 +647,37 @@ func projectCheckRequest(scope ScopeContext, projectID string, op accessOp, rsi 
 // Ceiling failures are errAuthzNoScope / errAuthzPreviewDenied; Check
 // failures are already domain.ErrInternal.
 func checkProjectAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, error) {
-	dec, _, err := checkProjectAccessPath(ctx, r, stmts, projectID, op, rsi)
-	return dec, err
-}
-
-// checkProjectAccessPath is checkProjectAccess that also reports the path that
-// allowed (resolver.PathPlatformOperator vs resolver.PathGrant).
-func checkProjectAccessPath(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, resolver.Path, error) {
 	var projectRoles resourceAccess // no relations of its own: the project role op implies
-	return checkAccessPath(ctx, r, stmts, projectID, projectRoles, op, rsi)
+	return checkAccess(ctx, r, stmts, projectID, projectRoles, op, rsi)
 }
 
 // checkAccess is checkProjectAccess for res: a by-id Check of a resource with
 // relations of its own (resourceAccess.object) asks that relation of the
 // resource, anything else the project role op implies.
 func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, error) {
-	dec, _, err := checkAccessPath(ctx, r, stmts, projectID, res, op, rsi)
-	return dec, err
-}
-
-func checkAccessPath(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, res resourceAccess, op accessOp, rsi *domain.ResourceScope) (resolver.Decision, resolver.Path, error) {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
-		return resolver.DecisionUnspecified, resolver.PathNone, errAuthzNoScope
+		return resolver.DecisionUnspecified, errAuthzNoScope
 	}
 	if err := credentialCeiling(scope, projectID); err != nil {
-		return resolver.DecisionUnspecified, resolver.PathNone, err
+		return resolver.DecisionUnspecified, err
 	}
 	req := projectCheckRequest(scope, projectID, op, rsi)
 	if res.object != nil && rsi != nil {
 		relation, err := res.object.relation(op)
 		if err != nil {
-			return resolver.DecisionUnspecified, resolver.PathNone, err
+			return resolver.DecisionUnspecified, err
 		}
 		req.ObjectType, req.Relation = res.object.objectType, relation
 	}
 	dec, path, err := r.CheckPath(ctx, stmts, req)
 	if err != nil {
-		return resolver.DecisionUnspecified, resolver.PathNone, domain.ErrInternal(err).WithMessage("authz permission check failed")
+		return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
 	if path == resolver.PathPlatformOperator {
 		markPlatformOperator(ctx, scope)
 	}
-	return dec, path, nil
+	return dec, nil
 }
 
 // markPlatformOperator records on the request's events that the platform

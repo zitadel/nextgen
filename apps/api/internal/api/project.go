@@ -154,12 +154,20 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 	if err != nil {
 		return nil, err
 	}
-	// HandleSessionCookie already joined users.status onto the session lookup.
-	// Short-circuit deactivated/deleted users before querying operator status
-	// or authorized projects, and skip the redundant UserActive query below
-	// when the joined status already confirmed the user is active.
+	// HandleSessionCookie already joined the session and the token user's
+	// status onto the token lookup. The status is trusted only once the session
+	// is confirmed to be live and the cookie its current token: a superseded
+	// token is refused here, as on the other /me endpoints. Without a joined
+	// status the service checks the user itself.
 	userActiveVerified := false
-	if status, hasStatus := sessionTokenStatusFromContext(ctx); hasStatus {
+	if _, _, checked, err := verifyMySessionFromContext(ctx, params.ProjectID); checked {
+		if err != nil {
+			if errors.Is(err, domain.ErrSessionNotFound()) {
+				return nil, invalidSessionCredential(err)
+			}
+			return nil, err
+		}
+		status, _ := sessionTokenStatusFromContext(ctx)
 		if !status.UserActive {
 			return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
 		}
