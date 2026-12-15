@@ -492,13 +492,10 @@ func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswor
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	origin := ""
-	if o, ok := params.Origin.Get(); ok {
-		origin = o.String()
-	}
-	// Not withOwnAccountRuntime: a project with no primary deployment has no
-	// password policy to judge the new password by, so the change is refused.
-	ctx, err = h.resolveRuntime(ctx, self.ProjectID(), ownAccountOrigin(ctx, origin))
+	// The newest primary deployment judges the change, whatever Origin the
+	// request sent. A project with no primary deployment has no password policy
+	// to judge the new password by, so the change is refused.
+	ctx, err = h.resolvePrimaryRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -553,11 +550,7 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	origin := ""
-	if o, ok := params.Origin.Get(); ok {
-		origin = o.String()
-	}
-	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), origin)
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -597,56 +590,6 @@ func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string
 		return ctx, nil
 	}
 	return nil, err
-}
-
-// ownAccountOrigin is the origin a request about the signed-in user's own
-// account is served as. origin is the Origin the caller sent, "" when it sent
-// none. Then the origin the request arrived at stands in when a proxy in front
-// of the server forwarded one the server cannot vouch for: a same-origin browser
-// request sends no Origin, and the SDK proxy forwards the app's host.
-func ownAccountOrigin(ctx context.Context, origin string) string {
-	if origin == "" {
-		if claimed, vouched, ok := claimedOriginFromContext(ctx); ok && !vouched {
-			return claimed
-		}
-	}
-	return origin
-}
-
-// withOwnAccountRuntime puts on the context the release that serves the
-// request's deployment, for a request that reads the signed-in user's own
-// account. The origin is ownAccountOrigin's. A request with none is served the
-// newest primary deployment.
-//
-// A project with no primary deployment has no release that turns a sign-in
-// method off, so such a request goes on without one, as withSignInMethodsRuntime
-// does. An admitted origin with nothing deployed to it is refused, as sign-in is.
-//
-// @param ctx the request context.
-// @param projectID the project whose release is read.
-// @param origin the Origin the caller sent, "" when it sent none.
-// @returns the context to go on with.
-// @throws the resolution error, except domain.ErrReleaseNoDefault for a project with no primary deployment.
-func (h *Handler) withOwnAccountRuntime(ctx context.Context, projectID, origin string) (context.Context, error) {
-	resolved, err := h.resolveRuntime(ctx, projectID, ownAccountOrigin(ctx, origin))
-	if err == nil {
-		return resolved, nil
-	}
-	if errors.Is(err, domain.ErrReleaseNoDefault()) {
-		return ctx, nil
-	}
-	if !errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
-		return nil, err
-	}
-	_, primaryErr := h.resolvePrimaryRuntime(ctx, projectID)
-	switch {
-	case primaryErr == nil:
-		return nil, err
-	case errors.Is(primaryErr, domain.ErrReleaseNoDefault()):
-		return ctx, nil
-	default:
-		return nil, primaryErr
-	}
 }
 
 func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {

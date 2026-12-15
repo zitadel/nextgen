@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -218,6 +219,86 @@ func TestGetUserPasswordState_RevokedRelease(t *testing.T) {
 	if !state.Enabled || !state.SetAt.Value.Equal(setAt) {
 		t.Fatalf("GetUserPasswordState() = %+v, want enabled and set at %s", state, setAt)
 	}
+}
+
+// A project with no primary deployment refuses a self-service password change,
+// whatever Origin the request sent: the change is judged by the primary release,
+// and an origin's release is never read for it.
+func TestUpdateMyPassword_JudgedByPrimaryDeployment(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).AnyTimes()
+	stmts.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Deployment]{}, nil).AnyTimes()
+	db := service.NewPool(pool)
+	h := Handler{
+		pool:        db,
+		runtime:     service.NewRuntimeResolver(db, servicemocks.NewMockReleaseService(ctrl)),
+		userService: passwordStateUsers{},
+	}
+	origin, err := url.Parse("https://www.acme.example")
+	if err != nil {
+		t.Fatalf("url.Parse: %v", err)
+	}
+
+	_, err = h.UpdateMyPassword(ownSessionContext(t), &api.UpdateMyPasswordRequest{NewPassword: "the-new-password"}, api.UpdateMyPasswordParams{
+		ProjectID: api.NewOptProjectID("proj_1"),
+		Origin:    api.NewOptURI(*origin),
+	})
+	if !errors.Is(err, domain.ErrReleaseNoDefault()) {
+		t.Fatalf("UpdateMyPassword() error = %v, want %v", err, domain.ErrReleaseNoDefault())
+	}
+}
+
+// The own password state is read from the primary deployment too, so a request
+// from an origin nothing is deployed to still reads it: the Origin is not gated.
+func TestGetMyPasswordState_ReadsPrimaryDeployment(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).AnyTimes()
+	stmts.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Deployment]{}, nil).AnyTimes()
+	db := service.NewPool(pool)
+	setAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	h := Handler{
+		pool:        db,
+		runtime:     service.NewRuntimeResolver(db, servicemocks.NewMockReleaseService(ctrl)),
+		userService: passwordStateUsers{setAt: setAt},
+	}
+	origin, err := url.Parse("https://elsewhere.example")
+	if err != nil {
+		t.Fatalf("url.Parse: %v", err)
+	}
+
+	resp, err := h.GetMyPasswordState(ownSessionContext(t), api.GetMyPasswordStateParams{
+		ProjectID: api.NewOptProjectID("proj_1"),
+		Origin:    api.NewOptURI(*origin),
+	})
+	if err != nil {
+		t.Fatalf("GetMyPasswordState: %v", err)
+	}
+	state, ok := resp.(*api.UserPasswordStateHeaders)
+	if !ok {
+		t.Fatalf("GetMyPasswordState() = %T, want *api.UserPasswordStateHeaders", resp)
+	}
+	if !state.Response.Enabled || !state.Response.SetAt.Value.Equal(setAt) {
+		t.Fatalf("GetMyPasswordState() = %+v, want enabled and set at %s", state.Response, setAt)
+	}
+}
+
+// ownSessionContext is a request carrying the session of user_1 in proj_1.
+func ownSessionContext(t *testing.T) context.Context {
+	t.Helper()
+	sid := "sess_own"
+	return context.WithValue(t.Context(), sessionTokenKey{}, &domain.Token{
+		Type:      domain.TokenTypeSessionToken,
+		ProjectID: "proj_1",
+		UserID:    "user_1",
+		SessionID: &sid,
+		TokenID:   "tkn_1",
+	})
 }
 
 // passwordStateUsers answers the two reads of a password state.
