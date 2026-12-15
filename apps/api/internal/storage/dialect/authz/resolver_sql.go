@@ -811,7 +811,7 @@ func writeTeamRoleExists(w ArgWriter, env Env, catalogID, homeProjectID, teamIDE
 	w.WriteArg(homeProjectID)
 	w.WriteString(`
                       AND tr.catalog_id = `)
-	w.WriteArg(catalogID)
+	writeCatalogID(w, env, catalogID)
 	w.WriteString(`
                       AND tr.object_type = 'team'
                       AND tr.scope_kind = 'team'
