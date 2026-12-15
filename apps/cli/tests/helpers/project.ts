@@ -18,6 +18,7 @@ import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
+import { anAuthenticationPolicy } from "./config";
 import { cliPackageRoot } from "./oclif-build";
 import { nextPort } from "./ports";
 import { scratchDir } from "@tests/fixtures/scratch";
@@ -2227,7 +2228,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       ".zitadel/policies/authentication.json",
-      `${JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }, null, 2)}\n`,
+      `${JSON.stringify(anAuthenticationPolicy(), null, 2)}\n`,
     );
     await this.writeProjectFile(
       ".zitadel/policies/factor_enrollment.json",

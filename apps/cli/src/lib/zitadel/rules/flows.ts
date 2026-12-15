@@ -17,8 +17,8 @@
 import { type FlowValidationIssue, validateFlowDefinition } from "@zitadel/config/validate";
 
 import { BrokenFlowsError } from "@/lib/zitadel/errors";
-import type { Flow } from "@/lib/zitadel/resources/flows/flow";
-import { PASSKEY_ACTION_KINDS, PASSWORD_FIELD } from "@/lib/zitadel/resources/flows/types";
+import { Flow } from "@/lib/zitadel/resources/flows/flow";
+import { PASSWORD_FIELD } from "@/lib/zitadel/resources/flows/types";
 import { AUTHENTICATION_POLICY_NAME } from "@/lib/zitadel/resources/policies/types";
 import type { SchemaEdit, ToggleableMethod } from "@/lib/zitadel/resources/schemas/types";
 import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
@@ -181,12 +181,7 @@ export const FLOW_RULES: readonly Rule[] = [
               return [];
             }
             const checksPasskey = step.actions.some((action) => {
-              return (
-                action.name === transition.outcome &&
-                PASSKEY_ACTION_KINDS.some((kind) => {
-                  return kind === action.kind;
-                })
-              );
+              return action.name === transition.outcome && Flow.isPasskeyActionKind(action.kind);
             });
             if (checksPasskey) {
               return [];
@@ -205,7 +200,11 @@ export const FLOW_RULES: readonly Rule[] = [
     },
     says: (fact) => {
       const list = new Intl.ListFormat("en", { type: "conjunction" }).format(fact.routes);
-      return `with mfa_enabled, a user who finishes through ${list} is refused once the policy is enforced, because no passkey is checked on the way`;
+      const ends =
+        fact.routes.length === 1
+          ? "ends the flow without a passkey action"
+          : "each end the flow without a passkey action";
+      return `with mfa_enabled, ${list} ${ends}, and a user who has not used a passkey by then is refused once the policy is enforced`;
     },
   }),
 ];

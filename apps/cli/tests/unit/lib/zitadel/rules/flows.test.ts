@@ -643,12 +643,19 @@ function aProject(
 /**
  * The start of every warning.
  */
-const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, a user who finishes through ";
+const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, ";
 
 /**
- * The end of every warning.
+ * The end of the warning about one route.
  */
-const SUFFIX = " is refused once the policy is enforced, because no passkey is checked on the way";
+const SUFFIX_ONE =
+  " ends the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced";
+
+/**
+ * The end of the warning about several routes.
+ */
+const SUFFIX =
+  " each end the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced";
 
 /**
  * The route a sign-up with a password ends on.
@@ -703,24 +710,6 @@ function withoutSkip(step: PresetStep): PresetStep {
       }),
     ),
   };
-}
-
-/**
- * What the MFA route rule says of a configuration.
- *
- * @param config - The configuration.
- * @returns Each finding as its file and message.
- */
-function mfaWarnings(config: ReturnType<typeof aConfig>): readonly string[] {
-  return FLOW_RULES.flatMap((rule) => {
-    return rule.check(config, {});
-  })
-    .filter((issue) => {
-      return issue.rule === "flow/mfa-route";
-    })
-    .map((issue) => {
-      return `${issue.file}: ${issue.message}`;
-    });
 }
 
 describe("FLOW_RULES", () => {
@@ -833,7 +822,15 @@ describe("FLOW_RULES", () => {
       ["password-passkey", '"skip" on step "passkey" and "skip" on step "register-passkey"'],
       ["passkey-first", PASSWORD_ROUTES],
     ])("names the routes of %s that check no passkey", (preset, routes) => {
-      const warnings = mfaWarnings(aProject(preset));
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(aProject(preset), {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
 
       expect(warnings).toEqual([`${PREFIX}${routes}${SUFFIX}`]);
     });
@@ -845,7 +842,15 @@ describe("FLOW_RULES", () => {
         body: toJsonObject(getDefaultLoginFlow({ preset }), "flow"),
       }).withProvider(slug("google"), { password: true, passkey: true }).document;
 
-      const warnings = mfaWarnings(aProject(preset, flow.body));
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(aProject(preset, flow.body), {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
 
       expect(warnings).toEqual([
         `${PREFIX}"sso_authenticated" on step "passkey-first", "sso_authenticated" on step "identifier", "submit" on step "password", "sso_authenticated" on step "password", "sso_authenticated" on step "register", "submit" on step "register-password", "submit" on step "register-sso", "submit" on step "sso-conflict", and "sso_authenticated" on step "sso-conflict"${SUFFIX}`,
@@ -873,7 +878,15 @@ describe("FLOW_RULES", () => {
         }),
       ],
     ])("says nothing when %s", (_name, config) => {
-      const warnings = mfaWarnings(config);
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
 
       expect(config.flows.all).toHaveLength(1);
       expect(warnings).toEqual([]);
@@ -885,7 +898,15 @@ describe("FLOW_RULES", () => {
         policies: { "authentication.json": anAuthenticationPolicy() },
       });
 
-      const warnings = mfaWarnings(config);
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
 
       expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
     });
@@ -902,9 +923,17 @@ describe("FLOW_RULES", () => {
         return { ...step, transitions: { ...step.transitions, submit: transition } };
       });
 
-      const warnings = mfaWarnings(aProject(preset, rerouted));
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(aProject(preset, rerouted), {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
 
-      expect(warnings).toEqual([`${PREFIX}${SIGN_UP_ROUTE}${SUFFIX}`]);
+      expect(warnings).toEqual([`${PREFIX}${SIGN_UP_ROUTE}${SUFFIX_ONE}`]);
     });
 
     it("judges a flow whose schema is a pointer to one held elsewhere", () => {
@@ -922,7 +951,15 @@ describe("FLOW_RULES", () => {
         policies: { "authentication.json": anAuthenticationPolicy() },
       });
 
-      const warnings = mfaWarnings(config);
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
 
       expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
     });
