@@ -232,7 +232,22 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 
 ---
 
-## 12. See also
+## 12. Cells
+
+**RECOMMENDED** — [ADR 102](../adrs/102-cells-ask-the-platform-who-is-calling.md).
+
+| Term | Meaning |
+|---|---|
+| **role** (of a server) | What one server is: `all` (the platform and every project, the default), `platform` or `cell`. Set by `NEXTGEN_ROLE`. |
+| **platform** (role) | The server that holds the platform project, every role platform people hold on projects and the registry of where every project lives; it creates projects and serves their access. Prose may say "control plane"; the term is "platform". |
+| **cell** | A server with a database of its own that holds customer projects of one jurisdiction, named by a code (`eu1`, `us1`) that new project ids carry (`proj_eu1_…`). |
+| **built-in cell** | A cell inside the platform's own server and database (`eu1` in the hosted cloud at first). |
+| **platform graph** | The platform's part of the authorization model: platform people, agents and teams, their team and platform roles, and every role they hold on a customer project. |
+| **grant set** | The roles a platform principal holds on one project after the platform graph is expanded, each with its path; the platform answers it to a cell with the principal. Not a credential. |
+
+---
+
+## 13. See also
 
 - [`api/README.md`](api/README.md) — API design guide index
 - [`platform/README.md`](platform/README.md) — platform lifecycle, claim, configuration
