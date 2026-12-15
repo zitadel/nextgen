@@ -185,38 +185,3 @@ func TestEmit_LandsInTheChangedProject(t *testing.T) {
 	require.Equal(t, "proj_customer", cap.last.ProjectID)
 	require.Equal(t, &actor, cap.last.ActorID)
 }
-
-type batchEventCapture struct {
-	insertEventCapture
-	batches [][]*domain.Event
-}
-
-func (c *batchEventCapture) InsertEvents(_ context.Context, events []*domain.Event) error {
-	c.batches = append(c.batches, events)
-	return c.err
-}
-
-func TestEmitBatch_UsesBatchInserterWhenMultiple(t *testing.T) {
-	t.Parallel()
-	cap := &batchEventCapture{}
-	require.NoError(t, audit.EmitBatch(t.Context(), cap,
-		audit.EmitSpec{Type: domain.EventTypeSessionEstablished, Category: domain.EventCategorySession, ProjectID: "proj_1", EntityType: "session", EntityID: "sess_1"},
-		audit.EmitSpec{Type: domain.EventTypeAuthTokenIssued, Category: domain.EventCategoryAuth, ProjectID: "proj_1", EntityType: "token", EntityID: "tok_1"},
-	))
-	require.Equal(t, 0, cap.called)
-	require.Len(t, cap.batches, 1)
-	require.Len(t, cap.batches[0], 2)
-	require.Equal(t, domain.EventTypeSessionEstablished, cap.batches[0][0].EventType)
-	require.Equal(t, domain.EventTypeAuthTokenIssued, cap.batches[0][1].EventType)
-}
-
-func TestEmitBatch_SingleEventUsesInsertEvent(t *testing.T) {
-	t.Parallel()
-	cap := &batchEventCapture{}
-	require.NoError(t, audit.EmitBatch(t.Context(), cap,
-		audit.EmitSpec{Type: domain.EventTypeSessionEstablished, Category: domain.EventCategorySession, ProjectID: "proj_1"},
-		audit.EmitSpec{Type: domain.EventTypeAuthTokenIssued, Category: domain.EventCategoryAuth, ProjectID: ""},
-	))
-	require.Equal(t, 1, cap.called)
-	require.Empty(t, cap.batches)
-}

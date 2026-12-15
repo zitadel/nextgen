@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -59,68 +58,6 @@ SELECT
     $24, $25
 FROM stamp
 RETURNING occurred_at, created_at`
-
-	// insertEventsStmt writes a multi-event batch in one round trip with the
-	// same lock-before-stamp invariant as insertEventStmt: every distinct
-	// project is locked, in a fixed order, before stamp reads the clock. Each
-	// event's created_at is that stamp plus its position in the batch in
-	// microseconds, so the batch's events get strictly increasing times in
-	// the order they were emitted, as separate inserts would give them, and
-	// never one earlier than the moment the locks were held.
-	insertEventsStmt = `
-WITH projects AS MATERIALIZED (
-    SELECT DISTINCT p FROM unnest($1::text[]) AS p ORDER BY p
-), writer AS MATERIALIZED (
-    SELECT pg_advisory_xact_lock_shared(
-        hashtext(p),
-        (floor(extract(epoch FROM clock_timestamp())) - ` + eventLockEpoch + `)::int4
-    )
-    FROM projects
-), stamp AS MATERIALIZED (
-    SELECT clock_timestamp() AS at FROM (SELECT count(*) FROM writer) _
-)
-INSERT INTO zitadel_nextgen.events (
-    project_id, id, event_type, category,
-    occurred_at, created_at,
-    team_id, actor_id, actor_type,
-    entity_type, entity_id, user_id,
-    client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id, correlation_id,
-    operation_status, status_class,
-    payload, metadata
-)
-SELECT
-    v.project_id, v.id, v.event_type, v.category,
-    stamp.at + ((v.ord - 1) * interval '1 microsecond') - (v.wait_secs * interval '1 second'),
-    stamp.at + ((v.ord - 1) * interval '1 microsecond'),
-    v.team_id, v.actor_id, v.actor_type,
-    v.entity_type, v.entity_id, v.user_id,
-    v.client_id, v.token_id, v.delegation_type, v.delegation_id, v.grantor, v.fingerprint,
-    v.request_id, v.session_id, v.flow_id, v.correlation_id,
-    v.operation_status, v.status_class,
-    v.payload, v.metadata
-FROM unnest(
-    $1::text[], $2::text[], $3::text[], $4::text[],
-    $5::float8[],
-    $6::text[], $7::text[], $8::text[],
-    $9::text[], $10::text[], $11::text[],
-    $12::text[], $13::text[], $14::text[], $15::text[], $16::text[], $17::text[],
-    $18::text[], $19::text[], $20::text[], $21::text[],
-    $22::text[], $23::text[],
-    $24::jsonb[], $25::jsonb[]
-) WITH ORDINALITY AS v(
-    project_id, id, event_type, category,
-    wait_secs,
-    team_id, actor_id, actor_type,
-    entity_type, entity_id, user_id,
-    client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id, correlation_id,
-    operation_status, status_class,
-    payload, metadata,
-    ord
-)
-CROSS JOIN stamp
-RETURNING project_id, id, occurred_at, created_at`
 
 	// eventsSettledBeforeStmt returns the oldest second from which a writer
 	// of the project's events still holds its lock (insertEventStmt), or
@@ -214,137 +151,13 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		event.ClientID, event.TokenID, event.DelegationType, event.DelegationID, event.Grantor, event.Fingerprint,
 		nullString(event.RequestID), nullString(event.SessionID), nullString(event.FlowID), nullString(event.CorrelationID),
 		nullString(events.OperationStatusOf(event)), nullStatusClass(event.StatusClass),
-		payload, metadata,
+		[]byte(payload), []byte(metadata),
 	).Scan(&event.OccurredAt, &event.CreatedAt)
 	if err != nil {
 		return wrapError(err)
 	}
 	event.Payload = payload
 	event.Metadata = metadata
-	return nil
-}
-
-// InsertEvents implements [service.EventStatements].
-func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event) error {
-	if len(list) == 0 {
-		return nil
-	}
-	if len(list) == 1 {
-		return e.InsertEvent(ctx, list[0])
-	}
-
-	n := len(list)
-	projectIDs := make([]string, n)
-	ids := make([]string, n)
-	eventTypes := make([]string, n)
-	categories := make([]string, n)
-	waitSecs := make([]float64, n)
-	teamIDs := make([]*string, n)
-	actorIDs := make([]*string, n)
-	actorTypes := make([]*string, n)
-	entityTypes := make([]*string, n)
-	entityIDs := make([]*string, n)
-	userIDs := make([]*string, n)
-	clientIDs := make([]string, n)
-	tokenIDs := make([]string, n)
-	delegationTypes := make([]string, n)
-	delegationIDs := make([]string, n)
-	grantors := make([]string, n)
-	fingerprints := make([]string, n)
-	requestIDs := make([]*string, n)
-	sessionIDs := make([]*string, n)
-	flowIDs := make([]*string, n)
-	correlationIDs := make([]*string, n)
-	operationStatuses := make([]*string, n)
-	statusClasses := make([]*string, n)
-	// json.RawMessage, not []byte: pgx encodes it as JSON whether or not it
-	// has the statement's description, so the batch also works with
-	// default_query_exec_mode=exec, where a []byte goes out as bytea.
-	payloads := make([]json.RawMessage, n)
-	metadatas := make([]json.RawMessage, n)
-
-	type eventKey struct{ projectID, id string }
-	byKey := make(map[eventKey]*domain.Event, n)
-
-	for i, event := range list {
-		if event.ProjectID == "" {
-			return domain.ErrEventInvalid("missing project_id", nil)
-		}
-		if event.EventType == "" || event.Category == "" {
-			return domain.ErrEventInvalid("missing event_type or category", nil)
-		}
-		if err := ensureManagedID(&event.ID, domain.PrefixEvent); err != nil {
-			return err
-		}
-		projectIDs[i] = event.ProjectID
-		ids[i] = event.ID
-		eventTypes[i] = string(event.EventType)
-		categories[i] = string(event.Category)
-		if ws := event.OccurredAtWait.Seconds(); ws > 0 {
-			waitSecs[i] = ws
-		}
-		teamIDs[i] = event.TeamID
-		actorIDs[i] = event.ActorID
-		if event.ActorType != nil {
-			s := string(*event.ActorType)
-			actorTypes[i] = &s
-		}
-		entityTypes[i] = event.EntityType
-		entityIDs[i] = event.EntityID
-		userIDs[i] = event.UserID
-		clientIDs[i] = event.ClientID
-		tokenIDs[i] = event.TokenID
-		delegationTypes[i] = event.DelegationType
-		delegationIDs[i] = event.DelegationID
-		grantors[i] = event.Grantor
-		fingerprints[i] = event.Fingerprint
-		requestIDs[i] = event.RequestID
-		sessionIDs[i] = event.SessionID
-		flowIDs[i] = event.FlowID
-		correlationIDs[i] = event.CorrelationID
-		operationStatuses[i] = events.OperationStatusOf(event)
-		if event.StatusClass != nil {
-			s := string(*event.StatusClass)
-			statusClasses[i] = &s
-		}
-		payloads[i] = events.NormalizeJSON(event.Payload)
-		metadatas[i] = events.NormalizeJSON(event.Metadata)
-		byKey[eventKey{event.ProjectID, event.ID}] = event
-	}
-
-	rows, err := e.client.Query(ctx, insertEventsStmt,
-		projectIDs, ids, eventTypes, categories,
-		waitSecs,
-		teamIDs, actorIDs, actorTypes,
-		entityTypes, entityIDs, userIDs,
-		clientIDs, tokenIDs, delegationTypes, delegationIDs, grantors, fingerprints,
-		requestIDs, sessionIDs, flowIDs, correlationIDs,
-		operationStatuses, statusClasses,
-		payloads, metadatas,
-	)
-	if err != nil {
-		return wrapError(err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var projectID, id string
-		var occurredAt, createdAt time.Time
-		if err := rows.Scan(&projectID, &id, &occurredAt, &createdAt); err != nil {
-			return wrapError(err)
-		}
-		if ev, ok := byKey[eventKey{projectID, id}]; ok {
-			ev.OccurredAt = occurredAt
-			ev.CreatedAt = createdAt
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return wrapError(err)
-	}
-	for i, event := range list {
-		event.Payload = payloads[i]
-		event.Metadata = metadatas[i]
-	}
 	return nil
 }
 

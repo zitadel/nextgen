@@ -61,7 +61,6 @@ func newMockedSessionService(t *testing.T, refs service.UserRefResolver, cfg ser
 		AnyTimes()
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	statements.EXPECT().InsertEvents(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	return service.NewSessionService(pool, refs, cfg), statements
 }
 
@@ -266,13 +265,11 @@ func exchangeEvents(t *testing.T, ctx context.Context, session *domain.Session) 
 	statements.EXPECT().ExchangeSession(gomock.Any(), session.ProjectID, "handoff-token", gomock.Any(), gomock.Any()).
 		Return(session, "", nil)
 	written := map[domain.EventType]*domain.Event{}
-	statements.EXPECT().InsertEvents(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, evs []*domain.Event) error {
-			for _, ev := range evs {
-				written[ev.EventType] = ev
-			}
+	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			written[ev.EventType] = ev
 			return nil
-		}).Times(1)
+		}).Times(2)
 	svc := service.NewSessionService(pool, &refResolverStub{}, sessionConfigForTest())
 
 	_, err := svc.Exchange(ctx, service.ExchangeInput{ProjectID: session.ProjectID, HandoffToken: "handoff-token"})

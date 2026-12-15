@@ -175,6 +175,9 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 		if err := stmts.CreateDelegation(ctx, delegation); err != nil {
 			return err
 		}
+		if err := emitDelegationCreated(ctx, stmts, delegation); err != nil {
+			return err
+		}
 		var tokenID string
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
 			Issuer:       input.Issuer,
@@ -187,19 +190,16 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 		if err != nil {
 			return err
 		}
-		return audit.EmitBatch(ctx, stmts,
-			delegationCreatedSpec(delegation),
-			audit.EmitSpec{
-				Type:       domain.EventTypeAuthTokenIssued,
-				Category:   domain.EventCategoryAuth,
-				ProjectID:  input.ProjectID,
-				EntityType: "token",
-				EntityID:   tokenID,
-				UserID:     userID,
-				ClientID:   input.ClientID,
-				Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: input.ClientID},
-			},
-		)
+		return audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeAuthTokenIssued,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  input.ProjectID,
+			EntityType: "token",
+			EntityID:   tokenID,
+			UserID:     userID,
+			ClientID:   input.ClientID,
+			Payload:    domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: input.ClientID},
+		})
 	})
 	if err != nil {
 		return IssuedTokens{}, assertionGrantError(err, "failed to grant on the assertion")
@@ -273,9 +273,9 @@ func (s *AssertionGrantService) stillTrusted(ctx context.Context, stmts AllState
 	return nil
 }
 
-// delegationCreatedSpec builds the event spec recording that a delegation was given.
-func delegationCreatedSpec(delegation *domain.Delegation) audit.EmitSpec {
-	return audit.EmitSpec{
+// emitDelegationCreated records that a delegation was given.
+func emitDelegationCreated(ctx context.Context, stmts AllStatements, delegation *domain.Delegation) error {
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthzDelegationCreated,
 		Category:   domain.EventCategoryAuthz,
 		ProjectID:  delegation.ProjectID,
@@ -293,7 +293,7 @@ func delegationCreatedSpec(delegation *domain.Delegation) audit.EmitSpec {
 			IDPID:     delegation.IDPConnectionID,
 			ExpiresAt: delegation.ExpiresAt,
 		},
-	}
+	})
 }
 
 // assertionGrantError keeps a domain error, such as nobody to act for, and

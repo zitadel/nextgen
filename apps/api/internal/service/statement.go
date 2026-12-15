@@ -1393,8 +1393,6 @@ type JobStatements interface {
 type EventStatements interface {
 	Statements
 	InsertEvent(ctx context.Context, event *domain.Event) error
-	// InsertEvents persists a batch of events atomically (all or none).
-	InsertEvents(ctx context.Context, events []*domain.Event) error
 	GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error)
 	ListEvents(ctx context.Context, filter *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error)
 	// ScanEvents reads the rows of one index range, within, in its order and

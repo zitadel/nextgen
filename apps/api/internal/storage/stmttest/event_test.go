@@ -781,27 +781,6 @@ func TestEventStatements_SinkCursor(t *testing.T) {
 	})
 }
 
-// eventWriter writes ev in one transaction step and returns the ids of every
-// event it wrote.
-type eventWriter func(ctx context.Context, stmts service.EventStatements, ev *domain.Event) ([]string, error)
-
-// eventWriters are the two ways a transaction writes its events: one insert,
-// or a batch, which takes its projects' locks in one statement. The cursor
-// tests run through both, since the export cursor relies on each taking the
-// lock before it stamps.
-var eventWriters = []struct {
-	name  string
-	write eventWriter
-}{
-	{"InsertEvent", func(ctx context.Context, stmts service.EventStatements, ev *domain.Event) ([]string, error) {
-		return []string{ev.ID}, stmts.InsertEvent(ctx, ev)
-	}},
-	{"InsertEvents", func(ctx context.Context, stmts service.EventStatements, ev *domain.Event) ([]string, error) {
-		next := sampleEvent(ev.ProjectID, ev.ID+"-next")
-		return []string{ev.ID, next.ID}, stmts.InsertEvents(ctx, []*domain.Event{ev, next})
-	}},
-}
-
 // A transaction that stamps its event before another one but commits after it
 // must not lose the event to a reader that ships between the two commits. A
 // reader that listed the later event moved its cursor past the earlier one,
@@ -815,77 +794,65 @@ func TestEventStatements_ListAfterCursor_LateCommitNotSkipped(t *testing.T) {
 			// until the early one commits.
 			t.Skip("sqlite serializes writers; interleaving not constructible")
 		}
-		for _, w := range eventWriters {
-			t.Run(w.name, func(t *testing.T) { lateCommitNotSkipped(t, d, w.write) })
-		}
-	})
-}
+		projectID, _ := uniqueEventIDs(t)
+		ensureEventProject(t, d.stmts, projectID)
 
-func lateCommitNotSkipped(t *testing.T, d dialect, write eventWriter) {
-	projectID, _ := uniqueEventIDs(t)
-	ensureEventProject(t, d.stmts, projectID)
-
-	// ship lists what follows the cursor and moves the cursor past it, as
-	// the shipper does.
-	var (
-		shipped []string
-		afterAt time.Time
-		afterID string
-	)
-	ship := func() {
-		t.Helper()
-		batch, err := d.stmts.ListEventsAfterCursor(t.Context(), projectID, afterAt, afterID, 10)
-		require.NoError(t, err)
-		for _, ev := range batch {
-			shipped = append(shipped, ev.ID)
-			afterAt, afterID = ev.CreatedAt, ev.ID
-		}
-	}
-
-	early := sampleEvent(projectID, "evt-early")
-	var once sync.Once
-	inserted := make(chan struct{})
-	commit := make(chan struct{})
-	// A failed assertion must not leave the early transaction open.
-	release := sync.OnceFunc(func() { close(commit) })
-	t.Cleanup(release)
-	earlyErr := make(chan error, 1)
-	var earlyIDs []string
-	go func() {
-		// No require in here: it would leave inserted open and hang the test.
-		earlyErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			ids, err := write(ctx, tx.Statements(), early)
-			if err != nil {
-				return err
+		// ship lists what follows the cursor and moves the cursor past it, as
+		// the shipper does.
+		var (
+			shipped []string
+			afterAt time.Time
+			afterID string
+		)
+		ship := func() {
+			t.Helper()
+			batch, err := d.stmts.ListEventsAfterCursor(t.Context(), projectID, afterAt, afterID, 10)
+			require.NoError(t, err)
+			for _, ev := range batch {
+				shipped = append(shipped, ev.ID)
+				afterAt, afterID = ev.CreatedAt, ev.ID
 			}
-			earlyIDs = ids
-			// Once per attempt: spanner replays aborted attempts.
-			once.Do(func() { close(inserted) })
-			<-commit
-			return nil
-		})
-	}()
-	select {
-	case <-inserted:
-	case err := <-earlyErr:
-		t.Fatalf("the early transaction ended before it inserted its event: %v", err)
-	}
+		}
 
-	late := sampleEvent(projectID, "evt-late")
-	var lateIDs []string
-	require.NoError(t, d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-		ids, err := write(ctx, tx.Statements(), late)
-		lateIDs = ids
-		return err
-	}))
+		early := sampleEvent(projectID, "evt-early")
+		var once sync.Once
+		inserted := make(chan struct{})
+		commit := make(chan struct{})
+		// A failed assertion must not leave the early transaction open.
+		release := sync.OnceFunc(func() { close(commit) })
+		t.Cleanup(release)
+		earlyErr := make(chan error, 1)
+		go func() {
+			// No require in here: it would leave inserted open and hang the test.
+			earlyErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				if err := tx.Statements().InsertEvent(ctx, early); err != nil {
+					return err
+				}
+				// Once per attempt: spanner replays aborted attempts.
+				once.Do(func() { close(inserted) })
+				<-commit
+				return nil
+			})
+		}()
+		select {
+		case <-inserted:
+		case err := <-earlyErr:
+			t.Fatalf("the early transaction ended before it inserted its event: %v", err)
+		}
 
-	ship()
-	release()
-	require.NoError(t, <-earlyErr)
-	ship()
+		late := sampleEvent(projectID, "evt-late")
+		require.NoError(t, d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			return tx.Statements().InsertEvent(ctx, late)
+		}))
 
-	assert.ElementsMatch(t, append(earlyIDs, lateIDs...), shipped,
-		"every event ships once, whichever transaction commits first")
+		ship()
+		release()
+		require.NoError(t, <-earlyErr)
+		ship()
+
+		assert.ElementsMatch(t, []string{early.ID, late.ID}, shipped,
+			"every event ships once, whichever transaction commits first")
+	})
 }
 
 // An open transaction that writes one project's events holds back that
@@ -896,55 +863,46 @@ func TestEventStatements_ListAfterCursor_OtherProjectsWriterDoesNotHoldBack(t *t
 			// One connection: the open transaction would block the insert.
 			t.Skip("sqlite runs one transaction at a time; interleaving not constructible")
 		}
-		for _, w := range eventWriters {
-			t.Run(w.name, func(t *testing.T) { otherProjectsWriterDoesNotHoldBack(t, d, w.write) })
+		busyID, _ := uniqueEventIDs(t)
+		ensureEventProject(t, d.stmts, busyID)
+		quietID, _ := uniqueEventIDs(t)
+		ensureEventProject(t, d.stmts, quietID)
+
+		var once sync.Once
+		inserted := make(chan struct{})
+		commit := make(chan struct{})
+		// A failed assertion must not leave the open transaction open.
+		release := sync.OnceFunc(func() { close(commit) })
+		t.Cleanup(release)
+		openErr := make(chan error, 1)
+		go func() {
+			// No require in here: it would leave inserted open and hang the test.
+			openErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				if err := tx.Statements().InsertEvent(ctx, sampleEvent(busyID, "evt-open")); err != nil {
+					return err
+				}
+				// Once per attempt: spanner replays aborted attempts.
+				once.Do(func() { close(inserted) })
+				<-commit
+				return nil
+			})
+		}()
+		select {
+		case <-inserted:
+		case err := <-openErr:
+			t.Fatalf("the open transaction ended before it inserted its event: %v", err)
 		}
+
+		quiet := sampleEvent(quietID, "evt-quiet")
+		require.NoError(t, d.stmts.InsertEvent(t.Context(), quiet))
+		listed, err := d.stmts.ListEventsAfterCursor(t.Context(), quietID, time.Time{}, "", 10)
+		require.NoError(t, err)
+		require.Len(t, listed, 1, "another project's open transaction must not hold this project back")
+		assert.Equal(t, quiet.ID, listed[0].ID)
+
+		release()
+		require.NoError(t, <-openErr)
 	})
-}
-
-func otherProjectsWriterDoesNotHoldBack(t *testing.T, d dialect, write eventWriter) {
-	busyID, _ := uniqueEventIDs(t)
-	ensureEventProject(t, d.stmts, busyID)
-	quietID, _ := uniqueEventIDs(t)
-	ensureEventProject(t, d.stmts, quietID)
-
-	var once sync.Once
-	inserted := make(chan struct{})
-	commit := make(chan struct{})
-	// A failed assertion must not leave the open transaction open.
-	release := sync.OnceFunc(func() { close(commit) })
-	t.Cleanup(release)
-	openErr := make(chan error, 1)
-	go func() {
-		// No require in here: it would leave inserted open and hang the test.
-		openErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			if _, err := write(ctx, tx.Statements(), sampleEvent(busyID, "evt-open")); err != nil {
-				return err
-			}
-			// Once per attempt: spanner replays aborted attempts.
-			once.Do(func() { close(inserted) })
-			<-commit
-			return nil
-		})
-	}()
-	select {
-	case <-inserted:
-	case err := <-openErr:
-		t.Fatalf("the open transaction ended before it inserted its event: %v", err)
-	}
-
-	quietIDs, err := write(t.Context(), d.stmts, sampleEvent(quietID, "evt-quiet"))
-	require.NoError(t, err)
-	listed, err := d.stmts.ListEventsAfterCursor(t.Context(), quietID, time.Time{}, "", 10)
-	require.NoError(t, err)
-	listedIDs := make([]string, 0, len(listed))
-	for _, ev := range listed {
-		listedIDs = append(listedIDs, ev.ID)
-	}
-	assert.Equal(t, quietIDs, listedIDs, "another project's open transaction must not hold this project back")
-
-	release()
-	require.NoError(t, <-openErr)
 }
 
 func TestEventStatements_EnsureSinkNaturalKey(t *testing.T) {
@@ -1004,73 +962,4 @@ func TestEventStatements_SurviveProjectHardDelete(t *testing.T) {
 	})
 }
 
-func TestEventStatements_InsertEvents(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		ctx := t.Context()
-		require.NoError(t, d.stmts.InsertEvents(ctx, nil))
-
-		projectA, idA := uniqueEventIDs(t)
-		projectB := projectA + "-b"
-		ensureEventProject(t, d.stmts, projectA)
-		ensureEventProject(t, d.stmts, projectB)
-
-		// Single event delegates cleanly.
-		solo := sampleEvent(projectA, idA+"-solo")
-		require.NoError(t, d.stmts.InsertEvents(ctx, []*domain.Event{solo}))
-		assert.False(t, solo.CreatedAt.IsZero())
-		gotSolo, err := d.stmts.GetEventByID(ctx, projectA, solo.ID)
-		require.NoError(t, err)
-		assert.Equal(t, solo.ID, gotSolo.ID)
-
-		// Multi-event batch across projects with request columns and auto-IDs.
-		rec := domain.RequestAPIPayload{OperationID: "listUsers", Method: "POST", RouteTemplate: "listUsers", Status: 200}
-		recPayload, err := json.Marshal(rec)
-		require.NoError(t, err)
-		reqEv := &domain.Event{
-			ProjectID:      projectB,
-			EventType:      domain.EventTypeRequestAPI,
-			Category:       domain.EventCategoryRequest,
-			OccurredAtWait: 150 * time.Millisecond,
-			Payload:        recPayload,
-		}
-		reqEv.OperationID, reqEv.StatusClass = rec.Indexed()
-
-		sameProj1 := sampleEvent(projectA, "")
-		sameProj2 := sampleEvent(projectA, idA+"-2")
-		chain := "chain_batch"
-		sameProj2.CorrelationID = &chain
-
-		batch := []*domain.Event{sameProj1, sameProj2, reqEv}
-		require.NoError(t, d.stmts.InsertEvents(ctx, batch))
-		// Like separate inserts, a batch stamps its events in emit order.
-		for i := 1; i < len(batch); i++ {
-			assert.True(t, batch[i].CreatedAt.After(batch[i-1].CreatedAt),
-				"event %d created_at %s is not after event %d's %s", i, batch[i].CreatedAt, i-1, batch[i-1].CreatedAt)
-		}
-		for _, ev := range batch {
-			require.NotEmpty(t, ev.ID)
-			assert.False(t, ev.CreatedAt.IsZero())
-			assert.False(t, ev.OccurredAt.IsZero())
-			got, err := d.stmts.GetEventByID(ctx, ev.ProjectID, ev.ID)
-			require.NoError(t, err)
-			assert.Equal(t, ev.EventType, got.EventType)
-			assert.JSONEq(t, string(ev.Payload), string(got.Payload))
-		}
-		gotReq, err := d.stmts.GetEventByID(ctx, projectB, reqEv.ID)
-		require.NoError(t, err)
-		require.NotNil(t, gotReq.OperationID)
-		assert.Equal(t, "listUsers", *gotReq.OperationID)
-		require.NotNil(t, gotReq.StatusClass)
-		assert.Equal(t, domain.HTTPStatusClassSuccessful, *gotReq.StatusClass)
-
-		// Duplicate ID in batch rolls back the entire batch atomically.
-		fresh := sampleEvent(projectA, idA+"-rollback")
-		dup := sampleEvent(projectA, sameProj2.ID)
-		err = d.stmts.InsertEvents(ctx, []*domain.Event{fresh, dup})
-		require.Error(t, err)
-		_, err = d.stmts.GetEventByID(ctx, projectA, fresh.ID)
-		var notFound *database.NoRowFoundError
-		assert.ErrorAs(t, err, &notFound, "failed batch must not leave partial rows")
-	})
-}
 func ptr[T any](v T) *T { return &v }
