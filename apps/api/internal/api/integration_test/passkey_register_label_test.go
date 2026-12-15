@@ -18,15 +18,15 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// A passkey created in a flow that collected no identifier value is labelled
+// A passkey created in a flow that collected no identifier value is labeled
 // with the user's designated identifier; a typed value keeps labelling it.
 
 func TestPasskeyRegisterLabel_AfterProviderSignIn(t *testing.T) {
 	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
 	definition := ssoLoginFlowDefinition(defaultSchemaURL())
 	definition.Name = "sso-passkey-label"
-	definition.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enrol")}
-	definition.Steps = append(definition.Steps, passkeyRegisterEnrolStep())
+	definition.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enroll")}
+	definition.Steps = append(definition.Steps, passkeyRegisterEnrollStep())
 	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      f.projectID(),
 		FlowDefinition: definition,
@@ -42,8 +42,8 @@ func TestPasskeyRegisterLabel_AfterProviderSignIn(t *testing.T) {
 
 	flow := f.startFlow(t, nil)
 	parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-1", emailClaims(), map[string]bool{"email": true})
-	enrol := advance(t, &flow, f.getStep(t, flow))
-	require.Equal(t, "enrol", enrol.Step.Name)
+	enroll := advance(t, &flow, f.getStep(t, flow))
+	require.Equal(t, "enroll", enroll.Step.Name)
 
 	name, displayName := issuePasskeyRegisterLabels(t, f.client, flow.id, flow.zflow)
 	assert.Equal(t, email, name)
@@ -106,7 +106,7 @@ func TestPasskeyRegisterLabel_TypedIdentifier(t *testing.T) {
 
 	for _, submit := range []struct{ field, value, next string }{
 		{"email", email, "password"},
-		{"x-auth-methods#password", password, "enrol"},
+		{"x-auth-methods#password", password, "enroll"},
 	} {
 		resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{
 			Action: "submit",
@@ -148,10 +148,10 @@ func TestPasskeyRegisterLabel_SchemaWithoutIdentifier(t *testing.T) {
 				{
 					Name:        "identifier",
 					Actions:     []domain.FlowStepAction{{Name: "passkey", Kind: domain.FlowActionKindPasskey, Primary: true}},
-					Transitions: map[string]domain.FlowStepTransition{"passkey": {Target: "enrol"}},
+					Transitions: map[string]domain.FlowStepTransition{"passkey": {Target: "enroll"}},
 				},
 				{
-					Name:        "enrol",
+					Name:        "enroll",
 					Actions:     []domain.FlowStepAction{{Name: "passkey_register", Kind: domain.FlowActionKindPasskeyRegister, Primary: true}},
 					Transitions: map[string]domain.FlowStepTransition{"passkey_register": {Target: "done"}},
 				},
@@ -194,9 +194,9 @@ func passkeyLabelProject(t *testing.T) (*domain.Project, *domain.Team) {
 	return project, team
 }
 
-// signInWithPasskey seeds a passkey for userID, starts a login flow and signs
+// signInWithPasskey seeds a passkey for userID, starts a flow and signs
 // in with it, with user verification, on the first step. It returns the flow
-// on the enrol step.
+// on the enroll step.
 func signInWithPasskey(t *testing.T, client *helpers.ApiClient, projectID, userID string) (string, string) {
 	t.Helper()
 	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
@@ -246,7 +246,7 @@ func signInWithPasskey(t *testing.T, client *helpers.ApiClient, projectID, userI
 		}),
 	}, api.SubmitFlowStepParams{FlowID: flow.id})
 	require.NoError(t, err)
-	require.Equal(t, "enrol", advance(t, &flow, verified).Step.Name)
+	require.Equal(t, "enroll", advance(t, &flow, verified).Step.Name)
 	return flow.id, flow.zflow
 }
 
@@ -272,9 +272,9 @@ func issuePasskeyRegisterLabels(t *testing.T, client *helpers.ApiClient, flowID,
 	return options.User.Name, options.User.DisplayName
 }
 
-func passkeyRegisterEnrolStep() api.FlowDefinitionStep {
+func passkeyRegisterEnrollStep() api.FlowDefinitionStep {
 	return api.FlowDefinitionStep{
-		Name: "enrol",
+		Name: "enroll",
 		Actions: []api.StepAction{
 			{Name: "passkey_register", Kind: api.StepActionKindPasskeyRegister, Primary: api.NewOptBool(true)},
 		},
@@ -285,7 +285,7 @@ func passkeyRegisterEnrolStep() api.FlowDefinitionStep {
 }
 
 // passkeyThenPasskeyRegisterFlowDefinition signs in with a passkey on the
-// identifier step and then offers passkey enrolment.
+// identifier step and then offers passkey enrollment.
 func passkeyThenPasskeyRegisterFlowDefinition(userSchema string) api.FlowDefinition {
 	return api.FlowDefinition{
 		Name:       "passkey-then-passkey-register",
@@ -301,17 +301,17 @@ func passkeyThenPasskeyRegisterFlowDefinition(userSchema string) api.FlowDefinit
 				},
 				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
 					"submit":  api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-					"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enrol")},
+					"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enroll")},
 				}),
 			},
-			passkeyRegisterEnrolStep(),
+			passkeyRegisterEnrollStep(),
 			{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
 		},
 	}
 }
 
 // passwordThenPasskeyRegisterFlowDefinition signs in with an identifier and a
-// password and then offers passkey enrolment.
+// password and then offers passkey enrollment.
 func passwordThenPasskeyRegisterFlowDefinition(userSchema string) api.FlowDefinition {
 	return api.FlowDefinition{
 		Name:       "password-then-passkey-register",
@@ -335,10 +335,10 @@ func passwordThenPasskeyRegisterFlowDefinition(userSchema string) api.FlowDefini
 					{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)},
 				},
 				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"submit": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enrol")},
+					"submit": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enroll")},
 				}),
 			},
-			passkeyRegisterEnrolStep(),
+			passkeyRegisterEnrollStep(),
 			{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
 		},
 	}

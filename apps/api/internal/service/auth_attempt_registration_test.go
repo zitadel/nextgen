@@ -302,7 +302,7 @@ func expectRegistrationUser(stmts *mocks.MockAllStatements, schemaDocument strin
 }
 
 // TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels pins the
-// user labels of a ceremony that enrols a signed-in user.
+// user labels of a ceremony that enrolls a signed-in user.
 func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing.T) {
 	const identifierSchema = `{"type":"object","x-identifier":"email","properties":{"email":{"type":"string"}}}`
 	signedIn := func() *domain.AuthAttempt {
@@ -429,6 +429,27 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 			},
 		})
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
+	})
+
+	t.Run("identified user without a credential is refused before the label is read", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		// No ListJSONSchemas or ListUsers expectation: the guard refuses first.
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(&domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
+		}, nil)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: "proj",
+			AttemptID: "att-1",
+			Challenge: service.PasskeyRegistrationChallenge{
+				RPID:      passkeyRPID,
+				RPOrigins: passkeyTestOrigins(t),
+			},
+		})
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
 	})
 }
 

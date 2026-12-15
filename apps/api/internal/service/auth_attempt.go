@@ -754,7 +754,7 @@ func passkeyRegistrationLabels(username, displayName string) (string, string) {
 }
 
 // passkeyRegistrationUsername is the username a registration ceremony shows:
-// the caller's, or else the designated identifier of the existing user a flow enrols.
+// the caller's, or else the designated identifier of the existing user a flow enrolls.
 func (s *authAttemptService) passkeyRegistrationUsername(ctx context.Context, attempt *domain.AuthAttempt, userID string, provisional bool, username string) (string, error) {
 	if provisional || attempt.Internal || strings.TrimSpace(username) != "" {
 		return username, nil
