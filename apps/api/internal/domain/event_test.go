@@ -1,7 +1,6 @@
 package domain_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -48,21 +47,4 @@ func TestRequestAPIPayload_Indexed(t *testing.T) {
 	operation, class = domain.RequestAPIPayload{OperationID: "createUser", Status: 700}.Indexed()
 	assert.Nil(t, operation, "no class, no operation")
 	assert.Nil(t, class)
-}
-
-// A type that names a failure ends in .failed, so a listing of failures reads
-// one suffix and a new failure cannot be filed under another.
-func TestFailureEventTypesEndInFailed(t *testing.T) {
-	t.Parallel()
-
-	for _, eventType := range []domain.EventType{
-		domain.EventTypeUserCreateFailed,
-		domain.EventTypeAuthCheckFailed,
-		domain.EventTypeAuthRequestExchangeFailed,
-		domain.EventTypeAuthSSOAuthorizationFailed,
-		domain.EventTypeAuthSSOExchangeFailed,
-		domain.EventTypeAuthFactorPasswordFailed,
-	} {
-		assert.True(t, strings.HasSuffix(string(eventType), ".failed"), "%s", eventType)
-	}
 }

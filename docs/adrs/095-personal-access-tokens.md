@@ -92,13 +92,17 @@ policy later.
   got in, and a PAT created in the meantime must not outlive that.
   - Every password set for a user who exists goes through one action
     (`SetPasswordUserAction`), and that action ends them. The person's own
-    change is built (`PUT /users/me/password`, on the session cookie, with
-    the current password) and sets the password through the same action, so
-    it ends PATs. The reset through a login flow is not built; it will do
-    the same.
-  - A person's own change triggers it through their session cookie.
-    `setUserPassword` takes a project secret only, which the reserved platform
-    project mints only if someone creates one (ADR 053 §9).
+    change and the reset through a login flow are not built; they will set
+    the password through the same action and so end PATs without further
+    work.
+  - **On a default deployment nothing triggers it yet.** `setUserPassword`
+    is the only operation that replaces a password, and it takes a project
+    secret only: no session, no person's token and no PAT. The reserved
+    platform project mints no secret unless someone deliberately creates one
+    (ADR 053 §9). So until the change or the reset exists, or ADR 094 opens
+    `setUserPassword` to a person's credential, a PAT's owner ends it by
+    revoking it, and the rule protects a deployment that holds a platform
+    secret.
   - The delete runs only for the platform project's people, who alone hold
     PATs (§1); a password set in any other project costs no statement. On
     Spanner it forces an index on a token's user (`idx_tokens_user`), so it

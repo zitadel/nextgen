@@ -1245,10 +1245,10 @@ result for the user.
 7. **A user can remove a passkey, and the shipped checks differ from §4.6.** A
    signed-in user removes one of their passkeys with `deleteMyPasskey`
    (`DELETE /users/me/passkeys/{passkey_id}`, `DeletePasskeyUserAction` in
-   `internal/service/user_passkey_delete.go`), and changes their own password
-   with `updateMyPassword`. `setUserPassword` still requires `user.write`. The
-   removal needs a sign-in within the last 15 minutes (`requireRecentSignIn`),
-   not a fresh passkey check in the same attempt, refuses only the last way in
+   `internal/service/user_passkey_delete.go`). `setUserPassword` still
+   requires `user.write`. The removal needs a sign-in within the last 15
+   minutes (`requireRecentSignIn`), not a fresh passkey check in the same
+   attempt, refuses only the last way in
    (`409 user.last_sign_in_method`), and signs no device out. So rules 1, 5 and
    6 of §4.6 are not met. A user can still add a passkey only through an
    attempt.

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -27,13 +26,6 @@ FROM (`
 	sessionQueryJoins = `) s
 LEFT JOIN user_agents ua ON s.project_id = ua.project_id AND s.user_agent_id = ua.id
 LEFT JOIN checks c ON c.project_id = s.project_id AND c.session_id = s.id`
-
-	// idx_sessions_user finds the person's sessions. No session id is empty, so
-	// an empty keep parameter keeps none. The ids of the deleted sessions then
-	// bind as one JSON array, read back by json_each.
-	deleteOtherUserSessionsStmt        = `DELETE FROM sessions WHERE project_id = ? AND user_id = ? AND id <> ? RETURNING id`
-	deleteTokensOfSessionsStmt         = `DELETE FROM tokens WHERE project_id = ? AND session_id IN (SELECT value FROM json_each(?))`
-	deleteResourceScopesOfSessionsStmt = `DELETE FROM resource_scope_index WHERE resource_kind = ? AND project_id = ? AND resource_id IN (SELECT value FROM json_each(?))`
 )
 
 type sessionStatements struct{ statement }
@@ -115,44 +107,6 @@ func (ss sessionStatements) DeleteSessionByID(ctx context.Context, projectID, se
 		rsi := newResourceScopeStatements(tx)
 		return rsi.DeleteResourceScope(ctx, domain.ResourceKindSession, projectID, sessionID)
 	})
-}
-
-// DeleteOtherUserSessions implements [service.SessionStatements].
-func (ss sessionStatements) DeleteOtherUserSessions(ctx context.Context, projectID, userID, keepSessionID string) ([]string, error) {
-	var ids []string
-	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		rows, err := tx.Query(ctx, deleteOtherUserSessionsStmt, projectID, userID, keepSessionID)
-		if err != nil {
-			return wrapError(err)
-		}
-		ids, err = collectRows(rows, scanSessionID)
-		if err != nil {
-			return wrapError(err)
-		}
-		if len(ids) == 0 {
-			return nil
-		}
-		encoded, err := encodeJSON(ids)
-		if err != nil {
-			return wrapError(err)
-		}
-		if _, err := tx.Exec(ctx, deleteTokensOfSessionsStmt, projectID, encoded); err != nil {
-			return wrapError(err)
-		}
-		_, err = tx.Exec(ctx, deleteResourceScopesOfSessionsStmt, domain.ResourceKindSession.String(), projectID, encoded)
-		return wrapError(err)
-	})
-	if err != nil {
-		return nil, err
-	}
-	slices.Sort(ids)
-	return ids, nil
-}
-
-func scanSessionID(rows *sql.Rows) (string, error) {
-	var id string
-	err := rows.Scan(&id)
-	return id, err
 }
 
 // DeleteSessions implements [service.SessionStatements].

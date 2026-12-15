@@ -598,6 +598,7 @@ var unmappedClientCodes = map[string]bool{
 	"tkn.invalid":                      true,
 	"tkn.invalid_tknid":                true,
 	"tkn.revoked":                      true,
+	"user.password_invalid":            true,
 }
 
 // serverFaultStatus is the status each server-fault code is answered with.

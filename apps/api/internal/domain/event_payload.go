@@ -179,8 +179,7 @@ type SessionDeletedPayload struct {
 }
 
 // SessionDeletedReasonRevoked is the reason of a session deleted through the
-// API (revokeSession, revokeMySession), and of the other sessions a person's
-// own password change ends (updateMyPassword).
+// API (revokeSession, revokeMySession).
 const SessionDeletedReasonRevoked = "revoked"
 
 // SessionDeletedReasonUserDeleted is the reason of a session deleted with its

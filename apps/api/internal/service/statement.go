@@ -619,11 +619,6 @@ type SessionStatements interface {
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
-	// DeleteOtherUserSessions deletes every session of the user but
-	// keepSessionID, with their tokens and resource_scope rows; checks cascade
-	// from sessions. An empty keepSessionID keeps none. It returns the ids of
-	// the sessions this call deleted, in id order.
-	DeleteOtherUserSessions(ctx context.Context, projectID, userID, keepSessionID string) ([]string, error)
 	// DeleteSessions deletes sessions matching opts.Filter (required). Limit and
 	// order follow opts.Pagination like ListSessions. Returns the deleted rows
 	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes

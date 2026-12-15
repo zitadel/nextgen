@@ -202,7 +202,6 @@ const (
 	EventTypeInvitationCancelled EventType = "invitation.cancelled"
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
-	EventTypeAuthFactorPasswordFailed  EventType = "auth.factor.password.failed"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
 	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
 	EventTypeAuthFactorPasskeyRenamed  EventType = "auth.factor.passkey.renamed"

@@ -186,9 +186,6 @@ const (
 	// PasswordHistory compares a new password against a remembered one on a
 	// password change; a mismatch there is the normal outcome.
 	PasswordHistory PasswordPurpose = "history"
-	// PasswordChange verifies the current password before the person changes
-	// it; a mismatch there is a refused change.
-	PasswordChange PasswordPurpose = "change"
 )
 
 // PasswordResult is the outcome of verifying a password against its hash.
@@ -397,7 +394,7 @@ func Catalogue() []Instrument {
 			Name: PasswordVerificationDuration, Kind: KindHistogram, Unit: "s",
 			Description: "Duration of verifying a password against its stored hash. `updated` is a match on a hash outdated for the project's method, so the verify also computed (or attempted) a new hash: two hashes for one sign-in; it occurs for the `login` purpose only.",
 			Attributes: []Attribute{
-				{Key: PurposeKey, Description: "Why the password was verified: `login` verifies a sign-in proof; `history` compares a new password against a remembered one on a password change, where `mismatch` is the normal outcome; `change` verifies the current password before a password change, where `mismatch` is a refused change.", Values: values(PasswordLogin, PasswordHistory, PasswordChange)},
+				{Key: PurposeKey, Description: "Why the password was verified: `login` verifies a sign-in proof; `history` compares a new password against a remembered one on a password change, where `mismatch` is the normal outcome.", Values: values(PasswordLogin, PasswordHistory)},
 				{Key: ResultKey, Description: "Outcome.", Values: values(PasswordMatch, PasswordUpdated, PasswordMismatch, PasswordError, PasswordBusy)},
 			},
 		},

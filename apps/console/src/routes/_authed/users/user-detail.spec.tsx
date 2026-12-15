@@ -50,7 +50,7 @@ function stub({
   passkeysStatus = 200,
   identityLinks = [],
   identityLinksStatus = 200,
-  password = { set_at: "2026-04-28T13:32:00Z", enabled: true },
+  password = { set_at: "2026-04-28T13:32:00Z" },
   passwordStatus = 200,
 }: {
   user?: Record<string, unknown>;
@@ -58,7 +58,7 @@ function stub({
   passkeysStatus?: number;
   identityLinks?: unknown[];
   identityLinksStatus?: number;
-  password?: { set_at?: string; enabled: boolean };
+  password?: { set_at?: string };
   passwordStatus?: number;
 } = {}) {
   server.use(
@@ -758,7 +758,7 @@ describe("user detail", () => {
       http.get(`${USERS_URL}/${USER_ID}/identity_links`, () =>
         HttpResponse.json({ identity_links: [] }),
       ),
-      http.get(`${USERS_URL}/${USER_ID}/password`, () => HttpResponse.json({ enabled: true })),
+      http.get(`${USERS_URL}/${USER_ID}/password`, () => HttpResponse.json({})),
     );
     await renderDetail();
 
@@ -1203,7 +1203,7 @@ describe("user detail", () => {
       http.get(`${USERS_URL}/user_2/identity_links`, () =>
         HttpResponse.json({ identity_links: [] }),
       ),
-      http.get(`${USERS_URL}/user_2/password`, () => HttpResponse.json({ enabled: true })),
+      http.get(`${USERS_URL}/user_2/password`, () => HttpResponse.json({})),
     );
     const router = await renderDetail();
 
@@ -1610,7 +1610,7 @@ describe("user detail", () => {
   });
 
   it("says when the passkeys could not be loaded, with no sign-in notice", async () => {
-    stub({ password: { enabled: true }, passkeysStatus: 500, identityLinks: [] });
+    stub({ password: {}, passkeysStatus: 500, identityLinks: [] });
     const panel = await openAuthentication();
 
     const card = within(panel.getByRole("region", { name: "Passkeys" }));
@@ -1628,7 +1628,7 @@ describe("user detail", () => {
   });
 
   it("says when the user has no password", async () => {
-    stub({ password: { enabled: true } });
+    stub({ password: {} });
     const panel = await openAuthentication();
     expect(panel.getByText("Not set")).toHaveAttribute("data-slot", "badge");
   });
@@ -1646,7 +1646,7 @@ describe("user detail", () => {
     const NOTICE = "This user cannot sign in because no sign-in method is configured.";
 
     it("says so when the user holds no password, passkey or linked provider", async () => {
-      stub({ password: { enabled: true }, passkeys: [], identityLinks: [] });
+      stub({ password: {}, passkeys: [], identityLinks: [] });
       const panel = await openAuthentication();
       expect(panel.getByText(NOTICE)).toBeInTheDocument();
       // The account status is a separate fact and stays as it is.
@@ -1656,16 +1656,12 @@ describe("user detail", () => {
     it.each([
       [
         "a password",
-        {
-          password: { set_at: "2026-04-28T13:32:00Z", enabled: true },
-          passkeys: [],
-          identityLinks: [],
-        },
+        { password: { set_at: "2026-04-28T13:32:00Z" }, passkeys: [], identityLinks: [] },
       ],
       [
         "a passkey",
         {
-          password: { enabled: true },
+          password: {},
           passkeys: [{ id: "pk_1", name: "MacBook", created_at: "2026-07-01T00:00:00Z" }],
           identityLinks: [],
         },
@@ -1673,7 +1669,7 @@ describe("user detail", () => {
       [
         "a linked provider",
         {
-          password: { enabled: true },
+          password: {},
           passkeys: [],
           identityLinks: [
             { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
@@ -1693,7 +1689,7 @@ describe("user detail", () => {
       ["the passkeys", { passkeysStatus: 500 }],
       ["the linked providers", { identityLinksStatus: 500 }],
     ])("makes no claim when %s could not be read", async (_, failure) => {
-      stub({ password: { enabled: true }, passkeys: [], identityLinks: [], ...failure });
+      stub({ password: {}, passkeys: [], identityLinks: [], ...failure });
       const panel = await openAuthentication();
       expect(panel.getByText("Could not be loaded")).toBeInTheDocument();
       expect(panel.queryByText(NOTICE)).not.toBeInTheDocument();

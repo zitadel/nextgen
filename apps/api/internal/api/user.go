@@ -495,66 +495,20 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 	return &api.SetUserPasswordNoContent{}, nil
 }
 
-// UpdateMyPassword changes the password of the cookie's session, which the
-// request proves with the one they have now.
-func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswordRequest, params api.UpdateMyPasswordParams) (api.UpdateMyPasswordRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
-		return nil, err
-	}
-	origin := ""
-	if o, ok := params.Origin.Get(); ok {
-		origin = o.String()
-	}
-	// Not withOwnAccountRuntime: a project with no deployment has no password
-	// policy to judge the new password by, so the change is refused.
-	ctx, err = h.resolveRuntime(ctx, self.ProjectID(), ownAccountOrigin(ctx, origin))
-	if err != nil {
-		return nil, err
-	}
-	err = h.userService.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
-		Self:            self,
-		CurrentPassword: req.CurrentPassword.Or(""),
-		NewPassword:     req.NewPassword,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &api.UpdateMyPasswordNoContent{}, nil
-}
-
 func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPasswordStateParams) (api.GetUserPasswordStateRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := h.withSignInMethodsRuntime(ctx, projectID)
-	switch {
-	case err == nil:
-		ctx = resolved
-	case !errors.Is(err, domain.ErrReleaseRevoked()):
-		// A revoked release turns nothing off, so an administrator still
-		// reads when the password was set.
-		return nil, err
-	}
-	input := service.GetPasswordInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		// requireResourceAccess already read the user.
+	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
 		UserVerified: true,
-	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
+	})
 	if err != nil {
 		return nil, err
 	}
-	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	res := userPasswordState(setAt, enabled)
+	res := userPasswordState(setAt)
 	return &res, nil
 }
 
@@ -566,30 +520,25 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	origin := ""
-	if o, ok := params.Origin.Get(); ok {
-		origin = o.String()
-	}
-	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), origin)
-	if err != nil {
-		return nil, err
-	}
-	input := service.GetPasswordInput{
+	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),
-	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
+	})
 	if err != nil {
 		return nil, err
 	}
 	return &api.UserPasswordStateHeaders{
 		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     userPasswordState(setAt, enabled),
+		Response:     userPasswordState(setAt),
 	}, nil
+}
+
+func userPasswordState(setAt *time.Time) api.UserPasswordState {
+	res := api.UserPasswordState{}
+	if setAt != nil {
+		res.SetAt = api.NewOptDateTime(*setAt)
+	}
+	return res
 }
 
 // UpdateMyPasskey renames one of the signed-in user's own passkeys, held to
@@ -660,64 +609,6 @@ func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string
 		return ctx, nil
 	}
 	return nil, err
-}
-
-// ownAccountOrigin is the origin a request about the signed-in user's own
-// account is served as. origin is the Origin the caller sent, "" when it sent
-// none. Then the origin the request arrived at stands in when a proxy in front
-// of the server forwarded one the server cannot vouch for: a same-origin browser
-// request sends no Origin, and the SDK proxy forwards the app's host.
-func ownAccountOrigin(ctx context.Context, origin string) string {
-	if origin == "" {
-		if claimed, vouched, ok := claimedOriginFromContext(ctx); ok && !vouched {
-			return claimed
-		}
-	}
-	return origin
-}
-
-// withOwnAccountRuntime puts on the context the release that serves the
-// request's deployment, for a request that reads the signed-in user's own
-// account. The origin is ownAccountOrigin's. A request with none is served the
-// newest primary deployment.
-//
-// A project with no deployment at all has no release that turns a sign-in
-// method off, so such a request goes on without one, as withSignInMethodsRuntime
-// does. An admitted origin with nothing deployed to it is refused, as sign-in is.
-//
-// @param ctx the request context.
-// @param projectID the project whose release is read.
-// @param origin the Origin the caller sent, "" when it sent none.
-// @returns the context to go on with.
-// @throws the resolution error, except domain.ErrReleaseNoDefault for a project with no deployment.
-func (h *Handler) withOwnAccountRuntime(ctx context.Context, projectID, origin string) (context.Context, error) {
-	resolved, err := h.resolveRuntime(ctx, projectID, ownAccountOrigin(ctx, origin))
-	if err == nil {
-		return resolved, nil
-	}
-	if errors.Is(err, domain.ErrReleaseNoDefault()) {
-		return ctx, nil
-	}
-	if !errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
-		return nil, err
-	}
-	_, primaryErr := h.resolvePrimaryRuntime(ctx, projectID)
-	switch {
-	case primaryErr == nil:
-		return nil, err
-	case errors.Is(primaryErr, domain.ErrReleaseNoDefault()):
-		return ctx, nil
-	default:
-		return nil, primaryErr
-	}
-}
-
-func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {
-	res := api.UserPasswordState{Enabled: enabled}
-	if setAt != nil {
-		res.SetAt = api.NewOptDateTime(*setAt)
-	}
-	return res
 }
 
 // GetMyUser reads the user of the cookie's session, held to project_id when the
@@ -862,14 +753,9 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
-		// A wrong current password on updateMyPassword: 400 rather than 401,
-		// which a client reads as an ended session.
-		domain.ErrUserPasswordInvalid().Code,
 		domain.ErrUserPasswordTooLong().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrUserPasswordDisabled().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:
 		// Outside the /users endpoints (which answer req.invalid, see
 		// userAttributesRequestInvalid) no request body carries attributes

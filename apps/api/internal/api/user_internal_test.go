@@ -228,9 +228,6 @@ func (s *stubQueryUsersService) SetPassword(context.Context, service.SetPassword
 func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
 	return nil, errors.New("unexpected GetPasswordSetAt")
 }
-func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
-	return false, errors.New("unexpected PasswordSignInEnabled")
-}
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected GetMyUser")
 }
@@ -243,10 +240,6 @@ func (s *stubQueryUsersService) GetMyUserSchema(context.Context, service.GetMyUs
 
 func (s *stubQueryUsersService) PatchMyUser(context.Context, service.PatchMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected PatchMyUser")
-}
-
-func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.ChangeMyPasswordInput) error {
-	return errors.New("unexpected ChangeMyPassword")
 }
 
 func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
@@ -267,17 +260,14 @@ func (s *stubQueryUsersService) SearchUsersInProjects(context.Context, service.S
 
 var _ service.UserService = (*stubQueryUsersService)(nil)
 
-// A password change refused because the release turns password sign-in off is
-// forbidden, not an internal error, and a wrong current password stays a bad
-// request.
+// A passkey change that is refused answers with its own status, not an internal
+// error.
 func TestUserErrorResponseStatus(t *testing.T) {
 	tests := []struct {
 		name   string
 		err    domain.Error
 		status int
 	}{
-		{"a disabled password is forbidden", domain.ErrUserPasswordDisabled(), http.StatusForbidden},
-		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
 		{"a stale sign-in is forbidden", domain.ErrUserSignInRequired(), http.StatusForbidden},
 		{"the root account is forbidden", domain.ErrUserRootProtected(), http.StatusForbidden},
 		{"a missing passkey is not found", domain.ErrUserPasskeyNotFound(), http.StatusNotFound},

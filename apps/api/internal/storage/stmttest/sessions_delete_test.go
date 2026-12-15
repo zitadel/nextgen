@@ -4,7 +4,6 @@ package stmttest
 
 import (
 	"context"
-	"slices"
 	"testing"
 	"time"
 
@@ -66,50 +65,5 @@ func TestSessionStatements_DeleteSessions_FilterLimit(t *testing.T) {
 			remainingExpired++
 		}
 		assert.Equal(t, 1, remainingExpired, "limit 2 of 3 expired should leave one")
-	})
-}
-
-// A person's password change ends their other sessions in one call: with their
-// tokens and resource scope, and naming only the ones it deleted.
-func TestSessionStatements_DeleteOtherUserSessions(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
-		userID := createLinkUser(t, d.stmts, projectID, schemaURL, "owner")
-		kept := createUserBoundSession(t, d.stmts, projectID, userID)
-		first := createUserBoundSession(t, d.stmts, projectID, userID)
-		second := createUserBoundSession(t, d.stmts, projectID, userID)
-		stranger := createUserBoundSession(t, d.stmts, projectID, createLinkUser(t, d.stmts, projectID, schemaURL, "stranger"))
-
-		ended, err := d.stmts.DeleteOtherUserSessions(t.Context(), projectID, userID, kept.ID)
-		require.NoError(t, err)
-		want := []string{first.ID, second.ID}
-		slices.Sort(want)
-		assert.Equal(t, want, ended)
-
-		for _, session := range []*domain.Session{first, second} {
-			_, err := d.stmts.GetSessionByID(t.Context(), projectID, session.ID)
-			assert.ErrorIs(t, err, domain.ErrSessionNotFound())
-			_, err = d.stmts.GetTokenByID(t.Context(), projectID, session.TokenID)
-			assert.ErrorIs(t, err, new(database.NoRowFoundError))
-			_, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSession, projectID, session.ID)
-			assert.ErrorIs(t, err, new(database.NoRowFoundError))
-		}
-		for _, session := range []*domain.Session{kept, stranger} {
-			_, err := d.stmts.GetSessionByID(t.Context(), projectID, session.ID)
-			assert.NoError(t, err)
-			_, err = d.stmts.GetTokenByID(t.Context(), projectID, session.TokenID)
-			assert.NoError(t, err)
-			_, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSession, projectID, session.ID)
-			assert.NoError(t, err)
-		}
-
-		again, err := d.stmts.DeleteOtherUserSessions(t.Context(), projectID, userID, kept.ID)
-		require.NoError(t, err)
-		assert.Empty(t, again, "a session already gone is not named")
-
-		// An empty keep id keeps none.
-		ended, err = d.stmts.DeleteOtherUserSessions(t.Context(), projectID, userID, "")
-		require.NoError(t, err)
-		assert.Equal(t, []string{kept.ID}, ended)
 	})
 }

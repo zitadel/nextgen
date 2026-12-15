@@ -13,9 +13,7 @@ import (
 
 	"github.com/muhlemmer/gu"
 	"github.com/zitadel/nextgen/internal/audit"
-	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
 )
@@ -58,11 +56,9 @@ type SetPasswordInput struct {
 	// SelfService is true when the user sets their own password. Only then
 	// does the password policy compare it with the user's kept passwords: an
 	// administrator setting it, or a new user, has none to compare with, and an
-	// administrator must not learn whether a guess matches an old one.
-	// ChangeMyPassword sets it.
+	// administrator must not learn whether a guess matches an old one. No
+	// caller sets it yet; the self-service change and reset journeys will.
 	SelfService bool
-	// SessionID is the session of a self-service set, which its event records.
-	SessionID string
 	// NewUser is true when the set is part of creating the user, who does not
 	// exist when the password is checked.
 	NewUser bool
@@ -115,14 +111,6 @@ type RenameMyPasskeyInput struct {
 	Self      domain.Self
 	PasskeyID string
 	Name      string
-}
-
-// ChangeMyPasswordInput is a user changing their own password.
-type ChangeMyPasswordInput struct {
-	// Self is the caller, from their verified session (domain.SelfFromSession).
-	Self            domain.Self
-	CurrentPassword string
-	NewPassword     string
 }
 
 type ListUsersInput struct {
@@ -244,15 +232,9 @@ type UserService interface {
 	// GetPasswordSetAt reports when the user's current password was set, or
 	// nil when the user has none.
 	GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (*time.Time, error)
-	// PasswordSignInEnabled reports whether the user's schema, in the release
-	// that serves the request, turns password sign-in on.
-	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
-	// ChangeMyPassword sets the caller's own password, after checking the one
-	// they have now when they have one, and ends the user's other sessions.
-	ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) error
 	// DeleteMyPasskey removes one of the caller's passkeys, unless it is the
 	// only way they can sign in. It needs a recent sign-in.
 	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
@@ -1207,131 +1189,6 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
-// ChangeMyPassword is SetPassword for the user's own password: the same gate
-// and hashing, with the history check on (SelfService). A user who has a
-// password gives it first, so a session left open on a shared screen cannot
-// change it; a user with none sets a first one without it. The change ends the
-// user's other sessions in the same transaction and keeps the caller's own. It
-// ends no grant: the person's connected apps stay connected (ADR 082, amendment
-// of 2026-12-03).
-// A password change keeps the caller's session token. A stolen copy of that
-// cookie keeps working until the session ends. This is accepted, because
-// renewing the token is future work.
-// Guesses of the current password are recorded but not limited. This is
-// accepted until the server has a rate limiter that any method can use.
-//
-// @param ctx the request context.
-// @param input the caller and the passwords; CurrentPassword is ignored when the
-// user has no password yet.
-// @returns domain.ErrUserPasswordDisabled when the user's schema turns password
-// sign-in off, domain.ErrUserPasswordInvalid when the current password is wrong,
-// domain.ErrUserConflict when the password changed after it was verified,
-// a policy error when the new one is refused, or an internal error.
-func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
-	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
-	defer end(&err)
-
-	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
-	enabled, err := s.PasswordSignInEnabled(ctx, GetPasswordInput{ProjectID: projectID, UserID: userID})
-	if err != nil {
-		return err
-	}
-	if !enabled {
-		return domain.ErrUserPasswordDisabled()
-	}
-	current, err := s.v2Pool.Statements().GetUserPassword(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
-		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
-	))
-	var verifiedPasswordID string
-	if err == nil {
-		if input.CurrentPassword == "" {
-			return domain.ErrUserPasswordInvalid()
-		}
-		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
-			if errors.Is(err, domain.ErrUserPasswordInvalid()) {
-				return s.recordFailedPasswordCheck(ctx, input.Self, current.ID, err)
-			}
-			return err
-		}
-		verifiedPasswordID = current.ID
-	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
-		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
-	}
-
-	set := NewSetUserPasswordAction(SetPasswordInput{
-		ProjectID:   projectID,
-		UserID:      userID,
-		Password:    input.NewPassword,
-		SelfService: true,
-		SessionID:   input.Self.SessionID(),
-	}, s.hashers, s.passwords)
-	set.replaces = &verifiedPasswordID
-	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
-	if verifiedPasswordID == "" {
-		return s.ApplyActions(ctx,
-			&recentSignInForFirstPasswordAction{ProjectID: projectID, UserID: userID, SessionID: input.Self.SessionID()},
-			set,
-			others,
-		)
-	}
-	return s.ApplyActions(ctx, set, others)
-}
-
-// recordFailedPasswordCheck writes auth.factor.password.failed for a wrong current password, in
-// its own statement so it stays on the record when the change is refused. The password is not recorded.
-//
-// @param ctx the request context.
-// @param self the caller whose password was checked.
-// @param passwordID the ID of the password row the check ran against.
-// @param refusal the error the change answers with.
-// @returns refusal, or an internal error when the event cannot be written.
-func (s *userService) recordFailedPasswordCheck(ctx context.Context, self domain.Self, passwordID string, refusal error) error {
-	sessionID := self.SessionID()
-	err := audit.Emit(ctx, s.v2Pool.Statements(), audit.EmitSpec{
-		Type:       domain.EventTypeAuthFactorPasswordFailed,
-		Category:   domain.EventCategoryAuth,
-		ProjectID:  self.ProjectID(),
-		EntityType: "user_password",
-		EntityID:   passwordID,
-		UserID:     self.UserID(),
-		SessionID:  &sessionID,
-		Payload: domain.AuthFactorPayload{
-			UserID:   self.UserID(),
-			FactorID: passwordID,
-		},
-	})
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to record the failed password check")
-	}
-	return refusal
-}
-
-// verifyCurrentPassword checks the password the user has now against the one
-// given, with the project's hasher, so a wrong one changes nothing.
-//
-// @param ctx the request context.
-// @param projectID the project the user lives in, which picks the hasher.
-// @param current the password the user has now.
-// @param password the password the caller gave.
-// @returns domain.ErrUserPasswordInvalid when it does not match, or the error of
-// the hasher or the verification.
-func (s *userService) verifyCurrentPassword(ctx context.Context, projectID string, current *domain.UserPassword, password string) error {
-	hasher, err := s.hashers.HasherForProject(ctx, projectID)
-	if err != nil {
-		return err
-	}
-	verifyCtx, endVerify := startSpan(ctx, "password.Verify")
-	start := time.Now()
-	updated, verifyErr := current.Verify(verifyCtx, password, hasher)
-	metrics.RecordPasswordVerification(ctx, metrics.PasswordChange, passwordResult(updated, verifyErr), time.Since(start))
-	if errors.Is(verifyErr, crypto.ErrRehashFailed) {
-		verifyErr = nil // the password matched; the new one replaces it anyway
-	}
-	endVerify(&verifyErr)
-	return verifyErr
-}
-
 // DeleteMyPasskey implements [UserService]. The schema the release pins is
 // read before the transaction: it decides what else counts as a way in.
 func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) (err error) {
@@ -1403,45 +1260,6 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		return nil, domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
 	return &password.CreatedAt, nil
-}
-
-// PasswordSignInEnabled reads the user's schema as the release that serves the
-// request pins it, the way the sign-in flow does, and reads whether that schema
-// turns password sign-in on. A request with no release, or a release that pins
-// no revision of the schema, turns nothing off, so the answer is true.
-//
-// @param ctx the request context, which carries the release that serves it.
-// @param input the project and the user.
-// @returns whether password sign-in is enabled for the user.
-// @throws domain.ErrUserNotFound when the user does not exist, or an internal error when the schema cannot be read.
-func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
-	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
-	defer end(&err)
-
-	methods, err := s.pinnedSignInOf(ctx, input)
-	return methods.Password, err
-}
-
-// pinnedSignInOf reads the ways in the user's schema turns on, as the release
-// that serves the request pins it. Without a release nothing is turned off, and
-// the user is not read.
-func (s *userService) pinnedSignInOf(ctx context.Context, input GetPasswordInput) (PinnedSignIn, error) {
-	resolution := RuntimeResolutionFromContext(ctx)
-	if resolution == nil || resolution.Release == nil {
-		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
-	}
-	stmts := s.v2Pool.Statements()
-	user, err := stmts.GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
-		database.Equal(database.Col(domain.UserFieldID), input.UserID),
-	), UserQueryOptions{})
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return PinnedSignIn{}, domain.ErrUserNotFound()
-		}
-		return PinnedSignIn{}, domain.ErrInternal(err).WithMessage("failed to get user from database")
-	}
-	return pinnedSignInMethods(ctx, stmts, input.ProjectID, user.SchemaURL)
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {
@@ -1789,9 +1607,6 @@ type SetPasswordUserAction struct {
 
 	hash  string
 	check PasswordCheck
-	// replaces is the ID of the password this write must replace, empty when
-	// the user must still have none; nil replaces whatever there is.
-	replaces *string
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
@@ -1870,7 +1685,6 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 		EntityType: "user_password",
 		EntityID:   pw.ID,
 		UserID:     o.UserID,
-		SessionID:  optionalString(o.SessionID),
 		Payload: domain.AuthFactorPayload{
 			UserID:   o.UserID,
 			FactorID: pw.ID,
@@ -1878,17 +1692,17 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	})
 }
 
-// checkReplacedPassword rejects the write when the history check or the
-// verification of the current password ran against a password that is no
-// longer the one this write replaces. Both ran outside this transaction, so a
-// change that committed in between could have set the candidate itself, or an
-// administrator's reset would be overwritten. Read after the write, the newest kept password is the one it
+// checkReplacedPassword rejects the write when the history check ran against
+// a password that is no longer the one this write replaces. Prepare compared
+// the candidate outside this transaction, so a change that committed in
+// between could have set the candidate itself, and the comparison would have
+// missed it. Read after the write, the newest kept password is the one it
 // replaced, and no other change can slip in before the commit: Postgres holds
 // the user's lock SetUserPassword took, SQLite the write lock BEGIN IMMEDIATE
 // took, and Spanner aborts and replays the transaction when a change commits
 // against what it read.
 func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts AllStatements) error {
-	if !o.check.HistoryChecked && o.replaces == nil {
+	if !o.check.HistoryChecked {
 		return nil
 	}
 	kept, err := stmts.GetUserPasswordHistory(ctx, o.ProjectID, o.UserID)
@@ -1899,10 +1713,7 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 	if len(kept) > 0 {
 		replaced = kept[0].ID
 	}
-	if o.check.HistoryChecked && replaced != o.check.CurrentPasswordID {
-		return domain.ErrUserConflict()
-	}
-	if o.replaces != nil && replaced != *o.replaces {
+	if replaced != o.check.CurrentPasswordID {
 		return domain.ErrUserConflict()
 	}
 	return nil
@@ -1926,31 +1737,4 @@ func (l UserStatementsLookup) GetByAttributes(ctx context.Context, projectID str
 		),
 		UserQueryOptions{Attributes: attrs, UniqueAttributesOnly: true},
 	)
-}
-
-// recentSignInForFirstPasswordAction refuses a self-service first password unless
-// the session that asks signed in recently. It runs before the write, in its
-// transaction, after the user's sign-in methods are locked.
-type recentSignInForFirstPasswordAction struct {
-	ProjectID string
-	UserID    string
-	SessionID string
-}
-
-// Prepare implements [UserAction]; there is nothing to do outside the
-// transaction.
-//
-// @returns nil.
-func (a *recentSignInForFirstPasswordAction) Prepare(context.Context) error { return nil }
-
-// Apply implements [UserAction].
-//
-// @param ctx the transaction's context.
-// @param stmts the statements of the transaction.
-// @returns user.sign_in_required, or an internal error when the lock fails.
-func (a *recentSignInForFirstPasswordAction) Apply(ctx context.Context, stmts AllStatements) error {
-	if err := stmts.LockUserSignInMethods(ctx, a.ProjectID, a.UserID); err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to set password")
-	}
-	return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID)
 }
