@@ -1275,6 +1275,12 @@ is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
+With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
+`release create` add a `warnings` entry, and `doctor` reports one, per flow with
+a transition that ends it without a passkey action, naming each such step and
+action or outcome. The command still succeeds. Only that last transition is
+checked, so an earlier passkey still counts: a user who has not used one by then
+is refused once the policy is enforced.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables

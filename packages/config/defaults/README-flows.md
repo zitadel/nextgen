@@ -263,6 +263,17 @@ example a kiosk login). See
 selected at runtime, and give it an `audience` before its first deploy
 unless it should become the project default.
 
+## Warnings when MFA is required
+
+With `"mfa_enabled": true` in the `authentication` policy, `deploy`,
+`deploy --dry-run`, `preview`, `release create` and `doctor` warn about each flow
+with a transition that ends it without a passkey action. The warning names the
+step and the action or outcome, such as `"skip" on step "passkey"`. The command
+still succeeds. Only that last transition is checked: a user who used a passkey
+earlier is not refused, but a user who has not used one by then is, once the
+policy is enforced. To close such a route, remove its `skip` action or send it
+to a step that offers `passkey` or `passkey_register`.
+
 ## Multiple flow definitions
 
 All files in this folder are published on `deploy`, but each sign-in in the widget
