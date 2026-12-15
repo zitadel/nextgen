@@ -1,17 +1,22 @@
-# Previews of the hosted cloud on Google Cloud Run (deploy/cloud/). A pull
-# request labeled `gcp-preview` gets one service, pr-<number>, in
-# zitadel-cloud-preview, running the cloud launcher with the console
-# embedded (without the cloud add-on until cloud-functions runs here), and a database of its branch's own on the shared preview
-# instance. The container migrates and seeds before it serves. Closing the
-# pull request, or removing the label, deletes the service and drops the
-# database. Vercel previews stay the merge gate while this runs beside them.
+# Previews of the hosted cloud on Google Cloud Run (deploy/cloud/). Every
+# pull request from a branch of this repository gets one service,
+# pr-<number>, in zitadel-cloud-preview, running the cloud launcher with the
+# console embedded (without the cloud add-on until cloud-functions runs
+# here), and a database of its branch's own on the shared preview instance.
+# The container migrates and seeds before it serves. Vercel previews stay
+# the merge gate while this runs beside them.
 #
-# Fork pull requests get no token, so no preview.
+# Closing the pull request deletes the service and keeps the database, so
+# reopening it brings the data back. Only a deliberate run drops data:
+# cloud-preview-maintenance.yml resets one preview by hand and sweeps the
+# databases of closed pull requests after 3 days.
+#
+# Fork and Dependabot pull requests get no token, so no preview.
 name: cloud-preview
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled, closed]
+    types: [opened, synchronize, reopened, closed]
 
 permissions: {}
 
@@ -35,9 +40,8 @@ jobs:
   deploy:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
       && github.event.action != 'closed'
-      && github.event.action != 'unlabeled'
-      && contains(github.event.pull_request.labels.*.name, 'gcp-preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -168,41 +172,23 @@ jobs:
   remove:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository
-      && (github.event.action == 'closed'
-        || (github.event.action == 'unlabeled' && github.event.label.name == 'gcp-preview'))
+      && github.event.action == 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       id-token: write
-    env:
-      BRANCH: ${{ github.head_ref }}
     steps:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOY_SA }}
 
-      # The runner cannot reach the database, so the drop runs as a one-off
-      # Cloud Run job on the service's own image, which computes the
-      # database's name as the service did.
-      - name: Drop the database and delete the service
+      # The database stays: the daily sweep drops it once the pull request
+      # has been closed for 3 days.
+      - name: Delete the service
         run: |
-          image="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
-            --format='value(spec.template.spec.containers[0].image)' 2>/dev/null || true)"
-          if [ -z "$image" ]; then
-            echo "no service $SERVICE: nothing to remove"
-            exit 0
+          if gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" >/dev/null 2>&1; then
+            gcloud run services delete "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet
+          else
+            echo "no service $SERVICE: nothing to delete"
           fi
-          job="drop-${SERVICE}"
-          gcloud run jobs deploy "$job" \
-            --project="$PROJECT" --region="$REGION" \
-            --image="$image" \
-            --service-account="$RUN_SA" \
-            --set-cloudsql-instances="$SQL_INSTANCE" \
-            --set-secrets="CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest" \
-            --command=nextgen-launcher \
-            --args="^|^drop-preview|--|${BRANCH}" \
-            --max-retries=0 --task-timeout=300 \
-            --execute-now --wait --quiet
-          gcloud run jobs delete "$job" --project="$PROJECT" --region="$REGION" --quiet
-          gcloud run services delete "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet
