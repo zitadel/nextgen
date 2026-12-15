@@ -50,36 +50,22 @@ func Migrate(ctx context.Context, sqlDB *sql.DB) error {
 	return err
 }
 
-// CheckCurrent returns an error when sqlDB lacks a migration this build
-// embeds. It reads goose's version table and nothing else: no writes, not
-// even the table itself when it is missing.
+// CheckCurrent returns [database.ErrSchemaBehind] when sqlDB lacks a
+// migration this build embeds: goose's own check.
 func CheckCurrent(ctx context.Context, sqlDB *sql.DB) error {
 	p, err := newProvider(sqlDB)
 	if err != nil {
 		return err
 	}
-	var tables int
-	if err := sqlDB.QueryRowContext(ctx,
-		"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'goose_db_version'").Scan(&tables); err != nil {
-		return fmt.Errorf("read the applied migrations: %w", err)
+	pending, err := p.HasPending(ctx)
+	if err != nil {
+		return fmt.Errorf("check the applied migrations: %w", err)
 	}
-	var applied []int64
-	if tables > 0 {
-		applied, err = database.AppliedMigrations(ctx, sqlDB, "SELECT version_id FROM goose_db_version")
-		if err != nil {
-			return err
-		}
+	if pending {
+		return database.ErrSchemaBehind
 	}
-	sources := p.ListSources()
-	embedded := make([]int64, len(sources))
-	for i, s := range sources {
-		embedded[i] = s.Version
-	}
-	return database.CompareMigrations(embedded, applied)
+	return nil
 }
-
-// ErrBehind marks a database that lacks migrations the build embeds.
-var ErrBehind = database.ErrSchemaBehind
 
 // newProvider builds the goose provider over the embedded migrations. Shared
 // with the round-trip test, which walks the Down direction too.

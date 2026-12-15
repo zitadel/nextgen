@@ -49,39 +49,27 @@ func Migrate(ctx context.Context, db *sql.DB) (err error) {
 	return err
 }
 
-// CheckCurrent returns an error when db lacks a migration this build embeds.
-// It reads goose's version table and nothing else: no lock, no writes, not
-// even the table itself when it is missing, so a server may call it while a
-// release job migrates, under a role that may not change the schema.
-// Versions in db that the build does not know are fine: they are a newer
-// release's, and the previous release keeps serving on them.
+// CheckCurrent returns [database.ErrSchemaBehind] when db lacks a migration
+// this build embeds. It is goose's own check, which takes no migration lock,
+// so a server may call it while a release job migrates, and only reads a
+// database that was migrated before. Versions in db that the build does not
+// know are fine: they are a newer release's, and the previous release keeps
+// serving on them. On a database nothing migrated goose tries to create its
+// version table first, and the check fails either way.
 func CheckCurrent(ctx context.Context, db *sql.DB) error {
 	p, err := newProvider(db)
 	if err != nil {
 		return err
 	}
-	table := SchemaName + ".goose_db_version"
-	var exists bool
-	if err := db.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&exists); err != nil {
-		return fmt.Errorf("read the applied migrations: %w", err)
+	pending, err := p.HasPending(ctx)
+	if err != nil {
+		return fmt.Errorf("check the applied migrations: %w", err)
 	}
-	var applied []int64
-	if exists {
-		applied, err = database.AppliedMigrations(ctx, db, "SELECT version_id FROM "+table)
-		if err != nil {
-			return err
-		}
+	if pending {
+		return database.ErrSchemaBehind
 	}
-	sources := p.ListSources()
-	embedded := make([]int64, len(sources))
-	for i, s := range sources {
-		embedded[i] = s.Version
-	}
-	return database.CompareMigrations(embedded, applied)
+	return nil
 }
-
-// ErrBehind marks a database that lacks migrations the build embeds.
-var ErrBehind = database.ErrSchemaBehind
 
 // newProvider builds the goose provider over the embedded migrations. Shared
 // with the round-trip test, which walks the Down direction too.

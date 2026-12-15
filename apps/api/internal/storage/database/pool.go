@@ -2,7 +2,12 @@ package database
 
 import (
 	"context"
+	"errors"
 )
+
+// ErrSchemaBehind is what [Pool.CheckSchema] returns for a database that
+// lacks migrations the build embeds.
+var ErrSchemaBehind = errors.New("the database lacks migrations this build ships; run the migrate command first")
 
 type Pool interface {
 	// Close closes the pool and stops reporting its connections; it returns
@@ -14,7 +19,8 @@ type Pool interface {
 	// execution and run it once per process (and/or per database).
 	Migrate(ctx context.Context) error
 	// CheckSchema returns an error when the database lacks a migration this
-	// build ships. It takes no migration lock and changes nothing, so a
-	// server can check at start while a release job migrates.
+	// build ships. It takes no migration lock and only reads a database
+	// that was migrated before, so a server can check at start while a
+	// release job migrates.
 	CheckSchema(ctx context.Context) error
 }
