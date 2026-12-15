@@ -257,8 +257,7 @@ var (
 		"PATCH": "Content-Type",
 	}
 	rn75AllowedHeaders = map[string]string{
-		"GET": "Authorization,Origin",
-		"PUT": "Content-Type,Origin",
+		"GET": "Authorization",
 	}
 	rn25AllowedHeaders = map[string]string{
 		"GET":  "Authorization",
@@ -3176,11 +3175,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											switch r.Method {
 											case "GET":
 												s.handleGetMyPasswordStateRequest([0]string{}, elemIsEscaped, w, r)
-											case "PUT":
-												s.handleUpdateMyPasswordRequest([0]string{}, elemIsEscaped, w, r)
 											default:
 												s.notAllowed(w, r, notAllowedParams{
-													allowedMethods: "GET,PUT",
+													allowedMethods: "GET",
 													allowedHeaders: rn75AllowedHeaders,
 													acceptPost:     "",
 													acceptPatch:    "",
@@ -6665,15 +6662,6 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												r.name = GetMyPasswordStateOperation
 												r.summary = "Get my password state"
 												r.operationID = "getMyPasswordState"
-												r.operationGroup = ""
-												r.pathPattern = "/users/me/password"
-												r.args = args
-												r.count = 0
-												return r, true
-											case "PUT":
-												r.name = UpdateMyPasswordOperation
-												r.summary = "Change my password"
-												r.operationID = "updateMyPassword"
 												r.operationGroup = ""
 												r.pathPattern = "/users/me/password"
 												r.args = args

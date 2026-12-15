@@ -9527,12 +9527,7 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 // handleGetMyPasswordStateRequest handles getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
-// deployment that serves the request, turns password sign-in on; a UI hides its password section when
-// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
-// in front of the app forwards. A request with neither reads the project's newest primary deployment.
-// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
-// refused with `rel.not_deployed`.
+// none. The password and its hash are never returned.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -9700,10 +9695,6 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 					Name: "project_id",
 					In:   "query",
 				}: params.ProjectID,
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
 			},
 			Raw: r,
 		}
@@ -12959,8 +12950,6 @@ func (s *Server) handleGetUserRequest(args [1]string, argsEscaped bool, w http.R
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-// `enabled` is read from the project's newest primary deployment, and is true when there is no primary
-// deployment or its release was revoked.
 //
 // GET /users/{user_id}/password
 func (s *Server) handleGetUserPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26016,246 +26005,6 @@ func (s *Server) handleUpdateMyPasskeyRequest(args [1]string, argsEscaped bool, 
 	}
 
 	if err := encodeUpdateMyPasskeyResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleUpdateMyPasswordRequest handles updateMyPassword operation.
-//
-// Replaces the signed-in user's password. The request carries the current password when the user has
-// one, and a wrong one answers `user.password_invalid` without changing anything.
-//
-// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
-// a first one without a current password. That request needs a recent sign-in: a session that signed
-// in too long ago is refused with `user.sign_in_required` and nothing changes. Such a request needs no
-// `current_password`, and any value it carries is ignored.
-//
-// The new password goes through the same password policy as every other way of setting one, and
-// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
-// A refusal answers `user.password_policy_violation`.
-//
-// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
-// the request is refused with `user.password_disabled` before the current password is checked and
-// nothing changes.
-//
-// Setting it emits `auth.factor.password.set`. For a person of the platform project, whose people hold
-// personal access tokens, it also ends their personal access tokens, as `setUserPassword` does. It
-// ends no client grant: the apps the person connected stay connected. It also ends every other session
-// of the user, in the same transaction, and emits `auth.token.revoked` and `session.deleted` for each
-// one: a browser that signed in before the change is signed out, and the session that made the request
-// stays signed in. A wrong current password is not counted against any limit, as at sign-in, so the
-// session cookie is the only thing that guards it. It emits `auth.factor.password.failed` with the
-// user and the session, never the password.
-//
-// The session that made the request stays signed in, but a password it set or changed is newer than
-// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
-//
-// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
-// `GET /sessions/me/csrf` returns.
-//
-// The policy is the one in the release that serves the caller's `Origin`.
-//
-// The root account is managed by configuration only, so the request is refused with
-// `user.root_protected`, whoever asks.
-//
-// PUT /users/me/password
-func (s *Server) handleUpdateMyPasswordRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("updateMyPassword"),
-		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/users/me/password"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), UpdateMyPasswordOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: UpdateMyPasswordOperation,
-			ID:   "updateMyPassword",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, UpdateMyPasswordOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeUpdateMyPasswordParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeUpdateMyPasswordRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response UpdateMyPasswordRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    UpdateMyPasswordOperation,
-			OperationSummary: "Change my password",
-			OperationID:      "updateMyPassword",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "query",
-				}: params.ProjectID,
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *UpdateMyPasswordRequest
-			Params   = UpdateMyPasswordParams
-			Response = UpdateMyPasswordRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackUpdateMyPasswordParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.UpdateMyPassword(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.UpdateMyPassword(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeUpdateMyPasswordResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
