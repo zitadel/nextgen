@@ -1672,7 +1672,7 @@ func TestChangeMyPassword(t *testing.T) {
 		before := len(eventsOf(t, "auth.factor.password.failed"))
 		resp := change("not-the-password", "the-second-password")
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, before+1, len(eventsOf(t, "auth.factor.password.failed")), "one check_failed event")
+		assert.Equal(t, before+1, len(eventsOf(t, "auth.factor.password.failed")), "one password.failed event")
 	})
 
 	t.Run("the recorded wrong password names the session and never the password", func(t *testing.T) {
@@ -1685,7 +1685,7 @@ func TestChangeMyPassword(t *testing.T) {
 				break
 			}
 		}
-		require.NotNil(t, recorded, "a check_failed event names the session")
+		require.NotNil(t, recorded, "a password.failed event names the session")
 		assert.Equal(t, user.ID, recorded.UserID.Value)
 		assert.NotContains(t, helpers.MustMarshal(t, recorded), "not-the-password")
 	})
@@ -1764,6 +1764,49 @@ func TestChangeMyPassword(t *testing.T) {
 		body := resp.(*api.UpdateMyPasswordBadRequest)
 		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Type))
 		assert.Contains(t, string(body.UserPasswordPolicyViolation.Details.Value["details"]), "history_depth")
+	})
+
+	t.Run("password sign-in turned off in the release is refused", func(t *testing.T) {
+		off, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		createdUnder := deployWithout(t, off, "password")
+		offUser, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  off.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testchangemypassword.off@example.com"),
+		})
+		require.NoError(t, err)
+		offClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		offClient.SetSessionToken(sessionCookieIn(t, off, offUser.ID).Value)
+		resp, err := offClient.UpdateMyPassword(t.Context(),
+			&api.UpdateMyPasswordRequest{NewPassword: "the-first-password"},
+			api.UpdateMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("user.password_disabled"), api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type))
+	})
+
+	t.Run("a project with no deployment is refused", func(t *testing.T) {
+		undeployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		undeployedUser, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  undeployed.ID,
+			SchemaURL:  test_data.UserSchemaURL,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testchangemypassword.undeployed@example.com"),
+		})
+		require.NoError(t, err)
+		undeployedClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		undeployedClient.SetSessionToken(sessionCookieIn(t, undeployed, undeployedUser.ID).Value)
+		resp, err := undeployedClient.UpdateMyPassword(t.Context(),
+			&api.UpdateMyPasswordRequest{NewPassword: "the-first-password"},
+			api.UpdateMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasswordConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Contains(t, helpers.MustMarshal(t, resp), domain.ErrReleaseNoDefault().Code)
 	})
 
 	t.Run("a session of another project is refused", func(t *testing.T) {
