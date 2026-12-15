@@ -391,8 +391,14 @@ func TestOAuthAPersonsOwnPasswordChangeKeepsTheConsents(t *testing.T) {
 	own, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	own.SetSessionToken(sessionToken)
+	attemptID, err := helpers.ProvePasswordOnSession(t, harness.EnsureAuthAttemptService(t), f.project.ID, session.ID, f.password)
+	require.NoError(t, err)
 	changed, err := own.UpdateMyPassword(t.Context(),
-		&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString(f.password), NewPassword: "another-correct-horse-battery"},
+		&api.UpdateMyPasswordRequest{
+			CurrentPassword: api.NewOptString(f.password),
+			AuthAttemptID:   api.NewOptAttemptID(api.AttemptID(attemptID)),
+			NewPassword:     "another-correct-horse-battery",
+		},
 		api.UpdateMyPasswordParams{},
 	)
 	require.NoError(t, err)
