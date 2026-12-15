@@ -1241,7 +1241,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		}
 		verifiedPasswordID = current.ID
 	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
-		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
+		return signInReadFault(err, "failed to get user password from database")
 	}
 
 	set := NewSetUserPasswordAction(SetPasswordInput{

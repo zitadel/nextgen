@@ -1457,6 +1457,8 @@ type changePasswordFixture struct {
 	revoked *bool
 	// lockErr is what taking the sign-in lock answers.
 	lockErr *error
+	// passwordErr is what reading the stored password answers, when set.
+	passwordErr *error
 }
 
 // newChangePasswordFixture wires the fixture. The current password reads as
@@ -1488,7 +1490,13 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	if current == nil {
 		readErr = database.NewNoRowFoundError(nil)
 	}
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr).AnyTimes()
+	passwordErr := new(error)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, database.Filter[domain.UserPasswordField]) (*domain.UserPassword, error) {
+		if *passwordErr != nil {
+			return nil, *passwordErr
+		}
+		return current, readErr
+	}).AnyTimes()
 	signedInOwner := "user_1"
 	steps := &[]string{}
 	revoked := new(bool)
@@ -1528,9 +1536,10 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	require.NoError(t, err)
 
 	return changePasswordFixture{
-		steps:   steps,
-		revoked: revoked,
-		lockErr: lockErr,
+		steps:       steps,
+		revoked:     revoked,
+		lockErr:     lockErr,
+		passwordErr: passwordErr,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1653,6 +1662,15 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 
 		assert.ErrorIs(t, f.change(t), domain.ErrUnavailable())
 		assert.Equal(t, []string{"lock"}, *f.steps)
+	})
+
+	t.Run("an unavailable store reading the stored password is unavailable and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passwordErr = database.NewUnavailableError(errors.New("no connection"))
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUnavailable())
+		assert.NotContains(t, *f.steps, "write")
 	})
 
 	t.Run("a change from a revoked session is refused and changes nothing", func(t *testing.T) {
