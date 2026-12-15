@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
+
 	"github.com/zitadel/nextgen/internal/authz/compiler"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -204,6 +206,13 @@ type FlowDefinitionStatements interface {
 type CryptoKeyStatements interface {
 	Statements
 	GetEncryptionKey(ctx context.Context, filter database.Filter[domain.EncryptionKeyField]) (*domain.EncryptionKey, error)
+	// GetEncryptionKeyWithKEKs loads the encryption key matching (keyID, algorithm)
+	// together with the project's KEK rows in one query so cold crypter unwrapping
+	// needs no second round trip.
+	GetEncryptionKeyWithKEKs(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
+	// GetProjectEncryptionKeyWithKEKs loads the project's active encryption key
+	// for purpose together with the project's KEK rows in one query.
+	GetProjectEncryptionKeyWithKEKs(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
 	ListEncryptionKeys(ctx context.Context, opts *database.ListOptions[domain.EncryptionKeyField]) (*database.ListResult[*domain.EncryptionKey], error)
 	CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error
 	UpdateKey(ctx context.Context, id string, key string) error
@@ -243,6 +252,10 @@ type JSONSchemaStatements interface {
 	Statements
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
 	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
+	// sharing the object_type of schemaID in projectID, in a single query.
+	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
+	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error
 }
@@ -480,6 +493,17 @@ type DeploymentStatements interface {
 	// origins it still serves; a NoRowFoundError when it serves nothing,
 	// including after its preview expired.
 	GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error)
+	// GetLiveDeploymentWithRelease returns the deployment origin serves at now
+	// together with its release in one query.
+	GetLiveDeploymentWithRelease(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, *domain.Release, error)
+	// GetDeploymentWithRelease returns the named deployment together with its
+	// release in one query.
+	GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error)
+	// GetPrimaryRuntime returns the project, its newest primary deployment, and
+	// that deployment's release in one query. Deployment and release are nil when
+	// the project has no primary deployment; returns NoRowFoundError when the
+	// project does not exist.
+	GetPrimaryRuntime(ctx context.Context, projectID string) (*domain.Project, *domain.Deployment, *domain.Release, error)
 }
 
 type PreviewStatements interface {
@@ -649,7 +673,11 @@ type AuthAttemptStatements interface {
 	// other means (e.g. the user row was just created in the same transaction).
 	// An existing check row of the same type is overwritten and its challenge
 	// state cleared. Returns the check row's id for audit emits.
-	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
+	//
+	// userID is the user the factor belongs to. The write is guarded as
+	// AuthAttemptChallengeSucceeded's is, and a refusal returns a
+	// [*database.GuardError].
+	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (checkID string, err error)
 	// AddAuthAttemptFactor writes a verified factor like SetAuthAttemptFactor, but
 	// returns a [*database.UniqueError] when a verified factor of that type is
 	// already stored, and gives the row a new check id. It exists so the SSO bind
@@ -657,7 +685,19 @@ type AuthAttemptStatements interface {
 	// the bind can no longer succeed. After a refusal the caller must not use the
 	// transaction again: on Spanner the refused insert has already ended it.
 	AddAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
-	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error
+	// AuthAttemptChallengeSucceeded records the verified factor on the
+	// challenge challengeID; a challenge that was re-issued or replaced since
+	// returns ErrAuthAttemptStaleChallenge. userID is the user the proof was verified
+	// for. The write checks, atomically with itself, that the attempt's user
+	// still allows it, and returns a [*database.GuardError] when not:
+	//   - a user factor applies only while no other factor is verified on the
+	//     attempt, or the attempt's verified user is userID already;
+	//   - any other factor applies only while the attempt's verified user
+	//     factor names userID.
+	//
+	// The service decides on the attempt it read; these checks catch a
+	// concurrent write that read missed.
+	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error
 	AuthAttemptChallengeFailed(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error
 	// IssueSSOState upserts the attempt's single sso_callback row. It mints the check
 	// id when check.ID is empty and re-mints it on a re-issue, so a stale id cannot
@@ -707,6 +747,10 @@ type UniqueAttributeClaim struct {
 // UserQueryOptions carries EAV match/hydrate options for GetUser / ListUsers.
 // Column predicates stay in Filter / ListOptions.
 type UserQueryOptions struct {
+	// SkipAttributes omits attribute hydration completely. Callers that only
+	// need user headers (for example ID resolution) set it to avoid reading
+	// user_attributes rows.
+	SkipAttributes bool
 	// AttributeKeys limits hydrated EAV keys; empty means all attributes.
 	AttributeKeys []string
 	// Attributes, when non-empty, restricts to users matching all key/value pairs.
@@ -1414,6 +1458,8 @@ type JobStatements interface {
 type EventStatements interface {
 	Statements
 	InsertEvent(ctx context.Context, event *domain.Event) error
+	// InsertEvents persists a batch of events atomically (all or none).
+	InsertEvents(ctx context.Context, events []*domain.Event) error
 	GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error)
 	ListEvents(ctx context.Context, filter *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error)
 	// ScanEvents reads the rows of one index range, within, in its order and
