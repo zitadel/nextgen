@@ -4,15 +4,15 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// WriteCheckPlatformOperator emits SELECT (the platform operator path allows).
+// WriteCheckPlatformAdmin emits SELECT (the platform admin path allows).
 // The resolver asks it only after the protected project's grants did not allow
 // (ADR 075 §3).
-func WriteCheckPlatformOperator(w ArgWriter, env Env, params domain.AuthzPlatformCheckParams) {
+func WriteCheckPlatformAdmin(w ArgWriter, env Env, params domain.AuthzPlatformCheckParams) {
 	w.WriteString("SELECT ")
-	writePlatformOperatorExists(w, env, params)
+	writePlatformAdminExists(w, env, params)
 }
 
-// writePlatformOperatorExists emits EXISTS (…) for ADR 075's operator path. It
+// writePlatformAdminExists emits EXISTS (…) for ADR 075's operator path. It
 // reads like writeFullTTUExists from the other side, with the two differences
 // that make it the deployment-wide relation rather than a project-local one:
 //
@@ -25,7 +25,7 @@ func WriteCheckPlatformOperator(w ArgWriter, env Env, params domain.AuthzPlatfor
 //     (writeUserActiveExists, the read every user principal's check makes).
 //
 // It references no outer row, so a list predicate evaluates it once.
-func writePlatformOperatorExists(w ArgWriter, env Env, params domain.AuthzPlatformCheckParams) {
+func writePlatformAdminExists(w ArgWriter, env Env, params domain.AuthzPlatformCheckParams) {
 	w.WriteString(`EXISTS (
         SELECT 1
         FROM `)

@@ -7,7 +7,7 @@ description: |
   not a live risk-evaluator input.
 additionalProperties: true
 properties:
-  # The authorization path is defined in ADR 053 §8; the platform operator in ADR 075.
+  # The authorization path is defined in ADR 053 §8; platform admins in ADR 075 and ADR 099.
   authorization:
     description: |
       What authorized the request, when it was not a role on the event's
@@ -20,7 +20,7 @@ properties:
       path:
         type: string
         description: |
-          `platform_operator`: the deployment's platform operator relation,
+          `platform_admin`: the caller's platform admin role,
           which administers every project.
 
           `owning_team_recovery`: only on events recorded before teams had
@@ -28,7 +28,7 @@ properties:
           member to a team that owned a project and had no active member.
           No request is authorized this way any more.
         enum:
-          - platform_operator
+          - platform_admin
           - owning_team_recovery
       actor_home_project_id:
         type: string

@@ -51,7 +51,7 @@ func TestOracle_Session(t *testing.T) {
 		userRoleAssignment(other, "user_alice", domain.ProjectRoleAdmin),
 		lapsedAdmin,
 		owning,
-		domain.NewPlatformOperatorAssignment(platform, "user_op"),
+		domain.NewPlatformAdminAssignment(platform, "user_op"),
 		domain.NewTeamRoleAssignment(platform, owningTeam, "user_owner", domain.ProjectRoleAdmin),
 	}
 	g.Memberships = []*domain.AuthzMembershipEdge{
@@ -81,7 +81,7 @@ func TestOracle_Session(t *testing.T) {
 	admin := principal{"a project admin", "user_admin", project, domain.AuthzPrincipalTypeUser}
 	owner := principal{"an owning team's admin", "user_owner", platform, domain.AuthzPrincipalTypeUser}
 	member := principal{"an owning team's plain member", "user_member", platform, domain.AuthzPrincipalTypeUser}
-	op := principal{"a platform operator", "user_op", platform, domain.AuthzPrincipalTypeUser}
+	op := principal{"a platform admin", "user_op", platform, domain.AuthzPrincipalTypeUser}
 	editor := principal{"a project editor", "user_editor", project, domain.AuthzPrincipalTypeUser}
 	viewer := principal{"a project viewer", "user_viewer", project, domain.AuthzPrincipalTypeUser}
 	lapsed := principal{"an admin whose grant expired", "user_lapsed", project, domain.AuthzPrincipalTypeUser}

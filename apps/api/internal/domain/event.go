@@ -321,9 +321,9 @@ type EventAuthorizationMetadata struct {
 	ActorHomeProjectID string `json:"actor_home_project_id,omitempty"`
 }
 
-// EventAuthorizationPathPlatformOperator marks a request the platform operator
+// EventAuthorizationPathPlatformAdmin marks a request the platform admin
 // relation authorized (ADR 075 §5).
-const EventAuthorizationPathPlatformOperator = "platform_operator"
+const EventAuthorizationPathPlatformAdmin = "platform_admin"
 
 // EventField enumerates filterable/sortable Event columns.
 type EventField uint8

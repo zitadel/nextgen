@@ -9173,7 +9173,7 @@ func (s *EventMetadataAuthorization) Validate() error {
 
 func (s EventMetadataAuthorizationPath) Validate() error {
 	switch s {
-	case "platform_operator":
+	case "platform_admin":
 		return nil
 	case "owning_team_recovery":
 		return nil

@@ -1308,7 +1308,7 @@ type AuthzAssignmentStatements interface {
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
 	// membership edge), limited to the projects teamID owns ("" for any
-	// team). Admin grants, platform operators and the project secret are not
+	// team). Admin grants, platform admins and the project secret are not
 	// owners.
 	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
@@ -1407,30 +1407,30 @@ type AuthzCatalogStatements interface {
 //   - HasAuthzProjectFoothold: any active assignment in project (team expand via
 //     homeProjectID) or a local membership edge in project. Empty homeProjectID
 //     falls back to projectID.
-//   - CheckAuthz: allowed + foothold + platformOperator in one round-trip
+//   - CheckAuthz: allowed + foothold + platformAdmin in one round-trip
 //     (assignments, closure, membership, TTU, plus the ADR 075 §3 operator path
-//     when params.PlatformOperatorEligible() and direct grants did not allow).
+//     when params.PlatformAdminEligible() and direct grants did not allow).
 //     allowed and foothold answer from the protected project's grants only;
-//     platformOperator is true only when grants did not allow and the platform
+//     platformAdmin is true only when grants did not allow and the platform
 //     operator path does.
 //     With a ResourceID the foothold covers that target only (an assignment scoped
 //     project-wide, to ResourceTeamID or to ResourceID, a membership in the target
 //     team or the target's team, or the user's own record; #2112); without one it
 //     is HasAuthzProjectFoothold.
-//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), used
+//   - CheckPlatformAdmin: the deployment-wide operator path (ADR 075 §3), used
 //     when asking without a target project (e.g. listMyProjects, CheckProjects).
 //   - ListAuthzObjectIDs: L4/oracle helper materializing authorized RSI ids for one kind.
 //     List *endpoints* compose an injectable SQL predicate (ADR 033); that lands with HTTP wiring.
-//     Both include the operator path when params.PlatformOperatorEligible().
+//     Both include the operator path when params.PlatformAdminEligible().
 type AuthzResolverStatements interface {
 	Statements
 	ActiveSystemCatalogID(ctx context.Context) (string, error)
 	HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error)
-	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformOperator bool, err error)
+	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformAdmin bool, err error)
 	// CheckAuthzProjects is CheckAuthz for each of projectIDs in one round
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
-	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
 	// CheckSessionUser reports whether a user, active in a session's project,
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)

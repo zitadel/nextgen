@@ -243,14 +243,14 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 	cleanupPlatformTeam(t, platform.ID, personal.TeamID)
 	teamPath := "/platform/teams/" + personal.TeamID
 
-	// Only an operator adds members to a personal team; a project admin
+	// Only a platform admin adds members to a personal team; a project admin
 	// does not.
 	status, body := consoleCall(t, platformAdmin, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
 	code, reason := coverRefusal(t, status, body)
 	require.Equal(t, "team.permission_denied", code)
 	require.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
 	operatorID := platformMember(t, platform.ID)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	status, body = consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
 	require.Equal(t, http.StatusCreated, status, body)
 
@@ -319,7 +319,7 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 
 	t.Run("a platform admin demotes its owner", func(t *testing.T) {
 		operatorID := platformMember(t, platform.ID)
-		grantPlatformOperator(t, operatorID)
+		grantPlatformAdmin(t, operatorID)
 		operator := platformSessionCookie(t, operatorID)
 		status, body := consoleCall(t, operator, http.MethodPut, teamPath+"/memberships/"+ownerID+"/role", `{"role":"viewer"}`)
 		require.Equal(t, http.StatusOK, status, body)
@@ -376,10 +376,10 @@ func TestPlatformTeamPersonalTeamOfADeletedUserIsOrdinary(t *testing.T) {
 	ownerID := platformUser(t)
 	team := harness.CreatePersonalTeam(t, platform.ID, ownerID)
 	cleanupPlatformTeam(t, platform.ID, team.ID)
-	operatorID := platformMember(t, platform.ID)
-	grantPlatformOperator(t, operatorID)
+	platformAdminID := platformMember(t, platform.ID)
+	grantPlatformAdmin(t, platformAdminID)
 
-	status, body := consoleCall(t, platformSessionCookie(t, operatorID), http.MethodDelete, "/platform/users/"+ownerID, "")
+	status, body := consoleCall(t, platformSessionCookie(t, platformAdminID), http.MethodDelete, "/platform/users/"+ownerID, "")
 	require.Equal(t, http.StatusNoContent, status, body)
 
 	got, err := harness.EnsureServiceDB(t).Statements().GetTeamByID(t.Context(), platform.ID, team.ID)

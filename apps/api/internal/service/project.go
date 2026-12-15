@@ -87,7 +87,7 @@ type ProjectService interface {
 	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
 
 	// ListEveryProject lists every project of the deployment for a session
-	// user the caller has established is a platform operator (ADR 075 §6),
+	// user the caller has established is a platform admin (ADR 075 §6),
 	// who can act on all of them. The session-user refusal, order and paging
 	// are ListAuthorized's, so a page token from one continues the other.
 	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)

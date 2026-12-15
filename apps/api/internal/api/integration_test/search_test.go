@@ -636,10 +636,10 @@ func TestSearchAcrossProjects(t *testing.T) {
 		assert.Equal(t, teams, got.IncompleteTypes)
 	})
 
-	t.Run("a platform operator reads every project, bounded the same way", func(t *testing.T) {
+	t.Run("a platform admin reads every project, bounded the same way", func(t *testing.T) {
 		t.Parallel()
 		operator := platformUser(t)
-		grantPlatformOperator(t, operator)
+		grantPlatformAdmin(t, operator)
 		// More projects than one search reads exist whatever ran before.
 		for range 11 {
 			newProject(t, false)

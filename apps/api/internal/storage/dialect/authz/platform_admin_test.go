@@ -11,10 +11,10 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
 )
 
-func TestWriteCheckPlatformOperator(t *testing.T) {
+func TestWriteCheckPlatformAdmin(t *testing.T) {
 	t.Parallel()
 	var w recordingWriter
-	authz.WriteCheckPlatformOperator(&w, testEnv(&w), domain.AuthzPlatformCheckParams{
+	authz.WriteCheckPlatformAdmin(&w, testEnv(&w), domain.AuthzPlatformCheckParams{
 		CatalogID:         "cat_sys_1",
 		PlatformProjectID: "proj_platform",
 		UserID:            "user_op",
@@ -43,7 +43,7 @@ func TestWriteCheckPlatformOperator(t *testing.T) {
 	}, w.args)
 }
 
-func TestListPredicateAddsPlatformOperatorArm(t *testing.T) {
+func TestListPredicateAddsPlatformAdminArm(t *testing.T) {
 	t.Parallel()
 	params := domain.AuthzListObjectsParams{
 		CatalogID:              "cat_sys_1",

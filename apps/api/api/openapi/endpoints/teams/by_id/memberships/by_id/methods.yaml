@@ -8,7 +8,7 @@ delete:
 
     The caller needs the `admin` role on the team's project or on the team
     itself. On the platform project nobody
-    but an operator takes a user out of the personal team sign-up gave them
+    but a platform admin takes a user out of the personal team sign-up gave them
     (`403 team.permission_denied`, reason `personal_team`). The user keeps
     their sessions and tokens, but they no longer carry the team's roles.
 

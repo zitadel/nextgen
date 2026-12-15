@@ -27,7 +27,7 @@ func newSeedCommand(configPath *string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "seed",
 		Short:         "Seed the database and exit",
-		Long:          "Create the platform project and deploy the configuration the server ships for it (platform.bootstrap_project), import the bootstrap users and reconcile the platform operators, then exit. Run it after migrate, with the master key the servers are configured with; it changes nothing that is already in place.",
+		Long:          "Create the platform project and deploy the configuration the server ships for it (platform.bootstrap_project), import the bootstrap users and reconcile the platform admins, then exit. Run it after migrate, with the master key the servers are configured with; it changes nothing that is already in place.",
 		Args:          noArguments,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -67,7 +67,7 @@ type seeder struct {
 
 // seed writes what the configuration asks the database to hold: the platform
 // project and the release the server ships for it, the bootstrap users, and
-// the platform operators. Every step finds what an earlier seeding left and
+// the platform admins. Every step finds what an earlier seeding left and
 // changes nothing that is in place, so it runs at every start of a server that
 // seeds, on several replicas at once, and again in every deployment.
 func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error {
@@ -93,8 +93,8 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	// After the import, so a bootstrap admin named in platform.operators, or
 	// the root account, exists by the time it is granted (ADR 075 §4, ADR
 	// 098 §2).
-	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
-		return fmt.Errorf("failed to reconcile platform operators: %w", err)
+	if err := platform.ReconcilePlatformAdmins(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
+		return fmt.Errorf("failed to reconcile platform admins: %w", err)
 	}
 	ensurePersonalTeams(ctx, s.pool, cfg.Platform.ProvisioningProjectID(), userFiles)
 	return nil

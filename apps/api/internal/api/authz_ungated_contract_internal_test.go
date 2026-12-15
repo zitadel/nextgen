@@ -83,8 +83,8 @@ var selfServiceOperations = []string{
 	"RevokeMyConsents",
 	"ListMyTeams",
 	"ListMySessions",
-	// Also asks the platform operator question, pinned with its exact params
-	// by TestListMyProjects_PlatformOperator; a "no" still lists the caller's
+	// Also asks the platform admin question, pinned with its exact params
+	// by TestListMyProjects_PlatformAdmin; a "no" still lists the caller's
 	// own projects.
 	"ListMyProjects",
 }

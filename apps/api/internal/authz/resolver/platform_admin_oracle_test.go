@@ -14,7 +14,7 @@ import (
 
 // systemCatalogModel is the system catalog as the migrations seed it: ADR
 // 099's roles at every level, ADR 075's platform object and ADR 094's session. Compiling it here keeps
-// the oracle honest about the edge and closure rows the platform operator path
+// the oracle honest about the edge and closure rows the platform admin path
 // reads.
 const systemCatalogModel = `model
   schema 1.1
@@ -51,14 +51,14 @@ type session
     define revoker: user or admin from project
 `
 
-func TestOracle_PlatformOperator(t *testing.T) {
+func TestOracle_PlatformAdmin(t *testing.T) {
 	model, err := openfga.ParseDSL(systemCatalogModel)
 	require.NoError(t, err)
 	out, err := compiler.Compile(model)
 	require.NoError(t, err)
 
 	const platform, customer = "proj_platform", "proj_customer"
-	operator := domain.NewPlatformOperatorAssignment(platform, "user_op")
+	operator := domain.NewPlatformAdminAssignment(platform, "user_op")
 	active := map[UserKey]bool{{ProjectID: platform, UserID: "user_op"}: true}
 	graph := func(assignments ...*domain.AuthzAssignment) Graph {
 		g := GraphFromPersisted(out.Catalog.Persisted())
@@ -80,13 +80,13 @@ func TestOracle_PlatformOperator(t *testing.T) {
 	t.Run("an operator administers, edits and views every project", func(t *testing.T) {
 		g := graph(operator)
 		for _, relation := range []string{"admin", "editor", "viewer"} {
-			assert.True(t, g.OraclePlatformOperator(ask("user_op", relation)), relation)
+			assert.True(t, g.OraclePlatformAdmin(ask("user_op", relation)), relation)
 		}
 	})
 
 	t.Run("it maps onto project relations only", func(t *testing.T) {
 		g := graph(operator)
-		assert.False(t, g.OraclePlatformOperator(domain.AuthzPlatformCheckParams{
+		assert.False(t, g.OraclePlatformAdmin(domain.AuthzPlatformCheckParams{
 			PlatformProjectID: platform, UserID: "user_op", ObjectType: "team", Relation: "member",
 		}))
 	})
@@ -94,39 +94,39 @@ func TestOracle_PlatformOperator(t *testing.T) {
 	t.Run("nobody else holds it", func(t *testing.T) {
 		g := graph(operator)
 		g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_other"}] = true
-		assert.False(t, g.OraclePlatformOperator(ask("user_other", "viewer")))
+		assert.False(t, g.OraclePlatformAdmin(ask("user_other", "viewer")))
 	})
 
 	t.Run("the assignment must sit in the platform project", func(t *testing.T) {
-		elsewhere := domain.NewPlatformOperatorAssignment(customer, "user_op")
+		elsewhere := domain.NewPlatformAdminAssignment(customer, "user_op")
 		g := graph(elsewhere)
-		assert.False(t, g.OraclePlatformOperator(ask("user_op", "viewer")))
+		assert.False(t, g.OraclePlatformAdmin(ask("user_op", "viewer")))
 	})
 
 	t.Run("a revoked or expired assignment does not count", func(t *testing.T) {
 		past := time.Now().Add(-time.Minute)
-		revoked := domain.NewPlatformOperatorAssignment(platform, "user_op")
+		revoked := domain.NewPlatformAdminAssignment(platform, "user_op")
 		revoked.RevokedAt = &past
-		expired := domain.NewPlatformOperatorAssignment(platform, "user_op")
+		expired := domain.NewPlatformAdminAssignment(platform, "user_op")
 		expired.ExpiresAt = &past
 		for _, a := range []*domain.AuthzAssignment{revoked, expired} {
 			g := graph(a)
-			assert.False(t, g.OraclePlatformOperator(ask("user_op", "viewer")))
+			assert.False(t, g.OraclePlatformAdmin(ask("user_op", "viewer")))
 		}
 	})
 
 	t.Run("an inactive operator does not count", func(t *testing.T) {
 		g := graph(operator)
 		g.ActiveUsers = nil
-		assert.False(t, g.OraclePlatformOperator(ask("user_op", "viewer")))
+		assert.False(t, g.OraclePlatformAdmin(ask("user_op", "viewer")))
 	})
 
 	t.Run("a team cannot carry it", func(t *testing.T) {
-		team := domain.NewPlatformOperatorAssignment(platform, "team_ops")
+		team := domain.NewPlatformAdminAssignment(platform, "team_ops")
 		team.PrincipalType = domain.AuthzPrincipalTypeTeam
 		g := graph(team)
 		g.Memberships = []*domain.AuthzMembershipEdge{domain.NewUserTeamMembershipEdge(platform, "team_ops", "user_op")}
-		assert.False(t, g.OraclePlatformOperator(ask("user_op", "viewer")))
+		assert.False(t, g.OraclePlatformAdmin(ask("user_op", "viewer")))
 	})
 
 	t.Run("an operator lists every row of a project", func(t *testing.T) {

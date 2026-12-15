@@ -12,7 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service/mocks"
 )
 
-func TestCheckPath_PlatformOperator(t *testing.T) {
+func TestCheckPath_PlatformAdmin(t *testing.T) {
 	t.Parallel()
 
 	// A platform-project user checking a customer project, as the gate asks
@@ -43,13 +43,13 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 	})
 
 	t.Run("an operator is allowed in one CheckAuthz round trip where no grant reaches", func(t *testing.T) {
-		// No CheckPlatformOperator expectation: CheckAuthz returns the operator
+		// No CheckPlatformAdmin expectation: CheckAuthz returns the operator
 		// verdict in the same round trip.
 		stmts := setup(t, false, false, true)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)
-		assert.Equal(t, resolver.PathPlatformOperator, path)
+		assert.Equal(t, resolver.PathPlatformAdmin, path)
 	})
 
 	t.Run("anyone else keeps the grant answer", func(t *testing.T) {
@@ -93,11 +93,11 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 			d, path, err := r.CheckPath(t.Context(), stmts, operator)
 			require.NoError(t, err)
 			assert.Equal(t, resolver.DecisionAllow, d)
-			assert.Equal(t, resolver.PathPlatformOperator, path)
+			assert.Equal(t, resolver.PathPlatformAdmin, path)
 		}
 	})
 
-	t.Run("a resolved operator verdict is reused across projects and PlatformOperator calls", func(t *testing.T) {
+	t.Run("a resolved operator verdict is reused across projects and PlatformAdmin calls", func(t *testing.T) {
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
 		// First check evaluates platform operator inline in CheckAuthz.
 		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Cond(func(p domain.AuthzCheckParams) bool {
@@ -113,23 +113,23 @@ func TestCheckPath_PlatformOperator(t *testing.T) {
 		d1, path1, err := r.CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d1)
-		assert.Equal(t, resolver.PathPlatformOperator, path1)
+		assert.Equal(t, resolver.PathPlatformAdmin, path1)
 
 		otherProj := operator
 		otherProj.ProjectID = "proj_other"
 		d2, path2, err := r.CheckPath(t.Context(), stmts, otherProj)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d2)
-		assert.Equal(t, resolver.PathPlatformOperator, path2)
+		assert.Equal(t, resolver.PathPlatformAdmin, path2)
 
-		// PlatformOperator for the same (objectType, relation) hits the memo too.
-		op, err := r.PlatformOperator(t.Context(), stmts, operator)
+		// PlatformAdmin for the same (objectType, relation) hits the memo too.
+		op, err := r.PlatformAdmin(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.True(t, op)
 	})
 }
 
-func TestPlatformOperator(t *testing.T) {
+func TestPlatformAdmin(t *testing.T) {
 	t.Parallel()
 
 	req := resolver.Request{
@@ -143,7 +143,7 @@ func TestPlatformOperator(t *testing.T) {
 
 	t.Run("asks storage without a target project and memoizes the result", func(t *testing.T) {
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
+		stmts.EXPECT().CheckPlatformAdmin(gomock.Any(), domain.AuthzPlatformCheckParams{
 			PlatformProjectID: "proj_platform",
 			UserID:            "user_op",
 			ObjectType:        "project",
@@ -151,7 +151,7 @@ func TestPlatformOperator(t *testing.T) {
 		}).Return(true, nil).Times(1)
 		r := resolver.New()
 		for range 2 {
-			ok, err := r.PlatformOperator(t.Context(), stmts, req)
+			ok, err := r.PlatformAdmin(t.Context(), stmts, req)
 			require.NoError(t, err)
 			assert.True(t, ok)
 		}
@@ -161,7 +161,7 @@ func TestPlatformOperator(t *testing.T) {
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
 		other := req
 		other.HomeProjectID = "proj_customer"
-		ok, err := resolver.New().PlatformOperator(t.Context(), stmts, other)
+		ok, err := resolver.New().PlatformAdmin(t.Context(), stmts, other)
 		require.NoError(t, err)
 		assert.False(t, ok)
 	})
@@ -170,7 +170,7 @@ func TestPlatformOperator(t *testing.T) {
 		stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
 		missing := req
 		missing.Relation = ""
-		_, err := resolver.New().PlatformOperator(t.Context(), stmts, missing)
+		_, err := resolver.New().PlatformAdmin(t.Context(), stmts, missing)
 		assert.Error(t, err)
 	})
 }

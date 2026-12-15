@@ -33,7 +33,7 @@ func TestAuthzResolver_NoActiveCatalogDenies(t *testing.T) {
 		g := seedForeignTeamGrant(t, d.stmts, true)
 		platform, schemaURL := ensureUserTestProject(t, d.stmts)
 		operator := newPrincipalUser(t, d.stmts, platform, schemaURL, "user_op_nocat_"+uniqueSuffix(t))
-		require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, domain.NewPlatformOperatorAssignment(platform, operator)))
+		require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, domain.NewPlatformAdminAssignment(platform, operator)))
 		listed := "user_nocat_" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.UpsertResourceScope(ctx, domain.NewUserResourceScope(g.customer, listed)))
 
@@ -61,7 +61,7 @@ func TestAuthzResolver_NoActiveCatalogDenies(t *testing.T) {
 		require.False(t, opCheckAllowed)
 		require.False(t, opCheckFoothold)
 		require.True(t, opCheckIsOp)
-		isOperator, err := d.stmts.CheckPlatformOperator(ctx, operatorParams)
+		isOperator, err := d.stmts.CheckPlatformAdmin(ctx, operatorParams)
 		require.NoError(t, err)
 		require.True(t, isOperator)
 		ids, err := d.stmts.ListAuthzObjectIDs(ctx, listParams)
@@ -84,7 +84,7 @@ func TestAuthzResolver_NoActiveCatalogDenies(t *testing.T) {
 		assert.False(t, opCheckFoothold)
 		assert.False(t, opCheckIsOp)
 
-		isOperator, err = d.stmts.CheckPlatformOperator(ctx, operatorParams)
+		isOperator, err = d.stmts.CheckPlatformAdmin(ctx, operatorParams)
 		require.NoError(t, err)
 		assert.False(t, isOperator)
 

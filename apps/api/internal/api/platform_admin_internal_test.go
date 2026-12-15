@@ -83,7 +83,7 @@ func TestHandleSessionCookie_PlatformProject(t *testing.T) {
 	})
 }
 
-func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
+func TestCheckProjectAccess_PlatformAdmin(t *testing.T) {
 	t.Parallel()
 
 	request := func(t *testing.T, scope ScopeContext) context.Context {
@@ -106,7 +106,7 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 		}}, asked)
 
 		ev := audit.FromContext(ctx, domain.EventTypeRoleAssignmentCreated, domain.EventCategoryAdmin)
-		assert.JSONEq(t, `{"authorization":{"path":"platform_operator","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
+		assert.JSONEq(t, `{"authorization":{"path":"platform_admin","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
 	})
 
 	t.Run("the mark reaches events without the request middleware's slot", func(t *testing.T) {
@@ -117,7 +117,7 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 
 		require.NoError(t, requireProjectAccess(ctx, stmts, "proj_customer", projectAccess, opWrite))
 		ev := audit.FromContext(ctx, domain.EventTypeProjectUpdated, domain.EventCategoryEntity)
-		assert.JSONEq(t, `{"authorization":{"path":"platform_operator","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
+		assert.JSONEq(t, `{"authorization":{"path":"platform_admin","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
 	})
 
 	t.Run("a grant is not marked", func(t *testing.T) {
@@ -153,7 +153,7 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 	})
 }
 
-// operatorHandler is a Handler whose statements answer the platform operator
+// operatorHandler is a Handler whose statements answer the platform admin
 // question with operator, and whose project service is projects.
 func operatorHandler(t *testing.T, operator *bool) (Handler, *servicemocks.MockProjectService) {
 	t.Helper()
@@ -162,7 +162,7 @@ func operatorHandler(t *testing.T, operator *bool) (Handler, *servicemocks.MockP
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	if operator != nil {
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
+		stmts.EXPECT().CheckPlatformAdmin(gomock.Any(), domain.AuthzPlatformCheckParams{
 			PlatformProjectID: testPlatformProject,
 			UserID:            "user_op",
 			ObjectType:        "project",
@@ -173,7 +173,7 @@ func operatorHandler(t *testing.T, operator *bool) (Handler, *servicemocks.MockP
 	return Handler{pool: service.NewPool(pool), projectService: projects}, projects
 }
 
-func TestListMyProjects_PlatformOperator(t *testing.T) {
+func TestListMyProjects_PlatformAdmin(t *testing.T) {
 	t.Parallel()
 
 	session := func(t *testing.T, scope ScopeContext) context.Context {

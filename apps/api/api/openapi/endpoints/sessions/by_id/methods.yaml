@@ -13,7 +13,7 @@ get:
     authentication attempt with the same `session_id`.
 
     A session is read by its own user, by an admin of its project and by the
-    deployment's operators. A viewer or an editor of the project is refused.
+    deployment's platform admins. A viewer or an editor of the project is refused.
   tags:
     - Sessions
   parameters:
@@ -63,7 +63,7 @@ delete:
     `getSession` (`GET /sessions/{session_id}`) for it answers `404`.
 
     It requires the `session.delete` scope, and is allowed to the session's own
-    user, to an admin of its project and to the deployment's operators.
+    user, to an admin of its project and to the deployment's platform admins.
     End-user sign-out with the session cookie is `DELETE /sessions/me`
     (`sessionCookie` scheme).
 

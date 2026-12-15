@@ -147,7 +147,7 @@ func (h *Handler) QueryProjects(ctx context.Context, req *api.QueryProjectsReque
 // ListMyProjects answers "which projects can the person behind this session act
 // on". There is no requireProjectAccess here on purpose: the query is itself the
 // authorization, so a caller with no grants gets an empty page rather than a 403.
-// A platform operator can act on every project of the deployment, so the answer
+// A platform admin can act on every project of the deployment, so the answer
 // is all of them, listed and searched like anyone's (ADR 075 §6). The session
 // is the platform project's: the people who manage projects sign in there.
 func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsParams) (api.ListMyProjectsRes, error) {
@@ -161,7 +161,7 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 		return nil, err
 	}
 	if operator {
-		markPlatformOperator(ctx, scope)
+		markPlatformAdmin(ctx, scope)
 	}
 
 	req := service.ListAuthorizedProjectsRequest{
