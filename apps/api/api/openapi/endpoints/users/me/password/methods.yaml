@@ -10,7 +10,7 @@ get:
     section when it is `false`. The request is served the deployment of the
     `Origin` it sends, or of the host a proxy in front of the app forwards. A
     request with neither reads the project's newest primary deployment. A
-    project with no deployment at all reads it as `true`. An origin with
+    project with no primary deployment reads it as `true`. An origin with
     nothing deployed to it is refused with `rel.not_deployed`.
 
     With `project_id`, the state is read only when the session belongs to that
@@ -108,7 +108,8 @@ put:
 
     Setting it emits `auth.factor.password.set`. For a person of the platform
     project, whose people hold personal access tokens, it also ends their
-    personal access tokens, as `setUserPassword` does. It ends no client grant:
+    personal access tokens, as `setUserPassword`
+    (`PUT /users/{user_id}/password`) does. It ends no client grant:
     the apps the person connected stay connected. It also ends every other
     session of the user, in the same transaction, and emits `auth.token.revoked`
     and `session.deleted` for each one: a browser that signed in before the
@@ -121,6 +122,9 @@ put:
     The session that made the request stays signed in, but a password it set or
     changed is newer than its sign-in, so that session must sign in again before
     any other change that needs a recent sign-in.
+
+    A session that was revoked before the password is written is refused with
+    `user.sign_in_required` and nothing changes.
 
     A state-changing request on a session cookie carries the `X-Zitadel-CSRF`
     header that `GET /sessions/me/csrf` returns.

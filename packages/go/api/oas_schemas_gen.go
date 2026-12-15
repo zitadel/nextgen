@@ -120796,7 +120796,7 @@ type UserPasswordState struct {
 	// is the deployment that serves the request; on an admin's read it is the project's newest primary
 	// deployment. A UI hides its password section when it is `false`. A change is judged by the release
 	// that serves its own `Origin`, so it can be refused with `user.password_disabled` while this reads
-	// `true`. A project with no deployment at all reads it as `true`.
+	// `true`. A project with no primary deployment reads it as `true`.
 	Enabled bool `json:"enabled"`
 }
 

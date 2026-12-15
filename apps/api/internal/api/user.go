@@ -618,7 +618,7 @@ func ownAccountOrigin(ctx context.Context, origin string) string {
 // account. The origin is ownAccountOrigin's. A request with none is served the
 // newest primary deployment.
 //
-// A project with no deployment at all has no release that turns a sign-in
+// A project with no primary deployment has no release that turns a sign-in
 // method off, so such a request goes on without one, as withSignInMethodsRuntime
 // does. An admitted origin with nothing deployed to it is refused, as sign-in is.
 //

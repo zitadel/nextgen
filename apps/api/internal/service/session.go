@@ -419,7 +419,9 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 // old one ends, and the one that made the change stays signed in. An empty
 // KeepSessionID ends every session, as a request holding no session of its own
 // has none to keep. A sign-in begun with the old password can finish after the
-// change. It cannot make changes that need a recent sign-in. This is accepted.
+// change. It can make changes that need a recent sign-in when its password was
+// checked no more than [domain.PersonalAccessTokenSignInSkew] before the change,
+// and cannot when it was checked earlier. This is accepted.
 // The full fix is a session-wide rule that ignores sign-ins older than the
 // password. It is future work, in the session exchange and
 // endOtherSessionsAction.
