@@ -22,19 +22,18 @@ import (
 // ownOrigin is the deployment's own origin the mocked resolver is built with.
 const ownOrigin = "https://zitadel.example.com"
 
-func newMockedRuntimeResolver(t *testing.T) (*service.RuntimeResolver, *servicemocks.MockAllStatements, *servicemocks.MockReleaseService) {
+func newMockedRuntimeResolver(t *testing.T) (*service.RuntimeResolver, *servicemocks.MockAllStatements) {
 	t.Helper()
 	return newRuntimeResolverOwning(t, ownOrigin)
 }
 
-func newRuntimeResolverOwning(t *testing.T, own string) (*service.RuntimeResolver, *servicemocks.MockAllStatements, *servicemocks.MockReleaseService) {
+func newRuntimeResolverOwning(t *testing.T, own string) (*service.RuntimeResolver, *servicemocks.MockAllStatements) {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	statements := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(statements).AnyTimes()
-	releases := servicemocks.NewMockReleaseService(ctrl)
-	return service.NewRuntimeResolver(service.NewPool(pool), releases, own), statements, releases
+	return service.NewRuntimeResolver(service.NewPool(pool), own), statements
 }
 
 func TestRuntimeResolver_Resolve(t *testing.T) {
@@ -42,7 +41,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	const origin = "https://app.acme.com"
 
 	t.Run("absent origin with no primary deployment", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil, nil, nil)
 		_, err := resolver.Resolve(t.Context(), projectID, "")
 		require.Error(t, err)
@@ -50,7 +49,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("absent origin is served the newest primary deployment", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
 			&domain.Project{ID: projectID},
 			&domain.Deployment{ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary"},
@@ -72,7 +71,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	t.Run("origin not allowed", func(t *testing.T) {
 		errreport.EnableLocation(true)
 		t.Cleanup(func() { errreport.EnableLocation(false) })
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -98,7 +97,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("server fault keeps its parent under project and origin", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		dbErr := errors.New("connection reset")
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(nil, dbErr)
 
@@ -110,7 +109,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("preview not live", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		previewURL := "https://branch-acme.vercel.app"
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
@@ -126,7 +125,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("empty allowlist refuses an arbitrary origin", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 		}, nil)
@@ -138,7 +137,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 
 	t.Run("a console on a loopback origin the project does not list is served the newest primary deployment", func(t *testing.T) {
 		const console = "http://localhost:8080"
-		resolver, statements, _ := newRuntimeResolverOwning(t, console)
+		resolver, statements := newRuntimeResolverOwning(t, console)
 		project := &domain.Project{
 			ID:      projectID,
 			Origins: []domain.Origin{{Pattern: "http://localhost:3000", Kind: domain.OriginKindPrimary}},
@@ -159,7 +158,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 
 	t.Run("a console on a loopback origin the project lists as a preview serves its preview", func(t *testing.T) {
 		const console = "http://localhost:8080"
-		resolver, statements, _ := newRuntimeResolverOwning(t, console)
+		resolver, statements := newRuntimeResolverOwning(t, console)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID:      projectID,
 			Origins: []domain.Origin{{Pattern: console, Kind: domain.OriginKindPreview}},
@@ -177,7 +176,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("a loopback origin the project does not list has no deployment", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		loopback := "http://localhost:3000"
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
@@ -199,7 +198,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin with no deployment is served the newest primary deployment", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		project := &domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -228,9 +227,8 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		pool := servicemocks.NewMockPool(ctrl)
 		statements := servicemocks.NewMockAllStatements(ctrl)
 		pool.EXPECT().Statements().Return(statements).AnyTimes()
-		releases := servicemocks.NewMockReleaseService(ctrl)
 		alias := "https://console-abc123.example.com"
-		resolver := service.NewRuntimeResolver(service.NewPool(pool), releases, ownOrigin, " HTTPS://Console-ABC123.example.com ")
+		resolver := service.NewRuntimeResolver(service.NewPool(pool), ownOrigin, " HTTPS://Console-ABC123.example.com ")
 		project := &domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -252,7 +250,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin with neither deployment answers no default", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		project := &domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -270,7 +268,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	// A project that lists the deployment's own origin keeps its own rules
 	// there: the exemption only opens what the project would refuse.
 	t.Run("own origin a project lists serves what is deployed there", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -294,7 +292,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin a project lists with no deployment is not deployed", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -310,7 +308,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin under a live preview serves the preview", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		pattern := "https://*.example.com"
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
@@ -336,7 +334,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin under a preview pattern with no live preview is not live", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -353,7 +351,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("primary origin with no deployment is not deployed", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -372,7 +370,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("primary origin with deployment seals release", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
@@ -400,7 +398,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("preview wildcard keeps request Origin and matched pattern Target", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		previewURL := "https://branch-acme.vercel.app"
 		pattern := "https://*-acme.vercel.app"
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
@@ -428,7 +426,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("revoked release refused", func(t *testing.T) {
-		resolver, statements, _ := newMockedRuntimeResolver(t)
+		resolver, statements := newMockedRuntimeResolver(t)
 		revokedAt := time.Now()
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
@@ -455,7 +453,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 // deployment's own origin opens a flow (Resolve above) but passes no Gate of
 // a project that lists its origins.
 func TestRuntimeResolver_Gate(t *testing.T) {
-	resolver, _, _ := newMockedRuntimeResolver(t)
+	resolver, _ := newMockedRuntimeResolver(t)
 	project := &domain.Project{
 		ID: "proj_1",
 		Origins: []domain.Origin{
@@ -473,7 +471,7 @@ func TestRuntimeResolver_Gate(t *testing.T) {
 }
 
 func TestRuntimeResolver_Resolve_ReusesProjectFromContext(t *testing.T) {
-	resolver, statements, _ := newMockedRuntimeResolver(t)
+	resolver, statements := newMockedRuntimeResolver(t)
 	project := &domain.Project{
 		ID: "proj_1",
 		Origins: []domain.Origin{

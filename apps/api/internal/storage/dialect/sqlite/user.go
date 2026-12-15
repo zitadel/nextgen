@@ -10,6 +10,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
+	"github.com/zitadel/nextgen/internal/storage/dialect/compare"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
 )
@@ -30,8 +31,12 @@ VALUES (?, ?, ?, ?, ?, ?)`
 
 	userQuery = `SELECT ` + userColumns + ` FROM users`
 
-	userPageOpen  = `WITH page AS (SELECT _p.*, ROW_NUMBER() OVER () AS _ord FROM (`
-	userPageClose = `) _p) SELECT p.project_id, p.schema_url, p.id, p.lifecycle_owner_team_id, p.status, p.created_at, p.updated_at, `
+	// userPageOpen and userPageOpenEnd frame the window that numbers the page's
+	// rows: writeUserPageOpen puts the page's own order between them, so the
+	// numbering does not rest on the window seeing rows in input order.
+	userPageOpen    = `WITH page AS (SELECT _p.*, ROW_NUMBER() OVER (`
+	userPageOpenEnd = `) AS _ord FROM (`
+	userPageClose   = `) _p) SELECT p.project_id, p.schema_url, p.id, p.lifecycle_owner_team_id, p.status, p.created_at, p.updated_at, `
 
 	userPageAllAttrsExpr = `COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua` +
 		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id), '[]')`
@@ -301,7 +306,7 @@ func (us userStatements) GetUser(ctx context.Context, filter database.Filter[dom
 	}
 
 	var compiler statementCompiler
-	compiler.WriteString(userPageOpen)
+	writeUserPageOpen(&compiler, database.OrderBy[domain.UserField]{})
 	compiler.WriteString(userQuery)
 	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
@@ -410,7 +415,7 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 			return us.searchUsers(ctx, readFilter, filter.Pagination, opts, limit)
 		}
 		var compiler statementCompiler
-		compiler.WriteString(userPageOpen)
+		writeUserPageOpen(&compiler, filter.Pagination.OrderBy)
 		compiler.WriteString(userQuery)
 		hasWhere, err := writeUserQueryBody(&compiler, readFilter, opts)
 		if err != nil {
@@ -737,6 +742,28 @@ func (us userStatements) hydrateUserGroup(ctx context.Context, group v2user.Proj
 		user.Attributes = append(user.Attributes, domain.Attribute{Key: domain.AttributeKey(key), Value: val})
 	}
 	return wrapError(rows.Err())
+}
+
+// writeUserPageOpen opens the page CTE with a window ordered like the inner
+// query, so _ord, and the cursor read from the page's last row, follow the
+// page's order by definition. The order names plain users columns only
+// (EnsureOrderable refuses the computed ones), which the inner select carries.
+func writeUserPageOpen(compiler *statementCompiler, orderBy database.OrderBy[domain.UserField]) {
+	compiler.WriteString(userPageOpen)
+	for i, column := range orderBy.Columns {
+		if i == 0 {
+			compiler.WriteString("ORDER BY ")
+		} else {
+			compiler.WriteString(", ")
+		}
+		compiler.WriteString("_p.")
+		compiler.WriteString(userSchema.SQLName(column))
+		if orderBy.Direction == database.OrderDesc {
+			compiler.WriteString(" DESC")
+		}
+		compare.WriteNullsOrder(compiler, column, orderBy.Direction, userSchema)
+	}
+	compiler.WriteString(userPageOpenEnd)
 }
 
 func writeUserPageHydration(compiler *statementCompiler, opts service.UserQueryOptions) error {

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -60,8 +61,12 @@ FROM stamp
 RETURNING occurred_at, created_at`
 
 	// insertEventsStmt writes a multi-event batch in one round trip with the
-	// same advisory-lock / clock_timestamp ordering invariant as insertEventStmt.
-	// Distinct projects are locked in deterministic order before stamp runs.
+	// same lock-before-stamp invariant as insertEventStmt: every distinct
+	// project is locked, in a fixed order, before stamp reads the clock. Each
+	// event's created_at is that stamp plus its position in the batch in
+	// microseconds, so the batch's events get strictly increasing times in
+	// the order they were emitted, as separate inserts would give them, and
+	// never one earlier than the moment the locks were held.
 	insertEventsStmt = `
 WITH projects AS MATERIALIZED (
     SELECT DISTINCT p FROM unnest($1::text[]) AS p ORDER BY p
@@ -86,7 +91,8 @@ INSERT INTO zitadel_nextgen.events (
 )
 SELECT
     v.project_id, v.id, v.event_type, v.category,
-    stamp.at - (v.wait_secs * interval '1 second'), stamp.at,
+    stamp.at + ((v.ord - 1) * interval '1 microsecond') - (v.wait_secs * interval '1 second'),
+    stamp.at + ((v.ord - 1) * interval '1 microsecond'),
     v.team_id, v.actor_id, v.actor_type,
     v.entity_type, v.entity_id, v.user_id,
     v.client_id, v.token_id, v.delegation_type, v.delegation_id, v.grantor, v.fingerprint,
@@ -102,7 +108,7 @@ FROM unnest(
     $18::text[], $19::text[], $20::text[], $21::text[],
     $22::text[], $23::text[],
     $24::jsonb[], $25::jsonb[]
-) AS v(
+) WITH ORDINALITY AS v(
     project_id, id, event_type, category,
     wait_secs,
     team_id, actor_id, actor_type,
@@ -110,7 +116,8 @@ FROM unnest(
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
     request_id, session_id, flow_id, correlation_id,
     operation_status, status_class,
-    payload, metadata
+    payload, metadata,
+    ord
 )
 CROSS JOIN stamp
 RETURNING project_id, id, occurred_at, created_at`
@@ -207,7 +214,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		event.ClientID, event.TokenID, event.DelegationType, event.DelegationID, event.Grantor, event.Fingerprint,
 		nullString(event.RequestID), nullString(event.SessionID), nullString(event.FlowID), nullString(event.CorrelationID),
 		nullString(events.OperationStatusOf(event)), nullStatusClass(event.StatusClass),
-		[]byte(payload), []byte(metadata),
+		payload, metadata,
 	).Scan(&event.OccurredAt, &event.CreatedAt)
 	if err != nil {
 		return wrapError(err)
@@ -250,8 +257,11 @@ func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event)
 	correlationIDs := make([]*string, n)
 	operationStatuses := make([]*string, n)
 	statusClasses := make([]*string, n)
-	payloads := make([][]byte, n)
-	metadatas := make([][]byte, n)
+	// json.RawMessage, not []byte: pgx encodes it as JSON whether or not it
+	// has the statement's description, so the batch also works with
+	// default_query_exec_mode=exec, where a []byte goes out as bytea.
+	payloads := make([]json.RawMessage, n)
+	metadatas := make([]json.RawMessage, n)
 
 	type eventKey struct{ projectID, id string }
 	byKey := make(map[eventKey]*domain.Event, n)
@@ -297,8 +307,8 @@ func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event)
 			s := string(*event.StatusClass)
 			statusClasses[i] = &s
 		}
-		payloads[i] = []byte(events.NormalizeJSON(event.Payload))
-		metadatas[i] = []byte(events.NormalizeJSON(event.Metadata))
+		payloads[i] = events.NormalizeJSON(event.Payload)
+		metadatas[i] = events.NormalizeJSON(event.Metadata)
 		byKey[eventKey{event.ProjectID, event.ID}] = event
 	}
 
