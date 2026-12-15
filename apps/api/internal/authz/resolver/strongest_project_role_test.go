@@ -40,19 +40,17 @@ func TestStrongestProjectRole(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			stmts := mocks.NewMockAuthzResolverStatements(gomock.NewController(t))
-			stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil).AnyTimes()
 			var asked []string
 			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
-				func(_ context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
+				func(_ context.Context, params domain.AuthzCheckParams) (bool, bool, bool, error) {
 					assert.Equal(t, "project", params.ObjectType)
 					asked = append(asked, params.Relation)
 					if tt.err != nil {
-						return false, false, tt.err
+						return false, false, false, tt.err
 					}
 					granted := slices.Contains(tt.granted, params.Relation)
-					return granted, granted, nil
+					return granted, granted, !granted && tt.operator, nil
 				}).AnyTimes()
-			stmts.EXPECT().CheckPlatformAdmin(gomock.Any(), gomock.Any()).Return(tt.operator, nil).AnyTimes()
 
 			got, err := resolver.New().StrongestProjectRole(t.Context(), stmts, resolver.Request{
 				PrincipalType:     domain.AuthzPrincipalTypeUser,

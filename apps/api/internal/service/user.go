@@ -119,25 +119,32 @@ type ListPasskeysInput struct {
 	UserID    string
 	PageToken string
 	Limit     int
+	// UserVerified indicates the caller already verified the user exists in
+	// ProjectID (e.g. via resource_scope_index), so an empty page skips the
+	// fallback UserExists check.
+	UserVerified bool
 }
 
 type GetPasswordInput struct {
-	ProjectID string
-	UserID    string
+	ProjectID    string
+	UserID       string
+	UserVerified bool
 }
 
 type ListIdentityLinksInput struct {
-	ProjectID string
-	UserID    string
-	PageToken string
-	Limit     int
+	ProjectID    string
+	UserID       string
+	PageToken    string
+	Limit        int
+	UserVerified bool
 }
 
 type ListUserTeamsInput struct {
-	ProjectID string
-	UserID    string
-	PageToken string
-	Limit     int
+	ProjectID    string
+	UserID       string
+	PageToken    string
+	Limit        int
+	UserVerified bool
 }
 
 type GetMyUserInput struct {
@@ -948,7 +955,7 @@ func (s *userService) ListPasskeys(ctx context.Context, input ListPasskeysInput)
 		return nil, "", mapListError(err, "failed to list user passkeys from database")
 	}
 
-	if len(dbpasskeys.Items) == 0 {
+	if len(dbpasskeys.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, "", err
 		}
@@ -986,7 +993,7 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 	if err != nil {
 		return nil, "", mapListError(err, "failed to list user identity links from database")
 	}
-	if len(result.Items) == 0 {
+	if len(result.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, "", err
 		}
@@ -1032,7 +1039,7 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 		return nil, mapListError(err, "failed to list user teams from database")
 	}
 
-	if len(teams.Items) == 0 {
+	if len(teams.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, err
 		}
@@ -1200,6 +1207,9 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
 	))
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		if input.UserVerified {
+			return nil, nil
+		}
 		// No password is an answer only for a user that exists.
 		return nil, s.requireUser(ctx, input.ProjectID, input.UserID)
 	}

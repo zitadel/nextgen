@@ -2,6 +2,7 @@ import { defineConfig } from "orval";
 
 import { zitadelClient } from "./scripts/client-builder.ts";
 import { absoluteDocsLinks } from "./scripts/docs-links.ts";
+import { writeErrors } from "./scripts/errors.ts";
 import { markFakerUnchecked } from "./scripts/faker-nocheck.ts";
 import { writeOperations } from "./scripts/operations.ts";
 import { writePatternMessages } from "./scripts/pattern-messages.ts";
@@ -48,7 +49,7 @@ export default defineConfig({
       // The operations as data (`src/generated/operations.ts`), which the
       // endpoints above carry only as code. Run as a hook, it reads the spec
       // inside this task.
-      afterAllFilesWrite: [writeOperations, markFakerUnchecked],
+      afterAllFilesWrite: [writeOperations, writeErrors, markFakerUnchecked],
     },
   },
   zitadelZod: {

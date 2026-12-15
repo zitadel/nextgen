@@ -1,6 +1,9 @@
 package user
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -210,4 +213,33 @@ func GroupByProject(users []*domain.User) []ProjectGroup {
 		out = append(out, *byProject[projectID])
 	}
 	return out
+}
+
+// DecodeAttributes decodes the attributes column a single-user read selects
+// beside the user row: a JSON array of [key, value] pairs. Empty or NULL
+// decodes to nil, matching batch attribute hydration.
+func DecodeAttributes(raw []byte) (domain.Attributes, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var pairs [][2]json.RawMessage
+	if err := json.Unmarshal(raw, &pairs); err != nil {
+		return nil, fmt.Errorf("decode user attributes: %w", err)
+	}
+	if len(pairs) == 0 {
+		return nil, nil
+	}
+	attrs := make(domain.Attributes, 0, len(pairs))
+	for _, pair := range pairs {
+		var key domain.AttributeKey
+		if err := json.Unmarshal(pair[0], &key); err != nil {
+			return nil, fmt.Errorf("decode attribute key: %w", err)
+		}
+		var val any
+		if err := json.Unmarshal(pair[1], &val); err != nil {
+			return nil, fmt.Errorf("decode attribute value for %q: %w", key, err)
+		}
+		attrs = append(attrs, domain.Attribute{Key: key, Value: val})
+	}
+	return attrs, nil
 }

@@ -478,3 +478,30 @@ func TestRuntimeResolver_Gate(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, domain.ErrProjectOriginNotAllowed(nil)))
 }
+
+func TestRuntimeResolver_Resolve_ReusesProjectFromContext(t *testing.T) {
+	resolver, statements, releases := newMockedRuntimeResolver(t)
+	project := &domain.Project{
+		ID: "proj_1",
+		Origins: []domain.Origin{
+			{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary},
+		},
+	}
+
+	// GetProjectByID must NOT be called when ctx already carries the matching project.
+	statements.EXPECT().GetProjectByID(gomock.Any(), gomock.Any()).Times(0)
+	statements.EXPECT().GetLiveDeployment(gomock.Any(), "proj_1", "https://app.acme.com", gomock.Any()).
+		Return(&domain.Deployment{
+			ID: "dep_1", ProjectID: "proj_1", ReleaseID: "rel_1",
+			Targets: []domain.DeploymentTarget{{Origin: "https://app.acme.com"}},
+		}, nil)
+	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
+		ID: "rel_1", ProjectID: "proj_1",
+	}, nil)
+
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Project: project})
+	got, err := resolver.Resolve(ctx, "proj_1", "https://app.acme.com")
+	require.NoError(t, err)
+	assert.Same(t, project, got.Project)
+	assert.Equal(t, "rel_1", got.Release.ID)
+}
