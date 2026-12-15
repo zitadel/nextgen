@@ -112123,6 +112123,7 @@ type SubmitFlowStepConflict struct {
 	FlowSSOUserSchemaMismatch FlowSSOUserSchemaMismatch
 	InvProjectUnclaimed       InvProjectUnclaimed
 	InvUserAlreadyActive      InvUserAlreadyActive
+	InvUserNotActive          InvUserNotActive
 	ProjLastOwner             ProjLastOwner
 	RelNotDeployed            RelNotDeployed
 	RelRevoked                RelRevoked
@@ -112144,6 +112145,7 @@ const (
 	FlowSSOUserSchemaMismatchSubmitFlowStepConflict SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
 	InvProjectUnclaimedSubmitFlowStepConflict       SubmitFlowStepConflictType = "inv.project_unclaimed"
 	InvUserAlreadyActiveSubmitFlowStepConflict      SubmitFlowStepConflictType = "inv.user_already_active"
+	InvUserNotActiveSubmitFlowStepConflict          SubmitFlowStepConflictType = "inv.user_not_active"
 	ProjLastOwnerSubmitFlowStepConflict             SubmitFlowStepConflictType = "proj.last_owner"
 	RelNotDeployedSubmitFlowStepConflict            SubmitFlowStepConflictType = "rel.not_deployed"
 	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
@@ -112194,6 +112196,11 @@ func (s SubmitFlowStepConflict) IsInvProjectUnclaimed() bool {
 // IsInvUserAlreadyActive reports whether SubmitFlowStepConflict is InvUserAlreadyActive.
 func (s SubmitFlowStepConflict) IsInvUserAlreadyActive() bool {
 	return s.Type == InvUserAlreadyActiveSubmitFlowStepConflict
+}
+
+// IsInvUserNotActive reports whether SubmitFlowStepConflict is InvUserNotActive.
+func (s SubmitFlowStepConflict) IsInvUserNotActive() bool {
+	return s.Type == InvUserNotActiveSubmitFlowStepConflict
 }
 
 // IsProjLastOwner reports whether SubmitFlowStepConflict is ProjLastOwner.
@@ -112407,6 +112414,27 @@ func (s SubmitFlowStepConflict) GetInvUserAlreadyActive() (v InvUserAlreadyActiv
 func NewInvUserAlreadyActiveSubmitFlowStepConflict(v InvUserAlreadyActive) SubmitFlowStepConflict {
 	var s SubmitFlowStepConflict
 	s.SetInvUserAlreadyActive(v)
+	return s
+}
+
+// SetInvUserNotActive sets SubmitFlowStepConflict to InvUserNotActive.
+func (s *SubmitFlowStepConflict) SetInvUserNotActive(v InvUserNotActive) {
+	s.Type = InvUserNotActiveSubmitFlowStepConflict
+	s.InvUserNotActive = v
+}
+
+// GetInvUserNotActive returns InvUserNotActive and true boolean if SubmitFlowStepConflict is InvUserNotActive.
+func (s SubmitFlowStepConflict) GetInvUserNotActive() (v InvUserNotActive, ok bool) {
+	if !s.IsInvUserNotActive() {
+		return v, false
+	}
+	return s.InvUserNotActive, true
+}
+
+// NewInvUserNotActiveSubmitFlowStepConflict returns new SubmitFlowStepConflict from InvUserNotActive.
+func NewInvUserNotActiveSubmitFlowStepConflict(v InvUserNotActive) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetInvUserNotActive(v)
 	return s
 }
 

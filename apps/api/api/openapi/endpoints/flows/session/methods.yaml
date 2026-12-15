@@ -56,6 +56,7 @@ get:
         - flow.sso_user_schema_mismatch
         - inv.project_unclaimed
         - inv.user_already_active
+        - inv.user_not_active
         - proj.last_owner
         - rel.not_deployed
         - rel.revoked

@@ -179535,6 +179535,22 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvUserNotActiveSubmitFlowStepConflict:
+		e.FieldStart("code")
+		e.Str("inv.user_not_active")
+		{
+			s := s.InvUserNotActive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjLastOwnerSubmitFlowStepConflict:
 		e.FieldStart("code")
 		e.Str("proj.last_owner")
@@ -179668,6 +179684,9 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "inv.user_already_active":
 					s.Type = InvUserAlreadyActiveSubmitFlowStepConflict
 					found = true
+				case "inv.user_not_active":
+					s.Type = InvUserNotActiveSubmitFlowStepConflict
+					found = true
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerSubmitFlowStepConflict
 					found = true
@@ -179731,6 +179750,10 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		}
 	case InvUserAlreadyActiveSubmitFlowStepConflict:
 		if err := s.InvUserAlreadyActive.Decode(d); err != nil {
+			return err
+		}
+	case InvUserNotActiveSubmitFlowStepConflict:
+		if err := s.InvUserNotActive.Decode(d); err != nil {
 			return err
 		}
 	case ProjLastOwnerSubmitFlowStepConflict:
