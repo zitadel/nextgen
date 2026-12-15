@@ -1,0 +1,100 @@
+import { randomBytes } from "node:crypto";
+
+import type { FlowField } from "./driver";
+
+/**
+ * A made-up person the checks sign up and sign in as. Every value a step asks
+ * for comes from here, so a check that signs up and then signs in uses the
+ * same password, and a property the IdP double sends is the one the check
+ * later expects on the user.
+ */
+export class Persona {
+  readonly email: string;
+  readonly password: string;
+  readonly values = new Map<string, unknown>();
+
+  readonly label: string;
+
+  constructor(label: string) {
+    this.label = label;
+    const tag = randomBytes(5).toString("hex");
+    this.email = `${label}-${tag}@outcome.example.com`;
+    // Long, mixed and unique: meets any password policy the schema can set.
+    this.password = `Oc-${randomBytes(12).toString("base64url")}-9!`;
+  }
+
+  /**
+   * The value this persona submits for `field`. The first call fixes it, so a
+   * later step that asks again gets the same answer.
+   */
+  valueFor(field: FlowField): unknown {
+    if (field.read_only && field.value !== undefined) {
+      return field.value;
+    }
+    const key = fieldKey(field.name);
+    if (key === "password") {
+      return this.password;
+    }
+    if (this.values.has(field.name)) {
+      return this.values.get(field.name);
+    }
+    const value = field.value ?? generate(field, this);
+    this.values.set(field.name, value);
+    return value;
+  }
+
+  /** Values chosen up front, for example the claims an IdP double will send. */
+  preset(property: string, value: unknown): void {
+    this.values.set(property, value);
+  }
+}
+
+/**
+ * Steps name credential fields with schema pointers
+ * (`x-auth-methods#password`); the trailing segment is what a person thinks in.
+ */
+function fieldKey(name: string): string {
+  return (name.split(/[#/.]/).at(-1) ?? name).toLowerCase();
+}
+
+/** A valid value for a field, from the rules the server sends with it. */
+export function generate(field: FlowField, persona: Pick<Persona, "email">): unknown {
+  const rules = field.validation ?? {};
+  if (rules.const !== undefined) {
+    return rules.const;
+  }
+  if (rules.enum && rules.enum.length > 0) {
+    return rules.enum[0];
+  }
+  switch (field.type) {
+    case "email":
+      return persona.email;
+    case "checkbox":
+      return true;
+    case "number":
+      return 42;
+    case "url":
+      return "https://outcome.example.com/";
+    case "date":
+      return "1990-01-31";
+    case "date_time":
+      return "2026-01-31T10:00:00Z";
+    case "tel":
+      return "+41790000000";
+    default:
+      break;
+  }
+  if (rules.format === "email") {
+    return persona.email;
+  }
+  if (rules.format === "uuid") {
+    return "8f9c3c5e-3f0a-4c55-9a43-7a1d0d6f2e11";
+  }
+  if (rules.format === "uri") {
+    return "https://outcome.example.com/";
+  }
+  const min = rules.min_length ?? 1;
+  const max = rules.max_length ?? 64;
+  const base = `${field.name.replace(/[^a-z]/gi, "")}-value`;
+  return base.padEnd(Math.min(Math.max(min, base.length), max), "x").slice(0, max);
+}

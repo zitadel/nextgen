@@ -268,6 +268,43 @@ Vitest's own `provide`/`inject`. Your API has to talk to the same instance:
 start it inside the test files (in a `beforeAll`, say), configured from
 `zitadel.handle` or `zitadel.appEnv`. The entry is ESM only, as Vitest is.
 
+## Check a login change by its outcomes (preview)
+
+`zitadel-check` answers "does the login still work?" after a change to
+`.zitadel/`: a schema field, a provider's claim mapping, MFA, the sign-up
+check. It derives the checks from the configuration, so nobody writes them,
+and runs them on a throwaway local instance in a few seconds, without a
+browser:
+
+```sh
+npm i -D @zitadel/testing
+npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the last commit
+```
+
+- **New people** sign up through every way in (password, each provider) and
+  sign in again. Every required property must end up on the user, and every
+  claim a connection maps must land in its property.
+- **People who signed up before the change** (under `--baseline`) must still
+  get in. A property the change made required, which no step asks them for,
+  is a warning.
+- **The MFA floor**: with `mfa_enabled`, a sign-in that takes the skip link
+  must be refused, and every session must hold two factor types.
+
+Each check walks the real Flow API the way `<zitadel-login>` does: it fills
+every field from the rules the server sends, solves the built-in sign-up
+challenge, and registers and uses a passkey with a software authenticator.
+Every OIDC connection is pointed at an IdP double that answers at once; for
+a known provider (`google`, `entra`, `github`) it sends only that provider's
+claims, so a mapping to a claim the provider never sends fails as it would in
+production. The double proves Zitadel's mapping, not the real provider's
+configuration. Use `--server <url>` to check on an instance you run, and
+`--json` for a machine-readable report. The same is available as
+`runOutcomeChecks()` from `@zitadel/testing/outcomes`.
+
+`pnpm run demo:outcomes` in this package runs six example changes, a good and
+a broken version of three everyday edits, against
+[`examples/login-outcomes/base`](examples/login-outcomes/base).
+
 ## API
 
 ```ts
