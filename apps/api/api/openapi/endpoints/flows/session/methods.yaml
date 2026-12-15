@@ -52,6 +52,8 @@ get:
         - att.already_handed_off
         - att.invalid_state
         - att.not_completed
+        - att.proof_rejected
+        - att.stale_challenge
         - flow.restart_required
         - flow.sso_user_schema_mismatch
         - inv.project_unclaimed
@@ -87,6 +89,7 @@ get:
         - dep.not_found
         - flow.not_found
         - idp.not_found
+        - inv.not_found
         - rel.not_found
         - user.not_found
       x-zitadel-status-override: true

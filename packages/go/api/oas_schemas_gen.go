@@ -44832,6 +44832,7 @@ type GetFlowStepForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type               GetFlowStepForbiddenType
 	InvInviterNotAdmin InvInviterNotAdmin
+	UserRootProtected  UserRootProtected
 }
 
 // GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
@@ -44840,11 +44841,17 @@ type GetFlowStepForbiddenType string
 // Possible values for GetFlowStepForbiddenType.
 const (
 	InvInviterNotAdminGetFlowStepForbidden GetFlowStepForbiddenType = "inv.inviter_not_admin"
+	UserRootProtectedGetFlowStepForbidden  GetFlowStepForbiddenType = "user.root_protected"
 )
 
 // IsInvInviterNotAdmin reports whether GetFlowStepForbidden is InvInviterNotAdmin.
 func (s GetFlowStepForbidden) IsInvInviterNotAdmin() bool {
 	return s.Type == InvInviterNotAdminGetFlowStepForbidden
+}
+
+// IsUserRootProtected reports whether GetFlowStepForbidden is UserRootProtected.
+func (s GetFlowStepForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedGetFlowStepForbidden
 }
 
 // SetInvInviterNotAdmin sets GetFlowStepForbidden to InvInviterNotAdmin.
@@ -44865,6 +44872,27 @@ func (s GetFlowStepForbidden) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok 
 func NewInvInviterNotAdminGetFlowStepForbidden(v InvInviterNotAdmin) GetFlowStepForbidden {
 	var s GetFlowStepForbidden
 	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetUserRootProtected sets GetFlowStepForbidden to UserRootProtected.
+func (s *GetFlowStepForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedGetFlowStepForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if GetFlowStepForbidden is UserRootProtected.
+func (s GetFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedGetFlowStepForbidden returns new GetFlowStepForbidden from UserRootProtected.
+func NewUserRootProtectedGetFlowStepForbidden(v UserRootProtected) GetFlowStepForbidden {
+	var s GetFlowStepForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 

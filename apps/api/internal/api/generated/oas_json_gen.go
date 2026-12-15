@@ -82411,6 +82411,22 @@ func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedGetFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -82440,6 +82456,9 @@ func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "inv.inviter_not_admin":
 					s.Type = InvInviterNotAdminGetFlowStepForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedGetFlowStepForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -82456,6 +82475,10 @@ func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case InvInviterNotAdminGetFlowStepForbidden:
 		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedGetFlowStepForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
