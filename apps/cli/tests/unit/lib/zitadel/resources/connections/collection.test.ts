@@ -355,7 +355,7 @@ describe("Connections.enable", () => {
       [
         "password",
         withStepChanged(aLoginFlow({ userSchema: "customers" }), "password", HAND_EDIT),
-        "Add google to its sso_providers, and route sso_authenticated to the step a sign-in ends on, sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
+        "Add google to its sso_providers, and route sso_authenticated to the step its submit goes to, sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
       ],
       [
         "sso-conflict",

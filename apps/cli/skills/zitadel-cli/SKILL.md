@@ -1099,8 +1099,8 @@ sign-in to a passkey step, because a provider alone is one factor:
 | Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
 
 The `passkey` action on `identifier` stays on `done`. Any other flow, and a
-flow that already ends a provider sign-in on `done`, ends every provider
-sign-in on `done`.
+flow whose provider sign-ins already end on `done` with none on `passkey`,
+ends every provider sign-in on `done`.
 
 Every `auth-method` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept

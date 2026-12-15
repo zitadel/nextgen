@@ -574,7 +574,7 @@ export class Connections extends Collection<Connection> {
       return {
         severity: "warning",
         message:
-          `${lead} Add ${slug} to its sso_providers, and route sso_authenticated to the step a sign-in ends on, ` +
+          `${lead} Add ${slug} to its sso_providers, and route sso_authenticated to the step its submit goes to, ` +
           "sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
       };
     }

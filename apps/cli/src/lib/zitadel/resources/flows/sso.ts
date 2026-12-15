@@ -371,9 +371,12 @@ export class SsoGenerator {
    * A provider sign-in alone is one factor, so in a `password-passkey` flow it
    * goes to a passkey step, as a password does. The flow is recognized by where
    * its two password steps submit to, not by what the passkey steps offer, so
-   * one whose `skip` actions were removed is still recognized. A flow that
-   * already ends a provider sign-in on the terminal keeps ending it there, so
-   * enabling a provider again, or a second one, rewrites no route.
+   * one whose `skip` actions were removed is still recognized. A flow whose
+   * provider sign-ins end on the terminal, with none on the passkey step, keeps
+   * ending them there, so enabling a provider again, or a second one, rewrites
+   * no route. One step the developer routed to the terminal does not count
+   * once another goes to the passkey step, or the steps the edit wrote would
+   * be reported as edited by hand.
    *
    * @param flow - The flow.
    * @returns The ends; all the terminal for any other flow.
@@ -386,9 +389,10 @@ export class SsoGenerator {
       const target = SsoGenerator.stepNamed(flow.steps, from)?.transitions?.submit?.target;
       return target === to && SsoGenerator.stepNamed(flow.steps, to) !== undefined;
     };
-    const endsOnTerminal = flow.steps.some((step) => {
-      return step.transitions?.sso_authenticated?.target === terminal;
+    const signIns = flow.steps.map((step) => {
+      return step.transitions?.sso_authenticated?.target;
     });
+    const endsOnTerminal = signIns.includes(terminal) && !signIns.includes(PASSKEY_STEP);
     const asksForPasskey =
       submitsTo(PASSWORD_STEP, PASSKEY_STEP) &&
       submitsTo(REGISTER_PASSWORD_STEP, REGISTER_PASSKEY_STEP);

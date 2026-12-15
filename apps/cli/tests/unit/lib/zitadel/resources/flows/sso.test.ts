@@ -735,6 +735,26 @@ describe("SsoGenerator.withProvider", () => {
     });
   });
 
+  describe("with a password step routed to done by hand in a password-passkey flow", () => {
+    it("leaves only that step alone when a second provider is enabled", () => {
+      const routed = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "done" },
+          },
+        };
+      });
+
+      const edit = new SsoGenerator(aFlow(routed)).withProvider(ACME, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([
+        { step: "password", region: "steps.password", reason: "hand-edited" },
+      ]);
+    });
+  });
+
   describe("with a flow that does not serve login", () => {
     it("routes no sign-in from the conflict step", () => {
       const { document } = new SsoGenerator(aFlow(REGISTER_ONLY)).withProvider(

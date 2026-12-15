@@ -130,7 +130,7 @@ const DEFAULT_CONNECTION = {
  * What the command warns when it leaves a hand-edited password step alone.
  */
 const HAND_EDITED_WARNING =
-  ".zitadel/flows/default-login.json steps.password has been edited by hand, so it was left alone. Add google to its sso_providers, and route sso_authenticated to the step a sign-in ends on, sso_user_not_found to register-sso and user_already_exists to sso-conflict.";
+  ".zitadel/flows/default-login.json steps.password has been edited by hand, so it was left alone. Add google to its sso_providers, and route sso_authenticated to the step its submit goes to, sso_user_not_found to register-sso and user_already_exists to sso-conflict.";
 
 /**
  * What the command warns when a flag differs from the connection it keeps.
