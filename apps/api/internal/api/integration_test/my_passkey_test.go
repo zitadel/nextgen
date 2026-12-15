@@ -258,4 +258,44 @@ func TestMyPasskeys(t *testing.T) {
 		require.IsType(t, &api.UpdateMyPasskeyForbidden{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.UpdateMyPasskeyForbidden).Type))
 	})
+
+	t.Run("a removal without the CSRF header is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		client := signedIn(t, userID)
+		id := register(t, userID)
+		register(t, userID)
+		client.SetOmitCSRF(true)
+
+		resp := remove(t, client, id)
+
+		require.IsType(t, &api.DeleteMyPasskeyForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.DeleteMyPasskeyForbidden).Type))
+		assert.Contains(t, remaining(t, client), id)
+	})
+
+	t.Run("another project's id is refused and nothing changes", func(t *testing.T) {
+		t.Parallel()
+		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		other := api.NewOptProjectID(api.ProjectID(elsewhere.ID))
+		userID := newUser(t)
+		client := signedIn(t, userID)
+		id := register(t, userID)
+		register(t, userID)
+		before := listed(t, client)[id].Name
+
+		renamed, err := client.UpdateMyPasskey(t.Context(), &api.UpdateMyPasskeyRequest{Name: "Work laptop"},
+			api.UpdateMyPasskeyParams{PasskeyID: api.PasskeyID(id), ProjectID: other})
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasskeyForbidden{}, renamed, helpers.MustMarshal(t, renamed))
+		assert.Equal(t, api.ErrorCode("sess.project_mismatch"), api.ErrorCode(renamed.(*api.UpdateMyPasskeyForbidden).Type))
+
+		removed, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{PasskeyID: api.PasskeyID(id), ProjectID: other})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeleteMyPasskeyForbidden{}, removed, helpers.MustMarshal(t, removed))
+		assert.Equal(t, api.ErrorCode("sess.project_mismatch"), api.ErrorCode(removed.(*api.DeleteMyPasskeyForbidden).Type))
+
+		assert.Equal(t, before, listed(t, client)[id].Name)
+	})
 }

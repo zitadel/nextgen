@@ -586,6 +586,58 @@ func TestPersonalAccessTokensEndWithThePassword(t *testing.T) {
 	}
 }
 
+// Removing a passkey on the platform project ends the person's personal access
+// tokens too, and one auth.token.revoked names how many ended.
+func TestPersonalAccessTokensEndWithARemovedPasskey(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	listOwn := func(t *testing.T, pat createdPAT) int {
+		t.Helper()
+		status, _ := bearerCall(t, pat.Token, http.MethodGet, personalAccessTokens, "")
+		return status
+	}
+	register := func(t *testing.T, userID string) string {
+		t.Helper()
+		id := "upk_" + helpers.RandString(10)
+		require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+			ID:           id,
+			ProjectID:    platform.ID,
+			UserID:       userID,
+			CredentialID: helpers.RandString(20),
+			PublicKey:    []byte("key"),
+			Transports:   []string{},
+		}))
+		return id
+	}
+
+	_, session := personOn(t, harness.SeedProjectAdmin)
+	cookie := sessionCookieOf(t, session)
+	passkeyID := register(t, *session.UserID)
+	register(t, *session.UserID)
+	first := createPAT(t, cookie, "personal_access_token.read")
+	second := createPAT(t, cookie, "personal_access_token.read", "user.read")
+	_, bystander := personOn(t, harness.SeedProjectAdmin)
+	untouched := createPAT(t, sessionCookieOf(t, bystander), "personal_access_token.read")
+	require.Equal(t, http.StatusOK, listOwn(t, first))
+	require.Equal(t, http.StatusOK, listOwn(t, second))
+
+	status, body := consoleCall(t, cookie, http.MethodDelete, "/users/me/passkeys/"+passkeyID, "")
+	require.Equal(t, http.StatusNoContent, status, body)
+
+	assert.Equal(t, http.StatusUnauthorized, listOwn(t, first))
+	assert.Equal(t, http.StatusUnauthorized, listOwn(t, second))
+	assert.Equal(t, http.StatusOK, listOwn(t, untouched), "another person's PAT is not theirs to end")
+
+	events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
+		ProjectID:  platform.ID,
+		EventTypes: []string{string(domain.EventTypeAuthTokenRevoked)},
+		UserID:     *session.UserID,
+	})
+	require.NoError(t, err)
+	require.Len(t, events.Events, 1, "one event stands for every token that ended")
+	assert.JSONEq(t, `{"reason":"passkey_removed","type":"personal_access_token","count":2}`, string(events.Events[0].Payload))
+}
+
 // A password set also stops what could create a new token: no credential
 // from before it creates one, a Console session or a token issued in one,
 // until its person signs in again (ADR 095 §3). Without this the token the
