@@ -361,6 +361,7 @@ func writeErrorResponses(
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
 	unlisted := map[string][]string{}
+	overridden := map[string]bool{}
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -432,6 +433,9 @@ func writeErrorResponses(
 		handWrittenCodes := map[int][]string{}
 		for _, errorCode := range errorCodes {
 			status := responseStatus(statuses, endpoint.operationID, errorCode.Code)
+			if _, ok := operationStatuses[endpoint.operationID][errorCode.Code]; ok {
+				overridden[endpoint.operationID+" "+errorCode.Code] = true
+			}
 			if handWritten, ok := customized[status]; ok {
 				if !handWritten.admits(errorCode.Code) {
 					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
@@ -502,6 +506,10 @@ func writeErrorResponses(
 	}
 	reportFaults(faults)
 	if err := unlistedError(unlisted); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
+		fail()
+	}
+	if err := unusedStatusError(overridden); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
 		fail()
 	}
@@ -1326,6 +1334,25 @@ func responseStatus(statuses map[string]int, operationID, code string) int {
 		return status
 	}
 	return errorstatus.For(statuses, code)
+}
+
+// unusedStatusError reports each operationStatuses entry that no operation and
+// code matched, keyed "<operationId> <code>" in used, or nil when all did. Such
+// an entry is left behind by a rename, and its code moves back without a word.
+func unusedStatusError(used map[string]bool) error {
+	var unused []string
+	for operationID, codes := range operationStatuses {
+		for code := range codes {
+			if key := operationID + " " + code; !used[key] {
+				unused = append(unused, key)
+			}
+		}
+	}
+	if len(unused) == 0 {
+		return nil
+	}
+	slices.Sort(unused)
+	return fmt.Errorf("operationStatuses entries match no operation and code: %s", strings.Join(unused, ", "))
 }
 
 // operationExcludedErrors drops internal sentinels from the generated default

@@ -284,22 +284,48 @@ func (f *frame) caughtBy(cond ast.Expr) []caughtError {
 }
 
 // setsOwnCause reports whether the constructor makes its errors a cause of its
-// own, rather than none or one the caller passes: a sentinel built by it
-// matches by that cause too, so it does not catch the code.
+// own: a sentinel built by it matches by that cause too, so it does not catch
+// the code. Only nil or a parameter handed to newError is no own cause; setting
+// Parent any other way counts as one.
 func (a *analyzer) setsOwnCause(constructor *types.Func) bool {
 	info := a.funcs[constructor.Origin()]
 	if info == nil {
 		return true
 	}
+	typeInfo := info.pkg.TypesInfo
+	params := map[types.Object]bool{}
+	if sig, ok := constructor.Origin().Type().(*types.Signature); ok {
+		for v := range sig.Params().Variables() {
+			params[v] = true
+		}
+	}
 	own := false
 	ast.Inspect(info.decl.Body, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok || len(call.Args) == 0 {
-			return true
-		}
-		if name, ok := call.Fun.(*ast.Ident); ok && name.Name == "newError" {
-			if _, passed := call.Args[len(call.Args)-1].(*ast.Ident); !passed {
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			switch fun := ast.Unparen(n.Fun).(type) {
+			case *ast.Ident:
+				if fun.Name == "newError" && len(n.Args) > 0 {
+					cause := ast.Unparen(n.Args[len(n.Args)-1])
+					ident, ok := cause.(*ast.Ident)
+					if !typeInfo.Types[cause].IsNil() && (!ok || !params[typeInfo.Uses[ident]]) {
+						own = true
+					}
+				}
+			case *ast.SelectorExpr:
+				if fun.Sel.Name == "WithParent" {
+					own = true
+				}
+			}
+		case *ast.KeyValueExpr:
+			if key, ok := n.Key.(*ast.Ident); ok && key.Name == "Parent" {
 				own = true
+			}
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				if field, ok := lhs.(*ast.SelectorExpr); ok && field.Sel.Name == "Parent" {
+					own = true
+				}
 			}
 		}
 		return true
@@ -1184,7 +1210,7 @@ func returnsError(fn *types.Func) bool {
 // keepsConstant reports whether the parameter v still holds value throughout
 // the function: nothing writes to it, except a strings.TrimSpace of itself that
 // leaves the value as it was. A write through a pointer cannot be followed, so
-// taking the address counts as one.
+// taking the address counts as one, as does calling a pointer-receiver method.
 func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
 	typeInfo := info.pkg.TypesInfo
 	isParam := func(e ast.Expr) bool {
@@ -1224,6 +1250,16 @@ func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
 		case *ast.UnaryExpr:
 			if n.Op == token.AND && isParam(n.X) {
 				kept = false
+			}
+		case *ast.SelectorExpr:
+			selection := typeInfo.Selections[n]
+			if selection == nil || selection.Kind() != types.MethodVal || !isParam(n.X) {
+				break
+			}
+			if sig, ok := selection.Obj().Type().(*types.Signature); ok {
+				if _, pointer := sig.Recv().Type().(*types.Pointer); pointer {
+					kept = false
+				}
 			}
 		}
 		return kept

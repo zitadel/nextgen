@@ -82,7 +82,7 @@ taxonomy and producer contract:
 - Set `x-zitadel-status-override: true` on a hand-written error response its handler answers
   with another status than `internal/api` maps; the code stays listed at its mapped status too.
 - A handler that answers one code with its own status names it in `operationStatuses`
-  (`gen_openapi_errors`), which moves the code to that status for that operation.
+  (`gen_openapi_errors`), which moves the code to that status for that operation; an unused entry fails generation.
 - `components/examples/errors/` holds one example per error code, also from
   `gen_openapi_errors`; the error sets `$ref` it so the bundle carries it once.
 - Never hand-edit either.

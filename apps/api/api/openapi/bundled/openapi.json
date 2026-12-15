@@ -12928,7 +12928,7 @@
             }
           },
           "400": {
-            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.",
+            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing`, `dep.variables_not_secret`, `evt.invalid`, `req.invalid` or `var.document_too_deep`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -45157,7 +45157,7 @@
     },
     "headers": {
       "retry-after": {
-        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself; a 429 from a proxy or edge in\nfront of it may come without one.\n",
+        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself, except `flow.rate_limited`; a\n429 from a proxy or edge in front of it may come without one.\n",
         "required": false,
         "schema": {
           "type": "integer",
