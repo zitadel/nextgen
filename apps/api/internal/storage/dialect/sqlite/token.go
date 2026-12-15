@@ -43,10 +43,13 @@ WHERE t.project_id = ? AND t.token_id = ?`
 	getTokenWithSessionStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
 	t.session_id, t.oidc_session_id, t.saml_session_id,
 	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
-	s.id, s.token_id, s.expires_at
+	s.id, s.token_id, s.expires_at,
+	COALESCE(u.status = 'active', 0)
 FROM tokens t
 LEFT JOIN sessions s
 	ON s.project_id = t.project_id AND s.id = t.session_id
+LEFT JOIN users u
+	ON u.project_id = s.project_id AND u.id = s.user_id
 WHERE t.project_id = ? AND t.token_id = ?`
 )
 
@@ -212,8 +215,9 @@ func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, to
 			sessionID        sql.NullString
 			sessionTokenID   sql.NullString
 			sessionExpiresAt sql.NullInt64
+			userActive       bool
 		)
-		token, err := scanTokenWith(rows, &sessionID, &sessionTokenID, &sessionExpiresAt)
+		token, err := scanTokenWith(rows, &sessionID, &sessionTokenID, &sessionExpiresAt, &userActive)
 		if err != nil {
 			return result{}, err
 		}
@@ -226,6 +230,7 @@ func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, to
 			if sessionExpiresAt.Valid {
 				status.ExpiresAt = timeFromUnixNano(sessionExpiresAt.Int64)
 			}
+			status.UserActive = userActive
 		}
 		return result{token: token, status: status}, nil
 	})

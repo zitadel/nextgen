@@ -644,8 +644,7 @@ func TestGrantService_CreateLocators(t *testing.T) {
 		t.Run("unclaimed project cannot grant a foreign principal by "+name, func(t *testing.T) {
 			t.Parallel()
 			svc := newMockedGrantService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetProjectByID(gomock.Any(), "proj_customer").Return(&domain.Project{ID: "proj_customer"}, nil)
-				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_customer").Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetProject(gomock.Any(), "proj_customer", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_customer"}, nil)
 			})
 			input.ProjectID = "proj_customer"
 			input.Relation = "viewer"
@@ -933,8 +932,7 @@ func testManagedGrant(id, principalID string) *domain.AuthzAssignment {
 // expectClaimedProject answers projectIsClaimed with yes: the project exists
 // and has an active owning team.
 func expectClaimedProject(s *servicemocks.MockAllStatements, projectID string) {
-	s.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil)
-	s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), projectID).Return(domain.NewClaimTeamAssignment(projectID, "team_owner"), nil)
+	s.EXPECT().GetProject(gomock.Any(), projectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: projectID, OwningTeamID: "team_owner"}, nil)
 }
 
 func expectActiveUserPrincipal(s *servicemocks.MockAllStatements, userID string) {

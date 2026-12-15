@@ -154,6 +154,17 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 	if err != nil {
 		return nil, err
 	}
+	// HandleSessionCookie already joined users.status onto the session lookup.
+	// Short-circuit deactivated/deleted users before querying operator status
+	// or authorized projects, and skip the redundant UserActive query below
+	// when the joined status already confirmed the user is active.
+	userActiveVerified := false
+	if status, hasStatus := sessionTokenStatusFromContext(ctx); hasStatus {
+		if !status.UserActive {
+			return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
+		}
+		userActiveVerified = true
+	}
 	scope, _ := GetScopeContext(ctx)
 	operator, err := h.platformOperator(ctx, scope)
 	if err != nil {
@@ -164,12 +175,13 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 	}
 
 	req := service.ListAuthorizedProjectsRequest{
-		HomeProjectID: self.ProjectID(),
-		UserID:        self.UserID(),
-		NameContains:  params.NameContains.Value,
-		Order:         string(params.Order.Value),
-		Limit:         int(params.Limit.Value),
-		PageToken:     string(params.PageToken.Value),
+		HomeProjectID:      self.ProjectID(),
+		UserID:             self.UserID(),
+		NameContains:       params.NameContains.Value,
+		Order:              string(params.Order.Value),
+		Limit:              int(params.Limit.Value),
+		PageToken:          string(params.PageToken.Value),
+		UserActiveVerified: userActiveVerified,
 	}
 	if params.ExcludePlatform.Value {
 		req.ExcludeProjectID = domain.ReservedPlatformProjectID(h.platformProjectID)

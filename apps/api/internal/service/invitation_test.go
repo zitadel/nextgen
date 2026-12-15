@@ -241,8 +241,7 @@ func TestInvitationService_Create(t *testing.T) {
 			platform: grantPlatformProjID,
 			input:    projectMemberInput("viewer"),
 			setup: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID}, nil)
-				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), invitationProjectID).Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetProject(gomock.Any(), invitationProjectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: invitationProjectID}, nil)
 			},
 			wantErr: domain.ErrInvitationProjectUnclaimed(),
 		},

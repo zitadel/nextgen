@@ -1073,4 +1073,75 @@ func TestEventStatements_InsertEvents(t *testing.T) {
 		assert.ErrorAs(t, err, &notFound, "failed batch must not leave partial rows")
 	})
 }
+
+func TestEventStatements_ListEventsByValues(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		projectID, _ := uniqueEventIDs(t)
+		ensureEventProject(t, d.stmts, projectID)
+
+		// Insert interleaved events across three categories so ordering and
+		// cross-arm pagination are exercised on both dialects.
+		e1 := sampleEvent(projectID, "evt-byval-1")
+		e1.Category = domain.EventCategoryAuth
+		require.NoError(t, d.stmts.InsertEvent(ctx, e1))
+
+		e2 := sampleEvent(projectID, "evt-byval-2")
+		e2.Category = domain.EventCategoryEntity
+		require.NoError(t, d.stmts.InsertEvent(ctx, e2))
+
+		e3 := sampleEvent(projectID, "evt-byval-3")
+		e3.Category = domain.EventCategoryAdmin
+		require.NoError(t, d.stmts.InsertEvent(ctx, e3))
+
+		e4 := sampleEvent(projectID, "evt-byval-4")
+		e4.Category = domain.EventCategoryAuth
+		require.NoError(t, d.stmts.InsertEvent(ctx, e4))
+
+		e5 := sampleEvent(projectID, "evt-byval-5")
+		e5.Category = domain.EventCategoryEntity
+		require.NoError(t, d.stmts.InsertEvent(ctx, e5))
+
+		// Empty values returns an empty page.
+		empty, err := d.stmts.ListEventsByValues(ctx, events.ListOptions(projectID, 10), domain.EventFieldCategory, nil)
+		require.NoError(t, err)
+		assert.Empty(t, empty.Items)
+		assert.Empty(t, empty.NextCursor)
+
+		// Single value delegates cleanly.
+		oneCat, err := d.stmts.ListEventsByValues(ctx, events.ListOptions(projectID, 10), domain.EventFieldCategory, []string{string(domain.EventCategoryAdmin)})
+		require.NoError(t, err)
+		require.Len(t, oneCat.Items, 1)
+		assert.Equal(t, e3.ID, oneCat.Items[0].ID)
+
+		// Multi-value (with duplicate value deduplicated), DESC keyset pagination.
+		descOpts := func(limit uint32, cursor []byte) *database.ListOptions[domain.EventField] {
+			opts := events.ListOptions(projectID, limit)
+			opts.Pagination.OrderBy = events.CreatedAtDesc()
+			opts.Pagination.Cursor = cursor
+			return opts
+		}
+		cats := []string{string(domain.EventCategoryAuth), string(domain.EventCategoryEntity), string(domain.EventCategoryAuth)}
+		page1, err := d.stmts.ListEventsByValues(ctx, descOpts(2, nil), domain.EventFieldCategory, cats)
+		require.NoError(t, err)
+		require.Len(t, page1.Items, 2)
+		assert.Equal(t, []string{e5.ID, e4.ID}, []string{page1.Items[0].ID, page1.Items[1].ID})
+		require.NotEmpty(t, page1.NextCursor)
+
+		page2, err := d.stmts.ListEventsByValues(ctx, descOpts(2, page1.NextCursor), domain.EventFieldCategory, cats)
+		require.NoError(t, err)
+		require.Len(t, page2.Items, 2)
+		assert.Equal(t, []string{e2.ID, e1.ID}, []string{page2.Items[0].ID, page2.Items[1].ID})
+		assert.Empty(t, page2.NextCursor)
+
+		// ASC ordering across arms.
+		ascPage, err := d.stmts.ListEventsByValues(ctx, events.ListOptions(projectID, 10), domain.EventFieldCategory, cats)
+		require.NoError(t, err)
+		require.Len(t, ascPage.Items, 4)
+		assert.Equal(t, []string{e1.ID, e2.ID, e4.ID, e5.ID}, []string{
+			ascPage.Items[0].ID, ascPage.Items[1].ID, ascPage.Items[2].ID, ascPage.Items[3].ID,
+		})
+	})
+}
+
 func ptr[T any](v T) *T { return &v }

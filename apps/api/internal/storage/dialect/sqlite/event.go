@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -199,6 +200,66 @@ func (e eventStatements) ListEvents(ctx context.Context, filter *database.ListOp
 		Items:      items,
 		NextCursor: nextCursor,
 	}, nil
+}
+
+// ListEventsByValues implements [service.EventStatements]. Each distinct value
+// runs as its own ordered, limited index-range subquery arm in a single
+// UNION ALL query so SQLite walks each arm's index range up to the page probe
+// limit and merges the bounded arms in one statement.
+func (e eventStatements) ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error) {
+	distinct := uniqueStrings(values)
+	if len(distinct) == 0 {
+		return &database.ListResult[*domain.Event]{Items: []*domain.Event{}}, nil
+	}
+	if len(distinct) == 1 {
+		sub := *opts
+		sub.Filter = database.And(opts.Filter, database.Equal(database.Col(field), distinct[0]))
+		return e.ListEvents(ctx, &sub)
+	}
+	items, nextCursor, err := pagination.Page(opts.Pagination, events.Schema, func(limit uint32) ([]*domain.Event, error) {
+		var compiler statementCompiler
+		for i, value := range distinct {
+			if i > 0 {
+				compiler.WriteString(" UNION ALL ")
+			}
+			arm := opts.WithLimit(limit)
+			arm.Filter = database.And(opts.Filter, database.Equal(database.Col(field), value))
+			compiler.WriteString("SELECT * FROM (")
+			if err := compileRead(&compiler, eventQuery, arm, events.Schema); err != nil {
+				return nil, err
+			}
+			compiler.WriteByte(')')
+		}
+		compileOrderBy(&compiler, opts.Pagination.OrderBy, events.Schema)
+		compileLimit(&compiler, limit)
+		rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		defer rows.Close()
+		items, err := collectRows(rows, scanEvent)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		return items, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &database.ListResult[*domain.Event]{
+		Items:      items,
+		NextCursor: nextCursor,
+	}, nil
+}
+
+func uniqueStrings(values []string) []string {
+	distinct := make([]string, 0, len(values))
+	for _, v := range values {
+		if !slices.Contains(distinct, v) {
+			distinct = append(distinct, v)
+		}
+	}
+	return distinct
 }
 
 // ScanEvents implements [service.EventStatements]. It reads the rows of one

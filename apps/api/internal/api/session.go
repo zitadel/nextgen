@@ -185,6 +185,14 @@ func (h Handler) mySession(ctx context.Context, projectID api.OptProjectID, with
 	if err := holdSessionToProject(sessionToken, projectID); err != nil {
 		return nil, err
 	}
+	if status, hasStatus := sessionTokenStatusFromContext(ctx); hasStatus {
+		if !status.Exists {
+			return nil, domain.ErrSessionNotFound()
+		}
+		if status.CurrentTokenID != sessionToken.TokenID || time.Now().After(status.ExpiresAt) {
+			return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
+		}
+	}
 	session, err := h.sessionService.Get(ctx, service.GetSessionInput{
 		ProjectID:        sessionToken.ProjectID,
 		SessionID:        gu.Value(sessionToken.SessionID),

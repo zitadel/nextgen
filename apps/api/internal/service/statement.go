@@ -586,12 +586,14 @@ type TeamMembershipStatements interface {
 // }
 
 // SessionTokenStatus is the live session header joined onto a session token
-// lookup so session-cookie endpoints (CSRF, logout) can verify liveness in the
-// same round trip without running a second GetSessionByID join.
+// lookup so session-cookie endpoints (CSRF, logout, listMyProjects) can verify
+// liveness and user activity in the same round trip without running a second
+// query.
 type SessionTokenStatus struct {
 	Exists         bool
 	CurrentTokenID string
 	ExpiresAt      time.Time
+	UserActive     bool
 }
 
 type TokenStatements interface {
@@ -1441,6 +1443,11 @@ type EventStatements interface {
 	InsertEvents(ctx context.Context, events []*domain.Event) error
 	GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error)
 	ListEvents(ctx context.Context, filter *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error)
+	// ListEventsByValues serves one keyset page of the events whose field is
+	// any of values in a single statement, combining one ordered, limited
+	// index-range arm per distinct value via UNION ALL and applying the outer
+	// ORDER BY and LIMIT.
+	ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error)
 	// ScanEvents reads the rows of one index range, within, in its order and
 	// no further than its limit, and says of each whether it satisfies match
 	// (events.ScanEach): how a filter no index holds is tried over a bounded

@@ -643,4 +643,47 @@ func TestMySessionEndpointsUseJoinedSessionTokenStatus(t *testing.T) {
 		_, ok := res.(*api.RevokeMySessionNoContent)
 		require.True(t, ok)
 	})
+
+	t.Run("GetMySession fast-fails superseded token without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_newer",
+			ExpiresAt:      time.Now().Add(time.Hour),
+		})
+		_, err := h.GetMySession(ctx, api.GetMySessionParams{})
+		require.Error(t, err)
+		require.True(t, errors.Is(err, domain.ErrAuthUnauthorized(nil)))
+	})
+
+	t.Run("GetMySession fast-fails expired session without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_current",
+			ExpiresAt:      time.Now().Add(-time.Minute),
+		})
+		_, err := h.GetMySession(ctx, api.GetMySessionParams{})
+		require.Error(t, err)
+		require.True(t, errors.Is(err, domain.ErrAuthUnauthorized(nil)))
+	})
+
+	t.Run("GetMySession fast-fails missing session as sess.not_found without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{Exists: false})
+		_, err := h.GetMySession(ctx, api.GetMySessionParams{})
+		require.ErrorIs(t, err, domain.ErrSessionNotFound())
+	})
 }

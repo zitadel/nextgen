@@ -133,12 +133,17 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 	}
 	stmts := h.pool.Statements()
 	r := resolverFromContext(ctx)
-	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
+	dec, path, err := checkProjectAccessPath(ctx, r, stmts, projectID, opRead, nil)
 	if err != nil {
 		return false, mapCeilingError(err, eventsAccess, opRead, nil)
 	}
 	if err := mapAuthzDecision(dec, eventsAccess, opRead); err != nil {
 		return false, err
+	}
+	// A platform operator administers every project (ADR 075 §3), so skip the
+	// second admin check when the operator path already allowed the read.
+	if path == resolver.PathPlatformOperator {
+		return true, nil
 	}
 	admin, err := checkProjectAccess(ctx, r, stmts, projectID, opAdminRead, nil)
 	if err != nil {

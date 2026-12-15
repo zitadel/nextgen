@@ -313,8 +313,7 @@ func TestInvitationService_Accept(t *testing.T) {
 			name:      "an unclaimed project",
 			createdBy: new("user_admin"),
 			setup: func(s *servicemocks.MockAllStatements, _ *domain.Invitation) {
-				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID}, nil)
-				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), invitationProjectID).Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetProject(gomock.Any(), invitationProjectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: invitationProjectID}, nil)
 			},
 			wantErr: domain.ErrInvitationProjectUnclaimed(),
 		},

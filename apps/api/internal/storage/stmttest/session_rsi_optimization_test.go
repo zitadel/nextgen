@@ -28,10 +28,18 @@ func TestTokenStatements_GetTokenWithSession(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, exchanged.TokenID, tok.TokenID)
 		assert.True(t, status.Exists)
+		assert.True(t, status.UserActive)
 		assert.Equal(t, exchanged.TokenID, status.CurrentTokenID)
 		assert.WithinDuration(t, exchanged.ExpiresAt, status.ExpiresAt, time.Second)
 
-		// A project token has no linked session -> Exists is false.
+		// Deactivating the user flips UserActive to false on the same session token.
+		require.NoError(t, d.stmts.DeactivateUser(ctx, projectID, user.ID))
+		_, inactiveStatus, err := d.stmts.GetTokenWithSession(ctx, projectID, exchanged.TokenID)
+		require.NoError(t, err)
+		assert.True(t, inactiveStatus.Exists)
+		assert.False(t, inactiveStatus.UserActive)
+
+		// A project token has no linked session -> Exists and UserActive are false.
 		projectTok := &domain.Token{
 			ProjectID: projectID,
 			Type:      domain.TokenTypeProjectToken,
@@ -42,6 +50,7 @@ func TestTokenStatements_GetTokenWithSession(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, projectTok.TokenID, gotProjTok.TokenID)
 		assert.False(t, projStatus.Exists)
+		assert.False(t, projStatus.UserActive)
 
 		// Missing token returns NoRowFoundError.
 		_, _, err = d.stmts.GetTokenWithSession(ctx, projectID, "tkn_missing")
