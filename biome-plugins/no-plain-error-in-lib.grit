@@ -8,5 +8,5 @@ language js
 `class $name extends Error { $body }` as $class where {
   $filename <: r".*/apps/cli/src/lib/.*",
   not $filename <: r".*/apps/cli/src/lib/(?:errors|lib-error)\.ts$",
-  register_diagnostic(span=$class, message="Extend ZitadelLibError, not Error: state a `reason` and a `code`, and word the reason in src/cli/core/error-support/.", severity="error")
+  register_diagnostic(span=$class, message="Extend ZitadelLibError, not Error: state a `reason` and a `code`, and word the reason in src/cli/core/error-support.ts.", severity="error")
 }

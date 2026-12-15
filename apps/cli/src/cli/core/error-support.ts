@@ -409,15 +409,14 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
       "names this schema. Check that the flow's user_schema names the schema's objectType.",
   },
   "no-provider": (error: ConfigError) => {
-    const names = (listed: unknown) => {
-      return Array.isArray(listed) && listed.length > 0 ? listed.join(", ") : "none";
-    };
+    const { offered, connections } = error.details;
 
     return {
       hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
       values: {
-        offered: names(error.details.offered),
-        connections: names(error.details.connections),
+        offered: Array.isArray(offered) && offered.length > 0 ? offered.join(", ") : "none",
+        connections:
+          Array.isArray(connections) && connections.length > 0 ? connections.join(", ") : "none",
       },
     };
   },

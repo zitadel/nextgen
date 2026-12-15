@@ -335,7 +335,8 @@
 - Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
   `no-plain-error-in-lib` Biome rule rejects a class under `src/lib` that extends `Error`.
 - The `no-hint-in-lib` Biome rule rejects a `ZitadelError`, `hint` or `nextCommands` under
-  `src/lib`; `lib/errors.ts` and `lib/ui`, `lib/consent`, `lib/suggestion` are exempt.
+  `src/lib`; `lib/errors.ts`, `lib/ui`, `lib/consent`, `lib/suggestion` and
+  `zitadel/resources/branding/types.ts` (a design's label, not an error hint) are exempt.
 
 ## Telemetry
 
