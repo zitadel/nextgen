@@ -413,6 +413,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListMyTeamsOperation: []string{
 		"team.read",
 	},
+	ListPlatformAdminsOperation: []string{
+		"platform.read",
+	},
 	ListPlatformBrandingOperation: []string{
 		"branding.read",
 	},
@@ -711,6 +714,7 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateDeploymentOperation:               []string{},
 	CreateInvitationOperation:               []string{},
 	CreateMyPersonalAccessTokenOperation:    []string{},
+	CreatePlatformAdminOperation:            []string{},
 	CreatePlatformDeploymentOperation:       []string{},
 	CreatePlatformTeamOperation:             []string{},
 	CreatePlatformTeamMembershipOperation:   []string{},
@@ -719,6 +723,7 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateTeamOperation:                     []string{},
 	CreateTeamMembershipOperation:           []string{},
 	CreateUserOperation:                     []string{},
+	DeletePlatformAdminOperation:            []string{},
 	DeletePlatformTeamMembershipOperation:   []string{},
 	DeletePlatformTeamRoleOperation:         []string{},
 	DeletePlatformUserOperation:             []string{},
@@ -795,6 +800,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListMyProjectsOperation:                 []string{},
 	ListMySessionsOperation:                 []string{},
 	ListMyTeamsOperation:                    []string{},
+	ListPlatformAdminsOperation:             []string{},
 	ListPlatformBrandingOperation:           []string{},
 	ListPlatformDeploymentsOperation:        []string{},
 	ListPlatformEventsOperation:             []string{},
@@ -842,7 +848,9 @@ var operationRolesSessionCookie = map[string][]string{
 	RollbackPlatformDeploymentOperation:     []string{},
 	SearchOperation:                         []string{},
 	SetPlatformTeamRoleOperation:            []string{},
+	SetPlatformUserPasswordOperation:        []string{},
 	SetTeamRoleOperation:                    []string{},
+	SetUserPasswordOperation:                []string{},
 	UpdateMyPlatformUserOperation:           []string{},
 	UpdateMyUserOperation:                   []string{},
 	UpdatePlatformOperation:                 []string{},

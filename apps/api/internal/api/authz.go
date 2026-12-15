@@ -102,7 +102,7 @@ type resourceAccess struct {
 	// identity provider and an application. On the reserved platform project
 	// a person writes it only as a platform admin, since an admin there
 	// who is not one could otherwise publish an identity provider and sign in
-	// as an operator (ADR 094 §5, decided on 2026-12-02). Origins and
+	// as a platform admin (ADR 094 §5, decided on 2026-12-02). Origins and
 	// deployments, which the Console's session writes there, keep admin.
 	signsIn bool
 	// object, when set, is the catalog type a by-id Check names instead of
@@ -581,6 +581,9 @@ func (h *Handler) requirePlatformAdminForSignIn(ctx context.Context, res resourc
 		denied := res.denied()
 		return denied.WithMessage(denied.Message + ": the platform project's sign-in configuration is written by platform admins" + platformAdminsHint)
 	}
+	// ADR 098 §3 puts this write in the own-session class; it stays open to
+	// a platform admin's token until the Console writes the sign-in
+	// configuration, as decided for step 3b.
 	return nil
 }
 

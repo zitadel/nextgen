@@ -449,6 +449,25 @@ type Handler interface {
 	//
 	// POST /platform/users/me/personal_access_tokens
 	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
+	// CreatePlatformAdmin implements createPlatformAdmin operation.
+	//
+	// Makes an active user of the platform project a platform admin, who then holds `admin` on every team
+	// and project of the deployment ([ADR 098] §3). Writes a `role_assignment.created` event in the
+	// platform project with the caller as its actor and the authorization path `platform_admin`. A user
+	// who already is one is answered as they are, `200`, with no event.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+	// token answers `401`; an older sign-in answers `403 auth.sign_in_required`, and the person signs in
+	// again. Cookie requests follow that scheme's CSRF rules.
+	//
+	// A user who is not in the platform project answers `404 platform.admin_user_not_found`, one who is
+	// not active `409 platform.admin_user_not_active`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	//
+	// POST /platform/admins
+	CreatePlatformAdmin(ctx context.Context, req *CreatePlatformAdminRequest) (CreatePlatformAdminRes, error)
 	// CreatePlatformAuthAttempt implements createPlatformAuthAttempt operation.
 	//
 	// Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
@@ -1104,6 +1123,24 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeletePlatformAdmin implements deletePlatformAdmin operation.
+	//
+	// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
+	// request; what they did as one stays ([ADR 098] §3). Writes a `role_assignment.deleted` event in the
+	// platform project. There is no last-admin guard: the root account can always make another.
+	//
+	// A platform admin the deployment's configuration names (the root account, or a user in
+	// `platform.operators`) is configuration's to remove: `409 platform.admin_from_configuration`. A user
+	// who is no platform admin answers `404 platform.admin_not_found`.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+	// token answers `401`; an older sign-in answers `403 auth.sign_in_required`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	//
+	// DELETE /platform/admins/{user_id}
+	DeletePlatformAdmin(ctx context.Context, params DeletePlatformAdminParams) (DeletePlatformAdminRes, error)
 	// DeletePlatformTeamMembership implements deletePlatformTeamMembership operation.
 	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
@@ -2554,6 +2591,20 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
+	// ListPlatformAdmins implements listPlatformAdmins operation.
+	//
+	// Lists the deployment's platform admins: the users of the platform project who hold `admin` on the
+	// platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
+	// first, with `root: true`; `grantor` says whether configuration or the API made each one.
+	//
+	// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
+	// A token issued on an identity assertion never holds `platform.read`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// GET /platform/admins
+	ListPlatformAdmins(ctx context.Context) (ListPlatformAdminsRes, error)
 	// ListPlatformBranding implements listPlatformBranding operation.
 	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
@@ -4045,6 +4096,10 @@ type Handler interface {
 	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 	// records it, with `reason` `password_set` and the `count` of tokens that ended.
 	//
+	// On the platform project a platform admin sets a person's password only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
 	// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
@@ -4140,6 +4195,10 @@ type Handler interface {
 	// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
 	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 	// records it, with `reason` `password_set` and the `count` of tokens that ended.
+	//
+	// On the platform project a platform admin sets a person's password only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and

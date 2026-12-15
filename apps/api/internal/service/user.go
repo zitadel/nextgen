@@ -96,6 +96,9 @@ type PatchMyUserInput struct {
 	// Attributes is the partial attribute patch; nil values delete. The
 	// schema pointer is not self-service: it stays where it is.
 	Attributes map[string]any
+	// IdentifierChange, when set, is asked before a patch that changes what
+	// a sign-in identifies the user by, as on PatchUserInput.
+	IdentifierChange func(ctx context.Context) error
 }
 
 type ListUsersInput struct {
@@ -1156,9 +1159,10 @@ func (s *userService) PatchMyUser(ctx context.Context, input PatchMyUserInput) (
 	defer end(&err)
 
 	return s.PatchUser(ctx, PatchUserInput{
-		ProjectID:  input.Self.ProjectID(),
-		UserID:     input.Self.UserID(),
-		Attributes: input.Attributes,
+		ProjectID:        input.Self.ProjectID(),
+		UserID:           input.Self.UserID(),
+		Attributes:       input.Attributes,
+		IdentifierChange: input.IdentifierChange,
 	})
 }
 

@@ -90,6 +90,10 @@
       "description": "Previews are the preview URLs that are live. A deployment to a URL\nmatching one of the project's preview patterns creates or renews its\npreview. These operations list previews and remove one before it expires.\n"
     },
     {
+      "name": "Platform",
+      "description": "The deployment's platform: its platform admins, the users of the\nplatform project who hold `admin` on the platform and so on every team\nand project. These operations list them, and make or end one with a\nfresh console sign-in.\n"
+    },
+    {
       "name": "Role assignments",
       "description": "Role assignments give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\ndelete role assignments. There is no operation to change an assignment's\nrole yet.\n"
     },
@@ -1173,7 +1177,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Set a user's password",
-        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n",
+        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nOn the platform project a platform admin sets a person's password only\nfrom their own console session, signed in within the last 15 minutes,\nand never with a token: otherwise the call answers\n`auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n",
         "tags": [
           "Users"
         ],
@@ -1201,6 +1205,9 @@
             "oauth2": [
               "user.set_password"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -2355,6 +2362,222 @@
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform/admins": {
+      "get": {
+        "operationId": "listPlatformAdmins",
+        "x-zitadel-availability": "platform",
+        "summary": "List the platform admins",
+        "description": "Lists the deployment's platform admins: the users of the platform project\nwho hold `admin` on the platform, and so on every team and project\n([ADR 098](https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md) §3,\n[ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nThe root account comes first, with `root: true`; `grantor` says whether\nconfiguration or the API made each one.\n\nOnly a platform admin lists them (`403 platform.permission_denied`,\nreason `platform_admins_only`). A token issued on an identity assertion\nnever holds `platform.read`.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "platform.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The platform admins.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-platform-admins-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/listPlatformAdmins-forbidden",
+            "description": "The caller is no platform admin, or the token lacks `platform.read`."
+          },
+          "404": {
+            "$ref": "#/components/responses/listPlatformAdmins-not-found",
+            "description": "The deployment has no platform project."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPlatformAdmin",
+        "x-zitadel-availability": "platform",
+        "summary": "Make a user a platform admin",
+        "description": "Makes an active user of the platform project a platform admin, who then\nholds `admin` on every team and project of the deployment\n([ADR 098](https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md) §3).\nWrites a `role_assignment.created` event in the platform project with the\ncaller as its actor and the authorization path `platform_admin`. A user\nwho already is one is answered as they are, `200`, with no event.\n\nOnly a platform admin calls it, and only from their own console session,\nsigned in within the last 15 minutes and after their password was last\nset. The operation takes the session cookie alone, so a token answers\n`401`; an older sign-in answers `403 auth.sign_in_required`, and the\nperson signs in again. Cookie requests follow that scheme's CSRF rules.\n\nA user who is not in the platform project answers\n`404 platform.admin_user_not_found`, one who is not active\n`409 platform.admin_user_not_active`.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-platform-admin-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The user already is a platform admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/platform-admin"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The user is now a platform admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/platform-admin"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createPlatformAdmin-bad-request",
+            "description": "The request names no user id."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session token."
+          },
+          "403": {
+            "$ref": "#/components/responses/createPlatformAdmin-forbidden",
+            "description": "The caller is no platform admin, or did not sign in to this session within the last 15 minutes."
+          },
+          "404": {
+            "$ref": "#/components/responses/createPlatformAdmin-not-found",
+            "description": "The deployment has no platform project, or the user is not in it."
+          },
+          "409": {
+            "$ref": "#/components/responses/createPlatformAdmin-conflict",
+            "description": "The user is not active."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform/admins/{user_id}": {
+      "delete": {
+        "operationId": "deletePlatformAdmin",
+        "x-zitadel-availability": "platform",
+        "summary": "End a user's platform admin",
+        "description": "Ends a user's platform admin. Their sessions and tokens lose the reach it\ngave on their next request; what they did as one stays\n([ADR 098](https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md) §3).\nWrites a `role_assignment.deleted` event in the platform project. There is\nno last-admin guard: the root account can always make another.\n\nA platform admin the deployment's configuration names (the root account,\nor a user in `platform.operators`) is configuration's to remove:\n`409 platform.admin_from_configuration`. A user who is no platform admin\nanswers `404 platform.admin_not_found`.\n\nOnly a platform admin calls it, and only from their own console session,\nsigned in within the last 15 minutes and after their password was last\nset. The operation takes the session cookie alone, so a token answers\n`401`; an older sign-in answers `403 auth.sign_in_required`.\n",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The user is no platform admin any more."
+          },
+          "400": {
+            "$ref": "#/components/responses/deletePlatformAdmin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session token."
+          },
+          "403": {
+            "$ref": "#/components/responses/deletePlatformAdmin-forbidden",
+            "description": "The caller is no platform admin, or did not sign in to this session within the last 15 minutes."
+          },
+          "404": {
+            "$ref": "#/components/responses/deletePlatformAdmin-not-found",
+            "description": "The deployment has no platform project, or the user is no platform admin."
+          },
+          "409": {
+            "$ref": "#/components/responses/deletePlatformAdmin-conflict",
+            "description": "Configuration names this platform admin."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -15122,7 +15345,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Set a user's password on the platform",
-        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n\nThe platform's own `setUserPassword`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nOn the platform project a platform admin sets a person's password only\nfrom their own console session, signed in within the last 15 minutes,\nand never with a token: otherwise the call answers\n`auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n\nThe platform's own `setUserPassword`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -15147,6 +15370,9 @@
             "oauth2": [
               "user.set_password"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -27707,6 +27933,7 @@
               "team_membership.create": "Permission to add users to teams",
               "team_membership.write": "Permission to change the roles of team members",
               "team_membership.delete": "Permission to remove members from teams",
+              "platform.read": "Permission to read the platform's own settings, such as its admins",
               "flow_definition.read": "Permission to read flow definitions",
               "flow_definition.write": "Permission to create and manage flow definitions",
               "flow_definition.delete": "Permission to delete flow definitions",
@@ -27775,6 +28002,7 @@
               "team_membership.create": "Permission to add users to teams",
               "team_membership.write": "Permission to change the roles of team members",
               "team_membership.delete": "Permission to remove members from teams",
+              "platform.read": "Permission to read the platform's own settings, such as its admins",
               "flow_definition.read": "Permission to read flow definitions",
               "flow_definition.write": "Permission to create and manage flow definitions",
               "flow_definition.delete": "Permission to delete flow definitions",
@@ -28540,6 +28768,26 @@
             ]
           }
         }
+      },
+      "auth-sign_in_required": {
+        "description": "Sign in to the console again, then repeat the request: this operation needs your own session, signed in within the last 15 minutes.\n\nError code: auth.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "auth.sign_in_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "user-root_protected": {
         "description": "The root account is managed by configuration only\n\nError code: user.root_protected\n",
@@ -29844,6 +30092,219 @@
             ]
           }
         }
+      },
+      "platform-admin": {
+        "type": "object",
+        "title": "PlatformAdmin",
+        "description": "A platform admin: a user of the platform project who holds `admin` on the\nplatform, and so on every team and project of the deployment.\n",
+        "additionalProperties": false,
+        "required": [
+          "user_id",
+          "root",
+          "grantor",
+          "role_assignment_id",
+          "created_at"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "The user, in the platform project.",
+            "example": "user_01JQ8B4M6V5H2T9X0K3N7R1C4D"
+          },
+          "root": {
+            "type": "boolean",
+            "description": "Whether this is the root account, the deployment's last-resort\nplatform admin that configuration names in `platform.root_user_id`.\n"
+          },
+          "grantor": {
+            "type": "string",
+            "enum": [
+              "config",
+              "user"
+            ],
+            "description": "`config`: the deployment's configuration names them, and only it\nremoves them. `user`: a platform admin made them one through the API;\nthe `role_assignment.created` event names who.\n"
+          },
+          "role_assignment_id": {
+            "type": "string",
+            "description": "The role assignment that makes them a platform admin."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they became a platform admin."
+          }
+        }
+      },
+      "list-platform-admins-response": {
+        "type": "object",
+        "title": "ListPlatformAdminsResponse",
+        "additionalProperties": false,
+        "required": [
+          "platform_admins"
+        ],
+        "properties": {
+          "platform_admins": {
+            "type": "array",
+            "description": "Every platform admin, the root account first, then by when they became one.",
+            "items": {
+              "$ref": "#/components/schemas/platform-admin"
+            }
+          }
+        }
+      },
+      "platform-permission_denied": {
+        "description": "Only a platform admin may do this.\n\nError code: platform.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "req-not_found": {
+        "description": "No API operation matches this path.\n\nError code: req.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "req.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "create-platform-admin-request": {
+        "type": "object",
+        "title": "CreatePlatformAdminRequest",
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "An active user of the platform project.",
+            "example": "user_01JQ8B4M6V5H2T9X0K3N7R1C4D"
+          }
+        }
+      },
+      "platform-admin_invalid": {
+        "description": "The request is invalid.\n\nError code: platform.admin_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.admin_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "platform-admin_not_found": {
+        "description": "The user is not a platform admin.\n\nError code: platform.admin_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.admin_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "platform-admin_user_not_found": {
+        "description": "No user of the platform project has this id: only a user of the platform project becomes a platform admin.\n\nError code: platform.admin_user_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.admin_user_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "platform-admin_from_configuration": {
+        "description": "The deployment's configuration names this platform admin (platform.root_user_id or platform.operators): remove them there.\n\nError code: platform.admin_from_configuration\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.admin_from_configuration"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "platform-admin_user_not_active": {
+        "description": "The user is not active, so they cannot become a platform admin.\n\nError code: platform.admin_user_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.admin_user_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "auth-method": {
         "x-meta-schema": true,
@@ -42351,6 +42812,14 @@
           },
           "role": {
             "type": "string"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The type of object the role is on, such as `project`, `team` or\n`platform` for the built-in roles, or an object type of the project's\nown role catalog. Absent on events recorded before it was added.\n"
+          },
+          "team_id": {
+            "type": "string",
+            "description": "The team the role is limited to: a role on a team, or a project role\nheld through that team. Absent when the role is not limited to a team.\n"
           }
         }
       },
@@ -44286,6 +44755,13 @@
           "message": "The service could not complete the request right now. Try again."
         }
       },
+      "auth-sign_in_required": {
+        "summary": "auth.sign_in_required",
+        "value": {
+          "code": "auth.sign_in_required",
+          "message": "Sign in to the console again, then repeat the request: this operation needs your own session, signed in within the last 15 minutes."
+        }
+      },
       "user-root_protected": {
         "summary": "user.root_protected",
         "value": {
@@ -44473,6 +44949,55 @@
         "value": {
           "code": "tkn.pat_not_found",
           "message": "personal access token not found"
+        }
+      },
+      "platform-permission_denied": {
+        "summary": "platform.permission_denied",
+        "value": {
+          "code": "platform.permission_denied",
+          "message": "Only a platform admin may do this."
+        }
+      },
+      "req-not_found": {
+        "summary": "req.not_found",
+        "value": {
+          "code": "req.not_found",
+          "message": "No API operation matches this path."
+        }
+      },
+      "platform-admin_invalid": {
+        "summary": "platform.admin_invalid",
+        "value": {
+          "code": "platform.admin_invalid",
+          "message": "The request is invalid."
+        }
+      },
+      "platform-admin_not_found": {
+        "summary": "platform.admin_not_found",
+        "value": {
+          "code": "platform.admin_not_found",
+          "message": "The user is not a platform admin."
+        }
+      },
+      "platform-admin_user_not_found": {
+        "summary": "platform.admin_user_not_found",
+        "value": {
+          "code": "platform.admin_user_not_found",
+          "message": "No user of the platform project has this id: only a user of the platform project becomes a platform admin."
+        }
+      },
+      "platform-admin_from_configuration": {
+        "summary": "platform.admin_from_configuration",
+        "value": {
+          "code": "platform.admin_from_configuration",
+          "message": "The deployment's configuration names this platform admin (platform.root_user_id or platform.operators): remove them there."
+        }
+      },
+      "platform-admin_user_not_active": {
+        "summary": "platform.admin_user_not_active",
+        "value": {
+          "code": "platform.admin_user_not_active",
+          "message": "The user is not active, so they cannot become a platform admin."
         }
       },
       "proj-missing_id": {
@@ -45865,6 +46390,9 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 },
                 {
@@ -45877,6 +46405,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
@@ -45891,6 +46420,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -46157,6 +46689,9 @@
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 },
                 {
@@ -46167,6 +46702,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
@@ -46175,6 +46711,9 @@
             "examples": {
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -46395,6 +46934,9 @@
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 },
                 {
@@ -46405,6 +46947,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
@@ -46413,6 +46956,9 @@
             "examples": {
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -46572,6 +47118,9 @@
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 },
                 {
@@ -46582,6 +47131,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
@@ -46590,6 +47140,9 @@
             "examples": {
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -46810,6 +47363,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
@@ -46822,6 +47378,9 @@
                   "$ref": "#/components/schemas/proj-preview_not_live"
                 },
                 {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 },
                 {
@@ -46831,16 +47390,21 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
                   "user.permission_denied": "#/components/schemas/user-permission_denied",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
             "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
               },
@@ -46852,6 +47416,9 @@
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -47827,6 +48394,340 @@
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "listPlatformAdmins-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "platform.permission_denied": "#/components/schemas/platform-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "platform.permission_denied": {
+                "$ref": "#/components/examples/platform-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "listPlatformAdmins-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/req-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "req.not_found": "#/components/schemas/req-not_found"
+                }
+              }
+            },
+            "examples": {
+              "req.not_found": {
+                "$ref": "#/components/examples/req-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createPlatformAdmin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-admin_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "platform.admin_invalid": "#/components/schemas/platform-admin_invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "platform.admin_invalid": {
+                "$ref": "#/components/examples/platform-admin_invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "createPlatformAdmin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "platform.permission_denied": "#/components/schemas/platform-permission_denied",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "platform.permission_denied": {
+                "$ref": "#/components/examples/platform-permission_denied"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "createPlatformAdmin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/platform-admin_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-admin_user_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/req-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "platform.admin_not_found": "#/components/schemas/platform-admin_not_found",
+                  "platform.admin_user_not_found": "#/components/schemas/platform-admin_user_not_found",
+                  "req.not_found": "#/components/schemas/req-not_found"
+                }
+              }
+            },
+            "examples": {
+              "platform.admin_not_found": {
+                "$ref": "#/components/examples/platform-admin_not_found"
+              },
+              "platform.admin_user_not_found": {
+                "$ref": "#/components/examples/platform-admin_user_not_found"
+              },
+              "req.not_found": {
+                "$ref": "#/components/examples/req-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createPlatformAdmin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/platform-admin_from_configuration"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-admin_user_not_active"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "platform.admin_from_configuration": "#/components/schemas/platform-admin_from_configuration",
+                  "platform.admin_user_not_active": "#/components/schemas/platform-admin_user_not_active"
+                }
+              }
+            },
+            "examples": {
+              "platform.admin_from_configuration": {
+                "$ref": "#/components/examples/platform-admin_from_configuration"
+              },
+              "platform.admin_user_not_active": {
+                "$ref": "#/components/examples/platform-admin_user_not_active"
+              }
+            }
+          }
+        }
+      },
+      "deletePlatformAdmin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deletePlatformAdmin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "platform.permission_denied": "#/components/schemas/platform-permission_denied",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "platform.permission_denied": {
+                "$ref": "#/components/examples/platform-permission_denied"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deletePlatformAdmin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/platform-admin_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/req-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "platform.admin_not_found": "#/components/schemas/platform-admin_not_found",
+                  "req.not_found": "#/components/schemas/req-not_found"
+                }
+              }
+            },
+            "examples": {
+              "platform.admin_not_found": {
+                "$ref": "#/components/examples/platform-admin_not_found"
+              },
+              "req.not_found": {
+                "$ref": "#/components/examples/req-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deletePlatformAdmin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/platform-admin_from_configuration"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "platform.admin_from_configuration": "#/components/schemas/platform-admin_from_configuration"
+                }
+              }
+            },
+            "examples": {
+              "platform.admin_from_configuration": {
+                "$ref": "#/components/examples/platform-admin_from_configuration"
               }
             }
           }

@@ -51,6 +51,7 @@ var platformOwnAccess = map[string]resourceAccess{
 	"sessionAccess":        sessionAccess,
 	"teamAccess":           teamAccess,
 	"userAccess":           userAccess,
+	"platformAdminAccess":  platformAdminAccess,
 }
 
 // deniedCodes names resources by their denial, as the contract's rows do.
@@ -275,7 +276,7 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 			reserved := domain.PlatformProjectID
 
 			asked, askedOperator, err := gateAs(t, true, reserved, reserved, res, opWrite, true, true)
-			assert.NoError(t, err, "an operator writes the platform project's configuration")
+			assert.NoError(t, err, "a platform admin writes the platform project's configuration")
 			assert.Equal(t, []string{editor, admin}, asked)
 			assert.Equal(t, res.signsIn, askedOperator)
 

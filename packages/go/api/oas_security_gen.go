@@ -246,6 +246,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListMyTeamsOperation: []string{
 		"team.read",
 	},
+	ListPlatformAdminsOperation: []string{
+		"platform.read",
+	},
 	ListPoliciesOperation: []string{
 		"policy.read",
 	},
@@ -412,10 +415,12 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateDeploymentOperation:            []string{},
 	CreateInvitationOperation:            []string{},
 	CreateMyPersonalAccessTokenOperation: []string{},
+	CreatePlatformAdminOperation:         []string{},
 	CreateRoleAssignmentOperation:        []string{},
 	CreateTeamOperation:                  []string{},
 	CreateTeamMembershipOperation:        []string{},
 	CreateUserOperation:                  []string{},
+	DeletePlatformAdminOperation:         []string{},
 	DeleteRoleAssignmentOperation:        []string{},
 	DeleteTeamMembershipOperation:        []string{},
 	DeleteTeamRoleOperation:              []string{},
@@ -459,6 +464,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListMyProjectsOperation:              []string{},
 	ListMySessionsOperation:              []string{},
 	ListMyTeamsOperation:                 []string{},
+	ListPlatformAdminsOperation:          []string{},
 	ListPoliciesOperation:                []string{},
 	ListPolicyRevisionsOperation:         []string{},
 	ListProjectMembersOperation:          []string{},
@@ -484,6 +490,7 @@ var operationRolesSessionCookie = map[string][]string{
 	RollbackDeploymentOperation:          []string{},
 	SearchOperation:                      []string{},
 	SetTeamRoleOperation:                 []string{},
+	SetUserPasswordOperation:             []string{},
 	UpdateMyUserOperation:                []string{},
 	UpdateProjectOperation:               []string{},
 	UpdateTeamOperation:                  []string{},

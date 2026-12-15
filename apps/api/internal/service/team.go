@@ -815,11 +815,7 @@ func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID st
 		}
 	}
 	for _, role := range deactivation.RevokedRoles {
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, role, domain.RoleAssignmentDeletedPayload{
-			PrincipalType: role.PrincipalType.String(),
-			PrincipalID:   role.PrincipalID,
-			Role:          role.Relation,
-		}); err != nil {
+		if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, role, domain.NewRoleAssignmentDeletedPayload(role)); err != nil {
 			return err
 		}
 	}
@@ -982,11 +978,7 @@ func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, ro
 		if err := stmts.CreateAuthzAssignment(ctx, given); err != nil {
 			return err
 		}
-		return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, given, domain.RoleAssignmentCreatedPayload{
-			PrincipalType: given.PrincipalType.String(),
-			PrincipalID:   given.PrincipalID,
-			Role:          given.Relation,
-		})
+		return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, given, domain.NewRoleAssignmentCreatedPayload(given))
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {

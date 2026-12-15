@@ -93,6 +93,24 @@ func TestReconcilePlatformAdminsSQLite(t *testing.T) {
 		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentDeleted))
 	})
 
+	t.Run("listing an admin the API granted makes the row configuration's", func(t *testing.T) {
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, platform, []string{"user_carol"}))
+		active, err := stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationPlatformAdmin)
+		require.NoError(t, err)
+		require.Len(t, active, 1)
+		assert.Equal(t, "user_carol", active[0].PrincipalID)
+		require.NotNil(t, active[0].GrantorType, "the API removes only rows it granted")
+		assert.Equal(t, domain.AuthzGrantorTypeConfig, *active[0].GrantorType)
+
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, platform, nil))
+		assert.Empty(t, operators(), "dropping them from the list now ends it")
+		require.NoError(t, stmts.CreateAuthzAssignment(ctx, func() *domain.AuthzAssignment {
+			a := domain.NewPlatformAdminAssignment(platform, "user_carol")
+			a.GrantorType = nil
+			return a
+		}()))
+	})
+
 	t.Run("a deployment without a platform project has nothing to reconcile", func(t *testing.T) {
 		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, "", []string{"user_alice"}))
 		assert.ElementsMatch(t, []string{"user_carol"}, operators())
