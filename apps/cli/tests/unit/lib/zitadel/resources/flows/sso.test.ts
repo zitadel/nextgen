@@ -756,13 +756,84 @@ describe("SsoGenerator.withProvider", () => {
           reason: "routes-kept",
           routes: ["sso_authenticated"],
         },
+        {
+          step: "passkey",
+          region: "steps.passkey",
+          reason: "skips-passkey",
+          routes: ["password.sso_authenticated"],
+        },
       ]);
+    });
+
+    it("names the route when the same provider is enabled again", () => {
+      const routed = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "done" },
+          },
+        };
+      });
+
+      const edit = new SsoGenerator(aFlow(routed)).withProvider(GOOGLE, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([
+        {
+          step: "passkey",
+          region: "steps.passkey",
+          reason: "skips-passkey",
+          routes: ["password.sso_authenticated"],
+        },
+      ]);
+    });
+  });
+
+  describe("with a password-passkey flow routed to the passkey step only by a provider", () => {
+    it("keeps routing there once the password step is gone", () => {
+      const shipped = withoutStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password");
+
+      const document = enabled(shipped, ACME);
+
+      expect(routesIn(document)["sso-conflict"]?.sso_authenticated).toBe("passkey");
+    });
+  });
+
+  describe("with a password-passkey flow without a register-passkey step", () => {
+    it("ends a new provider user on done", () => {
+      const shipped = withoutStep(PASSWORD_PASSKEY, "register-passkey");
+
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document)["register-sso"]?.submit).toBe("done");
+    });
+  });
+
+  describe("with a password-passkey flow that has an action named callback", () => {
+    it("still routes a provider sign-in to the passkey step", () => {
+      const shipped = withStep(PASSWORD_PASSKEY, "passkey", (step) => {
+        return {
+          ...step,
+          actions: [...listAt(step, "actions"), { name: "callback", kind: "navigate" }],
+          transitions: { ...objectAt(step, "transitions"), callback: { target: "done" } },
+        };
+      });
+
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document).identifier?.sso_authenticated).toBe("passkey");
     });
   });
 
   describe("with a password-passkey flow whose registration was removed", () => {
     it("routes a provider sign-in to the passkey step", () => {
-      const shipped = withoutStep(PASSWORD_PASSKEY, "register-password");
+      const retargeted = withStep(PASSWORD_PASSKEY, "register", (step) => {
+        return {
+          ...step,
+          transitions: { ...objectAt(step, "transitions"), submit: { target: "password" } },
+        };
+      });
+      const shipped = withoutStep(retargeted, "register-password");
 
       const document = enabled(shipped, GOOGLE);
 
@@ -1144,7 +1215,12 @@ describe("SsoGenerator.withProvider", () => {
       const { skipped } = new SsoGenerator(aFlow(flow)).withProvider(GOOGLE, BOTH_METHODS);
 
       expect(skipped).toEqual([
-        { step: "password", region: "steps.password", reason: "hand-edited" },
+        {
+          step: "password",
+          region: "steps.password",
+          reason: "hand-edited",
+          signIn: "done",
+        },
       ]);
     });
 
@@ -1211,7 +1287,15 @@ describe("SsoGenerator.withProvider", () => {
     it.each(["identifier", "register"])("does not name the %s step as left alone", (step) => {
       const { skipped } = new SsoGenerator(aFlow(flow)).withProvider(ACME, BOTH_METHODS);
 
-      expect(skipped).not.toContainEqual({ step, region: `steps.${step}`, reason: "hand-edited" });
+      const handEdited = skipped.filter((region) => {
+        return region.reason === "hand-edited";
+      });
+
+      expect(
+        handEdited.map((region) => {
+          return region.step;
+        }),
+      ).not.toContain(step);
     });
 
     it("still offers the provider on the step", () => {

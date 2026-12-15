@@ -1100,7 +1100,8 @@ sign-in to a passkey step, because a provider alone is one factor:
 
 The `passkey` action on `identifier` stays on `done`. Any other flow, and a
 flow whose provider sign-ins already end on `done` with none on `passkey`,
-ends every provider sign-in on `done`.
+ends every provider sign-in on `done`. In a flow with a `passkey` step, a
+warning in `data.notices` names each route that still ends without it.
 
 Every `auth-method` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept

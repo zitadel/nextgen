@@ -205,10 +205,12 @@ export class SsoGenerator {
     );
     const document: JsonObject = { ...flow, steps: placed.steps };
 
+    const skipped = [...placed.skipped, ...SsoGenerator.passkeySkips(placed.steps, ends.terminal)];
+
     if (isDeepStrictEqual(document, flow)) {
-      return { document: flow, changed: false, skipped: placed.skipped };
+      return { document: flow, changed: false, skipped };
     }
-    return { document, changed: true, skipped: placed.skipped };
+    return { document, changed: true, skipped };
   }
 
   /**
@@ -379,8 +381,8 @@ export class SsoGenerator {
    * A provider sign-in alone is one factor, so in a `password-passkey` flow it
    * goes to a passkey step, as a password does. The flow has a `passkey` step
    * that the password step submits to, or that a provider sign-in already goes
-   * to, so one whose registration or password step was changed or removed is
-   * still recognized. A new user goes to `register-passkey` when the flow has
+   * to. Once a provider sign-in goes there, the flow is still recognized when its
+   * registration or password step is changed or removed. A new user goes to `register-passkey` when the flow has
    * it. A flow whose provider sign-ins all end on the terminal keeps ending
    * them there. The previous CLI's `callback` counts as a provider sign-in.
    *
@@ -392,7 +394,12 @@ export class SsoGenerator {
     // so the caller never reaches here without one.
     const terminal = SsoGenerator.terminalStep(flow) ?? DONE_STEP;
     const signIns = flow.steps.map((step) => {
-      return (step.transitions?.sso_authenticated ?? step.transitions?.callback)?.target;
+      // As in the legacy rename, an action named `callback` is not the outcome.
+      const isAction = step.actions?.some((action) => {
+        return action.name === "callback";
+      });
+      const legacy = isAction ? undefined : step.transitions?.callback;
+      return (step.transitions?.sso_authenticated ?? legacy)?.target;
     });
     const password = SsoGenerator.stepNamed(flow.steps, PASSWORD_STEP);
     const routedToPasskey = signIns.includes(PASSKEY_STEP);
@@ -405,6 +412,46 @@ export class SsoGenerator {
     }
     const registers = SsoGenerator.stepNamed(flow.steps, REGISTER_PASSKEY_STEP) !== undefined;
     return { signIn: PASSKEY_STEP, signUp: registers ? REGISTER_PASSKEY_STEP : terminal, terminal };
+  }
+
+  /**
+   * The provider routes that end a sign-in without the passkey step the flow
+   * has. A passkey action that ends it is not one.
+   *
+   * @param steps - The flow's steps, as edited.
+   * @param terminal - The step a completed sign-in ends at.
+   * @returns One region naming those routes, or none.
+   */
+  private static passkeySkips(
+    steps: readonly JsonObject[],
+    terminal: StepName,
+  ): readonly SkippedRegion[] {
+    if (SsoGenerator.stepNamed(steps, PASSKEY_STEP) === undefined) {
+      return [];
+    }
+    const routes = steps.flatMap((step) => {
+      const name = String(step.name);
+      const transitions = objectAt(step, "transitions");
+      const outcomes = ["sso_authenticated"];
+      // Their `submit` finishes a provider round trip too.
+      if (name === REGISTER_SSO_STEP || name === SSO_CONFLICT_STEP) {
+        outcomes.push("submit");
+      }
+      return outcomes
+        .filter((outcome) => {
+          const route = transitions[outcome];
+          return isJsonObject(route) && route.target === terminal;
+        })
+        .map((outcome) => {
+          return `${name}.${outcome}`;
+        });
+    });
+    if (routes.length === 0) {
+      return [];
+    }
+    return [
+      { step: PASSKEY_STEP, region: `steps.${PASSKEY_STEP}`, reason: "skips-passkey", routes },
+    ];
   }
 
   /**
@@ -494,7 +541,7 @@ export class SsoGenerator {
    * @param name - The step.
    * @returns The skipped region.
    */
-  private static handEdited(name: StepName): SkippedRegion {
+  private static handEdited(name: StepName): SkippedRegion & { readonly reason: "hand-edited" } {
     return { step: name, region: `steps.${name}`, reason: "hand-edited" };
   }
 
@@ -539,7 +586,7 @@ export class SsoGenerator {
       return SsoGenerator.isShippedPasswordStep(password, way);
     });
     if (!shipped) {
-      return { steps, skipped: [SsoGenerator.handEdited(PASSWORD_STEP)] };
+      return { steps, skipped: [{ ...SsoGenerator.handEdited(PASSWORD_STEP), signIn }] };
     }
     // Every provider the entry steps carry, not only the one named: a project
     // enabled before the password step offered providers has several to catch up.
@@ -616,24 +663,30 @@ export class SsoGenerator {
     login: StepName | undefined,
     ends: Ends,
   ): readonly GeneratedStep[] {
-    const earlierConflicts = [true, false].flatMap((usesPassword) => {
-      return [true, false].map((usesPasskey) => {
-        const methods: EnabledMethods = { password: usesPassword, passkey: usesPasskey };
-        return SsoGenerator.ssoConflictStep(slug, methods, login, ends);
-      });
-    });
     // A flow with routes of both kinds keeps the steps still on the terminal.
     const onTerminal: Ends = {
       signIn: ends.terminal,
       signUp: ends.terminal,
       terminal: ends.terminal,
     };
+    const earlierConflicts = [ends, onTerminal].flatMap((routes) => {
+      return [true, false].flatMap((usesPassword) => {
+        return [true, false].map((usesPasskey) => {
+          const methods: EnabledMethods = { password: usesPassword, passkey: usesPasskey };
+          return SsoGenerator.ssoConflictStep(slug, methods, login, routes);
+        });
+      });
+    });
     return [
       {
         name: REGISTER_SSO_STEP,
         step: SsoGenerator.registerSsoStep(fields, ends.signUp),
         earlier: [],
-        accepted: [SsoGenerator.registerSsoStep(fields, onTerminal.signUp)],
+        // The last is what the earlier guidance had a developer write by hand.
+        accepted: [
+          SsoGenerator.registerSsoStep(fields, onTerminal.signUp),
+          SsoGenerator.registerSsoStep(fields, ends.signIn),
+        ],
       },
       {
         name: SSO_CONFLICT_STEP,
