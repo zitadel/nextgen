@@ -199,30 +199,44 @@ func (as authAttemptStatements) GetAuthAttemptByID(ctx context.Context, projectI
 
 // GetAuthAttemptByHandoffToken implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error) {
+	attempt, _, err := as.getAuthAttemptForExchange(ctx, projectID, handoffToken)
+	return attempt, err
+}
+
+func (as authAttemptStatements) getAuthAttemptForExchange(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
 	var c statementCompiler
 	c.WriteString(authAttemptGetSelect)
 	c.WriteString(" WHERE aa.project_id = ")
 	c.WriteArg(projectID)
 	c.WriteString(" AND aa.handoff_token = ")
 	c.WriteArg(handoffToken)
-	return as.getAttempt(ctx, c.String(), c.args...)
+	return as.getAttemptWithChecks(ctx, c.String(), c.args...)
 }
 
 func (as authAttemptStatements) getAttempt(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, error) {
+	attempt, _, err := as.getAttemptWithChecks(ctx, query, args...)
+	return attempt, err
+}
+
+func (as authAttemptStatements) getAttemptWithChecks(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
 	rows, err := as.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, nil, wrapError(err)
 	}
 	defer rows.Close()
 	attempt := new(domain.AuthAttempt)
-	if err := scanAuthAttemptRows(rows, attempt); err != nil {
-		return nil, err
+	verified, err := scanAuthAttemptRows(rows, attempt)
+	if err != nil {
+		return nil, nil, err
 	}
-	return attempt, nil
+	return attempt, verified, nil
 }
 
-func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
-	var found bool
+func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2session.StoredCheck, error) {
+	var (
+		found    bool
+		verified []v2session.StoredCheck
+	)
 	for rows.Next() {
 		found = true
 		var (
@@ -254,7 +268,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 			&checkID, &lastChallengedNano, &verifiedAtNano, &lastFailedAtNano, &failureCount,
 			&challengePayload, &factorPayload,
 		); err != nil {
-			return fmt.Errorf("failed to scan auth attempt: %w", err)
+			return nil, fmt.Errorf("failed to scan auth attempt: %w", err)
 		}
 		attempt.ID = attemptID
 		attempt.CreatedAt = timeFromUnixNano(createdNano)
@@ -275,7 +289,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 		if attempt.RequiredChecks == nil && requiredChecksJSON.Valid {
 			var reqInts []int64
 			if err := json.Unmarshal([]byte(requiredChecksJSON.String), &reqInts); err != nil {
-				return fmt.Errorf("failed to unmarshal required_checks: %w", err)
+				return nil, fmt.Errorf("failed to unmarshal required_checks: %w", err)
 			}
 			attempt.RequiredChecks = make([]domain.AuthCheckType, len(reqInts))
 			for i, c := range reqInts {
@@ -328,19 +342,28 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 			json.RawMessage(nullJSONBytes(factorPayload)),
 		)
 		if err != nil {
-			return fmt.Errorf("failed to unmarshal auth check: %w", err)
+			return nil, fmt.Errorf("failed to unmarshal auth check: %w", err)
 		}
 		for _, checker := range checks {
 			attempt.SetCheck(checker)
+			if f, ok := checker.(domain.AuthFactor); ok && verifiedAtNano.Valid {
+				verified = append(verified, v2session.StoredCheckFromFactor(
+					checkID.String,
+					domain.AuthCheckType(checkType.Int64),
+					verifiedAt,
+					true,
+					f,
+				))
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return wrapError(err)
+		return nil, wrapError(err)
 	}
 	if !found {
-		return domain.ErrAuthAttemptNotFound()
+		return nil, domain.ErrAuthAttemptNotFound()
 	}
-	return nil
+	return verified, nil
 }
 
 // DeleteAuthAttemptByID implements [service.AuthAttemptStatements].

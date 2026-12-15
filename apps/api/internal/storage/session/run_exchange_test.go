@@ -25,11 +25,7 @@ type fakeExchangeStore struct {
 	attemptChecks       []session.StoredCheck
 	sessionChecks       []session.StoredCheck
 	applyErr            error
-	userID              *string
-	userIDErr           error
-	updateErr           error
-	deleteErr           error
-	createTokenErr      error
+	finalizeErr         error
 	createTokenNoDelete bool // previous token id is stale (already revoked)
 
 	deletedAttempt string
@@ -40,11 +36,11 @@ type fakeExchangeStore struct {
 	releaseLookups int
 }
 
-func (f *fakeExchangeStore) GetAuthAttemptByHandoffToken(context.Context, string, []byte) (*domain.AuthAttempt, error) {
+func (f *fakeExchangeStore) GetAuthAttemptForExchange(context.Context, string, []byte) (*domain.AuthAttempt, []session.StoredCheck, error) {
 	if f.attemptErr != nil {
-		return nil, f.attemptErr
+		return nil, nil, f.attemptErr
 	}
-	return f.attempt, nil
+	return f.attempt, f.attemptChecks, nil
 }
 
 func (f *fakeExchangeStore) GetReleaseByID(context.Context, string, string) (*domain.Release, error) {
@@ -55,16 +51,16 @@ func (f *fakeExchangeStore) GetReleaseByID(context.Context, string, string) (*do
 	return f.release, nil
 }
 
-func (f *fakeExchangeStore) GetSessionByID(_ context.Context, _, sessionID string) (*domain.Session, error) {
+func (f *fakeExchangeStore) GetSessionForExchange(_ context.Context, _, sessionID string) (*domain.Session, []session.StoredCheck, error) {
 	if f.getSessionErr != nil {
-		return nil, f.getSessionErr
+		return nil, nil, f.getSessionErr
 	}
 	s, ok := f.sessions[sessionID]
 	if !ok {
-		return nil, domain.ErrSessionNotFound()
+		return nil, nil, domain.ErrSessionNotFound()
 	}
 	cp := *s
-	return &cp, nil
+	return &cp, f.sessionChecks, nil
 }
 
 func (f *fakeExchangeStore) InsertSession(_ context.Context, s *domain.Session) error {
@@ -85,43 +81,35 @@ func (f *fakeExchangeStore) InsertSession(_ context.Context, s *domain.Session) 
 	return nil
 }
 
-func (f *fakeExchangeStore) LoadVerifiedChecks(_ context.Context, _, id string, onAttempt bool) ([]session.StoredCheck, error) {
-	if onAttempt {
-		return f.attemptChecks, nil
-	}
-	_ = id
-	return f.sessionChecks, nil
-}
-
-func (f *fakeExchangeStore) ApplyExchange(_ context.Context, _, sessionID string, _ map[domain.AuthCheckType]session.StoredCheck) error {
+func (f *fakeExchangeStore) ApplyExchange(_ context.Context, _, sessionID string, _ map[domain.AuthCheckType]session.StoredCheck, _ bool) error {
 	f.appliedOn = sessionID
 	return f.applyErr
 }
 
-func (f *fakeExchangeStore) UserIDFromLastVerifiedChecks(context.Context, string, map[domain.AuthCheckType]session.StoredCheck) (*string, error) {
-	return f.userID, f.userIDErr
-}
-
-func (f *fakeExchangeStore) UpdateSessionAfterExchange(_ context.Context, _, _ string, _ *string, ttl time.Duration) error {
-	f.updatedTTL = ttl
-	return f.updateErr
-}
-
-func (f *fakeExchangeStore) DeleteAuthAttempt(_ context.Context, _, attemptID string) error {
-	f.deletedAttempt = attemptID
-	return f.deleteErr
-}
-
-func (f *fakeExchangeStore) CreateSessionToken(_ context.Context, s *domain.Session, previousTokenID string) (bool, error) {
-	f.tokenPrev = previousTokenID
-	if f.createTokenErr != nil {
-		return false, f.createTokenErr
+func (f *fakeExchangeStore) FinalizeExchange(_ context.Context, in session.FinalizeExchangeInput) (*session.FinalizeExchangeOutput, error) {
+	f.updatedTTL = in.TTL
+	f.deletedAttempt = in.AttemptID
+	f.tokenPrev = in.PreviousTokenID
+	if f.finalizeErr != nil {
+		return nil, f.finalizeErr
 	}
-	s.TokenID = "tok-rotated"
-	if f.createTokenNoDelete || previousTokenID == "" {
-		return false, nil
+	now := time.Now()
+	uid := in.UserID
+	if uid == nil {
+		if s, ok := f.sessions[in.SessionID]; ok {
+			uid = s.UserID
+		}
 	}
-	return true, nil
+	deletedPrev := !f.createTokenNoDelete && in.PreviousTokenID != ""
+	return &session.FinalizeExchangeOutput{
+		CreatedAt:       now,
+		UpdatedAt:       now,
+		ExpiresAt:       now.Add(in.TTL),
+		TimeToLive:      in.TTL,
+		UserID:          uid,
+		TokenID:         "tok-rotated",
+		DeletedPrevious: deletedPrev,
+	}, nil
 }
 
 func completedAttempt(projectID string, sessionID *string) *domain.AuthAttempt {
@@ -308,12 +296,9 @@ func TestRunExchange_conflictPreservesSerializationFailure(t *testing.T) {
 
 	// Every store call that RunExchange funnels through exchangeConflict.
 	for name, store := range map[string]*fakeExchangeStore{
-		"InsertSession":              {attempt: completedAttempt("proj", nil), insertErr: aborted},
-		"ApplyExchange":              {attempt: completedAttempt("proj", nil), applyErr: aborted},
-		"UserIDFromVerifiedChecks":   {attempt: completedAttempt("proj", nil), userIDErr: aborted},
-		"UpdateSessionAfterExchange": {attempt: completedAttempt("proj", nil), updateErr: aborted},
-		"DeleteAuthAttempt":          {attempt: completedAttempt("proj", nil), deleteErr: aborted},
-		"CreateSessionToken":         {attempt: completedAttempt("proj", nil), createTokenErr: aborted},
+		"InsertSession":    {attempt: completedAttempt("proj", nil), insertErr: aborted},
+		"ApplyExchange":    {attempt: completedAttempt("proj", nil), applyErr: aborted},
+		"FinalizeExchange": {attempt: completedAttempt("proj", nil), finalizeErr: aborted},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
