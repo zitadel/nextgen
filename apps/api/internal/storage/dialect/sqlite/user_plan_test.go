@@ -29,7 +29,7 @@ type recordingExecutor struct {
 }
 
 func (r *recordingExecutor) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	if strings.Contains(query, userQuery) {
+	if strings.HasPrefix(query, "SELECT "+userColumns) {
 		r.query, r.args = query, args
 	}
 	return r.db.Query(ctx, query, args...)

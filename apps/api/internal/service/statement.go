@@ -727,10 +727,6 @@ type UniqueAttributeClaim struct {
 // UserQueryOptions carries EAV match/hydrate options for GetUser / ListUsers.
 // Column predicates stay in Filter / ListOptions.
 type UserQueryOptions struct {
-	// SkipAttributes omits attribute hydration completely. Callers that only
-	// need user headers (for example ID resolution) set it to avoid reading
-	// user_attributes rows.
-	SkipAttributes bool
 	// AttributeKeys limits hydrated EAV keys; empty means all attributes.
 	AttributeKeys []string
 	// Attributes, when non-empty, restricts to users matching all key/value pairs.
