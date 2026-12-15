@@ -1376,7 +1376,7 @@ sequenceDiagram
         API->>API: Create the flow and its attempt for the session
         API-->>UI: authentication_requirements step with the methods<br/>in required_factors (password, totp)
         User->>UI: Password and TOTP code
-        UI->>API: Submit the steps
+        UI->>API: Submit the step once per check
     end
 
     opt Cases 2 and 3
@@ -1471,12 +1471,12 @@ sequenceDiagram
         API->>API: Create the flow and its attempt for the session
         API-->>UI: authentication_requirements step with the methods<br/>in required_factors (password, totp)
         User->>UI: Password and TOTP code
-        UI->>API: Submit the steps
+        UI->>API: Submit the step once per check
     else Case 3: step-up, urn:zitadel:loa:1fa:phr
         API->>API: Create the flow and its attempt for the session
         API-->>UI: authentication_requirements step with the methods<br/>in required_factors (password, totp)
         User->>UI: Password and TOTP code
-        UI->>API: Submit the steps
+        UI->>API: Submit the step once per check
         API->>Rel: Evaluate the factor_enrollment policy (auth.factor.enroll)
         Rel-->>API: allow
         API-->>UI: authentication_requirements step with passkey_register
