@@ -14,6 +14,8 @@ export type BackendReason =
   | "backend-operation-similar"
   | "backend-operation-unknown"
   | "backend-path-unknown"
+  | "backend-user-lookup-forbidden"
+  | "backend-user-unreadable"
   | "backend-preview-unset"
   | "backend-release-revoked"
   | "backend-schema-unnamed"

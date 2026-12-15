@@ -8,6 +8,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
  */
 export type EnvironmentReason =
   | "environment-flags-conflict"
+  | "environment-config-dir-missing"
   | "environment-file-missing"
   | "environment-name-invalid"
   | "environment-server-invalid"

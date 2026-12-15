@@ -104,6 +104,12 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-operation-unknown": {
     hint: "List them with `zitadel api ls`, or give a path such as /users/query.",
   },
+  "backend-user-lookup-forbidden": {
+    hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
+  },
+  "backend-user-unreadable": {
+    hint: "Name the user by their id instead: a team admin acts on an id without reading other users. Run `user list` to see the users you may read.",
+  },
   "backend-path-unknown": {
     hint: "List the paths with `zitadel api ls`.",
   },
@@ -202,6 +208,9 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   },
   "environment-name-invalid": {
     hint: 'The {source} environment name may use only letters, digits, dot, dash and underscore, may not contain "..", and may not be `local` or end in `.local`. Pass a safe --env or set ZITADEL_ENV.',
+  },
+  "environment-config-dir-missing": {
+    hint: "Set XDG_CONFIG_HOME to a directory you own, then choose the project again.",
   },
   "environment-server-invalid": {
     hint: `Fix or remove ZITADEL_URL in {source}; it must be a URL such as ${SERVER}.`,

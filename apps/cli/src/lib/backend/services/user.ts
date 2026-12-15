@@ -92,14 +92,14 @@ export class UserService extends ApiService {
       }
       if (error instanceof ForbiddenError) {
         throw new InvalidError(`You may not look up "${reference}" by identifier`, {
-          hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
+          refused: "backend-user-lookup-forbidden",
           details: { reference },
           cause: error,
         });
       }
       if (error instanceof NotFoundError) {
         throw new NotFoundError(`No user named "${reference}" that you may read`, {
-          hint: "Name the user by their id instead: a team admin acts on an id without reading other users. Run `user list` to see the users you may read.",
+          refused: "backend-user-unreadable",
           status: error.status,
           details: { reference },
           cause: error,

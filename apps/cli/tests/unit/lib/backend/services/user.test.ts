@@ -222,8 +222,8 @@ describe("UserService.member", () => {
     expect(error).toBeInstanceOf(NotFoundError);
     expect(error).toMatchObject({
       message: 'No user named "ada@example.com" that you may read',
+      refused: "backend-user-unreadable",
     });
-    expect((error as NotFoundError).hint).toContain("by their id");
   });
 
   it("refuses looking up by identifier when the search is refused", async ({ server, client }) => {
