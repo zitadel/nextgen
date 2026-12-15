@@ -104,3 +104,16 @@ func TestMarshalWire_InvitationStoredWithRelation(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &got))
 	assert.Equal(t, map[string]any{"type": "project_member", "project_member": map[string]any{"role": "viewer"}}, got.Payload)
 }
+
+func TestStoredEventTypes(t *testing.T) {
+	t.Parallel()
+	assert.Empty(t, events.StoredEventTypes(nil))
+	assert.Equal(t, []string{"user.created"}, events.StoredEventTypes([]string{"user.created"}))
+	assert.Equal(t,
+		[]string{"role_assignment.created", "authz.granted", "user.created", "role_assignment.deleted", "authz.revoked"},
+		events.StoredEventTypes([]string{"role_assignment.created", "user.created", "role_assignment.deleted"}))
+	assert.Equal(t,
+		[]string{"authz.granted", "role_assignment.created"},
+		events.StoredEventTypes([]string{"authz.granted", "role_assignment.created", "authz.granted"}),
+		"each type once")
+}

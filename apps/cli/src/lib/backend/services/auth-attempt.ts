@@ -1,3 +1,4 @@
+import { AttProofRejectedError } from "@zitadel/api/generated/errors";
 import type { VerifyAuthAttemptChallengeBody } from "@zitadel/api/generated/model";
 
 import { ApiService } from "@/lib/backend/api-service";
@@ -97,7 +98,7 @@ export class AuthAttemptService extends ApiService {
         outcome: "proved",
       };
     } catch (error) {
-      if (error instanceof BackendError && error.serverCode === "att.proof_rejected") {
+      if (error instanceof BackendError && error.cause instanceof AttProofRejectedError) {
         return {
           outcome: "rejected",
           cause: error,

@@ -214,6 +214,32 @@ func (h Handler) GetMySession(ctx context.Context, params api.GetMySessionParams
 	}, nil
 }
 
+// verifyMySessionFromContext checks the session cookie against the live
+// session status already joined during HandleSessionCookie when available,
+// avoiding an extra GetSessionByID multi-table join on CSRF and logout calls.
+// Returns checked=false when the security handler did not attach joined status
+// (e.g. legacy unrevocable tokens or mocked token services).
+func verifyMySessionFromContext(ctx context.Context, projectID string) (sessProjectID, sessionID string, checked bool, err error) {
+	sessionToken, ok := sessionTokenFromContext(ctx)
+	if !ok {
+		return "", "", true, invalidSessionCredential(domain.ErrSessionTokenInvalid())
+	}
+	if err := holdSessionToProject(sessionToken, projectID); err != nil {
+		return "", "", true, err
+	}
+	status, hasStatus := sessionTokenStatusFromContext(ctx)
+	if !hasStatus {
+		return "", "", false, nil
+	}
+	if !status.Exists {
+		return "", "", true, domain.ErrSessionNotFound()
+	}
+	if status.CurrentTokenID != sessionToken.TokenID || time.Now().After(status.ExpiresAt) {
+		return "", "", true, invalidSessionCredential(domain.ErrSessionTokenInvalid())
+	}
+	return sessionToken.ProjectID, gu.Value(sessionToken.SessionID), true, nil
+}
+
 // GetMySessionCsrfToken hands the cookie's session its CSRF token (ADR 053 §5).
 // The session is held to project_id and read and checked the way GetMySession
 // does, so a session of another project, or a revoked or superseded cookie,
@@ -223,7 +249,14 @@ func (h Handler) GetMySessionCsrfToken(ctx context.Context, params api.GetMySess
 	if !hasCookie {
 		return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
 	}
-	if _, err := h.mySession(ctx, string(params.ProjectID), false); err != nil {
+	if _, _, checked, err := verifyMySessionFromContext(ctx, string(params.ProjectID)); checked {
+		if err != nil {
+			if errors.Is(err, domain.ErrSessionNotFound()) {
+				return nil, invalidSessionCredential(err)
+			}
+			return nil, err
+		}
+	} else if _, err := h.mySession(ctx, string(params.ProjectID), false); err != nil {
 		if errors.Is(err, domain.ErrSessionNotFound()) {
 			return nil, invalidSessionCredential(err)
 		}
@@ -330,7 +363,15 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 // (mySession): signing out of one app must not end a session the browser holds
 // for another.
 func (h Handler) RevokeMySession(ctx context.Context, params api.RevokeMySessionParams) (api.RevokeMySessionRes, error) {
-	session, err := h.mySession(ctx, string(params.ProjectID), false)
+	sessProjectID, sessionID, checked, err := verifyMySessionFromContext(ctx, string(params.ProjectID))
+	if !checked {
+		var session *domain.Session
+		session, err = h.mySession(ctx, string(params.ProjectID), false)
+		if err == nil {
+			sessProjectID = session.ProjectID
+			sessionID = session.ID
+		}
+	}
 	if err != nil {
 		if errors.Is(err, domain.ErrSessionNotFound()) {
 			// The session is already gone; logout is idempotent. Clear the cookie
@@ -341,8 +382,8 @@ func (h Handler) RevokeMySession(ctx context.Context, params api.RevokeMySession
 	}
 
 	err = h.sessionService.Delete(ctx, service.DeleteSessionInput{
-		ProjectID: session.ProjectID,
-		SessionID: session.ID,
+		ProjectID: sessProjectID,
+		SessionID: sessionID,
 	})
 	if err != nil {
 		return nil, err

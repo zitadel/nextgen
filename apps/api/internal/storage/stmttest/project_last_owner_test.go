@@ -152,6 +152,80 @@ func TestProjectStatements_LockProject(t *testing.T) {
 	})
 }
 
+func TestProjectStatements_LockAndGetProject(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		project := newTestProject(uniqueProjectID(t))
+		project.Origins = []domain.Origin{
+			{Pattern: "https://app.example.com", Kind: domain.OriginKindPrimary},
+			{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+		}
+		require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+
+		var got *domain.Project
+		require.NoError(t, d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) (err error) {
+			got, err = tx.Statements().LockAndGetProject(ctx, project.ID)
+			return err
+		}))
+		assert.Equal(t, project.ID, got.ID)
+		assert.Equal(t, project.Name, got.Name)
+		assert.Equal(t, project.Origins, got.Origins)
+
+		err := d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().LockAndGetProject(ctx, "proj_missing_"+uniqueSuffix(t))
+			return err
+		})
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}
+
+// LockAndGetProject holds the same lock as LockProject: a second lock waits.
+func TestProjectStatements_LockAndGetProjectMakesASecondLockWait(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				_, err := stmts.LockAndGetProject(ctx, projectID)
+				return err
+			},
+			func(ctx context.Context) error {
+				return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+					return tx.Statements().LockProject(ctx, projectID)
+				})
+			})
+		require.NoError(t, err)
+	})
+}
+
+// A deploy that waits for an origin writer's lock reads the origins that
+// writer committed, not the ones from before the wait.
+func TestProjectStatements_LockAndGetProjectReadsOriginsCommittedDuringTheWait(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		project := newTestProject(uniqueProjectID(t))
+		require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+		added := domain.Origin{Pattern: "https://added-" + uniqueSuffix(t) + ".example.com", Kind: domain.OriginKindPrimary}
+
+		var got *domain.Project
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				if err := stmts.LockProject(ctx, project.ID); err != nil {
+					return err
+				}
+				_, err := stmts.InsertOrigin(ctx, project.ID, added)
+				return err
+			},
+			func(ctx context.Context) error {
+				return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) (err error) {
+					got, err = tx.Statements().LockAndGetProject(ctx, project.ID)
+					return err
+				})
+			})
+		require.NoError(t, err)
+		assert.Contains(t, got.Origins, added)
+	})
+}
+
 // A second removal waits for the first to commit, so its last-owner read sees
 // what the first one changed.
 func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {
@@ -428,6 +502,29 @@ func TestUserStatements_LockUserForDeleteHoldsOffAnAdd(t *testing.T) {
 				lockUser(userID))
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
+	})
+}
+
+// A person's team creates take turns: the second LockUserForTeamCreate waits
+// until the first transaction commits, so the team limit counted after it
+// sees the first's team.
+func TestUserStatements_LockUserForTeamCreateTakesTurns(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		assert.ErrorIs(t, d.stmts.LockUserForTeamCreate(t.Context(), home, "usr-missing-"+suffix), new(database.NoRowFoundError))
+
+		userID := "usr-team-create-" + suffix
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "creator")))
+		lock := func(ctx context.Context, stmts service.AllStatements) error {
+			return stmts.LockUserForTeamCreate(ctx, home, userID)
+		}
+		err := waitsForCommit(t, d, lock, func(ctx context.Context) error {
+			return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				return lock(ctx, tx.Statements())
+			})
+		})
+		require.NoError(t, err)
 	})
 }
 

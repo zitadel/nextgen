@@ -3,7 +3,7 @@ import { fetchAllIdps, fetchUserIdentityLinks } from "@/features/authentication/
 import { fetchLatestSchemaId, fetchSchemaRevisions } from "@/features/schemas/api";
 import type { UserSchema } from "@/features/schemas/model";
 import { field, isPresent } from "@/lib/record";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 import type { UserFilter, ColumnGroup } from "./list";
 import { columnsFor } from "./list";
 import { userIdentity } from "./model";
@@ -49,7 +49,7 @@ export async function fetchUsers(
       teamsExpanded: true,
     };
   } catch (cause) {
-    if (!(cause instanceof ApiError) || cause.status !== 403) throw cause;
+    if (!(cause instanceof HttpForbiddenError)) throw cause;
     return { ...(await api.queryUsers(projectId, body)), teamsExpanded: false };
   }
 }
@@ -106,7 +106,7 @@ export async function fetchTeamUsers(
     const page = await api.queryUsers(projectId, { ...body, expand: ["lifecycle_owner_team"] });
     return toTeamUsersPage(page, true);
   } catch (cause) {
-    if (!(cause instanceof ApiError) || cause.status !== 403) throw cause;
+    if (!(cause instanceof HttpForbiddenError)) throw cause;
     return plain();
   }
 }
