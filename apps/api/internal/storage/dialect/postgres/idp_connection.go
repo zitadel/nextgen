@@ -74,7 +74,9 @@ func (s idpConnectionStatements) CreateIDPConnection(ctx context.Context, entity
 	if err := ensureManagedID(&entity.RevisionID, domain.PrefixIDPConnectionRevision); err != nil {
 		return err
 	}
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+	// A savepoint, not a join: ReleaseService.Build recovers from a lost slug
+	// race on the same outer transaction, which a failed statement would abort.
+	return withSavepoint(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
 		if err := tx.QueryRow(ctx, createIDPConnectionStmt,
 			entity.ProjectID,
 			entity.ID,

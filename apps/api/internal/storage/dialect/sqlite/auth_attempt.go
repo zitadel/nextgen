@@ -37,8 +37,32 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		` DO UPDATE SET id = excluded.id, last_challenged_at = EXCLUDED.last_challenged_at, challenge_payload = EXCLUDED.challenge_payload, failure_count = 0, last_failed_at = NULL` +
 		` RETURNING id`
 
-	setAuthAttemptFactorStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_verified_at, factor_payload, failure_count)` +
+	// The attempt's user guard (service.AuthAttemptStatements.AuthAttemptChallengeSucceeded).
+	// Writers are serialized (BEGIN IMMEDIATE on one connection), so a
+	// subquery reads the state the write applies to.
+	//
+	// authAttemptUserGuard is the user row's condition, with checks as that
+	// row; its one argument is the user being written.
+	authAttemptUserGuard = `((checks.last_verified_at IS NOT NULL AND json_extract(checks.factor_payload, '$.UserID') = ?)` +
+		` OR NOT EXISTS (SELECT 1 FROM checks f WHERE f.project_id = checks.project_id` +
+		` AND f.auth_attempt_id = checks.auth_attempt_id AND f.type <> checks.type AND f.last_verified_at IS NOT NULL))`
+
+	// authAttemptUserBound holds when the attempt's verified user factor names
+	// the user; its arguments are project, attempt, the user check type and
+	// the user.
+	authAttemptUserBound = `EXISTS (SELECT 1 FROM checks u WHERE u.project_id = ? AND u.auth_attempt_id = ? AND u.type = ?` +
+		` AND u.last_verified_at IS NOT NULL AND json_extract(u.factor_payload, '$.UserID') = ?)`
+
+	setAuthAttemptUserFactorStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_verified_at, factor_payload, failure_count)` +
 		` VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT (project_id, auth_attempt_id, type)` +
+		` DO UPDATE SET last_verified_at = EXCLUDED.last_verified_at, factor_payload = EXCLUDED.factor_payload,` +
+		` challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0, last_failed_at = NULL` +
+		` WHERE ` + authAttemptUserGuard +
+		` RETURNING id`
+
+	setAuthAttemptFactorStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_verified_at, factor_payload, failure_count)` +
+		` SELECT ?, ?, ?, ?, ?, ?, 0 WHERE ` + authAttemptUserBound +
+		` ON CONFLICT (project_id, auth_attempt_id, type)` +
 		` DO UPDATE SET last_verified_at = EXCLUDED.last_verified_at, factor_payload = EXCLUDED.factor_payload,` +
 		` challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0, last_failed_at = NULL` +
 		` RETURNING id`
@@ -52,8 +76,23 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		` WHERE checks.last_verified_at IS NULL` +
 		` RETURNING id`
 
+	authAttemptUserChallengeSucceededStmt = `UPDATE checks SET last_verified_at = ?, factor_payload = ?, challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0` +
+		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ? AND ` + authAttemptUserGuard
+
 	authAttemptChallengeSucceededStmt = `UPDATE checks SET last_verified_at = ?, factor_payload = ?, challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0` +
-		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ?`
+		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ? AND ` + authAttemptUserBound
+
+	// authAttemptUserChangeRefusedStmt tells a refused user write from a
+	// stale challenge: another factor is verified and the user is not the
+	// one being written. Arguments: project, attempt, user check type, user.
+	authAttemptUserChangeRefusedStmt = `SELECT EXISTS (SELECT 1 FROM checks f WHERE f.project_id = ?1 AND f.auth_attempt_id = ?2` +
+		` AND f.type <> ?3 AND f.last_verified_at IS NOT NULL)` +
+		` AND NOT EXISTS (SELECT 1 FROM checks u WHERE u.project_id = ?1 AND u.auth_attempt_id = ?2 AND u.type = ?3` +
+		` AND u.last_verified_at IS NOT NULL AND json_extract(u.factor_payload, '$.UserID') = ?4)`
+
+	// authAttemptUserBoundStmt tells a factor refused for its user from a
+	// stale challenge.
+	authAttemptUserBoundStmt = `SELECT ` + authAttemptUserBound
 
 	issueSSOStateStmt = `INSERT INTO checks (project_id, auth_attempt_id, type, id, last_challenged_at, challenge_payload, lookup_hash, failure_count, last_failed_at)` +
 		` VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL) ON CONFLICT (project_id, auth_attempt_id, type)` +
@@ -412,8 +451,16 @@ func (as authAttemptStatements) SetAuthAttemptChallenge(ctx context.Context, pro
 }
 
 // SetAuthAttemptFactor implements [service.AuthAttemptStatements].
-func (as authAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
-	return as.writeAuthAttemptFactor(ctx, setAuthAttemptFactorStmt, projectID, authAttemptID, factor)
+func (as authAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (string, error) {
+	stmt, args := setAuthAttemptFactorStmt, []any{projectID, authAttemptID, int64(domain.AuthCheckTypeUser), userID}
+	if factor.Type() == domain.AuthCheckTypeUser {
+		stmt, args = setAuthAttemptUserFactorStmt, []any{userID}
+	}
+	id, err := as.writeAuthAttemptFactor(ctx, stmt, projectID, authAttemptID, factor, args...)
+	if _, noRow := errors.AsType[*database.NoRowFoundError](err); noRow {
+		return "", database.NewGuardError(database.GuardAuthAttemptUser)
+	}
+	return id, err
 }
 
 // AddAuthAttemptFactor implements [service.AuthAttemptStatements].
@@ -425,7 +472,7 @@ func (as authAttemptStatements) AddAuthAttemptFactor(ctx context.Context, projec
 	return id, err
 }
 
-func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
+func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt, projectID, authAttemptID string, factor domain.AuthFactor, extra ...any) (string, error) {
 	now := time.Now().UTC()
 	payloadStr, err := authattempt.MarshalPayloadString(factor.Payload())
 	if err != nil {
@@ -440,9 +487,8 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 		payloadArg = *payloadStr
 	}
 	var returnedID string
-	if err := as.client.QueryRow(ctx, stmt,
-		projectID, authAttemptID, checkID, int64(factor.Type()), now.UnixNano(), payloadArg,
-	).Scan(&returnedID); err != nil {
+	args := append([]any{projectID, authAttemptID, checkID, int64(factor.Type()), now.UnixNano(), payloadArg}, extra...)
+	if err := as.client.QueryRow(ctx, stmt, args...).Scan(&returnedID); err != nil {
 		return "", fmt.Errorf("failed to set factor: %w", wrapError(err))
 	}
 	factor.SetLastVerifiedAt(now)
@@ -450,7 +496,7 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 }
 
 // AuthAttemptChallengeSucceeded implements [service.AuthAttemptStatements].
-func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error {
+func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error {
 	now := time.Now().UTC()
 	factorStr, err := authattempt.MarshalPayloadString(factor.Payload())
 	if err != nil {
@@ -460,12 +506,35 @@ func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Contex
 	if factorStr != nil {
 		factorArg = *factorStr
 	}
-	n, err := execAffected(ctx, as.client, authAttemptChallengeSucceededStmt,
-		now.UnixNano(), factorArg, projectID, authAttemptID, int64(factor.Type()), challengeID)
+	userType := int64(domain.AuthCheckTypeUser)
+	args := []any{now.UnixNano(), factorArg, projectID, authAttemptID, int64(factor.Type()), challengeID}
+	// refusedStmt runs only when nothing was written, to tell the guard from
+	// a stale challenge.
+	stmt, refusedStmt, refusedArgs := authAttemptChallengeSucceededStmt, authAttemptUserBoundStmt, []any{projectID, authAttemptID, userType, userID}
+	if factor.Type() == domain.AuthCheckTypeUser {
+		stmt, refusedStmt = authAttemptUserChallengeSucceededStmt, authAttemptUserChangeRefusedStmt
+		args = append(args, userID)
+	} else {
+		args = append(args, projectID, authAttemptID, userType, userID)
+	}
+	n, err := execAffected(ctx, as.client, stmt, args...)
 	if err != nil {
 		return fmt.Errorf("failed to set challenge succeeded: %w", err)
 	}
 	if n == 0 {
+		var holds bool
+		if err := as.client.QueryRow(ctx, refusedStmt, refusedArgs...).Scan(&holds); err != nil {
+			return fmt.Errorf("failed to set challenge succeeded: %w", wrapError(err))
+		}
+		// For a user factor the statement asks whether the change is refused,
+		// for any other whether the user is bound.
+		refused := holds
+		if factor.Type() != domain.AuthCheckTypeUser {
+			refused = !holds
+		}
+		if refused {
+			return database.NewGuardError(database.GuardAuthAttemptUser)
+		}
 		return domain.ErrAuthAttemptStaleChallenge()
 	}
 	factor.SetLastVerifiedAt(now)
