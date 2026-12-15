@@ -1,4 +1,7 @@
 import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { ProjOriginNotAllowedError } from "@zitadel/api/generated/errors";
+
+import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
 
 /**
  * Why a backend refused something it decided itself, as the CLI words it. Each
@@ -17,6 +20,19 @@ export type BackendReason =
   | "backend-user-too-long"
   | "backend-user-unnamed"
   | "backend-variable-unset";
+
+/**
+ * What a failure is, for a failure the backend did not refuse of its own
+ * accord, as the CLI words it. Each reason has one wording in
+ * `src/cli/core/error-support/backend.ts`.
+ */
+export type BackendKind =
+  | "backend-unreachable"
+  | "backend-unreadable"
+  | "backend-timeout"
+  | "backend-endpoint-missing"
+  | "backend-rejected"
+  | "backend-failed";
 
 /** What a failure carries beyond its message. */
 export type BackendErrorOptions = Readonly<{
@@ -45,25 +61,111 @@ export type BackendErrorOptions = Readonly<{
  * (it carries the status, the URL and the body), and a request the backend
  * itself would not make (it carries only a message and a hint).
  */
-export class BackendError extends Error {
+export class BackendError extends ZitadelLibError {
   override readonly name: string = "BackendError";
   readonly status: number | undefined;
   readonly url: string | undefined;
   readonly body: unknown;
   readonly requestId: string | undefined;
   readonly refused: BackendReason | undefined;
-  readonly details: unknown;
+  private readonly facts: unknown;
 
   constructor(message: string, options: BackendErrorOptions = {}) {
-    super(message, {
-      cause: options.cause,
-    });
+    super(message, options.cause);
     this.status = options.status;
     this.url = options.url;
     this.body = options.body;
     this.requestId = options.requestId;
     this.refused = options.refused;
-    this.details = options.details;
+    this.facts = options.details;
+  }
+
+  /**
+   * The product code the failure is reported with, from what the server
+   * answered, or from the kind of failure when it did not.
+   *
+   * @remarks
+   * A `401` or `403` is a bad or missing credential, except a `403` naming an
+   * origin the project does not hold, which is a refused target that
+   * re-authenticating would never fix. A `404` is something missing. A `409` is
+   * the platform refusing because of the state it holds, so a conflict. A `410`
+   * is gone rather than never there, which is still something missing. A `429`
+   * is the server asking for less traffic, so it joins the failures worth
+   * retrying, as `E_NETWORK`, with a `5xx`. Anything else in the 4xx range is a
+   * body the CLI sent that was rejected.
+   *
+   * @returns The code.
+   */
+  override get code(): ZitadelErrorCode {
+    if (this instanceof UnavailableError && this.why !== undefined) {
+      return "E_NETWORK";
+    }
+    if (this.status === undefined || this.url === undefined) {
+      return this.codeOfClass();
+    }
+    if (this.status === 404) {
+      return "E_NOT_FOUND";
+    }
+    if (this.cause instanceof ProjOriginNotAllowedError) {
+      return "E_VALIDATION";
+    }
+    if (this.status === 401 || this.status === 403) {
+      return "E_AUTH";
+    }
+    if (this.status === 409) {
+      return "E_CONFLICT";
+    }
+    if (this.status === 410) {
+      return "E_NOT_FOUND";
+    }
+    if (this.status === 429 || this.status >= 500) {
+      return "E_NETWORK";
+    }
+
+    return "E_VALIDATION";
+  }
+
+  /**
+   * Which condition this is: why the backend refused of its own accord, or
+   * the kind of failure an answer or its absence makes.
+   *
+   * @returns The reason.
+   */
+  override get reason(): BackendReason | BackendKind {
+    if (this.refused !== undefined) {
+      return this.refused;
+    }
+    if (this instanceof UnavailableError && this.why !== undefined) {
+      return `backend-${this.why}`;
+    }
+    if (this.status === 404) {
+      return this.serverCode === "req.not_found" ? "backend-endpoint-missing" : "backend-failed";
+    }
+    if (this.status !== undefined && this.url !== undefined && this.body !== undefined) {
+      return "backend-rejected";
+    }
+
+    return "backend-failed";
+  }
+
+  /**
+   * The facts the failure was made with, as a report shows them.
+   *
+   * @returns The facts, none when it was made with none or with something that is not a record.
+   */
+  override get details(): Readonly<Record<string, unknown>> {
+    return typeof this.facts === "object" && this.facts !== null && !Array.isArray(this.facts)
+      ? Object.fromEntries(Object.entries(this.facts))
+      : {};
+  }
+
+  /**
+   * The code a class of failure carries when there is no answer to read it from.
+   *
+   * @returns The code.
+   */
+  protected codeOfClass(): ZitadelErrorCode {
+    return "E_VALIDATION";
   }
 
   /**
@@ -85,11 +187,19 @@ export class BackendError extends Error {
 /** Something that is not there: a `404`, or a name that matches nothing. */
 export class NotFoundError extends BackendError {
   override readonly name: string = "NotFoundError";
+
+  protected override codeOfClass(): ZitadelErrorCode {
+    return "E_NOT_FOUND";
+  }
 }
 
 /** The state the server holds refused the request: a `409`, or content that can never be served. */
 export class ConflictError extends BackendError {
   override readonly name: string = "ConflictError";
+
+  protected override codeOfClass(): ZitadelErrorCode {
+    return "E_CONFLICT";
+  }
 }
 
 /** The request was wrong: a rejected body, or a value the backend would not send. */
@@ -104,6 +214,10 @@ export class InvalidError extends BackendError {
  */
 export class UnauthorizedError extends BackendError {
   override readonly name: string = "UnauthorizedError";
+
+  protected override codeOfClass(): ZitadelErrorCode {
+    return "E_AUTH";
+  }
 }
 
 /**
@@ -113,6 +227,10 @@ export class UnauthorizedError extends BackendError {
  */
 export class ForbiddenError extends BackendError {
   override readonly name: string = "ForbiddenError";
+
+  protected override codeOfClass(): ZitadelErrorCode {
+    return "E_AUTH";
+  }
 }
 
 /** Why a request got no usable response. */
@@ -122,16 +240,20 @@ export type UnavailableReason = "unreachable" | "unreadable" | "timeout";
 export type UnavailableErrorOptions = BackendErrorOptions &
   Readonly<{
     /** Why no response came, when none did. */
-    reason?: UnavailableReason | undefined;
+    why?: UnavailableReason | undefined;
   }>;
 
 /** The server could not be used: it did not answer, or it failed with a `5xx`. */
 export class UnavailableError extends BackendError {
   override readonly name: string = "UnavailableError";
-  readonly reason: UnavailableReason | undefined;
+  readonly why: UnavailableReason | undefined;
 
   constructor(message: string, options: UnavailableErrorOptions = {}) {
     super(message, options);
-    this.reason = options.reason;
+    this.why = options.why;
+  }
+
+  protected override codeOfClass(): ZitadelErrorCode {
+    return "E_NETWORK";
   }
 }

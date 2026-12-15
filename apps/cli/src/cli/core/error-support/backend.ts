@@ -1,19 +1,10 @@
-import { type BackendError, UnavailableError, type UnavailableReason } from "@/lib/backend";
+import type { BackendError, BackendKind, BackendReason } from "@/lib/backend";
 import { isObject } from "@/lib/json";
 
 import type { Advice, Wordings } from "./wording";
 
-/** What to do about a request that got no usable response, by its reason. */
-const NETWORK_HINTS: Record<UnavailableReason, string> = {
-  unreachable: "Check your connection and the server URL (ZITADEL_URL or --server).",
-  timeout:
-    "The server accepted the connection but did not answer in time. Check that it is healthy, then retry.",
-  unreadable:
-    "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
-};
-
 /** What the CLI says of each reason the backend refuses of its own accord. */
-const BACKEND_WORDINGS = {
+export const BACKEND_WORDINGS = {
   "backend-flow-unnamed": {
     hint: "Run `flow-definition list` to see the flows this project has.",
   },
@@ -62,39 +53,30 @@ const BACKEND_WORDINGS = {
 
     return { hint: "Set one with `variable set`." };
   },
-} as const satisfies Wordings<NonNullable<BackendError["refused"]>, BackendError>;
+  "backend-unreachable": {
+    hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
+  },
+  "backend-timeout": {
+    hint: "The server accepted the connection but did not answer in time. Check that it is healthy, then retry.",
+  },
+  "backend-unreadable": {
+    hint: "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
+  },
+  "backend-endpoint-missing": {
+    hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
+  },
+  "backend-rejected": rejectedAdvice,
+  "backend-failed": {},
+} as const satisfies Wordings<BackendReason | BackendKind, BackendError>;
 
 /**
- * What the CLI says of a failure of the backend: its own refusal by reason,
- * why a request got no answer, or what the server's refusal names.
+ * What the CLI says of an answer the server refused with: the fields it
+ * blames, the endpoints it reports missing and the resources it rejected.
  *
  * @param error - The failure.
- * @returns The advice, none when there is nothing to add.
+ * @returns The advice, none when the answer names nothing.
  */
-export function backendAdvice(error: BackendError): Advice {
-  if (error.refused !== undefined) {
-    const wording = BACKEND_WORDINGS[error.refused];
-
-    return typeof wording === "function" ? wording(error) : wording;
-  }
-  if (error instanceof UnavailableError && error.reason !== undefined) {
-    return { hint: NETWORK_HINTS[error.reason] };
-  }
-  if (error.status === undefined || error.url === undefined) {
-    return {};
-  }
-  if (error.status === 404) {
-    // A 404 carrying the platform's error envelope is a domain-level miss from
-    // a real Zitadel API, except `req.not_found`, which the server answers for
-    // a path no operation of its version has (ADR 076).
-    if (error.serverCode === "req.not_found") {
-      return {
-        hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
-      };
-    }
-
-    return {};
-  }
+function rejectedAdvice(error: BackendError): Advice {
   // The platform names the fields it rejected, and the message does not
   // repeat them: `idp.field_immutable` says only "the field is fixed for the
   // life of the connection", which leaves the reader to guess which of a

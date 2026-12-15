@@ -1,14 +1,6 @@
 import { stripVTControlCharacters as stripAnsi } from "node:util";
 
-import {
-  BackendError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  ProjOriginNotAllowedError,
-  UnauthorizedError,
-  UnavailableError,
-} from "./backend";
+import { BackendError, UnavailableError } from "./backend";
 import { ZitadelLibError } from "./lib-error";
 import type { Suggested } from "./suggestion";
 
@@ -234,16 +226,16 @@ export function toZitadelError(error: unknown): ZitadelError {
     return error;
   }
 
+  if (error instanceof BackendError) {
+    return fromBackendError(error);
+  }
+
   if (error instanceof ZitadelLibError) {
     const details = error.details;
 
     return new ZitadelError(error.code, error.message, {
       ...(Object.keys(details).length === 0 ? {} : { details }),
     });
-  }
-
-  if (error instanceof BackendError) {
-    return fromBackendError(error);
   }
 
   if (isErrnoException(error)) {
@@ -306,25 +298,14 @@ export function toZitadelError(error: unknown): ZitadelError {
  * its class, and its message, hint and details as they were given.
  */
 function fromBackendError(error: BackendError): ZitadelError {
-  if (error instanceof UnavailableError && error.reason !== undefined) {
-    return new ZitadelError("E_NETWORK", error.message, {
-      details: { url: error.url, reason: error.reason },
+  if (error instanceof UnavailableError && error.why !== undefined) {
+    return new ZitadelError(error.code, error.message, {
+      details: { url: error.url, reason: error.why },
     });
   }
   if (error.status === undefined || error.url === undefined) {
-    const code: ZitadelErrorCode =
-      error instanceof NotFoundError
-        ? "E_NOT_FOUND"
-        : error instanceof ConflictError
-          ? "E_CONFLICT"
-          : error instanceof UnauthorizedError || error instanceof ForbiddenError
-            ? "E_AUTH"
-            : error instanceof UnavailableError
-              ? "E_NETWORK"
-              : "E_VALIDATION";
-
-    return new ZitadelError(code, error.message, {
-      ...(error.details === undefined ? {} : { details: error.details }),
+    return new ZitadelError(error.code, error.message, {
+      ...(Object.keys(error.details).length === 0 ? {} : { details: error.details }),
     });
   }
   // `401`/`403` → bad or missing project secret; `404` → something is
@@ -341,7 +322,7 @@ function fromBackendError(error: BackendError): ZitadelError {
     // isn't a Zitadel platform API.
     if (error.serverCode === "req.not_found") {
       return new ZitadelError(
-        "E_NOT_FOUND",
+        error.code,
         `${error.url} has no such endpoint on this Zitadel server`,
         { details },
       );
@@ -351,31 +332,9 @@ function fromBackendError(error: BackendError): ZitadelError {
       ? `${error.message} — ${error.url} has no such endpoint; is this a Zitadel platform API?`
       : error.message;
 
-    return new ZitadelError("E_NOT_FOUND", message, { details });
+    return new ZitadelError(error.code, message, { details });
   }
-  // A 409 is the platform refusing because of the state it holds — a
-  // release still served, a deploy that raced in, a revoked release — not
-  // because the request was malformed, so it is a conflict.
-  // A 403 naming an origin the project does not hold is a refused target,
-  // not a bad credential: re-authenticating would never fix it.
-  // A 410 is gone rather than never there — a closed claim window, a flow that
-  // already completed — which is still something missing and not a request to
-  // correct. A 429 is the server asking for less traffic, so it joins the
-  // failures worth retrying rather than the ones to fix, which is what
-  // `E_NETWORK` says and what its exit code means to a script.
-  const originRefused = error.cause instanceof ProjOriginNotAllowedError;
-  const code: ZitadelErrorCode = originRefused
-    ? "E_VALIDATION"
-    : error.status === 401 || error.status === 403
-      ? "E_AUTH"
-      : error.status === 409
-        ? "E_CONFLICT"
-        : error.status === 410
-          ? "E_NOT_FOUND"
-          : error.status === 429 || error.status >= 500
-            ? "E_NETWORK"
-            : "E_VALIDATION";
-  return new ZitadelError(code, error.message, { details });
+  return new ZitadelError(error.code, error.message, { details });
 }
 
 /**

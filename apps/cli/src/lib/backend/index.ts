@@ -6,7 +6,8 @@
  *
  * Nothing in this module reads the disk, prints, escapes for a terminal, or
  * knows the command line or who agreed to what. It fails only with a
- * {@link BackendError}, and depends on nothing else under `lib/`.
+ * {@link BackendError}, and depends on nothing else under `lib/` but the base every
+ * package's errors share.
  */
 
 export {
@@ -19,15 +20,14 @@ export {
 } from "./client";
 export {
   BackendError,
-  ConflictError,
+  type BackendKind,
+  type BackendReason,
   ForbiddenError,
   InvalidError,
-  NotFoundError,
   UnauthorizedError,
   UnavailableError,
-  type UnavailableReason,
 } from "./errors";
-export { ProjOriginNotAllowedError, ReqInvalidError } from "@zitadel/api/generated/errors";
+export { ReqInvalidError } from "@zitadel/api/generated/errors";
 export { AuthAttemptService } from "./services/auth-attempt";
 export { BrandingService } from "./services/branding";
 export { ClaimService } from "./services/claim";

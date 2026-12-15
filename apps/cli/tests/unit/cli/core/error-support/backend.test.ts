@@ -18,7 +18,10 @@ describe("the CLI's advice on a backend failure", () => {
         "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
       ],
     ] as const)("advises on a %s request", (reason, hint) => {
-      const err = new UnavailableError(`GET ${NETWORK_URL} failed`, { url: NETWORK_URL, reason });
+      const err = new UnavailableError(`GET ${NETWORK_URL} failed`, {
+        url: NETWORK_URL,
+        why: reason,
+      });
 
       expect(wordedError(err, "/work")).toMatchObject({ code: "E_NETWORK", hint });
     });

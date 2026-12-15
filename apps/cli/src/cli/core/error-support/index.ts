@@ -1,13 +1,13 @@
 import { interpolate } from "@/cli/core/refusal";
-import { BackendError } from "@/lib/backend";
 import { toZitadelError, ZitadelError, ZitadelLibError } from "@/lib/errors";
 import type { CommandClass } from "@/lib/oclif/command-class";
 
-import { backendAdvice } from "./backend";
+import { BACKEND_WORDINGS } from "./backend";
 import { ERRNO_WORDINGS } from "./errno";
 import type { Advice, Wordings } from "./wording";
 import { ENVIRONMENT_WORDINGS } from "./environment";
 import { IDP_WORDINGS } from "./idp";
+import { NO_ADVICE_WORDINGS } from "./no-advice";
 import { PROJECT_WORDINGS } from "./project";
 import { SERVER_URL_WORDINGS } from "./server-url";
 import { SIGN_IN_WORDINGS } from "./sign-in";
@@ -16,21 +16,40 @@ import { SYNC_WORDINGS } from "./sync";
 import { TTL_WORDINGS } from "./ttl";
 import { ZITADEL_WORDINGS } from "./zitadel";
 
+const PACKAGE_WORDINGS: readonly Readonly<Record<string, Wordings<string>[string]>>[] = [
+  BACKEND_WORDINGS,
+  ENVIRONMENT_WORDINGS,
+  IDP_WORDINGS,
+  NO_ADVICE_WORDINGS,
+  PROJECT_WORDINGS,
+  SERVER_URL_WORDINGS,
+  SIGN_IN_WORDINGS,
+  PUBLISH_WORDINGS,
+  SYNC_WORDINGS,
+  TTL_WORDINGS,
+  ZITADEL_WORDINGS,
+];
+
+const WORDED_REASONS = PACKAGE_WORDINGS.flatMap((table) => {
+  return Object.entries(table);
+});
+
+const REASONS_WORDED_TWICE = WORDED_REASONS.map(([reason]) => {
+  return reason;
+}).filter((reason, index, reasons) => {
+  return reasons.indexOf(reason) !== index;
+});
+
+if (REASONS_WORDED_TWICE.length > 0) {
+  throw new Error(`Two packages word the same reason: ${REASONS_WORDED_TWICE.join(", ")}`);
+}
+
 /**
  * Every lib package's wordings, by reason. A reason belongs to one package, so
- * their order does not matter.
+ * a reason two packages word fails when this module loads.
  */
-const WORDINGS: Readonly<Record<string, Wordings<string>[string]>> = {
-  ...ENVIRONMENT_WORDINGS,
-  ...IDP_WORDINGS,
-  ...PROJECT_WORDINGS,
-  ...SERVER_URL_WORDINGS,
-  ...SIGN_IN_WORDINGS,
-  ...PUBLISH_WORDINGS,
-  ...SYNC_WORDINGS,
-  ...TTL_WORDINGS,
-  ...ZITADEL_WORDINGS,
-};
+const WORDINGS: Readonly<Record<string, Wordings<string>[string]>> =
+  Object.fromEntries(WORDED_REASONS);
 
 /**
  * A lib error with the CLI's advice, or what was thrown as it was.
@@ -52,13 +71,6 @@ export function wordedError(error: unknown, cwd: string): unknown {
       ...error.details,
       ...error.adviceFacts,
       message: error.message,
-    });
-  }
-  if (error instanceof BackendError) {
-    const advice = backendAdvice(error);
-
-    return advised(toZitadelError(error), advice, {
-      ...(typeof error.details === "object" && error.details !== null ? error.details : {}),
     });
   }
   if (error instanceof Error && "code" in error && typeof error.code === "string") {

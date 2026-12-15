@@ -208,7 +208,7 @@ describe("toZitadelError", () => {
       "GET http://localhost:8080/idps got no response (ECONNREFUSED)",
       {
         url: "http://localhost:8080/idps",
-        reason: "unreachable",
+        why: "unreachable",
       },
     );
     const result = toZitadelError(err);
@@ -221,7 +221,7 @@ describe("toZitadelError", () => {
   it("maps a request that timed out to E_NETWORK", () => {
     const err = new UnavailableError("GET … timed out", {
       url: "http://localhost:8080/idps",
-      reason: "timeout",
+      why: "timeout",
     });
     expect(toZitadelError(err).code).toBe("E_NETWORK");
   });
@@ -231,7 +231,7 @@ describe("toZitadelError", () => {
       "GET http://localhost:8080/idps answered 200, but its body could not be read",
       {
         url: "http://localhost:8080/idps",
-        reason: "unreadable",
+        why: "unreadable",
       },
     );
     const result = toZitadelError(err);

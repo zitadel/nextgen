@@ -333,8 +333,12 @@
 - Add a condition by adding its reason to the package's union, raising it with the facts the
   hint needs, writing its row, and adding a row to that package's test in
   `tests/unit/cli/core/error-support/`.
+- Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
+  `no-plain-error-in-lib` Biome rule rejects a class under `src/lib` that extends `Error`.
 - The `no-hint-in-lib` Biome rule rejects a `ZitadelError`, `hint` or `nextCommands` under
   `src/lib`; `lib/errors.ts` and `lib/ui`, `lib/consent`, `lib/suggestion` are exempt.
+- A reason is worded once: two packages wording the same reason fails when
+  `error-support/index.ts` loads.
 
 ## Telemetry
 

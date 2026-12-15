@@ -110,7 +110,10 @@
     },
     {
       "includes": ["**/apps/cli/src/lib/**"],
-      "plugins": ["./biome-plugins/no-hint-in-lib.grit"]
+      "plugins": [
+        "./biome-plugins/no-hint-in-lib.grit",
+        "./biome-plugins/no-plain-error-in-lib.grit"
+      ]
     },
     {
       "includes": ["**/apps/cli/src/**", "**/apps/cli/tests/**"],
