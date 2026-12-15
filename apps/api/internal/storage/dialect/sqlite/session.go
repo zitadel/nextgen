@@ -343,10 +343,21 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	return deleted, nil
 }
 
-// FinalizeExchange updates the session's user_id and time_to_live, deletes the
-// consumed auth attempt, creates the new session token, and revokes the previous
-// session token if one existed.
+// FinalizeExchange deletes the consumed auth attempt, updates the session's
+// user_id and time_to_live, creates the new session token, and revokes the
+// previous session token if one existed. It answers an exchange conflict when
+// the attempt was already consumed or the session's token is no longer the one
+// this exchange read (in.PreviousTokenID, empty for none), so the caller's
+// transaction rolls back the promotions.
 func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.FinalizeExchangeInput) (*v2session.FinalizeExchangeOutput, error) {
+	deleted, err := execAffected(ctx, ss.client, deleteAuthAttemptByIDStmt, in.ProjectID, in.AttemptID)
+	if err != nil {
+		return nil, err
+	}
+	if deleted == 0 {
+		return nil, domain.ErrSessionExchangeConflict()
+	}
+
 	var c statementCompiler
 	c.WriteString(`UPDATE sessions SET updated_at = `)
 	c.WriteArg(nowUnixNano())
@@ -362,6 +373,8 @@ func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.F
 	c.WriteArg(in.ProjectID)
 	c.WriteString(" AND id = ")
 	c.WriteArg(in.SessionID)
+	c.WriteString(" AND COALESCE(token_id, '') = ")
+	c.WriteArg(in.PreviousTokenID)
 	c.WriteString(" RETURNING created_at, updated_at, expires_at, time_to_live, user_id")
 
 	var (
@@ -373,13 +386,10 @@ func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.F
 		&createdNano, &updatedNano, &expiresNano, &ttlNanos, &userID,
 	); err != nil {
 		if err == sql.ErrNoRows {
-			return nil, domain.ErrSessionNotFound()
+			// The session is gone or another exchange changed its token.
+			return nil, domain.ErrSessionExchangeConflict()
 		}
 		return nil, wrapError(err)
-	}
-
-	if err := newAuthAttemptStatements(ss.client).DeleteAuthAttemptByID(ctx, in.ProjectID, in.AttemptID); err != nil {
-		return nil, err
 	}
 
 	out := &v2session.FinalizeExchangeOutput{

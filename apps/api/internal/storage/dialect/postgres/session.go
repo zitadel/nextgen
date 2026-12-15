@@ -81,22 +81,32 @@ WHERE project_id = $2 AND id = ANY($3::text[]) AND auth_attempt_id IS NOT NULL`
 )
 SELECT count(*) FROM promoted`
 
-	// finalizeExchangeStmt updates the session (trigger trg_sessions_set_expires_at
-	// recomputes expires_at before RETURNING), deletes the consumed auth attempt,
-	// inserts the new session token using the updated expires_at and user_id, and
-	// conditionally deletes the previous session token — all in one round trip.
-	finalizeExchangeStmt = `WITH updated AS (
+	// finalizeExchangeStmt deletes the consumed auth attempt, updates the
+	// session (trigger trg_sessions_set_expires_at recomputes expires_at before
+	// RETURNING), inserts the new session token using the updated expires_at and
+	// user_id, and conditionally deletes the previous session token, all in one
+	// round trip. Two guards make it return no row, which the caller turns into
+	// an exchange conflict that rolls back the promotions:
+	//   - the attempt delete must remove a row, so one handoff mints one token
+	//     even when two exchanges of it race (the DELETE waits on the winner's
+	//     row lock and then finds the row gone);
+	//   - the session's token_id must still be the one this exchange read ($8,
+	//     empty for none), so a second handoff that read the session before
+	//     another exchange of it committed does not merge its checks unpruned.
+	finalizeExchangeStmt = `WITH del_attempt AS (
+    DELETE FROM zitadel_nextgen.auth_attempts
+    WHERE project_id = $1 AND id = $3
+    RETURNING id
+), updated AS (
     UPDATE zitadel_nextgen.sessions
     SET updated_at = NOW(),
         user_id = COALESCE($4, user_id),
         time_to_live = COALESCE($5::INTERVAL, time_to_live),
         token_id = $6
     WHERE project_id = $1 AND id = $2
+      AND COALESCE(token_id, '') = $8
+      AND EXISTS (SELECT 1 FROM del_attempt)
     RETURNING created_at, updated_at, expires_at, time_to_live, user_id
-), del_attempt AS (
-    DELETE FROM zitadel_nextgen.auth_attempts
-    WHERE project_id = $1 AND id = $3 AND EXISTS (SELECT 1 FROM updated)
-    RETURNING id
 ), ins_token AS (
     INSERT INTO zitadel_nextgen.tokens (
         project_id, token_id, user_id, token_type,
@@ -467,7 +477,9 @@ func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.F
 	).Scan(&out.CreatedAt, &out.UpdatedAt, &out.ExpiresAt, &out.TimeToLive, &out.UserID, &out.DeletedPrevious)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, domain.ErrSessionNotFound()
+			// The session is gone, another exchange changed its token, or
+			// another exchange already consumed the attempt.
+			return nil, domain.ErrSessionExchangeConflict()
 		}
 		return nil, wrapError(err)
 	}

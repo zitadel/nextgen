@@ -14,11 +14,14 @@ import (
 // FinalizeExchangeInput carries the session update, attempt deletion, and
 // session-token rotation executed at the end of [RunExchange].
 type FinalizeExchangeInput struct {
-	ProjectID       string
-	SessionID       string
-	AttemptID       string
-	UserID          *string
-	TTL             time.Duration
+	ProjectID string
+	SessionID string
+	AttemptID string
+	UserID    *string
+	TTL       time.Duration
+	// PreviousTokenID is the session's token_id as this exchange read it
+	// (empty for none). The session update is guarded on it, and the token it
+	// names is deleted.
 	PreviousTokenID string
 }
 
@@ -48,9 +51,12 @@ type ExchangeStore interface {
 	// ApplyExchange promotes winning attempt checks onto the session and, when
 	// hasExistingSessionChecks is true, prunes losing pre-existing session checks.
 	ApplyExchange(ctx context.Context, projectID, sessionID string, last map[domain.AuthCheckType]StoredCheck, hasExistingSessionChecks bool) error
-	// FinalizeExchange updates the session's user_id, time_to_live, and new
-	// token_id, deletes the consumed auth attempt, creates the new session token,
-	// and conditionally deletes PreviousTokenID.
+	// FinalizeExchange deletes the consumed auth attempt, updates the session's
+	// user_id, time_to_live, and new token_id, creates the new session token,
+	// and conditionally deletes PreviousTokenID. It answers
+	// [domain.ErrSessionExchangeConflict] when the attempt was already consumed
+	// or the session's token_id is no longer PreviousTokenID: a concurrent
+	// exchange won, and this one's promotions must roll back.
 	FinalizeExchange(ctx context.Context, in FinalizeExchangeInput) (*FinalizeExchangeOutput, error)
 }
 
@@ -130,17 +136,13 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	// brand-new InsertSession both leave token_id empty until FinalizeExchange
 	// below — neither is a rotation a client observed.
 	hadClientToken := attempt.SessionID != nil && HasRealSessionToken(oldTokenID)
-	previousToDelete := ""
-	if HasRealSessionToken(oldTokenID) {
-		previousToDelete = oldTokenID
-	}
 	finalized, err := store.FinalizeExchange(ctx, FinalizeExchangeInput{
 		ProjectID:       projectID,
 		SessionID:       target.ID,
 		AttemptID:       attempt.ID,
 		UserID:          userID,
 		TTL:             ttl,
-		PreviousTokenID: previousToDelete,
+		PreviousTokenID: oldTokenID,
 	})
 	if err != nil {
 		return nil, exchangeConflict(err)
