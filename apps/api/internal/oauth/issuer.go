@@ -11,6 +11,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 // Issuer is one authorization server this handler serves: a project, at the
@@ -51,6 +52,7 @@ type Settings struct {
 	Enabled      bool
 	DeploymentID string
 	ReleaseID    string
+	Resolution   *service.RuntimeResolution
 }
 
 // SettingsSource reads the OAuth settings that apply to an issuer.
