@@ -78,20 +78,6 @@ resource "google_service_account_iam_member" "gh_staging_deploy_acts_as_staging_
   member             = google_service_account.gh_staging_deploy.member
 }
 
-# Main builds push to the release repository (release.tf), and staging runs
-# only those. This read of pull-request images serves the revisions a deploy
-# by hand made from one before releases existed; remove it once staging's
-# first deploy from main has replaced them.
-resource "google_artifact_registry_repository_iam_member" "cloud_reader_staging_run_agent" {
-  project    = local.infra.id
-  location   = local.region
-  repository = google_artifact_registry_repository.cloud.repository_id
-  role       = "roles/artifactregistry.reader"
-  member     = "serviceAccount:service-${local.staging.number}@serverless-robot-prod.iam.gserviceaccount.com"
-
-  depends_on = [google_project_service.staging]
-}
-
 # What the staging server starts with. set-secrets.sh staging sets the
 # values, never OpenTofu, so the state holds none of them.
 resource "google_secret_manager_secret" "staging" {
