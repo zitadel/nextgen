@@ -140,6 +140,14 @@ tags:
       platform project who hold `admin` on the platform and so on every team
       and project. These operations list them, and make or end one with a
       fresh console sign-in.
+  - name: Platform accounts
+    description: |
+      The platform's own people and teams. A member's role on one of the
+      platform's teams (`admin`, `editor` or `viewer`) is the platform's
+      alone: a team of a customer project is one of that project's tenants and
+      holds none. These operations read, set and take away that role. The
+      platform's users, teams and sessions are otherwise the project
+      operations, served under `/platform`.
   - name: Role assignments
     description: |
       Role assignments give a user or a team the project.viewer, project.editor or

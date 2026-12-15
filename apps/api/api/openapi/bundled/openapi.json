@@ -94,6 +94,10 @@
       "description": "The deployment's platform: its platform admins, the users of the\nplatform project who hold `admin` on the platform and so on every team\nand project. These operations list them, and make or end one with a\nfresh console sign-in.\n"
     },
     {
+      "name": "Platform accounts",
+      "description": "The platform's own people and teams. A member's role on one of the\nplatform's teams (`admin`, `editor` or `viewer`) is the platform's\nalone: a team of a customer project is one of that project's tenants and\nholds none. These operations read, set and take away that role. The\nplatform's users, teams and sessions are otherwise the project\noperations, served under `/platform`.\n"
+    },
+    {
       "name": "Role assignments",
       "description": "Role assignments give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\ndelete role assignments. There is no operation to change an assignment's\nrole yet.\n"
     },
