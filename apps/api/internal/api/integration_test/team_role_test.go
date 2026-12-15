@@ -12,6 +12,8 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -78,6 +80,17 @@ func TestTeamRole(t *testing.T) {
 	addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
 	assert.False(t, readsProject(t), "membership alone gives nothing")
 	assert.Contains(t, string(helpers.MustMarshal(t, get(t, admin, memberID))), "team.role_not_found")
+
+	t.Run("a member who holds no role reads the roles of the team they read", func(t *testing.T) {
+		resp, err := member.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.TeamResponse{}, resp, string(helpers.MustMarshal(t, resp)))
+
+		read, ok := get(t, member, adminID).(*api.TeamRole)
+		require.True(t, ok, string(helpers.MustMarshal(t, get(t, member, adminID))))
+		assert.Equal(t, api.TeamRoleNameAdmin, read.Role)
+		assert.Contains(t, string(helpers.MustMarshal(t, get(t, member, memberID))), "team.role_not_found")
+	})
 
 	t.Run("the admin gives a member a role, which holds on the team's projects", func(t *testing.T) {
 		given, ok := set(t, admin, memberID, api.TeamRoleNameViewer).(*api.TeamRole)
@@ -159,9 +172,9 @@ func TestTeamRoleGuards(t *testing.T) {
 		require.NoError(t, err)
 		return resp
 	}
-	rolesOn := func(t *testing.T, teamID, userID string) []string {
+	rolesIn := func(t *testing.T, projectID, teamID, userID string) []string {
 		t.Helper()
-		held, err := stmts.ListAuthzAssignments(t.Context(), f.platform.ID, domain.AuthzPrincipalTypeUser, userID, false)
+		held, err := stmts.ListAuthzAssignments(t.Context(), projectID, domain.AuthzPrincipalTypeUser, userID, false)
 		require.NoError(t, err)
 		var roles []string
 		for _, a := range held {
@@ -170,6 +183,10 @@ func TestTeamRoleGuards(t *testing.T) {
 			}
 		}
 		return roles
+	}
+	rolesOn := func(t *testing.T, teamID, userID string) []string {
+		t.Helper()
+		return rolesIn(t, f.platform.ID, teamID, userID)
 	}
 
 	t.Run("an admin of another team gives no role", func(t *testing.T) {
@@ -326,6 +343,73 @@ func TestTeamRoleGuards(t *testing.T) {
 			}
 		}
 		assert.Equal(t, 1, admins, "%s / %s", helpers.MustMarshal(t, answers[0]), helpers.MustMarshal(t, answers[1]))
+	})
+
+	// Deactivating a team deactivates the users whose lifecycle it owns and
+	// ends their memberships elsewhere: when that takes another team's last
+	// admin while its other members stay, it is refused as removing or
+	// deleting that admin is, and nothing changes.
+	t.Run("deactivating the team that owns the last admin is refused while members stay", func(t *testing.T) {
+		t.Parallel()
+		project := f.customer.ID
+		adminID, ownerTeamID := harness.CreateUserOwnedByTeam(t, project)
+		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: project, Name: helpers.TeamName()})
+		require.NoError(t, err)
+		join := func(userID string) {
+			t.Helper()
+			require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+				ProjectID: project, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusActive,
+			}))
+		}
+		join(adminID)
+		harness.SeedTeamRole(t, project, team.ID, adminID, domain.ProjectRoleAdmin)
+		memberID := harness.CreateUserWithTeam(t, project)
+		join(memberID)
+		deactivate := func(t *testing.T) api.DeactivateTeamRes {
+			t.Helper()
+			resp, err := f.customerClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: api.ProjectID(project), TeamID: api.TeamID(ownerTeamID)})
+			require.NoError(t, err)
+			return resp
+		}
+
+		resp := deactivate(t)
+		require.IsType(t, &api.DeactivateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.last_admin")
+		owner, err := stmts.GetTeam(t.Context(), database.And(
+			database.Equal(database.Col(domain.TeamFieldProjectID), project),
+			database.Equal(database.Col(domain.TeamFieldID), ownerTeamID),
+		))
+		require.NoError(t, err)
+		assert.Equal(t, domain.TeamStatusActive, owner.Status, "the refused deactivation changes nothing")
+		membership, err := stmts.GetTeamMembership(t.Context(), project, team.ID, adminID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.MembershipStatusActive, membership.Status)
+		assert.Equal(t, []string{domain.ProjectRoleAdmin}, rolesIn(t, project, team.ID, adminID))
+
+		t.Run("another admin lets it through", func(t *testing.T) {
+			harness.SeedTeamRole(t, project, team.ID, memberID, domain.ProjectRoleAdmin)
+			resp := deactivate(t)
+			require.IsType(t, &api.DeactivateTeamNoContent{}, resp, helpers.MustMarshal(t, resp))
+			membership, err := stmts.GetTeamMembership(t.Context(), project, team.ID, adminID)
+			require.NoError(t, err)
+			assert.Equal(t, domain.MembershipStatusRemoved, membership.Status, "the owned admin left the team")
+		})
+	})
+
+	t.Run("deactivating the team that owns a team's only member leaves that team to go", func(t *testing.T) {
+		t.Parallel()
+		project := f.customer.ID
+		adminID, ownerTeamID := harness.CreateUserOwnedByTeam(t, project)
+		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: project, Name: helpers.TeamName()})
+		require.NoError(t, err)
+		require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: project, TeamID: team.ID, UserID: adminID, Status: domain.MembershipStatusActive,
+		}))
+		harness.SeedTeamRole(t, project, team.ID, adminID, domain.ProjectRoleAdmin)
+
+		resp, err := f.customerClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: api.ProjectID(project), TeamID: api.TeamID(ownerTeamID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeactivateTeamNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("deleting the last admin is refused while members stay", func(t *testing.T) {

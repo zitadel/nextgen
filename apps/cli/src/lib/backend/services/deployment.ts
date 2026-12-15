@@ -1,3 +1,4 @@
+import { RelRevokedError } from "@zitadel/api/generated/errors";
 import type {
   CreateDeploymentBody,
   ListDeployments200DeploymentsItem,
@@ -544,7 +545,7 @@ export class DeploymentService extends ApiService {
       if (!(error instanceof ConflictError)) {
         throw error;
       }
-      if (error.serverCode === "rel.revoked") {
+      if (error.cause instanceof RelRevokedError) {
         return {
           outcome: "revoked",
         };

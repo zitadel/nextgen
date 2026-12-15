@@ -1,4 +1,4 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpForbiddenError, HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 import { useEffect, useState } from "react";
 
 import { api } from "@/api/zitadel";
@@ -35,7 +35,7 @@ export const readPlatformAccess = sessionCached(async (): Promise<string | undef
     lastAnswer().value = id;
     return id;
   } catch (cause) {
-    if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) {
+    if (cause instanceof HttpForbiddenError || cause instanceof HttpNotFoundError) {
       lastAnswer().value = null;
       return undefined;
     }

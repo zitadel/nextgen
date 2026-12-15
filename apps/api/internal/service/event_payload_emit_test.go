@@ -246,7 +246,7 @@ func TestAuthAttempt_CheckPayloadIncludesAttemptID(t *testing.T) {
 	expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
 	stmts.EXPECT().UpdateUserPasskey(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
-	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 	_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 		ProjectID:   "proj",
 		AttemptID:   "att-1",
@@ -295,7 +295,7 @@ func TestAuthAttempt_HandoffEmptyPayloadKeepsSessionColumn(t *testing.T) {
 	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 	stmts.EXPECT().HandoffAuthAttempt(gomock.Any(), gomock.Any()).Return(nil)
 
-	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 	_, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 	require.NoError(t, err)
 	require.NotNil(t, gotEvent)

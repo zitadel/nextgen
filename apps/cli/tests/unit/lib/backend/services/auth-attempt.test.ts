@@ -85,12 +85,12 @@ describe("AuthAttemptService.prove", () => {
     client,
   }) => {
     await expect(
-      proving(server, client, refusal(401, "att.proof_rejected")).prove("att_1", "password", {
+      proving(server, client, refusal(409, "att.proof_rejected")).prove("att_1", "password", {
         password: "wrong",
       }),
     ).resolves.toMatchObject({
       outcome: "rejected",
-      cause: { status: 401, body: { code: "att.proof_rejected" } },
+      cause: { status: 409, body: { code: "att.proof_rejected" } },
     });
   });
 

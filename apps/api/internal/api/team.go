@@ -26,10 +26,10 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 		if !ok || !refused {
 			return nil, err
 		}
-		if err := h.requirePersonMayCreateTeam(ctx, input.ProjectID, person); err != nil {
-			return nil, err
-		}
+		// The service counts the person's teams in the transaction that
+		// creates this one, so concurrent creates cannot pass the limit.
 		input.FirstAdmin = person
+		input.TeamLimit = domain.PlatformTeamsPerPerson
 	}
 	if h.platformHomed(input.ProjectID) {
 		if err := refuseReservedTeamName(input.Name); err != nil {
@@ -43,12 +43,22 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 	return teamResponse(team), nil
 }
 
+// requireTeamRead gates reading a team: the project's roles, or, on the
+// platform, an active membership of the team (orPlatformTeamMember). Reading
+// a member's role on the team asks the same, so whoever reads the team reads
+// its roles too.
+func (h *Handler) requireTeamRead(ctx context.Context, teamID string) (string, error) {
+	projectID, err := h.requireResourceAccess(ctx, teamID, teamAccess, opRead)
+	if err == nil {
+		return projectID, nil
+	}
+	return h.orPlatformTeamMember(ctx, teamID, err)
+}
+
 func (h *Handler) GetTeam(ctx context.Context, params api.GetTeamParams) (api.GetTeamRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opRead)
+	projectID, err := h.requireTeamRead(ctx, string(params.TeamID))
 	if err != nil {
-		if projectID, err = h.orPlatformTeamMember(ctx, string(params.TeamID), err); err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 	team, err := h.teamService.Get(ctx, projectID, string(params.TeamID))
 	if err != nil {
@@ -234,10 +244,7 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 
 // GetTeamRole reads a member's role on a team: reading the team is enough.
 func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams) (api.GetTeamRoleRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opRead)
-	if errors.Is(err, errResourceGone) {
-		return nil, domain.ErrTeamNotFound()
-	}
+	projectID, err := h.requireTeamRead(ctx, string(params.TeamID))
 	if err != nil {
 		return nil, err
 	}

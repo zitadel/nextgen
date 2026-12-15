@@ -99,6 +99,9 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 		return &ListEventsResponse{Events: []*domain.Event{}}, nil
 	}
 
+	// A role assignment event may still be stored under its grant name
+	// (events.MarshalWire); a filter on the new name must find it too.
+	req.EventTypes = events.StoredEventTypes(req.EventTypes)
 	read := planEventRead(req)
 	opts, err := listEventsOptions(req, read)
 	if err != nil {

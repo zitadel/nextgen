@@ -65,7 +65,7 @@ A `ZitadelClient` is one immutable connection: the base URL, the token, and any 
 
 `getProject` sends `GET /projects/{project_id}` with the secret as a bearer token. It resolves to the project, with fields such as `id`, `name` and `origins`. Run the script with the variables from `.env.local` in its environment.
 
-If the secret is missing or wrong, the server answers `401` and the call throws an `ApiError`. If the project ID names no project, the server answers `404` and the call throws the same error.
+If the secret is missing or wrong, the server answers `401` and the call throws an `HttpUnauthorizedError`. If the project ID names no project, the server answers `404` and the call throws an `HttpNotFoundError`, which `instanceof ProjNotFoundError` also matches. Every one of them is an `ApiError`, with `status` and `body`.
 
 ## Entry points
 
@@ -75,7 +75,8 @@ The package has no root export; import from its subpaths:
 - `@zitadel/api/config` — `configureZitadel`, `getApi` and `getClient`, the shared browser configuration the components read. Every SDK except Angular uses it; the Angular SDK has its own `configureZitadel`.
 - `@zitadel/api/generated/model` — request and response types.
 - `@zitadel/api/generated/endpoints/zitadelNextGen` — the endpoint functions behind the client, each taking its `ZitadelClient` first (`getProject(client, projectId)`), with `.zod` and `.msw` variants for the Zod schemas and MSW handlers. Import the few you call to keep the rest out of a bundle. The MSW handlers need the optional peers `msw` and `@faker-js/faker`.
-- `@zitadel/api/runtime/fetch` — `ApiError` and `NetworkError`, which a call throws when the request fails.
+- `@zitadel/api/runtime/fetch` — `ApiError`, a class for each HTTP status code under `HttpClientError` or `HttpServerError`, and `NetworkError`, which a call throws when the request fails.
+- `@zitadel/api/generated/errors` — a class for each error code the API documents, such as `ProjNotFoundError`.
 - `@zitadel/api/runtime/paging` — `Paging`, which reads a page of one list and walks its pages (`walk()`) or gathers them (`collect()`), for a request the client does not make. `Paging.byField()` builds one for a list known only by the names of its fields.
 - `@zitadel/api/runtime/client` — `ZitadelClient` alone, for code that imports only the endpoint functions it calls.
 - `@zitadel/api/runtime/base-url` — `API_PREFIX` and `apiBaseUrl`, which put `/api/v1` after a base.

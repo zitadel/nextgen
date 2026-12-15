@@ -568,13 +568,20 @@ export class Connections extends Collection<Connection> {
         message: `${flow.path} ${region.region} ${offered}; its own routes for ${routes} ${kept}, so a sign-in with ${slug} follows them.`,
       };
     }
+    if (region.reason === "skips-passkey") {
+      const routes = region.routes.join(", ");
+      return {
+        severity: "warning",
+        message: `${flow.path} has a ${region.step} step, but a provider sign-in can end without it through ${routes}. Change those targets to ask for the passkey.`,
+      };
+    }
     const outcome = dryRun ? "it would be left alone" : "it was left alone";
     const lead = `${flow.path} ${region.region} has been edited by hand, so ${outcome}.`;
     if (region.step === "password") {
       return {
         severity: "warning",
         message:
-          `${lead} Add ${slug} to its sso_providers, and route sso_authenticated to the step a sign-in ends on, ` +
+          `${lead} Add ${slug} to its sso_providers, and route sso_authenticated to ${region.signIn}, ` +
           "sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
       };
     }

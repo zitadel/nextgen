@@ -106,7 +106,7 @@ Canonical examples:
 
 | Region | Component |
 | --- | --- |
-| Nav chrome | `Sidebar` (`collapsible="icon"`; mobile = persistent icon rail) |
+| Nav chrome | `Sidebar` (`collapsible="icon"`): 256px extended, a 48px icon rail collapsed, 32px rows inset 8px in both. It starts extended from 1024px and as the rail below, until the person toggles it; under 768px the rail stays and the toggle opens the list as a sheet |
 | Org/project picker | `Popover` + `Badge` |
 | List filters | `ResourceFilter` (`src/components/resource-filter.tsx`), by the "List filters" recipe below |
 | Users table | `Table`, `Avatar`, `Badge`, `DropdownMenu`, `Button`; `HoverCard` (identity), `Popover` (attributes) |
