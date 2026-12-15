@@ -652,9 +652,9 @@ type Invoker interface {
 	// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
 	// cannot be removed even when the user has a password or a linked account, because only a passkey
 	// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-	// access. `details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the user
-	// schema does not let them sign in with a passkey, the removal is allowed. A passkey that does not
-	// exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
+	// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
+	// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 	//
 	// Removing it ends the user's personal access tokens, as setting a password does, and emits
 	// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
@@ -6423,9 +6423,9 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 // an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
 // cannot be removed even when the user has a password or a linked account, because only a passkey
 // meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-// access. `details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the user
-// schema does not let them sign in with a passkey, the removal is allowed. A passkey that does not
-// exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
+// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
+// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 //
 // Removing it ends the user's personal access tokens, as setting a password does, and emits
 // `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay

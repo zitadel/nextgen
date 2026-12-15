@@ -856,7 +856,7 @@ session, and the following rules apply to it:
    ([#3202](https://github.com/zitadel/nextgen/issues/3202),
    [Open question 1](#open-questions)). The server enforces the second half
    today: under `mfa_enabled`, `deleteMyPasskey` refuses to remove the last
-   passkey (`409 user.last_sign_in_method`, `details.reason`
+   passkey (`409 user.last_sign_in_method`, `details.details.reason`
    `mfa_requires_passkey`), whatever other methods the user has, because no flow
    enrolls a passkey for a user who has none. Without `mfa_enabled`, a password,
    a linked account or another passkey lets the last passkey go

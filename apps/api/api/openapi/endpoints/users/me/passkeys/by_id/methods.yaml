@@ -19,7 +19,7 @@ delete:
     `mfa_enabled`, the last passkey cannot be removed even when the user has a
     password or a linked account, because only a passkey meets `mfa_enabled`
     and no flow enrolls one for a user who has none; an administrator restores
-    access. `details.reason` says which: `no_way_to_sign_in` or
+    access. `details.details.reason` says which: `no_way_to_sign_in` or
     `mfa_requires_passkey`. When the user schema does not let them sign in with
     a passkey, the removal is allowed. A passkey that
     does not exist, or belongs to another user, answers `404`
@@ -63,7 +63,7 @@ delete:
       description: |
         `user.last_sign_in_method`: the passkey is the only way the user can
         sign in, or the last passkey of a user under `mfa_enabled`
-        (`details.reason` is `no_way_to_sign_in` or `mfa_requires_passkey`). `rel.revoked`: the release of the newest primary deployment
+        (`details.details.reason` is `no_way_to_sign_in` or `mfa_requires_passkey`). `rel.revoked`: the release of the newest primary deployment
         is revoked; deploy another release and retry.
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
