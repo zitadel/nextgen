@@ -135,6 +135,8 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		if err := r.dropResolvedUser(pc, "forward to identification"); err != nil {
 			return StepResult{}, err
 		}
+		// The password goes with the identity, as on back.
+		delete(pc.state.CollectedData.AuthMethods, domain.AuthMethodPassword)
 	}
 	if err := r.prefillStep(pc.ctx, pc.state, nextStep, &nextResolved); err != nil {
 		return StepResult{}, err
