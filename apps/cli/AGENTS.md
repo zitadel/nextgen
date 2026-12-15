@@ -329,7 +329,7 @@
   builds a `ZitadelError`, and never sets a `hint` or `nextCommands`.
 - What to do about a failure is written once, in the `WORDINGS` table of
   `src/cli/core/error-support.ts`: one row per `reason`, applied by `BaseCommand`
-  (`ErrorSupport`). A reason with no row, or with two, fails typecheck.
+  through `wordedError`. A reason with no row, or with two, fails typecheck.
 - Add a condition by adding its reason to the package's union, raising it with the facts the
   hint needs, writing its row, and adding a row to `tests/unit/cli/core/error-support.test.ts`.
 - Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the

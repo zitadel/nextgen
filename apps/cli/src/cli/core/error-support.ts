@@ -11,7 +11,6 @@ import { toZitadelError, ZitadelError, ZitadelLibError } from "@/lib/errors";
 import type { GitReason } from "@/lib/git";
 import type { IdpError, IdpReason } from "@/lib/idp/errors";
 import { isObject } from "@/lib/json";
-import type { CommandClass } from "@/lib/oclif/command-class";
 import { PM } from "@/lib/pm";
 import type { ProjectReason } from "@/lib/project";
 import type { PublishError, PublishReason } from "@/lib/publish/errors";
@@ -46,7 +45,10 @@ export type Advice = Readonly<{
   values?: Placeholders;
 }>;
 
-/** What works out a reason's advice from the error and the folder the run acts on. */
+/**
+ * What works out a reason's advice from the error and the folder the run acts on.
+ * It is written as a method type so a row may name its own error class.
+ */
 type Derive<E extends Error> = {
   derive(error: E, cwd: string): Advice;
 }["derive"];
@@ -150,6 +152,10 @@ function resourceLine(item: unknown): string | undefined {
  * with no row fails typecheck, and a reason with two rows fails typecheck too.
  */
 export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>> = {
+  "backend-endpoint-missing": {
+    hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
+  },
+  "backend-failed": {},
   "backend-flow-unnamed": {
     hint: "Run `flow-definition list` to see the flows this project has.",
   },
@@ -159,8 +165,39 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-operation-method": {
     hint: "Leave out -X, or pass -X {method}.",
   },
+  "backend-operation-unknown": (error: BackendError) => {
+    const near = isObject(error.details) ? error.details.near : undefined;
+    if (Array.isArray(near) && near.length > 0) {
+      return {
+        hint: "Did you mean {near}? List them all with `zitadel api ls`.",
+        values: { near: near.join(", ") },
+      };
+    }
+
+    return { hint: "List them with `zitadel api ls`, or give a path such as /users/query." };
+  },
   "backend-path-unknown": {
     hint: "List the paths with `zitadel api ls`.",
+  },
+  "backend-rejected": (error: BackendError) => {
+    const fields = listedInDetails(error.body, "fields");
+    const missing = listedInDetails(error.body, "missing");
+    const resources = rejectedResources(error.body);
+    const hint = [
+      ...(resources.length > 0 ? [`${resources.join("; ")}.`] : []),
+      ...(fields.length > 0
+        ? [
+            `The server rejected ${new Intl.PluralRules("en").select(fields.length) === "one" ? "this field" : "these fields"}: ${fields.join(", ")}.`,
+          ]
+        : []),
+      ...(missing.length > 0
+        ? [
+            `The server reports ${new Intl.PluralRules("en").select(missing.length) === "one" ? "this endpoint" : "these endpoints"} missing: ${missing.join(", ")}.`,
+          ]
+        : []),
+    ].join(" ");
+
+    return hint === "" ? {} : { hint };
   },
   "backend-release-revoked": {
     hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
@@ -171,6 +208,15 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-team-unnamed": {
     hint: "Run `team list` to see the teams this project has.",
   },
+  "backend-timeout": {
+    hint: "The server accepted the connection but did not answer in time. Check that it is healthy, then retry.",
+  },
+  "backend-unreachable": {
+    hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
+  },
+  "backend-unreadable": {
+    hint: "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
+  },
   "backend-user-ambiguous": {
     hint: "Name the user by their id instead. Run `user list` to find it.",
   },
@@ -180,111 +226,16 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-user-unnamed": {
     hint: "Run `user list` to see the users this project has.",
   },
-  "backend-unreachable": {
-    hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
+  "backend-variable-unset": (error: BackendError) => {
+    if (isObject(error.details) && error.details.kind === "preview") {
+      return { hint: "A name has a preview value only once one is set with `--preview`." };
+    }
+
+    return { hint: "Set one with `variable set`." };
   },
-  "backend-timeout": {
-    hint: "The server accepted the connection but did not answer in time. Check that it is healthy, then retry.",
+  "broken-files": {
+    hint: "Fix the files named above, then run the command again; nothing was changed.",
   },
-  "backend-unreadable": {
-    hint: "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
-  },
-  "backend-endpoint-missing": {
-    hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
-  },
-  "backend-failed": {},
-  "environment-file-missing": {},
-  "environment-flags-conflict": {
-    hint: "--env picks the .env.<name>.local files; --env-file names one file outright.",
-  },
-  "environment-name-invalid": {
-    hint:
-      "The {source} environment name may use only letters, digits, dot, dash and underscore, " +
-      'may not contain "..", and may not be `local` or end in `.local`. ' +
-      "Pass a safe --env or set ZITADEL_ENV.",
-  },
-  "environment-server-invalid": {
-    hint: `Fix or remove ZITADEL_URL in {source}; it must be a URL such as ${SERVER}.`,
-  },
-  "git-failed": {},
-  "idp-setting-invalid": {
-    hint: "Fix {flag} and run the command again.",
-  },
-  "idp-custom-incomplete": {
-    hint: "Describe the connection, e.g. {example}",
-  },
-  "project-config-missing": {
-    hint: "Create the project first.",
-    next: [{ id: "project:create", flags: { origin: "<url>" } }],
-  },
-  "project-env-line-break": {
-    hint: "A .env value is a single line; remove the newline or store the value another way.",
-  },
-  "project-env-unquotable": {
-    hint: "Set it in the process environment instead of a .env file.",
-  },
-  "project-secret-missing": {
-    hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
-    next: [{ id: "doctor", flags: { fix: true } }],
-  },
-  "project-server-mismatch": {
-    hint: "Put back the server zitadel.json named, or set ZITADEL_URL in {file} to the server the project is on.",
-  },
-  "publish-release-body-invalid": {},
-  "publish-credentials-share-variable": {
-    hint: "Give each its own variable: a plain one for the client id, a secret one for the client secret.",
-  },
-  "server-url-invalid": {
-    hint: "Use a URL like {example}.",
-  },
-  "server-url-not-http": {
-    hint: "Use a URL like {example}.",
-  },
-  "sign-in-no-config-dir": {
-    hint: "Set XDG_CONFIG_HOME to a directory you own, then sign in again.",
-  },
-  "sign-in-issuer-mismatch": {},
-  "sign-in-authorization-failed": {
-    next: [{ id: "login" }],
-  },
-  "sign-in-token-exchange-failed": {
-    next: [{ id: "login" }],
-  },
-  "sign-in-ended": {
-    hint: "Sign in again.",
-    next: [{ id: "login" }],
-  },
-  "sign-in-refresh-failed": {},
-  "sign-in-timed-out": {
-    hint: "Run `zitadel login` again, and open the link before --timeout passes.",
-    next: [{ id: "login" }],
-  },
-  "sign-in-unreachable": {},
-  "sign-in-oauth-unsupported": {
-    hint: "The server needs oauth.enabled and its platform project. Use a project secret or a personal access token there instead.",
-  },
-  "sign-in-metadata-unusable": {},
-  "sign-in-no-pkce": {},
-  "sign-in-discovery-failed": {},
-  "sign-in-no-access-token": {},
-  "sync-state-unreadable": {
-    hint: "The file records which platform resource each local file was synced as. Fix or remove it, then run this command again.",
-  },
-  "ttl-invalid": {
-    hint: "Use a whole number followed by s, m, h or d, e.g. 7d, 12h or 90m.",
-  },
-  "upgrade-release-lookup-failed": {},
-  "upgrade-install-failed": {},
-  "variable-not-boolean": {
-    hint: "A boolean variable is exactly true or false.",
-  },
-  "variable-not-number": {
-    hint: "Write it as a JSON number, such as 5, -1.5 or 1e3.",
-  },
-  "variable-number-too-large": {
-    hint: "Store it as a string, which keeps every digit.",
-  },
-  "wizard-definition-invalid": {},
   "bundle-too-large": {},
   "client-id-mismatch": {
     hint: "Edit the connection file to change its client id, or run the command without one to reuse it.",
@@ -306,147 +257,18 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "duplicate-handle": {
     hint: "Remove or fix all but one of them, then run the command again.",
   },
-  "external-schema": {
+  "environment-file-missing": {},
+  "environment-flags-conflict": {
+    hint: "--env picks the .env.<name>.local files; --env-file names one file outright.",
+  },
+  "environment-name-invalid": {
     hint:
-      "Its sign-in methods live in the schema at its url, which the server fetches. " +
-      "Edit x-auth-methods there instead.",
+      "The {source} environment name may use only letters, digits, dot, dash and underscore, " +
+      'may not contain "..", and may not be `local` or end in `.local`. ' +
+      "Pass a safe --env or set ZITADEL_ENV.",
   },
-  "file-blocked": {
-    hint: "Remove {blocker}, which is a file where a directory is needed, then run the command again.",
-  },
-  "file-exists": {
-    hint: "Move or rename the file that is already there, then run the command again.",
-  },
-  "file-unreadable": {
-    hint: "Check that the file is readable, then run the command again.",
-  },
-  "flows-broken": {
-    hint: "Fix the steps named above, then run the command again.",
-  },
-  "flows-unchecked": {
-    hint: "Fix those errors first (`zitadel deploy --dry-run` reports them too), then run the command again.",
-    next: DRY_RUN,
-  },
-  "invalid-handle": {
-    hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
-  },
-  "json-not-object": {},
-  "no-flow-for-schema": {
-    hint:
-      "The provider is offered by a flow, and none of the files under .zitadel/flows/ " +
-      "names this schema. Check that the flow's user_schema names the schema's objectType.",
-  },
-  "no-sign-in-left": {},
-  "not-oidc-connection": {
-    hint: "Fix the file, or choose another slug, then run the command again.",
-  },
-  "nothing-to-deploy": {
-    hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
-  },
-  "outside-config": {
-    hint: "Files are only written and removed inside .zitadel/.",
-  },
-  "password-needs-identifier": {
-    hint:
-      "A password is checked against the user found by the schema's identifier. " +
-      'Set "x-identifier" to the property users sign in with, e.g. "email", then run the command again.',
-  },
-  "password-policy-invalid": {
-    hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from an empty one.",
-  },
-  "reference-alias": {
-    hint: "Use the file's full name, with no trailing dot or space and no `:`.",
-  },
-  "reference-outside-project": {
-    hint:
-      "Keep referenced files inside the project, next to the file that references them; " +
-      "a symlink on the way must resolve inside the project too.",
-  },
-  "reference-secret": {
-    hint: "Reference a file that holds no secret, because a deploy uploads what it names.",
-  },
-  "reference-unreadable": {
-    hint: "Create the referenced file or fix the path.",
-  },
-  "schema-ambiguous": {},
-  "schema-not-found": {},
-  "second-descriptor": {
-    hint: "A project has a single {what}; keep one descriptor under {directory}/.",
-  },
-  "shared-credentials": {
-    hint: "Give client_id and client_secret separate ${{ NAME }} references, then run the command again.",
-  },
-  "shared-variable": {
-    hint: "Point one of them at a variable of its own, then run the command again.",
-  },
-  "signup-policy-invalid": {
-    hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from the default.",
-  },
-  "slug-taken": {
-    hint:
-      "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. " +
-      "Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
-  },
-  "slug-taken-elsewhere": {
-    hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
-  },
-  "sso-action-collision": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
-  },
-  "sso-lossy-rename": {
-    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run auth-method sso enable again.',
-  },
-  "sso-rename-to-action": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
-  },
-  "uneditable-region": {
-    hint:
-      "This command edits that region, and it is not the shape it edits. " +
-      "Fix it against the dialect in .zitadel/meta/, then run the command again.",
-  },
-  "unusable-setting": {
-    hint: "Fix it in that file, or choose another slug.",
-  },
-  "broken-files": {
-    hint: "Fix the files named above, then run the command again; nothing was changed.",
-  },
-  "backend-operation-unknown": (error: BackendError) => {
-    const near = isObject(error.details) ? error.details.near : undefined;
-    if (Array.isArray(near) && near.length > 0) {
-      return {
-        hint: "Did you mean {near}? List them all with `zitadel api ls`.",
-        values: { near: near.join(", ") },
-      };
-    }
-
-    return { hint: "List them with `zitadel api ls`, or give a path such as /users/query." };
-  },
-  "backend-variable-unset": (error: BackendError) => {
-    if (isObject(error.details) && error.details.kind === "preview") {
-      return { hint: "A name has a preview value only once one is set with `--preview`." };
-    }
-
-    return { hint: "Set one with `variable set`." };
-  },
-  "backend-rejected": (error: BackendError) => {
-    const fields = listedInDetails(error.body, "fields");
-    const missing = listedInDetails(error.body, "missing");
-    const resources = rejectedResources(error.body);
-    const hint = [
-      ...(resources.length > 0 ? [`${resources.join("; ")}.`] : []),
-      ...(fields.length > 0
-        ? [
-            `The server rejected ${new Intl.PluralRules("en").select(fields.length) === "one" ? "this field" : "these fields"}: ${fields.join(", ")}.`,
-          ]
-        : []),
-      ...(missing.length > 0
-        ? [
-            `The server reports ${new Intl.PluralRules("en").select(missing.length) === "one" ? "this endpoint" : "these endpoints"} missing: ${missing.join(", ")}.`,
-          ]
-        : []),
-    ].join(" ");
-
-    return hint === "" ? {} : { hint };
+  "environment-server-invalid": {
+    hint: `Fix or remove ZITADEL_URL in {source}; it must be a URL such as ${SERVER}.`,
   },
   "environment-variable-missing": (error: EnvironmentError) => {
     const facts = { ...error.details, ...error.adviceFacts };
@@ -485,6 +307,42 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
       hint: `${consulted} Set ${variable} in ${file ?? boundFile} or the process environment.`,
     };
   },
+  "external-schema": {
+    hint:
+      "Its sign-in methods live in the schema at its url, which the server fetches. " +
+      "Edit x-auth-methods there instead.",
+  },
+  "file-blocked": {
+    hint: "Remove {blocker}, which is a file where a directory is needed, then run the command again.",
+  },
+  "file-exists": {
+    hint: "Move or rename the file that is already there, then run the command again.",
+  },
+  "file-unreadable": {
+    hint: "Check that the file is readable, then run the command again.",
+  },
+  "flows-broken": {
+    hint: "Fix the steps named above, then run the command again.",
+  },
+  "flows-unchecked": {
+    hint: "Fix those errors first (`zitadel deploy --dry-run` reports them too), then run the command again.",
+    next: DRY_RUN,
+  },
+  "git-failed": {},
+  "idp-custom-incomplete": {
+    hint: "Describe the connection, e.g. {example}",
+  },
+  "idp-provider-unknown": (error: IdpError) => {
+    const known = Array.isArray(error.details.known) ? error.details.known : [];
+
+    return {
+      hint: "Use one of {known}.",
+      values: { known: known.join(", ") },
+    };
+  },
+  "idp-setting-invalid": {
+    hint: "Fix {flag} and run the command again.",
+  },
   "idp-setting-needs-custom": (error: IdpError) => {
     const flags = Array.isArray(error.details.flags) ? error.details.flags : [];
 
@@ -496,13 +354,107 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
       },
     };
   },
-  "idp-provider-unknown": (error: IdpError) => {
-    const known = Array.isArray(error.details.known) ? error.details.known : [];
+  "invalid-handle": {
+    hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
+  },
+  "json-not-object": {},
+  "method-in-use": (error: ConfigError) => {
+    if (!(error instanceof BrokenFlowsError) || error.method === undefined) {
+      return {};
+    }
+    const emptied = error.uses.filter((use) => {
+      return use.keeps.length === 0;
+    });
+    const incoming = emptied.flatMap((use) => {
+      return use.staying;
+    });
+    const viaPurpose = incoming.some((item) => {
+      return item.purpose !== undefined;
+    });
+    const retargets =
+      incoming.length > 0
+        ? [
+            viaPurpose
+              ? "retarget the transitions listed for it (one marked via purposes.<key> follows that key instead)"
+              : "retarget the transitions listed for it",
+          ]
+        : [];
+    const repoints = emptied.some((use) => {
+      return use.entryFor.length > 0;
+    })
+      ? ["point the purposes key it is the entry step of at another step"]
+      : [];
+    const fixes = [...retargets, ...repoints];
+    const deletion =
+      fixes.length > 0
+        ? `Delete a step left with no field or sign-in method: ${fixes.join(", and ")}.`
+        : "Delete a step left with no field or sign-in method.";
+    const removed =
+      error.method === "password"
+        ? `${PASSWORD_FIELD} field`
+        : "passkey actions and their transitions";
 
     return {
-      hint: "Use one of {known}.",
-      values: { known: known.join(", ") },
+      hint: [
+        `Edit those steps first; login flows are not edited for you. From each step, remove its ${removed}.`,
+        ...(emptied.length > 0 ? [deletion] : []),
+        "`zitadel deploy --dry-run` checks the edited flow; then run the command again.",
+      ].join(" "),
+      next: DRY_RUN,
     };
+  },
+  "no-flow-for-schema": {
+    hint:
+      "The provider is offered by a flow, and none of the files under .zitadel/flows/ " +
+      "names this schema. Check that the flow's user_schema names the schema's objectType.",
+  },
+  "no-provider": (error: ConfigError) => {
+    const names = (listed: unknown) => {
+      return Array.isArray(listed) && listed.length > 0 ? listed.join(", ") : "none";
+    };
+
+    return {
+      hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
+      values: {
+        offered: names(error.details.offered),
+        connections: names(error.details.connections),
+      },
+    };
+  },
+  "no-sign-in-left": {},
+  "not-oidc-connection": {
+    hint: "Fix the file, or choose another slug, then run the command again.",
+  },
+  "nothing-to-deploy": {
+    hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
+  },
+  "outside-config": {
+    hint: "Files are only written and removed inside .zitadel/.",
+  },
+  "password-needs-identifier": {
+    hint:
+      "A password is checked against the user found by the schema's identifier. " +
+      'Set "x-identifier" to the property users sign in with, e.g. "email", then run the command again.',
+  },
+  "password-policy-invalid": {
+    hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from an empty one.",
+  },
+  "project-config-missing": {
+    hint: "Create the project first.",
+    next: [{ id: "project:create", flags: { origin: "<url>" } }],
+  },
+  "project-env-line-break": {
+    hint: "A .env value is a single line; remove the newline or store the value another way.",
+  },
+  "project-env-unquotable": {
+    hint: "Set it in the process environment instead of a .env file.",
+  },
+  "project-secret-missing": {
+    hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
+    next: [{ id: "doctor", flags: { fix: true } }],
+  },
+  "project-server-mismatch": {
+    hint: "Put back the server zitadel.json named, or set ZITADEL_URL in {file} to the server the project is on.",
   },
   "publish-client-secret-missing": (error: PublishError) => {
     return {
@@ -559,6 +511,10 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
       ],
     };
   },
+  "publish-credentials-share-variable": {
+    hint: "Give each its own variable: a plain one for the client id, a secret one for the client secret.",
+  },
+  "publish-release-body-invalid": {},
   "publish-validation-failed": (error: PublishError) => {
     const issues: unknown = error.details.issues;
     const findings = (Array.isArray(issues) ? issues : []).flatMap((issue: unknown) => {
@@ -586,63 +542,71 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
         }
       : { hint };
   },
-  "method-in-use": (error: ConfigError) => {
-    if (!(error instanceof BrokenFlowsError) || error.method === undefined) {
-      return {};
-    }
-    const emptied = error.uses.filter((use) => {
-      return use.keeps.length === 0;
-    });
-    const incoming = emptied.flatMap((use) => {
-      return use.staying;
-    });
-    const viaPurpose = incoming.some((item) => {
-      return item.purpose !== undefined;
-    });
-    const retargets =
-      incoming.length > 0
-        ? [
-            viaPurpose
-              ? "retarget the transitions listed for it (one marked via purposes.<key> follows that key instead)"
-              : "retarget the transitions listed for it",
-          ]
-        : [];
-    const repoints = emptied.some((use) => {
-      return use.entryFor.length > 0;
-    })
-      ? ["point the purposes key it is the entry step of at another step"]
-      : [];
-    const fixes = [...retargets, ...repoints];
-    const deletion =
-      fixes.length > 0
-        ? `Delete a step left with no field or sign-in method: ${fixes.join(", and ")}.`
-        : "Delete a step left with no field or sign-in method.";
-    const removed =
-      error.method === "password"
-        ? `${PASSWORD_FIELD} field`
-        : "passkey actions and their transitions";
-
-    return {
-      hint: [
-        `Edit those steps first; login flows are not edited for you. From each step, remove its ${removed}.`,
-        ...(emptied.length > 0 ? [deletion] : []),
-        "`zitadel deploy --dry-run` checks the edited flow; then run the command again.",
-      ].join(" "),
-      next: DRY_RUN,
-    };
+  "reference-alias": {
+    hint: "Use the file's full name, with no trailing dot or space and no `:`.",
   },
-  "no-provider": (error: ConfigError) => {
-    const names = (listed: unknown) => {
-      return Array.isArray(listed) && listed.length > 0 ? listed.join(", ") : "none";
-    };
-
-    return {
-      hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
-      values: {
-        offered: names(error.details.offered),
-        connections: names(error.details.connections),
-      },
-    };
+  "reference-outside-project": {
+    hint:
+      "Keep referenced files inside the project, next to the file that references them; " +
+      "a symlink on the way must resolve inside the project too.",
+  },
+  "reference-secret": {
+    hint: "Reference a file that holds no secret, because a deploy uploads what it names.",
+  },
+  "reference-unreadable": {
+    hint: "Create the referenced file or fix the path.",
+  },
+  "schema-ambiguous": {},
+  "schema-not-found": {},
+  "second-descriptor": {
+    hint: "A project has a single {what}; keep one descriptor under {directory}/.",
+  },
+  "server-url-invalid": {
+    hint: "Use a URL like {example}.",
+  },
+  "server-url-not-http": {
+    hint: "Use a URL like {example}.",
+  },
+  "shared-credentials": {
+    hint: "Give client_id and client_secret separate ${{ NAME }} references, then run the command again.",
+  },
+  "shared-variable": {
+    hint: "Point one of them at a variable of its own, then run the command again.",
+  },
+  "sign-in-authorization-failed": {
+    next: [{ id: "login" }],
+  },
+  "sign-in-discovery-failed": {},
+  "sign-in-ended": {
+    hint: "Sign in again.",
+    next: [{ id: "login" }],
+  },
+  "sign-in-issuer-mismatch": {},
+  "sign-in-metadata-unusable": {},
+  "sign-in-no-access-token": {},
+  "sign-in-no-config-dir": {
+    hint: "Set XDG_CONFIG_HOME to a directory you own, then sign in again.",
+  },
+  "sign-in-no-pkce": {},
+  "sign-in-oauth-unsupported": {
+    hint: "The server needs oauth.enabled and its platform project. Use a project secret or a personal access token there instead.",
+  },
+  "sign-in-refresh-failed": {},
+  "sign-in-timed-out": {
+    hint: "Run `zitadel login` again, and open the link before --timeout passes.",
+    next: [{ id: "login" }],
+  },
+  "sign-in-token-exchange-failed": {
+    next: [{ id: "login" }],
+  },
+  "sign-in-unreachable": {},
+  "signup-policy-invalid": {
+    hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from the default.",
+  },
+  "slug-taken": {
+    hint:
+      "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. " +
+      "Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
   },
   "slug-taken-by-file": (error: ConfigError) => {
     return {
@@ -652,6 +616,44 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
           : "Rename or remove that file, or choose another slug, then run the command again.",
     };
   },
+  "slug-taken-elsewhere": {
+    hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
+  },
+  "sso-action-collision": {
+    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
+  },
+  "sso-lossy-rename": {
+    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run auth-method sso enable again.',
+  },
+  "sso-rename-to-action": {
+    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
+  },
+  "sync-state-unreadable": {
+    hint: "The file records which platform resource each local file was synced as. Fix or remove it, then run this command again.",
+  },
+  "ttl-invalid": {
+    hint: "Use a whole number followed by s, m, h or d, e.g. 7d, 12h or 90m.",
+  },
+  "uneditable-region": {
+    hint:
+      "This command edits that region, and it is not the shape it edits. " +
+      "Fix it against the dialect in .zitadel/meta/, then run the command again.",
+  },
+  "unusable-setting": {
+    hint: "Fix it in that file, or choose another slug.",
+  },
+  "upgrade-install-failed": {},
+  "upgrade-release-lookup-failed": {},
+  "variable-not-boolean": {
+    hint: "A boolean variable is exactly true or false.",
+  },
+  "variable-not-number": {
+    hint: "Write it as a JSON number, such as 5, -1.5 or 1e3.",
+  },
+  "variable-number-too-large": {
+    hint: "Store it as a string, which keeps every digit.",
+  },
+  "wizard-definition-invalid": {},
 } satisfies Wordings<
   | BackendKind
   | BackendReason
@@ -712,7 +714,7 @@ interface LocalServerAdvice {
  * where it is only a possible cure it stays in a hint a person reads and never
  * becomes a next command an agent runs.
  */
-export const LOCAL_SERVER_ADVICE = {
+export const LOCAL_SERVER_ADVICE: Readonly<Record<LocalServerErrorKind, LocalServerAdvice>> = {
   "not-running": {
     hint: "No local server has been started in this directory or a parent. Run `zitadel start`, or name a server another directory started with --server <url>.",
     running:
@@ -800,9 +802,7 @@ export const LOCAL_SERVER_ADVICE = {
   "server-did-not-stop": {
     hint: "Inspect the local runtime process and stop it manually, then rerun the command.",
   },
-} satisfies Record<LocalServerErrorKind, LocalServerAdvice> as Readonly<
-  Record<LocalServerErrorKind, LocalServerAdvice>
->;
+};
 
 /**
  * A failure of the local server with the advice for it: the server package
@@ -939,33 +939,4 @@ export function wordedError(error: unknown, cwd: string): unknown {
   }
 
   return error;
-}
-
-/**
- * Advises on the errors a command lets through. A library raises a typed
- * error that states its message and its facts; the CLI adds what to do about
- * it: a hint, and the commands to run next. Each reason has one wording in this
- * folder; every other error is reported as it states itself.
- *
- * Only `BaseCommand` is built on this, so every command gets it with nothing
- * to wire.
- *
- * @param Base - The command class to extend.
- * @returns The class, with `worded`.
- */
-export function ErrorSupport<TBase extends CommandClass>(Base: TBase) {
-  abstract class ErrorSupportedCommand extends Base {
-    /**
-     * An error with the CLI's advice, or what was thrown as it was.
-     *
-     * @param error - What the command threw.
-     * @param cwd - The folder the run acts on.
-     * @returns The error its wording advises on, or `error` itself.
-     */
-    protected worded(error: unknown, cwd: string): unknown {
-      return wordedError(error, cwd);
-    }
-  }
-
-  return ErrorSupportedCommand;
 }
