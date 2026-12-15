@@ -131,7 +131,7 @@ func TestListMyProjects(t *testing.T) {
 		assert.Empty(t, listMyProjects(t, sessionClientForUser(t, userID), api.ListMyProjectsParams{}).Projects)
 	})
 
-	t.Run("deactivating the team drops its grants", func(t *testing.T) {
+	t.Run("deactivating the team drops what its roles gave", func(t *testing.T) {
 		t.Parallel()
 
 		// The granting team must not own the user's lifecycle: deactivating an
@@ -145,6 +145,8 @@ func TestListMyProjects(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, stmts.UpsertAuthzMembershipEdge(t.Context(),
 			domain.NewUserTeamMembershipEdge(platform.ID, granting.ID, userID)))
+		// Membership alone gives nothing on the team's projects (ADR 099 §2).
+		harness.SeedTeamRole(t, platform.ID, granting.ID, userID, domain.ProjectRoleViewer)
 
 		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 		require.NoError(t, err)

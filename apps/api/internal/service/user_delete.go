@@ -69,6 +69,11 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 	// caller's project, so the revoke cannot reach another project's user.
 	// Deleting a user removes their access (ADR 024), and an id is never
 	// minted twice, so a grant left behind could never apply again.
+	// A personal team keeps no owner who is gone: it becomes an ordinary
+	// team, which its admins and platform admins change as any other.
+	if err := stmts.ReleasePersonalTeam(ctx, o.ProjectID, o.UserID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to release the user's personal team")
+	}
 	revoked, err := stmts.RevokeAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, o.UserID)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to revoke the user's grants")

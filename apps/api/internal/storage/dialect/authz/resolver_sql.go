@@ -1,6 +1,8 @@
 package authz
 
 import (
+	"slices"
+
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -314,6 +316,18 @@ func writeCorrelatedVisibilityArms(w ArgWriter, env Env, params domain.AuthzChec
     )
     OR `)
 	writeScopedClosureExists(w, env, params, "resource", "r.resource_id")
+	// A team's own roles open the team (ADR 099 §1), as the by-id team gate's
+	// second Check does. Team relations carry the project roles' names.
+	if params.PrincipalType == domain.AuthzPrincipalTypeUser && params.ObjectType == "project" &&
+		slices.Contains(domain.ProjectRoles, params.Relation) {
+		w.WriteString(`
+    OR (
+        r.resource_kind = 'team'
+        AND `)
+		writeTeamRoleExists(w, env, params.CatalogID, params.HomeProjectID(), "r.resource_id", params.PrincipalID, "'team'", "'"+params.Relation+"'")
+		w.WriteString(`
+    )`)
+	}
 }
 
 // writeCheckedObjectInConstraintTeam is the per-object sk_team_ compensating
@@ -491,7 +505,48 @@ func writeFoothold(w ArgWriter, env Env, projectID, homeProjectID string, princi
 	w.WriteArg(ptype)
 	w.WriteString(` = 'user'
     )
+    OR `)
+	writeTeamRoleFoothold(w, env, projectID, home, ptype, principalID)
+	w.WriteString(`
 )`)
+}
+
+// writeTeamRoleFoothold emits EXISTS (…) for "the user holds a role on the
+// project's team" (ADR 099 §1): the role reaches the whole project, so it is a
+// foothold there as a project-wide assignment is.
+func writeTeamRoleFoothold(w ArgWriter, env Env, projectID, homeProjectID, principalType, principalID string) {
+	w.WriteString(`(`)
+	w.WriteArg(principalType)
+	w.WriteString(` = 'user' AND EXISTS (
+        SELECT 1
+        FROM `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` ts
+        JOIN `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` tr
+          ON  tr.project_id = `)
+	w.WriteArg(homeProjectID)
+	w.WriteString(`
+          AND tr.object_type = 'team'
+          AND tr.scope_kind = 'team'
+          AND tr.scope_team_id = ts.principal_id
+          AND tr.principal_type = 'user'
+          AND tr.principal_id = `)
+	w.WriteArg(principalID)
+	w.WriteString(`
+          AND tr.revoked_at IS NULL
+          AND `)
+	writeExpiresActive(w, env, "tr")
+	w.WriteString(`
+        WHERE ts.project_id = `)
+	w.WriteArg(projectID)
+	w.WriteString(`
+          AND ts.object_type = 'project'
+          AND ts.relation = 'team'
+          AND ts.principal_type = 'team'
+          AND ts.revoked_at IS NULL
+    ))`)
 }
 
 // writeTargetFoothold is writeFoothold narrowed to one target: an active
@@ -559,6 +614,9 @@ func writeTargetFoothold(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	w.WriteString(` = `)
 	w.WriteArg(params.PrincipalID)
 	w.WriteString(`)
+    OR `)
+	writeTeamRoleFoothold(w, env, params.ProjectID, params.HomeProjectID(), ptype, params.PrincipalID)
+	w.WriteString(`
 )`)
 }
 
@@ -716,8 +774,57 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	writeTTUScopeMatch(w, "a", "ts", "edge")
 	w.WriteString(`
                 )
+             OR (
+                    edge.source_object_type = 'team'
+                AND ts.principal_type = 'team'
+                AND `)
+	w.WriteArg(ptype)
+	w.WriteString(` = 'user'
+                AND `)
+	writeTeamRoleExists(w, env, params.CatalogID, home, "ts.principal_id", params.PrincipalID, "edge.source_object_type", "edge.source_relation")
+	w.WriteString(`
+                )
           )
     )`)
+}
+
+// writeTeamRoleExists emits EXISTS (…) for "userID holds a team role that
+// closes to toTypeExpr.toRelationExpr on the team teamIDExpr" (ADR 099 §1): a
+// direct, unrevoked, unexpired user assignment on object type team, scoped to
+// that team, in the team's own project, which is the principal's home project
+// as for membership edges (ADR 053 §3).
+func writeTeamRoleExists(w ArgWriter, env Env, catalogID, homeProjectID, teamIDExpr, userID, toTypeExpr, toRelationExpr string) {
+	w.WriteString(`EXISTS (
+                    SELECT 1
+                    FROM `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` tr
+                    JOIN `)
+	writeTable(w, env, "authz_relation_closure")
+	w.WriteString(` trc
+                      ON  trc.catalog_id       = tr.catalog_id
+                      AND trc.from_object_type = tr.object_type
+                      AND trc.from_relation    = tr.relation
+                      AND trc.to_object_type   = ` + toTypeExpr + `
+                      AND trc.to_relation      = ` + toRelationExpr + `
+                    WHERE tr.project_id = `)
+	w.WriteArg(homeProjectID)
+	w.WriteString(`
+                      AND tr.catalog_id = `)
+	writeCatalogID(w, env, catalogID)
+	w.WriteString(`
+                      AND tr.object_type = 'team'
+                      AND tr.scope_kind = 'team'
+                      AND tr.scope_team_id = ` + teamIDExpr + `
+                      AND tr.principal_type = 'user'
+                      AND tr.principal_id = `)
+	w.WriteArg(userID)
+	w.WriteString(`
+                      AND tr.revoked_at IS NULL
+                      AND `)
+	writeExpiresActive(w, env, "tr")
+	w.WriteString(`
+                )`)
 }
 
 // writeTTUScopeMatch emits the rule tying a user-side assignment to the tupleset

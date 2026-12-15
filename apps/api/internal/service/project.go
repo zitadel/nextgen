@@ -168,6 +168,9 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 			}
 			return err
 		}
+		if err := requirePersonalTeamAdmin(ctx, stmts, platformProjectID, team.ID, userID); err != nil {
+			return err
+		}
 		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")

@@ -74,6 +74,9 @@ export function RemoveMemberDialog({
 
 function describe(row: MemberRow, action: RowAction): string {
   if (action.kind === "remove-role") {
+    if (action.keeps === undefined) {
+      return `${row.name} still owns this project, and its members keep the roles they hold on the team.`;
+    }
     const until = action.keepsUntil ? ` until ${formatDate(action.keepsUntil)}` : "";
     return `${row.name} keeps ${action.keeps} access to this project${until}.`;
   }

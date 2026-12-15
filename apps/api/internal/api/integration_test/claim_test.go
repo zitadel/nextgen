@@ -129,15 +129,9 @@ func TestClaimHappyPath(t *testing.T) {
 	require.IsType(t, &api.ClaimStatusResponse{}, statusResp, helpers.MustMarshal(t, statusResp))
 	assert.True(t, statusResp.(*api.ClaimStatusResponse).IsClaimStatusPending(), helpers.MustMarshal(t, statusResp))
 
-	// The human on the platform project: their earliest active membership is
+	// The human on the platform project: the team sign-in made for them is
 	// the personal team the claim lands on.
 	platform := harness.EnsurePlatformProject(t)
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platform.ID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
-
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	userID := "user_" + helpers.RandString(8)
 	userEmail := helpers.RandString(8) + "@example.com"
@@ -146,12 +140,12 @@ func TestClaimHappyPath(t *testing.T) {
 	emailAttr, err := domain.NewCreateAttribute("email", userEmail, domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platform.ID,
-		SchemaURL:               schemaURL,
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  platform.ID,
+		SchemaURL:  schemaURL,
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
+	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	encodedHash, err := harness.EnsureHasher(t).Hash(t.Context(), userPass)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
@@ -388,8 +382,8 @@ func TestCompleteClaimNoPersonalTeam(t *testing.T) {
 	assert.Equal(t, "claim.no_personal_team", body.GetCode())
 }
 
-// TestCompleteClaimPersonalTeamNotActive: the session user's only team was
-// deactivated, which cascades their membership to removed. The resolver refuses
+// TestCompleteClaimPersonalTeamNotActive: the session user's personal team,
+// the only team they admin, was deactivated, which cascades their membership to removed. The resolver refuses
 // the claim exactly as it does for a user with no team at all, but the code
 // must differ: no sign-in will provision around this one, so the client has to
 // be told an administrator is needed. Proves the second 403 variant survives
@@ -407,22 +401,16 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 	initOK := mustInitClaim(t, client, project.ID)
 
 	platformID := harness.EnsurePlatformProject(t).ID
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platformID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
-
 	userID := "user_" + helpers.RandString(8)
 	emailAttr, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platformID,
-		SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  platformID,
+		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
+	team := harness.CreatePersonalTeam(t, platformID, userID)
 
 	// Deactivating the team cascades every membership it owns to removed, which
 	// is how this state arises in practice.

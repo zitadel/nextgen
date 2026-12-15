@@ -6,9 +6,9 @@ post:
   description: |
     Adds an existing user of the team's project to the team as an active member.
 
-    The caller needs the `admin` role on the team's project: a member of a team
-    that owns a project, or that holds a role assignment, gets that team's role.
-    On the platform project, the team's admins add members too.
+    The caller needs the `admin` role on the team's project or on the team
+    itself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
+    A platform admin holds both.
 
     The request is idempotent. Adding a user who is already an active member
     answers `201` with the membership and changes nothing. Adding a user who
@@ -19,19 +19,20 @@ post:
     A user who is not active is refused with `409 team.user_not_active`:
     reactivate the user first.
 
-    A membership confers the team's roles
-    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).
+    On the platform project a personal team, the team sign-in made for a
+    user, holds its owner alone for now: nobody but a platform admin adds
+    anyone else to it (`403 team.permission_denied`, reason `personal_team`).
+    Other teams take members as above.
+
+    A membership confers the role assignments made to the team, and nothing
+    on the projects the team holds: those come from a role on the team, not
+    from membership
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
     For a team of the deployment's platform project, the caller must hold, on
-    every project the team owns or holds a role assignment on, at least the role it gives
-    (owning a project gives admin), or the call answers `403` with
-    `details.details.reason` `target_holds_more`; to a team that owns a
-    project, only one of its active members or an operator adds a member, not
-    an admin of the team's own project (reason `owning_team_members_only`).
-    The one exception: on a deployment that names no operator, an admin of
-    the platform project adds a member to such a team that has no active
-    member ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),
-    and the request's events carry `metadata.authorization.path`
-    `owning_team_recovery`. A team of any other project is that project's to
+    every project the team holds a role assignment on, at least the role it
+    gives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),
+    or the call answers `403` with `details.details.reason`
+    `target_holds_more`. A team of any other project is that project's to
     manage.
   tags:
     - Teams

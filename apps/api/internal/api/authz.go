@@ -109,6 +109,11 @@ type resourceAccess struct {
 	// the resource's project, for a resource whose access differs from its
 	// project's roles (ADR 094 §1): the Check asks the resource itself.
 	object *objectRelations
+	// orObject, when set, is a catalog type a by-id Check asks next when the
+	// project's roles refuse: a role on the resource itself also opens it.
+	// A team's own roles open the team (ADR 099 §1), beside the roles on the
+	// project the team lives in.
+	orObject *objectRelations
 }
 
 // objectRelations are the relations a resource with relations of its own is
@@ -169,6 +174,18 @@ var teamAccess = resourceAccess{
 	// team.project_not_found matches the service's nonexistent-project answer.
 	writeMiss: domain.ErrTeamProjectNotFound,
 	denied:    domain.ErrTeamPermissionDenied,
+	// A team's admin manages it, its editor changes it, its viewer reads it
+	// (ADR 099 §1), as the same roles on the team's project do.
+	orObject: &objectRelations{
+		objectType: domain.AuthzObjectTypeTeam,
+		relations: map[accessOp]string{
+			opRead:       domain.ProjectRoleViewer,
+			opWrite:      domain.ProjectRoleEditor,
+			opDelete:     domain.ProjectRoleAdmin,
+			opAdminRead:  domain.ProjectRoleAdmin,
+			opAdminWrite: domain.ProjectRoleAdmin,
+		},
+	},
 }
 
 // sessionAccess gates session get and revoke (ADR 094 §3). A session is read
@@ -709,6 +726,21 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 	if err != nil {
 		return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
+	// Only users hold a team's roles (ADR 099 §1).
+	if dec != resolver.DecisionAllow && res.orObject != nil && rsi != nil && scope.PrincipalType == domain.AuthzPrincipalTypeUser {
+		relation, err := res.orObject.relation(op)
+		if err != nil {
+			return resolver.DecisionUnspecified, err
+		}
+		req.ObjectType, req.Relation = res.orObject.objectType, relation
+		objectDec, objectPath, err := r.CheckPath(ctx, stmts, req)
+		if err != nil {
+			return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
+		}
+		if objectDec == resolver.DecisionAllow {
+			dec, path = objectDec, objectPath
+		}
+	}
 	if path == resolver.PathPlatformOperator {
 		markPlatformOperator(ctx, scope)
 	}
@@ -724,9 +756,10 @@ func markPlatformOperator(ctx context.Context, scope ScopeContext) {
 	})
 }
 
-// platformOperator reports whether the credential is a platform operator, who
-// can read every project (ADR 075 §3): the question listMyProjects asks without
-// a target project.
+// platformOperator reports whether the credential is a platform admin (ADR
+// 099 §1; the operator of ADR 075 §3), who administers every project. The
+// writes ADR 099 §1 keeps admin-only ask this, so a platform editor or viewer
+// is no operator.
 func (h *Handler) platformOperator(ctx context.Context, scope ScopeContext) (bool, error) {
 	return h.platformOperatorWith(ctx, resolverFromContext(ctx), scope)
 }
@@ -734,13 +767,26 @@ func (h *Handler) platformOperator(ctx context.Context, scope ScopeContext) (boo
 // platformOperatorWith is platformOperator asking through r, so a caller that
 // checks projects next reads the active catalog once.
 func (h *Handler) platformOperatorWith(ctx context.Context, r *resolver.Resolver, scope ScopeContext) (bool, error) {
+	return h.platformRole(ctx, r, scope, domain.ProjectRoleAdmin)
+}
+
+// platformReader reports whether the credential reads every project through
+// a platform role (platform viewer or more, ADR 099 §1): the question
+// listMyProjects, search and the events read ask without a target project.
+func (h *Handler) platformReader(ctx context.Context, r *resolver.Resolver, scope ScopeContext) (bool, error) {
+	return h.platformRole(ctx, r, scope, domain.ProjectRoleViewer)
+}
+
+// platformRole reports whether the credential holds relation on every project
+// through the platform.
+func (h *Handler) platformRole(ctx context.Context, r *resolver.Resolver, scope ScopeContext, relation string) (bool, error) {
 	req := resolver.Request{
 		PrincipalType:     scope.PrincipalType,
 		PrincipalID:       scope.PrincipalID,
 		HomeProjectID:     scope.ProjectID,
 		PlatformProjectID: scope.PlatformProjectID,
 		ObjectType:        "project",
-		Relation:          projectRelation(opRead),
+		Relation:          relation,
 	}
 	// Before the statements are needed: most sessions cannot be operators.
 	if !req.PlatformOperatorEligible() {
@@ -1038,52 +1084,33 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 }
 
 // requireTeamMembershipChange gates adding a member to a team, or removing
-// one, which ends what the membership conferred (ADR 094 §7, #3470). On a
-// team of the platform project that owns a project, membership in the team
-// stands in for admin on the team's own project, and an operator may always
-// act; on any other team the gate is requireTeamAdmin's. Either way the
-// membership must not confer more than the caller holds (requireTeamHeld). A
-// caller the admin Check found no foothold for is told the team does not
-// exist, whatever it owns.
-func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string, adding bool) (projectID string, err error) {
-	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
-	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
-		return "", gateErr
-	}
-	stmts := h.pool.Statements()
-	if projectID == "" {
-		scope, err := lookupResourceScope(ctx, stmts, "", teamID, teamAccess)
-		if err != nil {
-			return "", domain.ErrInternal(err).WithMessage("resource scope lookup failed")
-		}
-		projectID = scope.ProjectID
-	}
-	if !h.platformHomed(projectID) {
-		// A team of any other project is its home project's (cover.go).
-		if gateErr != nil {
-			return "", gateErr
-		}
-		return projectID, nil
-	}
-	held, owned, err := teamHoldings(ctx, stmts, teamID)
+// one, which ends what the membership conferred (ADR 094 §7, #3470): the
+// team's admin, an admin of the team's project, or a platform admin
+// (requireTeamAdmin, ADR 099 §2). On a team of the platform project that
+// holds a project only its admins and platform admins do, and the membership
+// must not confer more than the caller holds (requireTeamHeld).
+func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string) (projectID string, err error) {
+	projectID, err = h.requireTeamAdmin(ctx, teamID)
 	if err != nil {
 		return "", err
 	}
-	if len(owned) == 0 && gateErr != nil {
-		return "", gateErr
+	if !h.platformHomed(projectID) {
+		// A team of any other project is its home project's (cover.go).
+		return projectID, nil
 	}
-	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned, gateErr == nil && adding); err != nil {
-		if gateErr != nil && errors.Is(err, teamAccess.denied()) {
-			return "", gateErr
-		}
+	held, owned, err := teamHoldings(ctx, h.pool.Statements(), teamID)
+	if err != nil {
+		return "", err
+	}
+	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned); err != nil {
 		return "", err
 	}
 	return projectID, nil
 }
 
-// requireTeamAdmin asks project.admin (opDelete) for adding or removing a
-// team member: a membership in the team that owns the project, or in a team
-// with an admin grant, carries admin, so an editor could raise its own role.
+// requireTeamAdmin asks admin (opDelete) on the team's project or on the team
+// itself for adding or removing a team member: a membership in a team with an
+// admin grant carries admin, so an editor could raise its own role.
 // An unknown team is a 404 here, not the idempotent 204 of deactivateTeam.
 func (h *Handler) requireTeamAdmin(ctx context.Context, teamID string) (projectID string, err error) {
 	projectID, err = h.requireResourceAccess(ctx, teamID, teamAccess, opDelete)

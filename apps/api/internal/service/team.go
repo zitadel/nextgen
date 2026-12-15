@@ -681,14 +681,14 @@ func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, proje
 }
 
 // ensureOwningTeamsKeepAMember refuses, after a team's deactivation cascaded,
-// leaving any of owningTeams without an active member: deactivating a team is
+// leaving any of owningTeams without an active admin (ADR 099 §2): deactivating a team is
 // administration, not an identity-level security action, so it may no more
 // end a project's last owner than removing them may (ADR 054 §8 and its
 // amendment, #1231). The transaction then changes nothing.
 func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, projectID string, owningTeams []string) error {
 	var losing []string
 	for _, team := range owningTeams {
-		active, err := stmts.HasActiveTeamMember(ctx, projectID, team)
+		active, err := stmts.HasActiveTeamAdmin(ctx, projectID, team)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to check project owners")
 		}
@@ -720,6 +720,15 @@ func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, proj
 func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID string, deactivation *domain.TeamDeactivation) error {
 	for _, membership := range deactivation.RemovedMemberships {
 		if err := emitMembershipUpdated(ctx, stmts, projectID, membership.TeamID, membership.UserID, domain.MembershipStatusRemoved); err != nil {
+			return err
+		}
+	}
+	for _, role := range deactivation.RevokedRoles {
+		if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, role, domain.RoleAssignmentDeletedPayload{
+			PrincipalType: role.PrincipalType.String(),
+			PrincipalID:   role.PrincipalID,
+			Role:          role.Relation,
+		}); err != nil {
 			return err
 		}
 	}

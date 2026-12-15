@@ -69,13 +69,13 @@ delete:
     Deactivating it would leave the project owned by a deactivated team and so
     unmanageable. No endpoint ends a team's ownership of a project yet, so for
     now such a team cannot be deactivated through the API. A team whose
-    deactivation would deactivate the last active member of a team that owns
+    deactivation would deactivate the last active admin of a team that holds
     a project is refused with `409 proj.last_owner`, which names those
-    projects: add another member to that team first. On the deployment's
+    projects: make another member that team's admin first. On the deployment's
     platform project, a team that owns the lifecycle of an active account is
     deactivated only by an operator (`403 team.permission_denied`, reason
-    `operators_only`). A team of the platform project is also
-    deactivated by its admins. Nobody but an operator deactivates the
+    `operators_only`). A team is also deactivated by its own
+    admins, and the roles held on it end with it. Nobody but an operator deactivates the
     personal team sign-up gave a user (reason `personal_team`).
 
     Deactivating a team ends the roles its members hold through it

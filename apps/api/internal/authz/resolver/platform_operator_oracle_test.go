@@ -12,8 +12,8 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// systemCatalogModel is the system catalog as the migrations seed it, ADR 075's
-// platform operator and ADR 094's session included. Compiling it here keeps
+// systemCatalogModel is the system catalog as the migrations seed it: ADR
+// 099's roles at every level, ADR 075's platform object and ADR 094's session. Compiling it here keeps
 // the oracle honest about the edge and closure rows the platform operator path
 // reads.
 const systemCatalogModel = `model
@@ -21,21 +21,27 @@ const systemCatalogModel = `model
 
 type user
 
+type platform
+  relations
+    define admin: [user]
+    define editor: [user] or admin
+    define viewer: [user] or editor
+
 type team
   relations
     define member: [user]
-
-type platform
-  relations
-    define operator: [user]
+    define platform: [platform]
+    define admin: [user] or admin from platform
+    define editor: [user] or admin or editor from platform
+    define viewer: [user] or editor or viewer from platform
 
 type project
   relations
     define team: [team]
     define platform: [platform]
-    define admin: [user, team#member] or member from team or operator from platform
-    define editor: [user, team#member] or admin
-    define viewer: [user, team#member] or editor
+    define admin: [user, team#member] or admin from team or admin from platform
+    define editor: [user, team#member] or admin or editor from team or editor from platform
+    define viewer: [user, team#member] or editor or viewer from team or viewer from platform
 
 type session
   relations

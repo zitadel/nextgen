@@ -91,6 +91,31 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, body)
 	})
 
+	t.Run("the creator finds it in the team list, and only theirs", func(t *testing.T) {
+		status, body := consoleCall(t, creator, http.MethodPost, "/platform/teams/query", `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+		assert.Contains(t, body, teamID, "a team's own roles open it in the list as by id (ADR 099 §1)")
+		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), platform.ID, outsiderID)
+		require.NoError(t, err)
+		assert.NotContains(t, body, outsiderTeam.TeamID)
+	})
+
+	t.Run("a team editor changes no member", func(t *testing.T) {
+		editorID := platformMember(t, platform.ID)
+		status, body := consoleCall(t, creator, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+editorID+`"}`)
+		require.Equal(t, http.StatusCreated, status, body)
+		harness.SeedTeamRole(t, platform.ID, teamID, editorID, domain.ProjectRoleEditor)
+		editor := platformSessionCookie(t, editorID)
+
+		status, body = consoleCall(t, editor, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+platformMember(t, platform.ID)+`"}`)
+		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+		status, body = consoleCall(t, editor, http.MethodDelete, teamPath+"/memberships/"+creatorID, "")
+		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+
+		status, body = consoleCall(t, creator, http.MethodDelete, teamPath+"/memberships/"+editorID, "")
+		require.Equal(t, http.StatusNoContent, status, body)
+	})
+
 	t.Run("a personal team's name is the server's", func(t *testing.T) {
 		reserved := domain.PersonalTeamNamePrefix + strings.Repeat("ab", 32)
 		status, body := consoleCall(t, creator, http.MethodPatch, teamPath, `{"name":"`+reserved+`"}`)
@@ -104,7 +129,7 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 	t.Run("the team admin reaches nothing else of the platform project", func(t *testing.T) {
 		status, body := consoleCall(t, creator, http.MethodGet, "/platform/users/"+outsiderID, "")
 		assert.NotEqual(t, http.StatusOK, status, body)
-		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetEarliestTeamMembership(t.Context(), platform.ID, outsiderID)
+		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), platform.ID, outsiderID)
 		require.NoError(t, err)
 		status, body = consoleCall(t, creator, http.MethodPatch, "/platform/teams/"+outsiderTeam.TeamID, `{"name":"`+helpers.TeamName()+`"}`)
 		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
@@ -159,12 +184,14 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 		assert.NotEqual(t, http.StatusOK, status, body)
 	})
 
-	t.Run("the team admin deactivates it", func(t *testing.T) {
+	t.Run("the team admin deactivates it, which ends the roles held on it", func(t *testing.T) {
 		status, body := bearerCall(t, memberToken(t, creatorID), http.MethodDelete, teamPath, "")
 		require.Equal(t, http.StatusNoContent, status, body)
+		team, err := harness.EnsureTeamService(t).Get(t.Context(), platform.ID, teamID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.TeamStatusDeactivated, team.Status)
 		status, body = consoleCall(t, creator, http.MethodGet, teamPath, "")
-		require.Equal(t, http.StatusOK, status, body)
-		assert.Contains(t, body, `"status":"deactivated"`)
+		assert.Equal(t, http.StatusNotFound, status, "the former admin holds nothing on it: %s", body)
 	})
 }
 
@@ -210,18 +237,45 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 	harness.SeedProjectAdmin(t, platform.ID, platformAdminID)
 	platformAdmin := platformSessionCookie(t, platformAdminID)
 
-	personal, err := harness.EnsureServiceDB(t).Statements().GetEarliestTeamMembership(t.Context(), platform.ID, ownerID)
+	personal, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), platform.ID, ownerID)
 	require.NoError(t, err)
 	cleanupPlatformTeam(t, platform.ID, personal.TeamID)
 	teamPath := "/platform/teams/" + personal.TeamID
 
+	// Only an operator adds members to a personal team; a project admin
+	// does not.
 	status, body := consoleCall(t, platformAdmin, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
+	code, reason := coverRefusal(t, status, body)
+	require.Equal(t, "team.permission_denied", code)
+	require.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+	operatorID := platformMember(t, platform.ID)
+	grantPlatformOperator(t, operatorID)
+	status, body = consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost, teamPath+"/memberships", `{"user_id":"`+colleagueID+`"}`)
 	require.Equal(t, http.StatusCreated, status, body)
 
 	t.Run("its owner is not removed", func(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodDelete, teamPath+"/memberships/"+ownerID, "")
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+	})
+
+	t.Run("its owner adds nobody to it", func(t *testing.T) {
+		owner := platformSessionCookie(t, ownerID)
+		status, body := consoleCall(t, owner, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+platformMember(t, platform.ID)+`"}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+
+		status, body = consoleCall(t, owner, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+ownerID+`"}`)
+		assert.Equal(t, http.StatusCreated, status, body)
+	})
+
+	t.Run("nobody creates a user into it", func(t *testing.T) {
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/users?team_id="+personal.TeamID,
+			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
+		code, reason := coverRefusal(t, status, body)
+		assert.Equal(t, "user.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
 	})
 
@@ -249,6 +303,46 @@ func TestPlatformTeamCreateStaysOnThePlatform(t *testing.T) {
 	person := platformSessionCookie(t, platformMember(t, harness.EnsurePlatformProject(t).ID))
 	status, body := consoleCall(t, person, http.MethodPost, "/projects/"+customer.ID+"/teams", `{"name":"`+helpers.TeamName()+`"}`)
 	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+}
+
+// TestPlatformTeamPersonalTeamStaysWithoutItsOwner pins that a personal team
+// is kept whatever the state of its owner: deactivating them takes them out
+// of it, and still nobody but a platform admin deactivates it.
+func TestPlatformTeamPersonalTeamStaysWithoutItsOwner(t *testing.T) {
+	t.Parallel()
+
+	platform := harness.EnsurePlatformProject(t)
+	ownerID := platformUser(t)
+	team := harness.CreatePersonalTeam(t, platform.ID, ownerID)
+	cleanupPlatformTeam(t, platform.ID, team.ID)
+	require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), platform.ID, ownerID))
+	platformAdminID := platformMember(t, platform.ID)
+	harness.SeedProjectAdmin(t, platform.ID, platformAdminID)
+
+	status, body := bearerCall(t, memberToken(t, platformAdminID), http.MethodDelete, "/platform/teams/"+team.ID, "")
+	code, reason := coverRefusal(t, status, body)
+	assert.Equal(t, "team.permission_denied", code)
+	assert.Equal(t, domain.AuthzRefusalPersonalTeam, reason)
+}
+
+// Deleting the owner of a personal team makes it an ordinary team: nothing
+// stays guarded for a person who is gone.
+func TestPlatformTeamPersonalTeamOfADeletedUserIsOrdinary(t *testing.T) {
+	t.Parallel()
+
+	platform := harness.EnsurePlatformProject(t)
+	ownerID := platformUser(t)
+	team := harness.CreatePersonalTeam(t, platform.ID, ownerID)
+	cleanupPlatformTeam(t, platform.ID, team.ID)
+	operatorID := platformMember(t, platform.ID)
+	grantPlatformOperator(t, operatorID)
+
+	status, body := consoleCall(t, platformSessionCookie(t, operatorID), http.MethodDelete, "/platform/users/"+ownerID, "")
+	require.Equal(t, http.StatusNoContent, status, body)
+
+	got, err := harness.EnsureServiceDB(t).Statements().GetTeamByID(t.Context(), platform.ID, team.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.PersonalOwnerUserID)
 }
 
 // TestPlatformTeamLimitHoldsUnderConcurrentCreates pins that a person who

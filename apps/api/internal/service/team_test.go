@@ -322,7 +322,7 @@ func TestTeamService_Delete(t *testing.T) {
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
 				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
-				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
 				s.EXPECT().ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, "team_owner").
 					Return([]*domain.AuthzAssignment{{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}}, nil)
 			},
@@ -336,7 +336,7 @@ func TestTeamService_Delete(t *testing.T) {
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
 				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
-				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
 			},
 		},
 	}

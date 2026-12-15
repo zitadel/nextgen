@@ -13,16 +13,15 @@ import (
 
 // A person signed in to the platform may create a team of the platform
 // project without a role there (ADR 101, decided after review). They become
-// its first member and its team admin: admin scoped to that one team
-// (domain.NewTeamAdminAssignment), which stands in for ADR 099's team.admin.
-// Team admins and platform admins rename the team, change its members and
-// deactivate it through the team gates every role holder passes; a member
-// who is no team admin reads it and nothing more.
+// its first member and its admin (team.admin, ADR 099 §1). Team admins and
+// platform admins rename the team, change its members and deactivate it
+// through the team gates, which ask the team's own roles beside the
+// project's; a member who is no team admin reads it and nothing more.
 //
-// On the platform project nobody but an operator takes a user out of the
-// personal team sign-up gave them (which owns what they create and claim) or
-// deactivates one. Customers' own team names stay clear of the
-// names personal teams get.
+// On the platform project nobody but a platform admin takes a user out of
+// the personal team sign-in made for them (which owns what they create and
+// claim), adds anyone else to it or deactivates it. Customers' own team
+// names stay clear of the names personal teams get.
 
 // platformPerson returns the user a person's credential signed in to
 // projectID as, when projectID is the platform project.
@@ -94,21 +93,56 @@ func (h *Handler) refuseLeavingPersonalTeam(ctx context.Context, projectID, team
 	return h.refusePersonalTeamOf(ctx, projectID, teamID, userID)
 }
 
-// refusePersonalTeamDeactivation refuses deactivating a team that is the
-// personal team of one of its active members.
+// refuseJoiningPersonalTeam refuses adding anyone but its owner to a team
+// sign-in made as someone's personal team: for now a personal team holds its
+// owner alone. Other teams take members as before.
+func (h *Handler) refuseJoiningPersonalTeam(ctx context.Context, res resourceAccess, projectID, teamID, userID string) error {
+	guarded, err := h.personalTeamGuarded(ctx, projectID)
+	if err != nil || !guarded {
+		return err
+	}
+	owner, err := h.personalTeamOwner(ctx, projectID, teamID)
+	if err != nil {
+		return err
+	}
+	if owner != "" && owner != userID {
+		return coverRefused(res, domain.AuthzRefusalPersonalTeam,
+			"the team is the personal team of its owner and holds them alone: only a platform admin adds anyone to it")
+	}
+	return nil
+}
+
+// personalTeamOwner returns the owner of teamID when it is an active
+// personal team, and "" for any other team. A missing or deactivated team is
+// left to the write itself to report.
+func (h *Handler) personalTeamOwner(ctx context.Context, projectID, teamID string) (string, error) {
+	team, err := h.pool.Statements().GetTeamByID(ctx, projectID, teamID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return "", nil
+	}
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to read the team")
+	}
+	if team.Status != domain.TeamStatusActive {
+		return "", nil
+	}
+	return team.PersonalOwnerUserID, nil
+}
+
+// refusePersonalTeamDeactivation refuses deactivating a team sign-in made as
+// someone's personal team, whatever the state of its owner's membership.
 func (h *Handler) refusePersonalTeamDeactivation(ctx context.Context, projectID, teamID string) error {
 	guarded, err := h.personalTeamGuarded(ctx, projectID)
 	if err != nil || !guarded {
 		return err
 	}
-	members, err := activeTeamMembers(ctx, h, projectID, teamID)
+	owner, err := h.personalTeamOwner(ctx, projectID, teamID)
 	if err != nil {
 		return err
 	}
-	for _, m := range members {
-		if err := h.refusePersonalTeamOf(ctx, projectID, teamID, m.UserID); err != nil {
-			return err
-		}
+	if owner != "" {
+		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
+			"the team is the personal team of its owner, which owns what they create and claim: only a platform admin deactivates it")
 	}
 	return nil
 }
@@ -120,68 +154,24 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 	}
 	if personal {
 		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
-			"the team is the personal team of one of its members, which owns what they create and claim: only an operator takes them out of it or deactivates it")
+			"the team is the personal team of one of its members, which owns what they create and claim: only a platform admin takes them out of it or deactivates it")
 	}
 	return nil
 }
 
-// personalTeamOf reports whether teamID is the personal team sign-up gave
-// userID: their earliest team, on which they hold the owner row
-// EnsurePersonalTeam writes (domain.NewPersonalTeamOwnerAssignment). A team
-// a user merely joined first, without one, is not.
+// personalTeamOf reports whether teamID is the personal team sign-in made
+// for userID ([domain.Team.PersonalOwnerUserID]). Roles do not decide it, so
+// the guards that keep a user in their personal team hold whatever anyone
+// grants or takes on it.
 func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID, teamID, userID string) (bool, error) {
-	earliest, err := stmts.GetEarliestTeamMembership(ctx, projectID, userID)
+	personal, err := stmts.GetPersonalTeamMembership(ctx, projectID, userID)
 	if errors.Is(err, new(database.NoRowFoundError)) {
 		return false, nil
 	}
 	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to read the user's team memberships")
+		return false, domain.ErrInternal(err).WithMessage("failed to read the user's personal team")
 	}
-	if earliest.TeamID != teamID {
-		return false, nil
-	}
-	assignments, err := stmts.ListActiveAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, userID)
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to list the user's role assignments")
-	}
-	for _, a := range assignments {
-		if a.ProjectID == projectID && a.ScopeKind == domain.AuthzScopeKindTeam && a.ScopeTeamID != nil &&
-			*a.ScopeTeamID == teamID && a.ObjectType == "project" && a.Relation == domain.ProjectRoleEditor {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// activeTeamMembers lists the team's active memberships.
-func activeTeamMembers(ctx context.Context, h *Handler, projectID, teamID string) ([]*domain.TeamMembership, error) {
-	var members []*domain.TeamMembership
-	var cursor []byte
-	for {
-		page, err := h.pool.Statements().ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
-				database.Equal(database.Col(domain.TeamMembershipFieldTeamID), teamID),
-				database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
-			),
-			Pagination: database.Page[domain.TeamMembershipField]{
-				Limit: 100,
-				OrderBy: database.OrderBy[domain.TeamMembershipField]{
-					Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldUserID)},
-					Direction: database.OrderAsc,
-				},
-				Cursor: cursor,
-			},
-		})
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the team's members")
-		}
-		members = append(members, page.Items...)
-		if len(page.NextCursor) == 0 {
-			return members, nil
-		}
-		cursor = page.NextCursor
-	}
+	return personal.TeamID == teamID, nil
 }
 
 // refuseReservedTeamName keeps the personal teams' names (the prefix and a

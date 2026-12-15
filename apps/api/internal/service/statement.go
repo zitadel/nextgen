@@ -1167,19 +1167,31 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	// GetPersonalTeamForUser resolves the user's earliest membership as the
-	// personal team and returns NoRowFoundError when that membership or its team
-	// is not active. It never falls back to a later membership: a deactivated
-	// personal team is not silently replaced by another team the user belongs to.
+	// GetPersonalTeamForUser resolves the user's personal team: the team
+	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
+	// decide it, so no team someone else adds the user to, or makes them admin
+	// of, can become it. It returns NoRowFoundError when that team or the
+	// user's membership of it is not active, and never falls back to another
+	// team: a deactivated personal team is not silently replaced.
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	// GetEarliestTeamMembership returns the same earliest membership
-	// GetPersonalTeamForUser resolves from, but regardless of its status and
-	// without joining the team. It exists to tell apart the two states
-	// GetPersonalTeamForUser deliberately collapses into NoRowFoundError:
-	// a user who holds no membership at all (NoRowFoundError here too) from one
-	// whose personal team is deactivated (a row with a non-active status).
+	// GetPersonalTeamMembership returns the user's membership of the team
+	// sign-in made for them, regardless of its status and without joining the
+	// team. It exists to tell apart the two states GetPersonalTeamForUser
+	// deliberately collapses into NoRowFoundError: a user with no personal
+	// team (NoRowFoundError here too) from one whose personal team or
+	// membership of it is not active (a row with a non-active status).
 	// Provisioning must create a team for the first and leave the second alone.
-	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	// AdoptPersonalTeam records userID as the owner of the team named
+	// teamName, the name reserved for their personal team, when it has no
+	// owner yet and they hold a membership of it in any status: a personal
+	// team made before teams recorded their owner. It returns
+	// NoRowFoundError when there is no such team.
+	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
+	// ReleasePersonalTeam clears userID as the owner of their personal team,
+	// when they have one: the team becomes an ordinary one. Deleting a user
+	// calls it, so no team stays guarded for an owner who is gone.
+	ReleasePersonalTeam(ctx context.Context, projectID, userID string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).
@@ -1328,10 +1340,11 @@ type AuthzMembershipEdgeStatements interface {
 	UpsertAuthzMembershipEdge(ctx context.Context, edge *domain.AuthzMembershipEdge) error
 	GetAuthzMembershipEdge(ctx context.Context, key domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)
 	ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error)
-	// HasActiveTeamMember reports whether the team of projectID has a
-	// membership edge whose user is active in projectID: an owning team
-	// without one is ownerless (ADR 054 §8).
-	HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error)
+	// HasActiveTeamAdmin reports whether the team of projectID has an admin
+	// (an unrevoked, unexpired team.admin) who is an active user of
+	// projectID: a team that holds a project without one is ownerless
+	// (ADR 099 §2).
+	HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error)
 	DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error
 	DeleteAuthzMembershipEdgesForTeamDeactivate(ctx context.Context, projectID, teamID string) error
 }

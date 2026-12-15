@@ -541,9 +541,8 @@ type Invoker interface {
 	//
 	// Adds an existing user of the team's project to the team as an active member.
 	//
-	// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-	// that holds a role assignment, gets that team's role. On the platform project, the team's admins add
-	// members too.
+	// The caller needs the `admin` role on the team's project or on the team itself ([ADR 099] §2). A
+	// platform admin holds both.
 	//
 	// The request is idempotent. Adding a user who is already an active member answers `201` with the
 	// membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -552,18 +551,19 @@ type Invoker interface {
 	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 	// active is refused with `409 team.user_not_active`: reactivate the user first.
 	//
-	// A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
-	// project, the caller must hold, on every project the team owns or holds a role assignment on, at
-	// least the role it gives (owning a project gives admin), or the call answers `403` with
-	// `details.details.reason` `target_holds_more`; to a team that owns a project, only one of its active
-	// members or an operator adds a member, not an admin of the team's own project (reason
-	// `owning_team_members_only`). The one exception: on a deployment that names no operator, an admin of
-	// the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
-	// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
-	// project is that project's to manage.
+	// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
+	// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
+	// `personal_team`). Other teams take members as above.
 	//
+	// A membership confers the role assignments made to the team, and nothing on the projects the team
+	// holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
+	// deployment's platform project, the caller must hold, on every project the team holds a role
+	// assignment on, at least the role it gives ([ADR 094] §7), or the call answers `403` with
+	// `details.details.reason` `target_holds_more`. A team of any other project is that project's to
+	// manage.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	//
 	// POST /projects/{project_id}/teams/{team_id}/memberships
 	CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
@@ -578,7 +578,8 @@ type Invoker interface {
 	//
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-	// it.
+	// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
+	// creates a user into it (reason `personal_team`).
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -625,12 +626,12 @@ type Invoker interface {
 	// A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 	// leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
 	// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
-	// whose deactivation would deactivate the last active member of a team that owns a project is refused
-	// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
-	// the deployment's platform project, a team that owns the lifecycle of an active account is
-	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team of
-	// the platform project is also deactivated by its admins. Nobody but an operator deactivates the
-	// personal team sign-up gave a user (reason `personal_team`).
+	// whose deactivation would deactivate the last active admin of a team that holds a project is refused
+	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
+	// On the deployment's platform project, a team that owns the lifecycle of an active account is
+	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
+	// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
+	// deactivates the personal team sign-up gave a user (reason `personal_team`).
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
@@ -658,25 +659,23 @@ type Invoker interface {
 	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
-	// The caller needs the `admin` role on the team's project, or, on the platform project, the team's
-	// admin role. On the platform project nobody but an operator takes a user out of the personal team
-	// sign-up gave them (`403 team.permission_denied`, reason `personal_team`). The user keeps their
-	// sessions and tokens, but they no longer carry the team's roles.
+	// The caller needs the `admin` role on the team's project or on the team itself. On the platform
+	// project nobody but an operator takes a user out of the personal team sign-up gave them
+	// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
+	// but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 	// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
 	// `role_assignment.deleted` event for each revoked role assignment.
 	//
-	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
-	// which names those projects: add another member to the team with `createTeamMembership`
-	// (`POST /teams/{team_id}/memberships`), then try again.
+	// Removing the last active admin of a team that holds a project is refused with `409 proj.last_owner`,
+	// which names those projects: make another member the team's admin, then try again. The user's roles
+	// on the team go with the membership.
 	//
-	// Removing a member ends the roles the team gave them, so it is held to the rule of
+	// Removing a member ends the role assignments made to the team for them, so it is held to the rule of
 	// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
-	// must hold, on every project the team owns or holds a role assignment on, at least the role it gives
-	// (reason `target_holds_more`), and from a team that owns a project only one of its active members or
-	// an operator removes a member (reason `owning_team_members_only`), both answering
-	// `403 team.permission_denied`.
+	// must hold, on every project the team holds a role assignment on, at least the role it gives
+	// (`403 team.permission_denied`, reason `target_holds_more`).
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -690,7 +689,7 @@ type Invoker interface {
 	// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus
 	// `role_assignment.deleted` for each role assignment, on its project. With a project secret the
 	// request is idempotent: deleting a user that exists in no project succeeds without changing anything.
-	// Deleting the last active member of a project's owning team returns 409 `proj.last_owner` and changes
+	// Deleting the last active admin of a project's team returns 409 `proj.last_owner` and changes
 	// nothing.
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -1447,9 +1446,11 @@ type Invoker interface {
 	// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
 	// includes the weaker ones) and one entry in `sources` per way they hold that role:
 	//
-	//  - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-	//    project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
-	//    only when the person leaves the team or the project changes owner.
+	//  - `owning_team`: a role on the team the project belongs to, the team a claim attaches the project
+	//    to. A team's admin is the project's admin, its editor an editor, its viewer a viewer; a plain
+	//    member of the team holds nothing through it. Removing a role assignment on the project does not
+	//    remove this access. It ends when the person's role on the team ends, they leave the team, or the
+	//    project changes owner.
 	//  - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
 	//    person (`role_assignment_id` only) or to a team they are an active member of
 	//    (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
@@ -5656,9 +5657,8 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 //
 // Adds an existing user of the team's project to the team as an active member.
 //
-// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a role assignment, gets that team's role. On the platform project, the team's admins add
-// members too.
+// The caller needs the `admin` role on the team's project or on the team itself ([ADR 099] §2). A
+// platform admin holds both.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -5667,20 +5667,21 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 // The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 // active is refused with `409 team.user_not_active`: reactivate the user first.
 //
-// A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
-// project, the caller must hold, on every project the team owns or holds a role assignment on, at
-// least the role it gives (owning a project gives admin), or the call answers `403` with
-// `details.details.reason` `target_holds_more`; to a team that owns a project, only one of its active
-// members or an operator adds a member, not an admin of the team's own project (reason
-// `owning_team_members_only`). The one exception: on a deployment that names no operator, an admin of
-// the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
-// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
-// project is that project's to manage.
+// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
+// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
+// `personal_team`). Other teams take members as above.
+//
+// A membership confers the role assignments made to the team, and nothing on the projects the team
+// holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
+// deployment's platform project, the caller must hold, on every project the team holds a role
+// assignment on, at least the role it gives ([ADR 094] §7), or the call answers `403` with
+// `details.details.reason` `target_holds_more`. A team of any other project is that project's to
+// manage.
 //
 // POST /projects/{project_id}/teams/{team_id}/memberships
 //
+// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 func (c *Client) CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error) {
 	res, err := c.sendCreateTeamMembership(ctx, request, params)
 	return res, err
@@ -5868,7 +5869,8 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-// it.
+// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
+// creates a user into it (reason `personal_team`).
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -6275,12 +6277,12 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 // leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
 // ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
-// whose deactivation would deactivate the last active member of a team that owns a project is refused
-// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
-// the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team of
-// the platform project is also deactivated by its admins. Nobody but an operator deactivates the
-// personal team sign-up gave a user (reason `personal_team`).
+// whose deactivation would deactivate the last active admin of a team that holds a project is refused
+// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
+// On the deployment's platform project, a team that owns the lifecycle of an active account is
+// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
+// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
+// deactivates the personal team sign-up gave a user (reason `personal_team`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -6617,25 +6619,23 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
-// The caller needs the `admin` role on the team's project, or, on the platform project, the team's
-// admin role. On the platform project nobody but an operator takes a user out of the personal team
-// sign-up gave them (`403 team.permission_denied`, reason `personal_team`). The user keeps their
-// sessions and tokens, but they no longer carry the team's roles.
+// The caller needs the `admin` role on the team's project or on the team itself. On the platform
+// project nobody but an operator takes a user out of the personal team sign-up gave them
+// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
+// but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 // `204` and changes nothing. A change sends a `team.membership.updated` event, and a
 // `role_assignment.deleted` event for each revoked role assignment.
 //
-// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
-// which names those projects: add another member to the team with `createTeamMembership`
-// (`POST /teams/{team_id}/memberships`), then try again.
+// Removing the last active admin of a team that holds a project is refused with `409 proj.last_owner`,
+// which names those projects: make another member the team's admin, then try again. The user's roles
+// on the team go with the membership.
 //
-// Removing a member ends the roles the team gave them, so it is held to the rule of
+// Removing a member ends the role assignments made to the team for them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
-// must hold, on every project the team owns or holds a role assignment on, at least the role it gives
-// (reason `target_holds_more`), and from a team that owns a project only one of its active members or
-// an operator removes a member (reason `owning_team_members_only`), both answering
-// `403 team.permission_denied`.
+// must hold, on every project the team holds a role assignment on, at least the role it gives
+// (`403 team.permission_denied`, reason `target_holds_more`).
 //
 // DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 //
@@ -6833,7 +6833,7 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 // The user is removed, not deactivated, and the deletion emits `user.deleted`, plus
 // `role_assignment.deleted` for each role assignment, on its project. With a project secret the
 // request is idempotent: deleting a user that exists in no project succeeds without changing anything.
-// Deleting the last active member of a project's owning team returns 409 `proj.last_owner` and changes
+// Deleting the last active admin of a project's team returns 409 `proj.last_owner` and changes
 // nothing.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -16726,9 +16726,11 @@ func (c *Client) sendListPolicyRevisions(ctx context.Context, params ListPolicyR
 // A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
 // includes the weaker ones) and one entry in `sources` per way they hold that role:
 //
-//   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
-//     only when the person leaves the team or the project changes owner.
+//   - `owning_team`: a role on the team the project belongs to, the team a claim attaches the project
+//     to. A team's admin is the project's admin, its editor an editor, its viewer a viewer; a plain
+//     member of the team holds nothing through it. Removing a role assignment on the project does not
+//     remove this access. It ends when the person's role on the team ends, they leave the team, or the
+//     project changes owner.
 //   - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
 //     person (`role_assignment_id` only) or to a team they are an active member of
 //     (`role_assignment_id` and `team`). Revoking that role assignment removes this source.

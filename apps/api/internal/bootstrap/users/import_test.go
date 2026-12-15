@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
@@ -81,7 +82,22 @@ func TestImport_loadAndSkip(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, pw.EncodedHash)
 
+	// Membership gives nothing, so the user named on the team administers it.
+	teamAdmin := func() int {
+		rows, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+		require.NoError(t, err)
+		n := 0
+		for _, r := range rows {
+			if r.HoldsTeamRole("team_"+suffix, domain.ProjectRoleAdmin, time.Now()) {
+				n++
+			}
+		}
+		return n
+	}
+	require.Equal(t, 1, teamAdmin(), "the bootstrap user administers its team")
+
 	require.NoError(t, users.Import(ctx, v2Pool, hasher, "postgres", testBuiltinBases, []string{path}))
+	require.Equal(t, 1, teamAdmin(), "a second import changes nothing")
 }
 
 // Replicas that start together all import the same document: on a serverless

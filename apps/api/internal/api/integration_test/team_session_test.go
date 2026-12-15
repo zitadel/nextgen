@@ -206,16 +206,21 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	_, foreignTeamID := harness.CreateUserOwnedByTeam(t, otherProject.ID)
 
 	// Membership in a team of the console project is a foothold, so this list
-	// is an authorized-but-empty 200 rather than a 403. Empty is the point:
-	// the rows a caller sees come from grants, and this caller has none.
-	t.Run("sees no teams in the console project without a grant", func(t *testing.T) {
+	// is an authorized 200 rather than a 403. The rows a caller sees come from
+	// roles: this caller administers their own team (ADR 099 §1) and holds
+	// nothing else there.
+	t.Run("sees only the team it administers in the console project", func(t *testing.T) {
 		resp, err := session.QueryTeams(t.Context(), &api.QueryTeamsRequest{},
 			api.QueryTeamsParams{ProjectID: api.ProjectID(console.ID)})
 		require.NoError(t, err)
 		listed, ok := resp.(*api.QueryTeamsResponse)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Empty(t, listed.Teams,
-			"a signed-in user with no grant must not see any team, including its own")
+		ids := []string{}
+		for _, team := range listed.Teams {
+			ids = append(ids, team.ID)
+		}
+		assert.Equal(t, []string{strangerTeamID}, ids,
+			"a signed-in user with no grant sees the team it administers and no other")
 	})
 
 	// A member of a team of the platform project reads it without a grant

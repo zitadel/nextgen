@@ -33,6 +33,7 @@ Every user has exactly one lifecycle owner inside its project. Long-form in [ADR
 |---|---|
 | **lifecycle_owner** | The configured local authority for a user's identity lifecycle: `self` or `team`. Separate from membership roles, authorization, and external provisioning source. |
 | **self-owned user** | A user that owns its own lifecycle inside the project. Default for self-serve signup and user-created teams. The product may auto-create a personal team/workspace for UX, but team deletion does not delete this user. |
+| **personal team** | The team sign-in makes for a person in the platform project the first time they sign in, recorded on the team (`personal_owner_user_id`). Their created and claimed projects go to it. Roles do not decide it: a team someone else adds them to, even as admin, is never their personal team. They stay its member and admin unless a platform admin changes that. For now it holds its owner alone: only a platform admin adds anyone else to it. Not the team that owns a user's lifecycle (**team-owned user**). |
 | **team-owned user** | A managed user whose lifecycle belongs to a specific team by policy, common for enterprise invite, JIT, or SCIM-style provisioning. Team deletion or lifecycle-owner membership removal may deactivate the user according to policy. |
 | **external provisioning source** | An upstream IdP or directory that is authoritative for attributes or provisioning events. It is source metadata, not a third lifecycle owner; the local user is still self-owned or team-owned. |
 

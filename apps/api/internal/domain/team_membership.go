@@ -45,6 +45,8 @@ type TeamMembership struct {
 type TeamDeactivation struct {
 	RemovedMemberships []TeamMembership
 	DeactivatedUserIDs []string
+	// RevokedRoles are the roles held on the team (ADR 099 §1), revoked with it.
+	RevokedRoles []*AuthzAssignment
 }
 
 // UserAccess is what a user's delete removes with them: their sessions, and

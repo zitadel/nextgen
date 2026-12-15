@@ -33,7 +33,7 @@ func TestProjectMembers(t *testing.T) {
 		t.Cleanup(func() {
 			ctx := context.Background()
 			stmts := harness.EnsureServiceDB(t).Statements()
-			if membership, err := stmts.GetEarliestTeamMembership(ctx, platform.ID, userID); err == nil {
+			if membership, err := stmts.GetPersonalTeamMembership(ctx, platform.ID, userID); err == nil {
 				_, _ = stmts.DeactivateTeam(ctx, platform.ID, membership.TeamID)
 			}
 			_ = stmts.DeleteUserByID(ctx, platform.ID, userID)
@@ -174,17 +174,19 @@ func TestProjectMembers(t *testing.T) {
 	require.Contains(t, admins, api.UserID(ownerID))
 	assert.Equal(t, []api.ProjectMemberSourceType{api.ProjectMemberOwningTeamSourceProjectMemberSource}, sourceTypes(admins[api.UserID(ownerID)]))
 
-	t.Run("only active members of the owning team are listed", func(t *testing.T) {
+	t.Run("only active admins of the owning team are listed", func(t *testing.T) {
 		// Membership writes project the edge the check reads.
 		memberID := cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))
 		require.NoError(t, harness.EnsureTeamMembershipFixture(t).Create(t.Context(), &domain.TeamMembership{
 			ProjectID: platform.ID, TeamID: owningTeamID, UserID: memberID, Status: domain.MembershipStatusActive,
 		}))
-		assert.Contains(t, queryMembers(t, owner, adminRelation), api.UserID(memberID), "an active member of the owning team is an admin")
+		assert.NotContains(t, queryMembers(t, owner, api.OptListProjectMembersRole{}), api.UserID(memberID),
+			"a plain member of the owning team holds nothing on its projects (ADR 099 §2)")
 
-		_, err := harness.EnsureServiceDB(t).Statements().UpdateTeamMembershipStatus(t.Context(),
-			platform.ID, owningTeamID, memberID, domain.MembershipStatusRemoved)
-		require.NoError(t, err)
+		harness.SeedTeamRole(t, platform.ID, owningTeamID, memberID, domain.ProjectRoleAdmin)
+		assert.Contains(t, queryMembers(t, owner, adminRelation), api.UserID(memberID), "an admin of the owning team is an admin")
+
+		require.NoError(t, harness.EnsureTeamService(t).RemoveMember(t.Context(), platform.ID, owningTeamID, memberID))
 		assert.NotContains(t, queryMembers(t, owner, api.OptListProjectMembersRole{}), api.UserID(memberID), "a member who left no longer is")
 	})
 

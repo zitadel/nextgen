@@ -182,6 +182,20 @@ Nothing enforces it in a customer's model.
    `platform.admin`; the oracle and resolver tests; personal teams get
    `team.admin` and the scoped `editor` row goes; `ValidateAssignment`
    refuses platform-project assignments; stand-ins and recovery removed.
+   Built in two parts. **2a:** the catalog (Postgres and SQLite), the
+   resolver, discovery and oracle, personal teams and a platform team's
+   creator get `team.admin`, the team gates ask the team's own roles beside
+   the project's, deactivating a team ends the roles held on it, the last
+   active admin of a team that holds a project cannot leave, and the
+   ownerless-team recovery is gone: a team of the platform project that
+   holds a project is changed by its admins and platform admins only
+   (`team_admins_only`). Because previews and local databases are not reset,
+   2a migrates once: active members of a team that holds a project become its
+   admins, and personal-team `editor` rows become `team.admin`. **2b:**
+   `ValidateAssignment` refusing platform-project assignments and the
+   `operatorNamed()` stand-ins, whose removal rewrites the bootstrap and the
+   tests that seed platform-project admins; and an operation that gives
+   team roles, which today only creating a team and sign-up do.
 3. With ADR 098's platform admin API: the operator names in code, paths
    (`platform_admin`), sources and refusal codes.
 4. Role assignments on main: `/grants` → `/role_assignments`, `relation` →
