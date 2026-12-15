@@ -223,9 +223,6 @@ which ships in this package.
 * [`zitadel team list`](#zitadel-team-list)
 * [`zitadel team member add TEAM USER`](#zitadel-team-member-add-team-user)
 * [`zitadel team member rm TEAM USER`](#zitadel-team-member-rm-team-user)
-* [`zitadel team role get TEAM USER`](#zitadel-team-role-get-team-user)
-* [`zitadel team role rm TEAM USER`](#zitadel-team-role-rm-team-user)
-* [`zitadel team role set TEAM USER ROLE`](#zitadel-team-role-set-team-user-role)
 * [`zitadel team update ID`](#zitadel-team-update-id)
 * [`zitadel upgrade`](#zitadel-upgrade)
 * [`zitadel user create`](#zitadel-user-create)
@@ -2931,6 +2928,8 @@ DESCRIPTION
 
 EXAMPLES
   $ zitadel platform team role rm Support alice@acme.com
+
+  $ zitadel platform team role rm Support alice@acme.com --force
 ```
 
 ## `zitadel platform team role set TEAM USER ROLE`
@@ -5010,142 +5009,6 @@ EXAMPLES
   $ zitadel team member rm Support alice@acme.com
 
   $ zitadel team member rm Support alice@acme.com --force
-```
-
-## `zitadel team role get TEAM USER`
-
-Show the role a member holds on a team.
-
-```
-USAGE
-  $ zitadel team role get TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
-    [--color] [-e <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
-
-ARGUMENTS
-  TEAM  The team, by its name or its id.
-  USER  The member, by their identifier or their id.
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Show the role a member holds on a team.
-
-EXAMPLES
-  $ zitadel team role get Support alice@acme.com
-
-  $ zitadel team role get Support bob@acme.com --project proj_01KX3RG8A7F0N9WD3P2E4YM5C1 --json
-```
-
-## `zitadel team role rm TEAM USER`
-
-Take a member's role on a team away; they stay a member.
-
-```
-USAGE
-  $ zitadel team role rm TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
-    [--color] [-e <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
-
-ARGUMENTS
-  TEAM  The team, by its name or its id.
-  USER  The member, by their identifier or their id.
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -f, --force                 Remove the role without the confirmation prompt. Required when non-interactive.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --dry-run               Preview without mutating files or the platform.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Take a member's role on a team away; they stay a member.
-
-EXAMPLES
-  $ zitadel team role rm Support alice@acme.com
-
-  $ zitadel team role rm Support alice@acme.com --force
-```
-
-## `zitadel team role set TEAM USER ROLE`
-
-Give a team member admin, editor or viewer on the team.
-
-```
-USAGE
-  $ zitadel team role set TEAM USER ROLE [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
-    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry]
-
-ARGUMENTS
-  TEAM  The team, by its name or its id.
-  USER  The member, by their identifier or their id.
-  ROLE  (admin|editor|viewer) admin manages the team and administers its projects, editor changes them, viewer reads
-        them.
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --dry-run               Preview without mutating files or the platform.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Give a team member admin, editor or viewer on the team.
-
-EXAMPLES
-  $ zitadel team role set Support alice@acme.com editor
-
-  $ zitadel team role set Support bob@acme.com admin --project proj_01KX3RG8A7F0N9WD3P2E4YM5C1
 ```
 
 ## `zitadel team update ID`

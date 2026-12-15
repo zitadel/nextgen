@@ -172,7 +172,9 @@ MVP branch) uses Zitadel's `user`, `team` and `client` types. The same shape
 is the recommended one there: `admin`, `editor`, `viewer` on each object,
 each reaching what belongs to it through `from`, and `team#member` given
 roles, never access by itself.
-Nothing enforces it in a customer's model.
+Nothing enforces it in a customer's model. A customer project's teams are its
+tenants: `team.admin`, `team.editor` and `team.viewer` are the platform's
+teams' roles, and Zitadel gives none on a customer project's team.
 
 ### 6. Order of work
 
@@ -196,8 +198,11 @@ Nothing enforces it in a customer's model.
    `operatorNamed()` stand-ins, whose removal rewrites the bootstrap and the
    tests that seed platform-project admins; and an operation that gives
    team roles, which today only creating a team and sign-up do: `GET`, `PUT`
-   and `DELETE /teams/{team_id}/memberships/{user_id}/role`, one role per
-   member, under the rule that adds a member. The platform project's secret
+   and `DELETE /platform/teams/{team_id}/memberships/{user_id}/role`, one
+   role per member, under the rule that adds a member. They are the
+   platform's alone: a team of a customer project is one of that project's
+   tenants, whose roles are the customer's model's (§5), so the same path
+   under `/projects/{project_id}/teams/...` does not exist. The platform project's secret
    holds no admin row, and refusals that only a platform admin passes say
    where a deployment names one (`platform.root_user_id`,
    `platform.operators`); a server that names none warns at start. The

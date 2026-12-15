@@ -1,0 +1,183 @@
+get:
+  operationId: getPlatformTeamRole
+  x-zitadel-cli: platform team role get
+  x-zitadel-availability: platform
+  summary: Get a team member's role on the platform
+  description: |
+    Returns the role a member holds on a team, or `404 team.role_not_found`
+    when they hold none: membership alone gives nothing
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
+    A user who is no active member of the team answers
+    `404 team.member_not_found`.
+
+    The caller needs to read the team.
+
+    Team roles are the platform's: a team of a customer project is one of
+    that project's tenants and holds no team roles.
+  tags:
+    - Platform accounts
+  parameters:
+    - $ref: ../../components/parameters/team-id-path.yaml
+    - $ref: ../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The member's role on the team.
+      content:
+        application/json:
+          schema:
+            $ref: team-role.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/getPlatformTeamRole-forbidden.yaml
+      description: Insufficient permissions.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '404':
+      $ref: errors/getPlatformTeamRole-not-found.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+put:
+  operationId: setPlatformTeamRole
+  x-zitadel-cli: platform team role set
+  x-zitadel-availability: platform
+  summary: Set a team member's role on the platform
+  description: |
+    Gives an active member of a team `admin`, `editor` or `viewer` on the
+    team, in place of the role they held there
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).
+    A role on a team holds on every project the team holds.
+
+    The caller needs the `admin` role on the team, or is a platform admin. A
+    team that holds a project is changed by its admins and platform admins
+    only (`403 team.permission_denied`, reason `team_admins_only`).
+
+    The request is idempotent: setting the role a member holds answers `200`
+    with it and changes nothing. A change revokes the old role assignment and
+    makes a new one, with a `role_assignment.deleted` and a
+    `role_assignment.created` event.
+
+    A user who is not an active member of the team answers
+    `404 team.member_not_found`: add them with `createPlatformTeamMembership` first.
+    Taking `admin` from the last active admin of a team that holds a project
+    answers `409 proj.last_owner`, which names those projects: make another
+    member the team's admin first.
+
+    Team roles are the platform's: a team of a customer project is one of
+    that project's tenants and holds no team roles.
+  tags:
+    - Platform accounts
+  parameters:
+    - $ref: ../../components/parameters/team-id-path.yaml
+    - $ref: ../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.write
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: set-team-role-request.yaml
+  responses:
+    '200':
+      description: The member holds the role on the team.
+      content:
+        application/json:
+          schema:
+            $ref: team-role.yaml
+    '400':
+      $ref: errors/setPlatformTeamRole-bad-request.yaml
+      description: The provided input was not valid.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/setPlatformTeamRole-forbidden.yaml
+      description: Insufficient permissions.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '404':
+      $ref: errors/setPlatformTeamRole-not-found.yaml
+    '409':
+      $ref: errors/setPlatformTeamRole-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+delete:
+  operationId: deletePlatformTeamRole
+  x-zitadel-cli: platform team role rm
+  x-zitadel-availability: platform
+  summary: Delete a team member's role on the platform
+  description: |
+    Takes a member's role on a team away; they stay a member, which gives
+    nothing on the team's projects
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
+
+    The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a
+    member who holds no role answers `204` and changes nothing. A change
+    sends a `role_assignment.deleted` event. Taking `admin` from the last
+    active admin of a team that holds a project answers `409 proj.last_owner`.
+
+    Team roles are the platform's: a team of a customer project is one of
+    that project's tenants and holds no team roles.
+  tags:
+    - Platform accounts
+  parameters:
+    - $ref: ../../components/parameters/team-id-path.yaml
+    - $ref: ../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.write
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The user holds no role on the team.
+    '400':
+      $ref: errors/deletePlatformTeamRole-bad-request.yaml
+      description: The provided input was not valid.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/deletePlatformTeamRole-forbidden.yaml
+      description: Insufficient permissions.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '404':
+      $ref: errors/deletePlatformTeamRole-not-found.yaml
+    '409':
+      $ref: errors/deletePlatformTeamRole-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

@@ -39,7 +39,7 @@ properties:
       platform admin adds anyone else to it. It holds whatever the
       membership's status.
   role:
-    $ref: ../../../teams/by_id/memberships/by_id/role/team-role-name.yaml
+    $ref: ../../../platform_team_roles/team-role-name.yaml
     description: |
       The role the user holds on this team, absent when they hold none. It
       is reported whatever the membership's status, so a client deciding

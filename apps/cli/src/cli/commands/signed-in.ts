@@ -199,7 +199,7 @@ export function PlatformAsYou<
 
 /**
  * A command written for a project's teams that acts on the platform's instead,
- * as you: `zitadel platform team role set` is `team role set` on the
+ * as you: `zitadel platform team member add` is `team member add` on the
  * platform. Its client runs the platform's own operations
  * (`/api/v1/platform/teams/...`), so it names no project and takes no
  * `--project`, `--env` or `--env-file`.

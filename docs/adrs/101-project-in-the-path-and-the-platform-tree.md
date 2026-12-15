@@ -143,6 +143,15 @@ move in the same release.
   as a personal team's owner does (ADR 099 §6 step 2). As ADR 099 §2 says, a
   project admin who gives a role to a team's members trusts its team admins
   to choose them.
+- A member's role on a team (`admin`, `editor`, `viewer`) is the platform's
+  alone: `GET`, `PUT` and `DELETE
+  /platform/teams/{team_id}/memberships/{user_id}/role`
+  (`getPlatformTeamRole`, `setPlatformTeamRole`, `deletePlatformTeamRole`)
+  are operations of the platform's own, with no project twin. A team of a
+  customer project is one of that project's tenants and needs roles of its
+  own, which these are not; the path under `/projects/{project_id}/teams/...`
+  answers `404`. The CLI has `zitadel platform team role get|set|rm` and no
+  `zitadel team role`.
 - On the platform project nobody but an operator takes a user out of the
   personal team sign-up gave them or deactivates one, and no team takes a
   name of the form personal teams get. A person creates teams without a role

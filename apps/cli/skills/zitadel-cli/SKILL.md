@@ -305,18 +305,20 @@ connected to it always reads the ones that match the server.
     `E_CONFLICT`: add another member with `team member add` (in
     `next_commands`), then retry.
   - A team's members are read with `user list --filter team_id=equals:<team_id>`.
-- **Team roles.** Membership alone gives nothing on a team's projects: a member
-  holds `admin`, `editor` or `viewer` on the team, and that role holds on every
-  project the team holds. `zitadel team role get <team> <user>` shows it
-  (`data.role` is `null` when they hold none), `team role set <team> <user>
-  <role>` gives one in place of the old, and `team role rm <team> <user>` takes
-  it away (`--force` when non-interactive; they stay a member). The user must
-  be an active member: add them with `team member add` first, else `set` fails
-  with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from the last
-  admin of a team that holds a project fails with `E_CONFLICT`: make another
-  member `admin` first. The platform's teams have the same commands under
-  `platform`: `zitadel platform team member add|rm` and `zitadel platform
-  team role get|set|rm`, as the person, with no `--project`.
+- **Team roles.** Only the platform's teams hold roles: a team of a customer
+  project is one of that project's tenants and holds none. Membership alone
+  gives nothing on a platform team's projects: a member holds `admin`,
+  `editor` or `viewer` on the team, and that role holds on every project the
+  team holds. `zitadel platform team role get <team> <user>` shows it
+  (`data.role` is `null` when they hold none), `platform team role set <team>
+  <user> <role>` gives one in place of the old, and `platform team role rm
+  <team> <user>` takes it away (`--force` when non-interactive; they stay a
+  member). They run as the person, with no `--project`. The user must be an
+  active member: add them with `platform team member add` first, else `set`
+  fails with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from
+  the last admin of a team fails with `E_CONFLICT`: make another member
+  `admin` first. The platform's teams take members with `zitadel platform
+  team member add|rm`.
 - **Platform admins.** `zitadel platform admin list` lists the deployment's
   platform admins, the root account first, as the person signed in; only a
   platform admin may (`E_AUTH` otherwise). Making or ending one takes a
