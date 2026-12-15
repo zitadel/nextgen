@@ -112,7 +112,7 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 
 	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
 	// (see lockProjectStmt). The select only reports an unknown user, for
-	// LockUser and LockUserForDelete alike.
+	// LockUser, LockUserForDelete and LockUserForTeamCreate alike.
 	lockUserStmt = `SELECT id FROM users WHERE project_id = ? AND id = ?`
 
 	// SQLite runs one writer at a time, so reading in the delete's
@@ -525,6 +525,11 @@ func (us userStatements) LockUser(ctx context.Context, projectID, userID string)
 
 // LockUserForDelete implements [service.UserStatements].
 func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userID string) error {
+	return us.LockUser(ctx, projectID, userID)
+}
+
+// LockUserForTeamCreate implements [service.UserStatements].
+func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
 	return us.LockUser(ctx, projectID, userID)
 }
 

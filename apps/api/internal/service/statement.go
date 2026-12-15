@@ -867,6 +867,14 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserForTeamCreate holds the user row until the transaction ends so
+	// that the teams one person creates are created one after the other: a
+	// second caller waits for the commit and then counts the first's team.
+	// Postgres takes FOR NO KEY UPDATE, which conflicts with itself and with
+	// LockUser but not with the lock a foreign key check takes; SQLite's
+	// statement is a plain read, as for LockUser. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUserForTeamCreate(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
 	// sessions and active memberships, and holds the rows until the
 	// transaction ends where the dialect locks rows. The caller holds the

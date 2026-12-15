@@ -201,5 +201,5 @@ func isNoRowFound(err error) bool {
 // on the membership and never recompute it.
 func personalTeamName(userID string) string {
 	sum := sha256.Sum256([]byte(userID))
-	return "Personal " + hex.EncodeToString(sum[:])
+	return domain.PersonalTeamNamePrefix + hex.EncodeToString(sum[:])
 }

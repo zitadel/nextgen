@@ -84,7 +84,23 @@ const (
 	// AuthzRefusalOwningTeamMembersOnly: the team owns a project, so only its
 	// active members and operators add a member to it or deactivate it.
 	AuthzRefusalOwningTeamMembersOnly = "owning_team_members_only"
+	// AuthzRefusalPersonalTeam: on the platform project nobody but an
+	// operator takes a user out of the personal team sign-up gave them or
+	// deactivates one.
+	AuthzRefusalPersonalTeam = "personal_team"
+	// AuthzRefusalTeamLimit: a person who holds no role in the platform
+	// project creates no team there once they are a member of
+	// PlatformTeamsPerPerson teams.
+	AuthzRefusalTeamLimit = "team_limit"
 )
+
+// PlatformTeamsPerPerson is how many active team memberships of the platform
+// project a person may hold and still create a team there without a role.
+const PlatformTeamsPerPerson = 50
+
+// PersonalTeamNamePrefix starts the name the server gives a personal team;
+// a person creating or renaming a team without a role does not choose it.
+const PersonalTeamNamePrefix = "Personal "
 
 // AuthzGrantorTypeConfig marks an assignment the server's configuration
 // grants and revokes (platform.operators, ADR 075 §4).
@@ -432,6 +448,24 @@ func NewPersonalTeamOwnerAssignment(projectID, teamID, userID string) *AuthzAssi
 		PrincipalID:   userID,
 		ObjectType:    "project",
 		Relation:      ProjectRoleEditor,
+	}
+	a.ApplyScope(NewTeamAssignmentScope(teamID))
+	return a
+}
+
+// NewTeamAdminAssignment makes userID the admin of one team of projectID:
+// admin scoped to that team, so it reaches the team, its name and who is in
+// it, and no other resource of the project. A person who creates a team of
+// the platform project gets it (ADR 101). It stands in for ADR 099's
+// team.admin, which ADR 099 §6 step 2 seeds.
+func NewTeamAdminAssignment(projectID, teamID, userID string) *AuthzAssignment {
+	a := &AuthzAssignment{
+		ProjectID:     projectID,
+		CatalogID:     SystemCatalogID,
+		PrincipalType: AuthzPrincipalTypeUser,
+		PrincipalID:   userID,
+		ObjectType:    "project",
+		Relation:      ProjectRoleAdmin,
 	}
 	a.ApplyScope(NewTeamAssignmentScope(teamID))
 	return a
