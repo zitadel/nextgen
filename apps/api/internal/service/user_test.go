@@ -1455,6 +1455,8 @@ type changePasswordFixture struct {
 	steps *[]string
 	// revoked makes the session read find no session.
 	revoked *bool
+	// lockErr is what taking the sign-in lock answers.
+	lockErr *error
 }
 
 // newChangePasswordFixture wires the fixture. The current password reads as
@@ -1490,9 +1492,10 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	signedInOwner := "user_1"
 	steps := &[]string{}
 	revoked := new(bool)
+	lockErr := new(error)
 	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").DoAndReturn(func(context.Context, string, string) error {
 		*steps = append(*steps, "lock")
-		return nil
+		return *lockErr
 	}).AnyTimes()
 	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").DoAndReturn(func(context.Context, string, string) (*domain.Session, error) {
 		*steps = append(*steps, "session")
@@ -1527,6 +1530,7 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	return changePasswordFixture{
 		steps:   steps,
 		revoked: revoked,
+		lockErr: lockErr,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1640,6 +1644,15 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 
 		require.NoError(t, f.change(t))
 		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
+	})
+
+	t.Run("an unavailable store at the sign-in lock is unavailable and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.lockErr = database.NewUnavailableError(errors.New("no connection"))
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUnavailable())
+		assert.Equal(t, []string{"lock"}, *f.steps)
 	})
 
 	t.Run("a change from a revoked session is refused and changes nothing", func(t *testing.T) {

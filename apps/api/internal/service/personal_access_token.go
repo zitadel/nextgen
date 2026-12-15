@@ -119,7 +119,7 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 		// Lock the user before the read, so a password set either commits first
 		// and is seen, or waits and then ends this token.
 		if err := tx.Statements().LockUserSignInMethods(ctx, input.ProjectID, input.UserID); err != nil {
-			return err
+			return signInReadFault(err, "failed to lock the user's sign-in methods")
 		}
 		if err := s.signedIn(ctx, tx.Statements(), input); err != nil {
 			return err

@@ -71,6 +71,15 @@ func TestPersonalAccessTokenCreate_LocksTheUserBeforeTheSignInRead(t *testing.T)
 		_, _, err := newCreate(t, stmts).Create(t.Context(), in)
 		assert.ErrorIs(t, err, errLock)
 	})
+
+	t.Run("an unavailable store at the lock is unavailable", func(t *testing.T) {
+		t.Parallel()
+		stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
+		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(database.NewUnavailableError(errors.New("no connection")))
+
+		_, _, err := newCreate(t, stmts).Create(t.Context(), in)
+		assert.ErrorIs(t, err, domain.ErrUnavailable())
+	})
 }
 
 // A personal access token is created only by a credential whose sign-in

@@ -1881,10 +1881,10 @@ func (a *ownSessionForPasswordAction) Prepare(context.Context) error { return ni
 //
 // @param ctx the transaction's context.
 // @param stmts the statements of the transaction.
-// @returns user.sign_in_required, or an internal error when the lock or the read fails.
+// @returns user.sign_in_required, unavailable or an internal error when the lock or the read fails.
 func (a *ownSessionForPasswordAction) Apply(ctx context.Context, stmts AllStatements) error {
 	if err := stmts.LockUserSignInMethods(ctx, a.ProjectID, a.UserID); err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to set password")
+		return signInReadFault(err, "failed to lock the user's sign-in methods")
 	}
 	if a.FirstPassword {
 		return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID)
