@@ -20,6 +20,7 @@ func newAuthAttemptServiceForIntegration(v2Pool service.StatementPool) service.A
 		v2Pool,
 		service.SessionStatementsResolver{Pool: v2Pool},
 		service.UserStatementsLookup{Pool: v2Pool},
+		service.StatementsUserRefResolver{Pool: v2Pool},
 		nil,
 		nil,
 	)

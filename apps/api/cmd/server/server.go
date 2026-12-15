@@ -372,6 +372,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		serviceDBPool,
 		sessionResolver,
 		userLookup,
+		userRefs,
 		projectHashers,
 		passwordHasher,
 	)

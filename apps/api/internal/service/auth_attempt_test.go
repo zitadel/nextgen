@@ -132,7 +132,8 @@ func newAuthAttemptSvcWithHashers(
 		AnyTimes()
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	return service.NewAuthAttemptService(service.NewPool(pool), sessions, users, hashers, defaultVerifier)
+	svcPool := service.NewPool(pool)
+	return service.NewAuthAttemptService(svcPool, sessions, users, service.StatementsUserRefResolver{Pool: svcPool}, hashers, defaultVerifier)
 }
 
 func TestAuthAttemptService_Create(t *testing.T) {
@@ -230,7 +231,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			},
 		)
 		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 
 		ctx := audit.WithActorSlot(t.Context())
 		audit.BindPublicRequest(ctx, "proj", "flow_1", "sess_1")
@@ -607,7 +608,7 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 				},
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 
 			ctx := audit.WithActorSlot(t.Context())
 			err := svc.SetSSOCallbackResult(ctx, "proj", check, tt.result, tt.eventType)
