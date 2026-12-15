@@ -14030,59 +14030,6 @@ func (s *AuthenticationPolicyName) UnmarshalText(data []byte) error {
 
 // Merged schema.
 // Ref: #
-type AuthreqCodeNotIssued struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptAuthreqCodeNotIssuedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *AuthreqCodeNotIssued) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *AuthreqCodeNotIssued) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *AuthreqCodeNotIssued) GetDetails() OptAuthreqCodeNotIssuedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *AuthreqCodeNotIssued) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *AuthreqCodeNotIssued) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *AuthreqCodeNotIssued) SetDetails(val OptAuthreqCodeNotIssuedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type AuthreqCodeNotIssuedDetails map[string]jx.Raw
-
-func (s *AuthreqCodeNotIssuedDetails) init() AuthreqCodeNotIssuedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type AuthzDelegationCreatedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -20947,165 +20894,6 @@ func (s *ClientAdmitPolicyInput) SetConfig(val ClientAdmitConfig) {
 	s.Config = val
 }
 
-// Merged schema.
-// Ref: #
-type ClientdocInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptClientdocInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ClientdocInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ClientdocInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ClientdocInvalid) GetDetails() OptClientdocInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ClientdocInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ClientdocInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ClientdocInvalid) SetDetails(val OptClientdocInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ClientdocInvalidDetails map[string]jx.Raw
-
-func (s *ClientdocInvalidDetails) init() ClientdocInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type ClientdocNotAdmitted struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptClientdocNotAdmittedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ClientdocNotAdmitted) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ClientdocNotAdmitted) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ClientdocNotAdmitted) GetDetails() OptClientdocNotAdmittedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ClientdocNotAdmitted) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ClientdocNotAdmitted) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ClientdocNotAdmitted) SetDetails(val OptClientdocNotAdmittedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ClientdocNotAdmittedDetails map[string]jx.Raw
-
-func (s *ClientdocNotAdmittedDetails) init() ClientdocNotAdmittedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type ClientdocUnavailable struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptClientdocUnavailableDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ClientdocUnavailable) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ClientdocUnavailable) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ClientdocUnavailable) GetDetails() OptClientdocUnavailableDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ClientdocUnavailable) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ClientdocUnavailable) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ClientdocUnavailable) SetDetails(val OptClientdocUnavailableDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ClientdocUnavailableDetails map[string]jx.Raw
-
-func (s *ClientdocUnavailableDetails) init() ClientdocUnavailableDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 // The request to complete a project claim.
 // Ref: #
 type CompleteClaimRequest struct {
@@ -21410,7 +21198,6 @@ type CompleteProjectClaimNotFound struct {
 	Type                   CompleteProjectClaimNotFoundType
 	ClaimChallengeNotFound ClaimChallengeNotFound
 	ProjNotFound           ProjNotFound
-	SessNotFound           SessNotFound
 }
 
 // CompleteProjectClaimNotFoundType is oneOf type of CompleteProjectClaimNotFound.
@@ -21420,7 +21207,6 @@ type CompleteProjectClaimNotFoundType string
 const (
 	ClaimChallengeNotFoundCompleteProjectClaimNotFound CompleteProjectClaimNotFoundType = "claim_challenge.not_found"
 	ProjNotFoundCompleteProjectClaimNotFound           CompleteProjectClaimNotFoundType = "proj.not_found"
-	SessNotFoundCompleteProjectClaimNotFound           CompleteProjectClaimNotFoundType = "sess.not_found"
 )
 
 // IsClaimChallengeNotFound reports whether CompleteProjectClaimNotFound is ClaimChallengeNotFound.
@@ -21431,11 +21217,6 @@ func (s CompleteProjectClaimNotFound) IsClaimChallengeNotFound() bool {
 // IsProjNotFound reports whether CompleteProjectClaimNotFound is ProjNotFound.
 func (s CompleteProjectClaimNotFound) IsProjNotFound() bool {
 	return s.Type == ProjNotFoundCompleteProjectClaimNotFound
-}
-
-// IsSessNotFound reports whether CompleteProjectClaimNotFound is SessNotFound.
-func (s CompleteProjectClaimNotFound) IsSessNotFound() bool {
-	return s.Type == SessNotFoundCompleteProjectClaimNotFound
 }
 
 // SetClaimChallengeNotFound sets CompleteProjectClaimNotFound to ClaimChallengeNotFound.
@@ -21477,27 +21258,6 @@ func (s CompleteProjectClaimNotFound) GetProjNotFound() (v ProjNotFound, ok bool
 func NewProjNotFoundCompleteProjectClaimNotFound(v ProjNotFound) CompleteProjectClaimNotFound {
 	var s CompleteProjectClaimNotFound
 	s.SetProjNotFound(v)
-	return s
-}
-
-// SetSessNotFound sets CompleteProjectClaimNotFound to SessNotFound.
-func (s *CompleteProjectClaimNotFound) SetSessNotFound(v SessNotFound) {
-	s.Type = SessNotFoundCompleteProjectClaimNotFound
-	s.SessNotFound = v
-}
-
-// GetSessNotFound returns SessNotFound and true boolean if CompleteProjectClaimNotFound is SessNotFound.
-func (s CompleteProjectClaimNotFound) GetSessNotFound() (v SessNotFound, ok bool) {
-	if !s.IsSessNotFound() {
-		return v, false
-	}
-	return s.SessNotFound, true
-}
-
-// NewSessNotFoundCompleteProjectClaimNotFound returns new CompleteProjectClaimNotFound from SessNotFound.
-func NewSessNotFoundCompleteProjectClaimNotFound(v SessNotFound) CompleteProjectClaimNotFound {
-	var s CompleteProjectClaimNotFound
-	s.SetSessNotFound(v)
 	return s
 }
 
@@ -22963,10 +22723,9 @@ func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes() {}
 // CreateAuthAttemptConflict represents sum type.
 type CreateAuthAttemptConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           CreateAuthAttemptConflictType
-	RelNoDefault   RelNoDefault
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
+	Type         CreateAuthAttemptConflictType
+	RelNoDefault RelNoDefault
+	RelRevoked   RelRevoked
 }
 
 // CreateAuthAttemptConflictType is oneOf type of CreateAuthAttemptConflict.
@@ -22974,19 +22733,13 @@ type CreateAuthAttemptConflictType string
 
 // Possible values for CreateAuthAttemptConflictType.
 const (
-	RelNoDefaultCreateAuthAttemptConflict   CreateAuthAttemptConflictType = "rel.no_default"
-	RelNotDeployedCreateAuthAttemptConflict CreateAuthAttemptConflictType = "rel.not_deployed"
-	RelRevokedCreateAuthAttemptConflict     CreateAuthAttemptConflictType = "rel.revoked"
+	RelNoDefaultCreateAuthAttemptConflict CreateAuthAttemptConflictType = "rel.no_default"
+	RelRevokedCreateAuthAttemptConflict   CreateAuthAttemptConflictType = "rel.revoked"
 )
 
 // IsRelNoDefault reports whether CreateAuthAttemptConflict is RelNoDefault.
 func (s CreateAuthAttemptConflict) IsRelNoDefault() bool {
 	return s.Type == RelNoDefaultCreateAuthAttemptConflict
-}
-
-// IsRelNotDeployed reports whether CreateAuthAttemptConflict is RelNotDeployed.
-func (s CreateAuthAttemptConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedCreateAuthAttemptConflict
 }
 
 // IsRelRevoked reports whether CreateAuthAttemptConflict is RelRevoked.
@@ -23012,27 +22765,6 @@ func (s CreateAuthAttemptConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
 func NewRelNoDefaultCreateAuthAttemptConflict(v RelNoDefault) CreateAuthAttemptConflict {
 	var s CreateAuthAttemptConflict
 	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets CreateAuthAttemptConflict to RelNotDeployed.
-func (s *CreateAuthAttemptConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedCreateAuthAttemptConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if CreateAuthAttemptConflict is RelNotDeployed.
-func (s CreateAuthAttemptConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedCreateAuthAttemptConflict returns new CreateAuthAttemptConflict from RelNotDeployed.
-func NewRelNotDeployedCreateAuthAttemptConflict(v RelNotDeployed) CreateAuthAttemptConflict {
-	var s CreateAuthAttemptConflict
-	s.SetRelNotDeployed(v)
 	return s
 }
 
@@ -23062,10 +22794,8 @@ func (*CreateAuthAttemptConflict) createAuthAttemptRes() {}
 // CreateAuthAttemptForbidden represents sum type.
 type CreateAuthAttemptForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 CreateAuthAttemptForbiddenType
-	ProjMismatch         ProjMismatch
-	ProjOriginNotAllowed ProjOriginNotAllowed
-	ProjPreviewNotLive   ProjPreviewNotLive
+	Type         CreateAuthAttemptForbiddenType
+	ProjMismatch ProjMismatch
 }
 
 // CreateAuthAttemptForbiddenType is oneOf type of CreateAuthAttemptForbidden.
@@ -23073,24 +22803,12 @@ type CreateAuthAttemptForbiddenType string
 
 // Possible values for CreateAuthAttemptForbiddenType.
 const (
-	ProjMismatchCreateAuthAttemptForbidden         CreateAuthAttemptForbiddenType = "proj.mismatch"
-	ProjOriginNotAllowedCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateAuthAttemptForbidden   CreateAuthAttemptForbiddenType = "proj.preview_not_live"
+	ProjMismatchCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.mismatch"
 )
 
 // IsProjMismatch reports whether CreateAuthAttemptForbidden is ProjMismatch.
 func (s CreateAuthAttemptForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchCreateAuthAttemptForbidden
-}
-
-// IsProjOriginNotAllowed reports whether CreateAuthAttemptForbidden is ProjOriginNotAllowed.
-func (s CreateAuthAttemptForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedCreateAuthAttemptForbidden
-}
-
-// IsProjPreviewNotLive reports whether CreateAuthAttemptForbidden is ProjPreviewNotLive.
-func (s CreateAuthAttemptForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveCreateAuthAttemptForbidden
 }
 
 // SetProjMismatch sets CreateAuthAttemptForbidden to ProjMismatch.
@@ -23111,48 +22829,6 @@ func (s CreateAuthAttemptForbidden) GetProjMismatch() (v ProjMismatch, ok bool) 
 func NewProjMismatchCreateAuthAttemptForbidden(v ProjMismatch) CreateAuthAttemptForbidden {
 	var s CreateAuthAttemptForbidden
 	s.SetProjMismatch(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets CreateAuthAttemptForbidden to ProjOriginNotAllowed.
-func (s *CreateAuthAttemptForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedCreateAuthAttemptForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateAuthAttemptForbidden is ProjOriginNotAllowed.
-func (s CreateAuthAttemptForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedCreateAuthAttemptForbidden(v ProjOriginNotAllowed) CreateAuthAttemptForbidden {
-	var s CreateAuthAttemptForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets CreateAuthAttemptForbidden to ProjPreviewNotLive.
-func (s *CreateAuthAttemptForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveCreateAuthAttemptForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateAuthAttemptForbidden is ProjPreviewNotLive.
-func (s CreateAuthAttemptForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveCreateAuthAttemptForbidden(v ProjPreviewNotLive) CreateAuthAttemptForbidden {
-	var s CreateAuthAttemptForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 
@@ -23603,6 +23279,8 @@ type CreateDeploymentBadRequest struct {
 	DeploymentVariablesMissing   DeploymentVariablesMissing
 	DeploymentVariablesNotSecret DeploymentVariablesNotSecret
 	ReqInvalid                   ReqInvalid
+	EvtInvalid                   EvtInvalid
+	VarDocumentTooDeep           VarDocumentTooDeep
 }
 
 // CreateDeploymentBadRequestType is oneOf type of CreateDeploymentBadRequest.
@@ -23614,6 +23292,8 @@ const (
 	DeploymentVariablesMissingCreateDeploymentBadRequest   CreateDeploymentBadRequestType = "dep.variables_missing"
 	DeploymentVariablesNotSecretCreateDeploymentBadRequest CreateDeploymentBadRequestType = "dep.variables_not_secret"
 	ReqInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "req.invalid"
+	EvtInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "evt.invalid"
+	VarDocumentTooDeepCreateDeploymentBadRequest           CreateDeploymentBadRequestType = "var.document_too_deep"
 )
 
 // IsDepInvalid reports whether CreateDeploymentBadRequest is DepInvalid.
@@ -23634,6 +23314,16 @@ func (s CreateDeploymentBadRequest) IsDeploymentVariablesNotSecret() bool {
 // IsReqInvalid reports whether CreateDeploymentBadRequest is ReqInvalid.
 func (s CreateDeploymentBadRequest) IsReqInvalid() bool {
 	return s.Type == ReqInvalidCreateDeploymentBadRequest
+}
+
+// IsEvtInvalid reports whether CreateDeploymentBadRequest is EvtInvalid.
+func (s CreateDeploymentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateDeploymentBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether CreateDeploymentBadRequest is VarDocumentTooDeep.
+func (s CreateDeploymentBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepCreateDeploymentBadRequest
 }
 
 // SetDepInvalid sets CreateDeploymentBadRequest to DepInvalid.
@@ -23717,6 +23407,48 @@ func (s CreateDeploymentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRequest {
 	var s CreateDeploymentBadRequest
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateDeploymentBadRequest to EvtInvalid.
+func (s *CreateDeploymentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateDeploymentBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateDeploymentBadRequest is EvtInvalid.
+func (s CreateDeploymentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from EvtInvalid.
+func NewEvtInvalidCreateDeploymentBadRequest(v EvtInvalid) CreateDeploymentBadRequest {
+	var s CreateDeploymentBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets CreateDeploymentBadRequest to VarDocumentTooDeep.
+func (s *CreateDeploymentBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepCreateDeploymentBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if CreateDeploymentBadRequest is VarDocumentTooDeep.
+func (s CreateDeploymentBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepCreateDeploymentBadRequest(v VarDocumentTooDeep) CreateDeploymentBadRequest {
+	var s CreateDeploymentBadRequest
+	s.SetVarDocumentTooDeep(v)
 	return s
 }
 
@@ -24560,18 +24292,14 @@ func (*CreateFlowForbidden) createFlowRes() {}
 // CreateFlowInternalServerError represents sum type.
 type CreateFlowInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 CreateFlowInternalServerErrorType
-	AuthreqCodeNotIssued AuthreqCodeNotIssued
-	ClientdocInvalid     ClientdocInvalid
-	ClientdocNotAdmitted ClientdocNotAdmitted
-	ClientdocUnavailable ClientdocUnavailable
-	EncKeyDecryptFailed  EncKeyDecryptFailed
-	EncKeyEncryptFailed  EncKeyEncryptFailed
-	EncKeyNotFound       EncKeyNotFound
-	FlowIntegrity        FlowIntegrity
-	Internal             Internal
-	TknInvalid           TknInvalid
-	EncKeyUnknownAlg     EncKeyUnknownAlg
+	Type                CreateFlowInternalServerErrorType
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyEncryptFailed EncKeyEncryptFailed
+	EncKeyNotFound      EncKeyNotFound
+	FlowIntegrity       FlowIntegrity
+	Internal            Internal
+	TknInvalid          TknInvalid
+	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
 
 // CreateFlowInternalServerErrorType is oneOf type of CreateFlowInternalServerError.
@@ -24579,38 +24307,14 @@ type CreateFlowInternalServerErrorType string
 
 // Possible values for CreateFlowInternalServerErrorType.
 const (
-	AuthreqCodeNotIssuedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "authreq.code_not_issued"
-	ClientdocInvalidCreateFlowInternalServerError     CreateFlowInternalServerErrorType = "clientdoc.invalid"
-	ClientdocNotAdmittedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "clientdoc.not_admitted"
-	ClientdocUnavailableCreateFlowInternalServerError CreateFlowInternalServerErrorType = "clientdoc.unavailable"
-	EncKeyDecryptFailedCreateFlowInternalServerError  CreateFlowInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedCreateFlowInternalServerError  CreateFlowInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateFlowInternalServerError       CreateFlowInternalServerErrorType = "enc_key.not_found"
-	FlowIntegrityCreateFlowInternalServerError        CreateFlowInternalServerErrorType = "flow.integrity"
-	InternalCreateFlowInternalServerError             CreateFlowInternalServerErrorType = "internal"
-	TknInvalidCreateFlowInternalServerError           CreateFlowInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgCreateFlowInternalServerError     CreateFlowInternalServerErrorType = "enc_key.unknown_alg"
+	EncKeyDecryptFailedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateFlowInternalServerError      CreateFlowInternalServerErrorType = "enc_key.not_found"
+	FlowIntegrityCreateFlowInternalServerError       CreateFlowInternalServerErrorType = "flow.integrity"
+	InternalCreateFlowInternalServerError            CreateFlowInternalServerErrorType = "internal"
+	TknInvalidCreateFlowInternalServerError          CreateFlowInternalServerErrorType = "tkn.invalid"
+	EncKeyUnknownAlgCreateFlowInternalServerError    CreateFlowInternalServerErrorType = "enc_key.unknown_alg"
 )
-
-// IsAuthreqCodeNotIssued reports whether CreateFlowInternalServerError is AuthreqCodeNotIssued.
-func (s CreateFlowInternalServerError) IsAuthreqCodeNotIssued() bool {
-	return s.Type == AuthreqCodeNotIssuedCreateFlowInternalServerError
-}
-
-// IsClientdocInvalid reports whether CreateFlowInternalServerError is ClientdocInvalid.
-func (s CreateFlowInternalServerError) IsClientdocInvalid() bool {
-	return s.Type == ClientdocInvalidCreateFlowInternalServerError
-}
-
-// IsClientdocNotAdmitted reports whether CreateFlowInternalServerError is ClientdocNotAdmitted.
-func (s CreateFlowInternalServerError) IsClientdocNotAdmitted() bool {
-	return s.Type == ClientdocNotAdmittedCreateFlowInternalServerError
-}
-
-// IsClientdocUnavailable reports whether CreateFlowInternalServerError is ClientdocUnavailable.
-func (s CreateFlowInternalServerError) IsClientdocUnavailable() bool {
-	return s.Type == ClientdocUnavailableCreateFlowInternalServerError
-}
 
 // IsEncKeyDecryptFailed reports whether CreateFlowInternalServerError is EncKeyDecryptFailed.
 func (s CreateFlowInternalServerError) IsEncKeyDecryptFailed() bool {
@@ -24645,90 +24349,6 @@ func (s CreateFlowInternalServerError) IsTknInvalid() bool {
 // IsEncKeyUnknownAlg reports whether CreateFlowInternalServerError is EncKeyUnknownAlg.
 func (s CreateFlowInternalServerError) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgCreateFlowInternalServerError
-}
-
-// SetAuthreqCodeNotIssued sets CreateFlowInternalServerError to AuthreqCodeNotIssued.
-func (s *CreateFlowInternalServerError) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
-	s.Type = AuthreqCodeNotIssuedCreateFlowInternalServerError
-	s.AuthreqCodeNotIssued = v
-}
-
-// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if CreateFlowInternalServerError is AuthreqCodeNotIssued.
-func (s CreateFlowInternalServerError) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
-	if !s.IsAuthreqCodeNotIssued() {
-		return v, false
-	}
-	return s.AuthreqCodeNotIssued, true
-}
-
-// NewAuthreqCodeNotIssuedCreateFlowInternalServerError returns new CreateFlowInternalServerError from AuthreqCodeNotIssued.
-func NewAuthreqCodeNotIssuedCreateFlowInternalServerError(v AuthreqCodeNotIssued) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetAuthreqCodeNotIssued(v)
-	return s
-}
-
-// SetClientdocInvalid sets CreateFlowInternalServerError to ClientdocInvalid.
-func (s *CreateFlowInternalServerError) SetClientdocInvalid(v ClientdocInvalid) {
-	s.Type = ClientdocInvalidCreateFlowInternalServerError
-	s.ClientdocInvalid = v
-}
-
-// GetClientdocInvalid returns ClientdocInvalid and true boolean if CreateFlowInternalServerError is ClientdocInvalid.
-func (s CreateFlowInternalServerError) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
-	if !s.IsClientdocInvalid() {
-		return v, false
-	}
-	return s.ClientdocInvalid, true
-}
-
-// NewClientdocInvalidCreateFlowInternalServerError returns new CreateFlowInternalServerError from ClientdocInvalid.
-func NewClientdocInvalidCreateFlowInternalServerError(v ClientdocInvalid) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetClientdocInvalid(v)
-	return s
-}
-
-// SetClientdocNotAdmitted sets CreateFlowInternalServerError to ClientdocNotAdmitted.
-func (s *CreateFlowInternalServerError) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
-	s.Type = ClientdocNotAdmittedCreateFlowInternalServerError
-	s.ClientdocNotAdmitted = v
-}
-
-// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if CreateFlowInternalServerError is ClientdocNotAdmitted.
-func (s CreateFlowInternalServerError) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
-	if !s.IsClientdocNotAdmitted() {
-		return v, false
-	}
-	return s.ClientdocNotAdmitted, true
-}
-
-// NewClientdocNotAdmittedCreateFlowInternalServerError returns new CreateFlowInternalServerError from ClientdocNotAdmitted.
-func NewClientdocNotAdmittedCreateFlowInternalServerError(v ClientdocNotAdmitted) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetClientdocNotAdmitted(v)
-	return s
-}
-
-// SetClientdocUnavailable sets CreateFlowInternalServerError to ClientdocUnavailable.
-func (s *CreateFlowInternalServerError) SetClientdocUnavailable(v ClientdocUnavailable) {
-	s.Type = ClientdocUnavailableCreateFlowInternalServerError
-	s.ClientdocUnavailable = v
-}
-
-// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if CreateFlowInternalServerError is ClientdocUnavailable.
-func (s CreateFlowInternalServerError) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
-	if !s.IsClientdocUnavailable() {
-		return v, false
-	}
-	return s.ClientdocUnavailable, true
-}
-
-// NewClientdocUnavailableCreateFlowInternalServerError returns new CreateFlowInternalServerError from ClientdocUnavailable.
-func NewClientdocUnavailableCreateFlowInternalServerError(v ClientdocUnavailable) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetClientdocUnavailable(v)
-	return s
 }
 
 // SetEncKeyDecryptFailed sets CreateFlowInternalServerError to EncKeyDecryptFailed.
@@ -24883,13 +24503,11 @@ func (*CreateFlowInternalServerError) createFlowRes() {}
 // CreateFlowNotFound represents sum type.
 type CreateFlowNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              CreateFlowNotFoundType
-	AppClientNotFound AppClientNotFound
-	DepNotFound       DepNotFound
-	FlowdefNotFound   FlowdefNotFound
-	ProjNotFound      ProjNotFound
-	RelNotFound       RelNotFound
-	SessNotFound      SessNotFound
+	Type            CreateFlowNotFoundType
+	DepNotFound     DepNotFound
+	FlowdefNotFound FlowdefNotFound
+	ProjNotFound    ProjNotFound
+	RelNotFound     RelNotFound
 }
 
 // CreateFlowNotFoundType is oneOf type of CreateFlowNotFound.
@@ -24897,18 +24515,11 @@ type CreateFlowNotFoundType string
 
 // Possible values for CreateFlowNotFoundType.
 const (
-	AppClientNotFoundCreateFlowNotFound CreateFlowNotFoundType = "app.client_not_found"
-	DepNotFoundCreateFlowNotFound       CreateFlowNotFoundType = "dep.not_found"
-	FlowdefNotFoundCreateFlowNotFound   CreateFlowNotFoundType = "flowdef.not_found"
-	ProjNotFoundCreateFlowNotFound      CreateFlowNotFoundType = "proj.not_found"
-	RelNotFoundCreateFlowNotFound       CreateFlowNotFoundType = "rel.not_found"
-	SessNotFoundCreateFlowNotFound      CreateFlowNotFoundType = "sess.not_found"
+	DepNotFoundCreateFlowNotFound     CreateFlowNotFoundType = "dep.not_found"
+	FlowdefNotFoundCreateFlowNotFound CreateFlowNotFoundType = "flowdef.not_found"
+	ProjNotFoundCreateFlowNotFound    CreateFlowNotFoundType = "proj.not_found"
+	RelNotFoundCreateFlowNotFound     CreateFlowNotFoundType = "rel.not_found"
 )
-
-// IsAppClientNotFound reports whether CreateFlowNotFound is AppClientNotFound.
-func (s CreateFlowNotFound) IsAppClientNotFound() bool {
-	return s.Type == AppClientNotFoundCreateFlowNotFound
-}
 
 // IsDepNotFound reports whether CreateFlowNotFound is DepNotFound.
 func (s CreateFlowNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundCreateFlowNotFound }
@@ -24923,30 +24534,6 @@ func (s CreateFlowNotFound) IsProjNotFound() bool { return s.Type == ProjNotFoun
 
 // IsRelNotFound reports whether CreateFlowNotFound is RelNotFound.
 func (s CreateFlowNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundCreateFlowNotFound }
-
-// IsSessNotFound reports whether CreateFlowNotFound is SessNotFound.
-func (s CreateFlowNotFound) IsSessNotFound() bool { return s.Type == SessNotFoundCreateFlowNotFound }
-
-// SetAppClientNotFound sets CreateFlowNotFound to AppClientNotFound.
-func (s *CreateFlowNotFound) SetAppClientNotFound(v AppClientNotFound) {
-	s.Type = AppClientNotFoundCreateFlowNotFound
-	s.AppClientNotFound = v
-}
-
-// GetAppClientNotFound returns AppClientNotFound and true boolean if CreateFlowNotFound is AppClientNotFound.
-func (s CreateFlowNotFound) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
-	if !s.IsAppClientNotFound() {
-		return v, false
-	}
-	return s.AppClientNotFound, true
-}
-
-// NewAppClientNotFoundCreateFlowNotFound returns new CreateFlowNotFound from AppClientNotFound.
-func NewAppClientNotFoundCreateFlowNotFound(v AppClientNotFound) CreateFlowNotFound {
-	var s CreateFlowNotFound
-	s.SetAppClientNotFound(v)
-	return s
-}
 
 // SetDepNotFound sets CreateFlowNotFound to DepNotFound.
 func (s *CreateFlowNotFound) SetDepNotFound(v DepNotFound) {
@@ -25029,27 +24616,6 @@ func (s CreateFlowNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
 func NewRelNotFoundCreateFlowNotFound(v RelNotFound) CreateFlowNotFound {
 	var s CreateFlowNotFound
 	s.SetRelNotFound(v)
-	return s
-}
-
-// SetSessNotFound sets CreateFlowNotFound to SessNotFound.
-func (s *CreateFlowNotFound) SetSessNotFound(v SessNotFound) {
-	s.Type = SessNotFoundCreateFlowNotFound
-	s.SessNotFound = v
-}
-
-// GetSessNotFound returns SessNotFound and true boolean if CreateFlowNotFound is SessNotFound.
-func (s CreateFlowNotFound) GetSessNotFound() (v SessNotFound, ok bool) {
-	if !s.IsSessNotFound() {
-		return v, false
-	}
-	return s.SessNotFound, true
-}
-
-// NewSessNotFoundCreateFlowNotFound returns new CreateFlowNotFound from SessNotFound.
-func NewSessNotFoundCreateFlowNotFound(v SessNotFound) CreateFlowNotFound {
-	var s CreateFlowNotFound
-	s.SetSessNotFound(v)
 	return s
 }
 
@@ -31599,8 +31165,6 @@ func (*DeleteMyPasskeyBadRequest) deleteMyPasskeyRes() {}
 type DeleteMyPasskeyConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 DeleteMyPasskeyConflictType
-	RelNoDefault         RelNoDefault
-	RelNotDeployed       RelNotDeployed
 	RelRevoked           RelRevoked
 	UserLastSignInMethod UserLastSignInMethod
 }
@@ -31610,21 +31174,9 @@ type DeleteMyPasskeyConflictType string
 
 // Possible values for DeleteMyPasskeyConflictType.
 const (
-	RelNoDefaultDeleteMyPasskeyConflict         DeleteMyPasskeyConflictType = "rel.no_default"
-	RelNotDeployedDeleteMyPasskeyConflict       DeleteMyPasskeyConflictType = "rel.not_deployed"
 	RelRevokedDeleteMyPasskeyConflict           DeleteMyPasskeyConflictType = "rel.revoked"
 	UserLastSignInMethodDeleteMyPasskeyConflict DeleteMyPasskeyConflictType = "user.last_sign_in_method"
 )
-
-// IsRelNoDefault reports whether DeleteMyPasskeyConflict is RelNoDefault.
-func (s DeleteMyPasskeyConflict) IsRelNoDefault() bool {
-	return s.Type == RelNoDefaultDeleteMyPasskeyConflict
-}
-
-// IsRelNotDeployed reports whether DeleteMyPasskeyConflict is RelNotDeployed.
-func (s DeleteMyPasskeyConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedDeleteMyPasskeyConflict
-}
 
 // IsRelRevoked reports whether DeleteMyPasskeyConflict is RelRevoked.
 func (s DeleteMyPasskeyConflict) IsRelRevoked() bool {
@@ -31634,48 +31186,6 @@ func (s DeleteMyPasskeyConflict) IsRelRevoked() bool {
 // IsUserLastSignInMethod reports whether DeleteMyPasskeyConflict is UserLastSignInMethod.
 func (s DeleteMyPasskeyConflict) IsUserLastSignInMethod() bool {
 	return s.Type == UserLastSignInMethodDeleteMyPasskeyConflict
-}
-
-// SetRelNoDefault sets DeleteMyPasskeyConflict to RelNoDefault.
-func (s *DeleteMyPasskeyConflict) SetRelNoDefault(v RelNoDefault) {
-	s.Type = RelNoDefaultDeleteMyPasskeyConflict
-	s.RelNoDefault = v
-}
-
-// GetRelNoDefault returns RelNoDefault and true boolean if DeleteMyPasskeyConflict is RelNoDefault.
-func (s DeleteMyPasskeyConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
-	if !s.IsRelNoDefault() {
-		return v, false
-	}
-	return s.RelNoDefault, true
-}
-
-// NewRelNoDefaultDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from RelNoDefault.
-func NewRelNoDefaultDeleteMyPasskeyConflict(v RelNoDefault) DeleteMyPasskeyConflict {
-	var s DeleteMyPasskeyConflict
-	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets DeleteMyPasskeyConflict to RelNotDeployed.
-func (s *DeleteMyPasskeyConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedDeleteMyPasskeyConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if DeleteMyPasskeyConflict is RelNotDeployed.
-func (s DeleteMyPasskeyConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from RelNotDeployed.
-func NewRelNotDeployedDeleteMyPasskeyConflict(v RelNotDeployed) DeleteMyPasskeyConflict {
-	var s DeleteMyPasskeyConflict
-	s.SetRelNotDeployed(v)
-	return s
 }
 
 // SetRelRevoked sets DeleteMyPasskeyConflict to RelRevoked.
@@ -31725,13 +31235,11 @@ func (*DeleteMyPasskeyConflict) deleteMyPasskeyRes() {}
 // DeleteMyPasskeyForbidden represents sum type.
 type DeleteMyPasskeyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 DeleteMyPasskeyForbiddenType
-	AuthCsrfInvalid      AuthCsrfInvalid
-	ProjOriginNotAllowed ProjOriginNotAllowed
-	ProjPreviewNotLive   ProjPreviewNotLive
-	SessProjectMismatch  SessProjectMismatch
-	UserRootProtected    UserRootProtected
-	UserSignInRequired   UserSignInRequired
+	Type                DeleteMyPasskeyForbiddenType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	SessProjectMismatch SessProjectMismatch
+	UserRootProtected   UserRootProtected
+	UserSignInRequired  UserSignInRequired
 }
 
 // DeleteMyPasskeyForbiddenType is oneOf type of DeleteMyPasskeyForbidden.
@@ -31739,27 +31247,15 @@ type DeleteMyPasskeyForbiddenType string
 
 // Possible values for DeleteMyPasskeyForbiddenType.
 const (
-	AuthCsrfInvalidDeleteMyPasskeyForbidden      DeleteMyPasskeyForbiddenType = "auth.csrf_invalid"
-	ProjOriginNotAllowedDeleteMyPasskeyForbidden DeleteMyPasskeyForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "proj.preview_not_live"
-	SessProjectMismatchDeleteMyPasskeyForbidden  DeleteMyPasskeyForbiddenType = "sess.project_mismatch"
-	UserRootProtectedDeleteMyPasskeyForbidden    DeleteMyPasskeyForbiddenType = "user.root_protected"
-	UserSignInRequiredDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "user.sign_in_required"
+	AuthCsrfInvalidDeleteMyPasskeyForbidden     DeleteMyPasskeyForbiddenType = "auth.csrf_invalid"
+	SessProjectMismatchDeleteMyPasskeyForbidden DeleteMyPasskeyForbiddenType = "sess.project_mismatch"
+	UserRootProtectedDeleteMyPasskeyForbidden   DeleteMyPasskeyForbiddenType = "user.root_protected"
+	UserSignInRequiredDeleteMyPasskeyForbidden  DeleteMyPasskeyForbiddenType = "user.sign_in_required"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteMyPasskeyForbidden is AuthCsrfInvalid.
 func (s DeleteMyPasskeyForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteMyPasskeyForbidden
-}
-
-// IsProjOriginNotAllowed reports whether DeleteMyPasskeyForbidden is ProjOriginNotAllowed.
-func (s DeleteMyPasskeyForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedDeleteMyPasskeyForbidden
-}
-
-// IsProjPreviewNotLive reports whether DeleteMyPasskeyForbidden is ProjPreviewNotLive.
-func (s DeleteMyPasskeyForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveDeleteMyPasskeyForbidden
 }
 
 // IsSessProjectMismatch reports whether DeleteMyPasskeyForbidden is SessProjectMismatch.
@@ -31795,48 +31291,6 @@ func (s DeleteMyPasskeyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bo
 func NewAuthCsrfInvalidDeleteMyPasskeyForbidden(v AuthCsrfInvalid) DeleteMyPasskeyForbidden {
 	var s DeleteMyPasskeyForbidden
 	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets DeleteMyPasskeyForbidden to ProjOriginNotAllowed.
-func (s *DeleteMyPasskeyForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedDeleteMyPasskeyForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if DeleteMyPasskeyForbidden is ProjOriginNotAllowed.
-func (s DeleteMyPasskeyForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedDeleteMyPasskeyForbidden returns new DeleteMyPasskeyForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedDeleteMyPasskeyForbidden(v ProjOriginNotAllowed) DeleteMyPasskeyForbidden {
-	var s DeleteMyPasskeyForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets DeleteMyPasskeyForbidden to ProjPreviewNotLive.
-func (s *DeleteMyPasskeyForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveDeleteMyPasskeyForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if DeleteMyPasskeyForbidden is ProjPreviewNotLive.
-func (s DeleteMyPasskeyForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveDeleteMyPasskeyForbidden returns new DeleteMyPasskeyForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveDeleteMyPasskeyForbidden(v ProjPreviewNotLive) DeleteMyPasskeyForbidden {
-	var s DeleteMyPasskeyForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 
@@ -40665,6 +40119,59 @@ func (s *FlowProofInvalidDetails) init() FlowProofInvalidDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type FlowRateLimited struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowRateLimitedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowRateLimited) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowRateLimited) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowRateLimited) GetDetails() OptFlowRateLimitedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowRateLimited) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowRateLimited) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowRateLimited) SetDetails(val OptFlowRateLimitedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowRateLimitedDetails map[string]jx.Raw
+
+func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The state of a flow, with its handle, its session and the step to render.
 // Ref: #
 type FlowResponse struct {
@@ -43040,6 +42547,109 @@ func (s *FlowSubmitRequestGateProofs) init() FlowSubmitRequestGateProofs {
 	}
 	return m
 }
+
+// Why the server refused a flow request for now, told apart by `code`: it is hashing as many passwords
+// as it allows, or the flow spent its sign-up budget. `user.password_hashing_busy` carries a
+// `Retry-After` header with the seconds to wait. `flow.rate_limited` carries none: retry after a
+// minute.
+// Ref: #
+// FlowTooManyRequests represents sum type.
+type FlowTooManyRequests struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    FlowTooManyRequestsType
+	UserPasswordHashingBusy UserPasswordHashingBusy
+	FlowRateLimited         FlowRateLimited
+}
+
+// FlowTooManyRequestsType is oneOf type of FlowTooManyRequests.
+type FlowTooManyRequestsType string
+
+// Possible values for FlowTooManyRequestsType.
+const (
+	UserPasswordHashingBusyFlowTooManyRequests FlowTooManyRequestsType = "user.password_hashing_busy"
+	FlowRateLimitedFlowTooManyRequests         FlowTooManyRequestsType = "flow.rate_limited"
+)
+
+// IsUserPasswordHashingBusy reports whether FlowTooManyRequests is UserPasswordHashingBusy.
+func (s FlowTooManyRequests) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyFlowTooManyRequests
+}
+
+// IsFlowRateLimited reports whether FlowTooManyRequests is FlowRateLimited.
+func (s FlowTooManyRequests) IsFlowRateLimited() bool {
+	return s.Type == FlowRateLimitedFlowTooManyRequests
+}
+
+// SetUserPasswordHashingBusy sets FlowTooManyRequests to UserPasswordHashingBusy.
+func (s *FlowTooManyRequests) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyFlowTooManyRequests
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if FlowTooManyRequests is UserPasswordHashingBusy.
+func (s FlowTooManyRequests) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyFlowTooManyRequests returns new FlowTooManyRequests from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyFlowTooManyRequests(v UserPasswordHashingBusy) FlowTooManyRequests {
+	var s FlowTooManyRequests
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+// SetFlowRateLimited sets FlowTooManyRequests to FlowRateLimited.
+func (s *FlowTooManyRequests) SetFlowRateLimited(v FlowRateLimited) {
+	s.Type = FlowRateLimitedFlowTooManyRequests
+	s.FlowRateLimited = v
+}
+
+// GetFlowRateLimited returns FlowRateLimited and true boolean if FlowTooManyRequests is FlowRateLimited.
+func (s FlowTooManyRequests) GetFlowRateLimited() (v FlowRateLimited, ok bool) {
+	if !s.IsFlowRateLimited() {
+		return v, false
+	}
+	return s.FlowRateLimited, true
+}
+
+// NewFlowRateLimitedFlowTooManyRequests returns new FlowTooManyRequests from FlowRateLimited.
+func NewFlowRateLimitedFlowTooManyRequests(v FlowRateLimited) FlowTooManyRequests {
+	var s FlowTooManyRequests
+	s.SetFlowRateLimited(v)
+	return s
+}
+
+// FlowTooManyRequestsHeaders wraps FlowTooManyRequests with response headers.
+type FlowTooManyRequestsHeaders struct {
+	RetryAfter OptInt
+	Response   FlowTooManyRequests
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *FlowTooManyRequestsHeaders) GetRetryAfter() OptInt {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *FlowTooManyRequestsHeaders) GetResponse() FlowTooManyRequests {
+	return s.Response
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *FlowTooManyRequestsHeaders) SetRetryAfter(val OptInt) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *FlowTooManyRequestsHeaders) SetResponse(val FlowTooManyRequests) {
+	s.Response = val
+}
+
+func (*FlowTooManyRequestsHeaders) getFlowStepRes()    {}
+func (*FlowTooManyRequestsHeaders) submitFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -46548,10 +46158,6 @@ func (*GetFlowStepGone) getFlowStepRes() {}
 type GetFlowStepInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    GetFlowStepInternalServerErrorType
-	AuthreqCodeNotIssued    AuthreqCodeNotIssued
-	ClientdocInvalid        ClientdocInvalid
-	ClientdocNotAdmitted    ClientdocNotAdmitted
-	ClientdocUnavailable    ClientdocUnavailable
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyEncryptFailed     EncKeyEncryptFailed
 	EncKeyNotFound          EncKeyNotFound
@@ -46570,10 +46176,6 @@ type GetFlowStepInternalServerErrorType string
 
 // Possible values for GetFlowStepInternalServerErrorType.
 const (
-	AuthreqCodeNotIssuedGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "authreq.code_not_issued"
-	ClientdocInvalidGetFlowStepInternalServerError        GetFlowStepInternalServerErrorType = "clientdoc.invalid"
-	ClientdocNotAdmittedGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "clientdoc.not_admitted"
-	ClientdocUnavailableGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "clientdoc.unavailable"
 	EncKeyDecryptFailedGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
 	EncKeyNotFoundGetFlowStepInternalServerError          GetFlowStepInternalServerErrorType = "enc_key.not_found"
@@ -46586,26 +46188,6 @@ const (
 	TknInvalidGetFlowStepInternalServerError              GetFlowStepInternalServerErrorType = "tkn.invalid"
 	EncKeyUnknownAlgGetFlowStepInternalServerError        GetFlowStepInternalServerErrorType = "enc_key.unknown_alg"
 )
-
-// IsAuthreqCodeNotIssued reports whether GetFlowStepInternalServerError is AuthreqCodeNotIssued.
-func (s GetFlowStepInternalServerError) IsAuthreqCodeNotIssued() bool {
-	return s.Type == AuthreqCodeNotIssuedGetFlowStepInternalServerError
-}
-
-// IsClientdocInvalid reports whether GetFlowStepInternalServerError is ClientdocInvalid.
-func (s GetFlowStepInternalServerError) IsClientdocInvalid() bool {
-	return s.Type == ClientdocInvalidGetFlowStepInternalServerError
-}
-
-// IsClientdocNotAdmitted reports whether GetFlowStepInternalServerError is ClientdocNotAdmitted.
-func (s GetFlowStepInternalServerError) IsClientdocNotAdmitted() bool {
-	return s.Type == ClientdocNotAdmittedGetFlowStepInternalServerError
-}
-
-// IsClientdocUnavailable reports whether GetFlowStepInternalServerError is ClientdocUnavailable.
-func (s GetFlowStepInternalServerError) IsClientdocUnavailable() bool {
-	return s.Type == ClientdocUnavailableGetFlowStepInternalServerError
-}
 
 // IsEncKeyDecryptFailed reports whether GetFlowStepInternalServerError is EncKeyDecryptFailed.
 func (s GetFlowStepInternalServerError) IsEncKeyDecryptFailed() bool {
@@ -46660,90 +46242,6 @@ func (s GetFlowStepInternalServerError) IsTknInvalid() bool {
 // IsEncKeyUnknownAlg reports whether GetFlowStepInternalServerError is EncKeyUnknownAlg.
 func (s GetFlowStepInternalServerError) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgGetFlowStepInternalServerError
-}
-
-// SetAuthreqCodeNotIssued sets GetFlowStepInternalServerError to AuthreqCodeNotIssued.
-func (s *GetFlowStepInternalServerError) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
-	s.Type = AuthreqCodeNotIssuedGetFlowStepInternalServerError
-	s.AuthreqCodeNotIssued = v
-}
-
-// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if GetFlowStepInternalServerError is AuthreqCodeNotIssued.
-func (s GetFlowStepInternalServerError) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
-	if !s.IsAuthreqCodeNotIssued() {
-		return v, false
-	}
-	return s.AuthreqCodeNotIssued, true
-}
-
-// NewAuthreqCodeNotIssuedGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from AuthreqCodeNotIssued.
-func NewAuthreqCodeNotIssuedGetFlowStepInternalServerError(v AuthreqCodeNotIssued) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetAuthreqCodeNotIssued(v)
-	return s
-}
-
-// SetClientdocInvalid sets GetFlowStepInternalServerError to ClientdocInvalid.
-func (s *GetFlowStepInternalServerError) SetClientdocInvalid(v ClientdocInvalid) {
-	s.Type = ClientdocInvalidGetFlowStepInternalServerError
-	s.ClientdocInvalid = v
-}
-
-// GetClientdocInvalid returns ClientdocInvalid and true boolean if GetFlowStepInternalServerError is ClientdocInvalid.
-func (s GetFlowStepInternalServerError) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
-	if !s.IsClientdocInvalid() {
-		return v, false
-	}
-	return s.ClientdocInvalid, true
-}
-
-// NewClientdocInvalidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ClientdocInvalid.
-func NewClientdocInvalidGetFlowStepInternalServerError(v ClientdocInvalid) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetClientdocInvalid(v)
-	return s
-}
-
-// SetClientdocNotAdmitted sets GetFlowStepInternalServerError to ClientdocNotAdmitted.
-func (s *GetFlowStepInternalServerError) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
-	s.Type = ClientdocNotAdmittedGetFlowStepInternalServerError
-	s.ClientdocNotAdmitted = v
-}
-
-// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if GetFlowStepInternalServerError is ClientdocNotAdmitted.
-func (s GetFlowStepInternalServerError) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
-	if !s.IsClientdocNotAdmitted() {
-		return v, false
-	}
-	return s.ClientdocNotAdmitted, true
-}
-
-// NewClientdocNotAdmittedGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ClientdocNotAdmitted.
-func NewClientdocNotAdmittedGetFlowStepInternalServerError(v ClientdocNotAdmitted) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetClientdocNotAdmitted(v)
-	return s
-}
-
-// SetClientdocUnavailable sets GetFlowStepInternalServerError to ClientdocUnavailable.
-func (s *GetFlowStepInternalServerError) SetClientdocUnavailable(v ClientdocUnavailable) {
-	s.Type = ClientdocUnavailableGetFlowStepInternalServerError
-	s.ClientdocUnavailable = v
-}
-
-// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if GetFlowStepInternalServerError is ClientdocUnavailable.
-func (s GetFlowStepInternalServerError) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
-	if !s.IsClientdocUnavailable() {
-		return v, false
-	}
-	return s.ClientdocUnavailable, true
-}
-
-// NewClientdocUnavailableGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ClientdocUnavailable.
-func NewClientdocUnavailableGetFlowStepInternalServerError(v ClientdocUnavailable) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetClientdocUnavailable(v)
-	return s
 }
 
 // SetEncKeyDecryptFailed sets GetFlowStepInternalServerError to EncKeyDecryptFailed.
@@ -47874,49 +47372,6 @@ func NewUserNotFoundGetMyPasswordStateNotFound(v UserNotFound) GetMyPasswordStat
 }
 
 func (*GetMyPasswordStateNotFound) getMyPasswordStateRes() {}
-
-// GetMySessionCsrfTokenNotFound represents sum type.
-type GetMySessionCsrfTokenNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         GetMySessionCsrfTokenNotFoundType
-	SessNotFound SessNotFound
-}
-
-// GetMySessionCsrfTokenNotFoundType is oneOf type of GetMySessionCsrfTokenNotFound.
-type GetMySessionCsrfTokenNotFoundType string
-
-// Possible values for GetMySessionCsrfTokenNotFoundType.
-const (
-	SessNotFoundGetMySessionCsrfTokenNotFound GetMySessionCsrfTokenNotFoundType = "sess.not_found"
-)
-
-// IsSessNotFound reports whether GetMySessionCsrfTokenNotFound is SessNotFound.
-func (s GetMySessionCsrfTokenNotFound) IsSessNotFound() bool {
-	return s.Type == SessNotFoundGetMySessionCsrfTokenNotFound
-}
-
-// SetSessNotFound sets GetMySessionCsrfTokenNotFound to SessNotFound.
-func (s *GetMySessionCsrfTokenNotFound) SetSessNotFound(v SessNotFound) {
-	s.Type = SessNotFoundGetMySessionCsrfTokenNotFound
-	s.SessNotFound = v
-}
-
-// GetSessNotFound returns SessNotFound and true boolean if GetMySessionCsrfTokenNotFound is SessNotFound.
-func (s GetMySessionCsrfTokenNotFound) GetSessNotFound() (v SessNotFound, ok bool) {
-	if !s.IsSessNotFound() {
-		return v, false
-	}
-	return s.SessNotFound, true
-}
-
-// NewSessNotFoundGetMySessionCsrfTokenNotFound returns new GetMySessionCsrfTokenNotFound from SessNotFound.
-func NewSessNotFoundGetMySessionCsrfTokenNotFound(v SessNotFound) GetMySessionCsrfTokenNotFound {
-	var s GetMySessionCsrfTokenNotFound
-	s.SetSessNotFound(v)
-	return s
-}
-
-func (*GetMySessionCsrfTokenNotFound) getMySessionCsrfTokenRes() {}
 
 // GetMyUserForbidden represents sum type.
 type GetMyUserForbidden struct {
@@ -49292,10 +48747,8 @@ func (*GetUserNotFound) getUserRes() {}
 // GetUserPasswordStateConflict represents sum type.
 type GetUserPasswordStateConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           GetUserPasswordStateConflictType
-	RelNoDefault   RelNoDefault
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
+	Type       GetUserPasswordStateConflictType
+	RelRevoked RelRevoked
 }
 
 // GetUserPasswordStateConflictType is oneOf type of GetUserPasswordStateConflict.
@@ -49303,66 +48756,12 @@ type GetUserPasswordStateConflictType string
 
 // Possible values for GetUserPasswordStateConflictType.
 const (
-	RelNoDefaultGetUserPasswordStateConflict   GetUserPasswordStateConflictType = "rel.no_default"
-	RelNotDeployedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.not_deployed"
-	RelRevokedGetUserPasswordStateConflict     GetUserPasswordStateConflictType = "rel.revoked"
+	RelRevokedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.revoked"
 )
-
-// IsRelNoDefault reports whether GetUserPasswordStateConflict is RelNoDefault.
-func (s GetUserPasswordStateConflict) IsRelNoDefault() bool {
-	return s.Type == RelNoDefaultGetUserPasswordStateConflict
-}
-
-// IsRelNotDeployed reports whether GetUserPasswordStateConflict is RelNotDeployed.
-func (s GetUserPasswordStateConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedGetUserPasswordStateConflict
-}
 
 // IsRelRevoked reports whether GetUserPasswordStateConflict is RelRevoked.
 func (s GetUserPasswordStateConflict) IsRelRevoked() bool {
 	return s.Type == RelRevokedGetUserPasswordStateConflict
-}
-
-// SetRelNoDefault sets GetUserPasswordStateConflict to RelNoDefault.
-func (s *GetUserPasswordStateConflict) SetRelNoDefault(v RelNoDefault) {
-	s.Type = RelNoDefaultGetUserPasswordStateConflict
-	s.RelNoDefault = v
-}
-
-// GetRelNoDefault returns RelNoDefault and true boolean if GetUserPasswordStateConflict is RelNoDefault.
-func (s GetUserPasswordStateConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
-	if !s.IsRelNoDefault() {
-		return v, false
-	}
-	return s.RelNoDefault, true
-}
-
-// NewRelNoDefaultGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelNoDefault.
-func NewRelNoDefaultGetUserPasswordStateConflict(v RelNoDefault) GetUserPasswordStateConflict {
-	var s GetUserPasswordStateConflict
-	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets GetUserPasswordStateConflict to RelNotDeployed.
-func (s *GetUserPasswordStateConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedGetUserPasswordStateConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if GetUserPasswordStateConflict is RelNotDeployed.
-func (s GetUserPasswordStateConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelNotDeployed.
-func NewRelNotDeployedGetUserPasswordStateConflict(v RelNotDeployed) GetUserPasswordStateConflict {
-	var s GetUserPasswordStateConflict
-	s.SetRelNotDeployed(v)
-	return s
 }
 
 // SetRelRevoked sets GetUserPasswordStateConflict to RelRevoked.
@@ -49393,8 +48792,6 @@ type GetUserPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetUserPasswordStateForbiddenType
 	AuthScopeInsufficient AuthScopeInsufficient
-	ProjOriginNotAllowed  ProjOriginNotAllowed
-	ProjPreviewNotLive    ProjPreviewNotLive
 	UserPermissionDenied  UserPermissionDenied
 }
 
@@ -49404,24 +48801,12 @@ type GetUserPasswordStateForbiddenType string
 // Possible values for GetUserPasswordStateForbiddenType.
 const (
 	AuthScopeInsufficientGetUserPasswordStateForbidden GetUserPasswordStateForbiddenType = "auth.scope_insufficient"
-	ProjOriginNotAllowedGetUserPasswordStateForbidden  GetUserPasswordStateForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveGetUserPasswordStateForbidden    GetUserPasswordStateForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedGetUserPasswordStateForbidden  GetUserPasswordStateForbiddenType = "user.permission_denied"
 )
 
 // IsAuthScopeInsufficient reports whether GetUserPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetUserPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetUserPasswordStateForbidden
-}
-
-// IsProjOriginNotAllowed reports whether GetUserPasswordStateForbidden is ProjOriginNotAllowed.
-func (s GetUserPasswordStateForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedGetUserPasswordStateForbidden
-}
-
-// IsProjPreviewNotLive reports whether GetUserPasswordStateForbidden is ProjPreviewNotLive.
-func (s GetUserPasswordStateForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveGetUserPasswordStateForbidden
 }
 
 // IsUserPermissionDenied reports whether GetUserPasswordStateForbidden is UserPermissionDenied.
@@ -49447,48 +48832,6 @@ func (s GetUserPasswordStateForbidden) GetAuthScopeInsufficient() (v AuthScopeIn
 func NewAuthScopeInsufficientGetUserPasswordStateForbidden(v AuthScopeInsufficient) GetUserPasswordStateForbidden {
 	var s GetUserPasswordStateForbidden
 	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets GetUserPasswordStateForbidden to ProjOriginNotAllowed.
-func (s *GetUserPasswordStateForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedGetUserPasswordStateForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if GetUserPasswordStateForbidden is ProjOriginNotAllowed.
-func (s GetUserPasswordStateForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedGetUserPasswordStateForbidden returns new GetUserPasswordStateForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedGetUserPasswordStateForbidden(v ProjOriginNotAllowed) GetUserPasswordStateForbidden {
-	var s GetUserPasswordStateForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets GetUserPasswordStateForbidden to ProjPreviewNotLive.
-func (s *GetUserPasswordStateForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveGetUserPasswordStateForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if GetUserPasswordStateForbidden is ProjPreviewNotLive.
-func (s GetUserPasswordStateForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveGetUserPasswordStateForbidden returns new GetUserPasswordStateForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveGetUserPasswordStateForbidden(v ProjPreviewNotLive) GetUserPasswordStateForbidden {
-	var s GetUserPasswordStateForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 
@@ -53691,6 +53034,7 @@ func (*InternalServerErrorResponse) listVariablesRes()                   {}
 func (*InternalServerErrorResponse) lookupInvitationRes()                {}
 func (*InternalServerErrorResponse) publishApplicationRes()              {}
 func (*InternalServerErrorResponse) publishBrandingRes()                 {}
+func (*InternalServerErrorResponse) publishIdpRes()                      {}
 func (*InternalServerErrorResponse) publishPolicyRes()                   {}
 func (*InternalServerErrorResponse) publishSchemaRes()                   {}
 func (*InternalServerErrorResponse) queryApplicationsRes()               {}
@@ -66024,52 +65368,6 @@ func (o OptAuthenticationEvaluateFacts) Or(d AuthenticationEvaluateFacts) Authen
 	return d
 }
 
-// NewOptAuthreqCodeNotIssuedDetails returns new OptAuthreqCodeNotIssuedDetails with value set to v.
-func NewOptAuthreqCodeNotIssuedDetails(v AuthreqCodeNotIssuedDetails) OptAuthreqCodeNotIssuedDetails {
-	return OptAuthreqCodeNotIssuedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthreqCodeNotIssuedDetails is optional AuthreqCodeNotIssuedDetails.
-type OptAuthreqCodeNotIssuedDetails struct {
-	Value AuthreqCodeNotIssuedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptAuthreqCodeNotIssuedDetails was set.
-func (o OptAuthreqCodeNotIssuedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthreqCodeNotIssuedDetails) Reset() {
-	var v AuthreqCodeNotIssuedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthreqCodeNotIssuedDetails) SetTo(v AuthreqCodeNotIssuedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthreqCodeNotIssuedDetails) Get() (v AuthreqCodeNotIssuedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthreqCodeNotIssuedDetails) Or(d AuthreqCodeNotIssuedDetails) AuthreqCodeNotIssuedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptAuthzDelegationCreatedEventDelegationType returns new OptAuthzDelegationCreatedEventDelegationType with value set to v.
 func NewOptAuthzDelegationCreatedEventDelegationType(v AuthzDelegationCreatedEventDelegationType) OptAuthzDelegationCreatedEventDelegationType {
 	return OptAuthzDelegationCreatedEventDelegationType{
@@ -67490,144 +66788,6 @@ func (o OptClaimPersonalTeamNotActiveDetails) Get() (v ClaimPersonalTeamNotActiv
 
 // Or returns value if set, or given parameter if does not.
 func (o OptClaimPersonalTeamNotActiveDetails) Or(d ClaimPersonalTeamNotActiveDetails) ClaimPersonalTeamNotActiveDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptClientdocInvalidDetails returns new OptClientdocInvalidDetails with value set to v.
-func NewOptClientdocInvalidDetails(v ClientdocInvalidDetails) OptClientdocInvalidDetails {
-	return OptClientdocInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptClientdocInvalidDetails is optional ClientdocInvalidDetails.
-type OptClientdocInvalidDetails struct {
-	Value ClientdocInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptClientdocInvalidDetails was set.
-func (o OptClientdocInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptClientdocInvalidDetails) Reset() {
-	var v ClientdocInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptClientdocInvalidDetails) SetTo(v ClientdocInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptClientdocInvalidDetails) Get() (v ClientdocInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptClientdocInvalidDetails) Or(d ClientdocInvalidDetails) ClientdocInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptClientdocNotAdmittedDetails returns new OptClientdocNotAdmittedDetails with value set to v.
-func NewOptClientdocNotAdmittedDetails(v ClientdocNotAdmittedDetails) OptClientdocNotAdmittedDetails {
-	return OptClientdocNotAdmittedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptClientdocNotAdmittedDetails is optional ClientdocNotAdmittedDetails.
-type OptClientdocNotAdmittedDetails struct {
-	Value ClientdocNotAdmittedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptClientdocNotAdmittedDetails was set.
-func (o OptClientdocNotAdmittedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptClientdocNotAdmittedDetails) Reset() {
-	var v ClientdocNotAdmittedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptClientdocNotAdmittedDetails) SetTo(v ClientdocNotAdmittedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptClientdocNotAdmittedDetails) Get() (v ClientdocNotAdmittedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptClientdocNotAdmittedDetails) Or(d ClientdocNotAdmittedDetails) ClientdocNotAdmittedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptClientdocUnavailableDetails returns new OptClientdocUnavailableDetails with value set to v.
-func NewOptClientdocUnavailableDetails(v ClientdocUnavailableDetails) OptClientdocUnavailableDetails {
-	return OptClientdocUnavailableDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptClientdocUnavailableDetails is optional ClientdocUnavailableDetails.
-type OptClientdocUnavailableDetails struct {
-	Value ClientdocUnavailableDetails
-	Set   bool
-}
-
-// IsSet returns true if OptClientdocUnavailableDetails was set.
-func (o OptClientdocUnavailableDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptClientdocUnavailableDetails) Reset() {
-	var v ClientdocUnavailableDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptClientdocUnavailableDetails) SetTo(v ClientdocUnavailableDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptClientdocUnavailableDetails) Get() (v ClientdocUnavailableDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptClientdocUnavailableDetails) Or(d ClientdocUnavailableDetails) ClientdocUnavailableDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -69928,6 +69088,52 @@ func (o OptFlowProofInvalidDetails) Get() (v FlowProofInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowProofInvalidDetails) Or(d FlowProofInvalidDetails) FlowProofInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowRateLimitedDetails returns new OptFlowRateLimitedDetails with value set to v.
+func NewOptFlowRateLimitedDetails(v FlowRateLimitedDetails) OptFlowRateLimitedDetails {
+	return OptFlowRateLimitedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowRateLimitedDetails is optional FlowRateLimitedDetails.
+type OptFlowRateLimitedDetails struct {
+	Value FlowRateLimitedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowRateLimitedDetails was set.
+func (o OptFlowRateLimitedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowRateLimitedDetails) Reset() {
+	var v FlowRateLimitedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowRateLimitedDetails) SetTo(v FlowRateLimitedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowRateLimitedDetails) Get() (v FlowRateLimitedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowRateLimitedDetails) Or(d FlowRateLimitedDetails) FlowRateLimitedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -97751,77 +96957,6 @@ func NewIdpPermissionDeniedPublishIdpForbidden(v IdpPermissionDenied) PublishIdp
 
 func (*PublishIdpForbidden) publishIdpRes() {}
 
-// PublishIdpInternalServerError represents sum type.
-type PublishIdpInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                PublishIdpInternalServerErrorType
-	IdpEndpointsPartial IdpEndpointsPartial
-	Internal            Internal
-}
-
-// PublishIdpInternalServerErrorType is oneOf type of PublishIdpInternalServerError.
-type PublishIdpInternalServerErrorType string
-
-// Possible values for PublishIdpInternalServerErrorType.
-const (
-	IdpEndpointsPartialPublishIdpInternalServerError PublishIdpInternalServerErrorType = "idp.endpoints_partial"
-	InternalPublishIdpInternalServerError            PublishIdpInternalServerErrorType = "internal"
-)
-
-// IsIdpEndpointsPartial reports whether PublishIdpInternalServerError is IdpEndpointsPartial.
-func (s PublishIdpInternalServerError) IsIdpEndpointsPartial() bool {
-	return s.Type == IdpEndpointsPartialPublishIdpInternalServerError
-}
-
-// IsInternal reports whether PublishIdpInternalServerError is Internal.
-func (s PublishIdpInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishIdpInternalServerError
-}
-
-// SetIdpEndpointsPartial sets PublishIdpInternalServerError to IdpEndpointsPartial.
-func (s *PublishIdpInternalServerError) SetIdpEndpointsPartial(v IdpEndpointsPartial) {
-	s.Type = IdpEndpointsPartialPublishIdpInternalServerError
-	s.IdpEndpointsPartial = v
-}
-
-// GetIdpEndpointsPartial returns IdpEndpointsPartial and true boolean if PublishIdpInternalServerError is IdpEndpointsPartial.
-func (s PublishIdpInternalServerError) GetIdpEndpointsPartial() (v IdpEndpointsPartial, ok bool) {
-	if !s.IsIdpEndpointsPartial() {
-		return v, false
-	}
-	return s.IdpEndpointsPartial, true
-}
-
-// NewIdpEndpointsPartialPublishIdpInternalServerError returns new PublishIdpInternalServerError from IdpEndpointsPartial.
-func NewIdpEndpointsPartialPublishIdpInternalServerError(v IdpEndpointsPartial) PublishIdpInternalServerError {
-	var s PublishIdpInternalServerError
-	s.SetIdpEndpointsPartial(v)
-	return s
-}
-
-// SetInternal sets PublishIdpInternalServerError to Internal.
-func (s *PublishIdpInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishIdpInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishIdpInternalServerError is Internal.
-func (s PublishIdpInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishIdpInternalServerError returns new PublishIdpInternalServerError from Internal.
-func NewInternalPublishIdpInternalServerError(v Internal) PublishIdpInternalServerError {
-	var s PublishIdpInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*PublishIdpInternalServerError) publishIdpRes() {}
-
 // PublishIdpNotFound represents sum type.
 type PublishIdpNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -110752,8 +109887,8 @@ func (s *SessionDeletedEventDelegationType) UnmarshalText(data []byte) error {
 // Payload for `session.deleted` events.
 // Ref: #
 type SessionDeletedPayload struct {
-	// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-	// deleted.
+	// Why the session ended. `revoked`: someone revoked it through the API, or a person's own password
+	// change ended it with their other sessions. `user_deleted`: its user was deleted.
 	Reason OptSessionDeletedPayloadReason `json:"reason"`
 }
 
@@ -110767,8 +109902,8 @@ func (s *SessionDeletedPayload) SetReason(val OptSessionDeletedPayloadReason) {
 	s.Reason = val
 }
 
-// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-// deleted.
+// Why the session ended. `revoked`: someone revoked it through the API, or a person's own password
+// change ended it with their other sessions. `user_deleted`: its user was deleted.
 type SessionDeletedPayloadReason string
 
 const (
@@ -114235,10 +113370,6 @@ func (*SubmitFlowStepForbidden) submitFlowStepRes() {}
 type SubmitFlowStepInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    SubmitFlowStepInternalServerErrorType
-	AuthreqCodeNotIssued    AuthreqCodeNotIssued
-	ClientdocInvalid        ClientdocInvalid
-	ClientdocNotAdmitted    ClientdocNotAdmitted
-	ClientdocUnavailable    ClientdocUnavailable
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyEncryptFailed     EncKeyEncryptFailed
 	EncKeyNotFound          EncKeyNotFound
@@ -114257,10 +113388,6 @@ type SubmitFlowStepInternalServerErrorType string
 
 // Possible values for SubmitFlowStepInternalServerErrorType.
 const (
-	AuthreqCodeNotIssuedSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "authreq.code_not_issued"
-	ClientdocInvalidSubmitFlowStepInternalServerError        SubmitFlowStepInternalServerErrorType = "clientdoc.invalid"
-	ClientdocNotAdmittedSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "clientdoc.not_admitted"
-	ClientdocUnavailableSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "clientdoc.unavailable"
 	EncKeyDecryptFailedSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
 	EncKeyNotFoundSubmitFlowStepInternalServerError          SubmitFlowStepInternalServerErrorType = "enc_key.not_found"
@@ -114273,26 +113400,6 @@ const (
 	TknInvalidSubmitFlowStepInternalServerError              SubmitFlowStepInternalServerErrorType = "tkn.invalid"
 	EncKeyUnknownAlgSubmitFlowStepInternalServerError        SubmitFlowStepInternalServerErrorType = "enc_key.unknown_alg"
 )
-
-// IsAuthreqCodeNotIssued reports whether SubmitFlowStepInternalServerError is AuthreqCodeNotIssued.
-func (s SubmitFlowStepInternalServerError) IsAuthreqCodeNotIssued() bool {
-	return s.Type == AuthreqCodeNotIssuedSubmitFlowStepInternalServerError
-}
-
-// IsClientdocInvalid reports whether SubmitFlowStepInternalServerError is ClientdocInvalid.
-func (s SubmitFlowStepInternalServerError) IsClientdocInvalid() bool {
-	return s.Type == ClientdocInvalidSubmitFlowStepInternalServerError
-}
-
-// IsClientdocNotAdmitted reports whether SubmitFlowStepInternalServerError is ClientdocNotAdmitted.
-func (s SubmitFlowStepInternalServerError) IsClientdocNotAdmitted() bool {
-	return s.Type == ClientdocNotAdmittedSubmitFlowStepInternalServerError
-}
-
-// IsClientdocUnavailable reports whether SubmitFlowStepInternalServerError is ClientdocUnavailable.
-func (s SubmitFlowStepInternalServerError) IsClientdocUnavailable() bool {
-	return s.Type == ClientdocUnavailableSubmitFlowStepInternalServerError
-}
 
 // IsEncKeyDecryptFailed reports whether SubmitFlowStepInternalServerError is EncKeyDecryptFailed.
 func (s SubmitFlowStepInternalServerError) IsEncKeyDecryptFailed() bool {
@@ -114347,90 +113454,6 @@ func (s SubmitFlowStepInternalServerError) IsTknInvalid() bool {
 // IsEncKeyUnknownAlg reports whether SubmitFlowStepInternalServerError is EncKeyUnknownAlg.
 func (s SubmitFlowStepInternalServerError) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgSubmitFlowStepInternalServerError
-}
-
-// SetAuthreqCodeNotIssued sets SubmitFlowStepInternalServerError to AuthreqCodeNotIssued.
-func (s *SubmitFlowStepInternalServerError) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
-	s.Type = AuthreqCodeNotIssuedSubmitFlowStepInternalServerError
-	s.AuthreqCodeNotIssued = v
-}
-
-// GetAuthreqCodeNotIssued returns AuthreqCodeNotIssued and true boolean if SubmitFlowStepInternalServerError is AuthreqCodeNotIssued.
-func (s SubmitFlowStepInternalServerError) GetAuthreqCodeNotIssued() (v AuthreqCodeNotIssued, ok bool) {
-	if !s.IsAuthreqCodeNotIssued() {
-		return v, false
-	}
-	return s.AuthreqCodeNotIssued, true
-}
-
-// NewAuthreqCodeNotIssuedSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from AuthreqCodeNotIssued.
-func NewAuthreqCodeNotIssuedSubmitFlowStepInternalServerError(v AuthreqCodeNotIssued) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetAuthreqCodeNotIssued(v)
-	return s
-}
-
-// SetClientdocInvalid sets SubmitFlowStepInternalServerError to ClientdocInvalid.
-func (s *SubmitFlowStepInternalServerError) SetClientdocInvalid(v ClientdocInvalid) {
-	s.Type = ClientdocInvalidSubmitFlowStepInternalServerError
-	s.ClientdocInvalid = v
-}
-
-// GetClientdocInvalid returns ClientdocInvalid and true boolean if SubmitFlowStepInternalServerError is ClientdocInvalid.
-func (s SubmitFlowStepInternalServerError) GetClientdocInvalid() (v ClientdocInvalid, ok bool) {
-	if !s.IsClientdocInvalid() {
-		return v, false
-	}
-	return s.ClientdocInvalid, true
-}
-
-// NewClientdocInvalidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ClientdocInvalid.
-func NewClientdocInvalidSubmitFlowStepInternalServerError(v ClientdocInvalid) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetClientdocInvalid(v)
-	return s
-}
-
-// SetClientdocNotAdmitted sets SubmitFlowStepInternalServerError to ClientdocNotAdmitted.
-func (s *SubmitFlowStepInternalServerError) SetClientdocNotAdmitted(v ClientdocNotAdmitted) {
-	s.Type = ClientdocNotAdmittedSubmitFlowStepInternalServerError
-	s.ClientdocNotAdmitted = v
-}
-
-// GetClientdocNotAdmitted returns ClientdocNotAdmitted and true boolean if SubmitFlowStepInternalServerError is ClientdocNotAdmitted.
-func (s SubmitFlowStepInternalServerError) GetClientdocNotAdmitted() (v ClientdocNotAdmitted, ok bool) {
-	if !s.IsClientdocNotAdmitted() {
-		return v, false
-	}
-	return s.ClientdocNotAdmitted, true
-}
-
-// NewClientdocNotAdmittedSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ClientdocNotAdmitted.
-func NewClientdocNotAdmittedSubmitFlowStepInternalServerError(v ClientdocNotAdmitted) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetClientdocNotAdmitted(v)
-	return s
-}
-
-// SetClientdocUnavailable sets SubmitFlowStepInternalServerError to ClientdocUnavailable.
-func (s *SubmitFlowStepInternalServerError) SetClientdocUnavailable(v ClientdocUnavailable) {
-	s.Type = ClientdocUnavailableSubmitFlowStepInternalServerError
-	s.ClientdocUnavailable = v
-}
-
-// GetClientdocUnavailable returns ClientdocUnavailable and true boolean if SubmitFlowStepInternalServerError is ClientdocUnavailable.
-func (s SubmitFlowStepInternalServerError) GetClientdocUnavailable() (v ClientdocUnavailable, ok bool) {
-	if !s.IsClientdocUnavailable() {
-		return v, false
-	}
-	return s.ClientdocUnavailable, true
-}
-
-// NewClientdocUnavailableSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ClientdocUnavailable.
-func NewClientdocUnavailableSubmitFlowStepInternalServerError(v ClientdocUnavailable) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetClientdocUnavailable(v)
-	return s
 }
 
 // SetEncKeyDecryptFailed sets SubmitFlowStepInternalServerError to EncKeyDecryptFailed.
@@ -114670,7 +113693,6 @@ func (*SubmitFlowStepInternalServerError) submitFlowStepRes() {}
 type SubmitFlowStepNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                SubmitFlowStepNotFoundType
-	AppClientNotFound   AppClientNotFound
 	AttNotFound         AttNotFound
 	DepNotFound         DepNotFound
 	FlowNotFound        FlowNotFound
@@ -114684,7 +113706,6 @@ type SubmitFlowStepNotFoundType string
 
 // Possible values for SubmitFlowStepNotFoundType.
 const (
-	AppClientNotFoundSubmitFlowStepNotFound   SubmitFlowStepNotFoundType = "app.client_not_found"
 	AttNotFoundSubmitFlowStepNotFound         SubmitFlowStepNotFoundType = "att.not_found"
 	DepNotFoundSubmitFlowStepNotFound         SubmitFlowStepNotFoundType = "dep.not_found"
 	FlowNotFoundSubmitFlowStepNotFound        SubmitFlowStepNotFoundType = "flow.not_found"
@@ -114692,11 +113713,6 @@ const (
 	UserNotFoundSubmitFlowStepNotFound        SubmitFlowStepNotFoundType = "user.not_found"
 	UserPasskeyNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.passkey_not_found"
 )
-
-// IsAppClientNotFound reports whether SubmitFlowStepNotFound is AppClientNotFound.
-func (s SubmitFlowStepNotFound) IsAppClientNotFound() bool {
-	return s.Type == AppClientNotFoundSubmitFlowStepNotFound
-}
 
 // IsAttNotFound reports whether SubmitFlowStepNotFound is AttNotFound.
 func (s SubmitFlowStepNotFound) IsAttNotFound() bool {
@@ -114726,27 +113742,6 @@ func (s SubmitFlowStepNotFound) IsUserNotFound() bool {
 // IsUserPasskeyNotFound reports whether SubmitFlowStepNotFound is UserPasskeyNotFound.
 func (s SubmitFlowStepNotFound) IsUserPasskeyNotFound() bool {
 	return s.Type == UserPasskeyNotFoundSubmitFlowStepNotFound
-}
-
-// SetAppClientNotFound sets SubmitFlowStepNotFound to AppClientNotFound.
-func (s *SubmitFlowStepNotFound) SetAppClientNotFound(v AppClientNotFound) {
-	s.Type = AppClientNotFoundSubmitFlowStepNotFound
-	s.AppClientNotFound = v
-}
-
-// GetAppClientNotFound returns AppClientNotFound and true boolean if SubmitFlowStepNotFound is AppClientNotFound.
-func (s SubmitFlowStepNotFound) GetAppClientNotFound() (v AppClientNotFound, ok bool) {
-	if !s.IsAppClientNotFound() {
-		return v, false
-	}
-	return s.AppClientNotFound, true
-}
-
-// NewAppClientNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from AppClientNotFound.
-func NewAppClientNotFoundSubmitFlowStepNotFound(v AppClientNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetAppClientNotFound(v)
-	return s
 }
 
 // SetAttNotFound sets SubmitFlowStepNotFound to AttNotFound.
@@ -118132,9 +117127,7 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 }
 
 func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
-func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
 func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
-func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
 func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
 
 // UnauthorizedResponse represents sum type.

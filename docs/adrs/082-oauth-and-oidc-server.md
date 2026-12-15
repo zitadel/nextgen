@@ -1195,7 +1195,9 @@ gets a refresh token (§2).
   first-party client that never asked for consent (§3) loses its grant too,
   and it revokes every consent, beside the per-app revoke of the
   connected-apps view. A password a person
-  changes for themselves ends nothing, and the change offers this action.
+  changes for themselves ends no grant, though it ends their other sessions
+  and, on the platform project, their personal access tokens; the change
+  offers this action.
 - **The platform's issuer keeps serving its sign-in from the Console's
   origin.** §9 admitted client documents there without a login-only host
   because a grant ended with the session, so a script on that origin that

@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"unicode/utf8"
 
@@ -51,7 +52,7 @@ func UserSignInRequired(reason string) Error {
 			WithDetails(UserSignInRequiredDetails{Reason: reason})
 	}
 	return ErrUserSignInRequired().
-		WithMessage("Sign in again, then retry: this change needs a sign-in within the last 15 minutes.").
+		WithMessage(fmt.Sprintf("Sign in again, then retry: this change needs a sign-in within the last %d minutes.", int(PersonalAccessTokenSignInWindow/time.Minute))).
 		WithDetails(UserSignInRequiredDetails{
 			Reason:        SignInTooOld,
 			MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),

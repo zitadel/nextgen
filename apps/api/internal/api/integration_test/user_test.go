@@ -500,6 +500,27 @@ func TestGetUserPasswordState(t *testing.T) {
 	// The database stamps it, on its own clock.
 	assert.WithinDuration(t, time.Now(), got.Value, time.Minute)
 
+	t.Run("password sign-in turned off in the primary release reads enabled as off", func(t *testing.T) {
+		t.Parallel()
+		off, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		createdUnder := deployWithout(t, off, "password")
+		offUser, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  off.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "password.state.off@example.com"),
+		})
+		require.NoError(t, err)
+		offClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, offClient, off)
+
+		resp, err := offClient.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: api.UserID(offUser.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.UserPasswordState{}, resp, helpers.MustMarshal(t, resp))
+		assert.False(t, resp.(*api.UserPasswordState).Enabled)
+	})
+
 	t.Run("unknown user", func(t *testing.T) {
 		resp, err := client.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: "user_unknown"})
 		require.NoError(t, err)

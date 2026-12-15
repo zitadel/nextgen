@@ -1583,6 +1583,20 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.Equal(t, "sess_own", *(*recorded)[0].SessionID)
 	})
 
+	t.Run("a blank current password is refused without a check and records nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, crypto.ErrHashMismatch, "")
+		recorded := f.records()
+
+		err := f.svc.ChangeMyPassword(t.Context(), service.ChangeMyPasswordInput{
+			Self:            f.self,
+			CurrentPassword: "",
+			NewPassword:     "the-new-password",
+		})
+		assert.ErrorIs(t, err, domain.ErrUserPasswordInvalid())
+		assert.Empty(t, *recorded)
+	})
+
 	t.Run("the verified password is replaced", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")

@@ -937,8 +937,7 @@ type Handler interface {
 	// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
 	// in front of the app forwards. A request with neither reads the project's newest primary deployment.
 	// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
-	// refused with `rel.not_deployed`. An origin with nothing deployed to it is refused with
-	// `rel.not_deployed`.
+	// refused with `rel.not_deployed`.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1161,8 +1160,8 @@ type Handler interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-	// `enabled` is read from the project's newest primary deployment, and a primary release that was
-	// revoked answers `409` with `rel.revoked`.
+	// `enabled` is read from the project's newest primary deployment, and is true when there is no primary
+	// deployment or its release was revoked.
 	//
 	// GET /users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -2268,13 +2267,14 @@ type Handler interface {
 	// the request is refused with `user.password_disabled` before the current password is checked and
 	// nothing changes.
 	//
-	// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens, as
-	// `setUserPassword` does. It ends no client grant: the apps the person connected stay connected. It
-	// also ends every other session of the user, in the same transaction: a browser that signed in before
-	// the change is signed out, and the session that made the request stays signed in. A wrong current
-	// password is not counted against any limit, as at sign-in, so the session cookie is the only thing
-	// that guards it. It emits `auth.factor.password.failed` with the user and the session, never the
-	// password.
+	// Setting it emits `auth.factor.password.set`. For a person of the platform project, whose people hold
+	// personal access tokens, it also ends their personal access tokens, as `setUserPassword` does. It
+	// ends no client grant: the apps the person connected stay connected. It also ends every other session
+	// of the user, in the same transaction, and emits `auth.token.revoked` and `session.deleted` for each
+	// one: a browser that signed in before the change is signed out, and the session that made the request
+	// stays signed in. A wrong current password is not counted against any limit, as at sign-in, so the
+	// session cookie is the only thing that guards it. It emits `auth.factor.password.failed` with the
+	// user and the session, never the password.
 	//
 	// The session that made the request stays signed in, but a password it set or changed is newer than
 	// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.

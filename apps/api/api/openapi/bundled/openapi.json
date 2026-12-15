@@ -1062,7 +1062,7 @@
       "get": {
         "operationId": "getUserPasswordState",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, and a primary release that was\nrevoked answers `409` with `rel.revoked`.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, and is true when there is no\nprimary deployment or its release was revoked.\n",
         "tags": [
           "Users"
         ],
@@ -2031,7 +2031,7 @@
         "operationId": "getMyPasswordState",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema, in the deployment that\nserves the request, turns password sign-in on; a UI hides its password\nsection when it is `false`. The request is served the deployment of the\n`Origin` it sends, or of the host a proxy in front of the app forwards. A\nrequest with neither reads the project's newest primary deployment. A\nproject with no deployment at all reads it as `true`. An origin with\nnothing deployed to it is refused with `rel.not_deployed`. An origin with\nnothing deployed to it is refused with `rel.not_deployed`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema, in the deployment that\nserves the request, turns password sign-in on; a UI hides its password\nsection when it is `false`. The request is served the deployment of the\n`Origin` it sends, or of the host a proxy in front of the app forwards. A\nrequest with neither reads the project's newest primary deployment. A\nproject with no deployment at all reads it as `true`. An origin with\nnothing deployed to it is refused with `rel.not_deployed`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -2127,7 +2127,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Change my password",
-        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens, as `setUserPassword` does. It ends no client grant: the apps\nthe person connected stay connected. It also ends every other session of the\nuser, in the same transaction: a browser that signed in before the change is\nsigned out, and the session that made the request stays signed in. A wrong\ncurrent password is not counted against any limit, as at sign-in, so the\nsession cookie is the only thing that guards it. It emits\n`auth.factor.password.failed` with the user and the session, never the\npassword.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password. That\nrequest needs a recent sign-in: a session that\nsigned in too long ago is refused with `user.sign_in_required` and nothing\nchanges. Such a request needs no `current_password`, and any value it\ncarries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`. For a person of the platform\nproject, whose people hold personal access tokens, it also ends their\npersonal access tokens, as `setUserPassword` does. It ends no client grant:\nthe apps the person connected stay connected. It also ends every other\nsession of the user, in the same transaction, and emits `auth.token.revoked`\nand `session.deleted` for each one: a browser that signed in before the\nchange is signed out, and the session that made the request stays signed\nin. A wrong current password is not counted against any limit, as at\nsign-in, so the session cookie is the only thing that guards it. It emits\n`auth.factor.password.failed` with the user and the session, never the\npassword.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -2964,7 +2964,6 @@
           },
           "404": {
             "x-zitadel-error-codes": [
-              "app.client_not_found",
               "att.not_found",
               "dep.not_found",
               "flow.not_found",
@@ -3031,10 +3030,7 @@
             }
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -3043,7 +3039,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -3178,10 +3174,7 @@
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -3190,7 +3183,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -5393,9 +5386,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/getMySessionCsrfToken-not-found"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7993,6 +7983,7 @@
           "400": {
             "x-zitadel-error-codes": [
               "evt.invalid",
+              "idp.endpoints_partial",
               "idp.field_immutable",
               "req.invalid"
             ],
@@ -8022,7 +8013,7 @@
             "$ref": "#/components/responses/publishIdp-conflict"
           },
           "500": {
-            "$ref": "#/components/responses/publishIdp-internal-server-error"
+            "$ref": "#/components/responses/internal-server-error-response"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -13188,11 +13179,7 @@
             }
           },
           "400": {
-            "x-zitadel-error-codes": [
-              "evt.invalid",
-              "var.document_too_deep"
-            ],
-            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.",
+            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing`, `dep.variables_not_secret`, `evt.invalid`, `req.invalid` or `var.document_too_deep`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17407,46 +17394,6 @@
           "enabled"
         ]
       },
-      "proj-origin_not_allowed": {
-        "description": "The request origin is not an origin of this project\n\nError code: proj.origin_not_allowed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.origin_not_allowed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "proj-preview_not_live": {
-        "description": "No live preview for this origin; run zitadel preview on this branch\n\nError code: proj.preview_not_live\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.preview_not_live"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "proj-not_found": {
         "description": "Project not found\n\nError code: proj.not_found\n",
         "allOf": [
@@ -17479,6 +17426,79 @@
               "code": {
                 "type": "string",
                 "const": "rel.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revoked": {
+        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revoked"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "set-user-password-request": {
+        "type": "object",
+        "description": "The request body for setting the user's password.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The new password for the user."
+          }
+        }
+      },
+      "proj-origin_not_allowed": {
+        "description": "The request origin is not an origin of this project\n\nError code: proj.origin_not_allowed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.origin_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-preview_not_live": {
+        "description": "No live preview for this origin; run zitadel preview on this branch\n\nError code: proj.preview_not_live\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.preview_not_live"
               }
             },
             "required": [
@@ -17526,39 +17546,6 @@
             ]
           }
         ]
-      },
-      "rel-revoked": {
-        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revoked"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "set-user-password-request": {
-        "type": "object",
-        "description": "The request body for setting the user's password.",
-        "required": [
-          "password"
-        ],
-        "properties": {
-          "password": {
-            "type": "string",
-            "description": "The new password for the user."
-          }
-        }
       },
       "list-user-teams-response": {
         "type": "object",
@@ -17817,7 +17804,6 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
             "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
             "example": "Work laptop"
           }
@@ -19996,26 +19982,6 @@
           }
         ]
       },
-      "app-client_not_found": {
-        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.client_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dep-not_found": {
         "description": "Deployment: not found\n\nError code: dep.not_found\n",
         "allOf": [
@@ -20048,106 +20014,6 @@
               "code": {
                 "type": "string",
                 "const": "flowdef.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "authreq-code_not_issued": {
-        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "authreq.code_not_issued"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-invalid": {
-        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-not_admitted": {
-        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.not_admitted"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-unavailable": {
-        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.unavailable"
               }
             },
             "required": [
@@ -20355,6 +20221,45 @@
             ]
           }
         ]
+      },
+      "flow-rate_limited": {
+        "description": "Signup request limit reached; retry after one minute\n\nError code: flow.rate_limited\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.rate_limited"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-too-many-requests": {
+        "title": "FlowTooManyRequests",
+        "description": "Why the server refused a flow request for now, told apart by `code`: it is\nhashing as many passwords as it allows, or the flow spent its sign-up budget.\n`user.password_hashing_busy` carries a `Retry-After` header with the seconds\nto wait. `flow.rate_limited` carries none: retry after a minute.\n",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/user-password_hashing_busy"
+          },
+          {
+            "$ref": "#/components/schemas/flow-rate_limited"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
+            "flow.rate_limited": "#/components/schemas/flow-rate_limited"
+          }
+        }
       },
       "idp-endpoint_cleartext": {
         "description": "Identity provider connection: an endpoint is not https\n\nError code: idp.endpoint_cleartext\n",
@@ -22206,6 +22111,26 @@
               "code": {
                 "type": "string",
                 "const": "sess.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
               }
             },
             "required": [
@@ -25121,6 +25046,26 @@
             "example": "2026-12-03T09:14:00Z"
           }
         }
+      },
+      "app-client_not_found": {
+        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "application-revision-id": {
         "type": "string",
@@ -30933,7 +30878,7 @@
               "revoked",
               "user_deleted"
             ],
-            "description": "Why the session ended. `revoked`: someone revoked it through the API.\n`user_deleted`: its user was deleted.\n"
+            "description": "Why the session ended. `revoked`: someone revoked it through the API, or\na person's own password change ended it with their other sessions.\n`user_deleted`: its user was deleted.\n"
           }
         }
       },
@@ -32455,6 +32400,26 @@
           }
         }
       },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-deployment-bad-request": {
         "title": "CreateDeploymentBadRequest",
         "description": "The deployment cannot be made, told apart by `code`; `req.invalid` is a\nrequest the schema rejects.\n",
@@ -32470,6 +32435,12 @@
           },
           {
             "$ref": "#/components/schemas/req-invalid"
+          },
+          {
+            "$ref": "#/components/schemas/evt-invalid"
+          },
+          {
+            "$ref": "#/components/schemas/var-document_too_deep"
           }
         ],
         "discriminator": {
@@ -32478,7 +32449,9 @@
             "dep.invalid": "#/components/schemas/dep-invalid",
             "dep.variables_missing": "#/components/schemas/deployment-variables-missing",
             "dep.variables_not_secret": "#/components/schemas/deployment-variables-not-secret",
-            "req.invalid": "#/components/schemas/req-invalid"
+            "req.invalid": "#/components/schemas/req-invalid",
+            "evt.invalid": "#/components/schemas/evt-invalid",
+            "var.document_too_deep": "#/components/schemas/var-document_too_deep"
           }
         }
       },
@@ -32629,26 +32602,6 @@
               "code": {
                 "type": "string",
                 "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
               }
             },
             "required": [
@@ -32852,20 +32805,6 @@
           "message": "The challenge is stale or was re-issued."
         }
       },
-      "proj-origin_not_allowed": {
-        "summary": "proj.origin_not_allowed",
-        "value": {
-          "code": "proj.origin_not_allowed",
-          "message": "the request origin is not an origin of this project"
-        }
-      },
-      "proj-preview_not_live": {
-        "summary": "proj.preview_not_live",
-        "value": {
-          "code": "proj.preview_not_live",
-          "message": "no live preview for this origin; run zitadel preview on this branch"
-        }
-      },
       "proj-not_found": {
         "summary": "proj.not_found",
         "value": {
@@ -32880,6 +32819,27 @@
           "message": "release: not found"
         }
       },
+      "rel-revoked": {
+        "summary": "rel.revoked",
+        "value": {
+          "code": "rel.revoked",
+          "message": "the release this attempt runs on was revoked"
+        }
+      },
+      "proj-origin_not_allowed": {
+        "summary": "proj.origin_not_allowed",
+        "value": {
+          "code": "proj.origin_not_allowed",
+          "message": "the request origin is not an origin of this project"
+        }
+      },
+      "proj-preview_not_live": {
+        "summary": "proj.preview_not_live",
+        "value": {
+          "code": "proj.preview_not_live",
+          "message": "no live preview for this origin; run zitadel preview on this branch"
+        }
+      },
       "rel-no_default": {
         "summary": "rel.no_default",
         "value": {
@@ -32892,13 +32852,6 @@
         "value": {
           "code": "rel.not_deployed",
           "message": "nothing is deployed to this origin"
-        }
-      },
-      "rel-revoked": {
-        "summary": "rel.revoked",
-        "value": {
-          "code": "rel.revoked",
-          "message": "the release this attempt runs on was revoked"
         }
       },
       "sess-project_mismatch": {
@@ -33020,13 +32973,6 @@
           "message": "unknown or unsupported flow purpose"
         }
       },
-      "app-client_not_found": {
-        "summary": "app.client_not_found",
-        "value": {
-          "code": "app.client_not_found",
-          "message": "application: no client serving the request holds this client_id"
-        }
-      },
       "dep-not_found": {
         "summary": "dep.not_found",
         "value": {
@@ -33039,41 +32985,6 @@
         "value": {
           "code": "flowdef.not_found",
           "message": "flow definition: not found"
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
-        }
-      },
-      "authreq-code_not_issued": {
-        "summary": "authreq.code_not_issued",
-        "value": {
-          "code": "authreq.code_not_issued",
-          "message": "auth request: the request is unknown or already has a code"
-        }
-      },
-      "clientdoc-invalid": {
-        "summary": "clientdoc.invalid",
-        "value": {
-          "code": "clientdoc.invalid",
-          "message": "client document: the client metadata document cannot be used"
-        }
-      },
-      "clientdoc-not_admitted": {
-        "summary": "clientdoc.not_admitted",
-        "value": {
-          "code": "clientdoc.not_admitted",
-          "message": "client document: this server does not admit clients whose document that host serves"
-        }
-      },
-      "clientdoc-unavailable": {
-        "summary": "clientdoc.unavailable",
-        "value": {
-          "code": "clientdoc.unavailable",
-          "message": "client document: the client metadata document could not be fetched"
         }
       },
       "enc_key-decrypt_failed": {
@@ -33333,6 +33244,13 @@
         "value": {
           "code": "sess.permission_denied",
           "message": "session: requires a session scope bound to the project"
+        }
+      },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
         }
       },
       "sess-exchange_conflict": {
@@ -33641,6 +33559,13 @@
         "value": {
           "code": "app.idempotency_key_reused",
           "message": "application: the Idempotency-Key was sent before with another body"
+        }
+      },
+      "app-client_not_found": {
+        "summary": "app.client_not_found",
+        "value": {
+          "code": "app.client_not_found",
+          "message": "application: no client serving the request holds this client_id"
         }
       },
       "pol-permission_denied": {
@@ -35129,12 +35054,6 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/proj-origin_not_allowed"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-preview_not_live"
-                },
-                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 }
               ],
@@ -35142,8 +35061,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
               }
@@ -35151,12 +35068,6 @@
             "examples": {
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
-              },
-              "proj.origin_not_allowed": {
-                "$ref": "#/components/examples/proj-origin_not_allowed"
-              },
-              "proj.preview_not_live": {
-                "$ref": "#/components/examples/proj-preview_not_live"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -35211,31 +35122,17 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/rel-no_default"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-not_deployed"
-                },
-                {
                   "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "rel.no_default": "#/components/schemas/rel-no_default",
-                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
             },
             "examples": {
-              "rel.no_default": {
-                "$ref": "#/components/examples/rel-no_default"
-              },
-              "rel.not_deployed": {
-                "$ref": "#/components/examples/rel-not_deployed"
-              },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"
               }
@@ -35963,12 +35860,6 @@
                   "$ref": "#/components/schemas/auth-csrf_invalid"
                 },
                 {
-                  "$ref": "#/components/schemas/proj-origin_not_allowed"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-preview_not_live"
-                },
-                {
                   "$ref": "#/components/schemas/sess-project_mismatch"
                 },
                 {
@@ -35982,8 +35873,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
-                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
                   "user.root_protected": "#/components/schemas/user-root_protected",
                   "user.sign_in_required": "#/components/schemas/user-sign_in_required"
@@ -35993,12 +35882,6 @@
             "examples": {
               "auth.csrf_invalid": {
                 "$ref": "#/components/examples/auth-csrf_invalid"
-              },
-              "proj.origin_not_allowed": {
-                "$ref": "#/components/examples/proj-origin_not_allowed"
-              },
-              "proj.preview_not_live": {
-                "$ref": "#/components/examples/proj-preview_not_live"
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
@@ -36066,12 +35949,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/rel-no_default"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-not_deployed"
-                },
-                {
                   "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
@@ -36081,20 +35958,12 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "rel.no_default": "#/components/schemas/rel-no_default",
-                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
                 }
               }
             },
             "examples": {
-              "rel.no_default": {
-                "$ref": "#/components/examples/rel-no_default"
-              },
-              "rel.not_deployed": {
-                "$ref": "#/components/examples/rel-not_deployed"
-              },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"
               },
@@ -37119,9 +36988,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/app-client_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
@@ -37132,27 +36998,19 @@
                 },
                 {
                   "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
-                  "sess.not_found": "#/components/schemas/sess-not_found"
+                  "rel.not_found": "#/components/schemas/rel-not_found"
                 }
               }
             },
             "examples": {
-              "app.client_not_found": {
-                "$ref": "#/components/examples/app-client_not_found"
-              },
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
               },
@@ -37164,9 +37022,6 @@
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
-              },
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
               }
             }
           }
@@ -37218,18 +37073,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -37254,10 +37097,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -37269,18 +37108,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -37465,18 +37292,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -37513,10 +37328,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -37532,18 +37343,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -37673,9 +37472,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/app-client_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
@@ -37697,7 +37493,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.not_found": "#/components/schemas/att-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
@@ -37708,9 +37503,6 @@
               }
             },
             "examples": {
-              "app.client_not_found": {
-                "$ref": "#/components/examples/app-client_not_found"
-              },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
               },
@@ -37849,18 +37641,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -37897,10 +37677,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -37916,18 +37692,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -38012,32 +37776,18 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/proj-mismatch"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-origin_not_allowed"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-preview_not_live"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "proj.mismatch": "#/components/schemas/proj-mismatch",
-                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live"
+                  "proj.mismatch": "#/components/schemas/proj-mismatch"
                 }
               }
             },
             "examples": {
               "proj.mismatch": {
                 "$ref": "#/components/examples/proj-mismatch"
-              },
-              "proj.origin_not_allowed": {
-                "$ref": "#/components/examples/proj-origin_not_allowed"
-              },
-              "proj.preview_not_live": {
-                "$ref": "#/components/examples/proj-preview_not_live"
               }
             }
           }
@@ -38085,9 +37835,6 @@
                   "$ref": "#/components/schemas/rel-no_default"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-not_deployed"
-                },
-                {
                   "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
@@ -38095,7 +37842,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "rel.no_default": "#/components/schemas/rel-no_default",
-                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
@@ -38103,9 +37849,6 @@
             "examples": {
               "rel.no_default": {
                 "$ref": "#/components/examples/rel-no_default"
-              },
-              "rel.not_deployed": {
-                "$ref": "#/components/examples/rel-not_deployed"
               },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"
@@ -39190,17 +38933,13 @@
                 },
                 {
                   "$ref": "#/components/schemas/proj-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "claim_challenge.not_found": "#/components/schemas/claim_challenge-not_found",
-                  "proj.not_found": "#/components/schemas/proj-not_found",
-                  "sess.not_found": "#/components/schemas/sess-not_found"
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
@@ -39210,9 +38949,6 @@
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
-              },
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
               }
             }
           }
@@ -40281,31 +40017,6 @@
         }
       },
       "revokeMySession-not-found": {
-        "description": "Not Found",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "sess.not_found": "#/components/schemas/sess-not_found"
-                }
-              }
-            },
-            "examples": {
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
-              }
-            }
-          }
-        }
-      },
-      "getMySessionCsrfToken-not-found": {
         "description": "Not Found",
         "content": {
           "application/json": {
@@ -42255,38 +41966,6 @@
               },
               "idp.issuer_taken": {
                 "$ref": "#/components/examples/idp-issuer_taken"
-              }
-            }
-          }
-        }
-      },
-      "publishIdp-internal-server-error": {
-        "description": "Internal Server Error",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/idp-endpoints_partial"
-                },
-                {
-                  "$ref": "#/components/schemas/internal"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
-                  "internal": "#/components/schemas/internal"
-                }
-              }
-            },
-            "examples": {
-              "idp.endpoints_partial": {
-                "$ref": "#/components/examples/idp-endpoints_partial"
-              },
-              "internal": {
-                "$ref": "#/components/examples/internal"
               }
             }
           }
@@ -46752,7 +46431,7 @@
     },
     "headers": {
       "retry-after": {
-        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself; a 429 from a proxy or edge in\nfront of it may come without one.\n",
+        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself, except `flow.rate_limited`; a\n429 from a proxy or edge in front of it may come without one.\n",
         "required": false,
         "schema": {
           "type": "integer",

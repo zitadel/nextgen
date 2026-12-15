@@ -81,7 +81,6 @@ get:
                 message: 'the release this attempt runs on was revoked'
     '404':
       x-zitadel-error-codes:
-        - app.client_not_found
         - att.not_found
         - dep.not_found
         - flow.not_found
@@ -105,19 +104,20 @@ get:
           schema:
             $ref: ../../../components/error-details.yaml
     '429':
-      x-zitadel-error-codes:
-        - flow.rate_limited
       description: |
         The server is hashing or checking as many passwords as it allows right
-        now and could not take on another within its wait. Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
+        now and could not take on another within its wait, or the flow spent its
+        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed.
+        For `user.password_hashing_busy`, retry after the number of seconds in
+        the `Retry-After` header. `flow.rate_limited` sends no header: retry
+        after a minute.
       headers:
         Retry-After:
           $ref: ../../../components/headers/retry-after.yaml
       content:
         application/json:
           schema:
-            $ref: ../../../components/schemas/too-many-requests.yaml
+            $ref: ../flow-too-many-requests.yaml
     '400':
       $ref: errors/getFlowStep-bad-request.yaml
     '401':
