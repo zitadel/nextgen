@@ -714,9 +714,7 @@ export abstract class BaseCommand extends ErrorSupport(
         : this.suggest(helpOf(meta.command));
     const failure = new Failure(
       this.suggestions.renderedFailure(
-        cancelled
-          ? reason
-          : toZitadelError(Failure.advised(this.worded(error, meta.cwd), meta.cwd)),
+        cancelled ? reason : toZitadelError(this.worded(error, meta.cwd)),
       ),
       meta,
       help,

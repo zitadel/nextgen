@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { wordedError } from "@/cli/core/error-support";
-import { NO_ADVICE_WORDINGS } from "@/cli/core/error-support/no-advice";
+import { WORDINGS } from "@/cli/core/error-support/registry";
 import { UnavailableError } from "@/lib/backend";
 import { ZitadelError } from "@/lib/errors";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
@@ -36,6 +36,6 @@ describe("the reasons with no advice", () => {
     ],
     ["a wizard definition", new WizardDefinitionError("why").reason],
   ] as const)("words the reason of %s", (_label, reason) => {
-    expect(Object.keys(NO_ADVICE_WORDINGS)).toContain(reason);
+    expect(Object.keys(WORDINGS)).toContain(reason);
   });
 });

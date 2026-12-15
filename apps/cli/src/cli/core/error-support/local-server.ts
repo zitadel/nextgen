@@ -1,10 +1,16 @@
-import type { LocalServerErrorKind } from "@/lib/server";
+import { resolve } from "node:path";
+
+import { interpolate } from "@/cli/core/refusal";
+import { Cmd } from "@/lib/cmd";
+import { ZitadelError } from "@/lib/errors";
+import { isObject } from "@/lib/json";
 import { PM } from "@/lib/pm";
-import { type Suggested, suggestedCommandOf } from "@/lib/suggestion";
+import type { LocalServerError, LocalServerErrorKind } from "@/lib/server";
+import { shellCommand, type Suggested, suggestedCommandOf } from "@/lib/suggestion";
 import { CliPackage } from "@/lib/upgrade";
 
 /** What a reader is told to do about one kind of local server failure. */
-export interface LocalServerAdvice {
+interface LocalServerAdvice {
   readonly hint: string;
   /** The hint when the failing record sits in another folder than the run's. */
   readonly elsewhere?: string;
@@ -112,3 +118,80 @@ export const LOCAL_SERVER_ADVICE = {
 } satisfies Record<LocalServerErrorKind, LocalServerAdvice> as Readonly<
   Record<LocalServerErrorKind, LocalServerAdvice>
 >;
+
+/**
+ * A failure of the local server with the advice for it: the server package
+ * names what failed, and this says what to do about it. Where the failing
+ * record or file sits in another folder than this run's, the commands it
+ * suggests carry that folder's `--cwd`, so they fix the right one.
+ *
+ * @param error - What the command threw.
+ * @param cwd - The folder this run acts on, from the settled meta.
+ * @returns The error with its hint and next commands.
+ */
+export function localServerAdvised(error: LocalServerError, cwd: string): ZitadelError {
+  const advice: LocalServerAdvice = LOCAL_SERVER_ADVICE[error.kind];
+  const details: Record<string, unknown> = isObject(error.details) ? { ...error.details } : {};
+  const { directory } = details;
+  const elsewhere = typeof directory === "string" && resolve(directory) !== resolve(cwd);
+  const removal: Suggested[] =
+    error.kind === "admin-malformed" && typeof details.path === "string"
+      ? [shellCommand("rm", Cmd.quote(details.path))]
+      : [];
+  const steps = (advice.next ?? []).map((step) => {
+    if (elsewhere && typeof step === "object" && (step.id === "reset" || step.id === "start")) {
+      const flags = { ...("flags" in step ? step.flags : undefined), cwd: directory };
+
+      return {
+        next: { ...step, flags } as Suggested,
+        args: [
+          step.id,
+          ...Object.entries(flags).flatMap(([name, value]) => {
+            if (value === true) {
+              return [`--${name}`];
+            } else {
+              return [`--${name}`, String(value)];
+            }
+          }),
+        ],
+      };
+    } else {
+      return { next: step, args: undefined };
+    }
+  });
+  const next = steps.map((step) => {
+    return step.next;
+  });
+  const retargeted = steps.flatMap((step) => {
+    return step.args === undefined ? [] : [step.args];
+  });
+  const quoted = {
+    ...details,
+    ...Object.fromEntries(
+      ["directory", "path", "running_directory"].flatMap((key) => {
+        const value = details[key];
+
+        return typeof value === "string" ? [[key, Cmd.quote(value)]] : [];
+      }),
+    ),
+  };
+  const running = typeof details.running_url === "string";
+  const hint = [elsewhere && advice.elsewhere, running && advice.running, advice.hint].find(
+    (text) => {
+      return typeof text === "string";
+    },
+  );
+  const visible = {
+    ...Object.fromEntries(
+      Object.entries(details).filter(([key]) => {
+        return key !== "directory";
+      }),
+    ),
+    ...(retargeted.length > 0 ? { suggested_args: retargeted } : {}),
+  };
+  return new ZitadelError(error.code, error.message, {
+    hint: interpolate(hint ?? advice.hint, quoted),
+    nextCommands: [...removal, ...next],
+    details: error.details && visible,
+  });
+}

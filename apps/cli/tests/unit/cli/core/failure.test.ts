@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { thrownBy } from "@tests/helpers/thrown-value";
 
 import { ZitadelError } from "@/lib/errors";
+import { wordedError } from "@/cli/core/error-support";
 import { Failure } from "@/cli/core/failure";
 import { RunContext } from "@/cli/core/run-context";
 import { commandOf } from "@/lib/suggestion";
@@ -61,7 +62,7 @@ describe("Failure", () => {
     it("leaves an error that is not the local server's as it was", () => {
       const error = new Error("plain");
 
-      expect(Failure.advised(error, "/tmp")).toBe(error);
+      expect(wordedError(error, "/tmp")).toBe(error);
     });
 
     it("names the server another directory started when this one started none", () => {
@@ -69,7 +70,7 @@ describe("Failure", () => {
         running: { directory: "/work/other", server_url: "http://localhost:8123" },
       });
 
-      expect(Failure.advised(error, "/work/app")).toMatchObject({
+      expect(wordedError(error, "/work/app")).toMatchObject({
         hint: "No local server has been started in this directory or a parent. The one started in /work/other answers at http://localhost:8123: pass --server http://localhost:8123 to use it, or run `zitadel start` to give this directory its own.",
       });
     });
