@@ -5,8 +5,13 @@
 # to the private registry europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
 # only. Self-hosters use the release image ghcr.io/zitadel/nextgen.
 #
-# .github/workflows/cloud-preview.yml builds the binary first and puts it in
-# the build context as nextgen-launcher.
+# The image runs two containers of a preview: the server (start.sh) and, as
+# the one that takes the requests, the router (nextgen-router), which routes
+# by the repo-root vercel.json between the server and the Next.js sidecars
+# (deploy/cloud/web).
+#
+# .github/workflows/cloud-preview.yml builds both binaries first and puts
+# them, with vercel.json, in the build context.
 FROM debian:12-slim
 
 RUN apt-get update \
@@ -15,7 +20,8 @@ RUN apt-get update \
   && groupadd --system --gid 65532 nonroot \
   && useradd --system --uid 65532 --gid 65532 --home-dir /nonexistent --shell /usr/sbin/nologin nonroot
 
-COPY nextgen-launcher /usr/local/bin/nextgen-launcher
+COPY nextgen-launcher nextgen-router /usr/local/bin/
+COPY vercel.json /etc/nextgen/vercel.json
 COPY start.sh /usr/local/bin/start
 USER 65532:65532
 EXPOSE 8080

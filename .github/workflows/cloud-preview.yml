@@ -1,10 +1,17 @@
 # Previews of the hosted cloud on Google Cloud Run (deploy/cloud/). Every
 # pull request from a branch of this repository gets one service,
-# pr-<number>, in zitadel-cloud-preview, running the cloud launcher with the
-# console embedded (without the cloud add-on until cloud-functions runs
-# here), and a database of its branch's own on the shared preview instance.
-# The container migrates and seeds before it serves. Vercel previews stay
-# the merge gate while this runs beside them.
+# pr-<number>, in zitadel-cloud-preview, with a database of its branch's own
+# on the shared preview instance. Each of vercel.json's services runs as a
+# container of that one service, all on one URL:
+#
+#   router            takes the requests and routes them by vercel.json
+#                     (apps/api/cmd/cloud-router), as Vercel does
+#   server            the cloud launcher, console and add-on embedded; it
+#                     migrates and seeds before it serves
+#   cloud-functions,  the Next.js apps as standalone servers
+#   docs, website     (deploy/cloud/web)
+#
+# Vercel previews stay the merge gate while this runs beside them.
 #
 # Closing the pull request deletes the service and keeps the database, so
 # reopening it brings the data back. Only a deliberate run drops data:
@@ -69,25 +76,35 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Install the console's dependencies
+      - name: Install the apps' dependencies
         run: >-
           corepack pnpm install --frozen-lockfile
           --filter=@zitadel/source
           --filter='@zitadel/console...'
+          --filter='@zitadel/cloud-console...'
+          --filter='@zitadel/cloud-functions...'
+          --filter='@zitadel/docs...'
+          --filter='@zitadel/website...'
 
-      # The console at /console, as the cloud serves it, into the server's
-      # embed directory. Without the cloud add-on for now: the add-on sends
-      # sign-in through cloud-functions (/cloud/zitadel), which these
-      # previews do not run yet, so the plain console signs in against the
-      # server directly.
-      - name: Build the console
+      # The console at /console with the cloud's add-on, as vercel.json
+      # builds it, into the server's embed directory; the Next.js apps as
+      # standalone servers.
+      - name: Build the console and the Next.js apps
         env:
           CONSOLE_BASE_PATH: /console/
-        run: corepack pnpm exec turbo run build --filter=@zitadel/console
+          CONSOLE_ADDON: ../cloud-console
+          NEXT_OUTPUT: standalone
+        run: >-
+          corepack pnpm exec turbo run build
+          --filter=@zitadel/console
+          --filter=@zitadel/cloud-functions
+          --filter=@zitadel/docs
+          --filter=@zitadel/website
 
       # As apps/cloud/build-launcher.sh, but with the console embedded. The
-      # branch picks the preview's database.
-      - name: Build the launcher
+      # branch picks the preview's database. The router reads the
+      # vercel.json of the same commit.
+      - name: Build the launcher and the router
         working-directory: apps/api
         env:
           CGO_ENABLED: "0"
@@ -103,6 +120,15 @@ jobs:
               -X github.com/zitadel/nextgen/internal/build.date=${date} \
               -X main.buildRef=${BRANCH}" \
             -o ../../deploy/cloud/image/nextgen-launcher ./cmd/cloud-launcher
+          go build -trimpath -buildvcs=false -ldflags "-s -w" \
+            -o ../../deploy/cloud/image/nextgen-router ./cmd/cloud-router
+          cp ../../vercel.json ../../deploy/cloud/image/vercel.json
+
+      - name: Lay out the Next.js images
+        run: |
+          for app in cloud-functions docs website; do
+            deploy/cloud/web/stage.sh "$app" "$RUNNER_TEMP/web-$app"
+          done
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -110,50 +136,82 @@ jobs:
           service_account: ${{ env.DEPLOY_SA }}
 
       # Tags are immutable in the registry, so a re-run gets its own.
-      - name: Build and push the image
+      - name: Build and push the images
         id: image
         run: |
           gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
-          tag="${REGISTRY}/server:${SERVICE}-${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-          docker build --label "org.opencontainers.image.revision=${COMMIT}" -t "$tag" deploy/cloud/image
-          docker push --quiet "$tag"
-          echo "ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")" >>"$GITHUB_OUTPUT"
+          push() { # name context [build args...]
+            name="$1" context="$2"
+            shift 2
+            tag="${REGISTRY}/${name}:${SERVICE}-${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+            docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "$tag" "$context"
+            docker push --quiet "$tag"
+            echo "${name}=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")" >>"$GITHUB_OUTPUT"
+          }
+          push server deploy/cloud/image
+          for app in cloud-functions docs website; do
+            push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
+          done
 
       # Cloud Run's deterministic URL, known before the first deploy, so the
-      # server gets it as its public base and console origin.
+      # server gets it as its public base and console origin. Scales from
+      # zero to one instance. The containers share the instance's network:
+      # each listens on a port of its own on localhost, and only the
+      # router's (8080) takes requests from outside. The router starts once
+      # the others answer their startup probes.
       - name: Deploy
         id: deploy
         env:
-          IMAGE: ${{ steps.image.outputs.ref }}
+          SERVER_IMAGE: ${{ steps.image.outputs.server }}
+          FUNCTIONS_IMAGE: ${{ steps.image.outputs.cloud-functions }}
+          DOCS_IMAGE: ${{ steps.image.outputs.docs }}
+          WEBSITE_IMAGE: ${{ steps.image.outputs.website }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           url="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
           echo "url=$url" >>"$GITHUB_OUTPUT"
-          gcloud run deploy "$SERVICE" \
+          probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
+          gcloud run deploy "$SERVICE" --quiet \
             --project="$PROJECT" --region="$REGION" \
-            --image="$IMAGE" \
             --service-account="$RUN_SA" \
             --add-cloudsql-instances="$SQL_INSTANCE" \
             --no-invoker-iam-check \
             --min-instances=0 --max-instances=1 \
-            --cpu=1 --memory=1Gi --no-cpu-throttling --cpu-boost \
+            --no-cpu-throttling --cpu-boost \
             --timeout=300 \
-            --startup-probe=httpGet.path=/readyz,periodSeconds=5,timeoutSeconds=5,failureThreshold=48 \
             --labels="pr=${PR},commit=${COMMIT:0:12}" \
-            --set-env-vars="NEXTGEN_ENV=preview,NEXTGEN_SERVER_PUBLIC_BASE=${url},NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
-            --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
-            --quiet
+            --container=router --image="$SERVER_IMAGE" --command=nextgen-router \
+              --port=8080 --cpu=0.5 --memory=256Mi \
+              --depends-on=server,cloud-functions,docs,website \
+              --set-env-vars="ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
+            --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
+              --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
+              --set-env-vars="PORT=8081,NEXTGEN_ENV=preview,NEXTGEN_SERVER_PUBLIC_BASE=${url},NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
+            --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
+              --startup-probe="tcpSocket.port=5180,${probe}" \
+              --set-env-vars="PORT=5180,NEXTGEN_ENV=preview,CLOUD_ZITADEL_URL=http://127.0.0.1:8081,WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180,WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
+            --container=docs --image="$DOCS_IMAGE" --cpu=0.5 --memory=512Mi \
+              --startup-probe="tcpSocket.port=3003,${probe}" \
+              --set-env-vars="PORT=3003" \
+            --container=website --image="$WEBSITE_IMAGE" --cpu=0.5 --memory=512Mi \
+              --startup-probe="tcpSocket.port=3004,${probe}" \
+              --set-env-vars="PORT=3004"
 
       - name: Check the preview
         env:
           URL: ${{ steps.deploy.outputs.url }}
         run: |
           curl -fsS --retry 5 --retry-all-errors --max-time 30 "$URL/readyz"
-          curl -fsS -o /dev/null --max-time 30 "$URL/console/"
+          for path in /console/ /docs /; do
+            curl -fsS -o /dev/null --max-time 30 "$URL$path"
+          done
           {
             echo "### GCP preview"
             echo
             echo "- Console: $URL/console/"
+            echo "- Website: $URL/"
+            echo "- Docs: $URL/docs"
             echo "- Commit: \`${COMMIT}\`"
           } >>"$GITHUB_STEP_SUMMARY"
 
@@ -167,7 +225,7 @@ jobs:
           gcloud logging read \
             "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"${SERVICE}\"" \
             --project="$PROJECT" --freshness=30m --limit=200 --order=asc \
-            --format='value(timestamp,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true
+            --format='value(timestamp,labels.container_name,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true
 
   remove:
     if: >-

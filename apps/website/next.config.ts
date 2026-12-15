@@ -41,6 +41,13 @@ const enforcedPolicy = [
 // prefix: its other assets already load from /_next/.
 const config: NextConfig = {
   reactStrictMode: true,
+  // A container image of the app (deploy/cloud/web): `next build` with
+  // NEXT_OUTPUT=standalone writes a server that needs no node_modules of the
+  // workspace beside it, traced from the repository's root.
+  ...(process.env.NEXT_OUTPUT === "standalone" && {
+    output: "standalone",
+    outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
+  }),
   // The commit the cloud deploys, which every analytics event reports as
   // website_version (app/analytics.ts); empty outside Vercel.
   env: { WEBSITE_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },

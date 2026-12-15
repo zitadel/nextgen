@@ -91,11 +91,12 @@ jobs:
         run: |
           [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::#$PR comes from a fork and has no preview"; exit 1; }
           service="pr-${PR}"
-          image="$(gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" \
-            --format='value(spec.template.spec.containers[0].image)')"
+          # The server's image, which the router runs too.
+          image="$(gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" --format=json |
+            jq -r '.spec.template.spec.containers[] | select(.name == "server" or .name == null) | .image' | head -n 1)"
           .github/scripts/cloud-preview-job.sh "reset-${service}" "$image" drop-preview -- "$BRANCH"
-          gcloud run services update "$service" --project="$PROJECT" --region="$REGION" \
-            --update-env-vars="PREVIEW_RESET_AT=$(date -u +%Y%m%dT%H%M%SZ)" --quiet
+          gcloud run services update "$service" --quiet --project="$PROJECT" --region="$REGION" \
+            --container=server --update-env-vars="PREVIEW_RESET_AT=$(date -u +%Y%m%dT%H%M%SZ)"
           echo "### Preview #$PR reset" >>"$GITHUB_STEP_SUMMARY"
 
   sweep:

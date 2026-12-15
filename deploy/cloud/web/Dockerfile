@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1.7
+#
+# One of the hosted cloud's Next.js apps (cloud-functions, docs, website) as
+# a sidecar of a Cloud Run preview (.github/workflows/cloud-preview.yml):
+# the app's standalone server (`next build` with NEXT_OUTPUT=standalone),
+# which stage.sh lays out as the build context. Internal, like
+# deploy/cloud/image: it goes to the private registry only.
+#
+# The app listens on 127.0.0.1:$PORT, which the deploy sets per container,
+# where the router (apps/api/cmd/cloud-router) sends it its share of
+# vercel.json's routes.
+FROM node:24-slim
+
+ARG APP
+ENV APP=${APP} \
+  NODE_ENV=production \
+  NEXT_TELEMETRY_DISABLED=1 \
+  HOSTNAME=127.0.0.1
+
+WORKDIR /app
+COPY --chown=65532:65532 . .
+USER 65532:65532
+CMD ["sh", "-c", "exec node \"apps/$APP/server.js\""]
