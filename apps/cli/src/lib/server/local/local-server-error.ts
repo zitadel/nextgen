@@ -35,7 +35,7 @@ export type LocalServerErrorKind =
  *
  * It carries a message and the facts behind it, and no advice: which command
  * to run next is the CLI's to say, from the {@link reason}, in
- * `src/cli/core/error-support.ts`.
+ * `src/cli/core/advice.ts`.
  */
 export class LocalServerError extends ZitadelLibError {
   /** The error code the CLI reports it under. */

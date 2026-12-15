@@ -7,7 +7,7 @@ import { errorMessage, toZitadelError, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
-import { wordedError } from "@/cli/core/error-support";
+import { wordedError } from "@/cli/core/advice";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Tabulatable } from "@/cli/core/tabulatable";
 import { readingFrom, type SuggestInput, WHAT_CHANGED } from "@/lib/suggestion";

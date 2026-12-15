@@ -328,10 +328,10 @@
   with a `reason` of its package's closed set and the values it is about in `details`. It never
   builds a `ZitadelError`, and never sets a `hint` or `nextCommands`.
 - What to do about a failure is written once, in the `WORDINGS` table of
-  `src/cli/core/error-support.ts`: one row per `reason`, applied by `BaseCommand`
+  `src/cli/core/advice.ts`: one row per `reason`, applied by `BaseCommand`
   through `wordedError`. A reason with no row, or with two, fails typecheck.
 - Add a condition by adding its reason to the package's union, raising it with the facts the
-  hint needs, writing its row, and adding a row to `tests/unit/cli/core/error-support.test.ts`.
+  hint needs, writing its row, and adding a row to `tests/unit/cli/core/advice.test.ts`.
 - Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
   `no-plain-error-in-lib` Biome rule rejects a class under `src/lib` that extends `Error`.
 - The `no-hint-in-lib` Biome rule rejects a `ZitadelError`, `hint` or `nextCommands` under

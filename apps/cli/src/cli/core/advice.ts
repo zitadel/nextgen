@@ -49,15 +49,20 @@ export type Advice = Readonly<{
 
 /**
  * What works out a reason's advice from the error and the folder the run acts on.
- * It is written as a method type so a row may name its own error class.
+ * It is written as a method type so the table can hold rows for every error class
+ * under one type; each row is checked against its own class by {@link Wordings}.
  */
 type Derive<E extends Error> = {
   derive(error: E, cwd: string): Advice;
 }["derive"];
 
-/** The advice of every reason a package states: the advice itself, or what works it out. */
-type Wordings<Reason extends string> = {
-  readonly [R in Reason]: Advice | Derive<ZitadelLibError>;
+/**
+ * The advice of every reason one package states: the advice itself, or a
+ * function of the error class that package raises. The parameter is checked
+ * strictly, so a row cannot read a field its class does not have.
+ */
+type Wordings<Reason extends string, Raised extends ZitadelLibError = ZitadelLibError> = {
+  readonly [R in Reason]: Advice | ((error: Raised, cwd: string) => Advice);
 };
 
 /** The check a developer runs to see every error a flow has. */
@@ -678,24 +683,23 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Store it as a string, which keeps every digit.",
   },
   "wizard-definition-invalid": {},
-} satisfies Wordings<
-  | BackendKind
-  | BackendReason
-  | ConfigReason
-  | EnvironmentReason
-  | GitReason
-  | IdpReason
-  | ProjectReason
-  | PublishReason
-  | ServerUrlReason
-  | SignInReason
-  | SyncStateReason
-  | TtlReason
-  | UpgradeReason
-  | VariableViewReason
-  | LocalServerErrorKind
-  | "wizard-definition-invalid"
->;
+} satisfies Wordings<BackendKind | BackendReason, BackendError> &
+  Wordings<ConfigReason, ConfigError> &
+  Wordings<EnvironmentReason, EnvironmentError> &
+  Wordings<IdpReason, IdpError> &
+  Wordings<LocalServerErrorKind, LocalServerError> &
+  Wordings<PublishReason, PublishError> &
+  Wordings<
+    | GitReason
+    | ProjectReason
+    | ServerUrlReason
+    | SignInReason
+    | SyncStateReason
+    | TtlReason
+    | UpgradeReason
+    | VariableViewReason
+    | "wizard-definition-invalid"
+  >;
 
 /**
  * What the CLI says of a failed file operation, by the errno the system, or

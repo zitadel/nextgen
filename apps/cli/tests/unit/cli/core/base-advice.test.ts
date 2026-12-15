@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LocalServerCommand } from "@/cli/commands/server-command";
 import { BaseCommand } from "@/cli/core";
-import { WORDINGS, wordedError } from "@/cli/core/error-support";
+import { WORDINGS, wordedError } from "@/cli/core/advice";
 import { ZitadelError } from "@/lib/errors";
 import { Spelling } from "@/lib/suggestion";
 import { LocalServerError, type LocalServerErrorKind } from "@/lib/server";

@@ -1,4 +1,4 @@
-import { wordedError } from "@/cli/core/error-support";
+import { wordedError } from "@/cli/core/advice";
 import type { Consent, Gate } from "@/lib/consent";
 import type { Folder } from "@/lib/folder";
 import {

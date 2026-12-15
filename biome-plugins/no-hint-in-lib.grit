@@ -2,7 +2,7 @@ language js
 
 // A library states facts: a typed error with a `reason` and its fields. What to
 // do about a failure, and every command to run next, is the CLI's, written once
-// in apps/cli/src/cli/core/error-support.ts under that reason (apps/cli/AGENTS.md,
+// in apps/cli/src/cli/core/advice.ts under that reason (apps/cli/AGENTS.md,
 // Errors). So code under src/lib neither builds the CLI's `ZitadelError` nor
 // sets a `hint` or `nextCommands`. The boundary in lib/errors.ts and the
 // presentation libraries under lib/ui, lib/consent and lib/suggestion are the
@@ -14,5 +14,5 @@ or {
 } where {
   $filename <: r".*/apps/cli/src/lib/.*",
   not $filename <: r".*/apps/cli/src/lib/(?:errors\.ts|ui/.*|consent/.*|suggestion/.*|zitadel/resources/branding/types\.ts)$",
-  register_diagnostic(span=$site, message="A library states facts: raise a typed error with a `reason` and put the hint and next commands in src/cli/core/error-support.ts.", severity="error")
+  register_diagnostic(span=$site, message="A library states facts: raise a typed error with a `reason` and put the hint and next commands in src/cli/core/advice.ts.", severity="error")
 }

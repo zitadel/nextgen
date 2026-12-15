@@ -9,7 +9,7 @@ import { byName, type ByName } from "@/lib/names";
 import { nonBlankString } from "./flags";
 import { inputFlag } from "./input";
 import { Documented } from "./documented";
-import { wordedError } from "./error-support";
+import { wordedError } from "./advice";
 import { Failure } from "./failure";
 import { Interruptible } from "./interruptible";
 import { Loggable } from "./loggable";

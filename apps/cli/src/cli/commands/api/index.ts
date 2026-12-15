@@ -18,7 +18,7 @@ import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import { SignIn } from "@/lib/sign-in";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, CREDENTIALS, type CommandResult, nonBlankString } from "@/cli/core";
-import { wordedError } from "@/cli/core/error-support";
+import { wordedError } from "@/cli/core/advice";
 import { reads, type Refused } from "@/cli/core/flags";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { Suggested } from "@/lib/suggestion";

@@ -5,7 +5,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
 
 /**
  * Why a backend refused something it decided itself, as the CLI words it. Each
- * reason has one wording in `src/cli/core/error-support.ts`.
+ * reason has one wording in `src/cli/core/advice.ts`.
  */
 export type BackendReason =
   | "backend-flow-unnamed"
@@ -24,7 +24,7 @@ export type BackendReason =
 /**
  * What a failure is, for a failure the backend did not refuse of its own
  * accord, as the CLI words it. Each reason has one wording in
- * `src/cli/core/error-support.ts`.
+ * `src/cli/core/advice.ts`.
  */
 export type BackendKind =
   | "backend-unreachable"

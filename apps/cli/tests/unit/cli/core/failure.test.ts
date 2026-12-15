@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { thrownBy } from "@tests/helpers/thrown-value";
 
 import { ZitadelError } from "@/lib/errors";
-import { wordedError } from "@/cli/core/error-support";
+import { wordedError } from "@/cli/core/advice";
 import { Failure } from "@/cli/core/failure";
 import { RunContext } from "@/cli/core/run-context";
 import { commandOf } from "@/lib/suggestion";

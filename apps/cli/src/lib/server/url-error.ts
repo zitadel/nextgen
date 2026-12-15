@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why a server address was refused, as the CLI words it. Each reason has one
- * wording in `src/cli/core/error-support.ts`, so a new one cannot be
+ * wording in `src/cli/core/advice.ts`, so a new one cannot be
  * added without it.
  */
 export type ServerUrlReason = "server-url-invalid" | "server-url-not-http";

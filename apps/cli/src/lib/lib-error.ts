@@ -22,7 +22,7 @@ const UNSPOKEN: ReadonlySet<string> = new Set([
  * @remarks
  * A library states facts: what failed, in a message, and the values it is
  * about, as fields. It never says what to do about it. Every hint and every
- * command to run next is the CLI's, written once in `src/cli/core/error-support.ts`
+ * command to run next is the CLI's, written once in `src/cli/core/advice.ts`
  * under the `reason` the error states.
  */
 export abstract class ZitadelLibError extends Error {

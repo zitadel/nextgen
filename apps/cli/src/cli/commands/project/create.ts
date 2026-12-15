@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { type CreatedProject, createZitadelClient, Origins, ProjectService } from "@/lib/backend";
 import { AdminClaim } from "@/lib/claim";
-import { wordedError } from "@/cli/core/error-support";
+import { wordedError } from "@/cli/core/advice";
 import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
 import { File } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";

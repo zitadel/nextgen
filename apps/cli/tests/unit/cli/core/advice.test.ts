@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WORDINGS, type Advice, wordedError } from "@/cli/core/error-support";
+import { WORDINGS, type Advice, wordedError } from "@/cli/core/advice";
 import { SERVER } from "@/constants";
 import { UnavailableError, responseFailure } from "@/lib/backend";
 import { EnvironmentError, type EnvironmentReason } from "@/lib/environment";

@@ -7,7 +7,7 @@ const DAY = 24 * 60 * 60;
 
 /**
  * Why a string is not a TTL, as the CLI words it. Each reason has one wording
- * in `src/cli/core/error-support.ts`.
+ * in `src/cli/core/advice.ts`.
  */
 export type TtlReason = "ttl-invalid";
 

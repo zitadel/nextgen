@@ -3,7 +3,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 /**
  * Why an environment failed to resolve or to provide a value, as the CLI words
  * it. Each reason has one wording in
- * `src/cli/core/error-support.ts`, so a new one cannot be added
+ * `src/cli/core/advice.ts`, so a new one cannot be added
  * without it.
  */
 export type EnvironmentReason =
