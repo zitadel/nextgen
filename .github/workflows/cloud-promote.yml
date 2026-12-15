@@ -1,8 +1,7 @@
 # Promotes what staging ran to production: writes the commits a green
 # cloud-staging run deployed (its `release` record) into
 # deploy/cloud/production/release.yaml on a promote/<staging run>-<n>
-# branch, and links the pull request to open. A component production lets
-# follow a branch keeps following it. Merging deploys
+# branch, and links the pull request to open. Merging deploys
 # (cloud-production.yml); reverting rolls back. See
 # deploy/cloud/release/README.md.
 #
@@ -59,7 +58,6 @@ jobs:
         id: release
         env:
           RUN: ${{ steps.run.outputs.run }}
-          MAIN_HEAD: ${{ steps.run.outputs.head }}
         run: |
           file=deploy/cloud/production/release.yaml
           staged="$RUNNER_TEMP/staged/release.yaml"
@@ -73,27 +71,19 @@ jobs:
             printf 'components: {}\n' >"$before"
           fi
 
-          declare -A ref
-          for c in "${components[@]}"; do
-            branch="$(yq ".components.\"$c\".branch // \"\"" "$file")"
-            commit="$(yq ".components.\"$c\".commit" "$staged")"
-            if [ -n "$branch" ]; then
-              ref[$c]="branch: ${branch}"
-            else
-              ref[$c]="commit: ${commit}"
-            fi
-          done
           {
             echo "# What production runs (deploy/cloud/release/README.md): each component"
-            echo "# names a commit or a version, or follows a branch. cloud-promote.yml"
-            echo "# writes the commits a green staging run deployed; merging deploys"
-            echo "# (cloud-production.yml), reverting rolls back."
+            echo "# names a commit or a version. cloud-promote.yml writes the commits a"
+            echo "# green staging run deployed; merging deploys (cloud-production.yml),"
+            echo "# reverting rolls back."
             echo "schema: 2"
             echo "source:"
             echo "  # The cloud-staging run that deployed these commits."
             echo "  run: ${RUN}"
             echo "components:"
-            for c in "${components[@]}"; do echo "  ${c}: { ${ref[$c]} }"; done
+            for c in "${components[@]}"; do
+              echo "  ${c}: { commit: $(yq ".components.\"$c\".commit" "$staged") }"
+            done
           } >"$file"
           if [ "$(git show "HEAD:${file}" | yq -o=json -I0 '.components')" = "$(yq -o=json -I0 '.components' "$file")" ]; then
             git checkout -- "$file"
@@ -115,24 +105,18 @@ jobs:
             for c in "${components[@]}"; do
               old="$(yq ".components.\"$c\".commit // \"\"" "$before")"
               new="$(yq ".components.\"$c\".commit" "$staged")"
-              case "${ref[$c]}" in
-                branch:*) echo "| ${c} | $(short "$old") | follows ${ref[$c]#branch: }, unchanged |" ;;
-                *) if [ -n "$old" ] && [ "$old" != "$new" ]; then
-                     echo "| ${c} | $(short "$old") | $(short "$new") ([changes](${repo}/compare/${old:0:12}...${new:0:12})) |"
-                   else
-                     echo "| ${c} | $(short "$old") | $(short "$new") |"
-                   fi ;;
-              esac
+              if [ -n "$old" ] && [ "$old" != "$new" ]; then
+                echo "| ${c} | $(short "$old") | $(short "$new") ([changes](${repo}/compare/${old:0:12}...${new:0:12})) |"
+              else
+                echo "| ${c} | $(short "$old") | $(short "$new") |"
+              fi
             done
             echo
-            case "${ref[server]}" in
-              branch:*) echo "The server follows ${ref[server]#branch: }: its migrations run with each of its deploys." ;;
-              *) running="$(yq '.components.server.commit // ""' "$before")"
-                if ! node scripts/check-migrations.mjs --promotion "$running" "$(yq '.components.server.commit' "$staged")"; then
-                  echo "::error::this release would contract the schema under the server production runs (above)" >&2
-                  exit 1
-                fi ;;
-            esac
+            running="$(yq '.components.server.commit // ""' "$before")"
+            if ! node scripts/check-migrations.mjs --promotion "$running" "$(yq '.components.server.commit' "$staged")"; then
+              echo "::error::this release would contract the schema under the server production runs (above)" >&2
+              exit 1
+            fi
           } >"$body"
           cat "$body" >>"$GITHUB_STEP_SUMMARY"
           echo "changed=true" >>"$GITHUB_OUTPUT"

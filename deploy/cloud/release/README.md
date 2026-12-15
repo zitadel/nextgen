@@ -12,24 +12,24 @@ source:
 components:
   server:          { commit: 4f1c...40 hex }  # a commit on main
   cloud-functions: { version: 0.10.0 }        # a release: the tag v0.10.0
-  docs:            { branch: main }           # what staging runs for it
-  website:         { branch: main }
+  docs:            { commit: 4f1c...40 hex }
+  website:         { branch: main }           # staging only: main's newest commit
 ```
 
-- Every component names exactly one of `branch` (only `main`), `commit` (all
-  40 hex digits) or `version`. Each resolves to a commit on `main`.
+- Every component names exactly one of `branch` (only `main`, and only on
+  staging), `commit` (all 40 hex digits) or `version`. Each resolves to a
+  commit on `main`.
 - Only `main`'s builds are released, one build per commit: the staging
   workflow tags every image `main-<commit>` in the `release` registry
   ([`release.tf`](../base/release.tf)), and a deploy takes the image of
   that tag, by digest. A commit whose build never finished cannot deploy.
 - Staging follows `main` for everything. To hold a component on staging,
   name a commit instead, and put `branch: main` back after.
-- Production pins commits; a component may follow `main` instead (the
-  website, say). It then runs what staging's newest green run deployed for
-  that component, so a build held on staging is held here too.
-  [`cloud-promote.yml`](../../../.github/workflows/cloud-promote.yml)
-  writes the pins as commits, keeping what follows a branch. A pin written
-  by hand names the staging run that deployed it in `source.run`.
+- Production names a commit or a version for every component: each of its
+  deploys waits for the reviewer, so following `main` would ask on every
+  push. [`cloud-promote.yml`](../../../.github/workflows/cloud-promote.yml)
+  writes the commits. A file written by hand names the staging run that
+  deployed them in `source.run`.
 - A deploy writes what it resolved, each component's commit and image
   digest, to its **record**, kept as the run's `release` artifact for 90
   days. The record is what was deployed; the file is what should be.
@@ -52,13 +52,11 @@ components:
    contract step production is not ready for.
 3. **Check.** [`cloud-release-check.yml`](../../../.github/workflows/cloud-release-check.yml)
    checks the pull request: the file resolves, it names the staging run
-   that deployed its pins and pins what that run deployed, and the
+   that deployed its commits and names what that run deployed, and the
    migrations keep the running server working.
 4. **Production.** Merging runs
    [`cloud-production.yml`](../../../.github/workflows/cloud-production.yml)
-   after the `production` environment's reviewer approves. A component that
-   follows `main` also deploys after a green staging run that changed it,
-   which asks the reviewer each time.
+   after the `production` environment's reviewer approves.
 
 ## What a deploy does
 
@@ -77,16 +75,15 @@ components:
    previous server keeps serving, and the deploy checks the environment,
    the old release on the new schema. If any of this fails, nothing has
    rolled. An environment's first deploy has no server to check yet.
-5. **Keep**: production tags every pinned image `prod-<commit>`, which the
-   registry keeps however old it gets. A component that follows `main` is
-   not tagged: the registry's own rules keep its recent builds.
+5. **Keep**: production tags every image `prod-<commit>`, which the
+   registry keeps however old it gets.
 6. **Services**, server first, then `cloud-functions`, `docs` and `website`
-   side by side. A service whose spec is unchanged and healthy stays. Cloud
-   Run keeps the previous revision serving until the new one passes its
-   startup probe, and the server's start fails on a database without its
-   migrations (`--require-schema`).
-7. **Check**: each service serves its image, with all traffic on its latest
-   revision, and the environment answers.
+   side by side. A healthy service that already serves this spec and image
+   stays; one rolled by hand goes back to the release. Cloud Run keeps the
+   previous revision serving until the new one passes its startup probe,
+   and the server's start fails on a database without its migrations
+   (`--require-schema`).
+7. **Check**: the environment answers.
 
 The serving containers never migrate: scaling out or a restart runs no DDL.
 Previews still migrate on start (`CLOUD_MIGRATE_ON_START=1`).
@@ -137,11 +134,7 @@ job seeded.
 
 ```sh
 # Render only, into OUT_DIR, with placeholder images (no gcloud):
-DRY_RUN=1 PLACEHOLDER_IMAGES=1 OUT_DIR=/tmp/release deploy/cloud/release/deploy.sh production
-
-# Render the working tree's templates without git (what CI's test.sh does):
-DRY_RUN=1 PLACEHOLDER_IMAGES=1 TEMPLATES=deploy/cloud/release MAIN_HEAD=<commit> \
-  deploy/cloud/release/deploy.sh staging
+DRY_RUN=1 PLACEHOLDER_IMAGES=1 OUT_DIR=/tmp/release deploy/cloud/release/deploy.sh staging
 
 # Deploy staging (gcloud signed in as someone who may deploy there):
 deploy/cloud/release/deploy.sh staging
@@ -149,9 +142,8 @@ deploy/cloud/release/deploy.sh staging
 
 `main` resolves to `MAIN_HEAD`, or else the tip of `MAIN_REF` (default
 `origin/main`): fetch first, and give `MAIN_HEAD` a commit whose build
-finished. Production's workflow sets `STAGED_RECORD` instead, the record of
-staging's newest green run: `main` then resolves, per component, to the
-commit that record names. `RELEASE_JOB=always` runs the release job
+finished. The templates are each commit's own, so a change to them renders
+once it is committed. `RELEASE_JOB=always` runs the release job
 although nothing it depends on changed; `RELEASE_JOB=skip` leaves it out.
 `CONTRACT_CHECK=warn` deploys although the running server is not ready for
 a contract step. `CHECK_ADDRESS=<ip>` checks the environment at that
@@ -161,5 +153,5 @@ repository variable `CLOUD_PRODUCTION_ADDRESS`). It needs
 [mikefarah yq](https://github.com/mikefarah/yq) v4 and node, which GitHub's
 runners have.
 
-[`test.sh`](test.sh) runs all of the above against stand-ins for `gcloud`
-and `curl`; CI runs it on every pull request.
+[`test.sh`](test.sh) runs all of the above in a throwaway repository,
+against stand-ins for `gcloud` and `curl`; CI runs it on every pull request.

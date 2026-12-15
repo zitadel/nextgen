@@ -5,8 +5,8 @@
 #
 #   deploy/cloud/release/last-record.sh <workflow file> <dir> [run id]
 #
-# Without a run id, the newest such run. Prints run=<id> and head=<commit>
-# (lines for $GITHUB_OUTPUT); the record lands in <dir>/release.yaml.
+# Without a run id, the newest such run. Prints run=<id> (a line for
+# $GITHUB_OUTPUT); the record lands in <dir>/release.yaml.
 # Exits 3 when no run kept a record. Needs gh, jq, GITHUB_REPOSITORY and a
 # GH_TOKEN that reads the repository's Actions.
 set -euo pipefail
@@ -50,4 +50,3 @@ mkdir -p "$dir"
 gh run download "$run" --repo "$repo" --name release --dir "$dir" >&2
 [ -f "$dir/release.yaml" ] || { echo "run ${run}'s record has no release.yaml" >&2; exit 65; }
 echo "run=${run}"
-echo "head=$(jq -r .head_sha <<<"$info")"

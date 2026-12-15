@@ -4,13 +4,10 @@
 #
 #   - when a change to deploy/cloud/production/ lands on main (a promotion
 #     from cloud-promote.yml, a hand edit, or the revert of either);
-#   - after a green staging run on main, when a component follows main and
-#     staging's run changed what it would deploy;
 #   - by hand (workflow_dispatch).
 #
-# Every deploy reads main's newest release file. A component that follows
-# main deploys what staging's newest green run deployed for it: never a
-# build staging has not run, or holds back.
+# Every deploy reads main's newest release file, which names a commit or a
+# version for each component.
 #
 # Off until production exists: the repository variable CLOUD_PRODUCTION
 # turns it on once the project holds its database, load balancer, the
@@ -28,10 +25,6 @@ on:
     branches: [main]
     paths:
       - deploy/cloud/production/**
-  workflow_run:
-    workflows: [cloud-staging]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions: {}
@@ -49,53 +42,8 @@ env:
   DEPLOY_SA: gh-production-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
 
 jobs:
-  # Whether to ask for a deploy at all, without the environment: a staging
-  # run that changed nothing production follows asks no reviewer.
-  plan:
-    if: >-
-      github.repository == 'zitadel/nextgen' && vars.CLOUD_PRODUCTION == 'on' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      # Reads staging's and production's records.
-      actions: read
-    outputs:
-      deploy: ${{ steps.plan.outputs.deploy }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          persist-credentials: false
-
-      - name: Decide
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          decide() { echo "deploy=$1" >>"$GITHUB_OUTPUT"; [ -z "${2:-}" ] || echo "::notice::$2"; exit 0; }
-          [ "$(yq '.components | length' "$RELEASE")" != 0 ] || decide false "${RELEASE} names no components yet"
-          [ "$EVENT" = workflow_run ] || decide true
-          followers="$(yq '.components | to_entries | .[] | select(.value | has("branch")) | .key' "$RELEASE")"
-          [ -n "$followers" ] || decide false "no production component follows a branch"
-          deploy/cloud/release/last-record.sh cloud-staging.yml "$RUNNER_TEMP/staging" >/dev/null
-          deploy/cloud/release/last-record.sh cloud-production.yml "$RUNNER_TEMP/production" >/dev/null ||
-            decide true "production kept no record yet"
-          staged="$RUNNER_TEMP/staging/release.yaml" running="$RUNNER_TEMP/production/release.yaml"
-          # A follower runs what staging deployed for it, one image per
-          # commit: another image is the only change there is.
-          for c in $followers; do
-            if [ "$(yq ".components.\"$c\".image" "$staged")" != "$(yq ".components.\"$c\".image" "$running")" ]; then
-              decide true "${c} follows main, and staging's newest run deployed another build of it"
-            fi
-          done
-          decide false "staging's newest run changed nothing production follows"
-
   deploy:
-    needs: plan
-    if: needs.plan.outputs.deploy == 'true'
+    if: github.repository == 'zitadel/nextgen' && vars.CLOUD_PRODUCTION == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: production
@@ -106,7 +54,6 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      actions: read
       id-token: write
     steps:
       # main's newest release file and values, whatever commit started the
@@ -118,15 +65,6 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      # What a component that follows main deploys. Without a record
-      # (they expire after 90 days) only a file that pins everything deploys.
-      - name: Find what staging runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          deploy/cloud/release/last-record.sh cloud-staging.yml "$RUNNER_TEMP/staging" ||
-            echo "::warning::no staging run kept a record: a component that follows main cannot deploy"
-
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
@@ -135,7 +73,6 @@ jobs:
       - name: Deploy
         id: deploy
         env:
-          STAGED_RECORD: ${{ runner.temp }}/staging/release.yaml
           CHECK_ADDRESS: ${{ vars.CLOUD_PRODUCTION_ADDRESS }}
           RECORD: ${{ runner.temp }}/release.yaml
         run: deploy/cloud/release/deploy.sh production "$RELEASE"

@@ -15,8 +15,7 @@
 # deployer, mikefarah yq v4, jq, curl and node.
 #
 # In order, stopping at the first failure:
-#   1. reads the file and resolves each component: a branch to the commit
-#      STAGED_RECORD names for it (production: what staging deployed), else
+#   1. reads the file and resolves each component: a branch (staging only)
 #      to MAIN_HEAD, else to MAIN_REF's tip; a version to its tag
 #      v<version>; every commit must be on main, and its image is the one
 #      main's build tagged main-<commit> in the release registry;
@@ -29,22 +28,20 @@
 #      still uses (a contract step it is not ready for; CONTRACT_CHECK=warn,
 #      staging's, only warns). After the job it checks the environment: the
 #      running release, on the new schema;
-#   5. with KEEP_TAG_PREFIX (production), tags every pinned image so the
-#      registry keeps it;
+#   5. with KEEP_TAG_PREFIX (production), tags every image so the registry
+#      keeps it;
 #   6. replaces the server, then cloud-functions, docs and website side by
-#      side; a service whose spec is unchanged and healthy stays as it is;
-#   7. checks that each service serves its image with all traffic on its
-#      newest revision, and checks the environment again.
+#      side; a healthy service that already serves this spec and image stays
+#      as it is;
+#   7. checks the environment again.
 #
 # RELEASE_JOB=always|skip overrides step 4's choice. ALLOW_CONTRACT_ROLLBACK=1
 # rolls back past a contract step anyway (README.md, "Rollback").
 # CHECK_ADDRESS=<ip> checks the environment at that address instead of where
 # DNS points URL's host: a load balancer its domain does not point at yet.
 #
-# DRY_RUN=1 stops after step 2, without Cloud Run. With it:
-#   PLACEHOLDER_IMAGES=1  asks no registry: placeholder digests;
-#   TEMPLATES=<dir>       renders these templates and checks no commit in
-#                         git (a test of the working tree's templates).
+# DRY_RUN=1 stops after step 2, without Cloud Run. With it,
+# PLACEHOLDER_IMAGES=1 asks no registry: placeholder digests.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -57,8 +54,8 @@ env_file="$here/../$target/env.sh"
 
 die() { echo "$*" >&2; exit 65; }
 dry="${DRY_RUN:-}"
-if [ -n "${PLACEHOLDER_IMAGES:-}${TEMPLATES:-}" ] && [ "$dry" != 1 ]; then
-  echo "PLACEHOLDER_IMAGES and TEMPLATES are for DRY_RUN=1 only" >&2
+if [ -n "${PLACEHOLDER_IMAGES:-}" ] && [ "$dry" != 1 ]; then
+  echo "PLACEHOLDER_IMAGES is for DRY_RUN=1 only" >&2
   exit 64
 fi
 if ! yq --version 2>/dev/null | grep -q 'mikefarah'; then
@@ -89,31 +86,20 @@ resolve() { # component
     "branch ") value="$(yq ".components.\"$c\".branch" "$release")"
       # Only main's builds go to the release registry.
       [ "$value" = main ] || die "$release: $c follows branch '$value'; only main's builds are released"
-      if [ -n "${STAGED_RECORD:-}" ]; then
-        # Per component, so a build staging holds back stays back here too.
-        [ -f "$STAGED_RECORD" ] || die "$release: $c follows main, but there is no record of what staging runs ($STAGED_RECORD)"
-        sha="$(yq ".components.\"$c\".commit // \"\"" "$STAGED_RECORD")"
-        [ -n "$sha" ] || die "$release: $c follows main, but $STAGED_RECORD names no commit for it"
-      else
-        sha="${MAIN_HEAD:-}"
-      fi
-      if [ -z "$sha" ]; then
-        [ -n "${TEMPLATES:-}" ] && die "$release: $c follows main; set MAIN_HEAD"
-        sha="$(git rev-parse --verify "${main_ref}^{commit}")"
-      fi ;;
+      # Each production deploy waits for its reviewer, so the file names
+      # what to approve: following main would ask on every push.
+      [ "$ENV_NAME" != production ] || die "$release: $c follows a branch; production names a commit or a version"
+      sha="${MAIN_HEAD:-$(git rev-parse --verify "${main_ref}^{commit}")}" ;;
     "commit ") value="$(yq ".components.\"$c\".commit" "$release")"; sha="$value" ;;
     "version ") value="$(yq ".components.\"$c\".version" "$release")"
-      [ -z "${TEMPLATES:-}" ] || die "$release: $c names a version, which TEMPLATES cannot resolve"
       sha="$(git rev-parse --verify --quiet "refs/tags/v${value#v}^{commit}")" ||
         die "$release: $c's version $value has no tag v${value#v}" ;;
     *) die "$release: $c needs exactly one of branch, commit or version" ;;
   esac
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "$release: $c resolves to '$sha', not a full commit id"
-  if [ -z "${TEMPLATES:-}" ]; then
-    # Images, templates and migrations come from main only.
-    git merge-base --is-ancestor "$sha" "$main_ref" 2>/dev/null ||
-      die "$release: $c's commit $sha is not on $main_ref"
-  fi
+  # Images, templates and migrations come from main only.
+  git merge-base --is-ancestor "$sha" "$main_ref" 2>/dev/null ||
+    die "$release: $c's commit $sha is not on $main_ref"
   follows[$c]="${kind% } ${value}"
   commit[$c]="$sha"
 }
@@ -149,7 +135,6 @@ yq -e '.' "$RECORD" >/dev/null
 # 2. Render each component with its own commit's templates; the release job
 # with the server's.
 templates() { # commit -> a directory holding that commit's deploy/cloud/release
-  if [ -n "${TEMPLATES:-}" ]; then echo "$TEMPLATES"; return; fi
   local dir="$out/templates/$1"
   if [ ! -d "$dir" ]; then
     mkdir -p "$dir"
@@ -285,12 +270,10 @@ else
   fi
 fi
 
-# 5. Images production pins stay in the registry however old they get
-# (deploy/cloud/base/release.tf). Not a component that follows a branch: it
-# rolls with every build, and the tag would keep them all.
+# 5. Images production runs stay in the registry however old they get
+# (deploy/cloud/base/release.tf).
 if [ -n "${KEEP_TAG_PREFIX:-}" ]; then
   for c in "${components[@]}"; do
-    [[ "${follows[$c]}" != branch\ * ]] || continue
     name="${image[$c]%@*}" tag="${KEEP_TAG_PREFIX}-${commit[$c]}"
     gcloud artifacts docker tags add "${image[$c]}" "$name:$tag" --quiet 2>/dev/null ||
       [ "$(gcloud artifacts docker images describe "$name:$tag" --format='value(image_summary.digest)')" = "${image[$c]#*@}" ] ||
@@ -303,8 +286,9 @@ fi
 roll() { # component
   local c="$1" state healthy
   state="$(gcloud run services describe "$c" "${gc[@]}" --format=json 2>/dev/null || echo '{}')"
-  healthy="$(jq -r '
-    ([.status.conditions[]? | select(.type == "Ready")][0].status == "True")
+  healthy="$(jq -r --arg image "${image[$c]}" '
+    (.spec.template.spec.containers[0].image == $image)
+    and ([.status.conditions[]? | select(.type == "Ready")][0].status == "True")
     and (.status.latestReadyRevisionName == .status.latestCreatedRevisionName)
     and (([.status.traffic[]? | select(.latestRevision == true) | .percent] | add // 0) == 100)' <<<"$state")"
   if [ "$(jq -r '.metadata.annotations."release.zitadel.com/spec" // ""' <<<"$state")" = "$(want_hash "$c")" ]; then
@@ -312,7 +296,8 @@ roll() { # component
       echo "$c: unchanged"
       return 0
     fi
-    # Same spec, but its newest revision failed: a new revision tries again.
+    # Same spec, but its newest revision failed, or someone rolled another
+    # image by hand: a new revision puts the release back.
     yq -i ".spec.template.metadata.annotations.\"release.zitadel.com/attempt\" = \"$(date -u +%Y%m%dT%H%M%SZ)\"" "$out/$c.yaml"
   fi
   echo "$c: rolling"
@@ -332,20 +317,6 @@ for i in "${!web[@]}"; do
 done
 [ "$failed" = 0 ] || die "a service failed to roll"
 
-# 7. What serves is what the release names.
-for c in "${components[@]}"; do
-  state="$(gcloud run services describe "$c" "${gc[@]}" --format=json)"
-  got="$(jq -r '.spec.template.spec.containers[0].image' <<<"$state")"
-  ready="$(jq -r '[.status.conditions[] | select(.type == "Ready")][0].status' <<<"$state")"
-  latest="$(jq -r '.status.latestReadyRevisionName == .status.latestCreatedRevisionName' <<<"$state")"
-  traffic="$(jq -r '[.status.traffic[] | select(.latestRevision == true) | .percent] | add // 0' <<<"$state")"
-  if [ "$got" != "${image[$c]}" ] || [ "$ready" != "True" ] || [ "$latest" != "true" ] || [ "$traffic" != "100" ]; then
-    echo "$c: image $got (want ${image[$c]}), ready $ready, latest revision ready $latest, traffic on latest ${traffic}%" >&2
-    failed=1
-  else
-    echo "$c: serves $(jq -r '.status.latestReadyRevisionName' <<<"$state") (${commit[$c]:0:12})"
-  fi
-done
-[ "$failed" = 0 ] || exit 1
+# 7. gcloud waited for each new revision to serve; the environment answers.
 smoke "after the roll"
 cat "$RECORD"
