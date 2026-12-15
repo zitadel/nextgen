@@ -229,7 +229,7 @@ func (s *AssertionGrantService) member(ctx context.Context, input AssertionGrant
 			},
 		},
 	}, UserQueryOptions{
-		AttributeKeys:        []string{"email"},
+		SkipAttributes:       true,
 		Attributes:           []domain.Attribute{{Key: "email", Value: input.Email}},
 		UniqueAttributesOnly: true,
 	})
