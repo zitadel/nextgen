@@ -330,6 +330,8 @@
 - What to do about a failure is written once, in the `WORDINGS` table of
   `src/cli/core/advice.ts`: one row per `reason`, applied by `BaseCommand`
   through `wordedError`. A reason with no row, or with two, fails typecheck.
+  A row is a plain `{ hint, next }` or the name of a function below the table, typed to its
+  package's error class; write no function inline.
 - Add a condition by adding its reason to the package's union, raising it with the facts the
   hint needs, writing its row, and adding a row to `tests/unit/cli/core/advice.test.ts`.
 - Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
