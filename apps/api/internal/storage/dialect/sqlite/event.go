@@ -131,6 +131,25 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	return nil
 }
 
+// InsertEvents implements [service.EventStatements].
+func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event) error {
+	if len(list) == 0 {
+		return nil
+	}
+	if len(list) == 1 {
+		return e.InsertEvent(ctx, list[0])
+	}
+	return withTransaction(ctx, e.client, func(ctx context.Context, client queryExecutor) error {
+		tx := newEventStatements(client)
+		for _, ev := range list {
+			if err := tx.InsertEvent(ctx, ev); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // GetEventByID implements [service.EventStatements].
 func (e eventStatements) GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error) {
 	var compiler statementCompiler

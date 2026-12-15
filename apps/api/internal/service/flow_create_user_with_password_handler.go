@@ -99,6 +99,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 	recordFactorsAction := &recordAttemptFactorsAction{
 		projectID: in.ProjectID,
 		attemptID: in.State.AuthAttemptID,
+		userID:    userID,
 		factors: []domain.AuthFactor{
 			&domain.AuthFactorUser{UserID: userID},
 			&domain.AuthFactorPassword{},
@@ -137,7 +138,9 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 type recordAttemptFactorsAction struct {
 	projectID string
 	attemptID string
-	factors   []domain.AuthFactor
+	// userID is the user the factors belong to.
+	userID  string
+	factors []domain.AuthFactor
 }
 
 func (a *recordAttemptFactorsAction) Prepare(context.Context) error { return nil }
@@ -148,7 +151,13 @@ func (a *recordAttemptFactorsAction) Apply(ctx context.Context, stmts AllStateme
 		return fmt.Errorf("record attempt factors: %w", err)
 	}
 	for _, factor := range a.factors {
-		if _, err := recordDirectAuthFactor(ctx, stmts, attempt, factor); err != nil {
+		_, err := recordDirectAuthFactor(ctx, stmts, attempt, factor, a.userID)
+		// A concurrent request verified a factor for another user on the
+		// attempt: the sign-up cannot take it over, so the flow restarts.
+		if errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+			return domain.ErrFlowRestartRequired().WithParent(err)
+		}
+		if err != nil {
 			return fmt.Errorf("record attempt factors: %w", err)
 		}
 	}

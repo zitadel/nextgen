@@ -115,7 +115,7 @@ func (f *ssoResolverFixture) expectNoRevisionOrLinkRead() {
 
 func (f *ssoResolverFixture) expectNoFactorWrites() {
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 }
 
 // expectParked wires the reads LoadParked makes up to the link lookup.
@@ -617,7 +617,9 @@ func TestFlowSSOIdentityResolver_BindLinked_WritesBothFactorsAndDeletes(t *testi
 		return "ch-new", nil
 	}
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any(), gomock.Any()).DoAndReturn(func(ctx context.Context, projectID, attemptID string, factor domain.AuthFactor, _ string) (string, error) {
+		return record(ctx, projectID, attemptID, factor)
+	})
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).Times(2)
 
 	require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
@@ -678,7 +680,7 @@ func TestFlowSSOIdentityResolver_BindLinked_ConcurrentBindRestartsWithoutReread(
 		f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).
 			Return("", database.NewUniqueError("checks", "", nil)),
 	)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Times(0)
 
 	err := f.resolver.BindLinked(t.Context(), bindInput())
@@ -700,7 +702,7 @@ func TestFlowSSOIdentityResolver_BindLinked_SameUserAlreadyBoundSkipsUserFactor(
 	)
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID,
-		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID}).Return("ch-sso", nil)
+		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID}, gomock.Any()).Return("ch-sso", nil)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).Times(1)
 
 	require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
@@ -726,7 +728,7 @@ func TestFlowSSOIdentityResolver_BindCollision_WritesUserFactorOnlyAndKeepsRow(t
 	)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 	f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 	require.NoError(t, f.resolver.BindCollision(t.Context(), collisionInput("user-9")))
 	assert.Equal(t, []domain.AuthFactor{&domain.AuthFactorUser{UserID: "user-9"}}, written)
@@ -813,7 +815,9 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 						return nil
 					}),
 				f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record),
-				f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record),
+				f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any(), gomock.Any()).DoAndReturn(func(ctx context.Context, projectID, attemptID string, factor domain.AuthFactor, _ string) (string, error) {
+					return record(ctx, projectID, attemptID, factor)
+				}),
 			)
 			gomock.InOrder(calls...)
 
@@ -997,7 +1001,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_EmitsIdentityLinkCreated(t *testin
 	f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(nil)
 	f.expectAttempt(parkedAttempt(parkedResult()))
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).Return("ch-user", nil)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).Return("ch-sso", nil)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any(), gomock.Any()).Return("ch-sso", nil)
 
 	_, err := f.resolver.CreateLinked(t.Context(), createInput())
 	require.NoError(t, err)
