@@ -38,7 +38,7 @@ func (h *Harness) RegisterPasskey(t testing.TB, projectID, userID, passkeyName s
 	attempt, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: projectID})
 	require.NoError(t, err)
 	for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {
-		_, err = h.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor)
+		_, err = h.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor, userID)
 		require.NoError(t, err)
 	}
 

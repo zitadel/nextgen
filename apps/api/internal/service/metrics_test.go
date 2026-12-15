@@ -173,7 +173,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			}
 			switch tc.wantOutcome {
 			case metrics.AuthSuccess:
-				stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+				stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 			case metrics.AuthBusy:
 				// Neither succeeded nor failed is recorded.
 			default:

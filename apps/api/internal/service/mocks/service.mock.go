@@ -326,17 +326,17 @@ func (c *MockAllStatementsAuthAttemptChallengeFailedCall) DoAndReturn(f func(con
 }
 
 // AuthAttemptChallengeSucceeded mocks base method.
-func (m *MockAllStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error {
+func (m *MockAllStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AuthAttemptChallengeSucceeded", ctx, projectID, authAttemptID, factor, challengeID)
+	ret := m.ctrl.Call(m, "AuthAttemptChallengeSucceeded", ctx, projectID, authAttemptID, factor, challengeID, userID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // AuthAttemptChallengeSucceeded indicates an expected call of AuthAttemptChallengeSucceeded.
-func (mr *MockAllStatementsMockRecorder) AuthAttemptChallengeSucceeded(ctx, projectID, authAttemptID, factor, challengeID any) *MockAllStatementsAuthAttemptChallengeSucceededCall {
+func (mr *MockAllStatementsMockRecorder) AuthAttemptChallengeSucceeded(ctx, projectID, authAttemptID, factor, challengeID, userID any) *MockAllStatementsAuthAttemptChallengeSucceededCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthAttemptChallengeSucceeded", reflect.TypeOf((*MockAllStatements)(nil).AuthAttemptChallengeSucceeded), ctx, projectID, authAttemptID, factor, challengeID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthAttemptChallengeSucceeded", reflect.TypeOf((*MockAllStatements)(nil).AuthAttemptChallengeSucceeded), ctx, projectID, authAttemptID, factor, challengeID, userID)
 	return &MockAllStatementsAuthAttemptChallengeSucceededCall{Call: call}
 }
 
@@ -352,13 +352,13 @@ func (c *MockAllStatementsAuthAttemptChallengeSucceededCall) Return(arg0 error) 
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsAuthAttemptChallengeSucceededCall) Do(f func(context.Context, string, string, domain.AuthFactor, string) error) *MockAllStatementsAuthAttemptChallengeSucceededCall {
+func (c *MockAllStatementsAuthAttemptChallengeSucceededCall) Do(f func(context.Context, string, string, domain.AuthFactor, string, string) error) *MockAllStatementsAuthAttemptChallengeSucceededCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsAuthAttemptChallengeSucceededCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor, string) error) *MockAllStatementsAuthAttemptChallengeSucceededCall {
+func (c *MockAllStatementsAuthAttemptChallengeSucceededCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor, string, string) error) *MockAllStatementsAuthAttemptChallengeSucceededCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -9935,18 +9935,18 @@ func (c *MockAllStatementsSetAuthAttemptChallengeCall) DoAndReturn(f func(contex
 }
 
 // SetAuthAttemptFactor mocks base method.
-func (m *MockAllStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
+func (m *MockAllStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetAuthAttemptFactor", ctx, projectID, authAttemptID, factor)
+	ret := m.ctrl.Call(m, "SetAuthAttemptFactor", ctx, projectID, authAttemptID, factor, userID)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SetAuthAttemptFactor indicates an expected call of SetAuthAttemptFactor.
-func (mr *MockAllStatementsMockRecorder) SetAuthAttemptFactor(ctx, projectID, authAttemptID, factor any) *MockAllStatementsSetAuthAttemptFactorCall {
+func (mr *MockAllStatementsMockRecorder) SetAuthAttemptFactor(ctx, projectID, authAttemptID, factor, userID any) *MockAllStatementsSetAuthAttemptFactorCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAuthAttemptFactor", reflect.TypeOf((*MockAllStatements)(nil).SetAuthAttemptFactor), ctx, projectID, authAttemptID, factor)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAuthAttemptFactor", reflect.TypeOf((*MockAllStatements)(nil).SetAuthAttemptFactor), ctx, projectID, authAttemptID, factor, userID)
 	return &MockAllStatementsSetAuthAttemptFactorCall{Call: call}
 }
 
@@ -9962,13 +9962,13 @@ func (c *MockAllStatementsSetAuthAttemptFactorCall) Return(checkID string, err e
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsSetAuthAttemptFactorCall) Do(f func(context.Context, string, string, domain.AuthFactor) (string, error)) *MockAllStatementsSetAuthAttemptFactorCall {
+func (c *MockAllStatementsSetAuthAttemptFactorCall) Do(f func(context.Context, string, string, domain.AuthFactor, string) (string, error)) *MockAllStatementsSetAuthAttemptFactorCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsSetAuthAttemptFactorCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor) (string, error)) *MockAllStatementsSetAuthAttemptFactorCall {
+func (c *MockAllStatementsSetAuthAttemptFactorCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor, string) (string, error)) *MockAllStatementsSetAuthAttemptFactorCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -13836,17 +13836,17 @@ func (c *MockAuthAttemptStatementsAuthAttemptChallengeFailedCall) DoAndReturn(f 
 }
 
 // AuthAttemptChallengeSucceeded mocks base method.
-func (m *MockAuthAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error {
+func (m *MockAuthAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AuthAttemptChallengeSucceeded", ctx, projectID, authAttemptID, factor, challengeID)
+	ret := m.ctrl.Call(m, "AuthAttemptChallengeSucceeded", ctx, projectID, authAttemptID, factor, challengeID, userID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // AuthAttemptChallengeSucceeded indicates an expected call of AuthAttemptChallengeSucceeded.
-func (mr *MockAuthAttemptStatementsMockRecorder) AuthAttemptChallengeSucceeded(ctx, projectID, authAttemptID, factor, challengeID any) *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall {
+func (mr *MockAuthAttemptStatementsMockRecorder) AuthAttemptChallengeSucceeded(ctx, projectID, authAttemptID, factor, challengeID, userID any) *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthAttemptChallengeSucceeded", reflect.TypeOf((*MockAuthAttemptStatements)(nil).AuthAttemptChallengeSucceeded), ctx, projectID, authAttemptID, factor, challengeID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthAttemptChallengeSucceeded", reflect.TypeOf((*MockAuthAttemptStatements)(nil).AuthAttemptChallengeSucceeded), ctx, projectID, authAttemptID, factor, challengeID, userID)
 	return &MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall{Call: call}
 }
 
@@ -13862,13 +13862,13 @@ func (c *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall) Return(arg0
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall) Do(f func(context.Context, string, string, domain.AuthFactor, string) error) *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall {
+func (c *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall) Do(f func(context.Context, string, string, domain.AuthFactor, string, string) error) *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor, string) error) *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall {
+func (c *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor, string, string) error) *MockAuthAttemptStatementsAuthAttemptChallengeSucceededCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -14293,18 +14293,18 @@ func (c *MockAuthAttemptStatementsSetAuthAttemptChallengeCall) DoAndReturn(f fun
 }
 
 // SetAuthAttemptFactor mocks base method.
-func (m *MockAuthAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
+func (m *MockAuthAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetAuthAttemptFactor", ctx, projectID, authAttemptID, factor)
+	ret := m.ctrl.Call(m, "SetAuthAttemptFactor", ctx, projectID, authAttemptID, factor, userID)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SetAuthAttemptFactor indicates an expected call of SetAuthAttemptFactor.
-func (mr *MockAuthAttemptStatementsMockRecorder) SetAuthAttemptFactor(ctx, projectID, authAttemptID, factor any) *MockAuthAttemptStatementsSetAuthAttemptFactorCall {
+func (mr *MockAuthAttemptStatementsMockRecorder) SetAuthAttemptFactor(ctx, projectID, authAttemptID, factor, userID any) *MockAuthAttemptStatementsSetAuthAttemptFactorCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAuthAttemptFactor", reflect.TypeOf((*MockAuthAttemptStatements)(nil).SetAuthAttemptFactor), ctx, projectID, authAttemptID, factor)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAuthAttemptFactor", reflect.TypeOf((*MockAuthAttemptStatements)(nil).SetAuthAttemptFactor), ctx, projectID, authAttemptID, factor, userID)
 	return &MockAuthAttemptStatementsSetAuthAttemptFactorCall{Call: call}
 }
 
@@ -14320,13 +14320,13 @@ func (c *MockAuthAttemptStatementsSetAuthAttemptFactorCall) Return(checkID strin
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthAttemptStatementsSetAuthAttemptFactorCall) Do(f func(context.Context, string, string, domain.AuthFactor) (string, error)) *MockAuthAttemptStatementsSetAuthAttemptFactorCall {
+func (c *MockAuthAttemptStatementsSetAuthAttemptFactorCall) Do(f func(context.Context, string, string, domain.AuthFactor, string) (string, error)) *MockAuthAttemptStatementsSetAuthAttemptFactorCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthAttemptStatementsSetAuthAttemptFactorCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor) (string, error)) *MockAuthAttemptStatementsSetAuthAttemptFactorCall {
+func (c *MockAuthAttemptStatementsSetAuthAttemptFactorCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor, string) (string, error)) *MockAuthAttemptStatementsSetAuthAttemptFactorCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

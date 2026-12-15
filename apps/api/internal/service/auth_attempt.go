@@ -687,13 +687,16 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 				return err
 			}
 		}
-		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, input.ProjectID, input.AttemptID, factor, challenge.GetID()); err != nil {
+		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, input.ProjectID, input.AttemptID, factor, challenge.GetID(), checkUserID(attempt, factor)); err != nil {
 			return err
 		}
 		return emitAuthCheck(ctx, tx.Statements(), attempt, challenge, factor)
 	})
 	if err != nil {
 		invalidateRequestAttemptCache(ctx)
+		if guarded := attemptUserGuardError(err); guarded != nil {
+			return nil, guarded
+		}
 		// A provisional registration's create-user action can lose the
 		// uniqueness race inside the transaction. Surfacing the stable code
 		// explicitly also puts user.already_exists into the generated error
@@ -762,14 +765,28 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 // emits its auth.check.succeeded event, inside the caller's transaction. A
 // direct write is legitimate only when the fact was just established by other
 // verified means in the same transaction: a created user during sign-up, or a
-// user resolved cryptographically from a discoverable assertion.
-func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor) (string, error) {
+// user resolved cryptographically from a discoverable assertion. userID is
+// the user the factor belongs to; storage refuses the write with a
+// [*database.GuardError] when the attempt's user does not allow it.
+func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor, userID string) (string, error) {
 	invalidateRequestAttemptCache(ctx)
-	checkID, err := stmts.SetAuthAttemptFactor(ctx, attempt.ProjectID, attempt.ID, factor)
+	checkID, err := stmts.SetAuthAttemptFactor(ctx, attempt.ProjectID, attempt.ID, factor, userID)
 	if err != nil {
 		return "", err
 	}
 	return checkID, emitDirectAuthFactor(ctx, stmts, attempt, factor, checkID)
+}
+
+// attemptUserGuardError answers a factor write storage refused because the
+// attempt's user does not allow it as the in-memory checks do
+// ([domain.AuthAttempt.PrepareUserVerification]): the attempt this request
+// read was stale, a concurrent request verified a factor for another user.
+// It returns nil for any other error.
+func attemptUserGuardError(err error) error {
+	if !errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+		return nil
+	}
+	return domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("The user must not be changed after it was authenticated.")
 }
 
 // emitDirectAuthFactor records the audit event for a factor written without a
@@ -1177,7 +1194,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		if userFactor == nil && verification.UserID != "" {
 			resolvedUser := attempt.SetUserFactor(&domain.User{ID: verification.UserID})
 			txExtra = func(ctx context.Context, stmts AllStatements) error {
-				_, err := recordDirectAuthFactor(ctx, stmts, attempt, resolvedUser)
+				_, err := recordDirectAuthFactor(ctx, stmts, attempt, resolvedUser, resolvedUser.UserID)
 				return err
 			}
 		}
@@ -1236,7 +1253,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			factor.PasskeyID = newPasskey.ID
 			factor.Name = newPasskey.Name
 			if !hadUserFactor {
-				if _, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor); err != nil {
+				if _, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor, userFactor.UserID); err != nil {
 					return err
 				}
 			}
@@ -1294,7 +1311,7 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 	// the ceremony non-provisional.
 	userFactor := attempt.SetUserFactor(&domain.User{ID: input.UserID})
 	if err := s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		_, err := recordDirectAuthFactor(ctx, tx.Statements(), attempt, userFactor)
+		_, err := recordDirectAuthFactor(ctx, tx.Statements(), attempt, userFactor, userFactor.UserID)
 		return err
 	}); err != nil {
 		return nil, err
@@ -1368,7 +1385,7 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 				return err
 			}
 		}
-		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, attempt.ProjectID, attempt.ID, factor, challenge.GetID()); err != nil {
+		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, attempt.ProjectID, attempt.ID, factor, challenge.GetID(), checkUserID(attempt, factor)); err != nil {
 			return err
 		}
 		if err := emitAuthCheck(ctx, tx.Statements(), attempt, challenge, factor); err != nil {
@@ -1381,6 +1398,10 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 		return tx.Statements().DeleteAuthAttemptByID(ctx, attempt.ProjectID, attempt.ID)
 	})
 	if err != nil {
+		invalidateRequestAttemptCache(ctx)
+		if guarded := attemptUserGuardError(err); guarded != nil {
+			return nil, guarded
+		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
 		}
