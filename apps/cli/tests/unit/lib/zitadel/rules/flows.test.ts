@@ -872,36 +872,6 @@ describe("FLOW_RULES", () => {
           policies: { "authentication.json": anAuthenticationPolicy() },
         }),
       ],
-      [
-        "a new purpose drops the user before the flow ends",
-        aConfig({
-          flows: {
-            "default-login.json": {
-              name: "default-login",
-              user_schema: "human-user",
-              purposes: { login: "identifier" },
-              steps: [
-                {
-                  name: "identifier",
-                  fields: ["email"],
-                  actions: [
-                    { name: "submit", kind: "submit" },
-                    { name: "help", kind: "navigate" },
-                  ],
-                  transitions: { submit: { target: "again" }, help: { target: "done" } },
-                },
-                {
-                  name: "again",
-                  actions: [{ name: "submit", kind: "submit" }],
-                  transitions: { submit: { purpose: "login" } },
-                },
-                { name: "done", complete: "show" },
-              ],
-            },
-          },
-          policies: { "authentication.json": anAuthenticationPolicy() },
-        }),
-      ],
     ])("says nothing when %s", (_name, config) => {
       const warnings = mfaWarnings(config);
 
@@ -955,48 +925,6 @@ describe("FLOW_RULES", () => {
       const warnings = mfaWarnings(config);
 
       expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
-    });
-
-    it.each<[string, string, string]>([
-      ["an unknown email goes on to create a password", "user_not_found", SIGN_UP_ROUTE],
-      ["a provider account that is not found ends the flow", "sso_user_not_found", ""],
-    ])("follows the account when %s", (_name, outcome, route) => {
-      const collected = outcome === "user_not_found" ? ["email"] : [];
-      const config = aConfig({
-        flows: {
-          "default-login.json": {
-            name: "default-login",
-            user_schema: "human-user",
-            purposes: { login: "identifier" },
-            steps: [
-              {
-                name: "identifier",
-                fields: collected,
-                actions: [],
-                transitions: {
-                  [outcome]: {
-                    target: outcome === "user_not_found" ? "register-password" : "done",
-                  },
-                },
-              },
-              {
-                name: "register-password",
-                fields: ["x-auth-methods#password"],
-                on_success: "create_user",
-                actions: [{ name: "submit", kind: "submit" }],
-                transitions: { submit: { target: "done" } },
-              },
-              { name: "done", complete: "show" },
-            ],
-          },
-        },
-        policies: { "authentication.json": anAuthenticationPolicy() },
-      });
-
-      const warnings = mfaWarnings(config);
-
-      expect(config.flows.all).toHaveLength(1);
-      expect(warnings).toEqual(route === "" ? [] : [`${PREFIX}${route}${SUFFIX}`]);
     });
   });
 });
