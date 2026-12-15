@@ -58,9 +58,6 @@ import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
 import TeamMemberAdd from "./cli/commands/team/member/add";
 import TeamMemberRm from "./cli/commands/team/member/rm";
-import TeamRoleGet from "./cli/commands/team/role/get";
-import TeamRoleRm from "./cli/commands/team/role/rm";
-import TeamRoleSet from "./cli/commands/team/role/set";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
 import VariableList from "./cli/commands/variable/list";
@@ -140,9 +137,6 @@ export const WORKFLOW_COMMANDS = {
   "settings:oauth:enable": SettingsOauthEnable,
   "team:member:add": TeamMemberAdd,
   "team:member:rm": TeamMemberRm,
-  "team:role:get": TeamRoleGet,
-  "team:role:set": TeamRoleSet,
-  "team:role:rm": TeamRoleRm,
   "variable:set": VariableSet,
   "variable:get": VariableGet,
   "variable:list": VariableList,

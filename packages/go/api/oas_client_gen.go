@@ -1196,12 +1196,12 @@ type Invoker interface {
 	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
 	// ([ADR 099] §2).
 	//
-	// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-	// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-	// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+	// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
+	// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
+	// `admin` from the last active admin of a team that holds a project answers `409 proj.last_owner`.
 	//
-	// The platform's own `deleteTeamRole`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
+	// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+	// holds no team roles.
 	//
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	//
@@ -1287,19 +1287,6 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
-	// DeleteTeamRole invokes deleteTeamRole operation.
-	//
-	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-	// ([ADR 099] §2).
-	//
-	// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-	// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-	// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
-	//
-	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-	//
-	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-	DeleteTeamRole(ctx context.Context, params DeleteTeamRoleParams) (DeleteTeamRoleRes, error)
 	// DeleteUser invokes deleteUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
@@ -2065,8 +2052,8 @@ type Invoker interface {
 	//
 	// The caller needs to read the team.
 	//
-	// The platform's own `getTeamRole`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
+	// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+	// holds no team roles.
 	//
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	//
@@ -2268,18 +2255,6 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
-	// GetTeamRole invokes getTeamRole operation.
-	//
-	// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-	// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
-	// `404 team.member_not_found`.
-	//
-	// The caller needs to read the team.
-	//
-	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-	//
-	// GET /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-	GetTeamRole(ctx context.Context, params GetTeamRoleParams) (GetTeamRoleRes, error)
 	// GetUser invokes getUser operation.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
@@ -4083,21 +4058,21 @@ type Invoker interface {
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
 	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
 	//
-	// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-	// On the deployment's platform project, a team that holds a project is changed by its admins and
-	// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
+	// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
+	// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
+	// `team_admins_only`).
 	//
 	// The request is idempotent: setting the role a member holds answers `200` with it and changes
 	// nothing. A change revokes the old role assignment and makes a new one, with a
 	// `role_assignment.deleted` and a `role_assignment.created` event.
 	//
 	// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-	// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-	// project answers `409 proj.last_owner`, which names those projects: make another member the team's
+	// `createPlatformTeamMembership` first. Taking `admin` from the last active admin of a team that holds
+	// a project answers `409 proj.last_owner`, which names those projects: make another member the team's
 	// admin first.
 	//
-	// The platform's own `setTeamRole`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
+	// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+	// holds no team roles.
 	//
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	//
@@ -4181,28 +4156,6 @@ type Invoker interface {
 	//
 	// PATCH /platform/variables
 	SetPlatformVariables(ctx context.Context, request UpdateVariablesRequest, params SetPlatformVariablesParams) (SetPlatformVariablesRes, error)
-	// SetTeamRole invokes setTeamRole operation.
-	//
-	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
-	//
-	// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-	// On the deployment's platform project, a team that holds a project is changed by its admins and
-	// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
-	//
-	// The request is idempotent: setting the role a member holds answers `200` with it and changes
-	// nothing. A change revokes the old role assignment and makes a new one, with a
-	// `role_assignment.deleted` and a `role_assignment.created` event.
-	//
-	// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-	// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-	// project answers `409 proj.last_owner`, which names those projects: make another member the team's
-	// admin first.
-	//
-	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-	//
-	// PUT /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-	SetTeamRole(ctx context.Context, request *SetTeamRoleRequest, params SetTeamRoleParams) (SetTeamRoleRes, error)
 	// SetUserPassword invokes setUserPassword operation.
 	//
 	// Sets a user's password, hashed with the project's current password hashing policy.
@@ -11663,12 +11616,12 @@ func (c *Client) sendDeletePlatformTeamMembership(ctx context.Context, params De
 // Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
 // ([ADR 099] §2).
 //
-// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
+// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
+// `admin` from the last active admin of a team that holds a project answers `409 proj.last_owner`.
 //
-// The platform's own `deleteTeamRole`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
+// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+// holds no team roles.
 //
 // DELETE /platform/teams/{team_id}/memberships/{user_id}/role
 //
@@ -12542,204 +12495,6 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 
 	stage = "DecodeResponse"
 	result, err := decodeDeleteTeamMembershipResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// DeleteTeamRole invokes deleteTeamRole operation.
-//
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
-//
-// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
-//
-// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-//
-// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-func (c *Client) DeleteTeamRole(ctx context.Context, params DeleteTeamRoleParams) (DeleteTeamRoleRes, error) {
-	res, err := c.sendDeleteTeamRole(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendDeleteTeamRole(ctx context.Context, params DeleteTeamRoleParams) (res DeleteTeamRoleRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("deleteTeamRole"),
-		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, DeleteTeamRoleOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [7]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/teams/"
-	{
-		// Encode "team_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "team_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.TeamID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/memberships/"
-	{
-		// Encode "user_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "user_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.UserID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[5] = encoded
-	}
-	pathParts[6] = "/role"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "DELETE", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, DeleteTeamRoleOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, DeleteTeamRoleOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeDeleteTeamRoleResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -20299,8 +20054,8 @@ func (c *Client) sendGetPlatformTeam(ctx context.Context, params GetPlatformTeam
 //
 // The caller needs to read the team.
 //
-// The platform's own `getTeamRole`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
+// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+// holds no team roles.
 //
 // GET /platform/teams/{team_id}/memberships/{user_id}/role
 //
@@ -22775,203 +22530,6 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 
 	stage = "DecodeResponse"
 	result, err := decodeGetTeamResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetTeamRole invokes getTeamRole operation.
-//
-// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
-// `404 team.member_not_found`.
-//
-// The caller needs to read the team.
-//
-// GET /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-//
-// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-func (c *Client) GetTeamRole(ctx context.Context, params GetTeamRoleParams) (GetTeamRoleRes, error) {
-	res, err := c.sendGetTeamRole(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetTeamRole(ctx context.Context, params GetTeamRoleParams) (res GetTeamRoleRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getTeamRole"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetTeamRoleOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [7]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/teams/"
-	{
-		// Encode "team_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "team_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.TeamID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/memberships/"
-	{
-		// Encode "user_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "user_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.UserID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[5] = encoded
-	}
-	pathParts[6] = "/role"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetTeamRoleOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetTeamRoleOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetTeamRoleResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -41678,21 +41236,21 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
 // they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
 //
-// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-// On the deployment's platform project, a team that holds a project is changed by its admins and
-// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
+// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
+// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
+// `team_admins_only`).
 //
 // The request is idempotent: setting the role a member holds answers `200` with it and changes
 // nothing. A change revokes the old role assignment and makes a new one, with a
 // `role_assignment.deleted` and a `role_assignment.created` event.
 //
 // A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-// project answers `409 proj.last_owner`, which names those projects: make another member the team's
+// `createPlatformTeamMembership` first. Taking `admin` from the last active admin of a team that holds
+// a project answers `409 proj.last_owner`, which names those projects: make another member the team's
 // admin first.
 //
-// The platform's own `setTeamRole`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
+// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+// holds no team roles.
 //
 // PUT /platform/teams/{team_id}/memberships/{user_id}/role
 //
@@ -42245,225 +41803,6 @@ func (c *Client) sendSetPlatformVariables(ctx context.Context, request UpdateVar
 
 	stage = "DecodeResponse"
 	result, err := decodeSetPlatformVariablesResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// SetTeamRole invokes setTeamRole operation.
-//
-// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
-//
-// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-// On the deployment's platform project, a team that holds a project is changed by its admins and
-// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
-//
-// The request is idempotent: setting the role a member holds answers `200` with it and changes
-// nothing. A change revokes the old role assignment and makes a new one, with a
-// `role_assignment.deleted` and a `role_assignment.created` event.
-//
-// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-// project answers `409 proj.last_owner`, which names those projects: make another member the team's
-// admin first.
-//
-// PUT /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-//
-// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-func (c *Client) SetTeamRole(ctx context.Context, request *SetTeamRoleRequest, params SetTeamRoleParams) (SetTeamRoleRes, error) {
-	res, err := c.sendSetTeamRole(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendSetTeamRole(ctx context.Context, request *SetTeamRoleRequest, params SetTeamRoleParams) (res SetTeamRoleRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("setTeamRole"),
-		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, SetTeamRoleOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [7]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/teams/"
-	{
-		// Encode "team_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "team_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.TeamID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/memberships/"
-	{
-		// Encode "user_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "user_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.UserID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[5] = encoded
-	}
-	pathParts[6] = "/role"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "PUT", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeSetTeamRoleRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, SetTeamRoleOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, SetTeamRoleOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeSetTeamRoleResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

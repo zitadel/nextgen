@@ -265,15 +265,12 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
     "personal-access-token/revoke",
   ],
   // A membership has a team and a user for its key and no list or get of its
-  // own, so it is added and removed by these rather than by the registry, and
-  // so is the role a member holds on the team (ADR 099 §1). The platform's
-  // teams have the same commands under `platform`, which run its twins.
+  // own, so it is added and removed by these rather than by the registry. The
+  // platform's teams have the same commands under `platform`, which run its
+  // twins, and only they hold roles a member holds on the team (ADR 099 §1).
   teamMemberships: [
     "team/member/add",
     "team/member/rm",
-    "team/role/get",
-    "team/role/set",
-    "team/role/rm",
     "platform/team/member/add",
     "platform/team/member/rm",
     "platform/team/role/get",

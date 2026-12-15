@@ -277,10 +277,6 @@ type DeleteTeamMembershipRes interface {
 	deleteTeamMembershipRes()
 }
 
-type DeleteTeamRoleRes interface {
-	deleteTeamRoleRes()
-}
-
 type DeleteUserRes interface {
 	deleteUserRes()
 }
@@ -559,10 +555,6 @@ type GetSessionRes interface {
 
 type GetTeamRes interface {
 	getTeamRes()
-}
-
-type GetTeamRoleRes interface {
-	getTeamRoleRes()
 }
 
 type GetUserPasswordStateRes interface {
@@ -1083,10 +1075,6 @@ type SetPlatformUserPasswordRes interface {
 
 type SetPlatformVariablesRes interface {
 	setPlatformVariablesRes()
-}
-
-type SetTeamRoleRes interface {
-	setTeamRoleRes()
 }
 
 type SetUserPasswordRes interface {

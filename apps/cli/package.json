@@ -64,9 +64,6 @@
       "team:member": {
         "description": "Add and remove team members."
       },
-      "team:role": {
-        "description": "Give team members admin, editor or viewer on a team."
-      },
       "session": {
         "description": "View and revoke sessions."
       },

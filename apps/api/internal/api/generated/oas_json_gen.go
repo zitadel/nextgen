@@ -49042,6 +49042,485 @@ func (s *DeletePlatformAdminNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes DeletePlatformTeamRoleBadRequest as json.
+func (s DeletePlatformTeamRoleBadRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s DeletePlatformTeamRoleBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case EvtInvalidDeletePlatformTeamRoleBadRequest:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidDeletePlatformTeamRoleBadRequest:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes DeletePlatformTeamRoleBadRequest from json.
+func (s *DeletePlatformTeamRoleBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeletePlatformTeamRoleBadRequest to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "evt.invalid":
+					s.Type = EvtInvalidDeletePlatformTeamRoleBadRequest
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidDeletePlatformTeamRoleBadRequest
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case EvtInvalidDeletePlatformTeamRoleBadRequest:
+		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidDeletePlatformTeamRoleBadRequest:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DeletePlatformTeamRoleBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeletePlatformTeamRoleBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeletePlatformTeamRoleConflict as json.
+func (s DeletePlatformTeamRoleConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s DeletePlatformTeamRoleConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case ProjLastOwnerDeletePlatformTeamRoleConflict:
+		e.FieldStart("code")
+		e.Str("proj.last_owner")
+		{
+			s := s.ProjLastOwner
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TeamLastAdminDeletePlatformTeamRoleConflict:
+		e.FieldStart("code")
+		e.Str("team.last_admin")
+		{
+			s := s.TeamLastAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes DeletePlatformTeamRoleConflict from json.
+func (s *DeletePlatformTeamRoleConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeletePlatformTeamRoleConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "proj.last_owner":
+					s.Type = ProjLastOwnerDeletePlatformTeamRoleConflict
+					found = true
+				case "team.last_admin":
+					s.Type = TeamLastAdminDeletePlatformTeamRoleConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case ProjLastOwnerDeletePlatformTeamRoleConflict:
+		if err := s.ProjLastOwner.Decode(d); err != nil {
+			return err
+		}
+	case TeamLastAdminDeletePlatformTeamRoleConflict:
+		if err := s.TeamLastAdmin.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DeletePlatformTeamRoleConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeletePlatformTeamRoleConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeletePlatformTeamRoleForbidden as json.
+func (s DeletePlatformTeamRoleForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s DeletePlatformTeamRoleForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthCsrfInvalidDeletePlatformTeamRoleForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthScopeInsufficientDeletePlatformTeamRoleForbidden:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TeamPermissionDeniedDeletePlatformTeamRoleForbidden:
+		e.FieldStart("code")
+		e.Str("team.permission_denied")
+		{
+			s := s.TeamPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes DeletePlatformTeamRoleForbidden from json.
+func (s *DeletePlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeletePlatformTeamRoleForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidDeletePlatformTeamRoleForbidden
+					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientDeletePlatformTeamRoleForbidden
+					found = true
+				case "team.permission_denied":
+					s.Type = TeamPermissionDeniedDeletePlatformTeamRoleForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthCsrfInvalidDeletePlatformTeamRoleForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientDeletePlatformTeamRoleForbidden:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case TeamPermissionDeniedDeletePlatformTeamRoleForbidden:
+		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DeletePlatformTeamRoleForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeletePlatformTeamRoleForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DeletePlatformTeamRoleNotFound as json.
+func (s DeletePlatformTeamRoleNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s DeletePlatformTeamRoleNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case TeamTeamNotFoundDeletePlatformTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("team.team_not_found")
+		{
+			s := s.TeamTeamNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserNotFoundDeletePlatformTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("user.not_found")
+		{
+			s := s.UserNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes DeletePlatformTeamRoleNotFound from json.
+func (s *DeletePlatformTeamRoleNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DeletePlatformTeamRoleNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "team.team_not_found":
+					s.Type = TeamTeamNotFoundDeletePlatformTeamRoleNotFound
+					found = true
+				case "user.not_found":
+					s.Type = UserNotFoundDeletePlatformTeamRoleNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case TeamTeamNotFoundDeletePlatformTeamRoleNotFound:
+		if err := s.TeamTeamNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserNotFoundDeletePlatformTeamRoleNotFound:
+		if err := s.UserNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DeletePlatformTeamRoleNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DeletePlatformTeamRoleNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes DeleteRoleAssignmentBadRequest as json.
 func (s DeleteRoleAssignmentBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -49905,508 +50384,6 @@ func (s DeleteTeamMembershipNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *DeleteTeamMembershipNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DeleteTeamRoleBadRequest as json.
-func (s DeleteTeamRoleBadRequest) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s DeleteTeamRoleBadRequest) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case EvtInvalidDeleteTeamRoleBadRequest:
-		e.FieldStart("code")
-		e.Str("evt.invalid")
-		{
-			s := s.EvtInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ReqInvalidDeleteTeamRoleBadRequest:
-		e.FieldStart("code")
-		e.Str("req.invalid")
-		{
-			s := s.ReqInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes DeleteTeamRoleBadRequest from json.
-func (s *DeleteTeamRoleBadRequest) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DeleteTeamRoleBadRequest to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "evt.invalid":
-					s.Type = EvtInvalidDeleteTeamRoleBadRequest
-					found = true
-				case "req.invalid":
-					s.Type = ReqInvalidDeleteTeamRoleBadRequest
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case EvtInvalidDeleteTeamRoleBadRequest:
-		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case ReqInvalidDeleteTeamRoleBadRequest:
-		if err := s.ReqInvalid.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DeleteTeamRoleBadRequest) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DeleteTeamRoleBadRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DeleteTeamRoleConflict as json.
-func (s DeleteTeamRoleConflict) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s DeleteTeamRoleConflict) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case ProjLastOwnerDeleteTeamRoleConflict:
-		e.FieldStart("code")
-		e.Str("proj.last_owner")
-		{
-			s := s.ProjLastOwner
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TeamLastAdminDeleteTeamRoleConflict:
-		e.FieldStart("code")
-		e.Str("team.last_admin")
-		{
-			s := s.TeamLastAdmin
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes DeleteTeamRoleConflict from json.
-func (s *DeleteTeamRoleConflict) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DeleteTeamRoleConflict to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "proj.last_owner":
-					s.Type = ProjLastOwnerDeleteTeamRoleConflict
-					found = true
-				case "team.last_admin":
-					s.Type = TeamLastAdminDeleteTeamRoleConflict
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case ProjLastOwnerDeleteTeamRoleConflict:
-		if err := s.ProjLastOwner.Decode(d); err != nil {
-			return err
-		}
-	case TeamLastAdminDeleteTeamRoleConflict:
-		if err := s.TeamLastAdmin.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DeleteTeamRoleConflict) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DeleteTeamRoleConflict) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DeleteTeamRoleForbidden as json.
-func (s DeleteTeamRoleForbidden) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s DeleteTeamRoleForbidden) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case AuthCsrfInvalidDeleteTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("auth.csrf_invalid")
-		{
-			s := s.AuthCsrfInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case AuthProjectMismatchDeleteTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("auth.project_mismatch")
-		{
-			s := s.AuthProjectMismatch
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case AuthScopeInsufficientDeleteTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TeamPermissionDeniedDeleteTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("team.permission_denied")
-		{
-			s := s.TeamPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes DeleteTeamRoleForbidden from json.
-func (s *DeleteTeamRoleForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DeleteTeamRoleForbidden to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "auth.csrf_invalid":
-					s.Type = AuthCsrfInvalidDeleteTeamRoleForbidden
-					found = true
-				case "auth.project_mismatch":
-					s.Type = AuthProjectMismatchDeleteTeamRoleForbidden
-					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientDeleteTeamRoleForbidden
-					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedDeleteTeamRoleForbidden
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case AuthCsrfInvalidDeleteTeamRoleForbidden:
-		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
-			return err
-		}
-	case AuthProjectMismatchDeleteTeamRoleForbidden:
-		if err := s.AuthProjectMismatch.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientDeleteTeamRoleForbidden:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
-	case TeamPermissionDeniedDeleteTeamRoleForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DeleteTeamRoleForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DeleteTeamRoleForbidden) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DeleteTeamRoleNotFound as json.
-func (s DeleteTeamRoleNotFound) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s DeleteTeamRoleNotFound) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case TeamTeamNotFoundDeleteTeamRoleNotFound:
-		e.FieldStart("code")
-		e.Str("team.team_not_found")
-		{
-			s := s.TeamTeamNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserNotFoundDeleteTeamRoleNotFound:
-		e.FieldStart("code")
-		e.Str("user.not_found")
-		{
-			s := s.UserNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes DeleteTeamRoleNotFound from json.
-func (s *DeleteTeamRoleNotFound) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DeleteTeamRoleNotFound to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "team.team_not_found":
-					s.Type = TeamTeamNotFoundDeleteTeamRoleNotFound
-					found = true
-				case "user.not_found":
-					s.Type = UserNotFoundDeleteTeamRoleNotFound
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case TeamTeamNotFoundDeleteTeamRoleNotFound:
-		if err := s.TeamTeamNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserNotFoundDeleteTeamRoleNotFound:
-		if err := s.UserNotFound.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DeleteTeamRoleNotFound) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DeleteTeamRoleNotFound) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -85495,6 +85472,257 @@ func (s *GetPlatformFlowStepNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetPlatformTeamRoleForbidden as json.
+func (s GetPlatformTeamRoleForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetPlatformTeamRoleForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthScopeInsufficientGetPlatformTeamRoleForbidden:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TeamPermissionDeniedGetPlatformTeamRoleForbidden:
+		e.FieldStart("code")
+		e.Str("team.permission_denied")
+		{
+			s := s.TeamPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetPlatformTeamRoleForbidden from json.
+func (s *GetPlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetPlatformTeamRoleForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientGetPlatformTeamRoleForbidden
+					found = true
+				case "team.permission_denied":
+					s.Type = TeamPermissionDeniedGetPlatformTeamRoleForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthScopeInsufficientGetPlatformTeamRoleForbidden:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case TeamPermissionDeniedGetPlatformTeamRoleForbidden:
+		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetPlatformTeamRoleForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetPlatformTeamRoleForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetPlatformTeamRoleNotFound as json.
+func (s GetPlatformTeamRoleNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetPlatformTeamRoleNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case TeamMemberNotFoundGetPlatformTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("team.member_not_found")
+		{
+			s := s.TeamMemberNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TeamTeamNotFoundGetPlatformTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("team.team_not_found")
+		{
+			s := s.TeamTeamNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TeamRoleNotFoundGetPlatformTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("team.role_not_found")
+		{
+			s := s.TeamRoleNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetPlatformTeamRoleNotFound from json.
+func (s *GetPlatformTeamRoleNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetPlatformTeamRoleNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "team.member_not_found":
+					s.Type = TeamMemberNotFoundGetPlatformTeamRoleNotFound
+					found = true
+				case "team.team_not_found":
+					s.Type = TeamTeamNotFoundGetPlatformTeamRoleNotFound
+					found = true
+				case "team.role_not_found":
+					s.Type = TeamRoleNotFoundGetPlatformTeamRoleNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case TeamMemberNotFoundGetPlatformTeamRoleNotFound:
+		if err := s.TeamMemberNotFound.Decode(d); err != nil {
+			return err
+		}
+	case TeamTeamNotFoundGetPlatformTeamRoleNotFound:
+		if err := s.TeamTeamNotFound.Decode(d); err != nil {
+			return err
+		}
+	case TeamRoleNotFoundGetPlatformTeamRoleNotFound:
+		if err := s.TeamRoleNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetPlatformTeamRoleNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetPlatformTeamRoleNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetPolicyForbidden as json.
 func (s GetPolicyForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -87771,280 +87999,6 @@ func (s GetTeamNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetTeamNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes GetTeamRoleForbidden as json.
-func (s GetTeamRoleForbidden) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetTeamRoleForbidden) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case AuthProjectMismatchGetTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("auth.project_mismatch")
-		{
-			s := s.AuthProjectMismatch
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case AuthScopeInsufficientGetTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("auth.scope_insufficient")
-		{
-			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TeamPermissionDeniedGetTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("team.permission_denied")
-		{
-			s := s.TeamPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetTeamRoleForbidden from json.
-func (s *GetTeamRoleForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetTeamRoleForbidden to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "auth.project_mismatch":
-					s.Type = AuthProjectMismatchGetTeamRoleForbidden
-					found = true
-				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientGetTeamRoleForbidden
-					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedGetTeamRoleForbidden
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case AuthProjectMismatchGetTeamRoleForbidden:
-		if err := s.AuthProjectMismatch.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientGetTeamRoleForbidden:
-		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
-	case TeamPermissionDeniedGetTeamRoleForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetTeamRoleForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetTeamRoleForbidden) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes GetTeamRoleNotFound as json.
-func (s GetTeamRoleNotFound) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case TeamMemberNotFoundGetTeamRoleNotFound:
-		e.FieldStart("code")
-		e.Str("team.member_not_found")
-		{
-			s := s.TeamMemberNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TeamTeamNotFoundGetTeamRoleNotFound:
-		e.FieldStart("code")
-		e.Str("team.team_not_found")
-		{
-			s := s.TeamTeamNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TeamRoleNotFoundGetTeamRoleNotFound:
-		e.FieldStart("code")
-		e.Str("team.role_not_found")
-		{
-			s := s.TeamRoleNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetTeamRoleNotFound from json.
-func (s *GetTeamRoleNotFound) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetTeamRoleNotFound to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "team.member_not_found":
-					s.Type = TeamMemberNotFoundGetTeamRoleNotFound
-					found = true
-				case "team.team_not_found":
-					s.Type = TeamTeamNotFoundGetTeamRoleNotFound
-					found = true
-				case "team.role_not_found":
-					s.Type = TeamRoleNotFoundGetTeamRoleNotFound
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case TeamMemberNotFoundGetTeamRoleNotFound:
-		if err := s.TeamMemberNotFound.Decode(d); err != nil {
-			return err
-		}
-	case TeamTeamNotFoundGetTeamRoleNotFound:
-		if err := s.TeamTeamNotFound.Decode(d); err != nil {
-			return err
-		}
-	case TeamRoleNotFoundGetTeamRoleNotFound:
-		if err := s.TeamRoleNotFound.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetTeamRoleNotFound) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetTeamRoleNotFound) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -181813,16 +181767,16 @@ func (s *SessionWithTokenResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes SetTeamRoleBadRequest as json.
-func (s SetTeamRoleBadRequest) Encode(e *jx.Encoder) {
+// Encode encodes SetPlatformTeamRoleBadRequest as json.
+func (s SetPlatformTeamRoleBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
-func (s SetTeamRoleBadRequest) encodeFields(e *jx.Encoder) {
+func (s SetPlatformTeamRoleBadRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case EvtInvalidSetTeamRoleBadRequest:
+	case EvtInvalidSetPlatformTeamRoleBadRequest:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
@@ -181838,7 +181792,7 @@ func (s SetTeamRoleBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ReqInvalidSetTeamRoleBadRequest:
+	case ReqInvalidSetPlatformTeamRoleBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
 		{
@@ -181857,10 +181811,10 @@ func (s SetTeamRoleBadRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-// Decode decodes SetTeamRoleBadRequest from json.
-func (s *SetTeamRoleBadRequest) Decode(d *jx.Decoder) error {
+// Decode decodes SetPlatformTeamRoleBadRequest from json.
+func (s *SetPlatformTeamRoleBadRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode SetTeamRoleBadRequest to nil")
+		return errors.New("invalid: unable to decode SetPlatformTeamRoleBadRequest to nil")
 	}
 	// Sum type discriminator.
 	if typ := d.Next(); typ != jx.Object {
@@ -181881,10 +181835,10 @@ func (s *SetTeamRoleBadRequest) Decode(d *jx.Decoder) error {
 				}
 				switch typ {
 				case "evt.invalid":
-					s.Type = EvtInvalidSetTeamRoleBadRequest
+					s.Type = EvtInvalidSetPlatformTeamRoleBadRequest
 					found = true
 				case "req.invalid":
-					s.Type = ReqInvalidSetTeamRoleBadRequest
+					s.Type = ReqInvalidSetPlatformTeamRoleBadRequest
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -181900,11 +181854,11 @@ func (s *SetTeamRoleBadRequest) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case EvtInvalidSetTeamRoleBadRequest:
+	case EvtInvalidSetPlatformTeamRoleBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
-	case ReqInvalidSetTeamRoleBadRequest:
+	case ReqInvalidSetPlatformTeamRoleBadRequest:
 		if err := s.ReqInvalid.Decode(d); err != nil {
 			return err
 		}
@@ -181915,28 +181869,28 @@ func (s *SetTeamRoleBadRequest) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s SetTeamRoleBadRequest) MarshalJSON() ([]byte, error) {
+func (s SetPlatformTeamRoleBadRequest) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SetTeamRoleBadRequest) UnmarshalJSON(data []byte) error {
+func (s *SetPlatformTeamRoleBadRequest) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes SetTeamRoleConflict as json.
-func (s SetTeamRoleConflict) Encode(e *jx.Encoder) {
+// Encode encodes SetPlatformTeamRoleConflict as json.
+func (s SetPlatformTeamRoleConflict) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
-func (s SetTeamRoleConflict) encodeFields(e *jx.Encoder) {
+func (s SetPlatformTeamRoleConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case ProjLastOwnerSetTeamRoleConflict:
+	case ProjLastOwnerSetPlatformTeamRoleConflict:
 		e.FieldStart("code")
 		e.Str("proj.last_owner")
 		{
@@ -181952,7 +181906,7 @@ func (s SetTeamRoleConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamLastAdminSetTeamRoleConflict:
+	case TeamLastAdminSetPlatformTeamRoleConflict:
 		e.FieldStart("code")
 		e.Str("team.last_admin")
 		{
@@ -181968,7 +181922,7 @@ func (s SetTeamRoleConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamUserNotActiveSetTeamRoleConflict:
+	case TeamUserNotActiveSetPlatformTeamRoleConflict:
 		e.FieldStart("code")
 		e.Str("team.user_not_active")
 		{
@@ -181987,10 +181941,10 @@ func (s SetTeamRoleConflict) encodeFields(e *jx.Encoder) {
 	}
 }
 
-// Decode decodes SetTeamRoleConflict from json.
-func (s *SetTeamRoleConflict) Decode(d *jx.Decoder) error {
+// Decode decodes SetPlatformTeamRoleConflict from json.
+func (s *SetPlatformTeamRoleConflict) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode SetTeamRoleConflict to nil")
+		return errors.New("invalid: unable to decode SetPlatformTeamRoleConflict to nil")
 	}
 	// Sum type discriminator.
 	if typ := d.Next(); typ != jx.Object {
@@ -182011,13 +181965,13 @@ func (s *SetTeamRoleConflict) Decode(d *jx.Decoder) error {
 				}
 				switch typ {
 				case "proj.last_owner":
-					s.Type = ProjLastOwnerSetTeamRoleConflict
+					s.Type = ProjLastOwnerSetPlatformTeamRoleConflict
 					found = true
 				case "team.last_admin":
-					s.Type = TeamLastAdminSetTeamRoleConflict
+					s.Type = TeamLastAdminSetPlatformTeamRoleConflict
 					found = true
 				case "team.user_not_active":
-					s.Type = TeamUserNotActiveSetTeamRoleConflict
+					s.Type = TeamUserNotActiveSetPlatformTeamRoleConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -182033,15 +181987,15 @@ func (s *SetTeamRoleConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case ProjLastOwnerSetTeamRoleConflict:
+	case ProjLastOwnerSetPlatformTeamRoleConflict:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
 			return err
 		}
-	case TeamLastAdminSetTeamRoleConflict:
+	case TeamLastAdminSetPlatformTeamRoleConflict:
 		if err := s.TeamLastAdmin.Decode(d); err != nil {
 			return err
 		}
-	case TeamUserNotActiveSetTeamRoleConflict:
+	case TeamUserNotActiveSetPlatformTeamRoleConflict:
 		if err := s.TeamUserNotActive.Decode(d); err != nil {
 			return err
 		}
@@ -182052,28 +182006,28 @@ func (s *SetTeamRoleConflict) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s SetTeamRoleConflict) MarshalJSON() ([]byte, error) {
+func (s SetPlatformTeamRoleConflict) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SetTeamRoleConflict) UnmarshalJSON(data []byte) error {
+func (s *SetPlatformTeamRoleConflict) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes SetTeamRoleForbidden as json.
-func (s SetTeamRoleForbidden) Encode(e *jx.Encoder) {
+// Encode encodes SetPlatformTeamRoleForbidden as json.
+func (s SetPlatformTeamRoleForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
-func (s SetTeamRoleForbidden) encodeFields(e *jx.Encoder) {
+func (s SetPlatformTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthCsrfInvalidSetTeamRoleForbidden:
+	case AuthCsrfInvalidSetPlatformTeamRoleForbidden:
 		e.FieldStart("code")
 		e.Str("auth.csrf_invalid")
 		{
@@ -182089,23 +182043,7 @@ func (s SetTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthProjectMismatchSetTeamRoleForbidden:
-		e.FieldStart("code")
-		e.Str("auth.project_mismatch")
-		{
-			s := s.AuthProjectMismatch
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case AuthScopeInsufficientSetTeamRoleForbidden:
+	case AuthScopeInsufficientSetPlatformTeamRoleForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
 		{
@@ -182121,7 +182059,7 @@ func (s SetTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedSetTeamRoleForbidden:
+	case TeamPermissionDeniedSetPlatformTeamRoleForbidden:
 		e.FieldStart("code")
 		e.Str("team.permission_denied")
 		{
@@ -182140,10 +182078,10 @@ func (s SetTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 	}
 }
 
-// Decode decodes SetTeamRoleForbidden from json.
-func (s *SetTeamRoleForbidden) Decode(d *jx.Decoder) error {
+// Decode decodes SetPlatformTeamRoleForbidden from json.
+func (s *SetPlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode SetTeamRoleForbidden to nil")
+		return errors.New("invalid: unable to decode SetPlatformTeamRoleForbidden to nil")
 	}
 	// Sum type discriminator.
 	if typ := d.Next(); typ != jx.Object {
@@ -182164,16 +182102,13 @@ func (s *SetTeamRoleForbidden) Decode(d *jx.Decoder) error {
 				}
 				switch typ {
 				case "auth.csrf_invalid":
-					s.Type = AuthCsrfInvalidSetTeamRoleForbidden
-					found = true
-				case "auth.project_mismatch":
-					s.Type = AuthProjectMismatchSetTeamRoleForbidden
+					s.Type = AuthCsrfInvalidSetPlatformTeamRoleForbidden
 					found = true
 				case "auth.scope_insufficient":
-					s.Type = AuthScopeInsufficientSetTeamRoleForbidden
+					s.Type = AuthScopeInsufficientSetPlatformTeamRoleForbidden
 					found = true
 				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedSetTeamRoleForbidden
+					s.Type = TeamPermissionDeniedSetPlatformTeamRoleForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -182189,19 +182124,15 @@ func (s *SetTeamRoleForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthCsrfInvalidSetTeamRoleForbidden:
+	case AuthCsrfInvalidSetPlatformTeamRoleForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
 		}
-	case AuthProjectMismatchSetTeamRoleForbidden:
-		if err := s.AuthProjectMismatch.Decode(d); err != nil {
-			return err
-		}
-	case AuthScopeInsufficientSetTeamRoleForbidden:
+	case AuthScopeInsufficientSetPlatformTeamRoleForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedSetTeamRoleForbidden:
+	case TeamPermissionDeniedSetPlatformTeamRoleForbidden:
 		if err := s.TeamPermissionDenied.Decode(d); err != nil {
 			return err
 		}
@@ -182212,28 +182143,28 @@ func (s *SetTeamRoleForbidden) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s SetTeamRoleForbidden) MarshalJSON() ([]byte, error) {
+func (s SetPlatformTeamRoleForbidden) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SetTeamRoleForbidden) UnmarshalJSON(data []byte) error {
+func (s *SetPlatformTeamRoleForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode encodes SetTeamRoleNotFound as json.
-func (s SetTeamRoleNotFound) Encode(e *jx.Encoder) {
+// Encode encodes SetPlatformTeamRoleNotFound as json.
+func (s SetPlatformTeamRoleNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
-func (s SetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
+func (s SetPlatformTeamRoleNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case TeamMemberNotFoundSetTeamRoleNotFound:
+	case TeamMemberNotFoundSetPlatformTeamRoleNotFound:
 		e.FieldStart("code")
 		e.Str("team.member_not_found")
 		{
@@ -182249,7 +182180,7 @@ func (s SetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamTeamNotFoundSetTeamRoleNotFound:
+	case TeamTeamNotFoundSetPlatformTeamRoleNotFound:
 		e.FieldStart("code")
 		e.Str("team.team_not_found")
 		{
@@ -182265,7 +182196,7 @@ func (s SetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserNotFoundSetTeamRoleNotFound:
+	case UserNotFoundSetPlatformTeamRoleNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
 		{
@@ -182284,10 +182215,10 @@ func (s SetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
 	}
 }
 
-// Decode decodes SetTeamRoleNotFound from json.
-func (s *SetTeamRoleNotFound) Decode(d *jx.Decoder) error {
+// Decode decodes SetPlatformTeamRoleNotFound from json.
+func (s *SetPlatformTeamRoleNotFound) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode SetTeamRoleNotFound to nil")
+		return errors.New("invalid: unable to decode SetPlatformTeamRoleNotFound to nil")
 	}
 	// Sum type discriminator.
 	if typ := d.Next(); typ != jx.Object {
@@ -182308,13 +182239,13 @@ func (s *SetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 				}
 				switch typ {
 				case "team.member_not_found":
-					s.Type = TeamMemberNotFoundSetTeamRoleNotFound
+					s.Type = TeamMemberNotFoundSetPlatformTeamRoleNotFound
 					found = true
 				case "team.team_not_found":
-					s.Type = TeamTeamNotFoundSetTeamRoleNotFound
+					s.Type = TeamTeamNotFoundSetPlatformTeamRoleNotFound
 					found = true
 				case "user.not_found":
-					s.Type = UserNotFoundSetTeamRoleNotFound
+					s.Type = UserNotFoundSetPlatformTeamRoleNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -182330,15 +182261,15 @@ func (s *SetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case TeamMemberNotFoundSetTeamRoleNotFound:
+	case TeamMemberNotFoundSetPlatformTeamRoleNotFound:
 		if err := s.TeamMemberNotFound.Decode(d); err != nil {
 			return err
 		}
-	case TeamTeamNotFoundSetTeamRoleNotFound:
+	case TeamTeamNotFoundSetPlatformTeamRoleNotFound:
 		if err := s.TeamTeamNotFound.Decode(d); err != nil {
 			return err
 		}
-	case UserNotFoundSetTeamRoleNotFound:
+	case UserNotFoundSetPlatformTeamRoleNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
 		}
@@ -182349,14 +182280,14 @@ func (s *SetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s SetTeamRoleNotFound) MarshalJSON() ([]byte, error) {
+func (s SetPlatformTeamRoleNotFound) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SetTeamRoleNotFound) UnmarshalJSON(data []byte) error {
+func (s *SetPlatformTeamRoleNotFound) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

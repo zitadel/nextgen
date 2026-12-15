@@ -344,19 +344,6 @@ type DeleteTeamMembershipParams struct {
 	UserID UserID
 }
 
-// DeleteTeamRoleParams is parameters of deleteTeamRole operation.
-type DeleteTeamRoleParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
-	TeamID TeamID
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
-	UserID UserID
-}
-
 // DeleteUserParams is parameters of deleteUser operation.
 type DeleteUserParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -837,19 +824,6 @@ type GetTeamParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID TeamID
-}
-
-// GetTeamRoleParams is parameters of getTeamRole operation.
-type GetTeamRoleParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
-	TeamID TeamID
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
-	UserID UserID
 }
 
 // GetUserParams is parameters of getUser operation.
@@ -1941,19 +1915,6 @@ type SetPlatformUserPasswordParams struct {
 type SetPlatformVariablesParams struct {
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
-}
-
-// SetTeamRoleParams is parameters of setTeamRole operation.
-type SetTeamRoleParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
-	TeamID TeamID
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
-	UserID UserID
 }
 
 // SetUserPasswordParams is parameters of setUserPassword operation.

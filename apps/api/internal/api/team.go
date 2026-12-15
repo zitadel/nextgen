@@ -242,8 +242,25 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	}
 }
 
-// GetTeamRole reads a member's role on a team: reading the team is enough.
-func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams) (api.GetTeamRoleRes, error) {
+// onPlatformTeams holds the lookups of a team role operation to the platform
+// project, as a project's path holds them to its project (PathProject): team
+// roles are the platform's (ADR 099 §1), and a team of any other project is
+// one of that project's tenants, not found here. A server with no platform
+// project has no team roles.
+func (h *Handler) onPlatformTeams(ctx context.Context) (context.Context, error) {
+	if h.platformProjectID == "" {
+		return nil, domain.ErrTeamNotFound()
+	}
+	return withPathProject(ctx, h.platformProjectID), nil
+}
+
+// GetPlatformTeamRole reads a member's role on a team of the platform:
+// reading the team is enough.
+func (h *Handler) GetPlatformTeamRole(ctx context.Context, params api.GetPlatformTeamRoleParams) (api.GetPlatformTeamRoleRes, error) {
+	ctx, err := h.onPlatformTeams(ctx)
+	if err != nil {
+		return nil, err
+	}
 	projectID, err := h.requireTeamRead(ctx, string(params.TeamID))
 	if err != nil {
 		return nil, err
@@ -255,12 +272,16 @@ func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams)
 	return teamRoleResponse(role), nil
 }
 
-// SetTeamRole is held to the team rule adding a member is held to: a role on
-// the team holds on every project the team holds, so a team admin or a
-// platform admin gives it (ADR 099 §2). The owner of a personal team keeps
+// SetPlatformTeamRole is held to the team rule adding a member is held to: a
+// role on the team holds on every project the team holds, so a team admin or
+// a platform admin gives it (ADR 099 §2). The owner of a personal team keeps
 // admin on it: a lesser role for them is refused unless a platform admin
 // asks, since a personal team holds what its owner creates and claims.
-func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetTeamRoleParams) (api.SetTeamRoleRes, error) {
+func (h *Handler) SetPlatformTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetPlatformTeamRoleParams) (api.SetPlatformTeamRoleRes, error) {
+	ctx, err := h.onPlatformTeams(ctx)
+	if err != nil {
+		return nil, err
+	}
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
 		return nil, err
@@ -277,10 +298,14 @@ func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, 
 	return teamRoleResponse(role), nil
 }
 
-// DeleteTeamRole takes a member's role on a team away, held as SetTeamRole is.
-// Like SetTeamRole to a lesser role, it never takes admin from the owner of a
-// personal team: only a platform admin does.
-func (h *Handler) DeleteTeamRole(ctx context.Context, params api.DeleteTeamRoleParams) (api.DeleteTeamRoleRes, error) {
+// DeletePlatformTeamRole takes a member's role on a team away, held as
+// SetPlatformTeamRole is. Like a lesser role, it never takes admin from the
+// owner of a personal team: only a platform admin does.
+func (h *Handler) DeletePlatformTeamRole(ctx context.Context, params api.DeletePlatformTeamRoleParams) (api.DeletePlatformTeamRoleRes, error) {
+	ctx, err := h.onPlatformTeams(ctx)
+	if err != nil {
+		return nil, err
+	}
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
 		return nil, err
@@ -291,7 +316,7 @@ func (h *Handler) DeleteTeamRole(ctx context.Context, params api.DeleteTeamRoleP
 	if err := h.teamService.RemoveRole(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
 		return nil, err
 	}
-	return &api.DeleteTeamRoleNoContent{}, nil
+	return &api.DeletePlatformTeamRoleNoContent{}, nil
 }
 
 func teamRoleResponse(a *domain.AuthzAssignment) *api.TeamRole {

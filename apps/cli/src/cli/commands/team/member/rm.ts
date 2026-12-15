@@ -117,16 +117,12 @@ export default class TeamMemberRm extends Telemetered(
               userId: user.id,
             },
             {
-              next:
-                this.family === "team"
-                  ? {
-                      id: "team:role:set",
-                      args: { team: team.name, user: "<user>", role: "admin" },
-                    }
-                  : {
-                      id: "platform:team:role:set",
-                      args: { team: team.name, user: "<user>", role: "admin" },
-                    },
+              // Only the platform's teams hold roles, so only one of them has
+              // a last admin.
+              next: {
+                id: "platform:team:role:set",
+                args: { team: team.name, user: "<user>", role: "admin" },
+              },
             },
           );
         }

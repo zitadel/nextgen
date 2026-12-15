@@ -1,8 +1,8 @@
 import type {
   CreateTeamMembership201,
+  GetPlatformTeamRole200,
   GetTeam200,
-  GetTeamRole200,
-  SetTeamRoleBodyRole,
+  SetPlatformTeamRoleBodyRole,
 } from "@zitadel/api/generated/model";
 
 import { ApiService } from "@/lib/backend/api-service";
@@ -15,11 +15,15 @@ export type TeamRecord = GetTeam200;
 /** A team membership, as adding a member returns it. */
 export type TeamMembership = CreateTeamMembership201;
 
-/** A member's role on a team, as a read or a change returns it. */
-export type TeamRole = GetTeamRole200;
+/**
+ * A member's role on one of the platform's teams, as a read or a change
+ * returns it. Team roles are the platform's: a team of a customer project is
+ * one of that project's tenants and holds none.
+ */
+export type TeamRole = GetPlatformTeamRole200;
 
 /** The roles a member can hold on a team: `admin`, `editor` or `viewer`. */
-export type TeamRoleName = SetTeamRoleBodyRole;
+export type TeamRoleName = SetPlatformTeamRoleBodyRole;
 
 /** The roles a member can hold on a team, in the order help lists them. */
 export const TEAM_ROLE_NAMES: readonly TeamRoleName[] = ["admin", "editor", "viewer"];
@@ -171,8 +175,10 @@ export class TeamService extends ApiService {
   }
 
   /**
-   * Read the role a member holds on a team. Membership alone gives nothing
-   * (ADR 099 §2), so a member may hold none.
+   * Read the role a member holds on one of the platform's teams. Membership
+   * alone gives nothing (ADR 099 §2), so a member may hold none. Team roles
+   * are the platform's own operations, whatever project the service is bound
+   * to.
    *
    * @param teamId - The team.
    * @param userId - The member.
@@ -182,7 +188,7 @@ export class TeamService extends ApiService {
    */
   async getRole(teamId: string, userId: string): Promise<TeamRole | undefined> {
     try {
-      return await this.client.getTeamRole(this.projectId, teamId, userId);
+      return await this.client.getPlatformTeamRole(teamId, userId);
     } catch (error) {
       if (error instanceof NotFoundError && error.serverCode === "team.role_not_found") {
         return undefined;
@@ -192,8 +198,8 @@ export class TeamService extends ApiService {
   }
 
   /**
-   * Give an active member a role on the team, in place of the one they held.
-   * Idempotent: setting the role they hold changes nothing.
+   * Give an active member a role on one of the platform's teams, in place of
+   * the one they held. Idempotent: setting the role they hold changes nothing.
    *
    * @param teamId - The team.
    * @param userId - The member.
@@ -205,7 +211,7 @@ export class TeamService extends ApiService {
    */
   async setRole(teamId: string, userId: string, role: TeamRoleName): Promise<RoleSetOutcome> {
     try {
-      const held = await this.client.setTeamRole(this.projectId, teamId, userId, { role });
+      const held = await this.client.setPlatformTeamRole(teamId, userId, { role });
       return { outcome: "set", held };
     } catch (error) {
       if (lastAdmin(error)) {
@@ -216,8 +222,8 @@ export class TeamService extends ApiService {
   }
 
   /**
-   * Take a member's role on the team away; they stay a member. Idempotent: a
-   * member who holds no role changes nothing.
+   * Take a member's role on one of the platform's teams away; they stay a
+   * member. Idempotent: a member who holds no role changes nothing.
    *
    * @param teamId - The team.
    * @param userId - The member.
@@ -226,7 +232,7 @@ export class TeamService extends ApiService {
    */
   async removeRole(teamId: string, userId: string): Promise<RoleRemoveOutcome> {
     try {
-      await this.client.deleteTeamRole(this.projectId, teamId, userId);
+      await this.client.deletePlatformTeamRole(teamId, userId);
       return { outcome: "removed" };
     } catch (error) {
       if (lastAdmin(error)) {

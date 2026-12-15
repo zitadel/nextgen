@@ -175,9 +175,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeleteTeamMembershipOperation: []string{
 		"team_membership.delete",
 	},
-	DeleteTeamRoleOperation: []string{
-		"team_membership.write",
-	},
 	DeleteUserOperation: []string{
 		"user.delete",
 	},
@@ -342,9 +339,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetTeamOperation: []string{
 		"team.read",
-	},
-	GetTeamRoleOperation: []string{
-		"team_membership.read",
 	},
 	GetUserOperation: []string{
 		"user.read",
@@ -641,9 +635,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SetPlatformVariablesOperation: []string{
 		"variable.write",
 	},
-	SetTeamRoleOperation: []string{
-		"team_membership.write",
-	},
 	SetUserPasswordOperation: []string{
 		"user.set_password",
 	},
@@ -729,7 +720,6 @@ var operationRolesSessionCookie = map[string][]string{
 	DeletePlatformUserOperation:             []string{},
 	DeleteRoleAssignmentOperation:           []string{},
 	DeleteTeamMembershipOperation:           []string{},
-	DeleteTeamRoleOperation:                 []string{},
 	DeleteUserOperation:                     []string{},
 	EvaluatePlatformPolicyOperation:         []string{},
 	EvaluatePolicyOperation:                 []string{},
@@ -779,7 +769,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetRoleAssignmentOperation:              []string{},
 	GetSchemaOperation:                      []string{},
 	GetTeamOperation:                        []string{},
-	GetTeamRoleOperation:                    []string{},
 	GetUserOperation:                        []string{},
 	GetUserPasswordStateOperation:           []string{},
 	GetVariableOperation:                    []string{},
@@ -849,7 +838,6 @@ var operationRolesSessionCookie = map[string][]string{
 	SearchOperation:                         []string{},
 	SetPlatformTeamRoleOperation:            []string{},
 	SetPlatformUserPasswordOperation:        []string{},
-	SetTeamRoleOperation:                    []string{},
 	SetUserPasswordOperation:                []string{},
 	UpdateMyPlatformUserOperation:           []string{},
 	UpdateMyUserOperation:                   []string{},
