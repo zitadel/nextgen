@@ -10,7 +10,9 @@ resource "google_sql_database_instance" "preview" {
   deletion_protection = true
 
   settings {
-    edition           = "ENTERPRISE_PLUS"
+    edition = "ENTERPRISE_PLUS"
+    # N2 is the only 2-vCPU Enterprise Plus series with a data cache: C4A has
+    # none below 4 vCPU, C4 and C4D none at all.
     tier              = "db-perf-optimized-N-2" # 2 vCPU, 16 GB
     availability_type = "ZONAL"                 # no standby
 
