@@ -83,11 +83,11 @@ func TestCredentialTierOperationsRunTheCoverCheck(t *testing.T) {
 	}
 }
 
-// TestPlatformProjectUsersAreOperatorsOnly holds ADR 094 §4 on the reserved
+// TestPlatformProjectUsersArePlatformAdminsOnly holds ADR 094 §4 on the reserved
 // platform project: another user there is a customer account, so writing
 // their credentials, identifiers or deletion is an operator's alone, an
 // admin of the platform project's included. A user's own account stays theirs.
-func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
+func TestPlatformProjectUsersArePlatformAdminsOnly(t *testing.T) {
 	t.Parallel()
 	platformAdmin := ScopeContext{
 		ProjectID:         domain.PlatformProjectID,
@@ -106,7 +106,7 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
 		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
-		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 		assert.Contains(t, err.Error(), "platform.root_user_id", "the refusal says where a deployment names one")
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
@@ -138,7 +138,7 @@ func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
 		err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
-		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
 
@@ -149,7 +149,7 @@ func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
 		err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
-		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 		var de domain.Error
 		require.True(t, errors.As(err, &de))
 		assert.Contains(t, de.Message, "platform.root_user_id")
@@ -319,7 +319,7 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		mock.ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, teamID).Return(nil, nil)
 		mock.ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&database.ListResult[*domain.User]{Items: []*domain.User{{ID: "user_owned"}}}, nil)
-		assertCoverRefused(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		assertCoverRefused(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
 }
@@ -379,7 +379,7 @@ func TestCoverBoundSaysHowToNameAnOperator(t *testing.T) {
 	}
 	f := newGateFixture(t, true)
 	err := f.handler.requireCovers(t.Context(), nil, nil, ScopeContext{}, teamAccess, held)
-	assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalOperatorsOnly)
+	assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 	var de domain.Error
 	require.True(t, errors.As(err, &de))
 	assert.Contains(t, de.Message, "platform.root_user_id")

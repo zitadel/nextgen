@@ -2,7 +2,7 @@ get:
   operationId: listProjectMembers
   x-zitadel-availability: project
   x-zitadel-agent-note: >-
-    The people who run the deployment, its platform operators, can act on
+    The people who run the deployment, its platform admins, can act on
     every project and are not listed.
   summary: List the members of a project
   # The owning team is defined in ADR 054 §2, its roles in ADR 099 §1. Team
@@ -39,7 +39,7 @@ get:
     role assignments are left out. Like the check, a direct user role assignment requires an
     active user, so a suspended person's direct role assignment is not listed.
 
-    The people who run the deployment, its platform operators, can act on
+    The people who run the deployment, its platform admins, can act on
     every project and are not listed: they hold no role on the project itself.
 
     Every caller who passes the project read check sees every listed person

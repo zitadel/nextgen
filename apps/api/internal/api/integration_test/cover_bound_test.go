@@ -59,7 +59,7 @@ func TestCoverCheckIsBounded(t *testing.T) {
 	harness.SeedProjectAdmin(t, platform.ID, adminID)
 	admin := platformSessionCookie(t, adminID)
 	operatorID := platformUser(t)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	operator := platformSessionCookie(t, operatorID)
 
 	// A dry run changes nothing and answers what the write would.
@@ -80,7 +80,7 @@ func TestCoverCheckIsBounded(t *testing.T) {
 		status, body := reidentify(t, admin, wide)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason, "beyond the limit only an operator acts")
+		assert.Equal(t, domain.AuthzRefusalPlatformAdminsOnly, reason, "beyond the limit only a platform admin acts")
 
 		status, body = reidentify(t, operator, wide)
 		assert.Equal(t, http.StatusOK, status, "an operator covers every target without the walk: %s", body)

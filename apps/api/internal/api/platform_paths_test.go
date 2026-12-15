@@ -331,13 +331,11 @@ func TestPlatformPathsWithoutAPlatformProject(t *testing.T) {
 	}
 }
 
-// TestTheGoClientIsTheProjectFamily: the public Go client
-// (api/.ogen-client.yaml) is generated from every path but the platform's
-// generated twins, which it calls as their project operation with the
-// platform project (go.zitadel.com/zitadel/v5/api PlatformClient). A
-// hand-written /platform path its filter missed would leave the client
-// without that operation.
-func TestTheGoClientIsTheProjectFamily(t *testing.T) {
+// TestTheGoClientHasEveryPath: the public Go client (api/.ogen-client.yaml)
+// is generated from every path of the spec, the platform's included, so the
+// platform's operations are methods of their own (QueryPlatformUsers) and no
+// caller names the platform project.
+func TestTheGoClientHasEveryPath(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "api", ".ogen-client.yaml"))
 	require.NoError(t, err)
@@ -352,19 +350,10 @@ func TestTheGoClientIsTheProjectFamily(t *testing.T) {
 	filter := regexp.MustCompile(cfg.Generator.Filters.PathRegex)
 
 	var doc struct {
-		Paths map[string]map[string]json.RawMessage `json:"paths"`
+		Paths map[string]json.RawMessage `json:"paths"`
 	}
 	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
-	for path, item := range doc.Paths {
-		twin := false
-		for _, raw := range item {
-			var op struct {
-				PlatformOf string `json:"x-zitadel-platform-of"`
-			}
-			if json.Unmarshal(raw, &op) == nil && op.PlatformOf != "" {
-				twin = true
-			}
-		}
-		assert.Equal(t, !twin, filter.MatchString(path), path)
+	for path := range doc.Paths {
+		assert.True(t, filter.MatchString(path), path)
 	}
 }

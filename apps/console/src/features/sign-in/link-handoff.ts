@@ -1,6 +1,6 @@
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import { apiBase } from "@/api/zitadel";
-import { getConsoleProjectId, getPublishableKey } from "@/runtime/runtime";
+import { getConsoleProjectId, getPlatformProjectId, getPublishableKey } from "@/runtime/runtime";
 
 /**
  * Whether this console is served from the developer's own machine, which is
@@ -15,7 +15,7 @@ export function isLoopbackConsole(): boolean {
 /**
  * Exchanges a sign-in link's handoff token for the session
  * cookie, the same `POST /sessions/exchange` the widget calls at the end of a
- * login flow (the client sends the platform's to `/platform/sessions/exchange`).
+ * login flow (`POST /platform/sessions/exchange` for the platform).
  * Failures fall through to the normal sign-in widget.
  */
 export async function exchangeLinkHandoff(handoffToken: string): Promise<void> {
@@ -26,8 +26,11 @@ export async function exchangeLinkHandoff(handoffToken: string): Promise<void> {
   // exchange requires.
   const api = createZitadelApi(new ZitadelClient({ baseUrl: apiBase, token: getPublishableKey() }));
   const body = { handoff_token: handoffToken };
-  await api
-    .exchangeHandoff(projectId, body, { credentials: "include" })
+  const init = { credentials: "include" } as const;
+  await (projectId === getPlatformProjectId()
+    ? api.exchangePlatformHandoff(body, init)
+    : api.exchangeHandoff(projectId, body, init)
+  )
     // Fall through to the widget.
     .catch(() => undefined);
 }

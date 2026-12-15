@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"net/http"
 	"slices"
 	"sync"
 	"testing"
@@ -37,24 +38,24 @@ func TestTeamRole(t *testing.T) {
 	}
 	admin := sessionClient(t, adminID)
 	addTeamMember(t, admin, f.platform.ID, team.ID, adminID)
-	params := func(userID string) api.SetTeamRoleParams {
-		return api.SetTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)}
+	params := func(userID string) api.SetPlatformTeamRoleParams {
+		return api.SetPlatformTeamRoleParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)}
 	}
-	set := func(t *testing.T, client *helpers.ApiClient, userID string, role api.TeamRoleName) api.SetTeamRoleRes {
+	set := func(t *testing.T, client *helpers.ApiClient, userID string, role api.TeamRoleName) api.SetPlatformTeamRoleRes {
 		t.Helper()
-		resp, err := client.SetTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role}, params(userID))
+		resp, err := client.SetPlatformTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role}, params(userID))
 		require.NoError(t, err)
 		return resp
 	}
-	get := func(t *testing.T, client *helpers.ApiClient, userID string) api.GetTeamRoleRes {
+	get := func(t *testing.T, client *helpers.ApiClient, userID string) api.GetPlatformTeamRoleRes {
 		t.Helper()
-		resp, err := client.GetTeamRole(t.Context(), api.GetTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		resp, err := client.GetPlatformTeamRole(t.Context(), api.GetPlatformTeamRoleParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		return resp
 	}
-	remove := func(t *testing.T, client *helpers.ApiClient, userID string) api.DeleteTeamRoleRes {
+	remove := func(t *testing.T, client *helpers.ApiClient, userID string) api.DeletePlatformTeamRoleRes {
 		t.Helper()
-		resp, err := client.DeleteTeamRole(t.Context(), api.DeleteTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		resp, err := client.DeletePlatformTeamRole(t.Context(), api.DeletePlatformTeamRoleParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		return resp
 	}
@@ -111,7 +112,7 @@ func TestTeamRole(t *testing.T) {
 
 	t.Run("a member who is no team admin gives no role", func(t *testing.T) {
 		resp := set(t, member, memberID, api.TeamRoleNameAdmin)
-		assert.IsType(t, &api.SetTeamRoleForbidden{}, resp, string(helpers.MustMarshal(t, resp)))
+		assert.IsType(t, &api.SetPlatformTeamRoleForbidden{}, resp, string(helpers.MustMarshal(t, resp)))
 	})
 
 	t.Run("the last admin keeps admin until another member holds it", func(t *testing.T) {
@@ -130,8 +131,8 @@ func TestTeamRole(t *testing.T) {
 	})
 
 	t.Run("taking the role away leaves the member a member", func(t *testing.T) {
-		assert.IsType(t, &api.DeleteTeamRoleNoContent{}, remove(t, member, adminID))
-		assert.IsType(t, &api.DeleteTeamRoleNoContent{}, remove(t, member, adminID), "taking no role away is a no-op")
+		assert.IsType(t, &api.DeletePlatformTeamRoleNoContent{}, remove(t, member, adminID))
+		assert.IsType(t, &api.DeletePlatformTeamRoleNoContent{}, remove(t, member, adminID), "taking no role away is a no-op")
 		assert.Contains(t, string(helpers.MustMarshal(t, get(t, member, adminID))), "team.role_not_found")
 	})
 
@@ -140,6 +141,32 @@ func TestTeamRole(t *testing.T) {
 		assert.Equal(t, 200, status, body)
 		assert.Contains(t, body, `"role":"viewer"`)
 	})
+}
+
+// TestTeamRoleIsThePlatforms pins that team roles are the platform's (ADR 099
+// §1): a team of a customer project is one of that project's tenants, so the
+// platform's role path does not find it, even for a platform admin, and no
+// project path serves team roles.
+func TestTeamRoleIsThePlatforms(t *testing.T) {
+	t.Parallel()
+	f := newLastOwnerFixture(t)
+	userID, teamID := harness.CreateUserOwnedByTeam(t, f.customer.ID)
+	adminID := platformMember(t, f.platform.ID)
+	grantPlatformAdmin(t, adminID)
+	cookie := platformSessionCookie(t, adminID)
+
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		body := ""
+		if method == http.MethodPut {
+			body = `{"role":"viewer"}`
+		}
+		status, answer := consoleCall(t, cookie, method, "/platform/teams/"+teamID+"/memberships/"+userID+"/role", body)
+		assert.Equal(t, http.StatusNotFound, status, "%s on the platform: %s", method, answer)
+		assert.Contains(t, answer, domain.ErrTeamNotFound().Code, "%s on the platform", method)
+
+		status, answer = consoleCall(t, cookie, method, "/projects/"+f.customer.ID+"/teams/"+teamID+"/memberships/"+userID+"/role", body)
+		assert.Equal(t, http.StatusNotFound, status, "%s on the customer's project: %s", method, answer)
+	}
 }
 
 // Who may change a role, and for whom: only an admin of that team, for an
@@ -165,10 +192,10 @@ func TestTeamRoleGuards(t *testing.T) {
 		addTeamMember(t, admin, f.platform.ID, team.ID, adminID)
 		return team, adminID, admin
 	}
-	set := func(t *testing.T, client *helpers.ApiClient, teamID, userID string, role api.TeamRoleName) api.SetTeamRoleRes {
+	set := func(t *testing.T, client *helpers.ApiClient, teamID, userID string, role api.TeamRoleName) api.SetPlatformTeamRoleRes {
 		t.Helper()
-		resp, err := client.SetTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role},
-			api.SetTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(teamID), UserID: api.UserID(userID)})
+		resp, err := client.SetPlatformTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role},
+			api.SetPlatformTeamRoleParams{TeamID: api.TeamID(teamID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		return resp
 	}
@@ -196,7 +223,7 @@ func TestTeamRoleGuards(t *testing.T) {
 		memberID := platformMember(t, f.platform.ID)
 		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
 		resp := set(t, otherAdmin, team.ID, memberID, api.TeamRoleNameAdmin)
-		assert.IsType(t, &api.SetTeamRoleNotFound{}, resp, "a team the caller cannot read answers as an unknown one: %s", string(helpers.MustMarshal(t, resp)))
+		assert.IsType(t, &api.SetPlatformTeamRoleNotFound{}, resp, "a team the caller cannot read answers as an unknown one: %s", string(helpers.MustMarshal(t, resp)))
 		assert.Empty(t, rolesOn(t, team.ID, memberID))
 	})
 
@@ -208,7 +235,7 @@ func TestTeamRoleGuards(t *testing.T) {
 		_, ok := set(t, admin, team.ID, editorID, api.TeamRoleNameEditor).(*api.TeamRole)
 		require.True(t, ok)
 		resp := set(t, sessionClient(t, editorID), team.ID, editorID, api.TeamRoleNameAdmin)
-		assert.IsType(t, &api.SetTeamRoleForbidden{}, resp, string(helpers.MustMarshal(t, resp)))
+		assert.IsType(t, &api.SetPlatformTeamRoleForbidden{}, resp, string(helpers.MustMarshal(t, resp)))
 		assert.Equal(t, []string{domain.ProjectRoleEditor}, rolesOn(t, team.ID, editorID))
 	})
 
@@ -244,7 +271,7 @@ func TestTeamRoleGuards(t *testing.T) {
 
 		resp := set(t, admin, team.ID, adminID, api.TeamRoleNameEditor)
 		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.last_admin")
-		taken, err := admin.DeleteTeamRole(t.Context(), api.DeleteTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
+		taken, err := admin.DeletePlatformTeamRole(t.Context(), api.DeletePlatformTeamRoleParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
 		require.NoError(t, err)
 		assert.Contains(t, string(helpers.MustMarshal(t, taken)), "team.last_admin")
 		left, err := admin.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
@@ -266,7 +293,7 @@ func TestTeamRoleGuards(t *testing.T) {
 		require.True(t, ok)
 		other := sessionClient(t, otherID)
 
-		answers := make([]api.SetTeamRoleRes, 2)
+		answers := make([]api.SetPlatformTeamRoleRes, 2)
 		var wg sync.WaitGroup
 		wg.Go(func() { answers[0] = set(t, admin, team.ID, otherID, api.TeamRoleNameEditor) })
 		wg.Go(func() { answers[1] = set(t, other, team.ID, adminID, api.TeamRoleNameEditor) })
@@ -287,12 +314,12 @@ func TestTeamRoleGuards(t *testing.T) {
 		memberID := platformMember(t, f.platform.ID)
 		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
 		roles := []api.TeamRoleName{api.TeamRoleNameViewer, api.TeamRoleNameEditor, api.TeamRoleNameViewer, api.TeamRoleNameEditor, api.TeamRoleNameViewer, api.TeamRoleNameViewer}
-		answers := make([]api.SetTeamRoleRes, len(roles))
+		answers := make([]api.SetPlatformTeamRoleRes, len(roles))
 		var wg sync.WaitGroup
 		for i, role := range roles {
 			wg.Go(func() {
-				resp, err := admin.SetTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role},
-					api.SetTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(memberID)})
+				resp, err := admin.SetPlatformTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role},
+					api.SetPlatformTeamRoleParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(memberID)})
 				assert.NoError(t, err)
 				answers[i] = resp
 			})
@@ -308,7 +335,7 @@ func TestTeamRoleGuards(t *testing.T) {
 		t.Parallel()
 		team, adminID, admin := newTeam(t)
 
-		taken, err := admin.DeleteTeamRole(t.Context(), api.DeleteTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
+		taken, err := admin.DeletePlatformTeamRole(t.Context(), api.DeletePlatformTeamRoleParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
 		require.NoError(t, err)
 		assert.Contains(t, string(helpers.MustMarshal(t, taken)), "team.last_admin")
 		assert.Equal(t, []string{domain.ProjectRoleAdmin}, rolesOn(t, team.ID, adminID))

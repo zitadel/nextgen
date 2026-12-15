@@ -64,7 +64,6 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/teams/{team_id}", Project: "/teams/{team_id}"},
 	{Platform: "/platform/teams/{team_id}/memberships", Project: "/teams/{team_id}/memberships"},
 	{Platform: "/platform/teams/{team_id}/memberships/{user_id}", Project: "/teams/{team_id}/memberships/{user_id}"},
-	{Platform: "/platform/teams/{team_id}/memberships/{user_id}/role", Project: "/teams/{team_id}/memberships/{user_id}/role"},
 	{Platform: "/platform/users", Project: "/users"},
 	{Platform: "/platform/users/me", Project: "/users/me"},
 	{Platform: "/platform/users/me/consents", Project: "/users/me/consents"},
@@ -92,10 +91,13 @@ var platformRoutes = []platformRoute{
 // project path serves: a request for one is never put on the platform
 // project's path, even where a twin's template would match it.
 var platformOwnPaths = []string{
+	"/platform/admins",
+	"/platform/admins/{user_id}",
 	"/platform/invitations/accept",
 	"/platform/invitations/lookup",
 	"/platform/invitations/reject",
 	"/platform/search",
+	"/platform/teams/{team_id}/memberships/{user_id}/role",
 	"/platform/users/me/personal_access_tokens",
 	"/platform/users/me/personal_access_tokens/{personal_access_token_id}",
 	"/platform/users/me/projects",

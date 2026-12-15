@@ -70,9 +70,9 @@ delete:
     a project is refused with `409 proj.last_owner`, which names those
     projects: make another member that team's admin first. On the deployment's
     platform project, a team that owns the lifecycle of an active account is
-    deactivated only by an operator (`403 team.permission_denied`, reason
-    `operators_only`). A team is also deactivated by its own
-    admins, and the roles held on it end with it. Nobody but an operator deactivates the
+    deactivated only by a platform admin (`403 team.permission_denied`, reason
+    `platform_admins_only`). A team is also deactivated by its own
+    admins, and the roles held on it end with it. Nobody but a platform admin deactivates the
     personal team sign-up gave a user (reason `personal_team`).
 
     Deactivating a team ends the roles its members hold through it

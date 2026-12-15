@@ -175,9 +175,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeleteTeamMembershipOperation: []string{
 		"team_membership.delete",
 	},
-	DeleteTeamRoleOperation: []string{
-		"team_membership.write",
-	},
 	DeleteUserOperation: []string{
 		"user.delete",
 	},
@@ -343,9 +340,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetTeamOperation: []string{
 		"team.read",
 	},
-	GetTeamRoleOperation: []string{
-		"team_membership.read",
-	},
 	GetUserOperation: []string{
 		"user.read",
 	},
@@ -412,6 +406,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListMyTeamsOperation: []string{
 		"team.read",
+	},
+	ListPlatformAdminsOperation: []string{
+		"platform.read",
 	},
 	ListPlatformBrandingOperation: []string{
 		"branding.read",
@@ -638,9 +635,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SetPlatformVariablesOperation: []string{
 		"variable.write",
 	},
-	SetTeamRoleOperation: []string{
-		"team_membership.write",
-	},
 	SetUserPasswordOperation: []string{
 		"user.set_password",
 	},
@@ -711,6 +705,7 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateDeploymentOperation:               []string{},
 	CreateInvitationOperation:               []string{},
 	CreateMyPersonalAccessTokenOperation:    []string{},
+	CreatePlatformAdminOperation:            []string{},
 	CreatePlatformDeploymentOperation:       []string{},
 	CreatePlatformTeamOperation:             []string{},
 	CreatePlatformTeamMembershipOperation:   []string{},
@@ -719,12 +714,12 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateTeamOperation:                     []string{},
 	CreateTeamMembershipOperation:           []string{},
 	CreateUserOperation:                     []string{},
+	DeletePlatformAdminOperation:            []string{},
 	DeletePlatformTeamMembershipOperation:   []string{},
 	DeletePlatformTeamRoleOperation:         []string{},
 	DeletePlatformUserOperation:             []string{},
 	DeleteRoleAssignmentOperation:           []string{},
 	DeleteTeamMembershipOperation:           []string{},
-	DeleteTeamRoleOperation:                 []string{},
 	DeleteUserOperation:                     []string{},
 	EvaluatePlatformPolicyOperation:         []string{},
 	EvaluatePolicyOperation:                 []string{},
@@ -774,7 +769,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetRoleAssignmentOperation:              []string{},
 	GetSchemaOperation:                      []string{},
 	GetTeamOperation:                        []string{},
-	GetTeamRoleOperation:                    []string{},
 	GetUserOperation:                        []string{},
 	GetUserPasswordStateOperation:           []string{},
 	GetVariableOperation:                    []string{},
@@ -795,6 +789,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListMyProjectsOperation:                 []string{},
 	ListMySessionsOperation:                 []string{},
 	ListMyTeamsOperation:                    []string{},
+	ListPlatformAdminsOperation:             []string{},
 	ListPlatformBrandingOperation:           []string{},
 	ListPlatformDeploymentsOperation:        []string{},
 	ListPlatformEventsOperation:             []string{},
@@ -842,7 +837,8 @@ var operationRolesSessionCookie = map[string][]string{
 	RollbackPlatformDeploymentOperation:     []string{},
 	SearchOperation:                         []string{},
 	SetPlatformTeamRoleOperation:            []string{},
-	SetTeamRoleOperation:                    []string{},
+	SetPlatformUserPasswordOperation:        []string{},
+	SetUserPasswordOperation:                []string{},
 	UpdateMyPlatformUserOperation:           []string{},
 	UpdateMyUserOperation:                   []string{},
 	UpdatePlatformOperation:                 []string{},

@@ -409,7 +409,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 			if _, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite); err != nil {
 				return err
 			}
-			return h.requireUserCover(ctx, userAccess, projectID, string(params.UserID))
+			return h.requireUserCredentialCover(ctx, userAccess, projectID, string(params.UserID))
 		},
 	}
 	if req.Schema.IsSet() {
@@ -450,6 +450,11 @@ func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest,
 	user, err := h.userService.PatchMyUser(ctx, service.PatchMyUserInput{
 		Self:       self,
 		Attributes: *attributes,
+		// A platform admin's identifier is one hop from their account:
+		// only their own recent console session changes it (ADR 098 §3).
+		IdentifierChange: func(ctx context.Context) error {
+			return h.requirePlatformAdminsOwnSession(ctx, self.ProjectID())
+		},
 	})
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
@@ -660,13 +665,18 @@ func domainUserToApiUser(user *domain.User) (*api.User, error) {
 }
 
 func apiUserTeam(team domain.UserTeam) api.UserTeam {
-	return api.UserTeam{
+	res := api.UserTeam{
 		ID:               team.TeamID,
 		Name:             team.TeamName,
 		MembershipStatus: api.UserTeamMembershipStatus(team.Status),
+		Personal:         team.Personal,
 		CreatedAt:        team.CreatedAt,
 		UpdatedAt:        team.UpdatedAt,
 	}
+	if team.Role != "" {
+		res.Role = api.NewOptTeamRoleName(api.TeamRoleName(team.Role))
+	}
+	return res
 }
 
 // ------------------ Errors ---------------
@@ -744,7 +754,7 @@ func (h *Handler) requireCredentialTier(ctx context.Context, userID string) (str
 	if err != nil {
 		return "", err
 	}
-	if err := h.requireUserCover(ctx, userAccess, projectID, userID); err != nil {
+	if err := h.requireUserCredentialCover(ctx, userAccess, projectID, userID); err != nil {
 		return "", err
 	}
 	return projectID, nil

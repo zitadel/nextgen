@@ -369,11 +369,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			UserID:     asgn.PrincipalUserID(),
 			ActorID:    &userID,
 			ActorType:  &actorType,
-			Payload: domain.RoleAssignmentCreatedPayload{
-				PrincipalType: asgn.PrincipalType.String(),
-				PrincipalID:   asgn.PrincipalID,
-				Role:          asgn.Relation,
-			},
+			Payload:    domain.NewRoleAssignmentCreatedPayload(asgn),
 		}); err != nil {
 			return err
 		}

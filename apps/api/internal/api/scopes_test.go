@@ -238,3 +238,17 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 	}
 	assert.NotZero(t, checked, "the check reached no operation")
 }
+
+// TestAssertionScopesLeaveOutWhoRunsTheDeployment pins ADR 098 §3: a token
+// issued on an identity assertion reads no platform admins, though a
+// person's token may.
+func TestAssertionScopesLeaveOutWhoRunsTheDeployment(t *testing.T) {
+	t.Parallel()
+	person, err := PersonScopes()
+	require.NoError(t, err)
+	assert.Contains(t, person, "platform.read")
+	asserted, err := AssertionScopes()
+	require.NoError(t, err)
+	assert.NotContains(t, asserted, "platform.read")
+	assert.NotEmpty(t, asserted)
+}

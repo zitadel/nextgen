@@ -699,7 +699,7 @@ func parseServing(env string) (*serving, error) {
 			return nil, fmt.Errorf("BOOTSTRAP_ADMIN_USER_JSON_B64 does not decode to a bootstrap user document: %w", err)
 		}
 		// The server's import refuses a document without one too; refusing it
-		// here keeps the cloud from starting without its platform operator.
+		// here keeps the cloud from starting without its platform admin.
 		if admin.Header.ID == "" {
 			return nil, errors.New("BOOTSTRAP_ADMIN_USER_JSON_B64 names no user id (header.id)")
 		}

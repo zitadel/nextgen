@@ -1,10 +1,9 @@
-import { platformPath } from "@zitadel/api/runtime/platform";
 import { apiBaseUrl, request } from "@/lib/backend/transport";
 
-import { createZitadelClient, AuthAttemptService } from "@/lib/backend";
+import { createZitadelClient, AuthAttemptService, onThePlatform } from "@/lib/backend";
 import { LocalServerError } from "./local-server-error";
 import type { LocalAdmin } from "./admin-credential";
-import { PLATFORM_PROJECT_ID, readPlatformRuntime } from "./runtime";
+import { readPlatformRuntime } from "./runtime";
 
 import { Runtime } from "@/lib/runtime";
 
@@ -71,7 +70,7 @@ export async function adminSessionCookie(
   // backend's own sender honours the signal and raises the same BackendError
   // the client would, so an unreachable server reads the same either way.
   const { res } = await request(
-    `${apiBaseUrl(serverUrl)}${platformPath(`/projects/${PLATFORM_PROJECT_ID}/sessions/exchange`)}`,
+    `${apiBaseUrl(serverUrl)}/platform/sessions/exchange`,
     {
       ...localAdminRequest(serverUrl, {
         "content-type": "application/json",
@@ -129,7 +128,7 @@ async function signIn(
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
 
-  const attempts = new AuthAttemptService(client, PLATFORM_PROJECT_ID, new URL(serverUrl).origin);
+  const attempts = new AuthAttemptService(onThePlatform(client), "", new URL(serverUrl).origin);
   const attemptId = await attempts.open();
   // Just the value: the server resolves it against the platform project's
   // designated identifier — the default user schema designates `email`, the

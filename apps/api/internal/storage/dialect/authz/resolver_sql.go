@@ -74,7 +74,7 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 	w.WriteString(")")
 }
 
-// WriteCheckAuthz emits SELECT (allowed), (foothold), (platform_operator) in
+// WriteCheckAuthz emits SELECT (allowed), (foothold), (platform_admin) in
 // one round-trip.
 //
 // A Check that names a target (ResourceID, a by-id route after its RSI lookup)
@@ -86,16 +86,16 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // Both grant columns require the principal to be active (writePrincipalActiveAnd),
 // so an inactive user answers like an unknown one.
 //
-// When params.PlatformOperatorEligible() is true, the third column evaluates
+// When params.PlatformAdminEligible() is true, the third column evaluates
 // the platform operator path in the same round-trip only when direct grants did
 // not allow (CASE WHEN allowed THEN FALSE ELSE … END), keeping PathGrant ahead
-// of PathPlatformOperator without extra work when grants already allow.
+// of PathPlatformAdmin without extra work when grants already allow.
 //
 // _check is MATERIALIZED: the outer SELECT reads allowed twice, and an inlined
 // CTE (Postgres 12+ inlines one referenced once) would copy the grant probes
 // into both places and may run them twice.
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
-	if params.PlatformOperatorEligible() {
+	if params.PlatformAdminEligible() {
 		w.WriteString("WITH _check AS MATERIALIZED (SELECT (")
 		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 		writeCheckAllowed(w, env, params)
@@ -107,7 +107,7 @@ func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 			writeFoothold(w, env, params.ProjectID, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 		}
 		w.WriteString(") AS foothold) SELECT allowed, foothold, CASE WHEN allowed THEN FALSE ELSE ")
-		writePlatformOperatorExists(w, env, params.PlatformCheckParams())
+		writePlatformAdminExists(w, env, params.PlatformCheckParams())
 		w.WriteString(" END FROM _check")
 		return
 	}
@@ -147,7 +147,7 @@ func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, princip
 }
 
 // writeUserActiveExists emits EXISTS (…) for "userID is active in projectID":
-// one primary-key read on users (project_id, id). The platform operator path
+// one primary-key read on users (project_id, id). The platform admin path
 // asks it of the platform project (ADR 075 §3), every other path of the
 // principal's home project (writePrincipalActiveAnd).
 func writeUserActiveExists(w ArgWriter, env Env, projectID, userID string) {
@@ -290,7 +290,7 @@ func writeListAuthzRSIBase(w ArgWriter, env Env, params domain.AuthzListObjectsP
 }
 
 // writeConstantVisibilityArms writes the arms that cannot reference r: their
-// truth value is fixed once the bind arguments are bound. The platform operator
+// truth value is fixed once the bind arguments are bound. The platform admin
 // arm joins them for a user homed in the platform project, so a materialized
 // list agrees with the resolver's Check, which asks it second (ADR 075 §3).
 func writeConstantVisibilityArms(w ArgWriter, env Env, params domain.AuthzCheckParams) {
@@ -298,10 +298,10 @@ func writeConstantVisibilityArms(w ArgWriter, env Env, params domain.AuthzCheckP
 	w.WriteString(`
     OR `)
 	writeFullTTUExists(w, env, params)
-	if params.PlatformOperatorEligible() {
+	if params.PlatformAdminEligible() {
 		w.WriteString(`
     OR `)
-		writePlatformOperatorExists(w, env, params.PlatformCheckParams())
+		writePlatformAdminExists(w, env, params.PlatformCheckParams())
 	}
 }
 

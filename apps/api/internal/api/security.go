@@ -23,7 +23,7 @@ type SecurityHandler struct {
 	tokenService service.TokenService
 	// platformProjectID is the deployment's platform project (ADR 075). A
 	// session of a user homed there carries it in ScopeContext, which is what
-	// opens the platform operator path; empty opens it for nobody.
+	// opens the platform admin path; empty opens it for nobody.
 	platformProjectID string
 	// accessTokens verifies an access token a client presents for a person
 	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
@@ -599,6 +599,8 @@ var personOwnOperations = map[api.OperationName]bool{
 // answers as a refused or missing cookie does, byte for byte, so no answer
 // tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
+	api.CreatePlatformAdminOperation:   true,
+	api.DeletePlatformAdminOperation:   true,
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
 	api.RevokeMySessionOperation:       true,
@@ -625,6 +627,9 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
+	api.ListPlatformAdminsOperation:   true,
+	api.CreatePlatformAdminOperation:  true,
+	api.DeletePlatformAdminOperation:  true,
 	api.CreateRoleAssignmentOperation: true,
 	api.GetRoleAssignmentOperation:    true,
 	api.DeleteRoleAssignmentOperation: true,
@@ -653,31 +658,31 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RejectInvitationOperation:     true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).
-	api.CreateUserOperation:            true,
-	api.GetUserOperation:               true,
-	api.UpdateUserOperation:            true,
-	api.ListUserTeamsOperation:         true,
-	api.ListUserPasskeysOperation:      true,
-	api.GetUserPasswordStateOperation:  true,
-	api.ListUserIdentityLinksOperation: true,
-	api.DeleteUserOperation:            true,
-	api.CreateTeamOperation:            true,
-	api.UpdateTeamOperation:            true,
-	api.CreateTeamMembershipOperation:  true,
-	api.DeleteTeamMembershipOperation:  true,
-	api.GetTeamRoleOperation:           true,
-	api.SetTeamRoleOperation:           true,
-	api.DeleteTeamRoleOperation:        true,
-	api.ListSchemasOperation:           true,
-	api.GetSchemaOperation:             true,
-	api.ListFlowDefinitionsOperation:   true,
-	api.GetFlowDefinitionOperation:     true,
-	api.ListBrandingOperation:          true,
-	api.GetBrandingOperation:           true,
-	api.GetOAuthSettingsOperation:      true,
-	api.QueryIdpsOperation:             true,
-	api.GetIdpOperation:                true,
-	api.GetIdpRevisionOperation:        true,
+	api.CreateUserOperation:             true,
+	api.GetUserOperation:                true,
+	api.UpdateUserOperation:             true,
+	api.ListUserTeamsOperation:          true,
+	api.ListUserPasskeysOperation:       true,
+	api.GetUserPasswordStateOperation:   true,
+	api.ListUserIdentityLinksOperation:  true,
+	api.DeleteUserOperation:             true,
+	api.CreateTeamOperation:             true,
+	api.UpdateTeamOperation:             true,
+	api.CreateTeamMembershipOperation:   true,
+	api.DeleteTeamMembershipOperation:   true,
+	api.GetPlatformTeamRoleOperation:    true,
+	api.SetPlatformTeamRoleOperation:    true,
+	api.DeletePlatformTeamRoleOperation: true,
+	api.ListSchemasOperation:            true,
+	api.GetSchemaOperation:              true,
+	api.ListFlowDefinitionsOperation:    true,
+	api.GetFlowDefinitionOperation:      true,
+	api.ListBrandingOperation:           true,
+	api.GetBrandingOperation:            true,
+	api.GetOAuthSettingsOperation:       true,
+	api.QueryIdpsOperation:              true,
+	api.GetIdpOperation:                 true,
+	api.GetIdpRevisionOperation:         true,
 	// The application detail page reads one application; the list is for the
 	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
@@ -953,7 +958,7 @@ type ScopeContext struct {
 	// TeamID is the token team for sk_team_ principals (resolver ConstraintTeamID).
 	TeamID string
 	// PlatformProjectID is the deployment's platform project when this is a
-	// session of a user homed there (ADR 075), which adds the platform operator
+	// session of a user homed there (ADR 075), which adds the platform admin
 	// path to every Check. Empty for every other credential.
 	PlatformProjectID string
 	// SecretHash is domain.HashSecret of the presented bearer string: the

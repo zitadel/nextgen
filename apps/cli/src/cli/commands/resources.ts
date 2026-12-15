@@ -4,6 +4,7 @@ import { isVariableReference } from "@zitadel/config/idp";
 import {
   BrandingService,
   FlowService,
+  onThePlatform as platformClient,
   type OperationName,
   PolicyService,
   pagedFunctions,
@@ -97,7 +98,6 @@ import type { Tabulate } from "@/cli/core/tabulatable";
 import type { Connection } from "@/cli/core/types";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { PlatformAsYou } from "@/cli/commands/signed-in";
-import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** A user update's body as its flags write it: `--dry-run` sets `dry_run`. */
@@ -1233,16 +1233,15 @@ const PROJECT_RESOURCES = {
 } satisfies CheckedRegistry;
 
 /**
- * The connection acting on the platform: its project is the platform's own
- * id, and the client sends every call that names it to the platform's paths
- * (`/api/v1/platform/users`), which take the same request and give the same
- * answer as the project's.
+ * The connection acting on the platform: its client runs the platform's own
+ * operations (`/api/v1/platform/users`), which take the same request and give
+ * the same answer as the project's, and it names no project.
  *
  * @param platform - The connection a command opened.
  * @returns The same connection, on the platform.
  */
 const onThePlatform = (platform: Platform): Platform => {
-  return { ...platform, projectId: PLATFORM_PROJECT_ID };
+  return { client: platformClient(platform.client), projectId: "" };
 };
 
 /** A verb's spec, run on the platform's paths. */
@@ -1308,7 +1307,7 @@ const YOUR_PROJECTS = {
       sorts: ["created_at"],
       sortParam: "order",
       call: ({ client }: Platform, params: ListMyProjectsParams) => {
-        return client.listMyProjects({ ...params, exclude_platform: true });
+        return client.listMyProjects(params);
       },
       items: pagedFunctions.listMyProjects.items,
       next: pagedFunctions.listMyProjects.next,

@@ -215,11 +215,10 @@ func platformOperation(op *yaml.Node, account bool) error {
 			id = v.Value
 			v.Value = platformID(v.Value)
 		case "x-zitadel-cli":
-			// The platform's account commands are the project's generated
-			// `<noun> <verb>` ones, under `platform`: `zitadel platform user
-			// list`. A hand-written command (`team member add`) acts on a
-			// project and has no platform twin.
-			if !account || len(strings.Fields(v.Value)) != 2 {
+			// The platform's account commands are the project's, under
+			// `platform`: `zitadel platform user list`, `zitadel platform team
+			// role set`.
+			if !account {
 				continue
 			}
 			v.Value = "platform " + v.Value

@@ -669,7 +669,7 @@ func TestConsoleSessionListsTargetProject(t *testing.T) {
 	})
 }
 
-// TestConsoleSessionReadsTargetProjectByID pins #1300 §3: a platform operator
+// TestConsoleSessionReadsTargetProjectByID pins #1300 §3: a platform admin
 // opens a customer project's resources by id. The id is looked up across
 // projects for a user principal, and the Check runs against the resource's own
 // project — so the grant on the customer project is what allows it, and a

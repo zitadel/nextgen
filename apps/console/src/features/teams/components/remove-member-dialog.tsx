@@ -9,8 +9,9 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
  *
  * `DELETE /teams/{team_id}/memberships/{user_id}` ends the membership and the
  * roles the team gave, and leaves the account, its sessions and its other
- * teams alone. The server refuses the last member of a team that owns a
- * project (`409 proj.last_owner`), and the dialog shows that as it is worded.
+ * teams alone. The server refuses to remove a team's last active admin while
+ * other members stay (`409 team.last_admin`, or `409 proj.last_owner` for a
+ * team that owns a project), and the dialog shows that as it is worded.
  */
 export function RemoveMemberDialog({
   team,

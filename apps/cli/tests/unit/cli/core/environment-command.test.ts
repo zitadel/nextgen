@@ -17,7 +17,6 @@ import { asTerminal } from "@tests/fixtures/terminal";
 import { Previewable } from "@/cli/core/previewable";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { OnAProject } from "@/cli/commands/on-a-project";
-import { HOME_PROJECT_ID } from "@/cli/core/credentials";
 import { ZitadelRuntime } from "@/lib/server";
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
@@ -565,20 +564,20 @@ describe("a command that takes --project", () => {
       code: "E_VALIDATION",
       message:
         "Nothing names the project on https://staging.example, and acting as you needs a project you name",
-      hint: expect.stringContaining("--project proj_platform"),
+      hint: expect.stringContaining("`zitadel platform user list`"),
     });
   });
 
-  it("reads the platform as you on the cloud once --project names it", async ({ dir }) => {
+  it("reads a project as you on the cloud once --project names it", async ({ dir }) => {
     await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
 
     const { connection } = await new OnAProjectProbe(
-      ["--cwd", dir, "--project", HOME_PROJECT_ID],
+      ["--cwd", dir, "--project", "proj_other"],
       config,
     ).probe();
 
     expect([connection.projectId, connection.server]).toEqual([
-      HOME_PROJECT_ID,
+      "proj_other",
       ZitadelRuntime.DEFAULT,
     ]);
   });
@@ -674,16 +673,16 @@ describe("a command that changes its project and takes --project", () => {
     });
   });
 
-  it("changes the platform as you once --project names it, on the cloud", async ({ dir }) => {
+  it("changes a project as you once --project names it, on the cloud", async ({ dir }) => {
     await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
 
     const { connection, source } = await new ChangingProbe(
-      ["--cwd", dir, "--project", HOME_PROJECT_ID],
+      ["--cwd", dir, "--project", "proj_other"],
       config,
     ).probe();
 
     expect([connection.projectId, connection.server, source]).toEqual([
-      HOME_PROJECT_ID,
+      "proj_other",
       ZitadelRuntime.DEFAULT,
       ZitadelRuntime.DEFAULT,
     ]);
@@ -704,18 +703,5 @@ describe("a command that changes its project and takes --project", () => {
     ).probe();
 
     expect(tokenOf(connection)).toBe("stale_1");
-  });
-});
-
-describe("a read as you on the platform", () => {
-  it("names the cloud as the run's server where nothing names one", async ({ dir }) => {
-    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
-
-    const { source } = await new OnAProjectProbe(
-      ["--cwd", dir, "--project", HOME_PROJECT_ID],
-      config,
-    ).probe();
-
-    expect(source).toBe(ZitadelRuntime.DEFAULT);
   });
 });

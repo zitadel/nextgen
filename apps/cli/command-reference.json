@@ -1112,6 +1112,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1167,6 +1172,11 @@
           "char": "f",
           "description": "Remove the member without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -2171,7 +2181,7 @@
     {
       "id": "login",
       "group": "Users and access",
-      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. Nothing acts on the platform unless --project proj_platform names it.",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.",
       "args": [],
       "flags": [
         {
@@ -4052,6 +4062,46 @@
         },
         {
           "command": "project update <id> --file ./project.json"
+        }
+      ]
+    },
+    {
+      "id": "project use",
+      "group": "Project settings",
+      "description": "Choose the project commands act on outside a linked folder. --project and a folder linked to a project still win; an agent always names its project with --project.",
+      "args": [
+        {
+          "name": "project_id",
+          "description": "The project to use, proj_…. Omit it to pick one of yours."
+        }
+      ],
+      "flags": [
+        {
+          "name": "unset",
+          "description": "Forget the project chosen, so only a folder or --project names one.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project use"
+        },
+        {
+          "command": "project use proj_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+        },
+        {
+          "command": "project use --unset"
         }
       ]
     },
@@ -6118,6 +6168,209 @@
       ]
     },
     {
+      "id": "platform team member add",
+      "group": "Platform accounts",
+      "description": "Add an existing platform user to a platform team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The user, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team member add Support alice@acme.com"
+        }
+      ]
+    },
+    {
+      "id": "platform team member rm",
+      "group": "Platform accounts",
+      "description": "Remove a member from a platform team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The user, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the member without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team member rm Support alice@acme.com"
+        }
+      ]
+    },
+    {
+      "id": "platform team role get",
+      "group": "Platform accounts",
+      "description": "Show the role a member holds on a platform team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team role get Support alice@acme.com"
+        },
+        {
+          "command": "platform team role get Support alice@acme.com --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team role rm",
+      "group": "Platform accounts",
+      "description": "Take a member's role on a platform team away; they stay a member.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the role without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team role rm Support alice@acme.com"
+        },
+        {
+          "command": "platform team role rm Support alice@acme.com --force"
+        }
+      ]
+    },
+    {
+      "id": "platform team role set",
+      "group": "Platform accounts",
+      "description": "Give a platform team member admin, editor or viewer on the team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        },
+        {
+          "name": "role",
+          "description": "admin manages the team and administers its projects, editor changes them, viewer reads them.",
+          "required": true,
+          "options": [
+            "admin",
+            "editor",
+            "viewer"
+          ]
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team role set Support alice@acme.com admin"
+        }
+      ]
+    },
+    {
       "id": "platform team update",
       "group": "Platform accounts",
       "description": "Update a platform team by id.",
@@ -6320,6 +6573,38 @@
       "examples": [
         {
           "command": "platform session revoke <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform admin list",
+      "group": "Platform accounts",
+      "description": "List the platform admins. Add or remove one in the console, which asks you to sign in again.",
+      "args": [],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform admin list"
+        },
+        {
+          "command": "platform admin list --json"
         }
       ]
     },

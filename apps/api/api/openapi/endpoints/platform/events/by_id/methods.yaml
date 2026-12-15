@@ -15,7 +15,7 @@ get:
     A project that is not claimed yet also answers `404`: its events are
     stored but stay invisible until the
     [claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's
-    platform operators read them from the start.
+    platform admins read them from the start.
 
     The platform's own `getEvent`: the same operation for the platform project, which signs in
     the people who use the console, the CLI and other clients of the platform.

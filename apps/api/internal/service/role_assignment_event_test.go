@@ -94,6 +94,7 @@ func assertManagedGrantEvent(t *testing.T, got *domain.Event, typ domain.EventTy
 			PrincipalType: "user",
 			PrincipalID:   "user_grant01",
 			Role:          "viewer",
+			Resource:      "project",
 		}, payload)
 	case domain.EventTypeRoleAssignmentDeleted:
 		var payload domain.RoleAssignmentDeletedPayload
@@ -102,6 +103,7 @@ func assertManagedGrantEvent(t *testing.T, got *domain.Event, typ domain.EventTy
 			PrincipalType: "user",
 			PrincipalID:   "user_grant01",
 			Role:          "viewer",
+			Resource:      "project",
 		}, payload)
 	default:
 		t.Fatalf("unexpected event type %s", typ)

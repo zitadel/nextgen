@@ -3,7 +3,7 @@ import { useMemo } from "react";
 
 import { addon } from "@/addon";
 import { apiBase } from "@/api/zitadel";
-import { getConsoleProjectId, getPublishableKey } from "@/runtime/runtime";
+import { getConsoleProjectId, getPlatformProjectId, getPublishableKey } from "@/runtime/runtime";
 
 /**
  * The per-element `ZitadelProject` handle the sign-in screen hands to the
@@ -22,6 +22,10 @@ import { getConsoleProjectId, getPublishableKey } from "@/runtime/runtime";
  * (`signInApiBase`, Console ADR 0006 §2); the hosted cloud's puts its bot check
  * in front of the server there.
  *
+ * Signing in to the platform project, as the console does wherever the server
+ * hosts one, the handle says so (`platform`): its flows and sessions are its
+ * own, under `/platform` (ADR 101), never a project's path.
+ *
  * Stable per config tuple: a fresh object every render would re-set the
  * element property and miss the SDK's per-handle client cache. `undefined`
  * until discovery has produced a project id.
@@ -32,7 +36,12 @@ export function useConsoleProject(): ZitadelProject | undefined {
   return useMemo<ZitadelProject | undefined>(
     () =>
       projectId
-        ? Object.freeze({ projectId, proxyPath: addon.signInApiBase ?? apiBase, publishableKey })
+        ? Object.freeze({
+            projectId,
+            proxyPath: addon.signInApiBase ?? apiBase,
+            publishableKey,
+            platform: projectId === getPlatformProjectId(),
+          })
         : undefined,
     [projectId, publishableKey],
   );

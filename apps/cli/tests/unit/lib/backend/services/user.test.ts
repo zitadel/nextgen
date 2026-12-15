@@ -180,6 +180,63 @@ describe("UserService.get", () => {
   });
 });
 
+// A team admin may manage a team without reading its project's users. The
+// server answers a user they may not read as none at all: 404 on the id and an
+// empty page on a search.
+describe("UserService.member", () => {
+  it("takes an id the caller may not read as it is", async ({ server, client }) => {
+    answering(server, "getUser", refusal(404, "user.not_found"));
+    answering(server, "queryUsers", { users: [] });
+
+    await expect(new UserService(client, "proj_1").member("user_9")).resolves.toEqual({
+      id: "user_9",
+      identifier: undefined,
+    });
+  });
+
+  it("takes an id the server refuses to read as it is", async ({ server, client }) => {
+    answering(server, "getUser", refusal(403, "user.permission_denied"));
+
+    await expect(new UserService(client, "proj_1").member("user_9")).resolves.toEqual({
+      id: "user_9",
+      identifier: undefined,
+    });
+  });
+
+  it("reads a user the caller may read", async ({ server, client }) => {
+    answering(server, "getUser", ADA);
+
+    await expect(new UserService(client, "proj_1").member("user_1")).resolves.toEqual(ADA);
+  });
+
+  it("refuses an identifier that names no user the caller may read, pointing at the id", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "queryUsers", { users: [] });
+
+    const error = await rejectionOf(() => {
+      return new UserService(client, "proj_1").member("ada@example.com");
+    });
+
+    expect(error).toBeInstanceOf(NotFoundError);
+    expect(error).toMatchObject({
+      message: 'No user named "ada@example.com" that you may read',
+    });
+    expect((error as NotFoundError).hint).toContain("by their id");
+  });
+
+  it("refuses looking up by identifier when the search is refused", async ({ server, client }) => {
+    answering(server, "queryUsers", refusal(403, "user.permission_denied"));
+
+    const error = await rejectionOf(() => {
+      return new UserService(client, "proj_1").member("ada@example.com");
+    });
+
+    expect(error).toBeInstanceOf(InvalidError);
+  });
+});
+
 describe("UserService.exists", () => {
   it("is true for a project that has a user", async ({ server, client }) => {
     answering(server, "queryUsers", { users: [{ id: "usr_1" }] });

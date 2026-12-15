@@ -11,9 +11,9 @@
  * - `DELETE /sessions/me`       — `revokeMySession`
  *
  * The platform (Zitadel's console signs in to it) is not a project path: a
- * project handle marked `platform` calls the same operations with
- * `PLATFORM_PROJECT_ID`, and the client sends them to the platform's own path,
- * `/platform/flows/...` and `/platform/sessions/...`.
+ * project handle marked `platform` calls the platform's own operations,
+ * `/platform/flows/...` and `/platform/sessions/...` (`createPlatformFlow`,
+ * `getMyPlatformSession`, …), which name no project.
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -32,12 +32,19 @@
  */
 import {
   createFlow,
+  createPlatformFlow,
   exchangeHandoff,
+  exchangePlatformHandoff,
   getFlowStep,
+  getMyPlatformSession,
+  getMyPlatformSessionCsrfToken,
   getMySession,
   getMySessionCsrfToken,
+  getPlatformFlowStep,
+  revokeMyPlatformSession,
   revokeMySession,
   submitFlowStep,
+  submitPlatformFlowStep,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
   CreateFlow201,
@@ -49,7 +56,6 @@ import type {
 } from "@zitadel/api/generated/model";
 import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
@@ -75,14 +81,14 @@ export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>
 export type FlowProject = string | SessionProject;
 
 /**
- * The id the API addresses `project` by: the platform's own id for the
- * platform, whose calls the client sends to `/platform`.
+ * The project's id when `project` is a project's, or `undefined` for the
+ * platform, whose operations are its own and name no project.
  */
-function addressedId(project: FlowProject): string {
+function projectIdOf(project: FlowProject): string | undefined {
   if (typeof project === "string") {
     return project;
   }
-  return project.platform ? PLATFORM_PROJECT_ID : project.projectId;
+  return project.platform ? undefined : project.projectId;
 }
 
 export async function startFlow(
@@ -90,7 +96,10 @@ export async function startFlow(
   project: FlowProject,
   input: CreateFlowBody,
 ): Promise<CreateFlow201> {
-  return createFlow(client, addressedId(project), input, apiRequestInit);
+  const projectId = projectIdOf(project);
+  return projectId === undefined
+    ? createPlatformFlow(client, input, apiRequestInit)
+    : createFlow(client, projectId, input, apiRequestInit);
 }
 
 // Field validation errors come back as 400 with the step echoed and
@@ -103,7 +112,10 @@ export async function submitStep(
   body: SubmitFlowStepBody,
 ): Promise<CreateFlow201> {
   try {
-    return await submitFlowStep(client, addressedId(project), id, body, apiRequestInit);
+    const projectId = projectIdOf(project);
+    return projectId === undefined
+      ? await submitPlatformFlowStep(client, id, body, apiRequestInit)
+      : await submitFlowStep(client, projectId, id, body, apiRequestInit);
   } catch (error) {
     if (error instanceof HttpBadRequestError && isFlowResponse(error.body)) {
       return error.body;
@@ -121,7 +133,10 @@ export async function getCurrentStep(
   project: FlowProject,
   id: string,
 ): Promise<CreateFlow201> {
-  return getFlowStep(client, addressedId(project), id, apiRequestInit);
+  const projectId = projectIdOf(project);
+  return projectId === undefined
+    ? getPlatformFlowStep(client, id, apiRequestInit)
+    : getFlowStep(client, projectId, id, apiRequestInit);
 }
 
 /**
@@ -133,7 +148,10 @@ export async function exchangeSession(
   project: SessionProject,
   body: ExchangeHandoffBody,
 ): Promise<ExchangeHandoff200> {
-  return exchangeHandoff(client, addressedId(project), body, apiRequestInit);
+  const projectId = projectIdOf(project);
+  return projectId === undefined
+    ? exchangePlatformHandoff(client, body, apiRequestInit)
+    : exchangeHandoff(client, projectId, body, apiRequestInit);
 }
 
 /**
@@ -162,9 +180,14 @@ export async function getSession(
     return null;
   }
   try {
-    const id = addressedId(project);
-    const session = await getMySession(client, id, apiRequestInit);
-    return session.project_id === id ? session : null;
+    // The platform's session is read on its own path, and still names the
+    // platform's id, which the handle carries: the same check holds for both.
+    const id = projectIdOf(project);
+    const session =
+      id === undefined
+        ? await getMyPlatformSession(client, apiRequestInit)
+        : await getMySession(client, id, apiRequestInit);
+    return session.project_id === projectId ? session : null;
   } catch (error) {
     if (error instanceof SessProjectMismatchError) {
       return null;
@@ -203,12 +226,15 @@ export async function revokeSession(
     return false;
   }
   try {
-    const id = addressedId(project);
-    const { csrf_token } = await getMySessionCsrfToken(client, id, apiRequestInit);
-    await revokeMySession(client, id, {
-      ...apiRequestInit,
-      headers: { [CSRF_HEADER]: csrf_token },
-    });
+    const id = projectIdOf(project);
+    const { csrf_token } =
+      id === undefined
+        ? await getMyPlatformSessionCsrfToken(client, apiRequestInit)
+        : await getMySessionCsrfToken(client, id, apiRequestInit);
+    const init = { ...apiRequestInit, headers: { [CSRF_HEADER]: csrf_token } };
+    await (id === undefined
+      ? revokeMyPlatformSession(client, init)
+      : revokeMySession(client, id, init));
     return true;
   } catch (error) {
     if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
