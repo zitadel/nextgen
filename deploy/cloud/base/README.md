@@ -7,6 +7,7 @@ It never owns a Cloud Run service or an image version: deploy workflows do.
 | --- | --- |
 | `zitadel-cloud-infra` | state bucket, private image registry `cloud`, GitHub federation, the GitHub identities |
 | `zitadel-cloud-preview` | the preview Cloud SQL instance, the identity previews run as, preview secrets |
+| `zitadel-cloud-staging` | staging: its Cloud SQL instance, load balancer with Cloud CDN and Cloud Armor, the identity its services run as, its secrets |
 | `zitadel-cloud-production` | nothing yet: it starts once previews run, with the control plane only |
 
 ## How changes land
@@ -32,6 +33,26 @@ never holds them: `set-preview-db-password.sh` the migrator login,
 Previews themselves are deployed by
 [`cloud-preview.yml`](../../../.github/workflows/cloud-preview.yml) from the
 image in [`../image`](../image/).
+
+## Staging
+
+Staging has production's shape at its smallest size: one Cloud Run service
+per component (`server`, `cloud-functions`, `docs`, `website`) behind one
+global load balancer on `staging.zitadel.io`. The load balancer's URL map
+routes as `vercel.json` does; Cloud CDN caches what the services mark
+cacheable; Cloud Armor throttles each address. The services take traffic
+from the load balancer only. No collector runs: the server and the Next.js
+apps send their traces and metrics to Google themselves, and logs go to
+Cloud Logging through stdout.
+
+- `staging-routes.json` is the URL map's routes, generated from `vercel.json`
+  by the router's `urlmap` command. A test fails when the two drift; in
+  `apps/api`, `go test ./cmd/cloud-router -update` writes it again.
+- [`cloud-staging.yml`](../../../.github/workflows/cloud-staging.yml) builds
+  the images on every push to `main` and runs `staging-deploy.sh`, server
+  first. Run the script by hand for a rollback, with the images to deploy.
+- `set-staging-secrets.sh` fills the secrets once after the first apply;
+  later it rotates one part at a time (`--only db|app|admin`).
 
 ## Running it by hand
 

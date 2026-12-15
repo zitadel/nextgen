@@ -1,0 +1,205 @@
+# Staging of the hosted cloud on Google Cloud (deploy/cloud/base/staging*.tf):
+# production's shape at minimum size. Every push to main builds the images
+# once and deploys them to zitadel-cloud-staging, one Cloud Run service per
+# component, behind one global load balancer at https://staging.zitadel.io:
+#
+#   server            the cloud launcher with the console embedded; it
+#                     migrates and seeds before it serves
+#   cloud-functions,  the Next.js apps as standalone servers
+#   docs, website     (deploy/cloud/web)
+#
+# The load balancer's URL map routes as vercel.json says
+# (deploy/cloud/base/staging-routes.json). No collector runs: the server
+# sends spans and metrics with its Google exporters, the Next.js apps send
+# spans over OTLP to the Telemetry API, and logs go to Cloud Logging through
+# stdout.
+#
+# The server goes first, so the database is migrated before the apps that
+# call it change. Only this workflow on main may use gh-staging-deploy (the
+# WIF provider's deploy attribute, deploy/cloud/base/github.tf).
+name: cloud-staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# One deploy at a time, in push order; a newer push waits rather than
+# cancelling a deploy halfway.
+concurrency:
+  group: cloud-staging
+  cancel-in-progress: false
+
+env:
+  PROJECT: zitadel-cloud-staging
+  REGION: europe-west3
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
+  SQL_INSTANCE: zitadel-cloud-staging:europe-west3:staging
+  URL: https://staging.zitadel.io
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-staging-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+  RUN_SA: staging-run@zitadel-cloud-staging.iam.gserviceaccount.com
+
+jobs:
+  deploy:
+    if: github.repository == 'zitadel/nextgen'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the apps' dependencies
+        run: >-
+          corepack pnpm install --frozen-lockfile
+          --filter=@zitadel/source
+          --filter='@zitadel/console...'
+          --filter='@zitadel/cloud-console...'
+          --filter='@zitadel/cloud-functions...'
+          --filter='@zitadel/docs...'
+          --filter='@zitadel/website...'
+
+      - name: Set up Turborepo remote cache
+        id: remote-cache
+        continue-on-error: true
+        uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
+        with:
+          team: ${{ vars.TURBO_TEAM }}
+
+      - name: Use the local cache only without a token
+        if: ${{ steps.remote-cache.outcome != 'success' }}
+        run: echo "TURBO_CACHE=local:rw" >> "$GITHUB_ENV"
+
+      - name: Build the console and the Next.js apps
+        env:
+          CONSOLE_BASE_PATH: /console/
+          CONSOLE_ADDON: ../cloud-console
+          NEXT_OUTPUT: standalone
+        run: >-
+          corepack pnpm exec turbo run build
+          --filter=@zitadel/console
+          --filter=@zitadel/cloud-functions
+          --filter=@zitadel/docs
+          --filter=@zitadel/website
+
+      # The image also carries the router, which staging doesn't run: the
+      # load balancer routes instead.
+      - name: Build the launcher and the router
+        working-directory: apps/api
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          version="$(node -p 'require("../server/package.json").version')"
+          date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          go build -trimpath -buildvcs=false \
+            -ldflags "-s -w \
+              -X github.com/zitadel/nextgen/internal/build.version=${version}+cloud \
+              -X github.com/zitadel/nextgen/internal/build.commit=${COMMIT} \
+              -X github.com/zitadel/nextgen/internal/build.date=${date} \
+              -X main.buildRef=main" \
+            -o ../../deploy/cloud/image/nextgen-launcher ./cmd/cloud-launcher
+          go build -trimpath -buildvcs=false -ldflags "-s -w" \
+            -o ../../deploy/cloud/image/nextgen-router ./cmd/cloud-router
+          cp ../../vercel.json ../../deploy/cloud/image/vercel.json
+
+      - name: Lay out the Next.js images
+        run: |
+          for app in cloud-functions docs website; do
+            deploy/cloud/web/stage.sh "$app" "$RUNNER_TEMP/web-$app"
+          done
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # As in cloud-preview.yml: tagged by a hash of the build context, and
+      # an image the registry already holds is reused. main- puts the tags
+      # under the registry's main cleanup, which keeps the 20 newest of each
+      # image as rollback targets.
+      - name: Build and push the images
+        id: image
+        run: |
+          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+          push() { # name context [build args...]
+            name="$1" context="$2"
+            shift 2
+            hash="$( (tar -C "$context" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . && echo "$*") |
+              sha256sum | cut -c1-32)"
+            image="${REGISTRY}/${name}"
+            tag="main-content-${hash}"
+            if digest="$(gcloud artifacts docker images describe "${image}:${tag}" --format='value(image_summary.digest)' 2>/dev/null)" \
+              && [ -n "$digest" ]; then
+              echo "${name}: unchanged, reusing ${tag}"
+            else
+              docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "${image}:${tag}" "$context"
+              docker push --quiet "${image}:${tag}"
+              digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${image}:${tag}" | sed 's/.*@//')"
+            fi
+            echo "${name}=${image}@${digest}" >>"$GITHUB_OUTPUT"
+          }
+          push server deploy/cloud/image
+          for app in cloud-functions docs website; do
+            push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
+          done
+
+      # deploy/cloud/base/staging-deploy.sh holds the services' shape, so a
+      # deploy by hand (the first one, a rollback) runs the same command.
+      - name: Deploy
+        env:
+          SERVER_IMAGE: ${{ steps.image.outputs.server }}
+          FUNCTIONS_IMAGE: ${{ steps.image.outputs.cloud-functions }}
+          DOCS_IMAGE: ${{ steps.image.outputs.docs }}
+          WEBSITE_IMAGE: ${{ steps.image.outputs.website }}
+        run: deploy/cloud/base/staging-deploy.sh
+
+      - name: Check staging
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "$URL/readyz"
+          for path in /console/ /docs /; do
+            curl -fsS -o /dev/null --max-time 30 "$URL$path"
+          done
+          {
+            echo "### Staging"
+            echo
+            echo "- Console: $URL/console/"
+            echo "- Website: $URL/"
+            echo "- Docs: $URL/docs"
+            echo "- Traces: https://console.cloud.google.com/traces/explorer?project=${PROJECT}"
+            echo "- Commit: \`${COMMIT}\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failed deploy
+        if: failure() && steps.image.outcome == 'success'
+        run: |
+          for service in server cloud-functions docs website; do
+            gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" \
+              --format='yaml(metadata.name,status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName)' || true
+          done
+          gcloud logging read 'resource.type="cloud_run_revision"' \
+            --project="$PROJECT" --freshness=30m --limit=200 --order=asc \
+            --format='value(timestamp,resource.labels.service_name,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true

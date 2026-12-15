@@ -65,6 +65,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "urlmap" {
+		if err := printURLMap(os.Args[2:]); err != nil {
+			log.Fatalf("router: urlmap: %v", err)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	shutdown, err := setupTelemetry(ctx)
