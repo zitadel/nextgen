@@ -161,3 +161,37 @@ func TestWithTransaction_tracedNonBeginnerRunsDirectly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, exec.execs)
 }
+
+func TestWithTransaction_insideTxJoinsWithoutSavepoint(t *testing.T) {
+	t.Parallel()
+	outer := &stubTx{}
+	err := withTransaction(t.Context(), traced(outer), func(ctx context.Context, tx queryExecutor) error {
+		_, err := tx.Exec(ctx, "UPDATE")
+		return err
+	})
+	require.NoError(t, err)
+	assert.False(t, outer.committed, "the outer transaction owns commit; no savepoint to release")
+	assert.False(t, outer.rolledBack)
+	assert.Equal(t, 1, outer.execs)
+}
+
+func TestWithSavepoint_insideTxBeginsAndCommits(t *testing.T) {
+	t.Parallel()
+	outer := &stubTx{}
+	err := withSavepoint(t.Context(), traced(outer), func(ctx context.Context, tx queryExecutor) error {
+		_, err := tx.Exec(ctx, "UPDATE")
+		return err
+	})
+	require.NoError(t, err)
+	assert.True(t, outer.committed, "a savepoint is released through Commit")
+	assert.Equal(t, 1, outer.execs)
+}
+
+func TestWithSavepoint_insideTxRollsBackOnError(t *testing.T) {
+	t.Parallel()
+	outer := &stubTx{}
+	want := errors.New("boom")
+	err := withSavepoint(t.Context(), outer, func(context.Context, queryExecutor) error { return want })
+	require.ErrorIs(t, err, want)
+	assert.True(t, outer.rolledBack, "a failed savepoint rolls back alone")
+}
