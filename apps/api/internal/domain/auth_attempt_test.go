@@ -611,6 +611,17 @@ func TestAuthAttempt_PrepareHandoff(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotCompleted())
 	})
 
+	t.Run("fails when the policy denied the verified checks", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			CreatedAt:         time.Now(),
+			TimeToLive:        &ttl,
+			Checks:            []domain.AuthCheck{domain.SetAuthFactorUser(time.Now()), domain.SetAuthFactorPassword(time.Now())},
+			RequirementsUnmet: true,
+		}
+		assert.False(t, attempt.IsCompleted())
+		assert.ErrorIs(t, attempt.PrepareHandoff(), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
 	t.Run("fails when already handed off", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
 			CreatedAt:      time.Now(),
