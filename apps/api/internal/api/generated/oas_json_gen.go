@@ -32895,6 +32895,22 @@ func (s CompleteUserPasskeyRegistrationNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundCompleteUserPasskeyRegistrationNotFound:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundCompleteUserPasskeyRegistrationNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -32940,6 +32956,9 @@ func (s *CompleteUserPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCompleteUserPasskeyRegistrationNotFound
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundCompleteUserPasskeyRegistrationNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundCompleteUserPasskeyRegistrationNotFound
 					found = true
@@ -32959,6 +32978,10 @@ func (s *CompleteUserPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundCompleteUserPasskeyRegistrationNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundCompleteUserPasskeyRegistrationNotFound:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundCompleteUserPasskeyRegistrationNotFound:
@@ -37986,6 +38009,8 @@ func (s *CreateFlowRequestPurpose) Decode(d *jx.Decoder) error {
 		*s = CreateFlowRequestPurposeReauth
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
+	case CreateFlowRequestPurposeInvite:
+		*s = CreateFlowRequestPurposeInvite
 	default:
 		*s = CreateFlowRequestPurpose(v)
 	}
@@ -70534,6 +70559,8 @@ func (s *FlowDefinitionStepOnSuccess) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepOnSuccessCreateUser
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+	case FlowDefinitionStepOnSuccessResetCredential:
+		*s = FlowDefinitionStepOnSuccessResetCredential
 	default:
 		*s = FlowDefinitionStepOnSuccess(v)
 	}
@@ -70773,6 +70800,8 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepTransitionsItemPurposeReauth
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
 		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
+		*s = FlowDefinitionStepTransitionsItemPurposeInvite
 	default:
 		*s = FlowDefinitionStepTransitionsItemPurpose(v)
 	}
@@ -75366,6 +75395,8 @@ func (s *FlowStepPurpose) Decode(d *jx.Decoder) error {
 		*s = FlowStepPurposeReauth
 	case FlowStepPurposeLinkAccount:
 		*s = FlowStepPurposeLinkAccount
+	case FlowStepPurposeInvite:
+		*s = FlowStepPurposeInvite
 	default:
 		*s = FlowStepPurpose(v)
 	}
@@ -81910,6 +81941,22 @@ func (s GetFlowStepBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInvalidGetFlowStepBadRequest:
+		e.FieldStart("code")
+		e.Str("inv.invalid")
+		{
+			s := s.InvInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidGetFlowStepBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -82034,6 +82081,9 @@ func (s *GetFlowStepBadRequest) Decode(d *jx.Decoder) error {
 				case "flow.unsupported":
 					s.Type = FlowUnsupportedGetFlowStepBadRequest
 					found = true
+				case "inv.invalid":
+					s.Type = InvInvalidGetFlowStepBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidGetFlowStepBadRequest
 					found = true
@@ -82085,6 +82135,10 @@ func (s *GetFlowStepBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case FlowUnsupportedGetFlowStepBadRequest:
 		if err := s.FlowUnsupported.Decode(d); err != nil {
+			return err
+		}
+	case InvInvalidGetFlowStepBadRequest:
+		if err := s.InvInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidGetFlowStepBadRequest:
@@ -82160,6 +82214,97 @@ func (s *GetFlowStepConflict) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetFlowStepConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetFlowStepForbidden as json.
+func (s GetFlowStepForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case InvInviterNotAdminGetFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetFlowStepForbidden from json.
+func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetFlowStepForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminGetFlowStepForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case InvInviterNotAdminGetFlowStepForbidden:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetFlowStepForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetFlowStepForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -179358,6 +179503,38 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvProjectUnclaimedSubmitFlowStepConflict:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvUserAlreadyActiveSubmitFlowStepConflict:
+		e.FieldStart("code")
+		e.Str("inv.user_already_active")
+		{
+			s := s.InvUserAlreadyActive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjLastOwnerSubmitFlowStepConflict:
 		e.FieldStart("code")
 		e.Str("proj.last_owner")
@@ -179485,6 +179662,12 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "flow.sso_user_schema_mismatch":
 					s.Type = FlowSSOUserSchemaMismatchSubmitFlowStepConflict
 					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedSubmitFlowStepConflict
+					found = true
+				case "inv.user_already_active":
+					s.Type = InvUserAlreadyActiveSubmitFlowStepConflict
+					found = true
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerSubmitFlowStepConflict
 					found = true
@@ -179542,6 +179725,14 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		if err := s.FlowSSOUserSchemaMismatch.Decode(d); err != nil {
 			return err
 		}
+	case InvProjectUnclaimedSubmitFlowStepConflict:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
+			return err
+		}
+	case InvUserAlreadyActiveSubmitFlowStepConflict:
+		if err := s.InvUserAlreadyActive.Decode(d); err != nil {
+			return err
+		}
 	case ProjLastOwnerSubmitFlowStepConflict:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
 			return err
@@ -179595,6 +179786,22 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("flow.proof_invalid")
 		{
 			s := s.FlowProofInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvInviterNotAdminSubmitFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -179683,6 +179890,9 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "flow.proof_invalid":
 					s.Type = FlowProofInvalidSubmitFlowStepForbidden
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminSubmitFlowStepForbidden
+					found = true
 				case "proj.origin_not_allowed":
 					s.Type = ProjOriginNotAllowedSubmitFlowStepForbidden
 					found = true
@@ -179708,6 +179918,10 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case FlowProofInvalidSubmitFlowStepForbidden:
 		if err := s.FlowProofInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvInviterNotAdminSubmitFlowStepForbidden:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
 			return err
 		}
 	case ProjOriginNotAllowedSubmitFlowStepForbidden:
@@ -180119,6 +180333,22 @@ func (s SubmitFlowStepNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundSubmitFlowStepNotFound:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case RelNotFoundSubmitFlowStepNotFound:
 		e.FieldStart("code")
 		e.Str("rel.not_found")
@@ -180186,6 +180416,9 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 				case "flow.not_found":
 					s.Type = FlowNotFoundSubmitFlowStepNotFound
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundSubmitFlowStepNotFound
+					found = true
 				case "rel.not_found":
 					s.Type = RelNotFoundSubmitFlowStepNotFound
 					found = true
@@ -180216,6 +180449,10 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 		}
 	case FlowNotFoundSubmitFlowStepNotFound:
 		if err := s.FlowNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundSubmitFlowStepNotFound:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case RelNotFoundSubmitFlowStepNotFound:
@@ -200437,6 +200674,22 @@ func (s VerifyAuthAttemptChallengeNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundVerifyAuthAttemptChallengeNotFound:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundVerifyAuthAttemptChallengeNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -200482,6 +200735,9 @@ func (s *VerifyAuthAttemptChallengeNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundVerifyAuthAttemptChallengeNotFound
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundVerifyAuthAttemptChallengeNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundVerifyAuthAttemptChallengeNotFound
 					found = true
@@ -200501,6 +200757,10 @@ func (s *VerifyAuthAttemptChallengeNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundVerifyAuthAttemptChallengeNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundVerifyAuthAttemptChallengeNotFound:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundVerifyAuthAttemptChallengeNotFound:

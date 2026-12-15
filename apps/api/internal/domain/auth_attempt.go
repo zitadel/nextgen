@@ -1,9 +1,15 @@
 package domain
 
 import (
+	"errors"
 	"slices"
 	"time"
 )
+
+// ErrAuthAttemptInvitationReplay is a re-submit of an invite token after this
+// attempt already holds a credential. The link is still valid; the flow keeps
+// the resolved user and continues the step.
+var ErrAuthAttemptInvitationReplay = errors.New("auth attempt: invitation already verified on this attempt")
 
 const (
 	PrefixAuthAttempt      ResourcePrefix = "att"
@@ -539,7 +545,7 @@ func (a *AuthAttempt) PrepareInvitationVerification(challengeID string) (AuthCha
 	userCheck, _ := CheckAs[*AuthFactorUser](a, AuthCheckTypeUser)
 	for _, check := range a.Checks {
 		if factor, ok := check.(AuthFactor); ok && factor.Type().IsCredential() {
-			return nil, nil, ErrAuthAttemptInvalidRequest().WithMessage("The user must not be changed after it was authenticated.")
+			return nil, nil, ErrAuthAttemptInvitationReplay
 		}
 	}
 	return challenge, userCheck, nil

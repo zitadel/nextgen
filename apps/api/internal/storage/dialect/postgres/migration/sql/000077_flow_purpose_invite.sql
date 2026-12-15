@@ -10,18 +10,9 @@ ALTER TYPE zitadel_nextgen.flow_definition_purposes ADD VALUE IF NOT EXISTS 'inv
 UPDATE zitadel_nextgen.flow_definitions
 SET
     purposes = array_remove(purposes, 'invite'::zitadel_nextgen.flow_definition_purposes),
-    definition = jsonb_set(
-        definition,
-        '{purposes}',
-        COALESCE(
-            (
-                SELECT jsonb_agg(value)
-                FROM jsonb_array_elements_text(COALESCE(definition->'purposes', '[]'::jsonb)) AS value
-                WHERE value <> 'invite'
-            ),
-            '[]'::jsonb
-        )
-    )
+    -- definition.purposes is an object ({"login": "...", "invite": "..."}),
+    -- not an array.
+    definition = definition #- '{purposes,invite}'
 WHERE 'invite'::zitadel_nextgen.flow_definition_purposes = ANY (purposes)
    OR definition->'purposes' ? 'invite';
 

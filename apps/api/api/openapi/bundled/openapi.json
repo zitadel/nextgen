@@ -2713,6 +2713,9 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/getFlowStep-forbidden"
+          },
           "404": {
             "x-zitadel-error-codes": [
               "att.not_found",
@@ -2739,6 +2742,8 @@
               "att.not_completed",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
+              "inv.project_unclaimed",
+              "inv.user_already_active",
               "proj.last_owner",
               "rel.not_deployed",
               "rel.revoked",
@@ -2879,6 +2884,7 @@
               "flow.consent_scopes_invalid",
               "flow.invalid_action",
               "flow.unsupported",
+              "inv.invalid",
               "req.invalid",
               "user.invalid",
               "user.password_empty",
@@ -6318,7 +6324,8 @@
                 "recovery",
                 "profiling",
                 "reauth",
-                "link_account"
+                "link_account",
+                "invite"
               ]
             }
           },
@@ -16965,6 +16972,26 @@
           }
         ]
       },
+      "inv-not_found": {
+        "description": "Invitation not found\n\nError code: inv.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "att-proof_rejected": {
         "description": "The proof was rejected.\n\nError code: att.proof_rejected\n",
         "allOf": [
@@ -18475,7 +18502,8 @@
               "recovery",
               "profiling",
               "reauth",
-              "link_account"
+              "link_account",
+              "invite"
             ],
             "description": "What the user is doing. It selects the entry step the flow definition lists for this purpose."
           },
@@ -18875,7 +18903,8 @@
               "recovery",
               "profiling",
               "reauth",
-              "link_account"
+              "link_account",
+              "invite"
             ],
             "description": "What the flow does on this step. A login moves between `login` and\n`register` by itself: an identifier with no account continues as a\nsign-up, and one with an account continues a sign-up as a sign-in.\nA page that titles the login itself follows this value rather than\nthe step's `name`, which the flow definition chooses.\n"
           },
@@ -19713,6 +19742,26 @@
           }
         ]
       },
+      "inv-invalid": {
+        "description": "The invitation request is invalid\n\nError code: inv.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-cookie_expired": {
         "description": "Flow cookie has expired\n\nError code: flow.cookie_expired\n",
         "allOf": [
@@ -19745,6 +19794,26 @@
               "code": {
                 "type": "string",
                 "const": "flow.cookie_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-inviter_not_admin": {
+        "description": "The inviter no longer administers the project\n\nError code: inv.inviter_not_admin\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.inviter_not_admin"
               }
             },
             "required": [
@@ -20027,6 +20096,46 @@
               "code": {
                 "type": "string",
                 "const": "flow.sso_user_schema_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-project_unclaimed": {
+        "description": "Claim the project before inviting into it\n\nError code: inv.project_unclaimed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.project_unclaimed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-user_already_active": {
+        "description": "The user already has a sign-in method\n\nError code: inv.user_already_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.user_already_active"
               }
             },
             "required": [
@@ -22415,9 +22524,10 @@
             "type": "string",
             "enum": [
               "create_user",
-              "create_user_with_sso"
+              "create_user_with_sso",
+              "reset_credential"
             ],
-            "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n",
+            "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n- reset_credential: sets a password on the resolved user and records\n  the password factor on the auth attempt. Invite-only today: a\n  verified invitation redeem must be collected upstream (recovery is\n  not shipped yet).\n",
             "example": "create_user"
           },
           "complete": {
@@ -22467,7 +22577,8 @@
                         "recovery",
                         "profiling",
                         "reauth",
-                        "link_account"
+                        "link_account",
+                        "invite"
                       ]
                     },
                     {
@@ -22566,7 +22677,8 @@
                 "recovery",
                 "profiling",
                 "reauth",
-                "link_account"
+                "link_account",
+                "invite"
               ]
             },
             "additionalProperties": {
@@ -27340,26 +27452,6 @@
           }
         ]
       },
-      "inv-not_found": {
-        "description": "Invitation not found\n\nError code: inv.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "create-invitation-common": {
         "title": "CreateInvitationCommon",
         "description": "Shared optional fields on every create-invitation request.",
@@ -27565,26 +27657,6 @@
           }
         }
       },
-      "inv-invalid": {
-        "description": "The invitation request is invalid\n\nError code: inv.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "inv-login_url_invalid": {
         "description": "The invitation login URL is not allowed for this project\n\nError code: inv.login_url_invalid\n",
         "allOf": [
@@ -27677,46 +27749,6 @@
               "code": {
                 "type": "string",
                 "const": "inv.platform_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-project_unclaimed": {
-        "description": "Claim the project before inviting into it\n\nError code: inv.project_unclaimed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.project_unclaimed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-user_already_active": {
-        "description": "The user already has a sign-in method\n\nError code: inv.user_already_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.user_already_active"
               }
             },
             "required": [
@@ -27929,26 +27961,6 @@
               "code": {
                 "type": "string",
                 "const": "inv.redeem_via_flow"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-inviter_not_admin": {
-        "description": "The inviter no longer administers the project\n\nError code: inv.inviter_not_admin\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.inviter_not_admin"
               }
             },
             "required": [
@@ -32547,6 +32559,13 @@
           "message": "The password is too long for the project's password hashing method."
         }
       },
+      "inv-not_found": {
+        "summary": "inv.not_found",
+        "value": {
+          "code": "inv.not_found",
+          "message": "invitation not found"
+        }
+      },
       "att-proof_rejected": {
         "summary": "att.proof_rejected",
         "value": {
@@ -32757,6 +32776,13 @@
           "message": "flow feature is not supported"
         }
       },
+      "inv-invalid": {
+        "summary": "inv.invalid",
+        "value": {
+          "code": "inv.invalid",
+          "message": "the invitation request is invalid"
+        }
+      },
       "flow-cookie_expired": {
         "summary": "flow.cookie_expired",
         "value": {
@@ -32769,6 +32795,13 @@
         "value": {
           "code": "flow.cookie_invalid",
           "message": "flow cookie is missing or invalid"
+        }
+      },
+      "inv-inviter_not_admin": {
+        "summary": "inv.inviter_not_admin",
+        "value": {
+          "code": "inv.inviter_not_admin",
+          "message": "the inviter no longer administers the project"
         }
       },
       "idp-endpoint_cleartext": {
@@ -32832,6 +32865,20 @@
         "value": {
           "code": "flow.sso_user_schema_mismatch",
           "message": "the linked account cannot sign in through this flow"
+        }
+      },
+      "inv-project_unclaimed": {
+        "summary": "inv.project_unclaimed",
+        "value": {
+          "code": "inv.project_unclaimed",
+          "message": "claim the project before inviting into it"
+        }
+      },
+      "inv-user_already_active": {
+        "summary": "inv.user_already_active",
+        "value": {
+          "code": "inv.user_already_active",
+          "message": "the user already has a sign-in method"
         }
       },
       "proj-mismatch": {
@@ -33429,20 +33476,6 @@
           "message": "insufficient permissions to manage invitations"
         }
       },
-      "inv-not_found": {
-        "summary": "inv.not_found",
-        "value": {
-          "code": "inv.not_found",
-          "message": "invitation not found"
-        }
-      },
-      "inv-invalid": {
-        "summary": "inv.invalid",
-        "value": {
-          "code": "inv.invalid",
-          "message": "the invitation request is invalid"
-        }
-      },
       "inv-login_url_invalid": {
         "summary": "inv.login_url_invalid",
         "value": {
@@ -33478,20 +33511,6 @@
           "message": "invitations require a platform project"
         }
       },
-      "inv-project_unclaimed": {
-        "summary": "inv.project_unclaimed",
-        "value": {
-          "code": "inv.project_unclaimed",
-          "message": "claim the project before inviting into it"
-        }
-      },
-      "inv-user_already_active": {
-        "summary": "inv.user_already_active",
-        "value": {
-          "code": "inv.user_already_active",
-          "message": "the user already has a sign-in method"
-        }
-      },
       "inv-user_not_active": {
         "summary": "inv.user_not_active",
         "value": {
@@ -33504,13 +33523,6 @@
         "value": {
           "code": "inv.redeem_via_flow",
           "message": "redeem this invitation in the login flow with purpose invite"
-        }
-      },
-      "inv-inviter_not_admin": {
-        "summary": "inv.inviter_not_admin",
-        "value": {
-          "code": "inv.inviter_not_admin",
-          "message": "the inviter no longer administers the project"
         }
       },
       "inv-self_accept": {
@@ -34739,6 +34751,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -34746,6 +34761,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -34753,6 +34769,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
@@ -36326,6 +36345,9 @@
                   "$ref": "#/components/schemas/flow-unsupported"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -36350,6 +36372,7 @@
                   "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flow.invalid_action": "#/components/schemas/flow-invalid_action",
                   "flow.unsupported": "#/components/schemas/flow-unsupported",
+                  "inv.invalid": "#/components/schemas/inv-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.password_empty": "#/components/schemas/user-password_empty",
@@ -36376,6 +36399,9 @@
               },
               "flow.unsupported": {
                 "$ref": "#/components/examples/flow-unsupported"
+              },
+              "inv.invalid": {
+                "$ref": "#/components/examples/inv-invalid"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -36423,6 +36449,31 @@
               },
               "flow.cookie_invalid": {
                 "$ref": "#/components/examples/flow-cookie_invalid"
+              }
+            }
+          }
+        }
+      },
+      "getFlowStep-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/inv-inviter_not_admin"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin"
+                }
+              }
+            },
+            "examples": {
+              "inv.inviter_not_admin": {
+                "$ref": "#/components/examples/inv-inviter_not_admin"
               }
             }
           }
@@ -36565,6 +36616,9 @@
                   "$ref": "#/components/schemas/flow-proof_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-inviter_not_admin"
+                },
+                {
                   "$ref": "#/components/schemas/proj-origin_not_allowed"
                 },
                 {
@@ -36578,6 +36632,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
+                  "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.root_protected": "#/components/schemas/user-root_protected"
@@ -36587,6 +36642,9 @@
             "examples": {
               "flow.proof_invalid": {
                 "$ref": "#/components/examples/flow-proof_invalid"
+              },
+              "inv.inviter_not_admin": {
+                "$ref": "#/components/examples/inv-inviter_not_admin"
               },
               "proj.origin_not_allowed": {
                 "$ref": "#/components/examples/proj-origin_not_allowed"
@@ -36617,6 +36675,9 @@
                   "$ref": "#/components/schemas/flow-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
@@ -36629,6 +36690,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
@@ -36643,6 +36705,9 @@
               },
               "flow.not_found": {
                 "$ref": "#/components/examples/flow-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
@@ -36682,6 +36747,12 @@
                   "$ref": "#/components/schemas/flow-sso_user_schema_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-project_unclaimed"
+                },
+                {
+                  "$ref": "#/components/schemas/inv-user_already_active"
+                },
+                {
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
@@ -36707,6 +36778,8 @@
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "flow.restart_required": "#/components/schemas/flow-restart_required",
                   "flow.sso_user_schema_mismatch": "#/components/schemas/flow-sso_user_schema_mismatch",
+                  "inv.project_unclaimed": "#/components/schemas/inv-project_unclaimed",
+                  "inv.user_already_active": "#/components/schemas/inv-user_already_active",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
@@ -36736,6 +36809,12 @@
               },
               "flow.sso_user_schema_mismatch": {
                 "$ref": "#/components/examples/flow-sso_user_schema_mismatch"
+              },
+              "inv.project_unclaimed": {
+                "$ref": "#/components/examples/inv-project_unclaimed"
+              },
+              "inv.user_already_active": {
+                "$ref": "#/components/examples/inv-user_already_active"
               },
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
@@ -37216,6 +37295,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -37223,6 +37305,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -37230,6 +37313,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"

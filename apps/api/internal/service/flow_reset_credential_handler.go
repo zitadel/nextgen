@@ -110,6 +110,9 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 	}
 
 	actions := []UserAction{
+		// Before the password row exists, so a credential set elsewhere while
+		// the link was pending is visible and the new hash is not written.
+		refuseDurableSignInAction{projectID: in.ProjectID, userID: userID},
 		setPasswordAction,
 		recordFactorsAction,
 		NewAcceptUserActivationAction(h.invitations, in.ProjectID, invitation.InvitationID, userID),
@@ -136,6 +139,19 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 		UserID:       userID,
 		Irreversible: true,
 	}, nil
+}
+
+// refuseDurableSignInAction runs inside the credential transaction, ahead of
+// the password write.
+type refuseDurableSignInAction struct {
+	projectID string
+	userID    string
+}
+
+func (a refuseDurableSignInAction) Prepare(context.Context) error { return nil }
+
+func (a refuseDurableSignInAction) Apply(ctx context.Context, stmts AllStatements) error {
+	return refuseDurableSignIn(ctx, stmts, a.projectID, a.userID)
 }
 
 // invitationStepError reports invitation domain failures that the invite

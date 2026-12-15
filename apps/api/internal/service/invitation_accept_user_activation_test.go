@@ -75,6 +75,21 @@ func TestInvitationService_AcceptUserActivation(t *testing.T) {
 		assert.Empty(t, *events)
 	})
 
+	t.Run("refuses an invitation another attempt already accepted", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, events := newMockedInvitationService(t, grantPlatformProjID)
+		entity := pendingUserActivation(new("user_admin"))
+		entity.Status = domain.InvitationStatusAccepted
+		s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, entity.ID).Return(entity, nil)
+		expectClaimedProject(s, invitationProjectID)
+		s.EXPECT().ChangeInvitationStatus(gomock.Any(), invitationProjectID, entity.ID, domain.InvitationStatusAccepted, userID, gomock.Any()).
+			Return(nil, database.NewNoRowFoundError(nil))
+
+		err := svc.AcceptUserActivation(t.Context(), s, invitationProjectID, entity.ID, userID)
+		require.ErrorIs(t, err, domain.ErrInvitationNotPending())
+		assert.Empty(t, *events)
+	})
+
 	t.Run("maps a missing invitation to not pending", func(t *testing.T) {
 		t.Parallel()
 		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)

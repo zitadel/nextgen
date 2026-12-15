@@ -246,6 +246,11 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 				AttemptID: state.AuthAttemptID,
 				Token:     value,
 			})
+			// A later step resubmits the hidden token after this attempt
+			// already set a credential. The link is fine; keep the user.
+			if errors.Is(err, domain.ErrAuthAttemptInvitationReplay) {
+				continue
+			}
 			if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) ||
 				errors.Is(err, domain.ErrInvitationNotFound()) ||
 				errors.Is(err, domain.ErrInvitationNotPending()) ||

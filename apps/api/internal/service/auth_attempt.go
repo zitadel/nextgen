@@ -1158,6 +1158,11 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 					return err
 				}
 			}
+			if !registrationChallenge.Provisional {
+				if err := s.guardInviteCredential(ctx, stmts, attempt, registrationChallenge.UserID); err != nil {
+					return err
+				}
+			}
 			if err := stmts.CreateUserPasskey(ctx, newPasskey); err != nil {
 				return fmt.Errorf("passkey registration: store credential: %w", err)
 			}

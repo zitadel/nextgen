@@ -119,6 +119,7 @@ post:
         - flow.consent_scopes_invalid
         - flow.invalid_action
         - flow.unsupported
+        - inv.invalid
         - req.invalid
         - user.invalid
         - user.password_empty

@@ -36,10 +36,9 @@ func (s *InvitationService) AcceptUserActivation(
 	if entity.UserActivation == nil || entity.UserActivation.UserID != userID {
 		return domain.ErrInvitationInvalid().WithDetails("invitation is not bound to this user")
 	}
-	if entity.Status == domain.InvitationStatusAccepted {
-		// Idempotent: password accept then passkey enrollment both call this.
-		return nil
-	}
+	// Strict: a second attempt that redeemed the same pending token must not
+	// succeed after the first accepted it. The same attempt's passkey upsell
+	// skips this call once that attempt has already set a password.
 	if err := ensureInvitationAcceptAuthority(ctx, stmts, s.platformProjectID, s.projectRole, entity); err != nil {
 		return err
 	}

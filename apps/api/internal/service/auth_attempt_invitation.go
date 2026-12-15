@@ -94,12 +94,45 @@ func (s *authAttemptService) acceptInvitationOnEnrollment(
 	if s.invitations == nil {
 		return domain.ErrInternal(fmt.Errorf("accept user activation: not configured"))
 	}
-	err := s.invitations.AcceptUserActivation(ctx, stmts, attempt.ProjectID, invitation.InvitationID, registrationChallenge.UserID)
-	// Password reset_credential may already have accepted the invite; treat
-	// a second accept during passkey upsell as success so enrollment is not
-	// rolled back.
-	if err != nil && errors.Is(err, domain.ErrInvitationNotPending()) {
+	// This attempt's password step already accepted the invite. A revoked or
+	// expired link, or one another attempt accepted, still fails the write.
+	if attemptEstablishedInvitePassword(attempt) {
 		return nil
 	}
-	return err
+	return s.invitations.AcceptUserActivation(ctx, stmts, attempt.ProjectID, invitation.InvitationID, registrationChallenge.UserID)
+}
+
+// guardInviteCredential refuses an invite enrollment when the user gained a
+// sign-in method after redeem and before this credential is stored. A
+// password this same attempt already set is the activation itself.
+func (s *authAttemptService) guardInviteCredential(
+	ctx context.Context,
+	stmts AllStatements,
+	attempt *domain.AuthAttempt,
+	userID string,
+) error {
+	_, hasInvitation := domain.CheckAs[*domain.AuthFactorInvitation](attempt, domain.AuthCheckTypeInvitation)
+	if !hasInvitation || attemptEstablishedInvitePassword(attempt) {
+		return nil
+	}
+	return refuseDurableSignIn(ctx, stmts, attempt.ProjectID, userID)
+}
+
+// attemptEstablishedInvitePassword reports that reset_credential on this
+// attempt already set the password and accepted the invitation together.
+func attemptEstablishedInvitePassword(attempt *domain.AuthAttempt) bool {
+	_, ok := domain.CheckAs[*domain.AuthFactorPassword](attempt, domain.AuthCheckTypePassword)
+	return ok
+}
+
+// refuseDurableSignIn rejects an activation whose user can already sign in.
+func refuseDurableSignIn(ctx context.Context, stmts AllStatements, projectID, userID string) error {
+	active, err := UserHasDurableSignInMethod(ctx, stmts, projectID, userID)
+	if err != nil {
+		return err
+	}
+	if active {
+		return domain.ErrInvitationUserAlreadyActive()
+	}
+	return nil
 }
