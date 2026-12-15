@@ -51,6 +51,10 @@ Cloud Logging through stdout.
 - [`cloud-staging.yml`](../../../.github/workflows/cloud-staging.yml) builds
   the images on every push to `main` and runs `staging-deploy.sh`, server
   first. Run the script by hand for a rollback, with the images to deploy.
+- `staging-assets.tf` keeps every deploy's hashed assets (`_next/static`,
+  `docs/_next/static`, `console/assets`) in a bucket that the load balancer
+  serves those prefixes from, so an open tab of an older deploy still finds
+  its chunks. `cloud-staging.yml` uploads before it rolls the services.
 - `set-staging-secrets.sh` fills the secrets once after the first apply;
   later it rotates one part at a time (`--only db|app|admin`).
 

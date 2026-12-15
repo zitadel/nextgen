@@ -115,6 +115,19 @@ resource "google_compute_url_map" "staging" {
       }
     }
 
+    # The hashed assets come from the bucket (staging-assets.tf), ahead of
+    # every rule vercel.json makes.
+    dynamic "route_rules" {
+      for_each = local.staging_asset_prefixes
+      content {
+        priority = route_rules.key + 1
+        service  = google_compute_backend_bucket.staging_assets.id
+        match_rules {
+          prefix_match = route_rules.value
+        }
+      }
+    }
+
     dynamic "route_rules" {
       for_each = local.staging_route_rules
       content {

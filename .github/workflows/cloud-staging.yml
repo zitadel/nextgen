@@ -169,6 +169,21 @@ jobs:
             push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
           done
 
+      # Before any service rolls: the load balancer serves the hashed assets
+      # from this bucket (deploy/cloud/base/staging-assets.tf), so a tab of
+      # an older deploy still finds its chunks. Never overwrites: a hashed
+      # name is its content.
+      - name: Upload the hashed assets
+        run: |
+          up() { # local dir, object prefix
+            gcloud storage cp --recursive --no-clobber \
+              --cache-control="public, max-age=31536000, immutable" \
+              "$1"/* "gs://zitadel-cloud-staging-assets/$2/"
+          }
+          up apps/website/.next/static _next/static
+          up apps/docs/.next/static docs/_next/static
+          up apps/api/internal/staticui/console/dist/assets console/assets
+
       # deploy/cloud/base/staging-deploy.sh holds the services' shape, so a
       # deploy by hand (the first one, a rollback) runs the same command.
       - name: Deploy
