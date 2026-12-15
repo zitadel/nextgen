@@ -194,7 +194,10 @@ export async function getSession(
  * @throws When the revoke fails for any other reason, such as an `ApiError` for an HTTP error
  *   answer.
  */
-export async function revokeSession(client: ZitadelClient, project: SessionProject): Promise<boolean> {
+export async function revokeSession(
+  client: ZitadelClient,
+  project: SessionProject,
+): Promise<boolean> {
   const { projectId } = project;
   if (!projectId) {
     return false;
