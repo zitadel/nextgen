@@ -25,8 +25,13 @@ repository's numeric id, and `tf-plan` / `tf-apply` accept `infra.yml` on
 ## What never goes here
 
 Secret values, state, firewall rules that name a customer or an address, and
-access grants for one person. The migrator password is set by
-`set-preview-db-password.sh`, so the state never holds it.
+access grants for one person. Scripts set the secret values, so the state
+never holds them: `set-preview-db-password.sh` the migrator login,
+`set-preview-app-secrets.sh` the previews' master key and root admin.
+
+Previews themselves are deployed by
+[`cloud-preview.yml`](../../../.github/workflows/cloud-preview.yml) from the
+image in [`../image`](../image/).
 
 ## Running it by hand
 

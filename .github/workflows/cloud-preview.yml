@@ -1,0 +1,208 @@
+# Previews of the hosted cloud on Google Cloud Run (deploy/cloud/). A pull
+# request labeled `gcp-preview` gets one service, pr-<number>, in
+# zitadel-cloud-preview, running the cloud launcher with the console
+# embedded, and a database of its branch's own on the shared preview
+# instance. The container migrates and seeds before it serves. Closing the
+# pull request, or removing the label, deletes the service and drops the
+# database. Vercel previews stay the merge gate while this runs beside them.
+#
+# Fork pull requests get no token, so no preview.
+name: cloud-preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, closed]
+
+permissions: {}
+
+concurrency:
+  group: cloud-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'closed' }}
+
+env:
+  PROJECT: zitadel-cloud-preview
+  PROJECT_NUMBER: "204556312500"
+  REGION: europe-west3
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
+  SQL_INSTANCE: zitadel-cloud-preview:europe-west3:preview
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-preview-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+  RUN_SA: preview-run@zitadel-cloud-preview.iam.gserviceaccount.com
+  SERVICE: pr-${{ github.event.pull_request.number }}
+
+jobs:
+  deploy:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.action != 'closed'
+      && github.event.action != 'unlabeled'
+      && contains(github.event.pull_request.labels.*.name, 'gcp-preview')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BRANCH: ${{ github.head_ref }}
+      COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the console's dependencies
+        run: >-
+          corepack pnpm install --frozen-lockfile
+          --filter=@zitadel/source
+          --filter='@zitadel/console...'
+          --filter='@zitadel/cloud-console...'
+
+      # The cloud's console: served at /console, with the cloud add-on. It
+      # lands in the server's embed directory.
+      - name: Build the console
+        env:
+          CONSOLE_BASE_PATH: /console/
+          CONSOLE_ADDON: ../cloud-console
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: corepack pnpm exec turbo run build --filter=@zitadel/console
+
+      # As apps/cloud/build-launcher.sh, but with the console embedded. The
+      # branch picks the preview's database.
+      - name: Build the launcher
+        working-directory: apps/api
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          version="$(node -p 'require("../server/package.json").version')"
+          date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          go build -trimpath -buildvcs=false \
+            -ldflags "-s -w \
+              -X github.com/zitadel/nextgen/internal/build.version=${version}+cloud \
+              -X github.com/zitadel/nextgen/internal/build.commit=${COMMIT} \
+              -X github.com/zitadel/nextgen/internal/build.date=${date} \
+              -X main.buildRef=${BRANCH}" \
+            -o ../../deploy/cloud/image/nextgen-launcher ./cmd/cloud-launcher
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # Tags are immutable in the registry, so a re-run gets its own.
+      - name: Build and push the image
+        id: image
+        run: |
+          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+          tag="${REGISTRY}/server:${SERVICE}-${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+          docker build --label "org.opencontainers.image.revision=${COMMIT}" -t "$tag" deploy/cloud/image
+          docker push --quiet "$tag"
+          echo "ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")" >>"$GITHUB_OUTPUT"
+
+      # Cloud Run's deterministic URL, known before the first deploy, so the
+      # server gets it as its public base and console origin.
+      - name: Deploy
+        id: deploy
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          url="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+          gcloud run deploy "$SERVICE" \
+            --project="$PROJECT" --region="$REGION" \
+            --image="$IMAGE" \
+            --service-account="$RUN_SA" \
+            --add-cloudsql-instances="$SQL_INSTANCE" \
+            --no-invoker-iam-check \
+            --min-instances=0 --max-instances=1 \
+            --cpu=1 --memory=1Gi --no-cpu-throttling --cpu-boost \
+            --timeout=300 \
+            --startup-probe=httpGet.path=/readyz,periodSeconds=5,timeoutSeconds=5,failureThreshold=48 \
+            --labels="pr=${PR},commit=${COMMIT:0:12}" \
+            --set-env-vars="NEXTGEN_ENV=preview,NEXTGEN_SERVER_PUBLIC_BASE=${url},NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+            --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
+            --quiet
+
+      - name: Check the preview
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "$URL/readyz"
+          curl -fsS -o /dev/null --max-time 30 "$URL/console/"
+          {
+            echo "### GCP preview"
+            echo
+            echo "- Console: $URL/console/"
+            echo "- Commit: \`${COMMIT}\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # Nobody else can open the preview project, so a failed deploy prints
+      # what went wrong here. Previews hold seeded test data only.
+      - name: Explain a failed deploy
+        if: failure() && steps.image.outcome == 'success'
+        run: |
+          gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+            --format='yaml(status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName)' || true
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"${SERVICE}\"" \
+            --project="$PROJECT" --freshness=30m --limit=200 --order=asc \
+            --format='value(timestamp,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true
+
+  remove:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action == 'closed'
+        || (github.event.action == 'unlabeled' && github.event.label.name == 'gcp-preview'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # The runner cannot reach the database, so the drop runs as a one-off
+      # Cloud Run job on the service's own image, which computes the
+      # database's name as the service did.
+      - name: Drop the database and delete the service
+        run: |
+          image="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+            --format='value(spec.template.spec.containers[0].image)' 2>/dev/null || true)"
+          if [ -z "$image" ]; then
+            echo "no service $SERVICE: nothing to remove"
+            exit 0
+          fi
+          job="drop-${SERVICE}"
+          gcloud run jobs deploy "$job" \
+            --project="$PROJECT" --region="$REGION" \
+            --image="$image" \
+            --service-account="$RUN_SA" \
+            --set-cloudsql-instances="$SQL_INSTANCE" \
+            --set-secrets="CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest" \
+            --command=nextgen-launcher \
+            --args="^|^drop-preview|--|${BRANCH}" \
+            --max-retries=0 --task-timeout=300 \
+            --execute-now --wait --quiet
+          gcloud run jobs delete "$job" --project="$PROJECT" --region="$REGION" --quiet
+          gcloud run services delete "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet

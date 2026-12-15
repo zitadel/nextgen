@@ -72,3 +72,27 @@ resource "google_secret_manager_secret" "preview_db_migrator_url" {
 
   depends_on = [google_project_service.preview]
 }
+
+# What every preview server starts with. set-preview-app-secrets.sh sets the
+# values, never OpenTofu. Previews share them: any PR's code can read them,
+# so they protect nothing but test data.
+resource "google_secret_manager_secret" "preview_app" {
+  for_each = toset([
+    "preview-master-key",    # MASTER_KEY_PEM_B64
+    "preview-master-key-id", # MASTER_KEY_ID
+    "preview-admin-user",    # BOOTSTRAP_ADMIN_USER_JSON_B64: a hash, never the password
+  ])
+
+  project   = local.preview.id
+  secret_id = each.value
+
+  replication {
+    user_managed {
+      replicas {
+        location = local.region
+      }
+    }
+  }
+
+  depends_on = [google_project_service.preview]
+}
