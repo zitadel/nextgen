@@ -54,6 +54,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -121,8 +122,14 @@ func setupTelemetry(ctx context.Context) (func(context.Context), error) {
 	if os.Getenv("OTEL_SERVICE_NAME") == "" {
 		_ = os.Setenv("OTEL_SERVICE_NAME", "zitadel.router")
 	}
+	// Google files metrics per instance and location and refuses a batch
+	// that lacks either: the instance is made up here, and the deployment
+	// names its region in OTEL_RESOURCE_ATTRIBUTES (cloud.region).
 	res, err := resource.New(ctx, resource.WithFromEnv(), resource.WithTelemetrySDK(),
-		resource.WithAttributes(attribute.String("gcp.project_id", project)))
+		resource.WithAttributes(
+			attribute.String("gcp.project_id", project),
+			attribute.String("service.instance.id", uuid.NewString()),
+		))
 	if err != nil {
 		return nil, err
 	}

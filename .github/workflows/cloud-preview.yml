@@ -146,7 +146,8 @@ jobs:
           # each container files its spans, with no collector in between
           # (apps/*/instrumentation.ts, the router's setupTelemetry); the
           # server is told to use its Google exporters, as on staging.
-          attrs="vcs.change.id=${PR},vcs.ref.head.name=${BRANCH},vcs.ref.head.revision=${COMMIT},vcs.repository.url.full=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          # cloud.region: Google refuses metrics that name no location.
+          attrs="cloud.region=${REGION},vcs.change.id=${PR},vcs.ref.head.name=${BRANCH},vcs.ref.head.revision=${COMMIT},vcs.repository.url.full=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
           telemetry="GOOGLE_CLOUD_PROJECT=${PROJECT}~OTEL_RESOURCE_ATTRIBUTES=${attrs}"
           google="NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}"
           # The variables are separated by ~ (^~^), which no URL here and
