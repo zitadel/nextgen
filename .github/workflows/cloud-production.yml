@@ -13,7 +13,9 @@
 # turns it on once the project holds its database, load balancer, the
 # production-run and gh-production-deploy identities, and the WIF
 # provider's "production" deploy attribute (deploy/cloud/base/github.tf).
-# The `production` environment's required reviewer approves each deploy.
+# Merging the pull request that changes the file is the approval. The
+# `production` environment needs no required reviewer; it holds the rule
+# that only main deploys.
 #
 # Until zitadel.ai points at production's load balancer, the repository
 # variable CLOUD_PRODUCTION_ADDRESS holds the balancer's address, and the
@@ -57,7 +59,7 @@ jobs:
       id-token: write
     steps:
       # main's newest release file and values, whatever commit started the
-      # run: a run that waited for its approval deploys what main says now.
+      # run: a run that waited for an earlier one deploys what main says now.
       - uses: actions/checkout@v7
         with:
           ref: main

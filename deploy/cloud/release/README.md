@@ -25,9 +25,9 @@ components:
   that tag, by digest. A commit whose build never finished cannot deploy.
 - Staging follows `main` for everything. To hold a component on staging,
   name a commit instead, and put `branch: main` back after.
-- Production names a commit or a version for every component: each of its
-  deploys waits for the reviewer, so following `main` would ask on every
-  push. [`cloud-promote.yml`](../../../.github/workflows/cloud-promote.yml)
+- Production names a commit or a version for every component: merging a
+  change to its file is the deploy, so the pull request shows what will
+  run, and nothing else moves production. [`cloud-promote.yml`](../../../.github/workflows/cloud-promote.yml)
   writes the commits. A file written by hand names the staging run that
   deployed them in `source.run`.
 - A deploy writes what it resolved, each component's commit and image
@@ -54,9 +54,9 @@ components:
    checks the pull request: the file resolves, it names the staging run
    that deployed its commits and names what that run deployed, and the
    migrations keep the running server working.
-4. **Production.** Merging runs
-   [`cloud-production.yml`](../../../.github/workflows/cloud-production.yml)
-   after the `production` environment's reviewer approves.
+4. **Production.** Merging is the approval: it runs
+   [`cloud-production.yml`](../../../.github/workflows/cloud-production.yml),
+   with no second step in GitHub's UI.
 
 ## What a deploy does
 

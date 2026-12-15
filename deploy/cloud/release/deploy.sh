@@ -86,8 +86,8 @@ resolve() { # component
     "branch ") value="$(yq ".components.\"$c\".branch" "$release")"
       # Only main's builds go to the release registry.
       [ "$value" = main ] || die "$release: $c follows branch '$value'; only main's builds are released"
-      # Each production deploy waits for its reviewer, so the file names
-      # what to approve: following main would ask on every push.
+      # Merging a change to production's file is the deploy, so the file
+      # names what will run: following main would deploy on every push.
       [ "$ENV_NAME" != production ] || die "$release: $c follows a branch; production names a commit or a version"
       sha="${MAIN_HEAD:-$(git rev-parse --verify "${main_ref}^{commit}")}" ;;
     "commit ") value="$(yq ".components.\"$c\".commit" "$release")"; sha="$value" ;;
@@ -250,8 +250,8 @@ if [ "$run_job" = 0 ]; then
   echo "release job: not run (a rollback, or neither the server's image nor the job changes)"
 else
   # The job's migrations run under the server that serves now, not the one
-  # main's release file last named: a deploy that failed or was never
-  # approved leaves the two apart. A contract step is safe only once that
+  # main's release file last named: a deploy that failed or never
+  # ran leaves the two apart. A contract step is safe only once that
   # server contains the commit its marker names.
   if [ "$rollback" = 0 ] && [ -n "$running" ] && [ "$running" != "${commit[server]}" ] &&
     ! node "$here/../../../scripts/check-migrations.mjs" --promotion "$running" "${commit[server]}"; then
