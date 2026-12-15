@@ -168,7 +168,7 @@ export class HttpServiceUnavailableError extends HttpServerError {
 export type ApiErrorCodeClass<
   E extends ApiError,
   C extends string,
-  P extends ApiErrorConstructor = ApiErrorConstructor,
+  P extends ApiErrorConstructor = ApiErrorConstructor & { readonly status: number },
 > = (new (
   status: number,
   url: string,

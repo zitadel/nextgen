@@ -208,11 +208,11 @@ func (f *frame) walkStmts(list []ast.Stmt, sig *types.Signature, out codeSet) bo
 			f.varSet(c.target).add(c.code)
 		}
 	}()
-	for _, stmt := range list {
+	for i, stmt := range list {
 		if f.walkStmt(stmt, sig, out) {
 			changed = true
 		}
-		caught = append(caught, f.narrow(stmt)...)
+		caught = append(caught, f.narrow(stmt, list[i+1:])...)
 		// What follows a statement that always leaves the function cannot
 		// run: a guard on a pinned parameter rules out the rest of the body.
 		if f.leaves(stmt) {
@@ -230,20 +230,71 @@ type caughtError struct {
 
 // narrow applies the guard "if errors.Is(err, domain.ErrX()) { return ... }":
 // what follows it cannot hold ErrX, so the code is taken off err. It returns
-// what it took, for the caller to put back.
-func (f *frame) narrow(stmt ast.Stmt) []caughtError {
+// what it took, for the caller to put back. A variable that may be written out
+// of statement order keeps its codes: see [frame.writtenOutOfOrder].
+func (f *frame) narrow(stmt ast.Stmt, rest []ast.Stmt) []caughtError {
 	guard, ok := stmt.(*ast.IfStmt)
 	if !ok || guard.Else != nil || !f.leaves(guard.Body) {
 		return nil
 	}
 	var taken []caughtError
 	for _, c := range f.caughtBy(guard.Cond) {
-		if _, held := f.vars[c.target][c.code]; held {
+		if _, held := f.vars[c.target][c.code]; held && !f.writtenOutOfOrder(c.target, rest) {
 			delete(f.vars[c.target], c.code)
 			taken = append(taken, c)
 		}
 	}
 	return taken
+}
+
+// writtenOutOfOrder reports whether v can receive a new value that the walk,
+// going through the statements once in order, would not carry to a read: a loop
+// among rest writes it, for a read earlier in the next round, or a closure of
+// the function does, whenever it is called.
+func (f *frame) writtenOutOfOrder(v *types.Var, rest []ast.Stmt) bool {
+	written := false
+	find := func(root ast.Node) {
+		ast.Inspect(root, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				written = written || f.writes(n, v)
+			case *ast.FuncLit:
+				written = written || f.writes(n, v)
+			}
+			return !written
+		})
+	}
+	for _, stmt := range rest {
+		find(stmt)
+	}
+	if f.info.decl != nil {
+		ast.Inspect(f.info.decl.Body, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.FuncLit); ok {
+				written = written || f.writes(lit, v)
+			}
+			return !written
+		})
+	}
+	return written
+}
+
+// writes reports whether anything under root assigns v or takes its address.
+func (f *frame) writes(root ast.Node, v *types.Var) bool {
+	found := false
+	ast.Inspect(root, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				found = found || f.object(lhs) == v
+			}
+		case *ast.RangeStmt:
+			found = found || (n.Key != nil && f.object(n.Key) == v) || (n.Value != nil && f.object(n.Value) == v)
+		case *ast.UnaryExpr:
+			found = found || (n.Op == token.AND && f.object(n.X) == v)
+		}
+		return !found
+	})
+	return found
 }
 
 // caughtBy lists what a condition is true for: an errors.Is test, or several
@@ -286,7 +337,8 @@ func (f *frame) caughtBy(cond ast.Expr) []caughtError {
 // setsOwnCause reports whether the constructor makes its errors a cause of its
 // own: a sentinel built by it matches by that cause too, so it does not catch
 // the code. Only nil or a parameter handed to newError is no own cause; setting
-// Parent any other way counts as one.
+// Parent any other way counts as one, and so does a constructor that does not
+// call newError, since what it sets cannot be told.
 func (a *analyzer) setsOwnCause(constructor *types.Func) bool {
 	info := a.funcs[constructor.Origin()]
 	if info == nil {
@@ -299,13 +351,14 @@ func (a *analyzer) setsOwnCause(constructor *types.Func) bool {
 			params[v] = true
 		}
 	}
-	own := false
+	own, made := false, false
 	ast.Inspect(info.decl.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.CallExpr:
 			switch fun := ast.Unparen(n.Fun).(type) {
 			case *ast.Ident:
 				if fun.Name == "newError" && len(n.Args) > 0 {
+					made = true
 					cause := ast.Unparen(n.Args[len(n.Args)-1])
 					ident, ok := cause.(*ast.Ident)
 					if !typeInfo.Types[cause].IsNil() && (!ok || !params[typeInfo.Uses[ident]]) {
@@ -330,7 +383,7 @@ func (a *analyzer) setsOwnCause(constructor *types.Func) bool {
 		}
 		return true
 	})
-	return own
+	return own || !made
 }
 
 // leaves reports whether stmt always returns from the function, under the
