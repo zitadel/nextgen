@@ -1,7 +1,7 @@
 # Previews of the hosted cloud on Google Cloud Run (deploy/cloud/). A pull
 # request labeled `gcp-preview` gets one service, pr-<number>, in
 # zitadel-cloud-preview, running the cloud launcher with the console
-# embedded, and a database of its branch's own on the shared preview
+# embedded (without the cloud add-on until cloud-functions runs here), and a database of its branch's own on the shared preview
 # instance. The container migrates and seeds before it serves. Closing the
 # pull request, or removing the label, deletes the service and drops the
 # database. Vercel previews stay the merge gate while this runs beside them.
@@ -70,15 +70,15 @@ jobs:
           corepack pnpm install --frozen-lockfile
           --filter=@zitadel/source
           --filter='@zitadel/console...'
-          --filter='@zitadel/cloud-console...'
 
-      # The cloud's console: served at /console, with the cloud add-on. It
-      # lands in the server's embed directory.
+      # The console at /console, as the cloud serves it, into the server's
+      # embed directory. Without the cloud add-on for now: the add-on sends
+      # sign-in through cloud-functions (/cloud/zitadel), which these
+      # previews do not run yet, so the plain console signs in against the
+      # server directly.
       - name: Build the console
         env:
           CONSOLE_BASE_PATH: /console/
-          CONSOLE_ADDON: ../cloud-console
-          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
         run: corepack pnpm exec turbo run build --filter=@zitadel/console
 
       # As apps/cloud/build-launcher.sh, but with the console embedded. The
