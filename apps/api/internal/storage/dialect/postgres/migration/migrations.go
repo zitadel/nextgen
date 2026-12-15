@@ -47,6 +47,33 @@ func Migrate(ctx context.Context, db *sql.DB) (err error) {
 	return err
 }
 
+// CheckCurrent returns an error when db lacks a migration this build embeds,
+// or holds them out of order. It takes no lock and writes nothing, not even
+// goose's version table, so a server may call it while a release job
+// migrates. Versions in db that the build does not know are fine: they are a
+// newer release's, and the previous release keeps serving on them.
+func CheckCurrent(ctx context.Context, db *sql.DB) error {
+	p, err := newProvider(db)
+	if err != nil {
+		return err
+	}
+	pending, err := p.HasPending(ctx)
+	if err != nil {
+		return fmt.Errorf("read the applied migrations: %w", err)
+	}
+	if pending {
+		current, target, err := p.GetVersions(ctx)
+		if err != nil {
+			return fmt.Errorf("read the applied migrations: %w", err)
+		}
+		return fmt.Errorf("%w: it is at migration %d, this build needs %d; run the migrate command first", ErrBehind, current, target)
+	}
+	return nil
+}
+
+// ErrBehind marks a database that lacks migrations the build embeds.
+var ErrBehind = errors.New("the database lacks migrations this build ships")
+
 // newProvider builds the goose provider over the embedded migrations. Shared
 // with the round-trip test, which walks the Down direction too.
 func newProvider(db *sql.DB) (*goose.Provider, error) {

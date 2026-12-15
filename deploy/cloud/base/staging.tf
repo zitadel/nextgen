@@ -78,15 +78,9 @@ resource "google_service_account_iam_member" "gh_staging_deploy_acts_as_staging_
   member             = google_service_account.gh_staging_deploy.member
 }
 
-# Main builds push main-* images; staging's Cloud Run pulls them.
-resource "google_artifact_registry_repository_iam_member" "cloud_writer_staging" {
-  project    = local.infra.id
-  location   = local.region
-  repository = google_artifact_registry_repository.cloud.repository_id
-  role       = "roles/artifactregistry.writer"
-  member     = google_service_account.gh_staging_deploy.member
-}
-
+# Main builds push to the release repository (release.tf). Staging's Cloud
+# Run also pulls pull-request images, for a deploy by hand that tries one
+# (deploy/cloud/release/deploy.sh, CLOUD_PRODUCTION_BRANCH).
 resource "google_artifact_registry_repository_iam_member" "cloud_reader_staging_run_agent" {
   project    = local.infra.id
   location   = local.region

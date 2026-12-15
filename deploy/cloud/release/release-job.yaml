@@ -1,0 +1,74 @@
+# The release job: migrates and seeds the environment's database with the
+# server image a release rolls, before the server rolls (deploy.sh). The
+# server serves only; scaling out or restarting never runs DDL.
+#
+# One job per environment: each deploy replaces its image and executes it,
+# and its executions are the history of what migrated when. It holds the
+# migrator's URL, which the serving services do not.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: release
+  labels:
+    env: ${ENV_NAME}
+    commit: ${COMMIT_LABEL}
+spec:
+  template:
+    metadata:
+      labels:
+        env: ${ENV_NAME}
+        commit: ${COMMIT_LABEL}
+      annotations:
+        run.googleapis.com/cloudsql-instances: ${SQL_INSTANCE}
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: ${RUN_SA}
+          # A failed migration is looked at, not retried. Index builds run
+          # outside a transaction and can take a while on a large table.
+          maxRetries: 0
+          timeoutSeconds: "1800"
+          containers:
+            - image: ${SERVER_IMAGE}
+              # The image's entrypoint serves; the job migrates, then seeds.
+              command: ["sh"]
+              args: ["-c", "nextgen-launcher migrate && nextgen-launcher seed"]
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              env:
+                - name: NEXTGEN_ENV
+                  value: ${ENV_NAME}
+                - name: GOOGLE_CLOUD_PROJECT
+                  value: ${PROJECT}
+                - name: NEXTGEN_SERVER_PUBLIC_BASE
+                  value: ${URL}
+                - name: NEXTGEN_SERVER_CONSOLE_ORIGINS
+                  value: ${URL}
+                - name: CLOUD_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${DB_URL_SECRET}
+                      key: "${DB_URL_VERSION}"
+                - name: CLOUD_MIGRATOR_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${MIGRATOR_URL_SECRET}
+                      key: "${MIGRATOR_URL_VERSION}"
+                - name: MASTER_KEY_PEM_B64
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${MASTER_KEY_SECRET}
+                      key: "${MASTER_KEY_VERSION}"
+                - name: MASTER_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${MASTER_KEY_ID_SECRET}
+                      key: "${MASTER_KEY_ID_VERSION}"
+                - name: BOOTSTRAP_ADMIN_USER_JSON_B64
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${ADMIN_USER_SECRET}
+                      key: "${ADMIN_USER_VERSION}"

@@ -1,0 +1,146 @@
+# Deploys deploy/cloud/production/release.yaml to zitadel-cloud-production
+# when a change to it lands on main (a promotion from cloud-promote.yml, or
+# the revert of one), with deploy/cloud/release/deploy.sh, as staging does.
+# See deploy/cloud/release/README.md.
+#
+# Off until production exists: the repository variable CLOUD_PRODUCTION
+# turns it on once the project holds its database, load balancer, the
+# production-run and gh-production-deploy identities, and the WIF
+# provider's "production" deploy attribute (deploy/cloud/base/github.tf).
+# The `production` environment's required reviewer approves each run.
+name: cloud-production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/cloud/production/**
+  workflow_dispatch:
+
+permissions: {}
+
+# One deploy at a time, in push order; a newer push waits rather than
+# cancelling a deploy halfway.
+concurrency:
+  group: cloud-production
+  cancel-in-progress: false
+
+env:
+  PROJECT: zitadel-cloud-production
+  REGION: europe-west3
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/release
+  URL: https://zitadel.ai
+  RELEASE: deploy/cloud/production/release.yaml
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-production-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+
+jobs:
+  deploy:
+    if: github.repository == 'zitadel/nextgen' && vars.CLOUD_PRODUCTION == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The release's own commit (its service templates) and the
+          # running server's (rollback or not).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A run that waited behind a newer push, or a re-run of an old one,
+      # would deploy a release main has moved past.
+      - name: Check this is main's newest commit
+        id: head
+        run: |
+          head="$(git ls-remote "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::main is at ${head} now; the run for it deploys"
+            echo "deploy=false" >>"$GITHUB_OUTPUT"
+          elif [ "$(yq '.components | length' "$RELEASE")" = 0 ]; then
+            echo "::notice::${RELEASE} names no components yet"
+            echo "deploy=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: steps.head.outputs.deploy == 'true'
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # The services take the shape the release's commit gave them, the one
+      # staging ran these images with: a template change reaches production
+      # with the promotion that carries it, and a revert takes it back.
+      # Production's values (deploy/cloud/production/env.sh) are main's.
+      - name: Take the release's service templates
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          commit="$(yq '.source.commit' "$RELEASE")"
+          mkdir -p "$RUNNER_TEMP/shape"
+          git archive "$commit" deploy/cloud/release | tar -x -C "$RUNNER_TEMP/shape"
+          echo "TEMPLATES=$RUNNER_TEMP/shape/deploy/cloud/release" >>"$GITHUB_ENV"
+
+      # A release older than the server production runs is a rollback: the
+      # older server serves on the newer schema (the migration rules keep it
+      # able to), so the release job does not run the older migrations and
+      # seeding again.
+      - name: Tell a rollback from a release
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          want="$(yq '.source.commit' "$RELEASE")"
+          running="$(gcloud run services describe server --project="$PROJECT" --region="$REGION" \
+            --format='value(metadata.labels.commit)' 2>/dev/null || true)"
+          job=auto
+          if [ -n "$running" ] && running="$(git rev-parse --verify --quiet "${running}^{commit}")" &&
+            [ "$running" != "$want" ] && git merge-base --is-ancestor "$want" "$running"; then
+            echo "::notice::rolling back from ${running} to ${want}: the release job does not run"
+            job=skip
+          fi
+          echo "RELEASE_JOB=${job}" >>"$GITHUB_ENV"
+
+      # A tag the registry keeps for good (deploy/cloud/base/release.tf), set
+      # before anything rolls: it also fails the deploy if an image is gone.
+      - name: Keep the release's images
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          tag="prod-$(date -u +%Y%m%d)-$(yq '.source.commit' "$RELEASE" | cut -c1-12)"
+          for image in $(yq '.components[].image' "$RELEASE"); do
+            name="${image%@*}"
+            gcloud artifacts docker tags add "$image" "${name}:${tag}" --quiet ||
+              gcloud artifacts docker images describe "${name}:${tag}" --format='value(image_summary.digest)' |
+              grep -qx "${image#*@}"
+          done
+
+      - name: Deploy
+        if: steps.head.outputs.deploy == 'true'
+        run: deploy/cloud/release/deploy.sh production "$RELEASE"
+
+      - name: Check production
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "$URL/readyz"
+          for path in /console/ /docs /; do
+            curl -fsS -o /dev/null --max-time 30 "$URL$path"
+          done
+          {
+            echo "### Production"
+            echo
+            echo '```yaml'
+            cat "$RELEASE"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failed deploy
+        if: failure() && steps.head.outputs.deploy == 'true'
+        run: |
+          gcloud run jobs executions list --job=release --project="$PROJECT" --region="$REGION" --limit=3 || true
+          for service in server cloud-functions docs website; do
+            gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" \
+              --format='yaml(metadata.name,status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName,status.traffic)' || true
+          done

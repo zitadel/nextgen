@@ -237,7 +237,7 @@ jobs:
             --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
               --depends-on=otel \
               --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
-              --set-env-vars="^~^PORT=8081~${otel}~GOOGLE_CLOUD_PROJECT=${PROJECT}~NEXTGEN_ENV=preview~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-env-vars="^~^PORT=8081~${otel}~GOOGLE_CLOUD_PROJECT=${PROJECT}~NEXTGEN_ENV=preview~CLOUD_MIGRATE_ON_START=1~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
               --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
             --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
               --depends-on=otel \

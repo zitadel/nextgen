@@ -3,10 +3,15 @@
 # once and deploys them to zitadel-cloud-staging, one Cloud Run service per
 # component, behind one global load balancer at https://staging.zitadel.io:
 #
-#   server            the cloud launcher with the console embedded; it
-#                     migrates and seeds before it serves
+#   server            the cloud launcher with the console embedded
 #   cloud-functions,  the Next.js apps as standalone servers
 #   docs, website     (deploy/cloud/web)
+#
+# The run writes what it built as a release (deploy/cloud/release/README.md)
+# and deploys it with deploy/cloud/release/deploy.sh, as production does: the
+# release job migrates and seeds while the previous server still serves,
+# then the services roll, server first. A green run keeps the release as its
+# `release` artifact; cloud-promote.yml promotes one to production.
 #
 # The load balancer's URL map routes as vercel.json says
 # (deploy/cloud/base/staging-routes.json). No collector runs: the server
@@ -14,9 +19,9 @@
 # spans over OTLP to the Telemetry API, and logs go to Cloud Logging through
 # stdout.
 #
-# The server goes first, so the database is migrated before the apps that
-# call it change. Only this workflow on main may use gh-staging-deploy (the
-# WIF provider's deploy attribute, deploy/cloud/base/github.tf).
+# Only this workflow on main may use gh-staging-deploy (the WIF provider's
+# deploy attribute, deploy/cloud/base/github.tf), the one identity that
+# writes the release registry, which holds main's builds only.
 name: cloud-staging
 
 on:
@@ -35,13 +40,11 @@ concurrency:
 env:
   PROJECT: zitadel-cloud-staging
   REGION: europe-west3
-  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
-  SQL_INSTANCE: zitadel-cloud-staging:europe-west3:staging
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/release
   URL: https://staging.zitadel.io
   # Not secret: Google checks the token, not these names.
   WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
   DEPLOY_SA: gh-staging-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
-  RUN_SA: staging-run@zitadel-cloud-staging.iam.gserviceaccount.com
 
 jobs:
   deploy:
@@ -140,9 +143,9 @@ jobs:
           service_account: ${{ env.DEPLOY_SA }}
 
       # As in cloud-preview.yml: tagged by a hash of the build context, and
-      # an image the registry already holds is reused. main- puts the tags
-      # under the registry's main cleanup, which keeps the 20 newest of each
-      # image as rollback targets.
+      # an image the registry already holds is reused. The release registry
+      # keeps the 20 newest of each image as rollback targets, and whatever
+      # production pins (deploy/cloud/base/release.tf).
       - name: Build and push the images
         id: image
         run: |
@@ -169,32 +172,75 @@ jobs:
             push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
           done
 
-      # Before any service rolls: the load balancer serves the hashed assets
-      # from this bucket (deploy/cloud/base/staging-assets.tf), so a tab of
-      # an older deploy still finds its chunks. Never overwrites: a hashed
-      # name is its content.
+      # Before any environment rolls the build: each load balancer serves the
+      # hashed assets from its environment's bucket
+      # (deploy/cloud/base/staging-assets.tf), so a tab of an older deploy
+      # still finds its chunks. Never overwrites: a hashed name is its
+      # content. Production's bucket joins the list when production exists.
       - name: Upload the hashed assets
         run: |
-          up() { # local dir, object prefix
-            gcloud storage cp --recursive --no-clobber \
-              --cache-control="public, max-age=31536000, immutable" \
-              "$1"/* "gs://zitadel-cloud-staging-assets/$2/"
-          }
-          up apps/website/.next/static _next/static
-          up apps/docs/.next/static docs/_next/static
-          up apps/api/internal/staticui/console/dist/assets console/assets
+          for bucket in zitadel-cloud-staging-assets; do
+            up() { # local dir, object prefix
+              gcloud storage cp --recursive --no-clobber \
+                --cache-control="public, max-age=31536000, immutable" \
+                "$1"/* "gs://${bucket}/$2/"
+            }
+            up apps/website/.next/static _next/static
+            up apps/docs/.next/static docs/_next/static
+            up apps/api/internal/staticui/console/dist/assets console/assets
+          done
 
-      # deploy/cloud/base/staging-deploy.sh holds the services' shape, so a
-      # deploy by hand (the first one, a rollback) runs the same command.
-      - name: Deploy
+      - name: Write the release
         env:
           SERVER_IMAGE: ${{ steps.image.outputs.server }}
           FUNCTIONS_IMAGE: ${{ steps.image.outputs.cloud-functions }}
           DOCS_IMAGE: ${{ steps.image.outputs.docs }}
           WEBSITE_IMAGE: ${{ steps.image.outputs.website }}
-        run: deploy/cloud/base/staging-deploy.sh
+        run: |
+          cat >"$RUNNER_TEMP/release.yaml" <<EOF
+          # Built and tested on staging by this run; cloud-promote.yml copies it
+          # into deploy/cloud/production/release.yaml.
+          schema: 1
+          source:
+            run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+            commit: ${COMMIT}
+          components:
+            server:
+              image: ${SERVER_IMAGE}
+              commit: ${COMMIT}
+            cloud-functions:
+              image: ${FUNCTIONS_IMAGE}
+              commit: ${COMMIT}
+            docs:
+              image: ${DOCS_IMAGE}
+              commit: ${COMMIT}
+            website:
+              image: ${WEBSITE_IMAGE}
+              commit: ${COMMIT}
+          EOF
+          cat "$RUNNER_TEMP/release.yaml"
+
+      # A run that waited behind a newer push, or a re-run of an old one,
+      # would roll staging back: only main's newest commit deploys.
+      - name: Check this is main's newest commit
+        id: head
+        run: |
+          head="$(git ls-remote "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)"
+          if [ "$head" != "$COMMIT" ]; then
+            echo "::notice::main is at ${head} now; ${COMMIT} does not deploy"
+            echo "deploy=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      # The release job migrates and seeds, then the services roll; a deploy
+      # by hand (a rollback) runs the same script with an older release.
+      - name: Deploy
+        if: steps.head.outputs.deploy == 'true'
+        run: deploy/cloud/release/deploy.sh staging "$RUNNER_TEMP/release.yaml"
 
       - name: Check staging
+        if: steps.head.outputs.deploy == 'true'
         run: |
           curl -fsS --retry 5 --retry-all-errors --max-time 30 "$URL/readyz"
           for path in /console/ /docs /; do
@@ -208,11 +254,27 @@ jobs:
             echo "- Docs: $URL/docs"
             echo "- Traces: https://console.cloud.google.com/traces/explorer?project=${PROJECT}"
             echo "- Commit: \`${COMMIT}\`"
+            echo
+            echo '```yaml'
+            cat "$RUNNER_TEMP/release.yaml"
+            echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
+
+      # What cloud-promote.yml promotes: a release that staging ran and
+      # checked, never one that a later step or a newer push left behind.
+      - name: Keep the release
+        if: steps.head.outputs.deploy == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.yaml
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Explain a failed deploy
         if: failure() && steps.image.outcome == 'success'
         run: |
+          gcloud run jobs executions list --job=release --project="$PROJECT" --region="$REGION" --limit=3 || true
           for service in server cloud-functions docs website; do
             gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" \
               --format='yaml(metadata.name,status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName)' || true

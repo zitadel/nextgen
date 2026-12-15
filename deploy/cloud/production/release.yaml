@@ -1,0 +1,9 @@
+# What production runs. cloud-promote.yml writes this file from a green
+# cloud-staging run; merging it deploys (cloud-production.yml), reverting
+# it rolls back. deploy/cloud/release/README.md has the format.
+#
+# Empty until production exists: zitadel-cloud-production holds no services
+# yet, and cloud-production.yml stays off until the repository variable
+# CLOUD_PRODUCTION is "on".
+schema: 1
+components: {}

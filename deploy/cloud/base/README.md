@@ -5,7 +5,7 @@ It never owns a Cloud Run service or an image version: deploy workflows do.
 
 | Project | Holds |
 | --- | --- |
-| `zitadel-cloud-infra` | state bucket, private image registry `cloud`, GitHub federation, the GitHub identities |
+| `zitadel-cloud-infra` | state bucket, private image registries `cloud` (pull requests) and `release` (main only), GitHub federation, the GitHub identities |
 | `zitadel-cloud-preview` | the preview Cloud SQL instance, the identity previews run as, preview secrets |
 | `zitadel-cloud-staging` | staging: its Cloud SQL instance, load balancer with Cloud CDN and Cloud Armor, the identity its services run as, its secrets |
 | `zitadel-cloud-production` | nothing yet: it starts once previews run, with the control plane only |
@@ -49,9 +49,12 @@ Cloud Logging through stdout.
   by the router's `urlmap` command. A test fails when the two drift; in
   `apps/api`, `go test ./cmd/cloud-router -update` writes it again.
 - [`cloud-staging.yml`](../../../.github/workflows/cloud-staging.yml) builds
-  the images on every push to `main` and runs `staging-deploy.sh`, server
-  first. Run the script by hand for a rollback, with the images to deploy.
-- `staging-assets.tf` keeps every deploy's hashed assets (`_next/static`,
+  the images on every push to `main` into the `release` registry
+  (`release.tf`) and deploys them as a release:
+  [`deploy/cloud/release/`](../release/README.md) holds the services' shape,
+  the release job that migrates first, and the deploy script, which a
+  rollback by hand runs too.
+- `staging-assets.tf` keeps every build's hashed assets (`_next/static`,
   `docs/_next/static`, `console/assets`) in a bucket that the load balancer
   serves those prefixes from, so an open tab of an older deploy still finds
   its chunks. `cloud-staging.yml` uploads before it rolls the services.

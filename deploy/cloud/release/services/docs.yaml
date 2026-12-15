@@ -1,0 +1,50 @@
+# docs: Next.js standalone, stateless.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: docs
+  labels:
+    env: ${ENV_NAME}
+    commit: ${COMMIT_LABEL}
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/invoker-iam-disabled: "true"
+spec:
+  template:
+    metadata:
+      labels:
+        env: ${ENV_NAME}
+        commit: ${COMMIT_LABEL}
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "${WEB_MAX_INSTANCES}"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      serviceAccountName: ${RUN_SA}
+      timeoutSeconds: 300
+      containerConcurrency: 80
+      containers:
+        - image: ${DOCS_IMAGE}
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 48
+          env:
+            - name: NEXTGEN_ENV
+              value: ${ENV_NAME}
+            - name: GOOGLE_CLOUD_PROJECT
+              value: ${PROJECT}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: ${OTEL_ATTRIBUTES}
+  traffic:
+    - latestRevision: true
+      percent: 100

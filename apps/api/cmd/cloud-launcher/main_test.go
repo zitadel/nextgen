@@ -478,6 +478,7 @@ func TestPrepareServerShapesAContainerDeployment(t *testing.T) {
 	require.NoError(t, err, "a container drains its own jobs, so it needs no cron secret")
 
 	assert.Contains(t, args, "--seed=false", "the start script seeded before the server")
+	assert.Contains(t, args, "--require-schema", "a revision whose migrations did not run must not serve")
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"), "the container serves the console it embeds")
 	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"), "where the cloud's console build expects to be")
 	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "no Vercel proxy names the request")
@@ -1344,6 +1345,7 @@ func TestPrepareServerSeedsOnlyALocalRun(t *testing.T) {
 
 			assert.Equal(t, !tc.seeds, slices.Contains(args, "--seed=false"), "args: %q", args)
 			assert.Equal(t, tc.seeds, slices.Contains(args, "--user-file"), "args: %q", args)
+			assert.NotContains(t, args, "--require-schema", "a Vercel function's build migrated; a cold start skips the check")
 			adminPath := filepath.Join(dataDir, adminFile)
 			if tc.seeds {
 				assert.FileExists(t, adminPath)

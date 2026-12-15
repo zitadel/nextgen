@@ -1,0 +1,81 @@
+# What staging and production run, and nothing else: images built on main
+# (deploy/cloud/release/README.md).
+#
+# Only gh-staging-deploy writes here, and it is federated for
+# cloud-staging.yml on main alone (github.tf). Pull request builds go to
+# the `cloud` repository (infra.tf), which preview's deployer writes from
+# any branch, so a release can name only digests a main build produced:
+# deploy.sh refuses any other registry for production.
+
+resource "google_artifact_registry_repository" "release" {
+  project       = local.infra.id
+  location      = local.region
+  repository_id = "release"
+  format        = "DOCKER"
+  description   = "ZITADEL Cloud images built on main: the only ones staging and production run. Not for self-hosting: use ghcr.io/zitadel/nextgen."
+
+  docker_config {
+    immutable_tags = true
+  }
+
+  cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "delete-untagged"
+    action = "DELETE"
+    condition {
+      tag_state  = "UNTAGGED"
+      older_than = "604800s" # 7 days
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old-main"
+    action = "DELETE"
+    condition {
+      tag_state    = "TAGGED"
+      tag_prefixes = ["main-"]
+      older_than   = "7776000s" # 90 days
+    }
+  }
+
+  # A KEEP rule wins over every DELETE rule. Production's deploy tags what it
+  # rolls prod-<date>-<commit>, so a pinned release and its rollback target
+  # stay however old they get.
+  cleanup_policies {
+    id     = "keep-production"
+    action = "KEEP"
+    condition {
+      tag_state    = "TAGGED"
+      tag_prefixes = ["prod-"]
+    }
+  }
+
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 20
+    }
+  }
+
+  depends_on = [google_project_service.infra]
+}
+
+resource "google_artifact_registry_repository_iam_member" "release_writer" {
+  project    = local.infra.id
+  location   = local.region
+  repository = google_artifact_registry_repository.release.repository_id
+  role       = "roles/artifactregistry.writer"
+  member     = google_service_account.gh_staging_deploy.member
+}
+
+resource "google_artifact_registry_repository_iam_member" "release_reader_staging_run_agent" {
+  project    = local.infra.id
+  location   = local.region
+  repository = google_artifact_registry_repository.release.repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:service-${local.staging.number}@serverless-robot-prod.iam.gserviceaccount.com"
+
+  depends_on = [google_project_service.staging]
+}

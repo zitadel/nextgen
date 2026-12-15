@@ -13,4 +13,8 @@ type Pool interface {
 	// safe to call concurrently: implementations should serialize migration
 	// execution and run it once per process (and/or per database).
 	Migrate(ctx context.Context) error
+	// CheckSchema returns an error when the database lacks a migration this
+	// build ships. It takes no migration lock and changes nothing, so a
+	// server can check at start while a release job migrates.
+	CheckSchema(ctx context.Context) error
 }

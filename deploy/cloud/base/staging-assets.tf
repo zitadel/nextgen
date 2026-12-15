@@ -1,19 +1,24 @@
-# The hashed, immutable assets of every staging deploy, kept so a tab that
+# The hashed, immutable web assets of every main build, kept so a tab that
 # loaded an older deploy still finds its chunks after a rollout (version
-# skew). cloud-staging.yml uploads a deploy's assets before it rolls the
-# services, never overwriting, and the load balancer serves these prefixes
-# from the bucket, through Cloud CDN:
+# skew). The load balancer serves these prefixes from the bucket, through
+# Cloud CDN:
 #
 #   /_next/static/        website (Next.js)
 #   /docs/_next/static/   docs (Next.js, basePath /docs)
 #   /console/assets/      console (Vite)
 #
-# An object's name is its URL path without the leading slash. Objects are
+# Every environment has a bucket of its own in its own project (a backend
+# bucket must live in its bucket's project), and cloud-staging.yml uploads
+# each main build's assets to every one of them before any environment
+# rolls it, so production never misses a chunk staging had.
+#
+# An object's name is its URL path without the leading slash, and a hashed
+# name is its content, so uploads never overwrite (create only). Objects are
 # never deleted on a timer: an asset that stays unchanged for months is
-# still part of the live deploy, and a few MB per deploy cost cents.
+# still part of the live deploy, and a few MB per build cost cents.
 
 locals {
-  staging_asset_prefixes = ["/_next/static/", "/docs/_next/static/", "/console/assets/"]
+  asset_prefixes = ["/_next/static/", "/docs/_next/static/", "/console/assets/"]
 }
 
 resource "google_storage_bucket" "staging_assets" {
@@ -33,8 +38,9 @@ resource "google_storage_bucket_iam_member" "staging_assets_public" {
   member = "allUsers"
 }
 
-# Uploads, without the right to delete what an older deploy needs.
-resource "google_storage_bucket_iam_member" "staging_assets_deploy" {
+# Uploads, without the right to delete or overwrite what an older deploy
+# needs.
+resource "google_storage_bucket_iam_member" "staging_assets_upload" {
   for_each = toset(["roles/storage.objectCreator", "roles/storage.objectViewer"])
 
   bucket = google_storage_bucket.staging_assets.name

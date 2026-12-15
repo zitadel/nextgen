@@ -900,7 +900,15 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if !inContainer() {
+		if inContainer() {
+			// Something migrated before this container serves: the start
+			// script on a preview, the release job on staging and
+			// production. A server on a database without its migrations
+			// fails its start, and Cloud Run keeps the previous revision
+			// serving. A Vercel function skips the check: its build
+			// migrated, and a cold start pays for every round trip.
+			args = append(args, "--require-schema")
+		} else {
 			if err := vercelDefaults(); err != nil {
 				return nil, err
 			}
