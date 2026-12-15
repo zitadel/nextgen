@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
+import type { ErrorEnvelope } from "@/cli/core/types";
 import { COMMANDS } from "@/index";
 import {
   aPasswordFlow,
@@ -23,6 +24,7 @@ import { authMethods, type ConfigDocuments } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
 import { readJson } from "@tests/helpers/local-project";
 import {
+  cliVersion,
   expectedPublicCliCommand,
   parseJson,
   runCliForTest,
@@ -129,6 +131,111 @@ const LAST_WAY_REFUSAL = {
     "Nobody will be able to sign in to default-human-user. " +
     "Re-run with --force only once they agree (the first of details.suggested_args holds the exact arguments).",
 };
+
+/**
+ * The `--json` refusal when disabling password would empty `password` and
+ * `invite-password`.
+ *
+ * @param cwd - The Project the run used.
+ */
+function invitePasswordDisableRefusal(cwd: string): ErrorEnvelope {
+  return {
+    status: "error",
+    cli_version: cliVersion.version,
+    command: "auth-method:password:disable",
+    source: "",
+    code: "E_VALIDATION",
+    message:
+      "Disabling password in .zitadel/schemas/default-human-user.json would break a login flow that still uses it:\n" +
+      '  - .zitadel/flows/default-human-user-login.json: step "password" collects password\n' +
+      "    Left with no field or sign-in method. Targeted by identifier.submit.\n" +
+      '  - .zitadel/flows/default-human-user-login.json: step "invite-password" collects password\n' +
+      "    Left with no field or sign-in method. Targeted by invite.submit.",
+    hint:
+      "Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. " +
+      "Delete a step left with no field or sign-in method: retarget the transitions listed for it. " +
+      `${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
+    next_commands: [expectedPublicCliCommand(`deploy --dry-run --cwd ${cwd}`)],
+    details: {
+      file: SCHEMA_FILE,
+      issues: [
+        {
+          path: LOGIN_FLOW_FILE,
+          rule: "schema/fields-resolve",
+          message: 'step "password": "password" is not an enabled authentication method',
+          step: "password",
+        },
+        {
+          path: LOGIN_FLOW_FILE,
+          rule: "schema/fields-resolve",
+          message: 'step "invite-password": "password" is not an enabled authentication method',
+          step: "invite-password",
+        },
+      ],
+      steps: [
+        {
+          path: LOGIN_FLOW_FILE,
+          step: "password",
+          keeps: [],
+          entry_for: [],
+          targeted_by: [{ step: "identifier", transition: "submit" }],
+        },
+        {
+          path: LOGIN_FLOW_FILE,
+          step: "invite-password",
+          keeps: [],
+          entry_for: [],
+          targeted_by: [{ step: "invite", transition: "submit" }],
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * The `--json` refusal when disabling passkey would empty `invite-passkey`.
+ *
+ * @param cwd - The Project the run used.
+ */
+function invitePasskeyDisableRefusal(cwd: string): ErrorEnvelope {
+  return {
+    status: "error",
+    cli_version: cliVersion.version,
+    command: "auth-method:passkey:disable",
+    source: "",
+    code: "E_VALIDATION",
+    message:
+      "Disabling passkey in .zitadel/schemas/default-human-user.json would break a login flow that still uses it:\n" +
+      '  - .zitadel/flows/default-human-user-login.json: step "invite-passkey" offers passkey (action "passkey_register")\n' +
+      "    Left with no field or sign-in method. Targeted by invite.submit.",
+    hint:
+      "Edit those steps first; login flows are not edited for you. From each step, remove its passkey actions and their transitions. " +
+      "Delete a step left with no field or sign-in method: retarget the transitions listed for it. " +
+      `${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
+    next_commands: [expectedPublicCliCommand(`deploy --dry-run --cwd ${cwd}`)],
+    details: {
+      file: SCHEMA_FILE,
+      issues: [
+        {
+          path: LOGIN_FLOW_FILE,
+          rule: "schema/passkey-actions",
+          message:
+            'step "invite-passkey": action "passkey_register" offers passkey but "passkey" is not an enabled authentication method',
+          step: "invite-passkey",
+        },
+      ],
+      steps: [
+        {
+          path: LOGIN_FLOW_FILE,
+          step: "invite-passkey",
+          keeps: [],
+          entry_for: [],
+          targeted_by: [{ step: "invite", transition: "submit" }],
+        },
+      ],
+    },
+  };
+}
 
 /**
  * Root ignores file modes, so a read-only file is still written when the tests
@@ -573,39 +680,12 @@ describe("auth-method password and passkey", () => {
         ],
       };
 
-      it("names invite-password in the refusal", async ({ dir }) => {
+      it("refuses with invite-password among the broken steps", async ({ dir }) => {
         await writeProject(dir, aProject(BOTH, flowWithInvitePassword));
 
         const result = await runCliForTest(authMethodJson(dir, "password", "disable"));
 
-        expect(parseJson(result.stdout)).toMatchObject({
-          message:
-            "Disabling password in .zitadel/schemas/default-human-user.json would break a login flow that still uses it:\n" +
-            '  - .zitadel/flows/default-human-user-login.json: step "password" collects password\n' +
-            "    Left with no field or sign-in method. Targeted by identifier.submit.\n" +
-            '  - .zitadel/flows/default-human-user-login.json: step "invite-password" collects password\n' +
-            "    Left with no field or sign-in method. Targeted by invite.submit.",
-        });
-      });
-
-      it("lists invite-password among the broken steps", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, flowWithInvitePassword));
-
-        const result = await runCliForTest(authMethodJson(dir, "password", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          details: {
-            steps: expect.arrayContaining([
-              {
-                path: LOGIN_FLOW_FILE,
-                step: "invite-password",
-                keeps: [],
-                entry_for: [],
-                targeted_by: [{ step: "invite", transition: "submit" }],
-              },
-            ]),
-          },
-        });
+        expect(parseJson(result.stdout)).toEqual(invitePasswordDisableRefusal(dir));
       });
     });
 
@@ -687,12 +767,7 @@ describe("auth-method password and passkey", () => {
 
         const result = await runCliForTest(authMethodJson(dir, "passkey", "disable"));
 
-        expect(parseJson(result.stdout)).toMatchObject({
-          message:
-            "Disabling passkey in .zitadel/schemas/default-human-user.json would break a login flow that still uses it:\n" +
-            '  - .zitadel/flows/default-human-user-login.json: step "invite-passkey" offers passkey (action "passkey_register")\n' +
-            "    Left with no field or sign-in method. Targeted by invite.submit.",
-        });
+        expect(parseJson(result.stdout)).toEqual(invitePasskeyDisableRefusal(dir));
       });
     });
 
