@@ -271,8 +271,8 @@ func TestPasskeyUserVerificationUnderMFA(t *testing.T) {
 	}
 }
 
-// A passkey name is 1 to 64 characters once its surrounding spaces are gone, for
-// a registration and a rename alike.
+// A renamed passkey's name is 1 to 64 characters once its surrounding spaces are
+// gone, with no control character.
 func TestNormalizePasskeyName(t *testing.T) {
 	t.Parallel()
 
@@ -285,7 +285,7 @@ func TestNormalizePasskeyName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, longest, name)
 
-	for _, refused := range []string{"", "   ", "\t\n", strings.Repeat("é", domain.PasskeyNameMaxLength+1)} {
+	for _, refused := range []string{"", "   ", "\t\n", "Work\x00laptop", "Work\nlaptop", strings.Repeat("é", domain.PasskeyNameMaxLength+1)} {
 		_, err := domain.NormalizePasskeyName(refused)
 		assert.ErrorIs(t, err, domain.ErrRequestInvalid(), "%q", refused)
 	}

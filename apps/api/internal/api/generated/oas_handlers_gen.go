@@ -25812,6 +25812,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 // With `project_id`, the passkey is renamed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
+// A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
+// character is refused with `req.invalid`.
+//
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
 //

@@ -1368,6 +1368,10 @@ func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskey
 		database.Equal(database.Col(domain.UserPasskeyFieldUserID), input.Self.UserID()),
 		database.Equal(database.Col(domain.UserPasskeyFieldID), input.PasskeyID),
 	))
+	if _, removed := errors.AsType[*database.NoRowFoundError](err); removed {
+		// A removal committed between the rename and this read.
+		return nil, domain.ErrUserPasskeyNotFound()
+	}
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the renamed passkey")
 	}

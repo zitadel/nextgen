@@ -1535,3 +1535,12 @@ func contractCodes(response contractResponse, schemas map[string]contractSchema)
 	}
 	return codes
 }
+
+func TestOwnPasskeyOperations_AreSessionOnly(t *testing.T) {
+	t.Parallel()
+
+	for _, op := range []api.OperationName{api.DeleteMyPasskeyOperation, api.UpdateMyPasskeyOperation} {
+		require.True(t, sessionCookieOperations[op], "%s", op)
+		require.True(t, userBoundSessionOperations[op], "%s", op)
+	}
+}

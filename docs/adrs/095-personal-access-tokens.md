@@ -115,7 +115,9 @@ policy later.
     purge. It records one `auth.token.revoked` for all of them (§6).
   - A person removing a passkey (`DELETE /users/me/passkeys/{passkey_id}`)
     ends them the same way, with the reason `passkey_removed`. The removal
-    needs the recent sign-in of §5.
+    needs the recent sign-in of §5. It does not get the second half below:
+    a session that is still signed in, also one opened with the removed
+    passkey, can create a new PAT. This is an accepted limit for now.
   - **No credential from before the password set creates a PAT.** Ending the
     PATs alone is undone a moment later from the same session, so the rule
     has a second half: creating one is refused, with
@@ -141,11 +143,11 @@ policy later.
     call answers `401`, and the person creates a new PAT (from a session,
     after a recent sign-in, §5).
   - **An account with no password** (passkeys only, or an identity provider)
-    has no such event today: no operation removes a passkey or a link to an
-    identity provider (#884). Its owner ends PATs by revoking them, an
-    administrator by deactivating the account. When those operations exist,
-    removing a passkey and removing a link each end the person's PATs the
-    same way, whether or not it was the last one: taking a way of signing in
+    has one such event, removing a passkey: no operation removes a link to an
+    identity provider yet (#884). Its owner also ends PATs by revoking them, an
+    administrator by deactivating the account. When that operation exists,
+    removing a link ends the person's PATs the same way. Removing a passkey or
+    a link ends them whether or not it was the last one: taking a way of signing in
     away is what a person does about a lost device or a taken-over provider
     account. Adding a passkey or a link does not: it is routine, and it is
     also what an intruder does, so ending PATs on it would protect nobody and
