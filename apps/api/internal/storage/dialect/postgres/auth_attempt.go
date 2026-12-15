@@ -54,9 +54,44 @@ const setAuthAttemptChallengeStmt = `INSERT INTO zitadel_nextgen.checks` +
 	` last_challenged_at = NOW(), challenge_payload = EXCLUDED.challenge_payload, failure_count = 0, last_failed_at = NULL` +
 	` RETURNING id, last_challenged_at`
 
-const setAuthAttemptFactorStmt = `INSERT INTO zitadel_nextgen.checks` +
+// The attempt's user guard (service.AuthAttemptStatements.AuthAttemptChallengeSucceeded)
+// under READ COMMITTED. A subquery reads the statement's snapshot, so a row
+// another transaction changes while this statement waits for its lock goes
+// unseen; only the locked row itself is re-read. So every write of a factor
+// other than the user's rewrites the user row (authAttemptBindUserCTE), and a
+// user write takes its cross-row check only while its row is still the
+// version the snapshot saw (xmin). A factor verified after the snapshot has
+// rewritten the user row, so the user write refuses.
+//
+// authAttemptUserGuard is the user row's condition, with checks as that row,
+// $6 the user being written.
+const authAttemptUserGuard = `((checks.last_verified_at IS NOT NULL AND checks.factor_payload->>'UserID' = $6)` +
+	` OR (NOT EXISTS (SELECT 1 FROM zitadel_nextgen.checks f WHERE f.project_id = checks.project_id` +
+	` AND f.auth_attempt_id = checks.auth_attempt_id AND f.type <> checks.type AND f.last_verified_at IS NOT NULL)` +
+	` AND checks.xmin = (SELECT s.xmin FROM zitadel_nextgen.checks s WHERE s.project_id = checks.project_id AND s.id = checks.id)))`
+
+// authAttemptBindUserCTE rewrites the attempt's verified user row when it
+// names $6 ($7 is the user check type), unchanged, and returns nothing when
+// it does not. The rewrite locks the row, so a concurrent user write either
+// lands first and this re-reads the row and refuses, or waits and sees a
+// version its snapshot did not.
+const authAttemptBindUserCTE = `bound AS (UPDATE zitadel_nextgen.checks SET last_verified_at = last_verified_at` +
+	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $7` +
+	` AND last_verified_at IS NOT NULL AND factor_payload->>'UserID' = $6 RETURNING id)`
+
+const setAuthAttemptUserFactorStmt = `INSERT INTO zitadel_nextgen.checks` +
 	` (project_id, auth_attempt_id, type, id, last_verified_at, factor_payload)` +
 	` VALUES ($1, $2, $3, $4, NOW(), $5::JSONB)` +
+	` ON CONFLICT (project_id, auth_attempt_id, type) DO UPDATE SET` +
+	` last_verified_at = NOW(), factor_payload = EXCLUDED.factor_payload,` +
+	` challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0, last_failed_at = NULL` +
+	` WHERE ` + authAttemptUserGuard +
+	` RETURNING id, last_verified_at`
+
+const setAuthAttemptFactorStmt = `WITH ` + authAttemptBindUserCTE +
+	` INSERT INTO zitadel_nextgen.checks` +
+	` (project_id, auth_attempt_id, type, id, last_verified_at, factor_payload)` +
+	` SELECT $1::TEXT, $2::TEXT, $3::SMALLINT, $4::TEXT, NOW(), $5::JSONB WHERE EXISTS (SELECT 1 FROM bound)` +
 	` ON CONFLICT (project_id, auth_attempt_id, type) DO UPDATE SET` +
 	` last_verified_at = NOW(), factor_payload = EXCLUDED.factor_payload,` +
 	` challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0, last_failed_at = NULL` +
@@ -75,10 +110,27 @@ const addAuthAttemptFactorStmt = `INSERT INTO zitadel_nextgen.checks` +
 	` WHERE checks.last_verified_at IS NULL` +
 	` RETURNING id, last_verified_at`
 
-const authAttemptChallengeSucceededStmt = `UPDATE zitadel_nextgen.checks` +
+// authAttemptUserChallengeSucceededStmt answers whether the guard allowed the
+// write as the snapshot saw it, and when the write applied.
+const authAttemptUserChallengeSucceededStmt = `WITH guard AS (SELECT` +
+	` NOT EXISTS (SELECT 1 FROM zitadel_nextgen.checks f WHERE f.project_id = $1 AND f.auth_attempt_id = $2` +
+	` AND f.type <> $3 AND f.last_verified_at IS NOT NULL)` +
+	` OR EXISTS (SELECT 1 FROM zitadel_nextgen.checks u WHERE u.project_id = $1 AND u.auth_attempt_id = $2` +
+	` AND u.type = $3 AND u.last_verified_at IS NOT NULL AND u.factor_payload->>'UserID' = $6) AS allowed` +
+	`), updated AS (UPDATE zitadel_nextgen.checks` +
 	` SET last_verified_at = NOW(), factor_payload = $4::JSONB, challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0` +
-	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $5` +
-	` RETURNING last_verified_at`
+	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $5 AND ` + authAttemptUserGuard +
+	` RETURNING last_verified_at)` +
+	` SELECT (SELECT allowed FROM guard), (SELECT last_verified_at FROM updated)`
+
+// authAttemptChallengeSucceededStmt answers whether the attempt's user is
+// $6, and when the write applied.
+const authAttemptChallengeSucceededStmt = `WITH ` + authAttemptBindUserCTE +
+	`, updated AS (UPDATE zitadel_nextgen.checks` +
+	` SET last_verified_at = NOW(), factor_payload = $4::JSONB, challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0` +
+	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $5 AND EXISTS (SELECT 1 FROM bound)` +
+	` RETURNING last_verified_at)` +
+	` SELECT EXISTS (SELECT 1 FROM bound), (SELECT last_verified_at FROM updated)`
 
 const issueSSOStateStmt = `INSERT INTO zitadel_nextgen.checks` +
 	` (project_id, auth_attempt_id, type, id, last_challenged_at, challenge_payload, lookup_hash)` +
@@ -408,8 +460,16 @@ func (as authAttemptStatements) SetAuthAttemptChallenge(ctx context.Context, pro
 }
 
 // SetAuthAttemptFactor implements [service.AuthAttemptStatements].
-func (as authAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
-	return as.writeAuthAttemptFactor(ctx, setAuthAttemptFactorStmt, projectID, authAttemptID, factor)
+func (as authAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (string, error) {
+	stmt, args := setAuthAttemptFactorStmt, []any{userID, domain.AuthCheckTypeUser}
+	if factor.Type() == domain.AuthCheckTypeUser {
+		stmt, args = setAuthAttemptUserFactorStmt, []any{userID}
+	}
+	id, err := as.writeAuthAttemptFactor(ctx, stmt, projectID, authAttemptID, factor, args...)
+	if _, noRow := errors.AsType[*database.NoRowFoundError](err); noRow {
+		return "", database.NewGuardError(database.GuardAuthAttemptUser)
+	}
+	return id, err
 }
 
 // AddAuthAttemptFactor implements [service.AuthAttemptStatements].
@@ -421,7 +481,7 @@ func (as authAttemptStatements) AddAuthAttemptFactor(ctx context.Context, projec
 	return id, err
 }
 
-func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
+func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt, projectID, authAttemptID string, factor domain.AuthFactor, extra ...any) (string, error) {
 	payload, err := authattempt.MarshalPayloadJSON(factor.Payload())
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal factor payload: %w", err)
@@ -432,9 +492,8 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 	}
 	var id string
 	var lastVerifiedAt time.Time
-	err = as.client.QueryRow(ctx, stmt,
-		projectID, authAttemptID, factor.Type(), checkID, payload).
-		Scan(&id, &lastVerifiedAt)
+	args := append([]any{projectID, authAttemptID, factor.Type(), checkID, payload}, extra...)
+	err = as.client.QueryRow(ctx, stmt, args...).Scan(&id, &lastVerifiedAt)
 	if err != nil {
 		return "", wrapError(err)
 	}
@@ -443,22 +502,31 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 }
 
 // AuthAttemptChallengeSucceeded implements [service.AuthAttemptStatements].
-func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error {
+func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error {
 	factorPayload, err := authattempt.MarshalPayloadJSON(factor.Payload())
 	if err != nil {
 		return fmt.Errorf("failed to marshal factor payload: %w", err)
 	}
-	var lastVerifiedAt time.Time
-	err = as.client.QueryRow(ctx, authAttemptChallengeSucceededStmt,
-		projectID, authAttemptID, factor.Type(), factorPayload, challengeID).
-		Scan(&lastVerifiedAt)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.ErrAuthAttemptStaleChallenge()
-		}
+	stmt, args := authAttemptChallengeSucceededStmt, []any{
+		projectID, authAttemptID, factor.Type(), factorPayload, challengeID, userID, domain.AuthCheckTypeUser,
+	}
+	if factor.Type() == domain.AuthCheckTypeUser {
+		stmt, args = authAttemptUserChallengeSucceededStmt, args[:6]
+	}
+	var (
+		allowed        bool
+		lastVerifiedAt *time.Time
+	)
+	if err := as.client.QueryRow(ctx, stmt, args...).Scan(&allowed, &lastVerifiedAt); err != nil {
 		return wrapError(err)
 	}
-	factor.SetLastVerifiedAt(lastVerifiedAt)
+	if !allowed {
+		return database.NewGuardError(database.GuardAuthAttemptUser)
+	}
+	if lastVerifiedAt == nil {
+		return domain.ErrAuthAttemptStaleChallenge()
+	}
+	factor.SetLastVerifiedAt(*lastVerifiedAt)
 	return nil
 }
 

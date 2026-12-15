@@ -151,7 +151,7 @@ func TestURLRefusesACallOutsideWhatItChooses(t *testing.T) {
 	})
 	t.Cleanup(func() {
 		for _, sent := range api.requests() {
-			assert.Equal(t, apiPrefix+"/teams/team_1", sent.Target, "only the read the URL lists was sent")
+			assert.Equal(t, apiPrefix+"/projects/proj_1/teams/team_1", sent.Target, "only the read the URL lists was sent")
 		}
 	})
 }

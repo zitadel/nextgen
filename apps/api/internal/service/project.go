@@ -87,7 +87,7 @@ type ProjectService interface {
 	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
 
 	// ListEveryProject lists every project of the deployment for a session
-	// user the caller has established is a platform operator (ADR 075 §6),
+	// user the caller has established is a platform admin (ADR 075 §6),
 	// who can act on all of them. The session-user refusal, order and paging
 	// are ListAuthorized's, so a page token from one continues the other.
 	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
@@ -168,11 +168,14 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 			}
 			return err
 		}
+		if err := requirePersonalTeamAdmin(ctx, stmts, platformProjectID, team.ID, userID); err != nil {
+			return err
+		}
 		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
 		}
-		if err := emitAuthzGranted(ctx, stmts, asgn, nil, nil); err != nil {
+		if err := emitRoleAssignmentCreated(ctx, stmts, asgn, nil, nil); err != nil {
 			return err
 		}
 		project.OwningTeamID = team.ID
@@ -240,12 +243,16 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 			return err
 		}
 
-		asgn := domain.NewSKProjProjectSetupAssignment(project.ID)
-		if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
-		}
-		if err := emitAuthzGranted(ctx, tx.Statements(), asgn, nil, nil); err != nil {
-			return err
+		// The platform project has no roles of its own (ADR 099 §3) and
+		// mints no secret (ADR 053 §9), so its secret holds no admin row.
+		if project.ID != domain.PlatformProjectID {
+			asgn := domain.NewSKProjProjectSetupAssignment(project.ID)
+			if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
+				return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
+			}
+			if err := emitRoleAssignmentCreated(ctx, tx.Statements(), asgn, nil, nil); err != nil {
+				return err
+			}
 		}
 		if own != nil {
 			if err := own(ctx, tx.Statements(), project); err != nil {
@@ -337,11 +344,11 @@ func emitProjectCreated(ctx context.Context, stmts EventStatements, project *dom
 	})
 }
 
-// emitAuthzGranted records authz.granted. actorID and actorType are optional;
+// emitRoleAssignmentCreated records role_assignment.created. actorID and actorType are optional;
 // when set they name the actor in place of the request context.
-func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment, actorID *string, actorType *domain.EventActorType) error {
+func emitRoleAssignmentCreated(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment, actorID *string, actorType *domain.EventActorType) error {
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeAuthzGranted,
+		Type:       domain.EventTypeRoleAssignmentCreated,
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  a.ProjectID,
 		EntityType: "authz_assignment",
@@ -349,11 +356,7 @@ func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.Auth
 		UserID:     a.PrincipalUserID(),
 		ActorID:    actorID,
 		ActorType:  actorType,
-		Payload: domain.AuthzGrantedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Relation:      a.Relation,
-		},
+		Payload:    domain.NewRoleAssignmentCreatedPayload(a),
 	})
 }
 
@@ -649,7 +652,8 @@ type ListAuthorizedProjectsRequest struct {
 	Limit     int
 	PageToken string
 	// ExcludeProjectID leaves one project out of the listing: the reserved
-	// platform project when the caller asked for `exclude_platform` (D42).
+	// platform project, which a person reaches at /platform, never as a
+	// project.
 	// Applied with the authorization and the name search, so paging stays
 	// whole. Empty excludes nothing.
 	ExcludeProjectID string

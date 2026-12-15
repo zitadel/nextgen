@@ -34,7 +34,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {

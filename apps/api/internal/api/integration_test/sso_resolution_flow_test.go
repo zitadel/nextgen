@@ -45,9 +45,8 @@ func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoRes
 	created := f.create(t, connection)
 	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(defaultSchemaURL()),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -70,7 +69,7 @@ type ssoFlow struct {
 // along with its id.
 func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) ssoFlow {
 	t.Helper()
-	req := &api.CreateFlowRequest{ProjectID: f.projectID(), Purpose: api.CreateFlowRequestPurposeLogin}
+	req := &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeLogin}
 	if session != nil {
 		req.SessionID = api.NewOptString(session.ID)
 		req.SessionToken = api.NewOptSessionProofToken(api.SessionProofToken(harness.SessionToken(t, session)))
@@ -79,7 +78,7 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 		req.FlowDefinitionName = api.NewOptString(f.definitionName)
 	}
 	deployPrimary(t, string(f.projectID()))
-	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{})
+	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	created := resp.(*api.FlowResponseHeaders)
@@ -93,7 +92,7 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 
 func (f *ssoResolutionFixture) getStep(t *testing.T, flow ssoFlow) api.GetFlowStepRes {
 	t.Helper()
-	resp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), api.GetFlowStepParams{FlowID: flow.id})
+	resp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), api.GetFlowStepParams{ProjectID: f.client.ProjectID(t), FlowID: flow.id})
 	require.NoError(t, err)
 	return resp
 }
@@ -162,9 +161,8 @@ func (f *ssoResolutionFixture) useRevisionedSchema(t *testing.T) string {
 	definition := ssoLoginFlowDefinition(ssoRevisionedObjectType)
 	definition.Name = "sso-revisioned-login"
 	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: definition,
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	f.definitionName = definition.Name
@@ -322,7 +320,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 				def.Steps[0].Fields = nil
 			}
 			def.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString(tc.target)}
-			published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: f.projectID(), FlowDefinition: def})
+			published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: def}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 			require.NoError(t, err)
 			require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
 			f.definitionName = def.Name
@@ -342,7 +340,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 			submit := func(t *testing.T, req *api.FlowSubmitRequest) api.FlowResponse {
 				t.Helper()
 				resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), req,
-					api.SubmitFlowStepParams{FlowID: flow.id, Origin: api.NewOptURI(*origin)})
+					api.SubmitFlowStepParams{ProjectID: f.projectID(), FlowID: flow.id, Origin: api.NewOptURI(*origin)})
 				require.NoError(t, err)
 				// A step error is a 400 that holds the step.
 				if bad, ok := resp.(*api.SubmitFlowStepBadRequestHeaders); ok {
@@ -435,7 +433,7 @@ func TestSSOResolutionSubmitAfterHandoffReturns409(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"alice@example.com"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flow.id})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepConflict{}, resp, helpers.MustMarshal(t, resp))
 	assert.Equal(t, "flow.restart_required", string(resp.(*api.SubmitFlowStepConflict).Type))

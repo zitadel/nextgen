@@ -67,7 +67,7 @@ func TestReleaseSettingsReadsThePinnedRevision(t *testing.T) {
 
 	got, err := source.Get(t.Context(), customerIssuer(t))
 	require.NoError(t, err)
-	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1"}, got)
+	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1", Resolution: rt.resolution}, got)
 	assert.Equal(t, []string{"proj_app|https://app.example.com"}, rt.resolved, "the deployment to the issuer's origin decides")
 }
 
@@ -93,7 +93,7 @@ func TestReleaseSettingsPrimaryUsesTheNewestPrimaryDeployment(t *testing.T) {
 
 	got, err := source.Primary(t.Context(), "proj_app")
 	require.NoError(t, err)
-	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1"}, got)
+	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1", Resolution: resolution}, got)
 	assert.Equal(t, []string{"proj_app|"}, rt.resolved)
 
 	off, err := NewReleaseSettings(&runtime{err: domain.ErrReleaseNoDefault()}, revisions{}).Primary(t.Context(), "proj_app")

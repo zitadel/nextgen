@@ -56,10 +56,10 @@ export const Route = createFileRoute("/_authed/teams/")({
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const page = await api.queryTeams(
-      { limit: LIST_PAGE_SIZE, filter: teamFilter(deps) },
-      { project_id: requireProjectScope(deps.project) },
-    );
+    const page = await api.queryTeams(requireProjectScope(deps.project), {
+      limit: LIST_PAGE_SIZE,
+      filter: teamFilter(deps),
+    });
     return { teams: page.teams, nextPageToken: page.next_page_token ?? undefined };
   },
   component: TeamsScreen,
@@ -76,7 +76,7 @@ const COLUMN = "w-62";
 /** Creates a team by name (`zitadel team create`). */
 const CLI_TEAM_CREATE = `${CLI} team create --name "My team"`;
 
-type TeamFilter = NonNullable<Parameters<typeof api.queryTeams>[0]["filter"]>;
+type TeamFilter = NonNullable<Parameters<typeof api.queryTeams>[1]["filter"]>;
 
 /** The filter both the loader and `Load more` send. */
 function teamFilter({ status }: TeamsSearch): TeamFilter {
@@ -94,11 +94,10 @@ function TeamsScreen() {
     loaded,
     async (pageToken) => {
       const page = await api.queryTeams(
-        // The same filter the token was issued under: a page token answers one
+        projectId, // The same filter the token was issued under: a page token answers one
         // question, and asking a different one with it is not a narrower list
         // but a meaningless one.
         { limit: LIST_PAGE_SIZE, page_token: pageToken, filter: teamFilter(search) },
-        { project_id: projectId },
       );
       return { items: page.teams, nextPageToken: page.next_page_token ?? undefined };
     },

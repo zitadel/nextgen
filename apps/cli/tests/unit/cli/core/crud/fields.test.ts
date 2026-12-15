@@ -1,5 +1,5 @@
 import {
-  CreateGrantBody,
+  CreateRoleAssignmentBody,
   PublishIdpBody,
   CreateTeamBody,
   CreateUserBody,
@@ -42,8 +42,8 @@ const flagsOf = (...args: Described) =>
 
 describe("describeBody", () => {
   it("marks required and optional fields from the schema", () => {
-    const fields = byName(CreateGrantBody);
-    expect(fields.relation?.required).toBe(true);
+    const fields = byName(CreateRoleAssignmentBody);
+    expect(fields.role?.required).toBe(true);
     expect(fields.expires_at?.required).toBe(false);
   });
 
@@ -53,15 +53,15 @@ describe("describeBody", () => {
   });
 
   it("carries enum options and kebab-cases the flag name", () => {
-    const fields = byName(CreateGrantBody);
-    expect(fields.relation?.kind).toBe("enum");
-    expect(fields.relation?.options).toEqual(["viewer", "editor", "admin"]);
+    const fields = byName(CreateRoleAssignmentBody);
+    expect(fields.role?.kind).toBe("enum");
+    expect(fields.role?.options).toEqual(["viewer", "editor", "admin"]);
     // A `_` in the wire name becomes a `-` in the flag.
     expect(fields.expires_at?.flag).toBe("expires-at");
   });
 
   it("summarises a long multi-line description to one sentence", () => {
-    const summary = byName(CreateGrantBody).expires_at?.summary ?? "";
+    const summary = byName(CreateRoleAssignmentBody).expires_at?.summary ?? "";
     expect(summary).toBe("Optional expiry.");
     expect(summary).not.toContain("\n");
   });
@@ -73,7 +73,7 @@ describe("describeBody", () => {
   });
 
   it("walks into a nested object, naming each leaf by its path", () => {
-    const fields = byName(CreateGrantBody);
+    const fields = byName(CreateRoleAssignmentBody);
     expect(fields["user.identifier"]).toMatchObject({
       path: ["user", "identifier"],
       flag: "user-identifier",
@@ -184,10 +184,10 @@ describe("describeBody", () => {
 
 describe("bodyFieldFlags", () => {
   it("groups required and optional fields and keeps enum options", () => {
-    const flags = flagsOf(CreateGrantBody);
-    expect(flags.relation?.helpGroup).toBe("REQUIRED FIELD");
-    expect(flags.relation?.options).toEqual(["viewer", "editor", "admin"]);
-    expect(flags.relation?.description).toMatch(/^\(required\) /);
+    const flags = flagsOf(CreateRoleAssignmentBody);
+    expect(flags.role?.helpGroup).toBe("REQUIRED FIELD");
+    expect(flags.role?.options).toEqual(["viewer", "editor", "admin"]);
+    expect(flags.role?.description).toMatch(/^\(required\) /);
     expect(flags["expires-at"]?.helpGroup).toBe("OPTIONAL FIELD");
     expect(flags["expires-at"]?.description).not.toMatch(/^\(required\)/);
   });
@@ -231,7 +231,7 @@ describe("bodyFieldFlags", () => {
 });
 
 describe("bodyFromFlags", () => {
-  const grantFields = describeBody(CreateGrantBody);
+  const roleAssignmentFields = describeBody(CreateRoleAssignmentBody);
   const userFields = describeBody(CreateUserBody);
 
   const read = async (fields: ReturnType<typeof describeBody>, flags: Record<string, unknown>) => {
@@ -255,13 +255,13 @@ describe("bodyFromFlags", () => {
   it("collects scalar and enum flags under their wire names", () => {
     expect(
       bodyFromFlags(
-        grantFields,
+        roleAssignmentFields,
         asRead({
-          relation: "viewer",
+          role: "viewer",
           "expires-at": "2030-01-01T00:00:00Z",
         }),
       ),
-    ).toEqual({ relation: "viewer", expires_at: "2030-01-01T00:00:00Z" });
+    ).toEqual({ role: "viewer", expires_at: "2030-01-01T00:00:00Z" });
   });
 
   it("nests a nested field's value at its path", () => {
@@ -377,15 +377,15 @@ describe("bodyFromFlags", () => {
   });
 
   it("returns undefined when no field flag was given", () => {
-    expect(bodyFromFlags(grantFields, { json: true })).toBeUndefined();
+    expect(bodyFromFlags(roleAssignmentFields, { json: true })).toBeUndefined();
   });
 });
 
 describe("flagsAloneMayBeIncomplete", () => {
   it("reports a body with a nested object, whose rules the required fields cannot carry", () => {
-    // A grant names exactly one of `user` and `team`, so `--relation viewer`
-    // alone is no complete grant.
-    expect(flagsAloneMayBeIncomplete(describeBody(CreateGrantBody))).toBe(true);
+    // A role assignment names exactly one of `user` and `team`, so
+    // `--role viewer` alone is no complete role assignment.
+    expect(flagsAloneMayBeIncomplete(describeBody(CreateRoleAssignmentBody))).toBe(true);
   });
 
   it("reports a body with a field no flag can carry", () => {
@@ -401,7 +401,7 @@ describe("flagsAloneMayBeIncomplete", () => {
 
 describe("fieldExample", () => {
   it("uses the required fields and their first allowed value", () => {
-    expect(fieldExample(describeBody(CreateGrantBody))).toBe("--relation viewer");
+    expect(fieldExample(describeBody(CreateRoleAssignmentBody))).toBe("--role viewer");
   });
 
   it("is absent when nothing is required", () => {

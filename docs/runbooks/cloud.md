@@ -68,7 +68,7 @@ seed won't replace a newer release.
    before migrating. Migrations use the direct connection.
 2. [Seed](../../apps/api/cmd/server/seed.go) uses the pooled connection
    under a direct session lock. It deploys the platform project and public
-   origin, imports missing bootstrap users and reconciles operator grants.
+   origin, imports missing bootstrap users and reconciles the platform admins.
    Check the build log for both steps. Seed exports no telemetry.
 3. The function starts with `--seed=false`. For `the platform project does
    not exist` or a `platform project:` error, check the database and public
