@@ -276,15 +276,18 @@ describe("the sign-in widget's calls", () => {
 });
 
 describe("BotID's check", () => {
-  it("is skipped only on a preview that runs in a container", async () => {
-    vi.stubEnv("NEXTGEN_ENV", "preview");
-    const check = vi.fn(bot);
-    expect(await botCheck(check)()).toEqual({ isBot: false, isVerifiedBot: false });
-    expect(check).not.toHaveBeenCalled();
-  });
+  it.each(["preview", "staging", "production"])(
+    "is skipped in a container (NEXTGEN_ENV '%s'), where BotID cannot answer",
+    async (env) => {
+      vi.stubEnv("NEXTGEN_ENV", env);
+      const check = vi.fn(bot);
+      expect(await botCheck(check)()).toEqual({ isBot: false, isVerifiedBot: false });
+      expect(check).not.toHaveBeenCalled();
+    },
+  );
 
-  it.each(["", "production", "staging"])("stays when NEXTGEN_ENV is '%s'", async (env) => {
-    vi.stubEnv("NEXTGEN_ENV", env);
+  it("stays on Vercel (NEXTGEN_ENV unset)", () => {
+    vi.stubEnv("NEXTGEN_ENV", "");
     expect(botCheck(bot)).toBe(bot);
   });
 });

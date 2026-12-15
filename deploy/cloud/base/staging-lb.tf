@@ -76,6 +76,13 @@ resource "google_compute_backend_service" "staging" {
     }
   }
 
+  # Says per response whether the CDN served it (hit, miss, revalidated,
+  # stale, uncacheable) and from which cache.
+  custom_response_headers = [
+    "X-Cache-Status: {cdn_cache_status}",
+    "X-Cache-Id: {cdn_cache_id}",
+  ]
+
   log_config {
     enable      = true
     sample_rate = 1

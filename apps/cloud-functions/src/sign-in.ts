@@ -9,17 +9,17 @@ export interface BotVerdict {
   isVerifiedBot: boolean;
 }
 
-/** The verdict a preview off Vercel answers: a person, since BotID is Vercel's. */
+/** The verdict a deployment off Vercel answers: a person, since BotID is Vercel's. */
 const NO_BOT_CHECK: BotVerdict = { isBot: false, isVerifiedBot: false };
 
 /**
- * BotID's check, except on a preview that runs in a container (NEXTGEN_ENV
- * "preview", deploy/cloud/image): BotID answers only inside a Vercel
- * Function, and a preview signs in test accounts only. Any other container
- * keeps the check, which refuses off Vercel rather than letting a bot in.
+ * BotID's check on Vercel only. BotID answers only inside a Vercel Function,
+ * so off Vercel, in a container (NEXTGEN_ENV set, deploy/cloud/), it would
+ * refuse every sign-in. There the load balancer's Cloud Armor policy
+ * throttles each address instead.
  */
 export function botCheck(check: () => Promise<BotVerdict>): () => Promise<BotVerdict> {
-  if (process.env.NEXTGEN_ENV === "preview") return async () => NO_BOT_CHECK;
+  if (process.env.NEXTGEN_ENV) return async () => NO_BOT_CHECK;
   return check;
 }
 
