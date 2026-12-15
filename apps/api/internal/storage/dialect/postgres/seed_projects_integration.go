@@ -120,3 +120,13 @@ func SetCatalogStatus(ctx context.Context, pool database.Pool, catalogID string,
 	)
 	return err
 }
+
+// GetJobByID reads one jobs row whatever its status. No product statement
+// reads a settled job back, so Fail's retry and dead outcomes need it.
+func GetJobByID(ctx context.Context, pool database.Pool, id string) (*domain.Job, error) {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return nil, fmt.Errorf("postgres.GetJobByID: expected *Pool, got %T", pool)
+	}
+	return newJobStatements(p.pool).queryJob(ctx, `SELECT `+jobColumns+` FROM zitadel_nextgen.jobs WHERE id = $1`, id)
+}
