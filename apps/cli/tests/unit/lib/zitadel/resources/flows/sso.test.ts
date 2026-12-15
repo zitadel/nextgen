@@ -736,7 +736,7 @@ describe("SsoGenerator.withProvider", () => {
   });
 
   describe("with a password step routed to done by hand in a password-passkey flow", () => {
-    it("leaves only that step alone when a second provider is enabled", () => {
+    it("reports only that step's kept route when a second provider is enabled", () => {
       const routed = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password", (step) => {
         return {
           ...step,
@@ -750,8 +750,42 @@ describe("SsoGenerator.withProvider", () => {
       const edit = new SsoGenerator(aFlow(routed)).withProvider(ACME, BOTH_METHODS);
 
       expect(edit.skipped).toEqual([
-        { step: "password", region: "steps.password", reason: "hand-edited" },
+        {
+          step: "password",
+          region: "steps.password",
+          reason: "routes-kept",
+          routes: ["sso_authenticated"],
+        },
       ]);
+    });
+  });
+
+  describe("with a password-passkey flow whose registration was removed", () => {
+    it("routes a provider sign-in to the passkey step", () => {
+      const shipped = withoutStep(PASSWORD_PASSKEY, "register-password");
+
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document).password?.sso_authenticated).toBe("passkey");
+    });
+  });
+
+  describe("with a password-passkey flow moved partly to the passkey step by hand", () => {
+    it("offers a second provider on the conflict step still on done", () => {
+      const before = enabled(ENABLED_ENDING_ON_DONE, GOOGLE);
+      const moved = withStep(before, "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "passkey" },
+          },
+        };
+      });
+
+      const { document } = new SsoGenerator(aFlow(moved)).withProvider(ACME, BOTH_METHODS);
+
+      expect(stepsIn(document)["sso-conflict"]?.sso_providers).toEqual([GOOGLE, ACME]);
     });
   });
 

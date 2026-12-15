@@ -167,12 +167,13 @@ The `passkey` action on `identifier` keeps going to `done`. After an account
 match, a user who has no passkey does not see "Use a passkey"; the server
 hides it. Other provider users see it, even when they have no passkey.
 
-The command recognizes the preset by its password steps: the `submit` of
-`password` goes to `passkey`, and that of `register-password` to
-`register-passkey`. In any other flow it ends every provider sign-in on `done`.
-It does the same in a flow whose provider sign-ins already end on `done`, with
-none on `passkey`, and rewrites none of its routes. To change such a flow, set
-the targets in the table by hand.
+The command recognizes the preset by its `passkey` step: the `submit` of
+`password`, or a provider sign-in, goes to it. A new user goes to
+`register-passkey` when the flow has that step. In any other flow the command
+ends every provider sign-in on `done`. It does the same in a flow whose
+provider sign-ins already end on `done`, with none on `passkey`, and rewrites
+none of its routes. To change such a flow, set the targets in the table by
+hand.
 
 Remove the `skip` action and its transition from both passkey steps before
 you require MFA. Until then, users can enroll a passkey at their next
