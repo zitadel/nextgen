@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"testing"
 	"time"
 
@@ -82,10 +81,10 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 		PrincipalID:   "user_alice",
 	})
 
-	t.Run("lists credential home", func(t *testing.T) {
+	t.Run("lists the home project", func(t *testing.T) {
 		users := &stubQueryUsersService{}
 		h := queryUsersHandler(t, true, true, users)
-		resp, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{})
+		resp, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: "proj_home"})
 		if err != nil {
 			t.Fatalf("session list: %v", err)
 		}
@@ -101,7 +100,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 		users := &stubQueryUsersService{}
 		h := queryUsersHandler(t, true, true, users)
 		_, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{
-			ProjectID: api.NewOptProjectID("proj_target"),
+			ProjectID: "proj_target",
 		})
 		if err != nil {
 			t.Fatalf("session list: %v", err)
@@ -114,7 +113,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 	t.Run("no foothold is not found", func(t *testing.T) {
 		users := &stubQueryUsersService{}
 		h := queryUsersHandler(t, false, false, users)
-		_, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{})
+		_, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: "proj_home"})
 		assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 		if len(users.listProjectIDs) != 0 {
 			t.Fatalf("ListUsers must not run before Check, got %v", users.listProjectIDs)
@@ -138,7 +137,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				users := &stubQueryUsersService{}
 				h := queryUsersHandler(t, true, true, users)
-				if _, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{}); err != nil {
+				if _, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{ProjectID: "proj_home"}); err != nil {
 					t.Fatalf("QueryUsers: %v", err)
 				}
 				if len(users.listProjectIDs) != 1 {
@@ -166,7 +165,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				users := &stubQueryUsersService{}
 				h := queryUsersHandler(t, false, true, users)
-				_, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{})
+				_, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{ProjectID: "proj_home"})
 				assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
 				if len(users.listProjectIDs) != 0 {
 					t.Fatalf("ListUsers must not run on a refused expansion, got %v", users.listProjectIDs)
@@ -220,9 +219,8 @@ func TestGetUserPasswordState_RevokedRelease(t *testing.T) {
 	}
 }
 
-// A project with no primary deployment refuses a self-service password change,
-// whatever Origin the request sent: the change is judged by the primary release,
-// and an origin's release is never read for it.
+// A project with no primary deployment refuses a self-service password change:
+// the change is judged by the primary release.
 func TestUpdateMyPassword_JudgedByPrimaryDeployment(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -235,22 +233,17 @@ func TestUpdateMyPassword_JudgedByPrimaryDeployment(t *testing.T) {
 		runtime:     service.NewRuntimeResolver(db),
 		userService: passwordStateUsers{},
 	}
-	origin, err := url.Parse("https://www.acme.example")
-	if err != nil {
-		t.Fatalf("url.Parse: %v", err)
-	}
 
-	_, err = h.UpdateMyPassword(ownSessionContext(t), &api.UpdateMyPasswordRequest{NewPassword: "the-new-password"}, api.UpdateMyPasswordParams{
-		ProjectID: api.NewOptProjectID("proj_1"),
-		Origin:    api.NewOptURI(*origin),
+	_, err := h.UpdateMyPassword(ownSessionContext(t), &api.UpdateMyPasswordRequest{NewPassword: "the-new-password"}, api.UpdateMyPasswordParams{
+		ProjectID: "proj_1",
 	})
 	if !errors.Is(err, domain.ErrReleaseNoDefault()) {
 		t.Fatalf("UpdateMyPassword() error = %v, want %v", err, domain.ErrReleaseNoDefault())
 	}
 }
 
-// The own password state is read from the primary deployment too, so a request
-// from an origin nothing is deployed to still reads it: the Origin is not gated.
+// The own password state is read from the primary deployment too, and a project
+// with none still reads it.
 func TestGetMyPasswordState_ReadsPrimaryDeployment(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -264,14 +257,9 @@ func TestGetMyPasswordState_ReadsPrimaryDeployment(t *testing.T) {
 		runtime:     service.NewRuntimeResolver(db),
 		userService: passwordStateUsers{setAt: setAt},
 	}
-	origin, err := url.Parse("https://elsewhere.example")
-	if err != nil {
-		t.Fatalf("url.Parse: %v", err)
-	}
 
 	resp, err := h.GetMyPasswordState(ownSessionContext(t), api.GetMyPasswordStateParams{
-		ProjectID: api.NewOptProjectID("proj_1"),
-		Origin:    api.NewOptURI(*origin),
+		ProjectID: "proj_1",
 	})
 	if err != nil {
 		t.Fatalf("GetMyPasswordState: %v", err)

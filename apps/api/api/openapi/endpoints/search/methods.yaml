@@ -1,5 +1,6 @@
 post:
   operationId: search
+  x-zitadel-availability: platform
   x-zitadel-read-only: true
   x-zitadel-lists: results
   x-zitadel-agent-note: >-

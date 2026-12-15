@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -16,11 +15,8 @@ import (
 
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
-	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/events"
-	api "go.zitadel.com/zitadel/v5/api"
+	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
 )
 
 var (
@@ -33,14 +29,14 @@ var (
 var reservedRootID = "user_root" + helpers.RandString(8)
 
 // reservedHarness is a deployment as `zitadel start` makes it: the reserved
-// platform project (platform.bootstrap_project), no platform.operators, and
-// platform.root_user_id. It shares the package's database. Every test on the
+// platform project (platform.bootstrap_project) and platform.root_user_id;
+// tests that need a platform admin grant one. It shares the package's database. Every test on the
 // reserved project uses this one harness: the project's keys are encrypted
 // with its master key.
 func reservedHarness(t *testing.T) *helpers.Harness {
 	t.Helper()
 	reservedOnce.Do(func() {
-		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true, RootUserID: reservedRootID}
+		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, RootUserID: reservedRootID}
 	})
 	return &reserved
 }
@@ -107,25 +103,18 @@ func reservedBearerCall(t *testing.T, h *helpers.Harness, bearer, method, path, 
 	return resp.StatusCode, string(payload)
 }
 
-// TestCoverCheckWithoutAnOperator holds ADR 094 §4 and §7 on a deployment
-// that names no operator, as `zitadel start` makes one. Its bootstrap admin
-// holds no role on the platform project, so neither before ADR 094 nor after
-// does anyone write another user's credentials there; whoever is made an
-// admin of it stands in for the operator, under the cover check, and may
-// recover an owning team without an active member (ADR 054 §8). Once an
-// operator is named, those writes are the operator's again.
-func TestCoverCheckWithoutAnOperator(t *testing.T) {
+// TestPlatformProjectHasNoAdminsOfItsOwn holds ADR 099 §3 on a deployment
+// as `zitadel start` makes it: nobody is given a role on the platform
+// project, so its admins are exactly the platform admins and nobody stands in
+// for one where the configuration names none. A person who holds no platform
+// role writes no other user and no sign-in configuration there; a platform
+// admin does both, and changes a team that holds a project and has no admin.
+func TestPlatformProjectHasNoAdminsOfItsOwn(t *testing.T) {
 	t.Parallel()
 	h := reservedHarness(t)
 	platform := h.EnsurePlatformProject(t)
 	require.Equal(t, domain.PlatformProjectID, platform.ID)
-
-	adminID := reservedUser(t, h)
-	grant := h.SeedProjectAdmin(t, platform.ID, adminID)
-	t.Cleanup(func() {
-		_ = h.EnsureServiceDB(t).Statements().RevokeAuthzAssignment(context.Background(), platform.ID, grant.ID)
-	})
-	admin := reservedCookie(t, h, adminID)
+	stmts := h.EnsureServiceDB(t).Statements()
 
 	// variables sets and removes a variable on the platform project with a
 	// person's token, and answers the set's status and body.
@@ -133,237 +122,94 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		t.Helper()
 		token := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "variable.write")
 		name := "AGENT_" + strings.ToUpper(helpers.RandString(8))
-		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/variables?project_id="+platform.ID, `{"`+name+`":"set"}`)
+		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/platform/variables", `{"`+name+`":"set"}`)
 		if status == http.StatusOK {
-			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/variables/"+name+"?project_id="+platform.ID, "")
+			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/platform/variables/"+name, "")
 			require.Less(t, removed, 300, answer)
 		}
 		return status, body
 	}
 
-	// The cases run in order: the last names an operator.
-	t.Run("an admin of the platform project does not stand in for the operator on its sign-in configuration", func(t *testing.T) {
-		// No cover check holds what an identity provider or a release signs
-		// someone in as, so no person writes it until an operator is named.
-		status, body := variables(t, adminID)
-		assert.Equal(t, http.StatusForbidden, status, body)
-		assert.Contains(t, body, "names none")
-	})
-
-	t.Run("the bootstrap admin, who holds no role on the platform project, writes no other user", func(t *testing.T) {
-		bootstrapAdmin := reservedCookie(t, h, reservedUser(t, h))
-		status, body := reservedCall(t, h, bootstrapAdmin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
-		assert.Equal(t, http.StatusNotFound, status, "the gate answers a caller without a foothold as it answers an unknown user: %s", body)
-	})
-
-	t.Run("an admin of the platform project deletes, resets and re-identifies a user who holds nothing elsewhere", func(t *testing.T) {
-		status, body := reservedCall(t, h, admin, http.MethodPatch, "/users/"+reservedUser(t, h),
-			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
-		assert.Equal(t, http.StatusOK, status, body)
-
-		// The credential tier takes no session cookie yet (ADR 094 §5), so the
-		// reset is a secret's of the platform project, an admin of it like
-		// the session above.
-		secret, err := helpers.NewApiClient(h.EnsureTestServer(t).URL)
-		require.NoError(t, err)
-		h.SetProjectSecretOnApiClient(t, secret, platform)
-		reset, err := secret.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
-			api.SetUserPasswordParams{UserID: api.UserID(reservedUser(t, h))})
-		require.NoError(t, err)
-		// The project has no deployment, so the password policy the write
-		// reads next is not found: that answer comes from the service, past
-		// every permission check.
-		answered, ok := reset.(*api.SetUserPasswordConflict)
-		require.True(t, ok, helpers.MustMarshal(t, reset))
-		assert.Equal(t, "rel.no_default", answered.RelNoDefault.Code, helpers.MustMarshal(t, reset))
-
-		status, body = reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
-		assert.Equal(t, http.StatusNoContent, status, body)
-	})
-
-	t.Run("the cover check still holds the admin", func(t *testing.T) {
-		customer, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-		require.NoError(t, err)
-		grantee := reservedUser(t, h)
-		h.SeedProjectViewer(t, customer.ID, grantee)
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/users/"+grantee, "")
-		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
-	})
-
-	t.Run("the cover check holds the admin's personal access token as it holds their session", func(t *testing.T) {
-		// A PAT acts as its owner (ADR 095), so it writes a user its owner
-		// covers and is refused one who holds more, for the same reason.
-		status, body := reservedCall(t, h, admin, http.MethodPost, personalAccessTokens,
-			patBody("cover "+helpers.RandString(6), "user.write", "user.delete"))
-		require.Equal(t, http.StatusCreated, status, body)
-		pat := decodePAT(t, body)
-
-		status, body = reservedBearerCall(t, h, pat.Token, http.MethodPatch, "/users/"+reservedUser(t, h),
-			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
-		assert.Equal(t, http.StatusOK, status, body)
-
-		customer, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-		require.NoError(t, err)
-		grantee := reservedUser(t, h)
-		h.SeedProjectViewer(t, customer.ID, grantee)
-		for _, write := range []struct{ method, body string }{
-			{http.MethodPatch, `{"attributes":{"email":"taken-` + helpers.RandString(6) + `@example.com"}}`},
-			{http.MethodDelete, ""},
-		} {
-			status, body = reservedBearerCall(t, h, pat.Token, write.method, "/users/"+grantee, write.body)
-			_, reason := coverRefusal(t, status, body)
-			assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, write.method)
-		}
-	})
-
-	ownerless := createLastOwnerTeam(t, platform.ID)
-	customer, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-	require.NoError(t, err)
-	h.SeedOwningTeam(t, customer.ID, ownerless.ID)
-	t.Cleanup(func() {
-		_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, ownerless.ID)
-	})
-
-	t.Run("an admin of the platform project recovers an owning team without an active member", func(t *testing.T) {
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/teams/"+ownerless.ID+"/memberships/"+reservedUser(t, h), "")
-		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the recovery adds a member, it removes none")
-
-		recovered := reservedUser(t, h)
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+recovered+`"}`)
-		require.Equal(t, http.StatusCreated, status, body)
-
-		opts := events.ListOptions(platform.ID, 100)
-		opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldActorID), adminID))
-		page, err := h.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
-		require.NoError(t, err)
-		marked := false
-		for _, ev := range page.Items {
-			var meta domain.EventMetadata
-			require.NoError(t, json.Unmarshal(ev.Metadata, &meta))
-			if meta.Authorization != nil && meta.Authorization.Path == domain.EventAuthorizationPathOwningTeamRecovery {
-				marked = true
+	t.Run("nobody is given a role on the platform project", func(t *testing.T) {
+		t.Parallel()
+		for _, role := range []string{domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer} {
+			a := &domain.AuthzAssignment{
+				ProjectID:     platform.ID,
+				CatalogID:     domain.SystemCatalogID,
+				PrincipalType: domain.AuthzPrincipalTypeUser,
+				PrincipalID:   reservedUser(t, h),
+				ObjectType:    "project",
+				Relation:      role,
 			}
+			a.ApplyScope(domain.NewProjectAssignmentScope())
+			assert.ErrorIs(t, stmts.CreateAuthzAssignment(t.Context(), a), authz.ErrPlatformProjectAssignment, role)
 		}
-		assert.True(t, marked, "the recovery is marked in the platform project's events")
-
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
-		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "a recovered team is a healthy one: its members add the next")
+		team := createLastOwnerTeam(t, platform.ID)
+		t.Cleanup(func() {
+			_, _ = stmts.DeactivateTeam(context.Background(), platform.ID, team.ID)
+		})
+		assert.ErrorIs(t, stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(platform.ID, team.ID)),
+			authz.ErrPlatformProjectAssignment, "no team holds the platform project")
 	})
 
-	t.Run("deactivating a lifecycle team does not make an owning team ownerless for a recovery", func(t *testing.T) {
-		// The only member of a team that owns a customer project has their
+	t.Run("a person who is no platform admin writes no other user and no sign-in configuration", func(t *testing.T) {
+		t.Parallel()
+		person := reservedUser(t, h)
+		cookie := reservedCookie(t, h, person)
+		status, body := reservedCall(t, h, cookie, http.MethodDelete, "/platform/users/"+reservedUser(t, h), "")
+		assert.Equal(t, http.StatusNotFound, status, "the gate answers a caller without a foothold as it answers an unknown user: %s", body)
+
+		status, body = variables(t, person)
+		assert.Equal(t, http.StatusForbidden, status, body)
+	})
+
+	t.Run("a platform admin writes users, the sign-in configuration and a team without an admin", func(t *testing.T) {
+		t.Parallel()
+		adminID := reservedUser(t, h)
+		named := domain.NewPlatformOperatorAssignment(platform.ID, adminID)
+		require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), named))
+		t.Cleanup(func() {
+			_ = stmts.RevokeAuthzAssignment(context.Background(), platform.ID, named.ID)
+		})
+		admin := reservedCookie(t, h, adminID)
+
+		status, body := reservedCall(t, h, admin, http.MethodPatch, "/platform/users/"+reservedUser(t, h),
+			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
+		assert.Equal(t, http.StatusOK, status, body)
+		status, body = reservedCall(t, h, admin, http.MethodDelete, "/platform/users/"+reservedUser(t, h), "")
+		assert.Equal(t, http.StatusNoContent, status, body)
+
+		status, body = variables(t, adminID)
+		assert.Equal(t, http.StatusOK, status, body)
+
+		empty := createLastOwnerTeam(t, platform.ID)
+		other, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		h.SeedOwningTeam(t, other.ID, empty.ID)
+		t.Cleanup(func() {
+			_, _ = stmts.DeactivateTeam(context.Background(), platform.ID, empty.ID)
+		})
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		assert.Equal(t, http.StatusCreated, status, body)
+	})
+
+	t.Run("deactivating a lifecycle team does not end an owning team's last admin", func(t *testing.T) {
+		t.Parallel()
+		// The only admin of a team that owns a customer project has their
 		// lifecycle owned by another team; deactivating that team would
-		// deactivate them and leave the owning team for a recovery.
+		// deactivate them and leave the owning team without an admin.
 		memberID, lifecycleTeamID := h.CreateUserOwnedByTeam(t, platform.ID)
 		t.Cleanup(func() {
-			_ = h.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, memberID)
+			_ = stmts.DeleteUserByID(context.Background(), platform.ID, memberID)
 		})
 		owning := createLastOwnerTeam(t, platform.ID, memberID)
 		owned, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		h.SeedOwningTeam(t, owned.ID, owning.ID)
 		t.Cleanup(func() {
-			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, owning.ID)
+			_, _ = stmts.DeactivateTeam(context.Background(), platform.ID, owning.ID)
 		})
-
-		secret, err := helpers.NewApiClient(h.EnsureTestServer(t).URL)
-		require.NoError(t, err)
-		h.SetProjectSecretOnApiClient(t, secret, platform)
-		resp, err := secret.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(lifecycleTeamID)})
-		require.NoError(t, err)
-		refused, ok := resp.(*api.DeactivateTeamForbidden)
-		require.True(t, ok, "deactivating a team that owns accounts' lifecycles is an operator's: %s", helpers.MustMarshal(t, resp))
-		_, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, refused)))
-		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
-
-		// Nor does an admin create an account under such a team: for a request
-		// that names only the owner, this is the handler's one check on the
-		// team the user ends up in.
-		status, body := reservedCall(t, h, admin, http.MethodPost,
-			"/users?project_id="+platform.ID+"&lifecycle_owner_team_id="+lifecycleTeamID,
-			string(helpers.MustMarshal(t, map[string]any{
-				"schema":     test_data.UserSchemaURL,
-				"attributes": h.EnsureTestData(t).Generator.GenerateUser(t, "cover.lifecycleowner@example.com"),
-			})))
-		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason, "creating a user a team owns is an operator's on the platform project")
-
-		// Whoever deactivates it, the cascade may not end the project's last owner.
 		err = h.EnsureTeamService(t).Delete(t.Context(), platform.ID, lifecycleTeamID)
 		require.ErrorIs(t, err, domain.ErrProjectLastOwner([]string{owned.ID}))
-
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
-		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
-	})
-
-	// platform.operators lists an operator whose user is not seeded yet, or
-	// whose account was deleted: the configuration names one and no grant is
-	// live. The configuration decides, so the admins still stand in for no one.
-	t.Run("an operator the configuration names but nobody seeded leaves the admins no stand-in", func(t *testing.T) {
-		h.EnsureHandler(t).WithPlatformOperatorsNamed(true)
-		t.Cleanup(func() { h.EnsureHandler(t).WithPlatformOperatorsNamed(false) })
-		live, err := h.EnsureServiceDB(t).Statements().ListActiveAuthzAssignmentsByRelation(t.Context(),
-			platform.ID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
-		require.NoError(t, err)
-		require.Empty(t, live, "no operator's grant is live")
-
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
-		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
-
-		empty := createLastOwnerTeam(t, platform.ID)
-		other, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-		require.NoError(t, err)
-		h.SeedOwningTeam(t, other.ID, empty.ID)
-		t.Cleanup(func() {
-			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, empty.ID)
-		})
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
-		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the named operator's")
-	})
-
-	t.Run("once an operator is named, the platform project's admins are no operators", func(t *testing.T) {
-		// As listing one in platform.operators does: the configuration names
-		// the operator, and seeding grants them.
-		h.EnsureHandler(t).WithPlatformOperatorsNamed(true)
-		t.Cleanup(func() { h.EnsureHandler(t).WithPlatformOperatorsNamed(false) })
-		operatorID := reservedUser(t, h)
-		named := domain.NewPlatformOperatorAssignment(platform.ID, operatorID)
-		require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), named))
-		t.Cleanup(func() {
-			_ = h.EnsureServiceDB(t).Statements().RevokeAuthzAssignment(context.Background(), platform.ID, named.ID)
-		})
-
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
-		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
-
-		empty := createLastOwnerTeam(t, platform.ID)
-		other, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-		require.NoError(t, err)
-		h.SeedOwningTeam(t, other.ID, empty.ID)
-		t.Cleanup(func() {
-			_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, empty.ID)
-		})
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
-		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the operator's")
-
-		operator := reservedCookie(t, h, operatorID)
-		status, body = reservedCall(t, h, operator, http.MethodPost, "/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
-		assert.Equal(t, http.StatusCreated, status, body)
-
-		// The platform project's sign-in configuration is the operator's too
-		// (ADR 094 §5): its admin's token is refused, the operator's is not.
-		status, body = variables(t, adminID)
-		assert.Equal(t, http.StatusForbidden, status, body)
-		assert.Contains(t, body, "platform operators")
-		status, body = variables(t, operatorID)
-		assert.Equal(t, http.StatusOK, status, body)
 	})
 }

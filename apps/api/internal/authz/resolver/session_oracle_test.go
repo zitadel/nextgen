@@ -14,7 +14,8 @@ import (
 
 // TestOracle_Session holds ADR 094 §3 in the oracle: a session is read and
 // revoked by its own user, by an admin of its project (an owning team's
-// member included) and by operators, and by nobody else.
+// admin included, ADR 099 §1) and by operators, and by nobody else: a plain
+// member of the owning team holds nothing (ADR 099 §2).
 func TestOracle_Session(t *testing.T) {
 	model, err := openfga.ParseDSL(systemCatalogModel)
 	require.NoError(t, err)
@@ -23,7 +24,7 @@ func TestOracle_Session(t *testing.T) {
 
 	const platform, project, other = "proj_platform", "proj_customer", "proj_other"
 	const owningTeam = "team_owners"
-	userGrant := func(projectID, userID, relation string) *domain.AuthzAssignment {
+	userRoleAssignment := func(projectID, userID, relation string) *domain.AuthzAssignment {
 		a := &domain.AuthzAssignment{
 			ProjectID: projectID, CatalogID: domain.SystemCatalogID,
 			PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: userID,
@@ -39,26 +40,31 @@ func TestOracle_Session(t *testing.T) {
 	}
 	owning.ApplyScope(domain.NewProjectAssignmentScope())
 	past := time.Now().Add(-time.Minute)
-	lapsedAdmin := userGrant(project, "user_lapsed", domain.ProjectRoleAdmin)
+	lapsedAdmin := userRoleAssignment(project, "user_lapsed", domain.ProjectRoleAdmin)
 	lapsedAdmin.ExpiresAt = &past
 
 	g := GraphFromPersisted(out.Catalog.Persisted())
 	g.Assignments = []*domain.AuthzAssignment{
-		userGrant(project, "user_admin", domain.ProjectRoleAdmin),
-		userGrant(project, "user_editor", domain.ProjectRoleEditor),
-		userGrant(project, "user_viewer", domain.ProjectRoleViewer),
-		userGrant(other, "user_alice", domain.ProjectRoleAdmin),
+		userRoleAssignment(project, "user_admin", domain.ProjectRoleAdmin),
+		userRoleAssignment(project, "user_editor", domain.ProjectRoleEditor),
+		userRoleAssignment(project, "user_viewer", domain.ProjectRoleViewer),
+		userRoleAssignment(other, "user_alice", domain.ProjectRoleAdmin),
 		lapsedAdmin,
 		owning,
 		domain.NewPlatformOperatorAssignment(platform, "user_op"),
+		domain.NewTeamRoleAssignment(platform, owningTeam, "user_owner", domain.ProjectRoleAdmin),
 	}
-	g.Memberships = []*domain.AuthzMembershipEdge{domain.NewUserTeamMembershipEdge(platform, owningTeam, "user_owner")}
+	g.Memberships = []*domain.AuthzMembershipEdge{
+		domain.NewUserTeamMembershipEdge(platform, owningTeam, "user_owner"),
+		domain.NewUserTeamMembershipEdge(platform, owningTeam, "user_member"),
+	}
 	g.ActiveUsers = map[UserKey]bool{}
 	for _, u := range []string{"user_alice", "user_bob", "user_admin", "user_editor", "user_viewer", "user_lapsed", "user_stranger"} {
 		g.ActiveUsers[UserKey{ProjectID: project, UserID: u}] = true
 	}
 	g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_op"}] = true
 	g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_owner"}] = true
+	g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_member"}] = true
 	g.Sessions = []OracleSession{
 		{ProjectID: project, SessionID: "sess_alice", UserID: "user_alice"},
 		{ProjectID: project, SessionID: "sess_building"},
@@ -73,7 +79,8 @@ func TestOracle_Session(t *testing.T) {
 	alice := principal{"the session's user", "user_alice", project, domain.AuthzPrincipalTypeUser}
 	bob := principal{"another user of the project", "user_bob", project, domain.AuthzPrincipalTypeUser}
 	admin := principal{"a project admin", "user_admin", project, domain.AuthzPrincipalTypeUser}
-	owner := principal{"an owning team's member", "user_owner", platform, domain.AuthzPrincipalTypeUser}
+	owner := principal{"an owning team's admin", "user_owner", platform, domain.AuthzPrincipalTypeUser}
+	member := principal{"an owning team's plain member", "user_member", platform, domain.AuthzPrincipalTypeUser}
 	op := principal{"a platform operator", "user_op", platform, domain.AuthzPrincipalTypeUser}
 	editor := principal{"a project editor", "user_editor", project, domain.AuthzPrincipalTypeUser}
 	viewer := principal{"a project viewer", "user_viewer", project, domain.AuthzPrincipalTypeUser}
@@ -104,7 +111,7 @@ func TestOracle_Session(t *testing.T) {
 			for _, p := range []principal{alice, admin, owner, op, secret} {
 				assert.True(t, ask(p, "sess_alice", relation), "%s holds %s", p.name, relation)
 			}
-			for _, p := range []principal{bob, editor, viewer, lapsed, stranger, gone} {
+			for _, p := range []principal{bob, editor, viewer, lapsed, stranger, gone, member} {
 				assert.False(t, ask(p, "sess_alice", relation), "%s does not hold %s", p.name, relation)
 			}
 			assert.False(t, ask(alice, "sess_building", relation), "a session nobody signed in to is no one's own")

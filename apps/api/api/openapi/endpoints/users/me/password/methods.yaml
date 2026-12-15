@@ -1,5 +1,6 @@
 get:
   operationId: getMyPasswordState
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my password state
   description: |
@@ -7,8 +8,7 @@ get:
     `set_at` out when they have none. The password and its hash are never
     returned. `enabled` says whether the user's schema, in the project's newest
     primary deployment, turns password sign-in on; a UI hides its password
-    section when it is `false`. The `Origin` the request sends does not pick the
-    deployment. A project with no primary deployment reads it as `true`.
+    section when it is `false`. A project with no primary deployment reads it as `true`.
 
     With `project_id`, the state is read only when the session belongs to that
     project.
@@ -23,17 +23,7 @@ get:
         - user.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
-    - name: Origin
-      in: header
-      required: false
-      description: |
-        Standard browser `Origin` header. Accepted for compatibility; it does not
-        select the deployment, which is the project's newest primary deployment.
-      schema:
-        type: string
-        format: uri
-        example: https://www.acme.com
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The state of the user's password.
@@ -78,6 +68,7 @@ get:
             $ref: ../../../../components/error-details.yaml
 put:
   operationId: updateMyPassword
+  x-zitadel-availability: both
   x-zitadel-self: true
   x-zitadel-destructive: true
   x-zitadel-takes-secret: true
@@ -144,17 +135,7 @@ put:
   tags:
     - Users
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
-    - name: Origin
-      in: header
-      required: false
-      description: |
-        Standard browser `Origin` header. Accepted for compatibility; it does not
-        select the deployment, which is the project's newest primary deployment.
-      schema:
-        type: string
-        format: uri
-        example: https://www.acme.com
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   requestBody:

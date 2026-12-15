@@ -92,7 +92,7 @@ policy later.
   got in, and a PAT created in the meantime must not outlive that.
   - Every password set for a user who exists goes through one action
     (`SetPasswordUserAction`), and that action ends them. The person's own
-    change is built (`PUT /users/me/password`, on the session cookie, with
+    change is built (`PUT /projects/{project_id}/users/me/password`, on the session cookie, with
     the current password) and sets the password through the same action, so
     it ends PATs. The reset through a login flow is not built; it will do
     the same.

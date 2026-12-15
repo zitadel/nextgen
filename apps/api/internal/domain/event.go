@@ -193,8 +193,8 @@ const (
 
 	EventTypePreviewRemoved EventType = "preview.removed"
 
-	EventTypeAuthzGranted EventType = "authz.granted"
-	EventTypeAuthzRevoked EventType = "authz.revoked"
+	EventTypeRoleAssignmentCreated EventType = "role_assignment.created"
+	EventTypeRoleAssignmentDeleted EventType = "role_assignment.deleted"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"
@@ -325,12 +325,6 @@ type EventAuthorizationMetadata struct {
 // EventAuthorizationPathPlatformOperator marks a request the platform operator
 // relation authorized (ADR 075 §5).
 const EventAuthorizationPathPlatformOperator = "platform_operator"
-
-// EventAuthorizationPathOwningTeamRecovery marks a member an admin of the
-// platform project added to an owning team with no active member, on a
-// deployment that names no operator: ADR 054 §8's recovery path, the one
-// exception to ADR 094 §7's team rule.
-const EventAuthorizationPathOwningTeamRecovery = "owning_team_recovery"
 
 // EventField enumerates filterable/sortable Event columns.
 type EventField uint8

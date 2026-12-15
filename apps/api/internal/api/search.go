@@ -272,15 +272,15 @@ func (h *Handler) searchGates(ctx context.Context, projectID api.OptProjectID) (
 }
 
 func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzResolverStatements) ([]projectListGate, bool, error) {
-	self, err := requireSelf(ctx, api.OptProjectID{})
+	self, err := requireSelf(ctx, "")
 	if err != nil {
 		return nil, false, err
 	}
 	scope, _ := GetScopeContext(ctx)
-	// Share the request's resolver for the operator question and the projects'
-	// check so PlatformOperator is not asked twice.
+	// Share the request's resolver for the platform question and the
+	// projects' check, which read the same active catalog.
 	r := resolverFromContext(ctx)
-	operator, err := h.platformOperatorWith(ctx, r, scope)
+	operator, err := h.platformReader(ctx, r, scope)
 	if err != nil {
 		return nil, false, err
 	}

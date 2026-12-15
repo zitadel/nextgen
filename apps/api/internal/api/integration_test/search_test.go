@@ -398,8 +398,7 @@ func TestSearchConfiguration(t *testing.T) {
 	}`)
 
 	flowSchema := harness.CreateUserSchema(t, f.project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
-	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(
-		f.projectID(), newFlowDefinitionFixture("partner-sign-in", flowSchema)))
+	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(newFlowDefinitionFixture("partner-sign-in", flowSchema)), api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, flowResp, helpers.MustMarshal(t, flowResp))
 	flowID := flowResp.(*api.FlowDefinitionResponse).ID

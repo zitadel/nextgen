@@ -117,7 +117,7 @@ var (
 	deploymentCodes  = gateCodes{domain.ErrDeploymentPermissionDenied().Code, domain.ErrDeploymentNotFound().Code, domain.ErrEnvironmentProjectNotFound().Code}
 	eventCodes       = gateCodes{domain.ErrEventPermissionDenied().Code, domain.ErrEventNotFound().Code, domain.ErrEventNotFound().Code}
 	flowDefCodes     = gateCodes{domain.ErrFlowDefinitionPermissionDenied().Code, domain.ErrFlowDefinitionNotFound().Code, domain.ErrFlowDefinitionInvalid("", nil).Code}
-	grantCodes       = gateCodes{domain.ErrGrantPermissionDenied().Code, domain.ErrGrantNotFound().Code, domain.ErrGrantNotFound().Code}
+	grantCodes       = gateCodes{domain.ErrRoleAssignmentPermissionDenied().Code, domain.ErrRoleAssignmentNotFound().Code, domain.ErrRoleAssignmentNotFound().Code}
 	delegationCodes  = gateCodes{domain.ErrDelegationPermissionDenied().Code, domain.ErrDelegationNotFound().Code, domain.ErrDelegationNotFound().Code}
 	applicationCodes = gateCodes{domain.ErrApplicationPermissionDenied().Code, domain.ErrApplicationNotFound().Code, domain.ErrApplicationNotFound().Code}
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
@@ -138,15 +138,15 @@ var (
 // contradicts. Each stays as the handler asks it until someone decides.
 const (
 	openWriteIsNotDelete = "the catalog says write never implies delete (system-permission-catalog.md:53), but this removal asks editor"
-	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and grant.read is in the viewer bundle: reading grants asks only viewer"
+	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and role_assignment.read is in the viewer bundle: reading grants asks only viewer"
 )
 
 // Why a relation is not the one its operation implies.
 const (
 	whyQuery                = "a query sent as POST: it reads"
-	whyGrantEscalation      = "a grant can carry any role up to admin, so an editor minting one could escalate itself (grant.go)"
-	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
-	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin grant, carries admin, so an editor adding one could raise its own role"
+	whyGrantEscalation      = "a role assignment can carry any role up to admin, so an editor minting one could escalate itself (role_assignment.go)"
+	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a role assignment asks (ADR 086)"
+	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin role assignment, carries admin, so an editor adding one could raise its own role"
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
 	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
@@ -185,10 +185,10 @@ var gateRows = []gateRow{
 	{op: "GetFlowDefinition", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
 
 	// Grants.
-	{op: "CreateGrant", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
-	{op: "QueryGrants", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
-	{op: "GetGrant", cookie: true, relation: viewer, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
-	{op: "DeleteGrant", cookie: true, relation: admin, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "CreateRoleAssignment", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "QueryRoleAssignments", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "GetRoleAssignment", cookie: true, relation: viewer, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "DeleteRoleAssignment", cookie: true, relation: admin, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
 
 	// Delegations: read and revoked by the project's admins.
 	{op: "QueryDelegations", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
@@ -316,6 +316,29 @@ var gateRows = []gateRow{
 		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
 	},
 
+	// A member's role on a team is read as the team is, and changed under
+	// the rule adding a member is held to (ADR 099 §2).
+	{op: "GetTeamRole", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{
+		op: "SetTeamRole", variant: "a team that owns no project", cookie: true, relation: admin, why: whyMembershipEscalation,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(nil),
+	},
+	{
+		op: "SetTeamRole", variant: "a team that owns a project", cookie: true, relation: admin, why: whyMembershipEscalation,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+	},
+	{
+		op: "DeleteTeamRole", variant: "a team that owns no project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(nil),
+	},
+	{
+		op: "DeleteTeamRole", variant: "a team that owns a project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+	},
 	// Users.
 	{op: "CreateUser", cookie: true, relation: editor, target: onProject, denied: userCodes.denied, miss: userCodes.writeMiss},
 	{op: "QueryUsers", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: userCodes.readMiss},
@@ -506,25 +529,25 @@ func newGateFixture(t *testing.T, foothold bool, answers ...bool) *gateFixture {
 	}
 	variables := servicemocks.NewMockVariableService(ctrl)
 	f.handler = &Handler{
-		pool:                 db,
-		projectService:       servicemocks.NewMockProjectService(ctrl),
-		sessionService:       f.sessions,
-		userService:          f.users,
-		authAttemptService:   f.attempts,
-		releaseService:       servicemocks.NewMockReleaseService(ctrl),
-		variableService:      variables,
-		idpConnectionService: f.idps,
-		applicationService:   f.applications,
-		claimService:         servicemocks.NewMockClaimService(ctrl),
-		tokenService:         servicemocks.NewMockTokenService(ctrl),
-		keyService:           servicemocks.NewMockKeyService(ctrl),
-		schemaService:        service.NewSchemaService(db, nil, nil, domain.BuiltinSchemaBases{}),
-		teamService:          service.NewTeamService(db),
-		brandingService:      service.NewBrandingService(db),
-		eventService:         service.NewEventService(db, ""),
-		grantService:         service.NewGrantService(db, nil, ""),
-		policyService:        service.NewPolicyService(db, nil),
-		deploymentService:    service.NewDeploymentService(db, variables),
+		pool:                  db,
+		projectService:        servicemocks.NewMockProjectService(ctrl),
+		sessionService:        f.sessions,
+		userService:           f.users,
+		authAttemptService:    f.attempts,
+		releaseService:        servicemocks.NewMockReleaseService(ctrl),
+		variableService:       variables,
+		idpConnectionService:  f.idps,
+		applicationService:    f.applications,
+		claimService:          servicemocks.NewMockClaimService(ctrl),
+		tokenService:          servicemocks.NewMockTokenService(ctrl),
+		keyService:            servicemocks.NewMockKeyService(ctrl),
+		schemaService:         service.NewSchemaService(db, nil, nil, domain.BuiltinSchemaBases{}),
+		teamService:           service.NewTeamService(db),
+		brandingService:       service.NewBrandingService(db),
+		eventService:          service.NewEventService(db, ""),
+		roleAssignmentService: service.NewRoleAssignmentService(db, nil, ""),
+		policyService:         service.NewPolicyService(db, nil),
+		deploymentService:     service.NewDeploymentService(db, variables),
 	}
 	return f
 }
@@ -615,6 +638,15 @@ func runGateRow(t *testing.T, row gateRow, p gatePrincipal, foothold bool) {
 	err := callOperation(t, f.handler, row.op, buildArgs(t, row, call), p.scope, nil)
 
 	checks := f.stmts.recordedChecks()
+	if row.kind == domain.ResourceKindTeam && row.target == onResource && p.scope.PrincipalType == domain.AuthzPrincipalTypeUser {
+		// A refused project role asks the team's own roles next (ADR 099
+		// §1): the same question of the team object.
+		require.Len(t, checks, 2, "the gate asks the project, then the team, before it refuses")
+		team := want
+		team.ObjectType = domain.AuthzObjectTypeTeam
+		assert.Equal(t, team, checks[1], "the team Check the gate asked")
+		checks = checks[:1]
+	}
 	require.Len(t, checks, 1, "the gate asks one Check before it refuses")
 	assert.Equal(t, want, checks[0], "the Check the gate asked")
 	assert.Empty(t, f.stmts.operators, "a principal outside the platform project is never asked the operator question")
@@ -720,6 +752,9 @@ type opArgs struct {
 	// namedProject and namedID report whether a ProjectID field and the path
 	// id field were found to carry the call.
 	namedProject, namedID bool
+	// pathProject is the project the path names, as the router puts it in
+	// the context (withPathProjects): every ProjectID param is a path param.
+	pathProject string
 }
 
 // buildArgs builds row's arguments for call, and fails when the call cannot
@@ -754,7 +789,10 @@ func buildOpArgs(t *testing.T, op, idField string, call gateCall) opArgs {
 	for i := 2; i < mt.NumIn(); i++ {
 		arg, struc := zeroArg(mt.In(i))
 		if struc.IsValid() {
-			args.namedProject = setStringField(struc, "ProjectID", call.project) || args.namedProject
+			if setStringField(struc, "ProjectID", call.project) {
+				args.namedProject = true
+				args.pathProject = call.project
+			}
 			if idField != "" {
 				args.namedID = setStringField(struc, idField, call.id) || args.namedID
 			}
@@ -786,6 +824,9 @@ func argOf[T any](t *testing.T, args opArgs) *T {
 func callOperation(t *testing.T, h *Handler, op string, args opArgs, scope ScopeContext, token *domain.Token) error {
 	t.Helper()
 	ctx := WithScopeContext(t.Context(), scope)
+	if args.pathProject != "" {
+		ctx = withPathProject(ctx, args.pathProject)
+	}
 	if token != nil {
 		ctx = context.WithValue(ctx, sessionTokenKey{}, token)
 		ctx = context.WithValue(ctx, sessionCookieKey{}, "raw-session-cookie")
@@ -1029,9 +1070,16 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				Security    []map[string][]string `json:"security"`
 				ReadOnly    bool                  `json:"x-zitadel-read-only"`
 				Self        bool                  `json:"x-zitadel-self"`
+				PlatformOf  string                `json:"x-zitadel-platform-of"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
+			}
+			// A /platform twin is never routed: the router puts its request
+			// on the platform project's path (platform_paths.go), and
+			// TestPlatformTwinsMirrorTheirProjectOperation checks it.
+			if op.PlatformOf != "" {
+				continue
 			}
 			if op.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", method, path)

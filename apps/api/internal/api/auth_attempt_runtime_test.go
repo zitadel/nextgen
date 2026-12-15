@@ -69,9 +69,7 @@ func TestCreateAuthAttempt_ProjectMismatch(t *testing.T) {
 
 	h := Handler{}
 	ctx := WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_secret"})
-	_, err := h.CreateAuthAttempt(ctx, &api.CreateAuthAttemptRequest{
-		ProjectID: api.ProjectID("proj_other"),
-	})
+	_, err := h.CreateAuthAttempt(ctx, &api.CreateAuthAttemptRequest{}, api.CreateAuthAttemptParams{ProjectID: "proj_other"})
 	require.ErrorIs(t, err, domain.ErrProjectMismatch())
 }
 
@@ -81,9 +79,7 @@ func TestCreateAuthAttempt_UsesCredentialProject(t *testing.T) {
 	attempts := &runtimeAuthAttemptStub{}
 	h := Handler{authAttemptService: attempts}
 	ctx := WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_secret"})
-	res, err := h.CreateAuthAttempt(ctx, &api.CreateAuthAttemptRequest{
-		ProjectID: api.ProjectID("proj_secret"),
-	})
+	res, err := h.CreateAuthAttempt(ctx, &api.CreateAuthAttemptRequest{}, api.CreateAuthAttemptParams{ProjectID: "proj_secret"})
 	require.NoError(t, err)
 	require.IsType(t, &api.AuthAttemptResponse{}, res)
 	require.Equal(t, "proj_secret", attempts.lastCreate.ProjectID)

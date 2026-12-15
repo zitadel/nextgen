@@ -22,7 +22,7 @@ describe("UserService.get", () => {
   it("finds a user by their identifier, ignoring case", async ({ server, client }) => {
     answering(server, "queryUsers", { users: [ADA] });
 
-    await expect(new UserService(client).get("Ada@Example.com")).resolves.toEqual(ADA);
+    await expect(new UserService(client, "proj_1").get("Ada@Example.com")).resolves.toEqual(ADA);
   });
 
   it.for([
@@ -35,7 +35,7 @@ describe("UserService.get", () => {
         users: [{ id: "user_1", identifier: testCase.identifier }],
       });
 
-      await expect(new UserService(client).get(testCase.reference)).resolves.toEqual({
+      await expect(new UserService(client, "proj_1").get(testCase.reference)).resolves.toEqual({
         id: "user_1",
         identifier: testCase.identifier,
       });
@@ -45,7 +45,7 @@ describe("UserService.get", () => {
   it("asks for the first two users whose identifier starts with it", async ({ server, client }) => {
     const queried = answering(server, "queryUsers", { users: [ADA] });
 
-    await new UserService(client).get("ada@example.com");
+    await new UserService(client, "proj_1").get("ada@example.com");
 
     expect(queried.map(({ body }) => body)).toEqual([
       {
@@ -62,7 +62,7 @@ describe("UserService.get", () => {
     answering(server, "getUser", refusal(404, "user.not_found"));
     answering(server, "queryUsers", { users: [{ id: "user_1", identifier: "user_alice" }] });
 
-    await expect(new UserService(client).get("user_alice")).resolves.toEqual({
+    await expect(new UserService(client, "proj_1").get("user_alice")).resolves.toEqual({
       id: "user_1",
       identifier: "user_alice",
     });
@@ -71,7 +71,7 @@ describe("UserService.get", () => {
   it("reads a reference spelled as a user id as one", async ({ server, client }) => {
     answering(server, "getUser", ADA);
 
-    await expect(new UserService(client).get("user_1")).resolves.toEqual(ADA);
+    await expect(new UserService(client, "proj_1").get("user_1")).resolves.toEqual(ADA);
   });
 
   it("fails as the server failed when reading an id fails otherwise", async ({
@@ -81,7 +81,7 @@ describe("UserService.get", () => {
     answering(server, "getUser", refusal(403, "user.permission_denied"));
 
     const error = await rejectionOf(() => {
-      return new UserService(client).get("user_1");
+      return new UserService(client, "proj_1").get("user_1");
     });
 
     expect(error).toBeInstanceOf(ForbiddenError);
@@ -106,7 +106,7 @@ describe("UserService.get", () => {
       });
 
       const error = await rejectionOf(() => {
-        return new UserService(client).get(testCase.reference);
+        return new UserService(client, "proj_1").get(testCase.reference);
       });
 
       expect(error).toBeInstanceOf(NotFoundError);
@@ -127,7 +127,7 @@ describe("UserService.get", () => {
       });
 
       const error = await rejectionOf(() => {
-        return new UserService(client).get("ada@example.com");
+        return new UserService(client, "proj_1").get("ada@example.com");
       });
 
       expect(error).toBeInstanceOf(ConflictError);
@@ -143,7 +143,7 @@ describe("UserService.get", () => {
         users: [ADA, { id: "user_2", identifier: "ada@example.com.au" }],
       });
 
-      await expect(new UserService(client).get("ada@example.com")).resolves.toEqual(ADA);
+      await expect(new UserService(client, "proj_1").get("ada@example.com")).resolves.toEqual(ADA);
     });
   });
 
@@ -158,7 +158,7 @@ describe("UserService.get", () => {
       });
 
       const error = await rejectionOf(() => {
-        return new UserService(client).get(reference);
+        return new UserService(client, "proj_1").get(reference);
       });
 
       expect(error).toBeInstanceOf(InvalidError);
@@ -173,7 +173,9 @@ describe("UserService.get", () => {
       const reference = `user_${"a".repeat(256)}`;
       answering(server, "getUser", { id: reference });
 
-      await expect(new UserService(client).get(reference)).resolves.toEqual({ id: reference });
+      await expect(new UserService(client, "proj_1").get(reference)).resolves.toEqual({
+        id: reference,
+      });
     });
   });
 });
@@ -182,19 +184,19 @@ describe("UserService.exists", () => {
   it("is true for a project that has a user", async ({ server, client }) => {
     answering(server, "queryUsers", { users: [{ id: "usr_1" }] });
 
-    await expect(new UserService(client).exists()).resolves.toBe(true);
+    await expect(new UserService(client, "proj_1").exists()).resolves.toBe(true);
   });
 
   it("is false for a project that has none", async ({ server, client }) => {
     answering(server, "queryUsers", { users: [] });
 
-    await expect(new UserService(client).exists()).resolves.toBe(false);
+    await expect(new UserService(client, "proj_1").exists()).resolves.toBe(false);
   });
 
   it("asks for one user, since that settles it", async ({ server, client }) => {
     const queried = answering(server, "queryUsers", { users: [] });
 
-    await new UserService(client).exists();
+    await new UserService(client, "proj_1").exists();
 
     expect(queried.map(({ body }) => body)).toEqual([{ limit: 1 }]);
   });
@@ -204,13 +206,13 @@ describe("UserService.hasIdentityLink", () => {
   it("is true for a user who signs in through a provider", async ({ server, client }) => {
     answering(server, "listUserIdentityLinks", { identity_links: [{ id: "lnk_1" }] });
 
-    await expect(new UserService(client).hasIdentityLink("usr_1")).resolves.toBe(true);
+    await expect(new UserService(client, "proj_1").hasIdentityLink("usr_1")).resolves.toBe(true);
   });
 
   it("is false for a user who holds none", async ({ server, client }) => {
     answering(server, "listUserIdentityLinks", { identity_links: [] });
 
-    await expect(new UserService(client).hasIdentityLink("usr_1")).resolves.toBe(false);
+    await expect(new UserService(client, "proj_1").hasIdentityLink("usr_1")).resolves.toBe(false);
   });
 
   it("answers a user who has gone since as holding none, rather than failing", async ({
@@ -219,7 +221,7 @@ describe("UserService.hasIdentityLink", () => {
   }) => {
     answering(server, "listUserIdentityLinks", refusal(404, "usr.not_found"));
 
-    await expect(new UserService(client).hasIdentityLink("usr_1")).resolves.toBe(false);
+    await expect(new UserService(client, "proj_1").hasIdentityLink("usr_1")).resolves.toBe(false);
   });
 
   it("raises anything else, so a refused read is not read as no links", async ({
@@ -229,7 +231,7 @@ describe("UserService.hasIdentityLink", () => {
     answering(server, "listUserIdentityLinks", refusal(403, "usr.permission_denied"));
 
     expect(
-      await rejectionOf(() => new UserService(client).hasIdentityLink("usr_1")),
+      await rejectionOf(() => new UserService(client, "proj_1").hasIdentityLink("usr_1")),
     ).toBeInstanceOf(ForbiddenError);
   });
 });
@@ -239,7 +241,7 @@ describe("UserService.credentials", () => {
     answeringCredentials(server);
 
     await expect(
-      new UserService(client).credentials("usr_1", ["password", "passkey", "sso"]),
+      new UserService(client, "proj_1").credentials("usr_1", ["password", "passkey", "sso"]),
     ).resolves.toEqual(new Set(["password", "sso"]));
   });
 
@@ -247,27 +249,27 @@ describe("UserService.credentials", () => {
     answeringCredentials(server);
     answering(server, "getUserPasswordState", refusal(403, "usr.permission_denied"));
 
-    await expect(new UserService(client).credentials("usr_1", ["passkey"])).resolves.toEqual(
-      new Set(),
-    );
+    await expect(
+      new UserService(client, "proj_1").credentials("usr_1", ["passkey"]),
+    ).resolves.toEqual(new Set());
   });
 
   it("answers a user without a password as holding none", async ({ server, client }) => {
     answeringCredentials(server);
     answering(server, "getUserPasswordState", {});
 
-    await expect(new UserService(client).credentials("usr_1", ["password"])).resolves.toEqual(
-      new Set(),
-    );
+    await expect(
+      new UserService(client, "proj_1").credentials("usr_1", ["password"]),
+    ).resolves.toEqual(new Set());
   });
 
   it("answers a user who has gone since as holding none", async ({ server, client }) => {
     answeringCredentials(server);
     answering(server, "listUserPasskeys", refusal(404, "usr.not_found"));
 
-    await expect(new UserService(client).credentials("usr_1", ["passkey"])).resolves.toEqual(
-      new Set(),
-    );
+    await expect(
+      new UserService(client, "proj_1").credentials("usr_1", ["passkey"]),
+    ).resolves.toEqual(new Set());
   });
 
   it("discards what was read before the user went", async ({ server, client }) => {
@@ -276,7 +278,7 @@ describe("UserService.credentials", () => {
     answering(server, "getUserPasswordState", refusal(404, "usr.not_found"));
 
     await expect(
-      new UserService(client).credentials("usr_1", ["passkey", "password"]),
+      new UserService(client, "proj_1").credentials("usr_1", ["passkey", "password"]),
     ).resolves.toEqual(new Set());
   });
 
@@ -288,7 +290,7 @@ describe("UserService.credentials", () => {
     answering(server, "listUserPasskeys", refusal(403, "usr.permission_denied"));
 
     expect(
-      await rejectionOf(() => new UserService(client).credentials("usr_1", ["passkey"])),
+      await rejectionOf(() => new UserService(client, "proj_1").credentials("usr_1", ["passkey"])),
     ).toBeInstanceOf(ForbiddenError);
   });
 });

@@ -14,6 +14,12 @@ func ErrAuthCSRFInvalid() Error {
 	return newError("auth.csrf_invalid", "The request failed cross-site request forgery validation.", nil, nil)
 }
 
+// ErrAuthProjectMismatch is returned when a project secret calls a path
+// that names another project: a secret acts on its own project only.
+func ErrAuthProjectMismatch() Error {
+	return newError("auth.project_mismatch", "This project secret is for another project than the path names.", nil, nil)
+}
+
 // ErrAuthScopeInsufficient is returned when a token issued for a person is
 // valid but was not given a scope the operation names (RFC 6750 §3.1). What
 // the person's own grants allow is a later question: the token is a ceiling

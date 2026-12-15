@@ -115,6 +115,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
 	case e.Code == scopeInsufficientCode:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
+	case e.Code == projectMismatchCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
@@ -153,8 +155,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return teamErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
 		return delegationErrorResponse(e)
-	case strings.HasPrefix(e.Code, domain.PrefixGrant.ErrorCodePrefix("")):
-		return grantErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixRoleAssignment.ErrorCodePrefix("")):
+		return roleAssignmentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixInvitation.ErrorCodePrefix("")):
 		return invitationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixConsent.ErrorCodePrefix("")):
@@ -319,6 +321,12 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 		return http.StatusForbidden, logged, domainErrorDetails(logged)
 	}
 
+	// A project secret on a path of another project is a good credential
+	// refused for where it was sent: 403, so a client does not retry it.
+	if hasDomain && logged.Code == projectMismatchCode {
+		return http.StatusForbidden, logged, domainErrorDetails(logged)
+	}
+
 	// Every other security failure is a missing or bad credential: 401.
 	if isSecurity {
 		logged = securityError(err)
@@ -415,6 +423,8 @@ var csrfInvalidCode = domain.ErrAuthCSRFInvalid().Code
 
 // scopeInsufficientCode is the other 403 the security handler answers.
 var scopeInsufficientCode = domain.ErrAuthScopeInsufficient().Code
+
+var projectMismatchCode = domain.ErrAuthProjectMismatch().Code
 
 // unavailableRetryAfter is what a 503 tells the client to wait, in seconds:
 // a writer change takes seconds, and a client retrying after one mostly

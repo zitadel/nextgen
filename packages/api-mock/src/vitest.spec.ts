@@ -34,20 +34,22 @@ describe("the fixture clears every overlay between tests", () => {
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     applyTerminalResume();
 
-    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
 
-    expect((await getFlowStep(client, start.id)).step.name).toBe("done");
+    expect((await getFlowStep(client, PROJECT_ID, start.id)).step.name).toBe("done");
   });
 
   it("starts the next test with none of them", async () => {
-    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
-    const step = await getFlowStep(client, start.id);
+    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
+    const step = await getFlowStep(client, PROJECT_ID, start.id);
 
     expect(step.step.name).not.toBe("done");
     expect(step.branding).toBeUndefined();
     expect(step.step.sso_providers).toBeUndefined();
     expect(start.step.actions?.some((action) => action.name === "passkey")).toBe(false);
-    await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
+    await expect(
+      fetch(`http://localhost/api/v1/projects/${PROJECT_ID}/sessions/me`),
+    ).resolves.toMatchObject({
       status: 401,
     });
   });
@@ -62,13 +64,17 @@ describe("the fixture shares one server between it and an extended it", () => {
   const extended = it.extend<{ label: string }>({ label: "extended" });
 
   it("reads the session through the server of a plain test", async () => {
-    await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
+    await expect(
+      fetch(`http://localhost/api/v1/projects/${PROJECT_ID}/sessions/me`),
+    ).resolves.toMatchObject({
       status: 401,
     });
   });
 
   extended("reads the session through the server of an extended test", async () => {
-    await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
+    await expect(
+      fetch(`http://localhost/api/v1/projects/${PROJECT_ID}/sessions/me`),
+    ).resolves.toMatchObject({
       status: 401,
     });
   });
@@ -76,7 +82,9 @@ describe("the fixture shares one server between it and an extended it", () => {
   it("answers a plain test's request with that test's handlers", async ({ mock }) => {
     mock.refuseNextSessionRead(502, { error: "boom" });
 
-    await expect(fetch("http://localhost/api/v1/sessions/me")).resolves.toMatchObject({
+    await expect(
+      fetch(`http://localhost/api/v1/projects/${PROJECT_ID}/sessions/me`),
+    ).resolves.toMatchObject({
       status: 502,
     });
   });

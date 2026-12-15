@@ -115,6 +115,10 @@ type endpointOperation struct {
 	// operation, so it takes a token issued for a person, which the security
 	// handler refuses when it lacks a scope the operation names (ADR 094 §5).
 	personToken bool
+	// projectOnPath: the operation takes a bearer and names its project in
+	// the path, so the security handler refuses a project secret of another
+	// project before dispatch (auth.project_mismatch).
+	projectOnPath bool
 }
 
 // sharedResponsesDir is where the shared error responses are written, relative
@@ -377,6 +381,9 @@ func writeErrorResponses(
 		}
 		if endpoint.personToken {
 			errFuncs = append(errFuncs, personTokenErrors...)
+		}
+		if endpoint.projectOnPath {
+			errFuncs = append(errFuncs, projectOnPathErrors...)
 		}
 		errFuncs = slices.DeleteFunc(errFuncs, func(errFunc string) bool {
 			return slices.Contains(remappedErrors, errFunc)
@@ -927,6 +934,25 @@ type methodsFileOperation struct {
 	// SecretOnly is `x-zitadel-secret-only`: an operator's operation only a
 	// project secret calls, never a person's token.
 	SecretOnly bool `yaml:"x-zitadel-secret-only"`
+	// PlatformOf is `x-zitadel-platform-of`: a /platform twin of a project
+	// operation, whose default response is that operation's error file.
+	PlatformOf string `yaml:"x-zitadel-platform-of"`
+	Parameters []struct {
+		Ref  string `yaml:"$ref"`
+		Name string `yaml:"name"`
+		In   string `yaml:"in"`
+	} `yaml:"parameters"`
+}
+
+// namesProjectInPath reports whether the operation takes the project_id path
+// parameter, shared or declared in place.
+func namesProjectInPath(op methodsFileOperation) bool {
+	for _, p := range op.Parameters {
+		if strings.HasSuffix(p.Ref, "/project-id-path.yaml") || (p.Name == "project_id" && p.In == "path") {
+			return true
+		}
+	}
+	return false
 }
 
 type methodsFileResponse struct {
@@ -985,16 +1011,22 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 			if !hasDefaultErrorDetailsRef(filepath.Dir(path), op) {
 				continue
 			}
+			// A twin shares its project operation's error file; writing one of
+			// its own would leave a file nothing references.
+			if op.PlatformOf != "" {
+				continue
+			}
 			requiresAuth := rootRequiresAuth
 			if op.Security != nil {
 				requiresAuth = len(*op.Security) > 0
 			}
 			endpoints = append(endpoints, endpointOperation{
-				operationID:  op.OperationID,
-				yamlPath:     path,
-				requiresAuth: requiresAuth,
-				csrfChecked:  acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
-				personToken:  acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
+				operationID:   op.OperationID,
+				yamlPath:      path,
+				requiresAuth:  requiresAuth,
+				csrfChecked:   acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
+				personToken:   acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
+				projectOnPath: acceptsBearer(op) && namesProjectInPath(op),
 			})
 		}
 
@@ -1280,6 +1312,13 @@ var personTokenErrors = []string{
 	"domain.ErrAuthScopeInsufficient",
 }
 
+// projectOnPathErrors join for operations that take a bearer and name their
+// project in the path: the security handler refuses a project secret of
+// another project before dispatch.
+var projectOnPathErrors = []string{
+	"domain.ErrAuthProjectMismatch",
+}
+
 // acceptsBearer reports whether the operation lists the oauth2 scheme among
 // its security requirements.
 func acceptsBearer(op methodsFileOperation) bool {
@@ -1377,12 +1416,12 @@ var operationExcludedErrors = map[string][]string{
 	// requirePrincipalRead turns a resolver miss on the principal's home
 	// project into user.permission_denied; only server faults pass through
 	// unchanged.
-	"getGrant":    {"domain.ErrUserNotFound"},
-	"queryGrants": {"domain.ErrUserNotFound"},
+	"getRoleAssignment":    {"domain.ErrUserNotFound"},
+	"queryRoleAssignments": {"domain.ErrUserNotFound"},
 	// The invitation's adapter turns EnsureUserGrant's relation guard into
 	// domain.ErrInternal, as create already validated the stored relation, and
 	// an inactive accepting user into auth.unauthorized.
-	"acceptInvitation": {"domain.ErrGrantInvalid", "domain.ErrGrantPrincipalNotFound"},
+	"acceptInvitation": {"domain.ErrRoleAssignmentInvalid", "domain.ErrRoleAssignmentPrincipalNotFound"},
 	// The flow engine catches a stale parked SSO row with errors.Is and renders
 	// the step; the analysis cannot see that check prune the error. The SSO
 	// resolver turns a user schema the project does not hold into

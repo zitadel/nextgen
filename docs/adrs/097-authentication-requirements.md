@@ -839,7 +839,7 @@ session, and the following rules apply to it:
      those two methods or with a passkey with user verification.
    - Users who have only an external sign-in sign in through the provider again
      ([§4.5](#45-external-sign-in), rule 5).
-   - Implemented for a password change (`PUT /users/me/password`): the attempt
+   - Implemented for a password change (`PUT /projects/{project_id}/users/me/password`): the attempt
      named by `auth_attempt_id` must hold a verified check of each enrolled factor
      type, a password and a passkey when the user has one, each no older than the
      window and the attempt's start. Each type is required on its own, so a

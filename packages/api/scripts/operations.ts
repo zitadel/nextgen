@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isPlatformTwin } from "./project-family.ts";
 import { loadSpec } from "./spec.ts";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -45,12 +46,15 @@ type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[n
 export async function writeOperations(): Promise<void> {
   const paths = ((await loadSpec()) as { paths?: Record<string, PathItem> }).paths ?? {};
 
-  const operations = Object.entries(paths).flatMap(([path, item]) =>
-    METHODS.flatMap((method) => {
-      const operation = item[method];
-      return operation ? [operationOf(path, method, item, operation)] : [];
-    }),
-  );
+  // The client's operations are the project family's (project-family.ts).
+  const operations = Object.entries(paths)
+    .filter(([, item]) => !isPlatformTwin(item))
+    .flatMap(([path, item]) =>
+      METHODS.flatMap((method) => {
+        const operation = item[method];
+        return operation ? [operationOf(path, method, item, operation)] : [];
+      }),
+    );
   await writeFile(output, source(operations));
   await writeFile(pagingOutput, pagingSource(operations, await readFile(endpointsOutput, "utf8")));
 }

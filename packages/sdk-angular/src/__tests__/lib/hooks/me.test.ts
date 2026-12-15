@@ -18,7 +18,6 @@ import {
   injectMyPasswordState,
   injectMyAccessTokens,
   injectMyTeams,
-  injectMyProjects,
 } from "../../../public-api";
 
 configureZitadel({ projectId: "angular-me", proxyPath: "/__nextgen" });
@@ -45,7 +44,6 @@ const HOOKS = {
   injectMyPasswordState,
   injectMyAccessTokens,
   injectMyTeams,
-  injectMyProjects,
 };
 
 @Component({

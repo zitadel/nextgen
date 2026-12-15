@@ -26,7 +26,8 @@ var authorizedProjectsOrderAsc = database.OrderBy[domain.ProjectField]{
 	Direction: database.OrderAsc,
 }
 
-// authorizedUser is a user homed in a platform project, member of one team there.
+// authorizedUser is a user homed in a platform project, member and admin of
+// one team there (ADR 099 §1: membership alone gives nothing).
 type authorizedUser struct {
 	platform, userID, teamID string
 }
@@ -40,6 +41,7 @@ func seedAuthorizedUser(t *testing.T, stmts service.AllStatements) authorizedUse
 	}
 	require.NoError(t, stmts.CreateTeam(t.Context(), newTestTeam(u.platform, u.teamID)))
 	require.NoError(t, stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(u.platform, u.teamID, u.userID)))
+	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), domain.NewTeamAdminAssignment(u.platform, u.teamID, u.userID)))
 	return u
 }
 
@@ -67,6 +69,16 @@ func TestListAuthorizedProjects(t *testing.T) {
 			customer := ensureProject(t, d.stmts)
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(customer, u.teamID)))
 			assert.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
+		})
+
+		t.Run("plain member of the owning team lists nothing", func(t *testing.T) {
+			u := seedAuthorizedUser(t, d.stmts)
+			plain := "user_disc_plain_" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(u.platform, u.teamID, plain)))
+			customer := ensureProject(t, d.stmts)
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(customer, u.teamID)))
+			require.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u), "the team's admin lists it")
+			assert.Empty(t, listAuthorizedProjectIDs(t, d.stmts, authorizedUser{platform: u.platform, userID: plain, teamID: u.teamID}))
 		})
 
 		t.Run("direct user grant", func(t *testing.T) {
@@ -187,39 +199,16 @@ func TestListAuthorizedProjects(t *testing.T) {
 				return customer, team
 			}
 
-			t.Run("user held team member with team scope", func(t *testing.T) {
+			t.Run("user held team role with team scope", func(t *testing.T) {
 				u := seedAuthorizedUser(t, d.stmts)
 				customer, team := seedTTU(t, u)
 				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-					newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "member", domain.NewTeamAssignmentScope(team))))
+					newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "viewer", domain.NewTeamAssignmentScope(team))))
 				assert.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
 			})
 
-			t.Run("user held team member with resource scope", func(t *testing.T) {
-				u := seedAuthorizedUser(t, d.stmts)
-				customer, team := seedTTU(t, u)
-				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-					newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "member", domain.NewResourceAssignmentScope(team))))
-				assert.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
-			})
-
-			t.Run("user held team member with project scope", func(t *testing.T) {
-				u := seedAuthorizedUser(t, d.stmts)
-				customer, _ := seedTTU(t, u)
-				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-					newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "member", domain.NewProjectAssignmentScope())))
-				assert.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
-			})
-
-			// The user-side assignment may itself be team held, expanded through a
-			// membership edge in the home project, exactly as the resolver allows.
-			t.Run("team held team member reaches through the home edge", func(t *testing.T) {
-				u := seedAuthorizedUser(t, d.stmts)
-				customer, team := seedTTU(t, u)
-				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-					newTestAssignment(customer, "", domain.AuthzPrincipalTypeTeam, u.teamID, "team", "member", domain.NewTeamAssignmentScope(team))))
-				assert.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
-			})
+			// Team roles at resource or project scope, or held by a team, are
+			// refused on write (ValidateAssignment), so they have no case here.
 
 			t.Run("wrong team scope is absent", func(t *testing.T) {
 				u := seedAuthorizedUser(t, d.stmts)
@@ -227,14 +216,14 @@ func TestListAuthorizedProjects(t *testing.T) {
 				other := "team_ttu_other_" + uniqueSuffix(t)
 				require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(customer, other)))
 				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-					newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "member", domain.NewTeamAssignmentScope(other))))
+					newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "viewer", domain.NewTeamAssignmentScope(other))))
 				assert.Empty(t, listAuthorizedProjectIDs(t, d.stmts, u))
 			})
 
-			t.Run("revoked team member row is absent", func(t *testing.T) {
+			t.Run("revoked team role row is absent", func(t *testing.T) {
 				u := seedAuthorizedUser(t, d.stmts)
 				customer, team := seedTTU(t, u)
-				a := newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "member", domain.NewTeamAssignmentScope(team))
+				a := newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, u.userID, "team", "viewer", domain.NewTeamAssignmentScope(team))
 				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), a))
 				require.Equal(t, []string{customer}, listAuthorizedProjectIDs(t, d.stmts, u))
 

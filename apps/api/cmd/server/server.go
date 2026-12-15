@@ -409,8 +409,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// without a project's say: past a load balancer any caller sends one.
 	httputil.SetKnownOrigins(consoleHosts)
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
-	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
-	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
+	roleAssignmentService := service.NewRoleAssignmentService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, roleAssignmentService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingRevisionCache, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, brandingRevisionCacheSize, cacheMeter)
 	if err != nil {
 		return fmt.Errorf("failed to build branding revision cache: %w", err)
@@ -722,7 +722,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			tokenService,
 			keyService,
 			claimService,
-			grantService,
+			roleAssignmentService,
 			variableService,
 			serviceDBPool,
 			// Resolved, not the raw pin: in bootstrap mode project_id is empty
@@ -735,7 +735,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
-			WithPlatformOperatorsNamed(len(cfg.Platform.Admins()) > 0).
 			WithRootAccount(cfg.Platform.RootAccount()).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
@@ -745,6 +744,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			cmp.Or(cfg.PasswordHasher.Concurrency.MaxWait, crypto.DefaultHashMaxWait))...)
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
+	}
+	// The platform answers at /platform, never at its project path.
+	apiServers.PlatformProjectID = cfg.Platform.ResolvedProjectID()
+	// The platform project has no admins of its own (ADR 099 §3): without
+	// platform admins nobody deletes its users or sets their credentials.
+	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID && len(cfg.Platform.Admins()) == 0 {
+		slog.Warn("no platform admins configured: nobody can manage the platform project's users; name them in platform.root_user_id and platform.operators")
 	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
@@ -1664,13 +1670,15 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			MountPath:  mcp.Path,
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other.
-			API: api.ThroughEndpoint(chain(servers.API)),
+			// The path's project goes into the context as the API's mount
+			// puts it there (api.PathProject).
+			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API, servers.PlatformProjectID))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
+				return mcp.Credential{ProjectID: credential.ProjectID, Person: credential.Person(), Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
 			Annotate:  annotateMCPCall,

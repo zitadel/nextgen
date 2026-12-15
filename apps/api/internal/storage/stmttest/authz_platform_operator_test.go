@@ -16,28 +16,34 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
 )
 
-// systemCatalogModel is what the migrations seed into cat_sys_1, ADR 075's
-// platform operator and ADR 094's session included.
+// systemCatalogModel is what the migrations seed into cat_sys_1: ADR 099's
+// roles at every level, ADR 075's platform object and ADR 094's session.
 const systemCatalogModel = `model
   schema 1.1
 
 type user
 
+type platform
+  relations
+    define admin: [user]
+    define editor: [user] or admin
+    define viewer: [user] or editor
+
 type team
   relations
     define member: [user]
-
-type platform
-  relations
-    define operator: [user]
+    define platform: [platform]
+    define admin: [user] or admin from platform
+    define editor: [user] or admin or editor from platform
+    define viewer: [user] or editor or viewer from platform
 
 type project
   relations
     define team: [team]
     define platform: [platform]
-    define admin: [user, team#member] or member from team or operator from platform
-    define editor: [user, team#member] or admin
-    define viewer: [user, team#member] or editor
+    define admin: [user, team#member] or admin from team or admin from platform
+    define editor: [user, team#member] or admin or editor from team or editor from platform
+    define viewer: [user, team#member] or editor or viewer from team or viewer from platform
 
 type session
   relations
@@ -150,6 +156,19 @@ func TestAuthzPlatformOperator(t *testing.T) {
 				assert.True(t, ask(operator, "project", relation), relation)
 			}
 			assert.False(t, ask(operator, "team", "member"), "only project relations borrow from the platform")
+		})
+
+		// ADR 099 §1: a platform viewer views every project and administers
+		// none, so the admin question, which the operator-only gates ask, is
+		// not theirs.
+		t.Run("a platform viewer views every project and is no admin", func(t *testing.T) {
+			viewer := newUser("platform-viewer")
+			row := domain.NewPlatformOperatorAssignment(platform, viewer)
+			row.Relation = domain.ProjectRoleViewer
+			require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, row))
+			assert.True(t, ask(viewer, "project", "viewer"))
+			assert.False(t, ask(viewer, "project", "editor"))
+			assert.False(t, ask(viewer, "project", "admin"))
 		})
 
 		t.Run("nobody else, and no lapsed grant", func(t *testing.T) {
