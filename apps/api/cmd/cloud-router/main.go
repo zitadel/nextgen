@@ -121,7 +121,15 @@ func setupTelemetry(ctx context.Context) (func(context.Context), error) {
 	if err != nil {
 		return nil, err
 	}
-	tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(spans))
+	opts := []sdktrace.TracerProviderOption{sdktrace.WithResource(res), sdktrace.WithBatcher(spans)}
+	// Cloud Run's front end samples few requests and marks the rest
+	// unsampled, which a parent-based sampler would follow: the router
+	// records every request, and the services below it follow the router,
+	// unless OTEL_TRACES_SAMPLER names another sampler.
+	if os.Getenv("OTEL_TRACES_SAMPLER") == "" {
+		opts = append(opts, sdktrace.WithSampler(sdktrace.AlwaysSample()))
+	}
+	tp := sdktrace.NewTracerProvider(opts...)
 	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metrics)))
 	otel.SetTracerProvider(tp)
 	otel.SetMeterProvider(mp)
