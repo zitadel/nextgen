@@ -62559,6 +62559,52 @@ func (o OptAttStaleChallengeDetails) Or(d AttStaleChallengeDetails) AttStaleChal
 	return d
 }
 
+// NewOptAttemptID returns new OptAttemptID with value set to v.
+func NewOptAttemptID(v AttemptID) OptAttemptID {
+	return OptAttemptID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttemptID is optional AttemptID.
+type OptAttemptID struct {
+	Value AttemptID
+	Set   bool
+}
+
+// IsSet returns true if OptAttemptID was set.
+func (o OptAttemptID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttemptID) Reset() {
+	var v AttemptID
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttemptID) SetTo(v AttemptID) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttemptID) Get() (v AttemptID, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttemptID) Or(d AttemptID) AttemptID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthAttemptCreatedEventDelegationType returns new OptAuthAttemptCreatedEventDelegationType with value set to v.
 func NewOptAuthAttemptCreatedEventDelegationType(v AuthAttemptCreatedEventDelegationType) OptAuthAttemptCreatedEventDelegationType {
 	return OptAuthAttemptCreatedEventDelegationType{
@@ -115753,6 +115799,7 @@ func (*UpdateMyPasswordNoContent) updateMyPasswordRes() {}
 type UpdateMyPasswordNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         UpdateMyPasswordNotFoundType
+	AttNotFound  AttNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
@@ -115763,10 +115810,16 @@ type UpdateMyPasswordNotFoundType string
 
 // Possible values for UpdateMyPasswordNotFoundType.
 const (
+	AttNotFoundUpdateMyPasswordNotFound  UpdateMyPasswordNotFoundType = "att.not_found"
 	ProjNotFoundUpdateMyPasswordNotFound UpdateMyPasswordNotFoundType = "proj.not_found"
 	RelNotFoundUpdateMyPasswordNotFound  UpdateMyPasswordNotFoundType = "rel.not_found"
 	UserNotFoundUpdateMyPasswordNotFound UpdateMyPasswordNotFoundType = "user.not_found"
 )
+
+// IsAttNotFound reports whether UpdateMyPasswordNotFound is AttNotFound.
+func (s UpdateMyPasswordNotFound) IsAttNotFound() bool {
+	return s.Type == AttNotFoundUpdateMyPasswordNotFound
+}
 
 // IsProjNotFound reports whether UpdateMyPasswordNotFound is ProjNotFound.
 func (s UpdateMyPasswordNotFound) IsProjNotFound() bool {
@@ -115781,6 +115834,27 @@ func (s UpdateMyPasswordNotFound) IsRelNotFound() bool {
 // IsUserNotFound reports whether UpdateMyPasswordNotFound is UserNotFound.
 func (s UpdateMyPasswordNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundUpdateMyPasswordNotFound
+}
+
+// SetAttNotFound sets UpdateMyPasswordNotFound to AttNotFound.
+func (s *UpdateMyPasswordNotFound) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundUpdateMyPasswordNotFound
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if UpdateMyPasswordNotFound is AttNotFound.
+func (s UpdateMyPasswordNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundUpdateMyPasswordNotFound returns new UpdateMyPasswordNotFound from AttNotFound.
+func NewAttNotFoundUpdateMyPasswordNotFound(v AttNotFound) UpdateMyPasswordNotFound {
+	var s UpdateMyPasswordNotFound
+	s.SetAttNotFound(v)
+	return s
 }
 
 // SetProjNotFound sets UpdateMyPasswordNotFound to ProjNotFound.
@@ -115855,6 +115929,13 @@ type UpdateMyPasswordRequest struct {
 	// `user.password_invalid`. A user with no password sets their first one without it, and the value is
 	// ignored.
 	CurrentPassword OptString `json:"current_password"`
+	// The attempt on the signed-in session that proves the change. Required when the user has a password.
+	// The attempt must hold a verified check of every factor type the user has enrolled, a password and a
+	// passkey when they have one, each made in that attempt and within the last 15 minutes. A user with no
+	// password sets a first one without it, and the value is ignored. Its check is a fresh sign-in, so it
+	// is refused with `user.sign_in_required` when a check is missing or stale, and its details name the
+	// missing factor types in `missing_factors`.
+	AuthAttemptID OptAttemptID `json:"auth_attempt_id"`
 	// The password to set. It must meet the project's password policy, which also refuses a recently used
 	// one.
 	NewPassword string `json:"new_password"`
@@ -115865,6 +115946,11 @@ func (s *UpdateMyPasswordRequest) GetCurrentPassword() OptString {
 	return s.CurrentPassword
 }
 
+// GetAuthAttemptID returns the value of AuthAttemptID.
+func (s *UpdateMyPasswordRequest) GetAuthAttemptID() OptAttemptID {
+	return s.AuthAttemptID
+}
+
 // GetNewPassword returns the value of NewPassword.
 func (s *UpdateMyPasswordRequest) GetNewPassword() string {
 	return s.NewPassword
@@ -115873,6 +115959,11 @@ func (s *UpdateMyPasswordRequest) GetNewPassword() string {
 // SetCurrentPassword sets the value of CurrentPassword.
 func (s *UpdateMyPasswordRequest) SetCurrentPassword(val OptString) {
 	s.CurrentPassword = val
+}
+
+// SetAuthAttemptID sets the value of AuthAttemptID.
+func (s *UpdateMyPasswordRequest) SetAuthAttemptID(val OptAttemptID) {
+	s.AuthAttemptID = val
 }
 
 // SetNewPassword sets the value of NewPassword.

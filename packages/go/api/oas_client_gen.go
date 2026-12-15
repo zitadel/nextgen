@@ -2226,10 +2226,19 @@ type Invoker interface {
 	// Replaces the signed-in user's password. The request carries the current password when the user has
 	// one, and a wrong one answers `user.password_invalid` without changing anything.
 	//
+	// A user with a password proves the change in an auth attempt on the signed-in session, named by
+	// `auth_attempt_id`. The attempt must hold a verified check of every factor type the user has
+	// enrolled, a password and a passkey when they have one, each made in that attempt and within the last
+	// 15 minutes. A user with a password who has only a password needs only the password check. A check
+	// that is missing, stale, or made before the attempt began does not count, and an attempt that does
+	// not exist, belongs to someone else, or has expired is not usable. Either refuses the change with
+	// `user.sign_in_required`, and nothing changes. Its `details.missing_factors` lists the factor types
+	// the attempt does not prove in time.
+	//
 	// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
 	// a first one without a current password. That request needs a recent sign-in: a session that signed
 	// in too long ago is refused with `user.sign_in_required` and nothing changes. Such a request needs no
-	// `current_password`, and any value it carries is ignored.
+	// `current_password` or `auth_attempt_id`, and any value it carries is ignored.
 	//
 	// The new password goes through the same password policy as every other way of setting one, and
 	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
@@ -23197,10 +23206,19 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // Replaces the signed-in user's password. The request carries the current password when the user has
 // one, and a wrong one answers `user.password_invalid` without changing anything.
 //
+// A user with a password proves the change in an auth attempt on the signed-in session, named by
+// `auth_attempt_id`. The attempt must hold a verified check of every factor type the user has
+// enrolled, a password and a passkey when they have one, each made in that attempt and within the last
+// 15 minutes. A user with a password who has only a password needs only the password check. A check
+// that is missing, stale, or made before the attempt began does not count, and an attempt that does
+// not exist, belongs to someone else, or has expired is not usable. Either refuses the change with
+// `user.sign_in_required`, and nothing changes. Its `details.missing_factors` lists the factor types
+// the attempt does not prove in time.
+//
 // A user with no password, such as one who signs in with a passkey or an identity provider only, sets
 // a first one without a current password. That request needs a recent sign-in: a session that signed
 // in too long ago is refused with `user.sign_in_required` and nothing changes. Such a request needs no
-// `current_password`, and any value it carries is ignored.
+// `current_password` or `auth_attempt_id`, and any value it carries is ignored.
 //
 // The new password goes through the same password policy as every other way of setting one, and
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.
@@ -23241,6 +23259,15 @@ func (c *Client) UpdateMyPassword(ctx context.Context, request *UpdateMyPassword
 }
 
 func (c *Client) sendUpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (res UpdateMyPasswordRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateMyPassword"),
 		semconv.HTTPRequestMethodKey.String("PUT"),

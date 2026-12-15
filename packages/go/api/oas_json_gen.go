@@ -113053,6 +113053,39 @@ func (s *OptAttStaleChallengeDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes AttemptID as json.
+func (o OptAttemptID) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AttemptID from json.
+func (o *OptAttemptID) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAttemptID to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAttemptID) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAttemptID) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes AuthAttemptCreatedEventDelegationType as json.
 func (o OptAuthAttemptCreatedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -184591,6 +184624,22 @@ func (s UpdateMyPasswordNotFound) Encode(e *jx.Encoder) {
 
 func (s UpdateMyPasswordNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AttNotFoundUpdateMyPasswordNotFound:
+		e.FieldStart("code")
+		e.Str("att.not_found")
+		{
+			s := s.AttNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjNotFoundUpdateMyPasswordNotFound:
 		e.FieldStart("code")
 		e.Str("proj.not_found")
@@ -184665,6 +184714,9 @@ func (s *UpdateMyPasswordNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "att.not_found":
+					s.Type = AttNotFoundUpdateMyPasswordNotFound
+					found = true
 				case "proj.not_found":
 					s.Type = ProjNotFoundUpdateMyPasswordNotFound
 					found = true
@@ -184688,6 +184740,10 @@ func (s *UpdateMyPasswordNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AttNotFoundUpdateMyPasswordNotFound:
+		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
 	case ProjNotFoundUpdateMyPasswordNotFound:
 		if err := s.ProjNotFound.Decode(d); err != nil {
 			return err
@@ -184735,14 +184791,21 @@ func (s *UpdateMyPasswordRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AuthAttemptID.Set {
+			e.FieldStart("auth_attempt_id")
+			s.AuthAttemptID.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("new_password")
 		e.Str(s.NewPassword)
 	}
 }
 
-var jsonFieldsNameOfUpdateMyPasswordRequest = [2]string{
+var jsonFieldsNameOfUpdateMyPasswordRequest = [3]string{
 	0: "current_password",
-	1: "new_password",
+	1: "auth_attempt_id",
+	2: "new_password",
 }
 
 // Decode decodes UpdateMyPasswordRequest from json.
@@ -184764,8 +184827,18 @@ func (s *UpdateMyPasswordRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"current_password\"")
 			}
+		case "auth_attempt_id":
+			if err := func() error {
+				s.AuthAttemptID.Reset()
+				if err := s.AuthAttemptID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_attempt_id\"")
+			}
 		case "new_password":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.NewPassword = string(v)
@@ -184786,7 +184859,7 @@ func (s *UpdateMyPasswordRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000010,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

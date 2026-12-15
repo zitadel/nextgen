@@ -1626,12 +1626,23 @@ func TestChangeMyPassword(t *testing.T) {
 	require.NoError(t, err)
 	client.SetSessionToken(sessionToken)
 
+	// realPassword is the password the user has, which the proof attempt checks.
+	realPassword := first
 	change := func(current, next string) api.UpdateMyPasswordRes {
+		attemptID, err := helpers.ProvePasswordOnSession(t, harness.EnsureAuthAttemptService(t), project.ID, session.ID, realPassword)
+		require.NoError(t, err)
 		resp, err := client.UpdateMyPassword(t.Context(),
-			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString(current), NewPassword: next},
+			&api.UpdateMyPasswordRequest{
+				CurrentPassword: api.NewOptString(current),
+				AuthAttemptID:   api.NewOptAttemptID(api.AttemptID(attemptID)),
+				NewPassword:     next,
+			},
 			api.UpdateMyPasswordParams{},
 		)
 		require.NoError(t, err)
+		if _, ok := resp.(*api.UpdateMyPasswordNoContent); ok {
+			realPassword = next
+		}
 		return resp
 	}
 
@@ -1720,6 +1731,17 @@ func TestChangeMyPassword(t *testing.T) {
 		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type))
 		assert.NoError(t, signIn("the-second-password"))
+	})
+
+	t.Run("a change without an attempt is refused and changes nothing", func(t *testing.T) {
+		resp, err := client.UpdateMyPassword(t.Context(),
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString(realPassword), NewPassword: "the-third-password"},
+			api.UpdateMyPasswordParams{},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrUserSignInRequired().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type)))
+		assert.NoError(t, signIn(realPassword))
 	})
 
 	t.Run("a user with no password sets a first one without current_password", func(t *testing.T) {

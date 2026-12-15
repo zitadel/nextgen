@@ -1459,6 +1459,22 @@ type changePasswordFixture struct {
 	lockErr *error
 	// passwordErr is what reading the stored password answers, when set.
 	passwordErr *error
+	// attempt is the attempt the change names; nil makes it not exist.
+	attempt **domain.AuthAttempt
+	// passkeyEnrolled makes the person have an enrolled passkey.
+	passkeyEnrolled *bool
+}
+
+// changeProofAttempt is an attempt of user_1 on sess_own, begun two minutes ago,
+// that holds the given verified factors.
+func changeProofAttempt(t *testing.T, factors ...domain.AuthFactor) *domain.AuthAttempt {
+	t.Helper()
+	user := domain.SetAuthFactorUser(time.Now())
+	user.UserID = "user_1"
+	attempt, err := domain.NewAuthAttempt("proj_1", nil, domain.WithSession(new("sess_own"), append([]domain.AuthFactor{user}, factors...)...))
+	require.NoError(t, err)
+	attempt.CreatedAt = time.Now().Add(-2 * time.Minute)
+	return attempt
 }
 
 // newChangePasswordFixture wires the fixture. The current password reads as
@@ -1496,6 +1512,21 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 			return nil, *passwordErr
 		}
 		return current, readErr
+	}).AnyTimes()
+	passkeyEnrolled := new(bool)
+	stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, database.Filter[domain.UserPasskeyField]) (*domain.UserPasskey, error) {
+		if *passkeyEnrolled {
+			return &domain.UserPasskey{}, nil
+		}
+		return nil, database.NewNoRowFoundError(nil)
+	}).AnyTimes()
+	attempt := new(*domain.AuthAttempt)
+	*attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)))
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj_1", "att_1").DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
+		if *attempt == nil {
+			return nil, domain.ErrAuthAttemptNotFound()
+		}
+		return *attempt, nil
 	}).AnyTimes()
 	signedInOwner := "user_1"
 	steps := &[]string{}
@@ -1536,10 +1567,12 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	require.NoError(t, err)
 
 	return changePasswordFixture{
-		steps:       steps,
-		revoked:     revoked,
-		lockErr:     lockErr,
-		passwordErr: passwordErr,
+		steps:           steps,
+		revoked:         revoked,
+		lockErr:         lockErr,
+		passwordErr:     passwordErr,
+		attempt:         attempt,
+		passkeyEnrolled: passkeyEnrolled,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1560,6 +1593,7 @@ func (f changePasswordFixture) change(t *testing.T) error {
 	return f.svc.ChangeMyPassword(t.Context(), service.ChangeMyPasswordInput{
 		Self:            f.self,
 		CurrentPassword: "the-current-password",
+		AuthAttemptID:   "att_1",
 		NewPassword:     "the-new-password",
 	})
 }
@@ -1627,6 +1661,57 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		require.Len(t, set, 1)
 		require.NotNil(t, set[0].SessionID)
 		assert.Equal(t, "sess_own", *set[0].SessionID)
+	})
+
+	t.Run("a change with no attempt is refused before the write", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.attempt = nil
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a change whose password check is stale is refused before the write", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-3*time.Minute)))
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a change of an attempt of another session is refused before the write", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)))
+		other := "sess_other"
+		(*f.attempt).SessionID = &other
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a user with an enrolled passkey needs a fresh passkey check as well", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a user with an enrolled passkey proves both factor types in one attempt", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t,
+			domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)),
+			domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)),
+		)
+		f.ends()
+
+		require.NoError(t, f.change(t))
 	})
 
 	t.Run("a user with no password sets a first one", func(t *testing.T) {

@@ -124,6 +124,43 @@ func (f UserFixture) GetPasswordByUserID(ctx context.Context, projectID, userID 
 	))
 }
 
+// ProvePasswordOnSession creates an attempt on the session, checks the password
+// in it and returns the attempt's ID: the proof a password change needs
+// (ADR 097 §4.6). The attempt copies the session's checks, and the password check
+// it runs is the only fresh one.
+func ProvePasswordOnSession(t testing.TB,
+	authAttempts service.AuthAttemptService,
+	projectID, sessionID, userPassword string) (string, error) {
+	attempt, err := authAttempts.Create(t.Context(), service.CreateAuthAttemptInput{
+		ProjectID:      projectID,
+		SessionID:      new(sessionID),
+		RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypePassword},
+	})
+	if err != nil {
+		return "", err
+	}
+	attempt, err = authAttempts.IssueChallenge(t.Context(), service.IssueChallengeInput{
+		ProjectID: projectID,
+		AttemptID: attempt.ID,
+		Challenge: service.PasswordChallenge{},
+	})
+	if err != nil {
+		return "", err
+	}
+	passwordChallenge, ok := attempt.ChallengeByType(domain.AuthCheckTypePassword)
+	require.True(t, ok)
+	attempt, err = authAttempts.VerifyProof(t.Context(), service.VerifyProofInput{
+		ProjectID:   projectID,
+		AttemptID:   attempt.ID,
+		ChallengeID: passwordChallenge.GetID(),
+		Proof:       service.PasswordProof{Password: userPassword},
+	})
+	if err != nil {
+		return "", err
+	}
+	return attempt.ID, nil
+}
+
 func CreateSessionUsingPassword(t testing.TB,
 	authAttempts service.AuthAttemptService,
 	sessionService service.SessionService,

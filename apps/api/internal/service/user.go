@@ -107,7 +107,12 @@ type ChangeMyPasswordInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
 	Self            domain.Self
 	CurrentPassword string
-	NewPassword     string
+	// AuthAttemptID is the attempt on the caller's session that proves a fresh
+	// check of every factor type the user has enrolled (ADR 097 §4.6, rule 1).
+	// A user with a password must name one; a user setting a first password
+	// does not need it.
+	AuthAttemptID string
+	NewPassword   string
 }
 
 type ListUsersInput struct {
@@ -1263,7 +1268,17 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		Now:           s.now(),
 	}
 	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
-	return s.ApplyActions(ctx, session, set, others)
+	if verifiedPasswordID == "" {
+		return s.ApplyActions(ctx, session, set, others)
+	}
+	proof := &passwordChangeProofAction{
+		ProjectID: projectID,
+		UserID:    userID,
+		SessionID: input.Self.SessionID(),
+		AttemptID: input.AuthAttemptID,
+		Now:       s.now(),
+	}
+	return s.ApplyActions(ctx, session, proof, set, others)
 }
 
 // recordFailedPasswordCheck writes auth.factor.password.failed for a wrong current password, in
@@ -1862,6 +1877,84 @@ func (l UserStatementsLookup) GetByAttributes(ctx context.Context, projectID str
 		),
 		UserQueryOptions{Attributes: attrs, UniqueAttributesOnly: true},
 	)
+}
+
+// passwordChangeProofAction refuses a self-service password change unless the
+// attempt the request names proves a fresh check of every factor type the user
+// has enrolled, in one attempt (ADR 097 §4.6, rule 1). It runs after the sign-in
+// lock, in the write's transaction, and only for a user who has a password. It
+// gathers the facts and leaves the decision to [domain.DecidePasswordChangeProof].
+type passwordChangeProofAction struct {
+	ProjectID string
+	UserID    string
+	SessionID string
+	// AttemptID is the attempt the request names; empty when it names none.
+	AttemptID string
+	// Now is the service clock the window is judged at.
+	Now time.Time
+}
+
+// Prepare implements [UserAction]; there is nothing to do outside the
+// transaction.
+//
+// @returns nil.
+func (a *passwordChangeProofAction) Prepare(context.Context) error { return nil }
+
+// Apply implements [UserAction].
+//
+// @param ctx the transaction's context.
+// @param stmts the statements of the transaction.
+// @returns user.sign_in_required naming the missing factor types, or an internal
+// error when the factors or the attempt cannot be read.
+func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatements) error {
+	enrolled, err := enrolledFactorTypes(ctx, stmts, a.ProjectID, a.UserID)
+	if err != nil {
+		return err
+	}
+	var attempt *domain.AuthAttempt
+	if a.AttemptID != "" {
+		attempt, err = loadAuthAttempt(ctx, stmts, a.ProjectID, a.AttemptID)
+		if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+			attempt, err = nil, nil
+		}
+		if err != nil {
+			return signInReadFault(err, "failed to read the auth attempt of the password change")
+		}
+	}
+	proof := domain.DecidePasswordChangeProof(domain.PasswordChangeProofInput{
+		Now:       a.Now,
+		ProjectID: a.ProjectID,
+		UserID:    a.UserID,
+		SessionID: a.SessionID,
+		Attempt:   attempt,
+		Enrolled:  enrolled,
+	})
+	if proof.Holds() {
+		return nil
+	}
+	return domain.UserSignInRequiredProof(proof)
+}
+
+// enrolledFactorTypes lists the factor types a user with a password has enrolled:
+// a password, and a passkey when they have one.
+//
+// @param ctx the transaction's context.
+// @param stmts the statements of the transaction.
+// @param projectID the project the user lives in.
+// @param userID the user.
+// @returns the factor types, or an internal error when the passkeys cannot be read.
+func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, userID string) ([]domain.AuthCheckType, error) {
+	types := []domain.AuthCheckType{domain.AuthCheckTypePassword}
+	_, err := stmts.GetUserPasskey(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+	))
+	if err == nil {
+		types = append(types, domain.AuthCheckTypePasskey)
+	} else if _, none := errors.AsType[*database.NoRowFoundError](err); !none {
+		return nil, signInReadFault(err, "failed to read the user's passkeys")
+	}
+	return types, nil
 }
 
 // ownSessionForPasswordAction refuses a self-service password write unless the
