@@ -1806,7 +1806,7 @@ func TestChangeMyPassword(t *testing.T) {
 		)
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyPasswordConflict{}, resp, helpers.MustMarshal(t, resp))
-		assert.Contains(t, helpers.MustMarshal(t, resp), domain.ErrReleaseNoDefault().Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrReleaseNoDefault().Code), api.ErrorCode(resp.(*api.UpdateMyPasswordConflict).Type))
 	})
 
 	t.Run("a session of another project is refused", func(t *testing.T) {
