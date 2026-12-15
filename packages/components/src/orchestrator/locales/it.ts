@@ -301,11 +301,14 @@ export const it: Locale = {
   "error.field_min_length": "{0} è troppo corto.",
   "error.field_max_length": "{0} è troppo lungo.",
   "error.field_min_length_value": "{0} deve contenere almeno {1} caratteri.",
+  "error.field_min_length_value.one": "{0} deve contenere almeno {1} carattere.",
   "error.field_max_length_value": "{0} può contenere al massimo {1} caratteri.",
+  "error.field_max_length_value.one": "{0} può contenere al massimo {1} carattere.",
   "error.field_invalid": "Controlla {0}.",
 
   // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) ---
   "hint.field_min_length": "Almeno {0} caratteri.",
+  "hint.field_min_length.one": "Almeno {0} carattere.",
 
   // --- Alert a livello di modulo ---
   "error.sign_in_server.title": "Non è stato possibile completare l'accesso.",

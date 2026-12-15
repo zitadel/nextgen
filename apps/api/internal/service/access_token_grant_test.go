@@ -57,61 +57,91 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 	boom := errors.New("boom")
 
 	tests := []struct {
-		name       string
-		grant      *domain.RefreshGrant
-		grantErr   error
-		userErr    error
-		session    *domain.Session
-		sessionErr error
-		// How far the verifier reads after the grant.
-		readsUser, readsSession bool
-		wantErr                 error
+		name         string
+		verification *service.RefreshGrantVerification
+		verifyErr    error
+		userErr      error
+		readUser     bool
+		wantErr      error
 		// wantSession is whether the token still stands in its session.
 		wantSession bool
 	}{
 		{
-			name: "a standing grant in an active session", grant: grant(nil), session: activeSession,
-			readsUser: true, readsSession: true, wantSession: true,
+			name: "a standing grant in an active session",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(nil), UserActive: true, Session: activeSession, SessionActive: true,
+			},
+			wantSession: true,
 		},
 		{
-			name: "a standing grant whose session is gone", grant: grant(nil), sessionErr: domain.ErrSessionNotFound(),
-			readsUser: true, readsSession: true,
+			name: "a standing grant whose session is gone",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(nil), UserActive: true,
+			},
 		},
 		{
-			name: "a standing grant whose session expired", grant: grant(nil), session: &expiredSession,
-			readsUser: true, readsSession: true,
+			name: "a standing grant whose session has no verified check",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(nil), UserActive: true, Session: activeSession, SessionActive: false,
+			},
 		},
-		{name: "a grant that is gone", grantErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrTokenRevoked()},
 		{
-			name:    "a grant of another client",
-			grant:   grant(func(g *domain.RefreshGrant) { g.ClientID = "client_2" }),
+			name: "a standing grant whose session expired",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(nil), UserActive: true, Session: &expiredSession, SessionActive: true,
+			},
+		},
+		{name: "a grant that is gone", verifyErr: database.NewNoRowFoundError(nil), wantErr: domain.ErrTokenRevoked()},
+		{
+			name: "a grant of another client",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(func(g *domain.RefreshGrant) { g.ClientID = "client_2" }), UserActive: true,
+			},
 			wantErr: domain.ErrTokenRevoked(),
 		},
 		{
-			name:    "a grant of another person",
-			grant:   grant(func(g *domain.RefreshGrant) { g.UserID = "user_2" }),
+			name: "a grant of another person",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(func(g *domain.RefreshGrant) { g.UserID = "user_2" }), UserActive: true,
+			},
 			wantErr: domain.ErrTokenRevoked(),
 		},
 		{
-			name:    "a grant given in another session",
-			grant:   grant(func(g *domain.RefreshGrant) { g.SessionID = "session_2" }),
+			name: "a grant given in another session",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(func(g *domain.RefreshGrant) { g.SessionID = "session_2" }), UserActive: true,
+			},
 			wantErr: domain.ErrTokenRevoked(),
 		},
 		{
-			name:    "a grant that expired",
-			grant:   grant(func(g *domain.RefreshGrant) { g.ExpiresAt = now.Add(-time.Second) }),
+			name: "a grant that expired",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(func(g *domain.RefreshGrant) { g.ExpiresAt = now.Add(-time.Second) }), UserActive: true,
+			},
 			wantErr: domain.ErrTokenRevoked(),
 		},
 		{
-			name: "a person who is no longer active", grant: grant(nil), userErr: database.NewNoRowFoundError(nil),
-			readsUser: true, wantErr: domain.ErrTokenRevoked(),
+			name: "a person who is no longer active",
+			verification: &service.RefreshGrantVerification{
+				Grant: grant(nil), UserActive: false, Session: activeSession, SessionActive: true,
+			},
+			wantErr: domain.ErrTokenRevoked(),
 		},
-		{name: "the grant store fails", grantErr: boom, wantErr: domain.ErrInternal(nil)},
-		{name: "the user store fails", grant: grant(nil), userErr: boom, readsUser: true, wantErr: domain.ErrInternal(nil)},
 		{
-			name: "the session store fails", grant: grant(nil), sessionErr: boom,
-			readsUser: true, readsSession: true, wantErr: domain.ErrInternal(nil),
+			name:         "the user disappears after grant verification",
+			verification: &service.RefreshGrantVerification{Grant: grant(nil), UserActive: true},
+			userErr:      database.NewNoRowFoundError(nil),
+			readUser:     true,
+			wantErr:      domain.ErrTokenRevoked(),
 		},
+		{
+			name:         "the user store fails after grant verification",
+			verification: &service.RefreshGrantVerification{Grant: grant(nil), UserActive: true},
+			userErr:      boom,
+			readUser:     true,
+			wantErr:      domain.ErrInternal(nil),
+		},
+		{name: "the grant store fails", verifyErr: boom, wantErr: domain.ErrInternal(nil)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -123,16 +153,14 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 			keys.EXPECT().GetProjectPublicSigningKeys(gomock.Any(), accessTokenProject, domain.SigningKeyPurposeToken).
 				Return([]jose.JSONWebKey{{Key: public, KeyID: accessTokenKeyID, Algorithm: string(jose.EdDSA)}}, nil)
 			pool.EXPECT().Statements().Return(stmts)
-			stmts.EXPECT().GetRefreshGrant(gomock.Any(), accessTokenProject, "refresh_1").Return(tt.grant, tt.grantErr)
-			if tt.readsUser {
+			stmts.EXPECT().GetRefreshGrantForVerification(gomock.Any(), accessTokenProject, "refresh_1").Return(tt.verification, tt.verifyErr)
+			if tt.wantErr == nil || tt.readUser {
 				stmts.EXPECT().GetUser(gomock.Any(), database.And(
 					database.Equal(database.Col(domain.UserFieldProjectID), accessTokenProject),
 					database.Equal(database.Col(domain.UserFieldID), user),
 					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-				), service.UserQueryOptions{}).Return(&domain.User{ID: user}, tt.userErr)
-			}
-			if tt.readsSession {
-				stmts.EXPECT().GetSessionByID(gomock.Any(), accessTokenProject, "session_1").Return(tt.session, tt.sessionErr)
+				), service.UserQueryOptions{}).
+					Return(&domain.User{ID: user}, tt.userErr)
 			}
 			token := signAccessToken(t, private, accessTokenKeyID, service.AccessTokenType, map[string]any{
 				"iss":                           accessTokenIssuer,
@@ -157,6 +185,8 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, "refresh_1", got.GrantID)
+			require.NotNil(t, got.User)
+			assert.Equal(t, user, got.User.ID)
 			presented := got.SessionToken()
 			assert.Equal(t, user, presented.UserID)
 			if tt.wantSession {

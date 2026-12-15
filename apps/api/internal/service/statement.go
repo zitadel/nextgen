@@ -92,6 +92,10 @@ type DelegationStatements interface {
 	// GetDelegation returns the delegation, revoked, expired or not, or a
 	// [database.NoRowFoundError].
 	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// GetDelegationForVerification returns the delegation together with whether
+	// its user is currently active, in one round trip, or a
+	// [database.NoRowFoundError].
+	GetDelegationForVerification(ctx context.Context, projectID, id string) (delegation *domain.Delegation, userActive bool, err error)
 	// ListDelegations returns a page of the delegations that match opts.
 	// The caller scopes it to a project with a project_id filter.
 	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
@@ -150,6 +154,11 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+	// LockAndGetProject is LockProject that also returns the locked project
+	// with its origins, in the same round trip. Use it where a transaction
+	// locks a project and then reads it. Returns [database.NoRowFoundError]
+	// when no project carries the id.
+	LockAndGetProject(ctx context.Context, id string) (*domain.Project, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key
@@ -552,10 +561,26 @@ type TeamMembershipStatements interface {
 // 	Transactioner[TokenStatements]
 // }
 
+// SessionTokenStatus is the live session header joined onto a session token
+// lookup so session-cookie endpoints (CSRF, logout) can verify liveness in the
+// same round trip without running a second GetSessionByID join.
+type SessionTokenStatus struct {
+	Exists         bool
+	CurrentTokenID string
+	ExpiresAt      time.Time
+}
+
 type TokenStatements interface {
 	Statements
 	CreateToken(ctx context.Context, entity *domain.Token) error
 	GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error)
+	// GetTokenForVerification returns the token together with whether its
+	// owning user is currently active, in one round trip, or a
+	// [database.NoRowFoundError].
+	GetTokenForVerification(ctx context.Context, projectID, tokenID string) (token *domain.Token, ownerActive bool, err error)
+	// GetTokenWithSession reads the token together with its linked session's
+	// current token_id and expires_at in one round trip.
+	GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, SessionTokenStatus, error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
 	// DeleteTokenByID deletes the token. deleted is false when no row matched;
 	// that is no error, so callers that emit auth.token.revoked skip the event.
@@ -806,6 +831,9 @@ type UserStatements interface {
 	// commits. The events of the delete then name exactly what it removed.
 	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
 	UserExists(ctx context.Context, projectID, userID string) (bool, error)
+	// UserActive reports whether userID exists in projectID with status active,
+	// without hydrating user attributes.
+	UserActive(ctx context.Context, projectID, userID string) (bool, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -978,6 +1006,19 @@ type AuthRequestStatements interface {
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
 }
 
+// RefreshGrantVerification carries the row state AccessTokenVerifier needs to
+// check a grant-backed access token in one database round trip.
+type RefreshGrantVerification struct {
+	Grant      *domain.RefreshGrant
+	UserActive bool
+	// Session holds the lightweight header of the grant's session (id,
+	// token_id, user_id, created_at, expires_at), or nil when the session no
+	// longer exists.
+	Session *domain.Session
+	// SessionActive reports whether Session has at least one verified check.
+	SessionActive bool
+}
+
 // RefreshGrantStatements persists the grants clients renew with refresh tokens
 // (ADR 037). A row is written when a code is redeemed for a refresh token,
 // updated on every rotation and deleted when the grant ends.
@@ -989,6 +1030,10 @@ type RefreshGrantStatements interface {
 	// GetRefreshGrant returns the grant, expired or not, or a
 	// [database.NoRowFoundError].
 	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// GetRefreshGrantForVerification returns the grant, whether its user is
+	// active, and the lightweight session header + active-check flag in one
+	// round trip, or a [database.NoRowFoundError] when the grant does not exist.
+	GetRefreshGrantForVerification(ctx context.Context, projectID, id string) (*RefreshGrantVerification, error)
 	// RotateRefreshGrant makes nextTokenID the grant's current token and
 	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
 	// A grant whose current token is no longer tokenID, or an unknown one, is
@@ -1130,6 +1175,12 @@ type ResourceScopeStatements interface {
 	GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeInProject(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error)
+	// LookupResourceScopeInProject finds the scope row for resourceID within
+	// projectID in one round trip, preferring preferredKind when multiple kinds
+	// share resourceID in the same project. Returns a [database.NoRowFoundError]
+	// when absent, or [database.MultipleRowsFoundError] when multiple non-matching
+	// kinds exist.
+	LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	ExistsResourceScopeElsewhere(ctx context.Context, kind domain.ResourceKind, resourceID, excludeProjectID string) (bool, error)
 	DeleteResourceScope(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) error
 }
@@ -1273,14 +1324,18 @@ type AuthzCatalogStatements interface {
 //   - HasAuthzProjectFoothold: any active assignment in project (team expand via
 //     homeProjectID) or a local membership edge in project. Empty homeProjectID
 //     falls back to projectID.
-//   - CheckAuthz: allowed + foothold in one round-trip (assignments, closure, membership, TTU).
-//     It answers from the protected project's grants only; params.PlatformProjectID is ignored.
+//   - CheckAuthz: allowed + foothold + platformOperator in one round-trip
+//     (assignments, closure, membership, TTU, plus the ADR 075 §3 operator path
+//     when params.PlatformOperatorEligible() and direct grants did not allow).
+//     allowed and foothold answer from the protected project's grants only;
+//     platformOperator is true only when grants did not allow and the platform
+//     operator path does.
 //     With a ResourceID the foothold covers that target only (an assignment scoped
 //     project-wide, to ResourceTeamID or to ResourceID, a membership in the target
 //     team or the target's team, or the user's own record; #2112); without one it
 //     is HasAuthzProjectFoothold.
-//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), which the
-//     resolver asks when CheckAuthz did not allow.
+//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), used
+//     when asking without a target project (e.g. listMyProjects, CheckProjects).
 //   - ListAuthzObjectIDs: L4/oracle helper materializing authorized RSI ids for one kind.
 //     List *endpoints* compose an injectable SQL predicate (ADR 033); that lands with HTTP wiring.
 //     Both include the operator path when params.PlatformOperatorEligible().
@@ -1288,7 +1343,7 @@ type AuthzResolverStatements interface {
 	Statements
 	ActiveSystemCatalogID(ctx context.Context) (string, error)
 	HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error)
-	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, err error)
+	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformOperator bool, err error)
 	// CheckAuthzProjects is CheckAuthz for each of projectIDs in one round
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)

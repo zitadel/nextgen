@@ -223,11 +223,11 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		}
 		// The grant outlives the session it was given in, and ends with its
 		// user (ADR 082, amendment of 2026-12-03).
-		user, err := activeUser(ctx, stmts, grant.ProjectID, grant.UserID)
+		active, err := stmts.UserActive(ctx, grant.ProjectID, grant.UserID)
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		if user == nil {
+		if !active {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant, "")
 		}
 		// The grant keeps the scopes its API still defines, and this answer

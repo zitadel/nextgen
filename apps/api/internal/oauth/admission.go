@@ -41,35 +41,48 @@ func NewProjectAdmission(projects projectReader, ownOrigins []string) *ProjectAd
 // Admit implements [Admission]. origin is normalized already, as
 // deriveIssuer leaves it.
 func (a *ProjectAdmission) Admit(ctx context.Context, projectID, origin string) error {
+	_, err := a.AdmitContext(ctx, projectID, origin)
+	return err
+}
+
+// AdmitContext admits origin as an issuer of projectID and attaches the loaded
+// project onto the returned context so downstream runtime resolution reuses it
+// without reading the project a second time.
+func (a *ProjectAdmission) AdmitContext(ctx context.Context, projectID, origin string) (context.Context, error) {
 	own := slices.Contains(a.ownOrigins, withoutDefaultPort(origin))
 	if projectID == domain.PlatformProjectID {
 		// The platform project's issuer sits on the server's own origins
 		// and nothing else: it is reached directly, never through an app.
 		if !own {
-			return domain.ErrOriginNotFound()
+			return ctx, domain.ErrOriginNotFound()
 		}
-		return nil
+		return ctx, nil
 	}
 	if own {
-		return domain.ErrOriginNotFound()
+		return ctx, domain.ErrOriginNotFound()
 	}
 	project, err := a.projects.Get(ctx, projectID, service.ProjectQueryOptions{})
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok || errors.Is(err, domain.ErrProjectNotFound()) {
-			return domain.ErrProjectNotFound()
+			return ctx, domain.ErrProjectNotFound()
 		}
 		if domain.IsServerFault(err) {
-			return err
+			return ctx, err
 		}
-		return domain.ErrInternal(err).WithMessage("failed to read the project")
+		return ctx, domain.ErrInternal(err).WithMessage("failed to read the project")
 	}
 	// A literal primary origin only: a preview or a wildcard is never an issuer.
 	if !slices.ContainsFunc(project.Origins, func(o domain.Origin) bool {
 		return o.Kind == domain.OriginKindPrimary && o.Pattern == origin
 	}) {
-		return domain.ErrOriginNotFound()
+		return ctx, domain.ErrOriginNotFound()
 	}
-	return nil
+	resolution := service.RuntimeResolution{}
+	if served := service.RuntimeResolutionFromContext(ctx); served != nil {
+		resolution = *served
+	}
+	resolution.Project = project
+	return service.WithRuntimeResolution(ctx, &resolution), nil
 }
 
 // withoutDefaultPort spells origin as a browser does, as the server's own

@@ -233,18 +233,31 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// (`null`) included; only the passkey params need it to have a host. With
 	// none, the server's own host stands in for those params only: a caller
 	// with no Origin, such as a native app, is not a browser on that host.
+	// A forwarded host the server cannot vouch for is held to the project's
+	// origins as an Origin is: past a load balancer any caller sends one.
 	originStr := ""
+	var admitted *domain.Project
 	if origin, ok := params.Origin.Get(); ok {
 		originStr = origin.String()
 		if originStr != "" {
-			if err := h.admitOrigin(ctx, state.ProjectID, originStr); err != nil {
+			if admitted, err = h.admitOrigin(ctx, state.ProjectID, originStr); err != nil {
 				return nil, err
 			}
 		}
-	} else if host, ok := requestOriginFromContext(ctx); ok {
+	} else if host, vouched, ok := claimedOriginFromContext(ctx); ok {
+		if !vouched {
+			if admitted, err = h.admitOrigin(ctx, state.ProjectID, host); err != nil {
+				return nil, err
+			}
+		}
 		originStr = host
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
+	if err == nil && admitted != nil {
+		// The project admitOrigin read rides along, so the submit does not
+		// read it again (the project's password hashing method, for one).
+		ctx = withResolvedProject(ctx, admitted)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -431,16 +444,20 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 // admitOrigin refuses a request Origin the project does not admit. When the
 // runtime resolver is unwired (unit tests), skip — same soft-skip as
 // resolveRuntime. Production always wires WithRuntimeResolver.
-func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) error {
+//
+// It returns the project it read, nil when it read none.
+func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*domain.Project, error) {
 	if h.runtime == nil {
-		return nil
+		return nil, nil
 	}
 	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
 	if err != nil {
-		return domain.ErrInternal(err)
+		return nil, domain.ErrInternal(err)
 	}
-	_, err = h.runtime.Gate(ctx, project, origin)
-	return err
+	if _, err = h.runtime.Gate(ctx, project, origin); err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 func (h *Handler) openState(ctx context.Context, raw string) (*flowengine.State, error) {
