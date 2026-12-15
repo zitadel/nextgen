@@ -263,15 +263,18 @@ the rest of the page's life, so a subscriber that comes later reuses it instead 
 `getSnapshot()` has no side effect: it never starts a read; only subscribing, `settled()` and `refresh()` do.
 `settled()` resolves once no read runs, reading first when the store has no answer.
 
-Besides `refresh()`, the store reads again by itself in three cases. `configureZitadel()` dispatches `zitadel-configured` on
+Besides `refresh()`, the store reads again by itself in these cases. `configureZitadel()` dispatches `zitadel-configured` on
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
-session, so a sign-out in place updates every hook. It does not read again on `zitadel-flow-complete`,
+session, so a sign-out in place updates every hook. `@zitadel/components` fires `zitadel-session-changed` on
+`document` when another tab signs in or out, and when the Back button restores the page, so open tabs
+follow without a reload. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
 A failed read is an answer: a later subscriber or `settled()` does not read again, so mounting a component
-never starts a read after the first one, and only `refresh()`, a sign-out or the configuration retries. A
+never starts a read after the first one, and only `refresh()`, a sign-out, a session change or the
+configuration retries. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
@@ -291,6 +294,8 @@ cannot capture a function.
   seeding yet.
 - A sign-in completed in place, without navigating, needs `refresh()` once the app has exchanged the
   handoff, because the store does not read again on `zitadel-flow-complete`.
+- Other tabs do not hear a sign-in whose handoff the app exchanges itself, or a sign-out made by the
+  framework's middleware.
 
 ## Reading the signed-in user
 

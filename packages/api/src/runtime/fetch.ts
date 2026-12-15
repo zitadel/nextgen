@@ -1,41 +1,12 @@
 import { API_PREFIX, apiBaseUrl } from "./base-url";
+import { ApiError, HttpClientError, HttpServerError, statusErrors } from "./api-error";
 import type { ZitadelClient } from "./client";
 import { platformPath } from "./platform";
 
+export * from "./api-error";
+
 /** The code the server answers a path no operation of its version has with (ADR 076). */
 const ROUTE_NOT_FOUND = "req.not_found";
-
-/**
- * Framework-neutral failure type the orval-generated client throws on
- * any non-2xx response. Carries the HTTP status, the parsed error body
- * (the spec's `{code, message, details?}` envelope when the server
- * returned one), and the request URL — enough for callers to map to
- * their own error taxonomy without re-implementing the fetch layer.
- *
- * Callers that don't care about the distinction can catch `ApiError`
- * generically; callers that do (the CLI's `toZitadelError`) read
- * `status` and decide.
- */
-export class ApiError extends Error {
-  readonly status: number;
-  readonly url: string;
-  readonly body: unknown;
-  /**
-   * The server's ID for the request, from its `X-Request-Id` header: the
-   * reference that finds the request in the server's logs, to show beside the
-   * error. `undefined` when the response carried none, as from a proxy.
-   */
-  readonly requestId: string | undefined;
-
-  constructor(status: number, url: string, body: unknown, message: string, requestId?: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.url = url;
-    this.body = body;
-    this.requestId = requestId;
-  }
-}
 
 /**
  * Thrown when a request got no usable response: the connection was refused or
@@ -132,7 +103,7 @@ export function customFetch(client: ZitadelClient, operation: string) {
         res.status === 404 && apiErrorCode(parsed) === ROUTE_NOT_FOUND
           ? `${options.method ?? "GET"} ${url} returned 404 (${ROUTE_NOT_FOUND}): the server has no such operation; a server older than this client does not serve the API under ${API_PREFIX}`
           : `${options.method ?? "GET"} ${url} returned ${res.status}`;
-      throw new ApiError(
+      throw createApiError(
         res.status,
         url,
         parsed,
@@ -143,6 +114,40 @@ export function customFetch(client: ZitadelClient, operation: string) {
 
     return parsed as T;
   };
+}
+
+/**
+ * The error a failing response throws: the class of the status; otherwise {@link HttpClientError} or
+ * {@link HttpServerError} by the status's range; otherwise a plain
+ * {@link ApiError}. So `x instanceof HttpNotFoundError` holds exactly when
+ * `x.status` is `404`. The class of an error code, such as `ProjNotFoundError`,
+ * matches the same instance through its own `instanceof` test.
+ *
+ * @param status - The HTTP status of the response.
+ * @param url - The request URL.
+ * @param body - The parsed response body.
+ * @param message - The message the error carries.
+ * @param requestId - The server's request ID, when the response carried one.
+ * @returns The error to throw.
+ */
+export function createApiError(
+  status: number,
+  url: string,
+  body: unknown,
+  message: string,
+  requestId?: string,
+): ApiError {
+  const Status = statusErrors[status];
+  if (Status !== undefined) {
+    return new Status(status, url, body, message, requestId);
+  }
+  if (status >= 500) {
+    return new HttpServerError(status, url, body, message, requestId);
+  }
+  if (status >= 400) {
+    return new HttpClientError(status, url, body, message, requestId);
+  }
+  return new ApiError(status, url, body, message, requestId);
 }
 
 /** The parsed body, or `undefined` for the spec's no-body responses. */

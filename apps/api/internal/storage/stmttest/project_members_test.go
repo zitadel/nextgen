@@ -212,7 +212,7 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		require.NoError(t, err)
 		var allowed []string
 		for _, userID := range []string{owner, teamMember, direct, expiring, deleted, viewer, expired, revoked, elsewhere, left, reader, deactivated} {
-			ok, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
+			ok, _, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
 				CatalogID: catalogID, ProjectID: projectID, PrincipalHomeProjectID: home,
 				PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: userID,
 				ObjectType: "project", Relation: "admin",

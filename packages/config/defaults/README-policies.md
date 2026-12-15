@@ -66,9 +66,10 @@ credentials already name the caller.
 
 Two more policies set what a session has to prove and how a user enrolls an
 authentication method. You add the files yourself; `zitadel project create`
-writes neither. Zitadel accepts and deploys both, but no sign-in and no enrollment
-evaluates them yet, so their settings change neither. You can already test
-the authentication policy, as [Testing a policy](#testing-a-policy) shows.
+writes neither. A sign-in evaluates the authentication policy. No enrollment
+evaluates the factor enrollment policy yet, so its settings have no effect.
+You can test the authentication policy, as
+[Testing a policy](#testing-a-policy) shows.
 
 `authentication.json` is the authentication policy:
 
@@ -83,6 +84,13 @@ the authentication policy, as [Testing a policy](#testing-a-policy) shows.
 | Setting | What it does | Values |
 | --- | --- | --- |
 | `mfa_enabled` | A session has to prove at least two different factor types. | `true` or `false` |
+
+With `"mfa_enabled": true` a sign-in completes only when its checks prove two
+factor types: a password and a passkey, or a passkey that verified the user
+with its PIN or biometric check. A password alone, a passkey without that
+check, and an external sign-in alone do not complete. The login then stays on its step and shows that more verification is needed. A sign-in follows the policy of the
+release it started under. A token refresh and a session read do not evaluate
+the policy yet.
 
 `factor_enrollment.json` is the factor enrollment policy:
 
@@ -209,7 +217,11 @@ in `facts.completed_factors`, in the form an attempt returns them:
           { "method": "password", "verified_at": "2026-04-28T15:32:00Z" }
         ]
       },
-      "expect": { "allowed": false, "violations": ["mfa"] }
+      "expect": {
+        "allowed": false,
+        "code": "att.unmet_authentication_requirements",
+        "violations": ["mfa"]
+      }
     },
     {
       "name": "passkey with user verification",
@@ -241,7 +253,9 @@ in `facts.completed_factors`, in the form an attempt returns them:
 - A `passkey` check needs its `payload`. A `payload` names the same `method`
   as its check. Every check needs `verified_at`, which the rule does not
   read.
-- A refusal has the violation `mfa` and no `code`.
+- A refusal has the violation `mfa`. For `auth.attempt.hand_off` it also has
+  the `code` `att.unmet_authentication_requirements` when the checks hold a
+  password, a passkey or an `sso` check.
 
 `zitadel policy test --release <id>` runs the same cases against the policy a
 release pins. Test the files before `zitadel preview` or `deploy`: a pull

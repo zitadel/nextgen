@@ -53,15 +53,15 @@ func (s authzResolverStatements) HasAuthzProjectFoothold(ctx context.Context, pr
 }
 
 // CheckAuthz implements [service.AuthzResolverStatements].
-func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
+func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, bool, error) {
 	var c statementCompiler
 	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
-	var allowed, foothold bool
-	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&allowed, &foothold)
+	var allowed, foothold, platformOperator bool
+	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&allowed, &foothold, &platformOperator)
 	if err != nil {
-		return false, false, wrapError(err)
+		return false, false, false, wrapError(err)
 	}
-	return allowed, foothold, nil
+	return allowed, foothold, platformOperator, nil
 }
 
 // CheckAuthzProjects implements [service.AuthzResolverStatements].
