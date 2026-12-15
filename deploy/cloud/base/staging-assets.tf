@@ -63,5 +63,6 @@ resource "google_compute_backend_bucket" "staging_assets" {
   custom_response_headers = [
     "X-Cache-Status: {cdn_cache_status}",
     "X-Cache-Id: {cdn_cache_id}",
+    local.staging_hsts,
   ]
 }
