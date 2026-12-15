@@ -36,5 +36,5 @@ tofu init
 tofu plan
 ```
 
-The lock file pins `hashicorp/google` with the published checksums for Linux
+The lock file pins `hashicorp/google` to the OpenTofu registry's builds for Linux
 and macOS (amd64 and arm64).
