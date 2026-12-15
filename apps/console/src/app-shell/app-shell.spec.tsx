@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Receipt } from "lucide-react";
 import { http, HttpResponse } from "msw";
@@ -1089,6 +1089,34 @@ describe("sidebar chrome", () => {
     expect(sidebar).toHaveAttribute("data-state", "expanded");
     await userEvent.click(toggle);
     expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  });
+
+  it("starts as the icon rail below 1024px, and keeps the person's choice at any width", async () => {
+    const forgetChoice = () => {
+      // biome-ignore lint/suspicious/noDocumentCookie: the sidebar keeps the choice in this cookie
+      document.cookie = "sidebar_state=; path=/; max-age=0";
+    };
+    forgetChoice();
+    onTestFinished(forgetChoice);
+    const matchMedia = window.matchMedia;
+    const narrow = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: false,
+    }));
+    onTestFinished(() => narrow.mockRestore());
+
+    renderShell();
+    await screen.findByRole("link", { name: /^Users/ });
+    const sidebar = () => document.querySelector('[data-slot="sidebar"]');
+    expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    await userEvent.click(document.querySelector('[data-sidebar="trigger"]') as HTMLElement);
+    expect(sidebar()).toHaveAttribute("data-state", "expanded");
+
+    // Opened again at the same width, it is as the person left it.
+    cleanup();
+    renderShell();
+    await screen.findByRole("link", { name: /^Users/ });
+    expect(sidebar()).toHaveAttribute("data-state", "expanded");
   });
 });
 

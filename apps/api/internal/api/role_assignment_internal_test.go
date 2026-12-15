@@ -281,10 +281,9 @@ func queryRoleAssignmentsHandler(t *testing.T, allowed map[string]bool, foothold
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil).AnyTimes()
 	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, p domain.AuthzCheckParams) (bool, bool, error) {
-			return allowed[p.ProjectID], foothold, nil
+		func(_ context.Context, p domain.AuthzCheckParams) (bool, bool, bool, error) {
+			return allowed[p.ProjectID], foothold, false, nil
 		}).AnyTimes()
 	if expectList {
 		stmts.EXPECT().ListManagedGrants(gomock.Any(), gomock.Any(), gomock.Any()).Return(

@@ -37,6 +37,16 @@ type AuthAttemptService interface {
 	// errors: domain.ErrAuthAttemptNotFound, domain.ErrInternal
 	GetByID(ctx context.Context, projectID, attemptID string) (*domain.AuthAttempt, error)
 
+	// CheckRequirements evaluates the authentication policy of the release
+	// the attempt was created under and sets attempt.RequirementsUnmet. Call
+	// it before the attempt's state is reported. refusing reports that the
+	// caller refuses its operation on a denial, which is then recorded as an
+	// event. An attempt without a release, or one whose release has no
+	// authentication policy, has no requirements.
+	//
+	// errors: domain.ErrInternal
+	CheckRequirements(ctx context.Context, attempt *domain.AuthAttempt, refusing bool) error
+
 	// IssueChallenge creates and returns a new challenge for the given check type.
 	// An existing challenge of the same type will be overwritten.
 	//
@@ -345,6 +355,7 @@ type authAttemptService struct {
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
 	defaultVerifier crypto.HashVerifier
+	requirements    *AuthenticationPolicy
 }
 
 // verifyOnly checks a password without computing a new hash, for a verifier
@@ -361,6 +372,7 @@ func NewAuthAttemptService(
 	users UserLookup,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
+	requirements *AuthenticationPolicy,
 ) AuthAttemptService {
 	return &authAttemptService{
 		stmts:           stmts,
@@ -368,6 +380,7 @@ func NewAuthAttemptService(
 		users:           users,
 		hashers:         hashers,
 		defaultVerifier: defaultVerifier,
+		requirements:    requirements,
 	}
 }
 
@@ -456,6 +469,31 @@ func (s *authAttemptService) GetByID(ctx context.Context, projectID, attemptID s
 		return nil, domain.ErrInternal(err).WithMessage("Failed to load the auth attempt.")
 	}
 	return attempt, nil
+}
+
+func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *domain.AuthAttempt, refusing bool) (err error) {
+	ctx, end := startSpan(ctx, "AuthAttemptService.CheckRequirements")
+	defer end(&err)
+
+	// Only an attempt that would complete has a decision to report, so an
+	// attempt in progress costs no read. A handed-off attempt passed the
+	// evaluation of its handoff.
+	if attempt.ReleaseID == "" || attempt.Internal || attempt.IsExpired() || attempt.IsHandedOff() || !attempt.IsCompleted() {
+		return nil
+	}
+	// The attempt's release, not the request's: a deployment made after the
+	// attempt was created does not change its requirements. As for the
+	// passkey challenge, the release is read even when revoked.
+	release, err := s.stmts.Statements().GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to get the release of the auth attempt")
+	}
+	decision, err := s.requirements.Check(WithRuntimeResolution(ctx, &RuntimeResolution{Release: release}), attempt.ProjectID, attempt.ResolvedUserID(), attempt.Checks, refusing)
+	if err != nil {
+		return err
+	}
+	attempt.RequirementsUnmet = !decision.Allow
+	return nil
 }
 
 // loadAuthAttempt reads the attempt a request acts on and puts the request
@@ -634,6 +672,9 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 		return nil, err
 	}
 
+	if err := s.CheckRequirements(ctx, attempt, true); err != nil {
+		return nil, err
+	}
 	if err := attempt.PrepareHandoff(); err != nil {
 		return nil, err
 	}

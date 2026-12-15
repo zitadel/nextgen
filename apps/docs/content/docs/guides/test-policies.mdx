@@ -93,7 +93,11 @@ A case in `.zitadel/policies/authentication.test.json` has no `input`. It names 
           { "method": "password", "verified_at": "2026-04-28T15:32:00Z" }
         ]
       },
-      "expect": { "allowed": false, "violations": ["mfa"] }
+      "expect": {
+        "allowed": false,
+        "code": "att.unmet_authentication_requirements",
+        "violations": ["mfa"]
+      }
     },
     {
       "name": "passkey with user verification",
@@ -120,9 +124,9 @@ A case in `.zitadel/policies/authentication.test.json` has no `input`. It names 
 - The checks must prove two factor types. A password is one type and a passkey is the other. A passkey with `"user_verified": true` counts as both.
 - The `identifier` and `sso` checks count as no factor type. A passkey that is enrolled during the sign-in is stated as a `passkey` check.
 - A `passkey` check needs its `payload`. A `payload` names the same `method` as its check. Every check needs `verified_at`, which the rule does not read.
-- A refusal has the violation `mfa` and no `code`.
+- A refusal has the violation `mfa`. For `auth.attempt.hand_off` it also has the `code` `att.unmet_authentication_requirements` when the checks hold a password, a passkey or an `sso` check. The other two operations have no `code`.
 
-No sign-in evaluates the policy yet, so the test shows what the policy will decide.
+A sign-in evaluates the policy for `auth.attempt.hand_off`. A token refresh and a session read do not evaluate it yet, so their cases show what the policy will decide.
 
 ## Test a release
 
