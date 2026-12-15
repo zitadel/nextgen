@@ -176,7 +176,13 @@ jobs:
           url="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
           echo "url=$url" >>"$GITHUB_OUTPUT"
           probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
-          otlp="OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"
+          # Every container's telemetry names the pull request, its branch
+          # and its commit (OpenTelemetry's vcs.* resource attributes), so
+          # Cloud Trace, Monitoring and Logging filter by PR.
+          attrs="vcs.change.id=${PR},vcs.ref.head.name=${BRANCH},vcs.ref.head.revision=${COMMIT},vcs.repository.url.full=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          otel="OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318~OTEL_RESOURCE_ATTRIBUTES=${attrs}"
+          # The variables are separated by ~ (^~^), which no URL here and
+          # no git branch name holds: their values hold commas.
           # A deploy changes the containers it names and keeps the others,
           # and a container of the first, single-container layout has no
           # name to remove it by: such a service is deleted and made anew.
@@ -198,24 +204,24 @@ jobs:
             --container=router --image="$SERVER_IMAGE" --command=nextgen-router \
               --port=8080 --cpu=0.5 --memory=256Mi \
               --depends-on=server,cloud-functions,docs,website,otel \
-              --set-env-vars="${otlp},ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
+              --set-env-vars="^~^${otel}~ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
             --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
               --depends-on=otel \
               --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
-              --set-env-vars="PORT=8081,${otlp},NEXTGEN_ENV=preview,NEXTGEN_SERVER_PUBLIC_BASE=${url},NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-env-vars="^~^PORT=8081~${otel}~NEXTGEN_ENV=preview~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
               --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
             --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
               --depends-on=otel \
               --startup-probe="tcpSocket.port=5180,${probe}" \
-              --set-env-vars="PORT=5180,${otlp},NEXTGEN_ENV=preview,CLOUD_ZITADEL_URL=http://127.0.0.1:8081,WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180,WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
+              --set-env-vars="^~^PORT=5180~${otel}~NEXTGEN_ENV=preview~CLOUD_ZITADEL_URL=http://127.0.0.1:8081~WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180~WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
             --container=docs --image="$DOCS_IMAGE" --cpu=0.5 --memory=512Mi \
               --depends-on=otel \
               --startup-probe="tcpSocket.port=3003,${probe}" \
-              --set-env-vars="PORT=3003,NEXTGEN_ENV=preview,${otlp}" \
+              --set-env-vars="^~^PORT=3003~NEXTGEN_ENV=preview~${otel}" \
             --container=website --image="$WEBSITE_IMAGE" --cpu=0.5 --memory=512Mi \
               --depends-on=otel \
               --startup-probe="tcpSocket.port=3004,${probe}" \
-              --set-env-vars="PORT=3004,NEXTGEN_ENV=preview,${otlp}" \
+              --set-env-vars="^~^PORT=3004~NEXTGEN_ENV=preview~${otel}" \
             --container=otel --image="$OTEL_IMAGE" --cpu=0.5 --memory=256Mi \
               --startup-probe="httpGet.path=/,httpGet.port=13133,${probe}" \
               --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT}"
