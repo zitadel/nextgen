@@ -135,6 +135,30 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 			attempt:  func() *domain.AuthAttempt { return attemptWith(created, short, password(fresh), passkey(fresh)) },
 		},
 		{
+			name:     "a user with no enrolled factor needs no attempt",
+			enrolled: nil,
+			attempt:  func() *domain.AuthAttempt { return nil },
+		},
+		{
+			name:     "a first password with a passkey enrolled and a fresh passkey check holds",
+			enrolled: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+			attempt:  func() *domain.AuthAttempt { return attemptWith(created, short, passkey(fresh)) },
+		},
+		{
+			name:        "a first password with a passkey enrolled and no attempt is unusable",
+			enrolled:    []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+			attempt:     func() *domain.AuthAttempt { return nil },
+			wantReason:  domain.SignInAttemptUnusable,
+			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:        "a first password with a passkey enrolled and only a password check is missing the passkey",
+			enrolled:    []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+			attempt:     func() *domain.AuthAttempt { return attemptWith(created, short, password(fresh)) },
+			wantReason:  domain.SignInProofMissing,
+			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
 			name:     "another user's attempt is unusable",
 			enrolled: []domain.AuthCheckType{domain.AuthCheckTypePassword},
 			attempt: func() *domain.AuthAttempt {

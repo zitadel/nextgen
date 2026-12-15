@@ -122342,12 +122342,12 @@ type UpdateMyPasswordRequest struct {
 	// `user.password_invalid`. A user with no password sets their first one without it, and the value is
 	// ignored.
 	CurrentPassword OptString `json:"current_password"`
-	// The attempt on the signed-in session that proves the change. Required when the user has a password.
-	// The attempt must hold a verified check of every factor type the user has enrolled, a password and a
-	// passkey when they have one, each made in that attempt and within the last 15 minutes. A user with no
-	// password sets a first one without it, and the value is ignored. Its check is a fresh sign-in, so it
-	// is refused with `user.sign_in_required` when a check is missing or stale, and its details name the
-	// missing factor types in `missing_factors`.
+	// The attempt on the signed-in session that proves the change. Required when the user has a password,
+	// a passkey, or a linked identity provider. The attempt must hold a verified check of every factor
+	// type the user has enrolled, each made in that attempt and within the last 15 minutes. A user with
+	// none of these sets a first password without it, and the value is ignored. The change is refused with
+	// `user.sign_in_required` when a check is missing or stale, and its details name the missing factor
+	// types in `missing_factors`.
 	AuthAttemptID OptAttemptID `json:"auth_attempt_id"`
 	// The password to set. It must meet the project's password policy, which also refuses a recently used
 	// one.

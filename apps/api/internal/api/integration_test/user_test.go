@@ -521,7 +521,7 @@ func TestGetUserPasswordState(t *testing.T) {
 		require.NoError(t, err)
 		harness.SetProjectSecretOnApiClient(t, offClient, off)
 
-		resp, err := offClient.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: api.UserID(offUser.ID)})
+		resp, err := offClient.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{ProjectID: api.ProjectID(off.ID), UserID: api.UserID(offUser.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UserPasswordState{}, resp, helpers.MustMarshal(t, resp))
 		assert.False(t, resp.(*api.UserPasswordState).Enabled)
@@ -1774,6 +1774,52 @@ func TestChangeMyPassword(t *testing.T) {
 		require.IsType(t, &api.UpdateMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
 
+	t.Run("a first password for a user with a passkey is refused without an attempt", func(t *testing.T) {
+		withPasskey, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  project.ID,
+			SchemaURL:  test_data.UserSchemaURL,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testchangemypassword.passkey@example.com"),
+		})
+		require.NoError(t, err)
+		harness.RegisterPasskey(t, project.ID, withPasskey.ID, "laptop")
+		other, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		other.SetSessionToken(sessionCookieIn(t, project, withPasskey.ID).Value)
+		resp, err := other.UpdateMyPassword(t.Context(),
+			&api.UpdateMyPasswordRequest{NewPassword: "the-first-password"},
+			api.UpdateMyPasswordParams{ProjectID: api.ProjectID(project.ID)},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrUserSignInRequired().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type)))
+	})
+
+	t.Run("a user with a password and several passkeys is asked for proof, not failed", func(t *testing.T) {
+		several, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  project.ID,
+			SchemaURL:  test_data.UserSchemaURL,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testchangemypassword.several@example.com"),
+		})
+		require.NoError(t, err)
+		require.NoError(t, userService.SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: project.ID,
+			UserID:    several.ID,
+			Password:  first,
+		}))
+		harness.RegisterPasskey(t, project.ID, several.ID, "laptop")
+		harness.RegisterPasskey(t, project.ID, several.ID, "phone")
+		other, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		other.SetSessionToken(sessionCookieIn(t, project, several.ID).Value)
+		resp, err := other.UpdateMyPassword(t.Context(),
+			&api.UpdateMyPasswordRequest{CurrentPassword: api.NewOptString(first), NewPassword: "the-second-password"},
+			api.UpdateMyPasswordParams{ProjectID: api.ProjectID(project.ID)},
+		)
+		require.NoError(t, err)
+		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrUserSignInRequired().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type)))
+	})
+
 	t.Run("a user with a password must give it", func(t *testing.T) {
 		resp, err := client.UpdateMyPassword(t.Context(),
 			&api.UpdateMyPasswordRequest{NewPassword: "the-third-password"},
@@ -1873,14 +1919,14 @@ func TestChangeMyPassword(t *testing.T) {
 		resp := change("the-second-password", third)
 		require.IsType(t, &api.UpdateMyPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
 
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/users/me", nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+project.ID+"/users/me", nil)
 		require.NoError(t, err)
 		req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: otherToken})
 		endedResp, err := harness.EnsureHttpClient(t).Do(req)
 		require.NoError(t, err)
 		defer endedResp.Body.Close()
 		assert.Equal(t, http.StatusUnauthorized, endedResp.StatusCode)
-		kept, err := client.GetMyUser(t.Context(), api.GetMyUserParams{})
+		kept, err := client.GetMyUser(t.Context(), api.GetMyUserParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		assert.IsType(t, &api.User{}, kept, helpers.MustMarshal(t, kept))
 	})

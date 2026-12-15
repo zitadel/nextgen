@@ -1521,6 +1521,8 @@ type changePasswordFixture struct {
 	attempt **domain.AuthAttempt
 	// passkeyEnrolled makes the person have an enrolled passkey.
 	passkeyEnrolled *bool
+	// linkEnrolled makes the person have a linked provider account.
+	linkEnrolled *bool
 }
 
 // changeProofAttempt is an attempt of user_1 on sess_own, begun two minutes ago,
@@ -1572,11 +1574,21 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 		return current, readErr
 	}).AnyTimes()
 	passkeyEnrolled := new(bool)
-	stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, database.Filter[domain.UserPasskeyField]) (*domain.UserPasskey, error) {
+	// A person with several passkeys makes a single-row read fail, as the
+	// statements do: only a page read can tell the person has some.
+	stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).Return(nil, database.NewMultipleRowsFoundError(nil)).AnyTimes()
+	stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *database.ListOptions[domain.UserPasskeyField]) (*database.ListResult[*domain.UserPasskey], error) {
 		if *passkeyEnrolled {
-			return &domain.UserPasskey{}, nil
+			return &database.ListResult[*domain.UserPasskey]{Items: []*domain.UserPasskey{{}}}, nil
 		}
-		return nil, database.NewNoRowFoundError(nil)
+		return &database.ListResult[*domain.UserPasskey]{}, nil
+	}).AnyTimes()
+	linkEnrolled := new(bool)
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+		if *linkEnrolled {
+			return &database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{}}}, nil
+		}
+		return &database.ListResult[*domain.IDPIdentityLink]{}, nil
 	}).AnyTimes()
 	attempt := new(*domain.AuthAttempt)
 	*attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)))
@@ -1631,6 +1643,7 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 		passwordErr:     passwordErr,
 		attempt:         attempt,
 		passkeyEnrolled: passkeyEnrolled,
+		linkEnrolled:    linkEnrolled,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1771,6 +1784,47 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 	})
 
 	t.Run("a user with an enrolled passkey proves both factor types in one attempt", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t,
+			domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)),
+			domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)),
+		)
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password for a user with a passkey needs a fresh passkey check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.passkeyEnrolled = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a first password for a user with a passkey is set on a fresh passkey check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)))
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password for a user with a linked provider needs a fresh provider check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.linkEnrolled = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a user with several passkeys changes the password on fresh checks of both factors", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
 		*f.passkeyEnrolled = true

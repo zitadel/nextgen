@@ -28,7 +28,9 @@ type PasswordChangeProofInput struct {
 	// Attempt is the attempt the request names, or nil when it does not exist.
 	Attempt *AuthAttempt
 	// Enrolled lists the factor types the user has enrolled: a password is
-	// AuthCheckTypePassword, a passkey AuthCheckTypePasskey.
+	// AuthCheckTypePassword, a passkey AuthCheckTypePasskey, a linked provider
+	// AuthCheckTypeSSO. A first password has no password to list. Nothing
+	// enrolled means nothing to prove.
 	Enrolled []AuthCheckType
 }
 
@@ -48,7 +50,8 @@ func (p PasswordChangeProof) Holds() bool {
 // DecidePasswordChangeProof decides whether the attempt proves a fresh check of
 // every factor type the user has enrolled, in one attempt (ADR 097 §4.6, rule
 // 1). The attempt must be the caller's own, of their project and user and
-// session, not internal and not expired. Each enrolled type needs a verified
+// session, not internal and not expired; with no enrolled type there is nothing
+// to prove and it holds. Each enrolled type needs a verified
 // check no older than [PersonalAccessTokenSignInWindow] before now, and no older
 // than the attempt's start: checks the session carried into the attempt are
 // older than it, so they never count.
@@ -57,6 +60,9 @@ func (p PasswordChangeProof) Holds() bool {
 // @returns the proof: empty Reason when it holds, otherwise why it does not and
 // which factor types are missing.
 func DecidePasswordChangeProof(in PasswordChangeProofInput) PasswordChangeProof {
+	if len(in.Enrolled) == 0 {
+		return PasswordChangeProof{}
+	}
 	attempt := in.Attempt
 	if !attemptIsUsableForProof(attempt, in) {
 		return PasswordChangeProof{Reason: SignInAttemptUnusable, Missing: slices.Clone(in.Enrolled)}

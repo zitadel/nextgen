@@ -1268,15 +1268,13 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		Now:           s.now(),
 	}
 	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
-	if verifiedPasswordID == "" {
-		return s.ApplyActions(ctx, session, set, others)
-	}
 	proof := &passwordChangeProofAction{
-		ProjectID: projectID,
-		UserID:    userID,
-		SessionID: input.Self.SessionID(),
-		AttemptID: input.AuthAttemptID,
-		Now:       s.now(),
+		ProjectID:   projectID,
+		UserID:      userID,
+		SessionID:   input.Self.SessionID(),
+		AttemptID:   input.AuthAttemptID,
+		HasPassword: verifiedPasswordID != "",
+		Now:         s.now(),
 	}
 	return s.ApplyActions(ctx, session, proof, set, others)
 }
@@ -1885,14 +1883,18 @@ func (l UserStatementsLookup) GetByAttributes(ctx context.Context, projectID str
 // passwordChangeProofAction refuses a self-service password change unless the
 // attempt the request names proves a fresh check of every factor type the user
 // has enrolled, in one attempt (ADR 097 §4.6, rule 1). It runs after the sign-in
-// lock, in the write's transaction, and only for a user who has a password. It
-// gathers the facts and leaves the decision to [domain.DecidePasswordChangeProof].
+// lock, in the write's transaction. A user with a password proves the password
+// and every other enrolled factor; a first password proves the other enrolled
+// factors, and a user with no factor at all proves nothing here. It gathers the
+// facts and leaves the decision to [domain.DecidePasswordChangeProof].
 type passwordChangeProofAction struct {
 	ProjectID string
 	UserID    string
 	SessionID string
 	// AttemptID is the attempt the request names; empty when it names none.
 	AttemptID string
+	// HasPassword is true when the user has a password the change replaces.
+	HasPassword bool
 	// Now is the service clock the window is judged at.
 	Now time.Time
 }
@@ -1910,7 +1912,7 @@ func (a *passwordChangeProofAction) Prepare(context.Context) error { return nil 
 // @returns user.sign_in_required naming the missing factor types, or an internal
 // error when the factors or the attempt cannot be read.
 func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatements) error {
-	enrolled, err := enrolledFactorTypes(ctx, stmts, a.ProjectID, a.UserID)
+	enrolled, err := enrolledFactorTypes(ctx, stmts, a.ProjectID, a.UserID, a.HasPassword)
 	if err != nil {
 		return err
 	}
@@ -1938,24 +1940,45 @@ func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatemen
 	return domain.UserSignInRequiredProof(proof)
 }
 
-// enrolledFactorTypes lists the factor types a user with a password has enrolled:
-// a password, and a passkey when they have one.
+// enrolledFactorTypes lists the factor types a user has enrolled: a password
+// when hasPassword, a passkey when they have at least one, and a linked
+// provider when they have at least one link. A user with several passkeys or
+// links is read with a page of one, so the count never fails the read.
 //
 // @param ctx the transaction's context.
 // @param stmts the statements of the transaction.
 // @param projectID the project the user lives in.
 // @param userID the user.
-// @returns the factor types, or an internal error when the passkeys cannot be read.
-func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, userID string) ([]domain.AuthCheckType, error) {
-	types := []domain.AuthCheckType{domain.AuthCheckTypePassword}
-	_, err := stmts.GetUserPasskey(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-		database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-	))
-	if err == nil {
-		types = append(types, domain.AuthCheckTypePasskey)
-	} else if _, none := errors.AsType[*database.NoRowFoundError](err); !none {
+// @param hasPassword whether the user has a password.
+// @returns the factor types, or an internal error when the factors cannot be read.
+func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, userID string, hasPassword bool) ([]domain.AuthCheckType, error) {
+	var types []domain.AuthCheckType
+	if hasPassword {
+		types = append(types, domain.AuthCheckTypePassword)
+	}
+	passkeys, err := stmts.ListUserPasskeys(ctx, (&database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+		),
+	}).WithLimit(1))
+	if err != nil {
 		return nil, signInReadFault(err, "failed to read the user's passkeys")
+	}
+	if len(passkeys.Items) > 0 {
+		types = append(types, domain.AuthCheckTypePasskey)
+	}
+	links, err := stmts.ListIDPIdentityLinks(ctx, (&database.ListOptions[domain.IDPIdentityLinkField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
+		),
+	}).WithLimit(1))
+	if err != nil {
+		return nil, signInReadFault(err, "failed to read the user's linked accounts")
+	}
+	if len(links.Items) > 0 {
+		types = append(types, domain.AuthCheckTypeSSO)
 	}
 	return types, nil
 }

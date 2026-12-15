@@ -839,11 +839,13 @@ session, and the following rules apply to it:
      those two methods or with a passkey with user verification.
    - Users who have only an external sign-in sign in through the provider again
      ([§4.5](#45-external-sign-in), rule 5).
-   - Implemented for a password change (`PUT /projects/{project_id}/users/me/password`): the attempt
-     named by `auth_attempt_id` must hold a verified check of each enrolled factor
-     type, a password and a passkey when the user has one, each no older than the
-     window and the attempt's start. Each type is required on its own, so a
-     passkey does not stand in for the password. TOTP has no check type yet, so a
+   - Implemented for a password change and a first password (`PUT /projects/{project_id}/users/me/password`):
+     the attempt named by `auth_attempt_id` must hold a verified check of each
+     enrolled factor type (the password when the user has one, a passkey, a linked
+     identity provider), each no older than the window and the attempt's start.
+     Each type is required on its own, so a passkey does not stand in for the
+     password. A user with no factor at all sets a first password on a recent
+     sign-in alone. TOTP has no check type yet, so a
      TOTP enrolment is not required until one exists.
 
 2. Requests to add/remove that arrive before these checks are complete are
