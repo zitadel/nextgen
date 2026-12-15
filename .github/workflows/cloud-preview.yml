@@ -89,6 +89,20 @@ jobs:
           --filter='@zitadel/docs...'
           --filter='@zitadel/website...'
 
+      # Vercel's remote cache over OIDC, as in ci.yml: an app that did not
+      # change restores its build instead of making it again, byte for
+      # byte, so its image's content tag below matches too.
+      - name: Set up Turborepo remote cache
+        id: remote-cache
+        continue-on-error: true
+        uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
+        with:
+          team: ${{ vars.TURBO_TEAM }}
+
+      - name: Use the local cache only without a token
+        if: ${{ steps.remote-cache.outcome != 'success' }}
+        run: echo "TURBO_CACHE=local:rw" >> "$GITHUB_ENV"
+
       # The console at /console with the cloud's add-on, as vercel.json
       # builds it, into the server's embed directory; the Next.js apps as
       # standalone servers.
@@ -138,7 +152,11 @@ jobs:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOY_SA }}
 
-      # Tags are immutable in the registry, so a re-run gets its own.
+      # Each image is tagged by a hash of its build context and arguments,
+      # and one the registry already holds is reused rather than built and
+      # pushed again: an app the pull request did not change costs nothing.
+      # The server's binaries carry the commit, so it is always new. The
+      # pr- prefix puts the tags under the registry's 14-day cleanup.
       - name: Build and push the images
         id: image
         run: |
@@ -146,10 +164,19 @@ jobs:
           push() { # name context [build args...]
             name="$1" context="$2"
             shift 2
-            tag="${REGISTRY}/${name}:${SERVICE}-${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-            docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "$tag" "$context"
-            docker push --quiet "$tag"
-            echo "${name}=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")" >>"$GITHUB_OUTPUT"
+            hash="$( (tar -C "$context" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . && echo "$*") |
+              sha256sum | cut -c1-32)"
+            image="${REGISTRY}/${name}"
+            tag="pr-content-${hash}"
+            if digest="$(gcloud artifacts docker images describe "${image}:${tag}" --format='value(image_summary.digest)' 2>/dev/null)" \
+              && [ -n "$digest" ]; then
+              echo "${name}: unchanged, reusing ${tag}"
+            else
+              docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "${image}:${tag}" "$context"
+              docker push --quiet "${image}:${tag}"
+              digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${image}:${tag}" | sed 's/.*@//')"
+            fi
+            echo "${name}=${image}@${digest}" >>"$GITHUB_OUTPUT"
           }
           push server deploy/cloud/image
           push otel deploy/cloud/otel
