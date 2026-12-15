@@ -1311,14 +1311,18 @@ func (s *userService) recordFailedPasswordCheck(ctx context.Context, self domain
 }
 
 // verifyCurrentPassword checks the password the user has now against the one
-// given, with the project's hasher, so a wrong one changes nothing.
+// given, with the project's hasher, so a wrong one changes nothing. A stored
+// hash that cannot be read is not a wrong password: it answers an internal
+// error, so the user is not told their password is wrong and no failed check
+// is recorded for it.
 //
 // @param ctx the request context.
 // @param projectID the project the user lives in, which picks the hasher.
 // @param current the password the user has now.
 // @param password the password the caller gave.
-// @returns domain.ErrUserPasswordInvalid when it does not match, or the error of
-// the hasher or the verification.
+// @returns domain.ErrUserPasswordInvalid when it does not match, an internal
+// error when the stored hash cannot be read, or the error of the hasher or the
+// verification.
 func (s *userService) verifyCurrentPassword(ctx context.Context, projectID string, current *domain.UserPassword, password string) error {
 	hasher, err := s.hashers.HasherForProject(ctx, projectID)
 	if err != nil {
@@ -1332,6 +1336,13 @@ func (s *userService) verifyCurrentPassword(ctx context.Context, projectID strin
 		verifyErr = nil // the password matched; the new one replaces it anyway
 	}
 	endVerify(&verifyErr)
+	if errors.Is(verifyErr, domain.ErrUserPasswordInvalid()) && !errors.Is(verifyErr, crypto.ErrHashMismatch) {
+		// Verify answers every error it does not classify as a wrong password. The
+		// cause is kept without the refusal, so the change path does not count it.
+		var refusal domain.Error
+		errors.As(verifyErr, &refusal)
+		return domain.ErrInternal(refusal.Parent).WithMessage("failed to verify the current password")
+	}
 	return verifyErr
 }
 

@@ -1637,6 +1637,17 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.Equal(t, "sess_own", *(*recorded)[0].SessionID)
 	})
 
+	t.Run("a stored hash that cannot be read answers an internal error and records no failed check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, crypto.ErrInvalidHash, "")
+		recorded := f.records()
+
+		err := f.change(t)
+		assert.ErrorIs(t, err, domain.ErrInternal(nil))
+		assert.NotErrorIs(t, err, domain.ErrUserPasswordInvalid())
+		assert.Empty(t, *recorded)
+	})
+
 	t.Run("a blank current password is refused without a check and records nothing", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, crypto.ErrHashMismatch, "")
