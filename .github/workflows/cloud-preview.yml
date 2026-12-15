@@ -197,8 +197,8 @@ jobs:
             --labels="pr=${PR},commit=${COMMIT:0:12}" \
             --container=router --image="$SERVER_IMAGE" --command=nextgen-router \
               --port=8080 --cpu=0.5 --memory=256Mi \
-              --depends-on=server,cloud-functions,docs,website \
-              --set-env-vars="ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
+              --depends-on=server,cloud-functions,docs,website,otel \
+              --set-env-vars="${otlp},ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
             --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
               --depends-on=otel \
               --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \

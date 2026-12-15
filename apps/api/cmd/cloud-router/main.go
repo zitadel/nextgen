@@ -18,15 +18,25 @@
 // segment before it optional. A source outside that subset stops the router
 // at start rather than misroute.
 //
+// With OTEL_EXPORTER_OTLP_ENDPOINT set (the previews' collector sidecar,
+// deploy/cloud/otel), each request is a server span named after the rule
+// that matched, with the service it went to, and the request to that
+// service a client span under it, whose context travels on as traceparent:
+// the trace starts here and runs through the server or the Next.js app.
+// Request metrics per route go the same way.
+//
 // Configuration, from the environment:
 //
 //	PORT              the port to listen on (8080)
 //	ROUTER_CONFIG     the vercel.json to read (/etc/nextgen/vercel.json)
 //	ROUTER_SERVICES   service=URL pairs, comma-separated, such as
 //	                  server=http://127.0.0.1:8081,docs=http://127.0.0.1:3003
+//	OTEL_*            OpenTelemetry's own variables (service name
+//	                  zitadel.router unless OTEL_SERVICE_NAME names another)
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,20 +46,89 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"os/signal"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/resource"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	shutdown, err := setupTelemetry(ctx)
+	if err != nil {
+		log.Fatalf("router: telemetry: %v", err)
+	}
 	router, err := load(envOr("ROUTER_CONFIG", "/etc/nextgen/vercel.json"), os.Getenv("ROUTER_SERVICES"))
 	if err != nil {
 		log.Fatalf("router: %v", err)
 	}
 	addr := ":" + envOr("PORT", "8080")
 	log.Printf("router: listening on %s, services %s", addr, strings.Join(router.serviceNames(), ", "))
-	srv := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
-	log.Fatal(srv.ListenAndServe())
+	srv := &http.Server{
+		Addr: addr,
+		// The span starts as the method alone; ServeHTTP names it after
+		// the rule that matched.
+		Handler:           otelhttp.NewHandler(router, "router", otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method })),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	go func() {
+		<-ctx.Done()
+		// Cloud Run gives a stopping instance 10 s.
+		done, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(done)
+		shutdown(done)
+	}()
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+// setupTelemetry exports spans and metrics over OTLP/HTTP when
+// OTEL_EXPORTER_OTLP_ENDPOINT names a collector, and only propagates
+// trace context otherwise. The exporters read the OTEL_* variables
+// themselves.
+func setupTelemetry(ctx context.Context) (func(context.Context), error) {
+	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
+	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" {
+		return func(context.Context) {}, nil
+	}
+	if os.Getenv("OTEL_SERVICE_NAME") == "" {
+		_ = os.Setenv("OTEL_SERVICE_NAME", "zitadel.router")
+	}
+	res, err := resource.New(ctx, resource.WithFromEnv(), resource.WithTelemetrySDK())
+	if err != nil {
+		return nil, err
+	}
+	spans, err := otlptracehttp.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	metrics, err := otlpmetrichttp.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(spans))
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metrics)))
+	otel.SetTracerProvider(tp)
+	otel.SetMeterProvider(mp)
+	return func(ctx context.Context) {
+		_ = tp.Shutdown(ctx)
+		_ = mp.Shutdown(ctx)
+	}, nil
 }
 
 func envOr(key, fallback string) string {
@@ -88,12 +167,14 @@ type condition struct {
 }
 
 type redirect struct {
+	raw         string
 	source      *regexp.Regexp
 	destination string
 	status      int
 }
 
 type rewrite struct {
+	raw     string
 	source  *regexp.Regexp
 	host    string // empty for any host
 	service string
@@ -174,7 +255,7 @@ func newRouter(data []byte, upstreams map[string]*url.URL) (*Router, error) {
 		if d.Permanent {
 			status = http.StatusPermanentRedirect
 		}
-		r.redirects = append(r.redirects, redirect{source: re, destination: d.Destination, status: status})
+		r.redirects = append(r.redirects, redirect{raw: d.Source, source: re, destination: d.Destination, status: status})
 	}
 	for _, w := range c.Rewrites {
 		var dest struct {
@@ -190,7 +271,7 @@ func newRouter(data []byte, upstreams map[string]*url.URL) (*Router, error) {
 		if err != nil {
 			return nil, err
 		}
-		rule := rewrite{source: re, service: dest.Service}
+		rule := rewrite{raw: w.Source, source: re, service: dest.Service}
 		for _, cond := range w.Has {
 			if cond.Type != "host" || rule.host != "" {
 				return nil, fmt.Errorf("rewrite %s: only one host condition is supported", w.Source)
@@ -215,6 +296,9 @@ func (r *Router) serviceNames() []string {
 
 func (r *Router) proxy(target *url.URL) http.Handler {
 	return &httputil.ReverseProxy{
+		// A client span per request to a service, whose context the
+		// request carries on as traceparent.
+		Transport: otelhttp.NewTransport(http.DefaultTransport),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			// The service sees the host the browser asked for, as on
@@ -248,8 +332,10 @@ func (r *Router) setHeaders(h http.Header, path string) {
 
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	path := req.URL.Path
+	span := trace.SpanFromContext(req.Context())
 	for _, d := range r.redirects {
 		if m := d.source.FindStringSubmatch(path); m != nil {
+			name(span, req, d.raw, "redirect")
 			location := expand(d.destination, d.source, m)
 			if req.URL.RawQuery != "" && !strings.Contains(location, "?") {
 				location += "?" + req.URL.RawQuery
@@ -268,12 +354,24 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			continue
 		}
 		if rule.source.MatchString(path) {
+			name(span, req, rule.raw, rule.service)
 			r.proxies[rule.service].ServeHTTP(w, req)
 			return
 		}
 	}
+	name(span, req, "", "none")
 	r.setHeaders(w.Header(), path)
 	http.NotFound(w, req)
+}
+
+// name names a request's span after the rule that matched, as a route,
+// and records where the request went.
+func name(span trace.Span, req *http.Request, route, service string) {
+	if route != "" {
+		span.SetName(req.Method + " " + route)
+		span.SetAttributes(attribute.String("http.route", route))
+	}
+	span.SetAttributes(attribute.String("zitadel.router.service", service))
 }
 
 // expand replaces each :name of a redirect's destination with what the

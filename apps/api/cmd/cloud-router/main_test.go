@@ -8,7 +8,16 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 // backend answers with its name, the path and the host it was asked for.
@@ -181,5 +190,49 @@ func TestParseServices(t *testing.T) {
 		if _, err := parseServices(bad); err == nil {
 			t.Errorf("%q parsed; want an error", bad)
 		}
+	}
+}
+
+func TestRouterTracesARequestThroughToItsService(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	otel.SetTracerProvider(tp)
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	t.Cleanup(func() { otel.SetTracerProvider(noop.NewTracerProvider()) })
+
+	var traceparent string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		traceparent = r.Header.Get("Traceparent")
+	}))
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	router, err := newRouter([]byte(`{"rewrites": [{"source": "/api/(.*)", "destination": {"service": "server"}}]}`),
+		map[string]*url.URL{"server": u})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := otelhttp.NewHandler(router, "router")
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/users", nil))
+
+	var server sdktrace.ReadOnlySpan
+	for _, span := range recorder.Ended() {
+		if span.SpanKind() == trace.SpanKindServer {
+			server = span
+		}
+	}
+	if server == nil || server.Name() != "GET /api/(.*)" {
+		t.Fatalf("server span %v, want one named GET /api/(.*)", server)
+	}
+	found := false
+	for _, kv := range server.Attributes() {
+		if kv.Key == "zitadel.router.service" && kv.Value.AsString() == "server" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("server span lacks zitadel.router.service=server: %v", server.Attributes())
+	}
+	if !strings.Contains(traceparent, server.SpanContext().TraceID().String()) {
+		t.Errorf("the service got traceparent %q, not in trace %s", traceparent, server.SpanContext().TraceID())
 	}
 }
