@@ -60,10 +60,14 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
-	if err := a.attempts.CheckRequirements(ctx, attempt, false); err != nil {
+	// The attempt may be the request's cached one, which Handoff reads next:
+	// this report-only evaluation works on a copy so its decision stays here
+	// and the handoff evaluates, and records, its own.
+	view := *attempt
+	if err := a.attempts.CheckRequirements(ctx, &view, false); err != nil {
 		return false, err
 	}
-	return !attempt.IsExpired() && !attempt.IsHandedOff() && attempt.IsCompleted(), nil
+	return !view.IsExpired() && !view.IsHandedOff() && view.IsCompleted(), nil
 }
 
 func (a *FlowAuthAttempts) SubmitIdentifier(ctx context.Context, in flowengine.SubmitIdentifierInput) (string, error) {

@@ -1510,3 +1510,52 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
 	})
 }
+
+// Within one Submit the flow asks whether the attempt completed and then
+// hands it off, both on the request's cached attempt. The report-only check
+// must not decide for the handoff: the handoff evaluates again and records
+// the denial it refuses on, exactly once.
+func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptCache(t *testing.T) {
+	const releaseID, policyRevID = "rel-1", "polrev-1"
+	ctrl := gomock.NewController(t)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	var denials int
+	// Registered before the services' catch-all InsertEvent so it sees every event.
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		if ev.EventType == domain.EventTypePolicyEvaluateDenied {
+			denials++
+		}
+		return nil
+	}).AnyTimes()
+	// One read: Completed and Handoff share the cached attempt.
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+		Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil).
+		Times(1)
+	stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(&domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID},
+	}}, nil).AnyTimes()
+	stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+		Return(&domain.Policy{ID: "pol-1", Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(`{"mfa_enabled": true}`)}, nil).AnyTimes()
+
+	pool := mocks.NewMockPool(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	db := service.NewPool(pool)
+	engine, err := policy.New()
+	require.NoError(t, err)
+	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
+	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), recorder), domain.OperationAuthAttemptHandOff)
+	require.NoError(t, err)
+	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, requirements)
+	flowAttempts := service.NewFlowAuthAttempts(attempts, db, nil, nil)
+
+	ctx := service.WithRequestAttemptCache(t.Context())
+	completed, err := flowAttempts.Completed(ctx, "proj", "att-1")
+	require.NoError(t, err)
+	assert.False(t, completed, "a password alone does not meet mfa_enabled")
+	assert.Zero(t, denials, "a report-only check records nothing")
+
+	got, err := attempts.Handoff(ctx, service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+	assert.Nil(t, got)
+	require.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Equal(t, 1, denials, "the handoff records the denial it refuses on")
+}
