@@ -419,6 +419,36 @@ describe("platform team role rm", () => {
   });
 });
 
+describe("platform team member rm, for the team's last admin", () => {
+  it("is refused, suggesting to make another member the admin", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aPlatformTeamMember(server);
+    server.use(
+      http.delete(`${SERVER}/api/v1/platform/teams/team_1/memberships/user_1`, () =>
+        HttpResponse.json(
+          { code: "team.last_admin", message: "the team would be left without an admin" },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "member",
+      "rm",
+      "team_1",
+      "user_1",
+      "--force",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res).toFailWith("E_CONFLICT");
+    expect(res).toSuggestOnly(`platform team role set Support '<user>' admin --cwd ${dir}`);
+  });
+});
+
 describe("ZITADEL_TOKEN", () => {
   it("acts as you without a sign-in", async ({ server, dir }) => {
     const credentials = platformAdmins(server);

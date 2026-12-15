@@ -151,7 +151,9 @@ move in the same release.
   customer project is one of that project's tenants and needs roles of its
   own, which these are not; the path under `/projects/{project_id}/teams/...`
   answers `404`. The CLI has `zitadel platform team role get|set|rm` and no
-  `zitadel team role`.
+  `zitadel team role`. A bootstrap user file makes its user the admin only
+  of a platform team, and a migration revokes the team roles an older server
+  gave on a customer project's team.
 - On the platform project nobody but an operator takes a user out of the
   personal team sign-up gave them or deactivates one, and no team takes a
   name of the form personal teams get. A person creates teams without a role
