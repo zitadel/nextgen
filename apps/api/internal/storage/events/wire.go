@@ -23,6 +23,34 @@ var roleAssignmentOfGrantEvent = map[domain.EventType]domain.EventType{
 	"authz.revoked": domain.EventTypeRoleAssignmentDeleted,
 }
 
+// StoredEventTypes is what a filter on the event types named must match in
+// storage: those types and, beside a role assignment type, the grant event
+// name it was stored under before the rename. MarshalWire reads such an event
+// as the role assignment event it is, so a filter on the new name finds it
+// too. Each type is named once, in the order first named.
+func StoredEventTypes(types []string) []string {
+	if len(types) == 0 {
+		return types
+	}
+	stored := make([]string, 0, len(types))
+	seen := make(map[string]bool, len(types))
+	add := func(eventType string) {
+		if !seen[eventType] {
+			seen[eventType] = true
+			stored = append(stored, eventType)
+		}
+	}
+	for _, eventType := range types {
+		add(eventType)
+		for grant, renamed := range roleAssignmentOfGrantEvent {
+			if string(renamed) == eventType {
+				add(string(grant))
+			}
+		}
+	}
+	return stored
+}
+
 // MarshalWire encodes a domain event as the documented OpenAPI Event JSON
 // shape (snake_case). OccurredAtWait is an insert-only hint and is omitted.
 func MarshalWire(e *domain.Event) ([]byte, error) {
