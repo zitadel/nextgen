@@ -19,5 +19,6 @@ properties:
     type: string
     format: date-time
     description: |
-      The timestamp when the passkey last signed the user in. Absent when
-      it has never been used.
+      The timestamp when the passkey last signed the user in. Registering the
+      passkey does not set it, only a later sign-in with it does. Absent until
+      then.
