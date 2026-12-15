@@ -1,0 +1,326 @@
+{
+  "routes": [
+    {
+      "source": "/console",
+      "matches": [
+        {
+          "full": "/console"
+        }
+      ],
+      "redirect": {
+        "path": "/console/",
+        "permanent": true
+      }
+    },
+    {
+      "source": "/ui/console",
+      "matches": [
+        {
+          "full": "/ui/console"
+        }
+      ],
+      "redirect": {
+        "path": "/console/",
+        "permanent": false
+      }
+    },
+    {
+      "source": "/ui/console/:path(.*)",
+      "matches": [
+        {
+          "prefix": "/ui/console/"
+        }
+      ],
+      "redirect": {
+        "prefix": "/console/",
+        "permanent": false
+      }
+    },
+    {
+      "source": "/changelog/",
+      "matches": [
+        {
+          "full": "/changelog/"
+        }
+      ],
+      "redirect": {
+        "path": "/changelog",
+        "permanent": true
+      }
+    },
+    {
+      "source": "/api/(.*)",
+      "matches": [
+        {
+          "prefix": "/api/"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/console/runtime.json",
+      "matches": [
+        {
+          "full": "/console/runtime.json"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/console/(.*)",
+      "matches": [
+        {
+          "prefix": "/console/"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/telemetry/mixpanel/(.*)",
+      "matches": [
+        {
+          "prefix": "/telemetry/mixpanel/"
+        }
+      ],
+      "service": "cloud-functions"
+    },
+    {
+      "source": "/docs",
+      "matches": [
+        {
+          "full": "/docs"
+        }
+      ],
+      "service": "docs"
+    },
+    {
+      "source": "/docs/(.*)",
+      "matches": [
+        {
+          "prefix": "/docs/"
+        }
+      ],
+      "service": "docs"
+    },
+    {
+      "source": "/cloud/(.*)",
+      "matches": [
+        {
+          "prefix": "/cloud/"
+        }
+      ],
+      "service": "cloud-functions"
+    },
+    {
+      "source": "/livez",
+      "matches": [
+        {
+          "full": "/livez"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/readyz",
+      "matches": [
+        {
+          "full": "/readyz"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/csp-report",
+      "matches": [
+        {
+          "full": "/csp-report"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/cron/events-retention",
+      "matches": [
+        {
+          "full": "/cron/events-retention"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/cron/jobs",
+      "matches": [
+        {
+          "full": "/cron/jobs"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/idp/:slug/callback",
+      "matches": [
+        {
+          "template": "/idp/{slug}/callback"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/__nextgen/idp/:slug/callback",
+      "matches": [
+        {
+          "template": "/__nextgen/idp/{slug}/callback"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/oauth/(.*)",
+      "matches": [
+        {
+          "prefix": "/oauth/"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*)",
+      "matches": [
+        {
+          "prefix": "/.well-known/oauth-authorization-server/"
+        },
+        {
+          "prefix": "/.well-known/oauth-protected-resource/"
+        }
+      ],
+      "service": "server"
+    },
+    {
+      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|role_assignments|idps|platform|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
+      "matches": [
+        {
+          "full": "/auth_attempts"
+        },
+        {
+          "prefix": "/auth_attempts/"
+        },
+        {
+          "full": "/branding"
+        },
+        {
+          "prefix": "/branding/"
+        },
+        {
+          "full": "/deployments"
+        },
+        {
+          "prefix": "/deployments/"
+        },
+        {
+          "full": "/events"
+        },
+        {
+          "prefix": "/events/"
+        },
+        {
+          "full": "/flow"
+        },
+        {
+          "prefix": "/flow/"
+        },
+        {
+          "full": "/flow_definitions"
+        },
+        {
+          "prefix": "/flow_definitions/"
+        },
+        {
+          "full": "/role_assignments"
+        },
+        {
+          "prefix": "/role_assignments/"
+        },
+        {
+          "full": "/idps"
+        },
+        {
+          "prefix": "/idps/"
+        },
+        {
+          "full": "/platform"
+        },
+        {
+          "prefix": "/platform/"
+        },
+        {
+          "full": "/policies"
+        },
+        {
+          "prefix": "/policies/"
+        },
+        {
+          "full": "/projects"
+        },
+        {
+          "prefix": "/projects/"
+        },
+        {
+          "full": "/releases"
+        },
+        {
+          "prefix": "/releases/"
+        },
+        {
+          "full": "/schemas"
+        },
+        {
+          "prefix": "/schemas/"
+        },
+        {
+          "full": "/sessions"
+        },
+        {
+          "prefix": "/sessions/"
+        },
+        {
+          "full": "/teams"
+        },
+        {
+          "prefix": "/teams/"
+        },
+        {
+          "full": "/users"
+        },
+        {
+          "prefix": "/users/"
+        },
+        {
+          "full": "/variables"
+        },
+        {
+          "prefix": "/variables/"
+        }
+      ],
+      "service": "server"
+    }
+  ],
+  "default_service": "website",
+  "headers": [
+    {
+      "key": "X-Content-Type-Options",
+      "value": "nosniff"
+    },
+    {
+      "key": "Referrer-Policy",
+      "value": "strict-origin-when-cross-origin"
+    },
+    {
+      "key": "X-Frame-Options",
+      "value": "DENY"
+    },
+    {
+      "key": "Permissions-Policy",
+      "value": "camera=(), microphone=(), geolocation=()"
+    }
+  ]
+}

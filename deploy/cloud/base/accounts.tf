@@ -49,7 +49,7 @@ resource "google_service_account_iam_member" "tf_apply_wif" {
 # tf-plan reads, never writes. Viewer does not read secret values.
 resource "google_project_iam_member" "tf_plan" {
   for_each = {
-    for pair in setproduct([local.infra.id, local.preview.id], ["roles/viewer", "roles/iam.securityReviewer"]) :
+    for pair in setproduct([local.infra.id, local.preview.id, local.staging.id], ["roles/viewer", "roles/iam.securityReviewer"]) :
     "${pair[0]}/${pair[1]}" => { project = pair[0], role = pair[1] }
   }
 
@@ -68,7 +68,7 @@ resource "google_storage_bucket_iam_member" "tf_plan_state" {
 # Owner on purpose. The guard is who can use it: infra.yml, on main, in the
 # infra environment. No role on production until production starts.
 resource "google_project_iam_member" "tf_apply" {
-  for_each = toset([local.infra.id, local.preview.id])
+  for_each = toset([local.infra.id, local.preview.id, local.staging.id])
 
   project = each.value
   role    = "roles/owner"
