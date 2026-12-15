@@ -61,7 +61,7 @@ resource "google_service_account_iam_member" "gh_preview_deploy_acts_as_preview_
   member             = google_service_account.gh_preview_deploy.member
 }
 
-# The migrator's URL. Its value is set by set-preview-db-password.sh, never
+# The migrator's URL. Its value is set by set-secrets.sh preview, never
 # by OpenTofu, so the state never holds it.
 resource "google_secret_manager_secret" "preview_db_migrator_url" {
   project   = local.preview.id
@@ -78,7 +78,7 @@ resource "google_secret_manager_secret" "preview_db_migrator_url" {
   depends_on = [google_project_service.preview]
 }
 
-# What every preview server starts with. set-preview-app-secrets.sh sets the
+# What every preview server starts with. set-secrets.sh preview sets the
 # values, never OpenTofu. Previews share them: any PR's code can read them,
 # so they protect nothing but test data.
 resource "google_secret_manager_secret" "preview_app" {

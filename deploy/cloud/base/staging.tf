@@ -92,7 +92,7 @@ resource "google_artifact_registry_repository_iam_member" "cloud_reader_staging_
   depends_on = [google_project_service.staging]
 }
 
-# What the staging server starts with. set-staging-secrets.sh sets the
+# What the staging server starts with. set-secrets.sh staging sets the
 # values, never OpenTofu, so the state holds none of them.
 resource "google_secret_manager_secret" "staging" {
   for_each = toset([

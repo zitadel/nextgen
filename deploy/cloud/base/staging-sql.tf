@@ -82,7 +82,7 @@ resource "google_sql_database_instance" "staging" {
 }
 
 # The server's database. The `migrator` login is made by
-# set-staging-secrets.sh: a password here would sit in the state.
+# set-secrets.sh staging: a password here would sit in the state.
 resource "google_sql_database" "staging" {
   project  = local.staging.id
   instance = google_sql_database_instance.staging.name

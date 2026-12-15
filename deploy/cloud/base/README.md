@@ -27,8 +27,9 @@ repository's numeric id, and `tf-plan` / `tf-apply` accept `infra.yml` on
 
 Secret values, state, firewall rules that name a customer or an address, and
 access grants for one person. Scripts set the secret values, so the state
-never holds them: `set-preview-db-password.sh` the migrator login,
-`set-preview-app-secrets.sh` the previews' master key and root admin.
+never holds them: `set-secrets.sh preview|staging` sets the migrator login,
+the master key and the root admin, all at once after the first apply and
+one part at a time later (`--only db|app|admin`).
 
 Previews themselves are deployed by
 [`cloud-preview.yml`](../../../.github/workflows/cloud-preview.yml) from the
@@ -58,8 +59,6 @@ Cloud Logging through stdout.
   `docs/_next/static`, `console/assets`) in a bucket that the load balancer
   serves those prefixes from, so an open tab of an older deploy still finds
   its chunks. `cloud-staging.yml` uploads before it rolls the services.
-- `set-staging-secrets.sh` fills the secrets once after the first apply;
-  later it rotates one part at a time (`--only db|app|admin`).
 
 ## Running it by hand
 
