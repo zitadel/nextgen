@@ -142,9 +142,10 @@ policy later.
     call answers `401`, and the person creates a new PAT (from a session,
     after a recent sign-in, §5).
   - **An account with no password** (passkeys only, or an identity provider)
-    has one such event, removing a passkey: no operation removes a link to an
-    identity provider yet (#884). Its owner also ends PATs by revoking them, an
-    administrator by deactivating the account. When that operation exists,
+    has one such event if it has a passkey, removing it, and none otherwise: no
+    operation removes a link to an identity provider yet (#884). Its owner also
+    ends PATs by revoking them, an administrator by deactivating the account.
+    When that operation exists,
     removing a link ends the person's PATs the same way. Removing a passkey or
     a link ends them whether or not it was the last one: taking a way of signing in
     away is what a person does about a lost device or a taken-over provider
