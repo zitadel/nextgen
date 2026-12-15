@@ -12,6 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
+	"github.com/zitadel/nextgen/internal/storage/dialect/compare"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
 )
@@ -108,8 +109,12 @@ FROM unnest(
 
 	userQuery = `SELECT ` + userColumns + ` FROM zitadel_nextgen.users`
 
-	userPageOpen  = `WITH page AS MATERIALIZED (SELECT _p.*, ROW_NUMBER() OVER () AS _ord FROM (`
-	userPageClose = `) _p) SELECT p.project_id, p.schema_url, p.id, p.lifecycle_owner_team_id, p.status, p.created_at, p.updated_at, `
+	// userPageOpen and userPageOpenEnd frame the window that numbers the page's
+	// rows: writeUserPageOpen puts the page's own order between them, so the
+	// numbering does not rest on the window seeing rows in input order.
+	userPageOpen    = `WITH page AS MATERIALIZED (SELECT _p.*, ROW_NUMBER() OVER (`
+	userPageOpenEnd = `) AS _ord FROM (`
+	userPageClose   = `) _p) SELECT p.project_id, p.schema_url, p.id, p.lifecycle_owner_team_id, p.status, p.created_at, p.updated_at, `
 
 	userPageAllAttrsExpr = `COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
 		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id), '[]'::json)`
@@ -117,7 +122,10 @@ FROM unnest(
 		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id AND ua.key = ANY(`
 	userPageKeyedAttrsClose = `::text[])), '[]'::json)`
 
-	userPageTeamsOpen = `, COALESCE((SELECT json_agg(json_build_object('team_id', sub.team_id, 'team_name', sub.name, 'status', sub.status, 'created_at', sub.created_at, 'updated_at', sub.updated_at) ORDER BY sub.name, sub.team_id) FROM (SELECT m.team_id, t.name, m.status, m.created_at, m.updated_at FROM zitadel_nextgen.team_memberships m JOIN zitadel_nextgen.teams t ON t.project_id = m.project_id AND t.id = m.team_id WHERE m.project_id = p.project_id AND m.user_id = p.id AND m.status = ANY(`
+	// userPageTeamsOpen renders each membership's timestamps as RFC 3339 in UTC:
+	// json_build_object would write a timestamptz in the session's TimeZone, and
+	// decoding the JSON bypasses the pool's UTC scan location.
+	userPageTeamsOpen = `, COALESCE((SELECT json_agg(json_build_object('team_id', sub.team_id, 'team_name', sub.name, 'status', sub.status, 'created_at', to_char(sub.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'updated_at', to_char(sub.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) ORDER BY sub.name, sub.team_id) FROM (SELECT m.team_id, t.name, m.status, m.created_at, m.updated_at FROM zitadel_nextgen.team_memberships m JOIN zitadel_nextgen.teams t ON t.project_id = m.project_id AND t.id = m.team_id WHERE m.project_id = p.project_id AND m.user_id = p.id AND m.status = ANY(`
 	userPageTeamsMid  = `::text[]) ORDER BY t.name, m.team_id LIMIT `
 	userPageTeamsEnd  = `) sub), '[]'::json)`
 
@@ -432,7 +440,7 @@ func (us userStatements) GetUser(ctx context.Context, filter database.Filter[dom
 	}
 
 	var compiler statementCompiler
-	compiler.WriteString(userPageOpen)
+	writeUserPageOpen(&compiler, database.OrderBy[domain.UserField]{})
 	compiler.WriteString(userQuery)
 	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
@@ -530,7 +538,7 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 			return us.searchUsers(ctx, readFilter, filter.Pagination, opts, limit)
 		}
 		var compiler statementCompiler
-		compiler.WriteString(userPageOpen)
+		writeUserPageOpen(&compiler, filter.Pagination.OrderBy)
 		compiler.WriteString(userQuery)
 		hasWhere, err := writeUserQueryBody(&compiler, readFilter, opts)
 		if err != nil {
@@ -937,6 +945,28 @@ func (us userStatements) hydrateUserOwnerTeams(ctx context.Context, groups []v2u
 		}
 	}
 	return nil
+}
+
+// writeUserPageOpen opens the page CTE with a window ordered like the inner
+// query, so _ord, and the cursor read from the page's last row, follow the
+// page's order by definition. The order names plain users columns only
+// (EnsureOrderable refuses the computed ones), which the inner select carries.
+func writeUserPageOpen(compiler *statementCompiler, orderBy database.OrderBy[domain.UserField]) {
+	compiler.WriteString(userPageOpen)
+	for i, column := range orderBy.Columns {
+		if i == 0 {
+			compiler.WriteString("ORDER BY ")
+		} else {
+			compiler.WriteString(", ")
+		}
+		compiler.WriteString("_p.")
+		compiler.WriteString(userSchema.SQLName(column))
+		if orderBy.Direction == database.OrderDesc {
+			compiler.WriteString(" DESC")
+		}
+		compare.WriteNullsOrder(compiler, column, orderBy.Direction, userSchema)
+	}
+	compiler.WriteString(userPageOpenEnd)
 }
 
 func writeUserPageHydration(compiler *statementCompiler, opts service.UserQueryOptions) {
