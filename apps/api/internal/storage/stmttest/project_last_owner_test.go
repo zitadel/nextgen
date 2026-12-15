@@ -422,6 +422,29 @@ func TestUserStatements_LockUserForDeleteHoldsOffAnAdd(t *testing.T) {
 	})
 }
 
+// A person's team creates take turns: the second LockUserForTeamCreate waits
+// until the first transaction commits, so the team limit counted after it
+// sees the first's team.
+func TestUserStatements_LockUserForTeamCreateTakesTurns(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		assert.ErrorIs(t, d.stmts.LockUserForTeamCreate(t.Context(), home, "usr-missing-"+suffix), new(database.NoRowFoundError))
+
+		userID := "usr-team-create-" + suffix
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "creator")))
+		lock := func(ctx context.Context, stmts service.AllStatements) error {
+			return stmts.LockUserForTeamCreate(ctx, home, userID)
+		}
+		err := waitsForCommit(t, d, lock, func(ctx context.Context) error {
+			return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				return lock(ctx, tx.Statements())
+			})
+		})
+		require.NoError(t, err)
+	})
+}
+
 // assertMembershipRemoved asserts that the user's membership of the team was
 // removed and that the user is left with no membership edge.
 func assertMembershipRemoved(t *testing.T, d dialect, projectID, teamID, userID string) {

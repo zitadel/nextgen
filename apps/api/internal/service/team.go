@@ -38,6 +38,13 @@ type CreateTeamInput struct {
 	// platform project without a role there manages it as its team admin
 	// (ADR 101), so a team without one would be nobody's.
 	FirstAdmin string
+	// TeamLimit, when above zero, refuses the create when FirstAdmin is
+	// already an active member of that many teams of the project
+	// (domain.AuthzRefusalTeamLimit). The count runs in the create's
+	// transaction with FirstAdmin's user row held, so a person's concurrent
+	// creates are counted one after the other and cannot pass the limit
+	// together.
+	TeamLimit int
 }
 
 func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *domain.Team, err error) {
@@ -50,6 +57,11 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 	}
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if input.FirstAdmin != "" && input.TeamLimit > 0 {
+			if err := requireUnderTeamLimit(ctx, tx.Statements(), model.ProjectID, input.FirstAdmin, input.TeamLimit); err != nil {
+				return err
+			}
+		}
 		if err := tx.Statements().CreateTeam(ctx, model); err != nil {
 			return err
 		}
@@ -109,6 +121,43 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 		return nil, domain.ErrInternal(err).WithMessage("failed to create team")
 	}
 	return model, nil
+}
+
+// requireUnderTeamLimit holds userID's user row for the rest of the
+// transaction, then refuses when they are an active member of limit teams of
+// projectID or more. Holding the row first makes a second create by the same
+// person wait for this one's commit, and then count its team.
+func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, userID string, limit int) error {
+	if err := stmts.LockUserForTeamCreate(ctx, projectID, userID); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			// The person was deleted while signed in.
+			return domain.ErrTeamPermissionDenied()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to hold the person's teams")
+	}
+	page, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
+			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
+			database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+		),
+		Pagination: database.Page[domain.TeamMembershipField]{
+			Limit: uint32(limit),
+			OrderBy: database.OrderBy[domain.TeamMembershipField]{
+				Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldTeamID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to count the person's teams")
+	}
+	if len(page.Items) >= limit {
+		return domain.ErrTeamPermissionDenied().
+			WithMessage("you are a member of as many teams as a person creates teams up to: leave one first").
+			WithDetails(domain.AuthzRefusalDetails{Reason: domain.AuthzRefusalTeamLimit})
+	}
+	return nil
 }
 
 func (s *TeamService) Get(ctx context.Context, projectID string, teamID string) (_ *domain.Team, err error) {

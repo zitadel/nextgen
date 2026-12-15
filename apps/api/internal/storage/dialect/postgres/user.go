@@ -187,7 +187,11 @@ WHERE project_id = $1 AND user_id = $2
 	// no session or membership naming the user is written until the delete
 	// commits.
 	lockUserForDeleteStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
-	lockUserSessionsStmt  = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
+	// FOR NO KEY UPDATE conflicts with itself, so a person's team creates
+	// take turns, and not with the FOR KEY SHARE a foreign key check takes,
+	// so sessions and memberships naming the user are still written.
+	lockUserForTeamCreateStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR NO KEY UPDATE`
+	lockUserSessionsStmt      = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
 	// Lock every membership row, including already-removed ones: a concurrent
 	// AddMember can reactivate a removed membership, and that status-only
 	// update must wait for this lock so DeleteUserByID either records the
@@ -683,6 +687,12 @@ func (us userStatements) LockUser(ctx context.Context, projectID, userID string)
 func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userID string) error {
 	var locked string
 	return wrapError(us.client.QueryRow(ctx, lockUserForDeleteStmt, projectID, userID).Scan(&locked))
+}
+
+// LockUserForTeamCreate implements [service.UserStatements].
+func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserForTeamCreateStmt, projectID, userID).Scan(&locked))
 }
 
 // LockUserAccess implements [service.UserStatements]. The caller holds the
