@@ -1266,8 +1266,10 @@ An app that uses the session API makes the calls of the login page itself.
 [A.5](#a5-session-api) shows them.
 
 On the login page, the flow shows a step for each method that
-`required_factors` lists. This ADR does not decide how a flow definition
-provides the steps for a list.
+`required_factors` lists. Before the first check, the flow definition
+provides these steps. After the first check, the engine provides them as the
+`authentication_requirements` step
+([ADR 101](101-login-flow-follows-authentication-requirements.md)).
 
 ### A.1 Sign-In
 
@@ -1290,7 +1292,7 @@ sequenceDiagram
     API-->>UI: Redirect to the login page
     UI->>API: Start the flow (POST /flows with auth_request_id)
     API->>API: Create the flow and its attempt, pinned to the serving release
-    API-->>UI: Steps for the identifier and the methods in required_factors<br/>(password, passkey)
+    API-->>UI: Steps of the flow definition for the identifier and<br/>the methods in required_factors (password, passkey)
     User->>UI: Identifier, and a password or a passkey
     UI->>API: Submit the steps
     API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
@@ -1299,13 +1301,13 @@ sequenceDiagram
     alt Case 1: no rule fails (passkey with user verification)
         Note over API: No further step
     else Case 2: mfa fails, and the user has TOTP
-        API-->>UI: Step for the method in required_factors (totp)
+        API-->>UI: authentication_requirements step with the method<br/>in required_factors (totp)
         User->>UI: TOTP code
         UI->>API: Submit the step
     else Case 3: mfa fails, no second method, first_enrollment is none
         API->>Rel: Evaluate the factor_enrollment policy (auth.factor.enroll)
         Rel-->>API: allow
-        API-->>UI: Step for the passkey enrollment
+        API-->>UI: authentication_requirements step with passkey_register
         User->>UI: Enroll a passkey
         UI->>API: Submit the step. The enrollment counts as a check.
     else Case 4: mfa fails, no second method, first_enrollment is admin
@@ -1367,14 +1369,14 @@ sequenceDiagram
         Note over User,API: The session answers the request.<br/>No prompt, no attempt and no handoff.
     else Case 2: recent_check_seconds fails (checks 2 hours old)
         API->>API: Create the flow and its attempt for the session
-        API-->>UI: Step for the method in required_factors (totp)
+        API-->>UI: authentication_requirements step with the method<br/>in required_factors (totp)
         User->>UI: TOTP code
         UI->>API: Submit the step
     else Case 3: max_age_seconds and recent_check_seconds fail (checks 13 hours old)
         API->>API: Create the flow and its attempt for the session
-        API-->>UI: Steps for the methods in required_factors (password, totp)
+        API-->>UI: authentication_requirements step with the methods<br/>in required_factors (password, totp)
         User->>UI: Password and TOTP code
-        UI->>API: Submit the steps
+        UI->>API: Submit the step once per check
     end
 
     opt Cases 2 and 3
@@ -1467,17 +1469,17 @@ sequenceDiagram
         Note over User,API: The session answers the request.<br/>No prompt, no attempt and no handoff.
     else Case 2: reauthentication, max_age=300
         API->>API: Create the flow and its attempt for the session
-        API-->>UI: Steps for the methods in required_factors (password, totp)
+        API-->>UI: authentication_requirements step with the methods<br/>in required_factors (password, totp)
         User->>UI: Password and TOTP code
-        UI->>API: Submit the steps
+        UI->>API: Submit the step once per check
     else Case 3: step-up, urn:zitadel:loa:1fa:phr
         API->>API: Create the flow and its attempt for the session
-        API-->>UI: Steps for the methods in required_factors (password, totp)
+        API-->>UI: authentication_requirements step with the methods<br/>in required_factors (password, totp)
         User->>UI: Password and TOTP code
-        UI->>API: Submit the steps
+        UI->>API: Submit the step once per check
         API->>Rel: Evaluate the factor_enrollment policy (auth.factor.enroll)
         Rel-->>API: allow
-        API-->>UI: Step for the passkey enrollment
+        API-->>UI: authentication_requirements step with passkey_register
         User->>UI: Enroll a passkey
         UI->>API: Submit the step. The enrollment counts as a check.
     end
