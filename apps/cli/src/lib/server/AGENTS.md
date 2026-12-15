@@ -68,7 +68,7 @@ All three reviewers named the same central smell: about 35
 namespace over loose functions. They disagreed on order, and this is the call:
 
 1. **Typed failures, no CLI wording in the package.** The package throws
-   `ServerError` subclasses carrying a code and plain data, and optionally emits
+   `LocalServerError` subclasses carrying a code and plain data, and optionally emits
    progress events; a presenter in `src/cli` turns them into hints and
    suggested commands. Destructive `reset` takes a capability token, not
    `Consent`. A layering test (`tests/unit/lib/server/layering.test.ts`) forbids

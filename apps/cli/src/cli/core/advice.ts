@@ -442,8 +442,11 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Store it as a string, which keeps every digit.",
   },
   "wizard-definition-invalid": {},
-} satisfies Wordings<
-  "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM"
+} satisfies Readonly<
+  Record<
+    "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM",
+    Advice
+  >
 > &
   Wordings<BackendKind | BackendReason, BackendError> &
   Wordings<ConfigReason, ConfigError> &
@@ -525,7 +528,7 @@ function backendRejected(error: BackendError): Advice {
       : []),
   ].join(" ");
 
-  return hint === "" ? {} : { hint };
+  return hint === "" ? {} : { hint: "{rejection}", values: { rejection: hint } };
 }
 
 /**
@@ -978,7 +981,7 @@ function inFolder(error: LocalServerError, advice: Advice, cwd: string): Advice 
     hint: typeof hint === "string" ? hint : advice.hint,
     next,
     values: quoted,
-    ...(Object.keys(visible).length === 0 ? {} : { details: visible }),
+    details: visible,
   };
 }
 
@@ -1018,7 +1021,7 @@ function advised(
  */
 export function wordedError(error: unknown, cwd: string): unknown {
   if (error instanceof ZitadelLibError) {
-    const wording = WORDINGS[error.reason];
+    const wording = Object.hasOwn(WORDINGS, error.reason) ? WORDINGS[error.reason] : undefined;
     if (wording === undefined) {
       return error;
     }
@@ -1033,7 +1036,7 @@ export function wordedError(error: unknown, cwd: string): unknown {
     });
   }
   if (error instanceof Error && "code" in error && typeof error.code === "string") {
-    const advice = WORDINGS[error.code];
+    const advice = Object.hasOwn(WORDINGS, error.code) ? WORDINGS[error.code] : undefined;
 
     return typeof advice === "object" ? advised(toZitadelError(error), advice, {}) : error;
   }

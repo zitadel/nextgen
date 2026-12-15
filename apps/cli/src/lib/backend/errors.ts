@@ -59,7 +59,7 @@ export type BackendErrorOptions = Readonly<{
  * @remarks
  * Raised for two kinds of failure alike: an answer the server refused with
  * (it carries the status, the URL and the body), and a request the backend
- * itself would not make (it carries only a message and a hint).
+ * itself would not make (it carries a message and a reason, and no status).
  */
 export class BackendError extends ZitadelLibError {
   override readonly name: string = "BackendError";

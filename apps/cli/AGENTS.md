@@ -325,7 +325,8 @@
 ## Errors
 
 - A library under `src/lib` states facts: it raises a class that extends `ZitadelLibError`,
-  with a `reason` of its package's closed set and the values it is about in `details`. It never
+  with a `reason` of its package's closed set, the values it is about in `details`, and any fact only
+  a hint needs in `adviceFacts`, which stays out of `--json`. It never
   builds a `ZitadelError`, and never sets a `hint` or `nextCommands`.
 - What to do about a failure is written once, in the `WORDINGS` table of
   `src/cli/core/advice.ts`: one row per `reason`, applied by `BaseCommand`
@@ -336,8 +337,8 @@
   hint needs, writing its row, and adding a row to `tests/unit/cli/core/advice.test.ts`.
 - Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
   `no-plain-error-in-lib` Biome rule rejects a class under `src/lib` that extends `Error`.
-- The `no-hint-in-lib` Biome rule rejects a `ZitadelError`, `hint` or `nextCommands` under
-  `src/lib`; `lib/errors.ts`, `lib/ui`, `lib/consent`, `lib/suggestion` and
+- The `no-hint-in-lib` Biome rule rejects `new ZitadelError(...)` with two or three arguments and a
+  `hint:` or `nextCommands:` object key under `src/lib`; `lib/errors.ts`, `lib/ui`, `lib/consent`, `lib/suggestion` and
   `zitadel/resources/branding/types.ts` (a design's label, not an error hint) are exempt.
 
 ## Telemetry

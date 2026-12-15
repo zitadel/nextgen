@@ -547,7 +547,7 @@ describe("index", () => {
       ],
       ["a wizard definition", new WizardDefinitionError("why").reason],
     ] as const)("words the reason of %s", (_label, reason) => {
-      expect(Object.keys(WORDINGS)).toContain(reason);
+      expect(WORDINGS[reason]).toEqual({});
     });
   });
 });
