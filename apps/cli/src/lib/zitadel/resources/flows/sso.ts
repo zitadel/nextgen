@@ -52,17 +52,49 @@ import {
 const DONE_STEP: StepName = stepName("done");
 
 /**
+ * The step a `password-passkey` sign-in shows after the password.
+ */
+const PASSKEY_STEP: StepName = stepName("passkey");
+
+/**
+ * The step a `password-passkey` sign-up shows after the password.
+ */
+const REGISTER_PASSKEY_STEP: StepName = stepName("register-passkey");
+
+/**
+ * Where the routes of a provider round trip lead.
+ */
+type Ends = {
+  /**
+   * Where a provider sign-in of an existing user goes.
+   */
+  readonly signIn: StepName;
+
+  /**
+   * Where a new user goes after `register-sso`.
+   */
+  readonly signUp: StepName;
+
+  /**
+   * Where a completed sign-in ends, which a passkey check goes to.
+   */
+  readonly terminal: StepName;
+};
+
+/**
  * Where each provider outcome goes.
  */
 type ProviderRoutes = { readonly [O in ProviderOutcome]: StepName };
 
 /**
- * A step the edit adds, and the forms the generator wrote it in before.
+ * A step the edit adds, the forms the generator wrote it in before, which are
+ * brought up to date, and those it keeps as they are.
  */
 type GeneratedStep = {
   readonly name: StepName;
   readonly step: JsonObject;
   readonly earlier: readonly JsonObject[];
+  readonly accepted: readonly JsonObject[];
 };
 
 /**
@@ -123,9 +155,7 @@ export class SsoGenerator {
     const flow = this.body;
     // Before any rewrite, so a refused flow is never half edited.
     SsoGenerator.refuseOutcomeActionCollision(this.value);
-    // `editRefusal` has already refused a flow with no terminal to route to,
-    // so the caller never reaches here without one.
-    const terminal = SsoGenerator.terminalStep(this.value) ?? DONE_STEP;
+    const ends = SsoGenerator.endsOf(this.value);
     // First, so a step the previous CLI wrote matches today's template below.
     const migrated = SsoGenerator.migrateLegacyOutcomes(SsoGenerator.stepsOf(flow));
     const login = SsoGenerator.loginEntry(this.value);
@@ -135,7 +165,7 @@ export class SsoGenerator {
       (staged: Staged, name) => {
         const routed = SsoGenerator.withProviderRoutes(
           objectAt(SsoGenerator.stepNamed(staged.steps, name) ?? {}, "transitions"),
-          terminal,
+          ends.signIn,
         );
         const steps = SsoGenerator.replaceStep(staged.steps, name, (step) => {
           return {
@@ -157,22 +187,30 @@ export class SsoGenerator {
       },
       { steps: migrated, skipped: [] },
     );
-    const password = SsoGenerator.offerOnPasswordStep(offered.steps, entries, slug, terminal);
+    const password = SsoGenerator.offerOnPasswordStep(
+      offered.steps,
+      entries,
+      slug,
+      ends.signIn,
+      ends.terminal,
+    );
     const rerouted = SsoGenerator.routeRegisterPassword(password.steps);
     const fields = SsoGenerator.registrationFields(this.value);
-    const wanted = SsoGenerator.generatedSteps(fields, slug, enabled, login, terminal);
+    const wanted = SsoGenerator.generatedSteps(fields, slug, enabled, login, ends);
     const placed = wanted.reduce(
       (staged: Staged, generated) => {
-        return SsoGenerator.placeGeneratedStep(staged, generated, slug, terminal);
+        return SsoGenerator.placeGeneratedStep(staged, generated, slug, ends.terminal);
       },
       { steps: rerouted, skipped: [...offered.skipped, ...password.skipped] },
     );
     const document: JsonObject = { ...flow, steps: placed.steps };
 
+    const skipped = [...placed.skipped, ...SsoGenerator.passkeySkips(placed.steps, ends.terminal)];
+
     if (isDeepStrictEqual(document, flow)) {
-      return { document: flow, changed: false, skipped: placed.skipped };
+      return { document: flow, changed: false, skipped };
     }
-    return { document, changed: true, skipped: placed.skipped };
+    return { document, changed: true, skipped };
   }
 
   /**
@@ -337,14 +375,94 @@ export class SsoGenerator {
   }
 
   /**
+   * Where the provider routes of a flow lead.
+   *
+   * @remarks
+   * A provider sign-in alone is one factor, so in a `password-passkey` flow it
+   * goes to a passkey step, as a password does. The flow has a `passkey` step
+   * that the password step submits to, or that a provider sign-in already goes
+   * to. Once a provider sign-in goes there, the flow is still recognized when its
+   * registration or password step is changed or removed. A new user goes to `register-passkey` when the flow has
+   * it. A flow whose provider sign-ins all end on the terminal keeps ending
+   * them there. The previous CLI's `callback` counts as a provider sign-in.
+   *
+   * @param flow - The flow.
+   * @returns The ends; all the terminal for any other flow.
+   */
+  private static endsOf(flow: FlowValue): Ends {
+    // `editRefusal` has already refused a flow with no terminal to route to,
+    // so the caller never reaches here without one.
+    const terminal = SsoGenerator.terminalStep(flow) ?? DONE_STEP;
+    const signIns = flow.steps.map((step) => {
+      // As in the legacy rename, an action named `callback` is not the outcome.
+      const isAction = step.actions?.some((action) => {
+        return action.name === "callback";
+      });
+      const legacy = isAction ? undefined : step.transitions?.callback;
+      return (step.transitions?.sso_authenticated ?? legacy)?.target;
+    });
+    const password = SsoGenerator.stepNamed(flow.steps, PASSWORD_STEP);
+    const routedToPasskey = signIns.includes(PASSKEY_STEP);
+    const asksForPasskey =
+      SsoGenerator.stepNamed(flow.steps, PASSKEY_STEP) !== undefined &&
+      (routedToPasskey || password?.transitions?.submit?.target === PASSKEY_STEP);
+    const endsOnTerminal = signIns.includes(terminal) && !routedToPasskey;
+    if (endsOnTerminal || !asksForPasskey) {
+      return { signIn: terminal, signUp: terminal, terminal };
+    }
+    const registers = SsoGenerator.stepNamed(flow.steps, REGISTER_PASSKEY_STEP) !== undefined;
+    return { signIn: PASSKEY_STEP, signUp: registers ? REGISTER_PASSKEY_STEP : terminal, terminal };
+  }
+
+  /**
+   * The provider routes that end a sign-in without the passkey step the flow
+   * has. A passkey action that ends it is not one.
+   *
+   * @param steps - The flow's steps, as edited.
+   * @param terminal - The step a completed sign-in ends at.
+   * @returns One region naming those routes, or none.
+   */
+  private static passkeySkips(
+    steps: readonly JsonObject[],
+    terminal: StepName,
+  ): readonly SkippedRegion[] {
+    if (SsoGenerator.stepNamed(steps, PASSKEY_STEP) === undefined) {
+      return [];
+    }
+    const routes = steps.flatMap((step) => {
+      const name = String(step.name);
+      const transitions = objectAt(step, "transitions");
+      const outcomes = ["sso_authenticated"];
+      // Their `submit` finishes a provider round trip too.
+      if (name === REGISTER_SSO_STEP || name === SSO_CONFLICT_STEP) {
+        outcomes.push("submit");
+      }
+      return outcomes
+        .filter((outcome) => {
+          const route = transitions[outcome];
+          return isJsonObject(route) && route.target === terminal;
+        })
+        .map((outcome) => {
+          return `${name}.${outcome}`;
+        });
+    });
+    if (routes.length === 0) {
+      return [];
+    }
+    return [
+      { step: PASSKEY_STEP, region: `steps.${PASSKEY_STEP}`, reason: "skips-passkey", routes },
+    ];
+  }
+
+  /**
    * The outcomes the engine fires after a provider returns, and where they go.
    *
-   * @param terminal - The step a completed sign-in ends at.
+   * @param signIn - Where a provider sign-in goes.
    * @returns Each outcome and its target.
    */
-  private static providerRoutes(terminal: StepName): ProviderRoutes {
+  private static providerRoutes(signIn: StepName): ProviderRoutes {
     return {
-      sso_authenticated: terminal,
+      sso_authenticated: signIn,
       sso_user_not_found: REGISTER_SSO_STEP,
       user_already_exists: SSO_CONFLICT_STEP,
     };
@@ -387,15 +505,15 @@ export class SsoGenerator {
    * step, so it stays and is named among the routes kept.
    *
    * @param transitions - The step's transitions.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param signIn - Where a provider sign-in goes.
    * @returns The transitions with the provider routes, and the outcomes whose
    *   routes the developer wrote were kept.
    */
   private static withProviderRoutes(
     transitions: JsonObject,
-    terminal: StepName,
+    signIn: StepName,
   ): { readonly transitions: JsonObject; readonly kept: readonly string[] } {
-    const routes = SsoGenerator.providerRoutes(terminal);
+    const routes = SsoGenerator.providerRoutes(signIn);
     const kept: string[] = [];
     const added = PROVIDER_OUTCOMES.flatMap(
       (outcome): readonly (readonly [string, JsonObject])[] => {
@@ -423,7 +541,7 @@ export class SsoGenerator {
    * @param name - The step.
    * @returns The skipped region.
    */
-  private static handEdited(name: StepName): SkippedRegion {
+  private static handEdited(name: StepName): SkippedRegion & { readonly reason: "hand-edited" } {
     return { step: name, region: `steps.${name}`, reason: "hand-edited" };
   }
 
@@ -441,24 +559,34 @@ export class SsoGenerator {
    * @param steps - The flow's steps, the entry steps already offering the provider.
    * @param entries - The entry steps.
    * @param slug - The provider.
+   * @param signIn - Where a provider sign-in goes.
    * @param terminal - The step a completed sign-in ends at.
-   * @returns The steps, and the password step when it was left alone.
+   * @returns The steps, and the password step when it was left alone or kept
+   *   routes of the developer's.
    */
   private static offerOnPasswordStep(
     steps: readonly JsonObject[],
     entries: readonly StepName[],
     slug: ConnectionSlug,
+    signIn: StepName,
     terminal: StepName,
   ): Staged {
     const password = SsoGenerator.stepNamed(steps, PASSWORD_STEP);
     if (password === undefined || entries.includes(PASSWORD_STEP)) {
       return { steps, skipped: [] };
     }
-    if (SsoGenerator.offersAlready(password, slug, terminal)) {
+    const ways: readonly StepName[] = [signIn, terminal];
+    const offers = ways.some((way) => {
+      return SsoGenerator.offersAlready(password, slug, way);
+    });
+    if (offers) {
       return { steps, skipped: [] };
     }
-    if (!SsoGenerator.isShippedPasswordStep(password, terminal)) {
-      return { steps, skipped: [SsoGenerator.handEdited(PASSWORD_STEP)] };
+    const shipped = ways.some((way) => {
+      return SsoGenerator.isShippedPasswordStep(password, way);
+    });
+    if (!shipped) {
+      return { steps, skipped: [{ ...SsoGenerator.handEdited(PASSWORD_STEP), signIn }] };
     }
     // Every provider the entry steps carry, not only the one named: a project
     // enabled before the password step offered providers has several to catch up.
@@ -469,15 +597,24 @@ export class SsoGenerator {
     const added = [...new Set([...offered, slug])].filter((provider) => {
       return !current.includes(provider);
     });
+    const routed = SsoGenerator.withProviderRoutes(objectAt(password, "transitions"), signIn);
     const edited = SsoGenerator.replaceStep(steps, PASSWORD_STEP, (step) => {
       return {
         ...step,
         sso_providers: [...current, ...added],
-        transitions: SsoGenerator.withProviderRoutes(objectAt(step, "transitions"), terminal)
-          .transitions,
+        transitions: routed.transitions,
       };
     });
-    return { steps: edited, skipped: [] };
+    if (routed.kept.length === 0) {
+      return { steps: edited, skipped: [] };
+    }
+    const kept: SkippedRegion = {
+      step: PASSWORD_STEP,
+      region: `steps.${PASSWORD_STEP}`,
+      reason: "routes-kept",
+      routes: routed.kept,
+    };
+    return { steps: edited, skipped: [kept] };
   }
 
   /**
@@ -516,7 +653,7 @@ export class SsoGenerator {
    * @param slug - The provider.
    * @param enabled - The methods the schema enables.
    * @param login - Where signing in instead goes, if anywhere.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param ends - Where the provider routes lead.
    * @returns The generated steps, in the order they are placed.
    */
   private static generatedSteps(
@@ -524,24 +661,38 @@ export class SsoGenerator {
     slug: ConnectionSlug,
     enabled: EnabledMethods,
     login: StepName | undefined,
-    terminal: StepName,
+    ends: Ends,
   ): readonly GeneratedStep[] {
-    const earlierConflicts = [true, false].flatMap((usesPassword) => {
-      return [true, false].map((usesPasskey) => {
-        const methods: EnabledMethods = { password: usesPassword, passkey: usesPasskey };
-        return SsoGenerator.ssoConflictStep(slug, methods, login, terminal);
+    // A flow with routes of both kinds keeps the steps still on the terminal.
+    const onTerminal: Ends = {
+      signIn: ends.terminal,
+      signUp: ends.terminal,
+      terminal: ends.terminal,
+    };
+    const earlierConflicts = [ends, onTerminal].flatMap((routes) => {
+      return [true, false].flatMap((usesPassword) => {
+        return [true, false].map((usesPasskey) => {
+          const methods: EnabledMethods = { password: usesPassword, passkey: usesPasskey };
+          return SsoGenerator.ssoConflictStep(slug, methods, login, routes);
+        });
       });
     });
     return [
       {
         name: REGISTER_SSO_STEP,
-        step: SsoGenerator.registerSsoStep(fields, terminal),
+        step: SsoGenerator.registerSsoStep(fields, ends.signUp),
         earlier: [],
+        // The last is what the earlier guidance had a developer write by hand.
+        accepted: [
+          SsoGenerator.registerSsoStep(fields, onTerminal.signUp),
+          SsoGenerator.registerSsoStep(fields, ends.signIn),
+        ],
       },
       {
         name: SSO_CONFLICT_STEP,
-        step: SsoGenerator.ssoConflictStep(slug, enabled, login, terminal),
+        step: SsoGenerator.ssoConflictStep(slug, enabled, login, ends),
         earlier: earlierConflicts,
+        accepted: [SsoGenerator.ssoConflictStep(slug, enabled, login, onTerminal)],
       },
     ];
   }
@@ -580,7 +731,10 @@ export class SsoGenerator {
       return { steps: [...steps.slice(0, at), step, ...steps.slice(at)], skipped: staged.skipped };
     }
     if (step.sso_providers === undefined) {
-      if (SsoGenerator.matches(existing, step)) {
+      const own = [step, ...generated.accepted].some((form) => {
+        return SsoGenerator.matches(existing, form);
+      });
+      if (own) {
         return staged;
       }
       return SsoGenerator.leftAlone(staged, name);
@@ -590,7 +744,10 @@ export class SsoGenerator {
     // Compared as if the list were already merged, but without merging it: the
     // list is the generator's to extend, the rest of the step is not.
     const candidate = { ...existing, sso_providers: merged };
-    if (SsoGenerator.matches(candidate, expected)) {
+    const current = [expected, ...generated.accepted].some((form) => {
+      return SsoGenerator.matches(candidate, { ...form, sso_providers: merged });
+    });
+    if (current) {
       const extended = SsoGenerator.replaceStep(steps, name, () => {
         return candidate;
       });
@@ -655,10 +812,10 @@ export class SsoGenerator {
    * obliged to supply any of it.
    *
    * @param fields - What registration asks for.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param signUp - Where the new user goes.
    * @returns The step.
    */
-  private static registerSsoStep(fields: readonly string[], terminal: StepName): JsonObject {
+  private static registerSsoStep(fields: readonly string[], signUp: StepName): JsonObject {
     return {
       name: REGISTER_SSO_STEP,
       fields: [...fields],
@@ -672,7 +829,7 @@ export class SsoGenerator {
       ],
       on_success: "create_user_with_sso",
       transitions: {
-        submit: { target: terminal },
+        submit: { target: signUp },
         user_already_exists: { target: SSO_CONFLICT_STEP },
       },
     };
@@ -688,14 +845,14 @@ export class SsoGenerator {
    * @param slug - The provider.
    * @param methods - The methods the schema enables.
    * @param loginStep - Where signing in instead goes, if anywhere.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param ends - Where the provider routes lead.
    * @returns The step.
    */
   private static ssoConflictStep(
     slug: ConnectionSlug,
     methods: EnabledMethods,
     loginStep: StepName | undefined,
-    terminal: StepName,
+    ends: Ends,
   ): JsonObject {
     const submit = {
       name: "submit",
@@ -718,8 +875,8 @@ export class SsoGenerator {
     const submitActions = methods.password ? [submit] : [];
     const passkeyActions = methods.passkey ? [passkey] : [];
     const signInActions = loginStep === undefined ? [] : [signIn];
-    const submitRoutes: JsonObject = methods.password ? { submit: { target: terminal } } : {};
-    const passkeyRoutes: JsonObject = methods.passkey ? { passkey: { target: terminal } } : {};
+    const submitRoutes: JsonObject = methods.password ? { submit: { target: ends.signIn } } : {};
+    const passkeyRoutes: JsonObject = methods.passkey ? { passkey: { target: ends.terminal } } : {};
     const signInRoutes: JsonObject =
       loginStep === undefined ? {} : { sign_in: { target: loginStep, purpose: "login" } };
     const fields = methods.password ? ["x-auth-methods#password"] : [];
@@ -731,7 +888,7 @@ export class SsoGenerator {
       transitions: {
         ...submitRoutes,
         ...passkeyRoutes,
-        sso_authenticated: { target: terminal },
+        sso_authenticated: { target: ends.signIn },
         user_already_exists: { target: SSO_CONFLICT_STEP },
         ...signInRoutes,
         sso_user_not_found: { target: REGISTER_SSO_STEP },
@@ -800,11 +957,11 @@ export class SsoGenerator {
    * list and generated routes are taken away.
    *
    * @param step - The password step.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param signIn - Where a provider sign-in goes.
    * @returns Whether it is a shipped password step.
    */
-  private static isShippedPasswordStep(step: JsonObject, terminal: StepName): boolean {
-    const reduced = SsoGenerator.withoutSsoRoutes(step, terminal);
+  private static isShippedPasswordStep(step: JsonObject, signIn: StepName): boolean {
+    const reduced = SsoGenerator.withoutSsoRoutes(step, signIn);
     return SETUP_PRESETS.some((preset) => {
       const shipped: unknown = getDefaultLoginFlow({ preset });
       if (!isJsonValue(shipped) || !isJsonObject(shipped)) {
@@ -826,15 +983,15 @@ export class SsoGenerator {
    * A route that goes somewhere else is the developer's and stays.
    *
    * @param step - The password step.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param signIn - Where a provider sign-in goes.
    * @returns The step without the provider additions.
    */
-  private static withoutSsoRoutes(step: JsonObject, terminal: StepName): JsonObject {
+  private static withoutSsoRoutes(step: JsonObject, signIn: StepName): JsonObject {
     const rest = withoutKey(SsoGenerator.withoutServerDefaults(step), "sso_providers");
     if (!isJsonObject(rest.transitions)) {
       return rest;
     }
-    const written: { readonly [outcome: string]: StepName } = SsoGenerator.providerRoutes(terminal);
+    const written: { readonly [outcome: string]: StepName } = SsoGenerator.providerRoutes(signIn);
     const transitions = Object.fromEntries(
       Object.entries(rest.transitions).filter((entry) => {
         const outcome = entry[0];
@@ -856,19 +1013,15 @@ export class SsoGenerator {
    *
    * @param step - The password step.
    * @param slug - The provider.
-   * @param terminal - The step a completed sign-in ends at.
+   * @param signIn - Where a provider sign-in goes.
    * @returns Whether it offers the provider already.
    */
-  private static offersAlready(
-    step: JsonObject,
-    slug: ConnectionSlug,
-    terminal: StepName,
-  ): boolean {
+  private static offersAlready(step: JsonObject, slug: ConnectionSlug, signIn: StepName): boolean {
     if (!listAt(step, "sso_providers").includes(slug)) {
       return false;
     }
     const transitions = objectAt(step, "transitions");
-    const routes = SsoGenerator.providerRoutes(terminal);
+    const routes = SsoGenerator.providerRoutes(signIn);
     return PROVIDER_OUTCOMES.every((outcome) => {
       const route = transitions[outcome];
       return isJsonObject(route) && route.target === routes[outcome];
