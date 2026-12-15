@@ -664,10 +664,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 	// they were created under while the flow runs on the newest one.
 	lineage := []string{"sch_v1", "sch_v2"}
 	expectLineage := func(stmts *mocks.MockAllStatements) {
-		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(&domain.JSONSchema{URL: "sch_v2", ObjectType: new("human-user")}, nil)
-		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
-			Items: []*domain.JSONSchema{{URL: "sch_v1"}, {URL: "sch_v2"}},
-		}, nil)
+		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(lineage, nil)
 	}
 
 	t.Run("verifies user proof and persists success", func(t *testing.T) {
@@ -725,7 +722,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 			return newUserChallengeAttempt(), nil
 		})
 		// No AuthAttemptChallengeFailed: a server-side inconsistency is not a failed check.
-		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
+		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{

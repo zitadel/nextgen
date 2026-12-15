@@ -252,6 +252,10 @@ type JSONSchemaStatements interface {
 	Statements
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
 	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
+	// sharing the object_type of schemaID in projectID, in a single query.
+	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
+	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error
 }

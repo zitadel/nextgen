@@ -246,6 +246,7 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 		// a refusal means exactly that race, so the flow restarts. No read
 		// follows the refusal: on Spanner it poisons the transaction.
 		userFactor := &domain.AuthFactorUser{UserID: in.UserID}
+		invalidateRequestAttemptCache(ctx)
 		checkID, err := stmts.AddAuthAttemptFactor(ctx, in.ProjectID, in.AttemptID, userFactor)
 		if _, taken := errors.AsType[*database.UniqueError](err); taken {
 			return domain.ErrFlowRestartRequired().WithParent(err)

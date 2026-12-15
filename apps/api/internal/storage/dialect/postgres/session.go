@@ -17,9 +17,32 @@ import (
 )
 
 const (
-	insertUserAgentStmt = `INSERT INTO zitadel_nextgen.user_agents (project_id, id, info) VALUES ($1, $2, $3)`
-	insertSessionStmt   = `INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
-VALUES ($1, $2, $3, $4::INTERVAL, $5) RETURNING created_at, updated_at, expires_at`
+	insertSessionWithUACTE = `WITH ua AS (
+    INSERT INTO zitadel_nextgen.user_agents (project_id, id, info) VALUES ($1, $2, $3) RETURNING id
+), s AS (
+    INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
+    SELECT $1, $4, ua.id, $5::INTERVAL, NULL FROM ua
+    RETURNING created_at, updated_at, expires_at
+), rsi AS (
+    INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+    VALUES ($4, $6, $1, NULL)
+    ON CONFLICT (resource_kind, project_id, resource_id) DO UPDATE SET
+        team_id = EXCLUDED.team_id,
+        updated_at = now()
+)
+SELECT created_at, updated_at, expires_at FROM s`
+	insertSessionNoUACTE = `WITH s AS (
+    INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
+    VALUES ($1, $2, NULL, $3::INTERVAL, NULL)
+    RETURNING created_at, updated_at, expires_at
+), rsi AS (
+    INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+    VALUES ($2, $4, $1, NULL)
+    ON CONFLICT (resource_kind, project_id, resource_id) DO UPDATE SET
+        team_id = EXCLUDED.team_id,
+        updated_at = now()
+)
+SELECT created_at, updated_at, expires_at FROM s`
 	updateSessionTokenIDStmt = `UPDATE zitadel_nextgen.sessions SET token_id = $3 WHERE project_id = $1 AND id = $2`
 	deleteSessionByIDStmt    = `WITH deleted AS (
     DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2 RETURNING id
@@ -65,10 +88,9 @@ func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.S
 }
 
 // InsertSession implements [service.SessionStatements].
+// insertSession executes as a single atomic CTE, so no explicit transaction wrapper is needed.
 func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
-	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		return sessionStatements{client: tx}.insertSession(ctx, session)
-	})
+	return ss.insertSession(ctx, session)
 }
 
 func (ss sessionStatements) GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error) {
@@ -253,7 +275,6 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 	if err := ensureManagedID(&session.ID, domain.PrefixSession); err != nil {
 		return err
 	}
-	var userAgentID *string
 	if session.UserAgent != nil {
 		info := session.UserAgent.Info
 		if info == nil {
@@ -273,18 +294,21 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 		if err := ensureManagedID(&uaID, domain.PrefixUserAgent); err != nil {
 			return err
 		}
-		if _, err := ss.client.Exec(ctx, insertUserAgentStmt, session.ProjectID, uaID, raw); err != nil {
-			return fmt.Errorf("failed to insert user agent: %w", wrapError(err))
+		err = ss.client.QueryRow(ctx, insertSessionWithUACTE,
+			session.ProjectID, uaID, raw, session.ID, session.TimeToLive, domain.ResourceKindSession.String(),
+		).Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("failed to insert session: %w", wrapError(err))
 		}
-		userAgentID = &uaID
+		return nil
 	}
-	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, nil).
-		Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
+	err := ss.client.QueryRow(ctx, insertSessionNoUACTE,
+		session.ProjectID, session.ID, session.TimeToLive, domain.ResourceKindSession.String(),
+	).Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
 	}
-	rsi := newResourceScopeStatements(ss.client)
-	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))
+	return nil
 }
 
 func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) (bool, error) {

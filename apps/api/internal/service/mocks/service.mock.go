@@ -8468,6 +8468,45 @@ func (c *MockAllStatementsListUserRecoveryCodesCall) DoAndReturn(f func(context.
 	return c
 }
 
+// ListUserSchemaRevisionURLs mocks base method.
+func (m *MockAllStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserSchemaRevisionURLs", ctx, projectID, schemaID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserSchemaRevisionURLs indicates an expected call of ListUserSchemaRevisionURLs.
+func (mr *MockAllStatementsMockRecorder) ListUserSchemaRevisionURLs(ctx, projectID, schemaID any) *MockAllStatementsListUserSchemaRevisionURLsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserSchemaRevisionURLs", reflect.TypeOf((*MockAllStatements)(nil).ListUserSchemaRevisionURLs), ctx, projectID, schemaID)
+	return &MockAllStatementsListUserSchemaRevisionURLsCall{Call: call}
+}
+
+// MockAllStatementsListUserSchemaRevisionURLsCall wrap *gomock.Call
+type MockAllStatementsListUserSchemaRevisionURLsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListUserSchemaRevisionURLsCall) Return(arg0 []string, arg1 error) *MockAllStatementsListUserSchemaRevisionURLsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListUserSchemaRevisionURLsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockAllStatementsListUserSchemaRevisionURLsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListUserSchemaRevisionURLsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockAllStatementsListUserSchemaRevisionURLsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListUserTOTPs mocks base method.
 func (m *MockAllStatements) ListUserTOTPs(ctx context.Context, filter *database.ListOptions[domain.UserTOTPField]) (*database.ListResult[*domain.UserTOTP], error) {
 	m.ctrl.T.Helper()
@@ -12326,6 +12365,45 @@ func (c *MockJSONSchemaStatementsListJSONSchemasCall) Do(f func(context.Context,
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockJSONSchemaStatementsListJSONSchemasCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.JSONSchemaField], service.JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)) *MockJSONSchemaStatementsListJSONSchemasCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListUserSchemaRevisionURLs mocks base method.
+func (m *MockJSONSchemaStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserSchemaRevisionURLs", ctx, projectID, schemaID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserSchemaRevisionURLs indicates an expected call of ListUserSchemaRevisionURLs.
+func (mr *MockJSONSchemaStatementsMockRecorder) ListUserSchemaRevisionURLs(ctx, projectID, schemaID any) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserSchemaRevisionURLs", reflect.TypeOf((*MockJSONSchemaStatements)(nil).ListUserSchemaRevisionURLs), ctx, projectID, schemaID)
+	return &MockJSONSchemaStatementsListUserSchemaRevisionURLsCall{Call: call}
+}
+
+// MockJSONSchemaStatementsListUserSchemaRevisionURLsCall wrap *gomock.Call
+type MockJSONSchemaStatementsListUserSchemaRevisionURLsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall) Return(arg0 []string, arg1 error) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
