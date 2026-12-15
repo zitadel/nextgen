@@ -337,7 +337,7 @@ describe("Lifecycle", () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(ServerStartError);
-      expect(error).toMatchObject({ reason: "exited" });
+      expect(error).toMatchObject({ why: "exited" });
       await expect(world.server().state()).resolves.toMatchObject({ kind: "dead" });
     });
 
@@ -362,7 +362,7 @@ describe("Lifecycle", () => {
       const world = new World();
       world.onLaunch = () => undefined;
 
-      await expect(world.server().start()).rejects.toMatchObject({ reason: "exited" });
+      await expect(world.server().start()).rejects.toMatchObject({ why: "exited" });
 
       expect(world.launched).toEqual([8080]);
     });
@@ -374,7 +374,7 @@ describe("Lifecycle", () => {
       };
 
       await expect(world.server({ port: 9000 }).start()).rejects.toMatchObject({
-        reason: "exited",
+        why: "exited",
       });
 
       expect(world.launched).toEqual([9000]);
@@ -386,7 +386,7 @@ describe("Lifecycle", () => {
       world.onLaunch = () => undefined;
 
       await expect(world.server().start()).rejects.toMatchObject({
-        reason: "exited",
+        why: "exited",
         logTail: "listen tcp :8080: bind: address already in use",
       });
     });
@@ -397,7 +397,7 @@ describe("Lifecycle", () => {
       world.onLaunch = () => undefined;
 
       await expect(world.server().start()).rejects.toMatchObject({
-        reason: "exited",
+        why: "exited",
         logTail: undefined,
       });
     });
@@ -527,7 +527,7 @@ describe("Lifecycle", () => {
         .start()
         .catch((e: unknown) => e);
 
-      expect(error).toMatchObject({ reason: "timeout" });
+      expect(error).toMatchObject({ why: "timeout" });
       await expect(world.server().state()).resolves.toMatchObject({ kind: "dead" });
     });
 
@@ -569,7 +569,7 @@ describe("Lifecycle", () => {
       };
 
       await expect(world.server().start()).rejects.toMatchObject({
-        reason: "timeout",
+        why: "timeout",
         cleanup: { status: "failed" },
       });
     });
@@ -615,7 +615,7 @@ describe("Lifecycle", () => {
       });
 
       expect(error).toBeInstanceOf(ServerStartError);
-      expect(error).toMatchObject({ reason: "timeout", cleanup: { status: "stopped" } });
+      expect(error).toMatchObject({ why: "timeout", cleanup: { status: "stopped" } });
     });
 
     it("reports what the cleanup of a failed start did", async () => {

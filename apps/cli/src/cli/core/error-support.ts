@@ -14,7 +14,7 @@ import { isObject } from "@/lib/json";
 import { PM } from "@/lib/pm";
 import type { ProjectReason } from "@/lib/project";
 import type { PublishError, PublishReason } from "@/lib/publish/errors";
-import { LocalServerError, type LocalServerErrorKind } from "@/lib/server";
+import type { LocalServerError, LocalServerErrorKind } from "@/lib/server";
 import type { ServerUrlReason } from "@/lib/server/url-error";
 import type { SignInReason } from "@/lib/sign-in/errors";
 import { shellCommand, type Suggested, suggestedCommandOf } from "@/lib/suggestion";
@@ -43,6 +43,8 @@ export type Advice = Readonly<{
   next?: readonly Suggested[];
   /** Values the hint is filled from. */
   values?: Placeholders;
+  /** The details the report shows, when they are not the error's own. */
+  details?: Readonly<Record<string, unknown>>;
 }>;
 
 /**
@@ -152,6 +154,9 @@ function resourceLine(item: unknown): string | undefined {
  * with no row fails typecheck, and a reason with two rows fails typecheck too.
  */
 export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>> = {
+  "admin-malformed": localServerAdvice,
+  "admin-not-found": localServerAdvice,
+  "admin-unreadable": localServerAdvice,
   "backend-endpoint-missing": {
     hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
   },
@@ -237,6 +242,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Fix the files named above, then run the command again; nothing was changed.",
   },
   "bundle-too-large": {},
+  "cannot-launch": localServerAdvice,
   "client-id-mismatch": {
     hint: "Edit the connection file to change its client id, or run the command without one to reuse it.",
   },
@@ -248,6 +254,8 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "directory-in-the-way": {
     hint: "Remove {file}, which is a directory where a file is expected, then run the command again.",
   },
+  "docker-failed": localServerAdvice,
+  "docker-unavailable": localServerAdvice,
   "duplicate-connection-file": {
     hint: "Keep the one this project should use and remove the others, then run the command again.",
   },
@@ -257,6 +265,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "duplicate-handle": {
     hint: "Remove or fix all but one of them, then run the command again.",
   },
+  "env-unreadable": localServerAdvice,
   "environment-file-missing": {},
   "environment-flags-conflict": {
     hint: "--env picks the .env.<name>.local files; --env-file names one file outright.",
@@ -408,6 +417,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
       "The provider is offered by a flow, and none of the files under .zitadel/flows/ " +
       "names this schema. Check that the flow's user_schema names the schema's objectType.",
   },
+  "no-free-port": localServerAdvice,
   "no-provider": (error: ConfigError) => {
     const { offered, connections } = error.details;
 
@@ -424,12 +434,16 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "not-oidc-connection": {
     hint: "Fix the file, or choose another slug, then run the command again.",
   },
+  "not-responding": localServerAdvice,
+  "not-running": localServerAdvice,
+  "not-started": localServerAdvice,
   "nothing-to-deploy": {
     hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
   },
   "outside-config": {
     hint: "Files are only written and removed inside .zitadel/.",
   },
+  "package-missing": localServerAdvice,
   "password-needs-identifier": {
     hint:
       "A password is checked against the user found by the schema's identifier. " +
@@ -438,6 +452,11 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "password-policy-invalid": {
     hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from an empty one.",
   },
+  "permit-mismatch": localServerAdvice,
+  "platform-missing": localServerAdvice,
+  "port-in-use": localServerAdvice,
+  "processes-did-not-stop": localServerAdvice,
+  "processes-unlistable": localServerAdvice,
   "project-config-missing": {
     hint: "Create the project first.",
     next: [{ id: "project:create", flags: { origin: "<url>" } }],
@@ -541,6 +560,8 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
         }
       : { hint };
   },
+  "record-malformed": localServerAdvice,
+  "record-unreadable": localServerAdvice,
   "reference-alias": {
     hint: "Use the file's full name, with no trailing dot or space and no `:`.",
   },
@@ -560,12 +581,15 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "second-descriptor": {
     hint: "A project has a single {what}; keep one descriptor under {directory}/.",
   },
+  "server-did-not-start": localServerAdvice,
+  "server-did-not-stop": localServerAdvice,
   "server-url-invalid": {
     hint: "Use a URL like {example}.",
   },
   "server-url-not-http": {
     hint: "Use a URL like {example}.",
   },
+  "session-exchange-failed": localServerAdvice,
   "shared-credentials": {
     hint: "Give client_id and client_secret separate ${{ NAME }} references, then run the command again.",
   },
@@ -627,6 +651,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "sso-rename-to-action": {
     hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
   },
+  "start-in-progress": localServerAdvice,
   "sync-state-unreadable": {
     hint: "The file records which platform resource each local file was synced as. Fix or remove it, then run this command again.",
   },
@@ -668,6 +693,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   | TtlReason
   | UpgradeReason
   | VariableViewReason
+  | LocalServerErrorKind
   | "wizard-definition-invalid"
 >;
 
@@ -713,7 +739,7 @@ interface LocalServerAdvice {
  * where it is only a possible cure it stays in a hint a person reads and never
  * becomes a next command an agent runs.
  */
-export const LOCAL_SERVER_ADVICE: Readonly<Record<LocalServerErrorKind, LocalServerAdvice>> = {
+const LOCAL_SERVER_ADVICE: Readonly<Record<LocalServerErrorKind, LocalServerAdvice>> = {
   "not-running": {
     hint: "No local server has been started in this directory or a parent. Run `zitadel start`, or name a server another directory started with --server <url>.",
     running:
@@ -804,16 +830,16 @@ export const LOCAL_SERVER_ADVICE: Readonly<Record<LocalServerErrorKind, LocalSer
 };
 
 /**
- * A failure of the local server with the advice for it: the server package
- * names what failed, and this says what to do about it. Where the failing
- * record or file sits in another folder than this run's, the commands it
- * suggests carry that folder's `--cwd`, so they fix the right one.
+ * What to say of a failure of the local server: the server package names what
+ * failed, and this says what to do about it. Where the failing record or file
+ * sits in another folder than this run's, the commands it suggests carry that
+ * folder's `--cwd`, so they fix the right one.
  *
  * @param error - What the command threw.
  * @param cwd - The folder this run acts on, from the settled meta.
- * @returns The error with its hint and next commands.
+ * @returns The advice for it.
  */
-function localServerAdvised(error: LocalServerError, cwd: string): ZitadelError {
+function localServerAdvice(error: LocalServerError, cwd: string): Advice {
   const advice: LocalServerAdvice = LOCAL_SERVER_ADVICE[error.kind];
   const details: Record<string, unknown> = isObject(error.details) ? { ...error.details } : {};
   const { directory } = details;
@@ -873,11 +899,12 @@ function localServerAdvised(error: LocalServerError, cwd: string): ZitadelError 
     ),
     ...(retargeted.length > 0 ? { suggested_args: retargeted } : {}),
   };
-  return new ZitadelError(error.code, error.message, {
-    hint: interpolate(hint ?? advice.hint, quoted),
-    nextCommands: [...removal, ...next],
-    details: error.details && visible,
-  });
+  return {
+    hint: typeof hint === "string" ? hint : advice.hint,
+    next: [...removal, ...next],
+    values: quoted,
+    ...(Object.keys(visible).length === 0 ? {} : { details: visible }),
+  };
 }
 
 /**
@@ -898,25 +925,23 @@ function advised(
   return new ZitadelError(failure.code, failure.message, {
     ...(advice.hint === undefined ? {} : { hint: interpolate(advice.hint, filled) }),
     ...(advice.next === undefined ? {} : { nextCommands: advice.next }),
-    ...(failure.details === undefined ? {} : { details: failure.details }),
+    ...((advice.details ?? failure.details) === undefined
+      ? {}
+      : { details: advice.details ?? failure.details }),
   });
 }
 
 /**
  * A failure with the CLI's advice, or what was thrown as it was.
  *
- * Three things carry advice: a lib error, by its reason; the local server's
- * error, by its kind; and a file-system error, by its errno. Everything else
- * is reported as it states itself.
+ * Two things carry advice: a lib error, by its reason, and a file-system
+ * error, by its errno. Everything else is reported as it states itself.
  *
  * @param error - What was thrown.
  * @param cwd - The folder the run acts on.
  * @returns The error with its hint and next commands, or `error` itself.
  */
 export function wordedError(error: unknown, cwd: string): unknown {
-  if (error instanceof LocalServerError) {
-    return localServerAdvised(error, cwd);
-  }
   if (error instanceof ZitadelLibError) {
     const wording = WORDINGS[error.reason];
     if (wording === undefined) {

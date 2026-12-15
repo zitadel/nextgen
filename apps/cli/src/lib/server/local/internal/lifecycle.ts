@@ -244,12 +244,10 @@ const START_FAILURES = {
  * only explanation of why it failed.
  */
 export class ServerStartError<R extends ServerRecord> extends LocalServerError {
-  readonly reason: "exited" | "timeout";
+  readonly why: "exited" | "timeout";
   readonly record: R;
   readonly cleanup: StopOutcome;
   readonly logTail: string | undefined;
-  /** What identifies the server, from {@link Launcher.describe}. */
-  override readonly details: Readonly<Record<string, unknown>>;
 
   constructor(
     reason: "exited" | "timeout",
@@ -260,11 +258,10 @@ export class ServerStartError<R extends ServerRecord> extends LocalServerError {
   ) {
     super("server-did-not-start", "E_NETWORK", START_FAILURES[reason], details);
     this.name = "ServerStartError";
-    this.reason = reason;
+    this.why = reason;
     this.record = record;
     this.cleanup = cleanup;
     this.logTail = logTail;
-    this.details = details;
   }
 }
 
@@ -407,7 +404,7 @@ export class Lifecycle<R extends ServerRecord> {
           requested === undefined &&
           attempt < PORT_RACE_RETRIES &&
           !(error instanceof ServerStopError) &&
-          (!(error instanceof ServerStartError) || error.reason === "exited") &&
+          (!(error instanceof ServerStartError) || error.why === "exited") &&
           !(await this.deps.ports.isFree(claim.port))
         ) {
           return undefined;

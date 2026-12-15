@@ -333,7 +333,7 @@ export default class Start extends Telemetered(
             server_url: error.record.server_url,
             log_tail: error.logTail || undefined,
           };
-          const reason = NOT_READY_REASONS[error.reason];
+          const reason = NOT_READY_REASONS[error.why];
 
           if (error.cleanup.status === "failed") {
             throw refusalError(SERVER_NOT_READY_AND_RUNNING_REFUSAL, {
