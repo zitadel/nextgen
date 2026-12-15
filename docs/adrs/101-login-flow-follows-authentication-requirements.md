@@ -84,6 +84,16 @@ This ADR adopts the same mechanism to resolve missing authentication checks.
 
 ## Decision
 
+This ADR introduces one new step, `authentication_requirements`. It is the
+step on which a user completes the checks that a sign-in still needs. The
+step displays **the methods that the user has enrolled and still has to
+verify**, such as a passkey after a password. When no enrolled method can meet
+the requirements, the step displays **the action to enroll a passkey**
+instead. No flow definition declares the step. The engine provides it, as it
+provides the `consent` step, and reserves its name. The sections below decide
+when the step is displayed, what it displays, and how a flow starts on it and
+completes after it.
+
 ### 1. The engine provides the step for the missing checks
 
 Whenever a flow has a known user and an incomplete attempt, the engine
@@ -114,7 +124,8 @@ incomplete attempt, must be met:
   unaffected. For example, in the
   `password-passkey` flow definition, a user who completes both password and
   passkey verification via predefined steps has a complete attempt upon
-  reaching the terminal step, so the engine injects nothing.
+  reaching the terminal step, so the flow proceeds to the terminal step
+  without the `authentication_requirements` step.
 
 A flow started from a passkey enrollment link is the one exception: the step
 is displayed until the passkey is enrolled, even when the attempt is already
@@ -124,10 +135,41 @@ complete ([§3](#3-a-flow-for-a-known-user)).
 entry step executes its defined steps normally. Whenever an action would
 transition to a terminal step while the attempt remains incomplete, the engine
 intercepts the transition, displays the `authentication_requirements` step,
-and defers the terminal step until the checks are satisfied. This step is
-appended to the flow rather than replacing existing steps. When required, the
-`consent` step continues to appear after `authentication_requirements`
+and defers the terminal step until the checks are satisfied. When required,
+the `consent` step continues to appear after `authentication_requirements`
 ([§6](#6-consent-and-events)).
+
+The diagrams below show the `login` purpose of `default-login`.
+Today the flow has only the steps of the flow definition:
+
+```mermaid
+flowchart LR
+    identifier -->|submit| password
+    password -->|submit| done([done])
+```
+
+With this ADR, the flow definition is unchanged. The engine displays the
+`authentication_requirements` step between the `password` step and the
+terminal step `done` while the attempt is incomplete. A flow for a signed-in
+session or a passkey enrollment link starts directly on the
+`authentication_requirements` step, so the user sees neither the `identifier`
+step nor the `password` step ([§3](#3-a-flow-for-a-known-user)):
+
+```mermaid
+flowchart LR
+    identifier -->|submit| password
+    password -->|submit| check{Attempt<br/>complete?}
+    check -->|yes| done([done])
+    check -->|no| ar[authentication_requirements]
+    known([Session or<br/>enrollment link]) --> ar
+    ar -->|check completed| check
+
+    classDef engine stroke-dasharray: 5 5
+    class ar,check engine
+```
+
+The dashed nodes are provided by the engine and are not part of the flow
+definition.
 
 **What happens on the step.** The user completes one verification check per
 submission, after which the server re-evaluates the policy. If the attempt
@@ -177,22 +219,21 @@ verification methods. Once `required_factors` is empty and the attempt remains
 incomplete, the step displays the enrollment action instead, provided the
 enrollment can succeed.
 
-**Verification methods in `required_factors`.** Following each completed
-check, `required_factors` contains only the enrolled methods the user still
-needs to verify
+**Verification methods in `required_factors`.** The list is specific to the
+user: it holds only the methods that this user has enrolled and still has to
+verify
 ([ADR 097 §3](097-authentication-requirements.md#3-determining-required_factors)).
-The step carries a field or an action for each entry in the list, which the
-login component renders:
+The step carries all of them at the same time, so for a user whose list holds
+`password` and `passkey`, the step has the password field and the `passkey`
+action. The login component renders each method as follows:
 
 - **Password:** A password input field paired with a `submit` action.
 - **Passkey:** A `passkey` action.
 - **External sign-in:** Available identity providers (`sso_providers`),
   rendered identically to a flow definition's identifier step.
 
-Unenrolled methods are excluded from `required_factors`, so a user with only a
-password will not see a `passkey` action. Additionally, completing a single
-strong check can clear multiple entries at once. For instance, a passkey with
-user verification satisfies `mfa_enabled` on its own
+Completing a single strong check can clear multiple entries at once. For
+instance, a passkey with user verification satisfies `mfa_enabled` on its own
 ([ADR 097 §1](097-authentication-requirements.md#1-model)); once verified, the
 user will not be prompted for a password even if both were previously offered
 on the same step.
@@ -205,21 +246,15 @@ a user with a password and TOTP who requires a phishing-resistant method will
 first verify both via `required_factors` before being prompted to enroll a
 passkey
 ([ADR 097 A.4](097-authentication-requirements.md#a4-sensitive-action),
-case 3). The engine does not work out which checks come before an
-enrollment. The engine displays the methods of the list as it does in every
-other case. The checks themselves are decided in
-[#3483](https://github.com/zitadel/nextgen/issues/3483) for a session flow
-and in [#3511](https://github.com/zitadel/nextgen/issues/3511) for a link
-flow. [#3753](https://github.com/zitadel/nextgen/issues/3753) does not yet
-put these checks into `required_factors`
-([Open questions](#open-questions)).
+case 3). The engine has no rule of its own for these checks. The
+`auth.attempt.hand_off` operation includes them in `required_factors` when it
+computes the list, and the engine displays the methods of the list.
 
 **Method enrollment.** When a user's enrolled methods cannot satisfy
 `mfa_enabled` or `phishing_resistance_enabled`, they must enroll a new method
 before sign-in can complete
-([ADR 097 §4.3](097-authentication-requirements.md#43-first-enrollment)). This
-state occurs when `required_factors` is empty while the attempt is still
-incomplete. At this point, the step displays a single `passkey_register` action
+([ADR 097 §4.3](097-authentication-requirements.md#43-first-enrollment)). At
+this point, the step displays a single `passkey_register` action
 (as passkeys are currently the only method supported for in-flow action
 enrollment), ensuring verification checks always precede enrollment.
 
@@ -231,10 +266,9 @@ enrollment rules of ADR 097
 [§4.5](097-authentication-requirements.md#45-external-sign-in) rule 5).
 Otherwise, or when ADR 097 refuses the attempt
 ([§3](097-authentication-requirements.md#3-determining-required_factors)),
-the action is omitted, leaving the user with no available methods to
-complete. The sign-in stops here, and the user needs a passkey enrollment
-link from an administrator ([§5](#5-a-user-who-can-complete-no-method)). The
-decision of `auth.factor.enroll` depends on how the flow originated:
+the action is omitted, leaving the user with no method to complete
+([§5](#5-a-user-who-can-complete-no-method)). The decision of
+`auth.factor.enroll` depends on how the flow originated:
 
 | Flow origin | `auth.factor.enroll` decision |
 | --- | --- |
@@ -251,6 +285,73 @@ example, rendering `passkey` in a dedicated slot beneath other actions
 Action localization keys follow the standard flow-definition step pattern
 (e.g., `authentication_requirements.action.passkey`).
 
+**Example.** When `required_factors` holds `password` and `passkey`, as it
+does for a signed-in user whose checks are older than `max_age` allows, the
+step carries the password field with the `submit` action, and the `passkey`
+action. As on the password step of a flow definition, the server sends the
+user's identifier in the `identifier` object for a password manager
+([`flow-step.yaml`](../../apps/api/api/openapi/components/flows/flow-step.yaml)):
+
+```json
+{
+  "name": "authentication_requirements",
+  "purpose": "login",
+  "texts": {
+    "title_key": "authentication_requirements.title",
+    "description_key": "authentication_requirements.description"
+  },
+  "identifier": { "value": "alice@acme.com", "autocomplete": "username" },
+  "fields": [
+    {
+      "name": "x-auth-methods#password",
+      "type": "password",
+      "text_key": "authentication_requirements.field.password",
+      "autocomplete": "current-password",
+      "required": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "submit",
+      "kind": "submit",
+      "text_key": "authentication_requirements.action.submit",
+      "primary": true
+    },
+    {
+      "name": "passkey",
+      "kind": "passkey",
+      "text_key": "authentication_requirements.action.passkey"
+    }
+  ],
+  "gates": {}
+}
+```
+
+Once `required_factors` is empty and `auth.factor.enroll` returns `allow`, the
+same step carries only the `passkey_register` action, which enrolls a
+passkey:
+
+```json
+{
+  "name": "authentication_requirements",
+  "purpose": "login",
+  "texts": {
+    "title_key": "authentication_requirements.title",
+    "description_key": "authentication_requirements.description"
+  },
+  "fields": [],
+  "actions": [
+    {
+      "name": "passkey_register",
+      "kind": "passkey_register",
+      "text_key": "authentication_requirements.action.passkey_register",
+      "primary": true
+    }
+  ],
+  "gates": {}
+}
+```
+
 ### 3. A flow for a known user
 
 When a flow is initiated for an existing signed-in session or from a passkey
@@ -259,93 +360,111 @@ These flows retain the `login` purpose but begin directly on the
 `authentication_requirements` step rather than the flow definition's entry
 step, bypassing all steps defined in the flow definition.
 
-**How the flow starts.** A flow begins with a known user in three scenarios:
-
-- **Authorization request with an active browser session:** If a session
-  cannot fulfill an authorization request solely because its existing
-  authentication proof fails to meet policy or request requirements, the
-  server starts the flow against that session
-  ([ADR 097 §4.1](097-authentication-requirements.md#41-sign-in-and-session-reuse)).
-  Currently, sessions failing `max_age` initiate a flow against a new
-  anonymous session (`resolveFlowSession` in
-  [`flow.go`](../../apps/api/internal/service/flow.go)), and sessions failing `mfa` will behave
-  identically once [#3746](https://github.com/zitadel/nextgen/issues/3746)
-  evaluates sessions against the policy.
-- **`createFlow` with `session_id` and `session_token`:** The client
-  explicitly specifies the signed-in session
-  ([#3483](https://github.com/zitadel/nextgen/issues/3483)).
-- **`createFlow` authorized via a passkey enrollment link:** The flow is bound
-  to the user for whom the administrator generated the link
-  ([#3511](https://github.com/zitadel/nextgen/issues/3511)).
-
 **Flow purpose.** The client passes `login` as usual, leaving the server to
 select the starting step. Because choosing between the entry step and
 `authentication_requirements` depends on the session's existing proof and the
 serving release's policy, neither of which is visible to the client, the
 client cannot make this determination. Accordingly, this ADR introduces no new
-purpose; `reauth` and `recovery` remain unimplemented in the engine, and
-passkey enrollment link flows also run under `login`
-([#3511](https://github.com/zitadel/nextgen/issues/3511), open question 1).
+purpose, also for a passkey enrollment link
+([#3511](https://github.com/zitadel/nextgen/issues/3511), open question 1);
+`reauth` and `recovery` remain unimplemented in the engine.
 
-**Initial flow state.** Upon flow creation, the server binds the session or
-link user to the flow state, and the underlying attempt inherits any checks
-already present on the session
-([`auth_attempt.go`](../../apps/api/internal/service/auth_attempt.go)). The
-`authentication_requirements` step identifies the user and populates its
-content per [§2](#2-what-the-step-displays). Exposing a user's available
-authentication methods prior to a flow check is acceptable here, unlike in a
-standard sign-in
+**Where the flow starts.** The server selects the starting step when the flow
+is created. The diagram displays the decisions, and the numbered items after
+it describe them in the same order:
+
+```mermaid
+flowchart LR
+    start([createFlow with<br/>purpose login]) --> link{Passkey<br/>enrollment link?}
+    link -->|yes| ar[authentication_requirements]
+    link -->|no| sess{Signed-in session?<br/>cookie or session_id}
+    sess -->|no| entry[Entry step]
+    sess -->|yes| elig{Active session of<br/>the requested user?}
+    elig -->|no| entry
+    elig -->|yes| proof{Proof meets the policy<br/>and the request?}
+    proof -->|no| ar
+    proof -->|yes| consent{Client needs<br/>consent?}
+    consent -->|yes| entry
+    consent -->|no| done[Terminal step]
+
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    class ar,entry,done step
+```
+
+1. **Passkey enrollment link.** A flow that is authorized by a passkey
+   enrollment link is bound to the user for whom the administrator generated
+   the link ([#3511](https://github.com/zitadel/nextgen/issues/3511)), so it
+   starts on the `authentication_requirements` step.
+2. **Signed-in session.** Without a link, the starting step depends on a
+   signed-in session, which reaches the server as the browser session of an
+   authorization request
+   ([ADR 097 §4.1](097-authentication-requirements.md#41-sign-in-and-session-reuse)),
+   or as the `session_id` and `session_token` that the client passes to
+   `createFlow` ([#3483](https://github.com/zitadel/nextgen/issues/3483)). A
+   flow without a session starts at the entry step.
+3. **Active session of the requested user.** A session cannot be used for the
+   request in the following cases, and the flow then starts at the entry step
+   against a new anonymous session, matching existing behavior
+   (`sessionMayAnswer` in
+   [`flow.go`](../../apps/api/internal/service/flow.go)):
+
+   - **Another user is requested:** `login_hint` specifies a different user than
+     the session owner, or the request includes `prompt=select_account` or
+     `prompt=create`.
+   - **The session or user is invalid:** Either the session or its associated
+     user is inactive.
+   - **User schema mismatch:** The session's user does not belong to the flow
+     definition's user schema. `createFlow` with `session_id` rejects sessions
+     whose user falls outside the schema
+     ([#2049](https://github.com/zitadel/nextgen/issues/2049)).
+   - **Non-login purpose:** The page requests `register` or any purpose other
+     than `login`.
+   - **Client identity not assured:** If the client's identity is not assured,
+     the user is routed to a standard sign-in page so they can see which client
+     is requesting authentication.
+
+   Requests with `prompt=login` or `max_age` are not among these cases,
+   because a session whose checks are older than the request allows still
+   belongs to the right user, and only its proof does not meet the request.
+4. **Proof.** When the proof of the session does not meet the policy or the
+   request, the flow starts on the `authentication_requirements` step for the
+   existing session, and `required_factors` lists every check the user must
+   repeat
+   ([ADR 097 A.4](097-authentication-requirements.md#a4-sensitive-action),
+   case 2). The exception is an authorization request with `prompt=none`,
+   which asks the server to answer without displaying anything to the user,
+   so the server redirects back to the client with `login_required`
+   ([ADR 097 §4.2](097-authentication-requirements.md#42-step-up-and-reauthentication-sensitive-actions)).
+
+   Currently, sessions failing `max_age` initiate a flow against a new anonymous
+   session (`resolveFlowSession` in
+   [`flow.go`](../../apps/api/internal/service/flow.go)), and sessions failing
+   `mfa` will behave identically once
+   [#3746](https://github.com/zitadel/nextgen/issues/3746) evaluates sessions
+   against the policy.
+5. **Consent.** A session whose proof is sufficient goes straight to the
+   terminal step
+   ([ADR 097 A.2](097-authentication-requirements.md#a2-session-reuse),
+   case 1), unless the client still needs consent, in which case the flow
+   starts at the entry step as it does today ([§6](#6-consent-and-events)).
+
+**Initial flow state.** Upon flow creation, the server records the user of the
+session or the link in the flow state, and the underlying attempt inherits any
+checks already present on the session
+([`auth_attempt.go`](../../apps/api/internal/service/auth_attempt.go)).
+Exposing a user's available authentication methods prior to a flow check is
+acceptable here, unlike in a standard sign-in
 ([§1](#1-the-engine-provides-the-step-for-the-missing-checks)), because the
 session token already proves the user's identity, or an administrator
 explicitly issued and delivered the enrollment link to that specific user.
 
-**Fallback to the entry step.** The server starts on
-`authentication_requirements` only when the session is eligible to answer for
-the user and lacks only sufficient authentication proof. A session whose proof
-is sufficient completes the flow without a step
-([ADR 097 A.2](097-authentication-requirements.md#a2-session-reuse), case 1).
-A session that is not eligible starts the flow at the entry step against a new
-anonymous session, matching existing behavior (`sessionMayAnswer` in
-[`flow.go`](../../apps/api/internal/service/flow.go)):
-
-- **Another user is requested:** `login_hint` specifies a different user than
-  the session owner, or the request includes `prompt=select_account` or
-  `prompt=create`.
-- **The session or user is invalid:** Either the session or its associated
-  user is inactive.
-- **User schema mismatch:** The session's user does not belong to the flow
-  definition's user schema. `createFlow` with `session_id` rejects sessions whose user falls outside the schema
-  ([#2049](https://github.com/zitadel/nextgen/issues/2049)).
-- **Non-login purpose:** The page requests `register` or any purpose other
-  than `login`.
-- **Client identity not assured:** If the client's identity is not assured,
-  the user is routed to a standard sign-in page so they can see which client
-  is requesting authentication.
-
-An authorization request with `prompt=none` asks the server to answer without
-displaying anything to the user, so such a request never displays a step.
-When the session's proof is sufficient, the server answers from the session,
-whereas when the proof is insufficient, the server redirects back to the
-client with `login_required` rather than displaying the
-`authentication_requirements` step
-([ADR 097 §4.2](097-authentication-requirements.md#42-step-up-and-reauthentication-sensitive-actions)).
-
-Requests with `prompt=login` or `max_age` are not among the fallback
-conditions above. A session whose checks are older than the request allows
-still belongs to the right user, and only its proof is insufficient. The flow
-therefore starts on the `authentication_requirements` step for the existing
-session, and `required_factors` lists every check the user must
-repeat
-([ADR 097 A.4](097-authentication-requirements.md#a4-sensitive-action),
-case 2).
-
-**Required checks in a link flow.** A passkey enrollment link substitutes only
-for the checks the user cannot perform on their own, so `required_factors`
+**Required checks in a passkey enrollment link flow.** The link substitutes
+only for the checks the user cannot perform on their own, so `required_factors`
 still enforces any remaining checks
 ([ADR 097 §4.3](097-authentication-requirements.md#43-first-enrollment),
 rules 1 and 4):
 
-| Link user's enrolled methods | Displayed on step prior to enrollment |
+| Enrolled methods of the link's user | Displayed on step prior to enrollment |
 | --- | --- |
 | Password only | Password prompt |
 | A passkey only | Passkey check |
@@ -353,17 +472,14 @@ rules 1 and 4):
 | External sign-in only | Identity provider sign-in |
 | No enrolled methods | Nothing (proceeds directly to enrollment) |
 
-A link flow completes only after the enrollment. On a release without
-`mfa_enabled`, the password alone completes the attempt, and the step still
-displays `passkey_register` afterwards.
-
-A passkey that the user has lost is still enrolled, so it stays in
-`required_factors` and the step asks for it. The administrator removes the
-lost passkey before issuing the link
-([#3484](https://github.com/zitadel/nextgen/issues/3484)).
-
-Because the link is issued for one specific user, any external sign-in that
-returns a different user than the link's target user is rejected
+A passkey enrollment link flow completes only after the enrollment, so on a
+release without `mfa_enabled`, where the password alone completes the attempt,
+the step still displays `passkey_register` afterwards. A passkey that the user
+has lost is still enrolled, so it stays in `required_factors` and the step asks for it,
+which is why the administrator removes the lost passkey before issuing the
+link ([#3484](https://github.com/zitadel/nextgen/issues/3484)). Because the
+link is issued for one specific user, any external sign-in that returns a
+different user than the link's target user is rejected
 ([#3511](https://github.com/zitadel/nextgen/issues/3511)).
 
 **Flow completion.** Once the attempt satisfies all requirements, the flow
@@ -391,20 +507,17 @@ places a `passkey` step after the `password` step. On a release where
 `mfa_enabled` is not enabled, verifying the password alone completes the
 attempt, yet the flow still presents the configured `passkey` step.
 
-The sole exception is a flow for a known user, which begins directly on the
-`authentication_requirements` step and bypasses all flow-definition steps
+The sole exception is a flow for a known user
 ([§3](#3-a-flow-for-a-known-user)). In shipped login definitions, every step
-under the `login` purpose collects an identifier, a password, or a passkey.
-Because a known-user flow already has the identifier, the
-`authentication_requirements` step directly shows the password or passkey
-prompt as needed.
+under the `login` purpose collects an identifier, a password, or a passkey,
+which a known-user flow either already has or collects on the
+`authentication_requirements` step.
 
 ### 5. A user who can complete no method
 
-After a completed check, a user can be left with no method to complete. This
-happens when `required_factors` is empty while the attempt is incomplete, and
-the enrollment cannot succeed, so the `passkey_register` action is not
-displayed either
+After a completed check, a user can be left with no method to complete: no
+enrolled method is left to verify, and the `passkey_register` action is not
+displayed because the enrollment cannot succeed
 ([§2](#2-what-the-step-displays)). A user who has only a password, under a
 release with `mfa_enabled` and `first_enrollment: admin`, is in this position
 once the password is verified
@@ -427,12 +540,6 @@ next depends on whether a client is waiting for an answer:
   user to contact an administrator
   ([#3517](https://github.com/zitadel/nextgen/issues/3517)).
 
-Because a known user is required to reach this step
-([§1](#1-the-engine-provides-the-step-for-the-missing-checks)), this outcome
-occurs only after a completed check, preventing a caller with only an
-identifier from learning which methods an account has
-([ADR 097 §4.2, "Refused requests"](097-authentication-requirements.md#42-step-up-and-reauthentication-sensitive-actions)).
-
 **Refused submissions.** The result above applies only when the step has
 nothing to display. Whenever a step displays an action and the server refuses
 its submission, the flow instead stays on that step with the step error
@@ -453,9 +560,6 @@ complete ([§1](#1-the-engine-provides-the-step-for-the-missing-checks)), users
 are prompted for consent only after all required checks succeed. Consequently,
 a user who cannot complete any method
 ([§5](#5-a-user-who-can-complete-no-method)) is never asked for consent.
-Known-user flows follow the same sequence: once the attempt is complete, the
-flow displays `consent` if required by the client before redirecting
-([§3](#3-a-flow-for-a-known-user)).
 
 Sessions that already hold sufficient proof but still require client consent
 remain unaffected; those flows continue to start at the entry step as they do
@@ -512,7 +616,11 @@ validation rules update as follows:
 - **Every login flow definition satisfies policy requirements:** Flow
   definitions no longer require dedicated steps for secondary checks or
   enrollment, allowing projects using `default-login` to enable `mfa_enabled`
-  without modifying their flow structure ([§7](#7-release-validation)).
+  without modifying their flow structure. The path-based release validation
+  rule from ADR 097
+  ([§2](097-authentication-requirements.md#2-policy-configuration),
+  [§4.1](097-authentication-requirements.md#41-sign-in-and-session-reuse),
+  rule 2) is removed ([§7](#7-release-validation)).
 - **Known-user flows complete seamlessly:** Signed-in users and passkey
   enrollment link holders complete only their missing verification checks
   without re-entering an identifier
@@ -525,12 +633,6 @@ validation rules update as follows:
 - **Flow edits cannot bypass security requirements:** Because the engine
   injects the step dynamically and reserves its name, just like `consent`, the
   step is enforced regardless of how a flow definition is customized.
-- **Release validation is simplified:** The path-based release validation rule
-  from ADR 097
-  ([§2](097-authentication-requirements.md#2-policy-configuration),
-  [§4.1](097-authentication-requirements.md#41-sign-in-and-session-reuse),
-  rule 2) is removed, dropping the requirement for static passkey actions in
-  login and register flows ([§7](#7-release-validation)).
 
 **Cons.**
 
@@ -543,12 +645,10 @@ validation rules update as follows:
   contract, and login component all implement support for it
   ([§1](#1-the-engine-provides-the-step-for-the-missing-checks)).
 - **Shared browser account switching remains limited:** A flow initiated for
-  an existing session skips the identifier step, preventing another person
-  from signing in directly from that step. Native multi-account selection
-  depends on the reserved `account_choice` step
+  an existing session skips the identifier step, so another person cannot
+  sign in from it until the reserved `account_choice` step exists
   ([ADR 081 §11](081-customer-hosted-login-and-oidc-provider.md#11-consent-and-account-choice-are-flow-steps),
-  [#3620](https://github.com/zitadel/nextgen/issues/3620)), which is not yet
-  built.
+  [Open questions](#open-questions)).
 
 ## Rejected alternatives
 
@@ -583,31 +683,3 @@ validation rules update as follows:
    step until the `account_choice` step exists, and
    [#3620](https://github.com/zitadel/nextgen/issues/3620) covers
    `prompt=select_account` only.
-3. **Checks before an enrollment in `required_factors`.** A session flow and
-   a link flow ask for a check before the enrollment
-   ([#3483](https://github.com/zitadel/nextgen/issues/3483),
-   [#3511](https://github.com/zitadel/nextgen/issues/3511)), and
-   [#3753](https://github.com/zitadel/nextgen/issues/3753) returns an empty
-   list in both cases. The list has to hold these checks for the step to
-   display them ([§2](#2-what-the-step-displays)).
-
-## Documentation impact
-
-- **ADR 097:** The appendix names the `authentication_requirements` step and
-  links to this ADR. The rule on flow definitions in §2 and §4.1 is updated
-  when [§7](#7-release-validation) is implemented.
-- **ADR 081:** The §8.5 amendment states that `prompt=login` and a `max_age`
-  the session does not meet sign the person in again. With
-  [§3](#3-a-flow-for-a-known-user), the flow starts on the
-  `authentication_requirements` step for the session.
-- **Flow-definition schema:** The description of reserved step names in
-  [`flow-definition-step.yaml`](../../apps/api/api/openapi/components/flows/flow-definition-step.yaml)
-  and in the meta-schema of `@zitadel/config` gains
-  `authentication_requirements`.
-- **Policies:** The policies README of `@zitadel/config`, the policies page of
-  the docs site and the CLI's `SKILL.md` state that the default login flow
-  cannot be deployed with `mfa_enabled`. They change with
-  [§7](#7-release-validation).
-- **Flows:** The flows README of `@zitadel/config` describes the step and its
-  text keys.
-
