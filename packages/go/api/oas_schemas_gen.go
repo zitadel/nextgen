@@ -44540,49 +44540,6 @@ type GetFlowStepConflict ErrorDetails
 
 func (*GetFlowStepConflict) getFlowStepRes() {}
 
-// GetFlowStepForbidden represents sum type.
-type GetFlowStepForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               GetFlowStepForbiddenType
-	UserSignInRequired UserSignInRequired
-}
-
-// GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
-type GetFlowStepForbiddenType string
-
-// Possible values for GetFlowStepForbiddenType.
-const (
-	UserSignInRequiredGetFlowStepForbidden GetFlowStepForbiddenType = "user.sign_in_required"
-)
-
-// IsUserSignInRequired reports whether GetFlowStepForbidden is UserSignInRequired.
-func (s GetFlowStepForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredGetFlowStepForbidden
-}
-
-// SetUserSignInRequired sets GetFlowStepForbidden to UserSignInRequired.
-func (s *GetFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredGetFlowStepForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if GetFlowStepForbidden is UserSignInRequired.
-func (s GetFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredGetFlowStepForbidden returns new GetFlowStepForbidden from UserSignInRequired.
-func NewUserSignInRequiredGetFlowStepForbidden(v UserSignInRequired) GetFlowStepForbidden {
-	var s GetFlowStepForbidden
-	s.SetUserSignInRequired(v)
-	return s
-}
-
-func (*GetFlowStepForbidden) getFlowStepRes() {}
-
 type GetFlowStepGone ErrorDetails
 
 func (*GetFlowStepGone) getFlowStepRes() {}
@@ -45485,7 +45442,6 @@ func (*GetLiveOK) getLiveRes() {}
 type GetMyPasswordStateConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type           GetMyPasswordStateConflictType
-	RelNoDefault   RelNoDefault
 	RelNotDeployed RelNotDeployed
 	RelRevoked     RelRevoked
 }
@@ -45495,15 +45451,9 @@ type GetMyPasswordStateConflictType string
 
 // Possible values for GetMyPasswordStateConflictType.
 const (
-	RelNoDefaultGetMyPasswordStateConflict   GetMyPasswordStateConflictType = "rel.no_default"
 	RelNotDeployedGetMyPasswordStateConflict GetMyPasswordStateConflictType = "rel.not_deployed"
 	RelRevokedGetMyPasswordStateConflict     GetMyPasswordStateConflictType = "rel.revoked"
 )
-
-// IsRelNoDefault reports whether GetMyPasswordStateConflict is RelNoDefault.
-func (s GetMyPasswordStateConflict) IsRelNoDefault() bool {
-	return s.Type == RelNoDefaultGetMyPasswordStateConflict
-}
 
 // IsRelNotDeployed reports whether GetMyPasswordStateConflict is RelNotDeployed.
 func (s GetMyPasswordStateConflict) IsRelNotDeployed() bool {
@@ -45513,27 +45463,6 @@ func (s GetMyPasswordStateConflict) IsRelNotDeployed() bool {
 // IsRelRevoked reports whether GetMyPasswordStateConflict is RelRevoked.
 func (s GetMyPasswordStateConflict) IsRelRevoked() bool {
 	return s.Type == RelRevokedGetMyPasswordStateConflict
-}
-
-// SetRelNoDefault sets GetMyPasswordStateConflict to RelNoDefault.
-func (s *GetMyPasswordStateConflict) SetRelNoDefault(v RelNoDefault) {
-	s.Type = RelNoDefaultGetMyPasswordStateConflict
-	s.RelNoDefault = v
-}
-
-// GetRelNoDefault returns RelNoDefault and true boolean if GetMyPasswordStateConflict is RelNoDefault.
-func (s GetMyPasswordStateConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
-	if !s.IsRelNoDefault() {
-		return v, false
-	}
-	return s.RelNoDefault, true
-}
-
-// NewRelNoDefaultGetMyPasswordStateConflict returns new GetMyPasswordStateConflict from RelNoDefault.
-func NewRelNoDefaultGetMyPasswordStateConflict(v RelNoDefault) GetMyPasswordStateConflict {
-	var s GetMyPasswordStateConflict
-	s.SetRelNoDefault(v)
-	return s
 }
 
 // SetRelNotDeployed sets GetMyPasswordStateConflict to RelNotDeployed.
@@ -47176,49 +47105,6 @@ func NewUserNotFoundGetUserNotFound(v UserNotFound) GetUserNotFound {
 }
 
 func (*GetUserNotFound) getUserRes() {}
-
-// GetUserPasswordStateConflict represents sum type.
-type GetUserPasswordStateConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetUserPasswordStateConflictType
-	RelRevoked RelRevoked
-}
-
-// GetUserPasswordStateConflictType is oneOf type of GetUserPasswordStateConflict.
-type GetUserPasswordStateConflictType string
-
-// Possible values for GetUserPasswordStateConflictType.
-const (
-	RelRevokedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.revoked"
-)
-
-// IsRelRevoked reports whether GetUserPasswordStateConflict is RelRevoked.
-func (s GetUserPasswordStateConflict) IsRelRevoked() bool {
-	return s.Type == RelRevokedGetUserPasswordStateConflict
-}
-
-// SetRelRevoked sets GetUserPasswordStateConflict to RelRevoked.
-func (s *GetUserPasswordStateConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedGetUserPasswordStateConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if GetUserPasswordStateConflict is RelRevoked.
-func (s GetUserPasswordStateConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelRevoked.
-func NewRelRevokedGetUserPasswordStateConflict(v RelRevoked) GetUserPasswordStateConflict {
-	var s GetUserPasswordStateConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-func (*GetUserPasswordStateConflict) getUserPasswordStateRes() {}
 
 // GetUserPasswordStateForbidden represents sum type.
 type GetUserPasswordStateForbidden struct {
@@ -111335,7 +111221,6 @@ type SubmitFlowStepForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	UserRootProtected    UserRootProtected
-	UserSignInRequired   UserSignInRequired
 }
 
 // SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
@@ -111347,7 +111232,6 @@ const (
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
-	UserSignInRequiredSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "user.sign_in_required"
 )
 
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
@@ -111368,11 +111252,6 @@ func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 // IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
 func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSubmitFlowStepForbidden
-}
-
-// IsUserSignInRequired reports whether SubmitFlowStepForbidden is UserSignInRequired.
-func (s SubmitFlowStepForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredSubmitFlowStepForbidden
 }
 
 // SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
@@ -111456,27 +111335,6 @@ func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok
 func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetUserRootProtected(v)
-	return s
-}
-
-// SetUserSignInRequired sets SubmitFlowStepForbidden to UserSignInRequired.
-func (s *SubmitFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredSubmitFlowStepForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if SubmitFlowStepForbidden is UserSignInRequired.
-func (s SubmitFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserSignInRequired.
-func NewUserSignInRequiredSubmitFlowStepForbidden(v UserSignInRequired) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetUserSignInRequired(v)
 	return s
 }
 

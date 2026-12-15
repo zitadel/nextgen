@@ -1367,8 +1367,13 @@ var operationExcludedErrors = map[string][]string{
 	"listMyTeams":         {"domain.ErrSessionTokenInvalid"},
 	"listMyPasskeys":      {"domain.ErrSessionTokenInvalid"},
 	"listMyIdentityLinks": {"domain.ErrSessionTokenInvalid"},
-	"getMyPasswordState":  {"domain.ErrSessionTokenInvalid"},
-	"listMyProjects":      {"domain.ErrSessionTokenInvalid"},
+	// A project with no primary deployment is served without one
+	// (withOwnAccountRuntime), so rel.no_default never reaches the response.
+	"getMyPasswordState": {"domain.ErrReleaseNoDefault", "domain.ErrSessionTokenInvalid"},
+	"listMyProjects":     {"domain.ErrSessionTokenInvalid"},
+	// An administrator still reads the state when the primary deployment's
+	// release is revoked, so rel.revoked never reaches the response.
+	"getUserPasswordState": {"domain.ErrReleaseRevoked"},
 	// requirePrincipalRead turns a resolver miss on the principal's home
 	// project into user.permission_denied; only server faults pass through
 	// unchanged.
@@ -1382,14 +1387,16 @@ var operationExcludedErrors = map[string][]string{
 	// the step; the analysis cannot see that check prune the error. The SSO
 	// resolver turns a user schema the project does not hold into
 	// domain.ErrInternal (storedUserSchemaMatches), so sch.not_found never
-	// reaches the response.
-	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid"},
+	// reaches the response. user.sign_in_required belongs to changing one's
+	// own password, which no flow does; the analysis reaches it through the
+	// user actions the two share.
+	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserSignInRequired"},
 	// All are consumed in the state machine's sso branch: a missing
 	// connection becomes flow.invalid_action, an unavailable provider
 	// re-renders the step with error.sso_unavailable, and a parked row that is
-	// gone renders the step again. sch.not_found is remapped as for
-	// getFlowStep.
-	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid"},
+	// gone renders the step again. sch.not_found and user.sign_in_required
+	// are as for getFlowStep.
+	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserSignInRequired"},
 	// The identifier lookup of the flow path turns a bound user schema the
 	// project does not hold into domain.ErrInternal (resolveIdentifier), so
 	// sch.not_found never reaches the response.

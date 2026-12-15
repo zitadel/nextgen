@@ -40,8 +40,6 @@ get:
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../components/responses/service-unavailable-response.yaml
-    '409':
-      $ref: errors/getUserPasswordState-conflict.yaml
     default:
       description: Any other error, with the shared error body.
       content:

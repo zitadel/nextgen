@@ -82068,97 +82068,6 @@ func (s *GetFlowStepConflict) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes GetFlowStepForbidden as json.
-func (s GetFlowStepForbidden) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case UserSignInRequiredGetFlowStepForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetFlowStepForbidden from json.
-func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetFlowStepForbidden to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredGetFlowStepForbidden
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case UserSignInRequiredGetFlowStepForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetFlowStepForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetFlowStepForbidden) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes GetFlowStepGone as json.
 func (s *GetFlowStepGone) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorDetails)(s)
@@ -83522,22 +83431,6 @@ func (s GetMyPasswordStateConflict) Encode(e *jx.Encoder) {
 
 func (s GetMyPasswordStateConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case RelNoDefaultGetMyPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.no_default")
-		{
-			s := s.RelNoDefault
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case RelNotDeployedGetMyPasswordStateConflict:
 		e.FieldStart("code")
 		e.Str("rel.not_deployed")
@@ -83596,9 +83489,6 @@ func (s *GetMyPasswordStateConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "rel.no_default":
-					s.Type = RelNoDefaultGetMyPasswordStateConflict
-					found = true
 				case "rel.not_deployed":
 					s.Type = RelNotDeployedGetMyPasswordStateConflict
 					found = true
@@ -83619,10 +83509,6 @@ func (s *GetMyPasswordStateConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case RelNoDefaultGetMyPasswordStateConflict:
-		if err := s.RelNoDefault.Decode(d); err != nil {
-			return err
-		}
 	case RelNotDeployedGetMyPasswordStateConflict:
 		if err := s.RelNotDeployed.Decode(d); err != nil {
 			return err
@@ -86335,97 +86221,6 @@ func (s GetUserNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *GetUserNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes GetUserPasswordStateConflict as json.
-func (s GetUserPasswordStateConflict) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetUserPasswordStateConflict) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case RelRevokedGetUserPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetUserPasswordStateConflict from json.
-func (s *GetUserPasswordStateConflict) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetUserPasswordStateConflict to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "rel.revoked":
-					s.Type = RelRevokedGetUserPasswordStateConflict
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case RelRevokedGetUserPasswordStateConflict:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetUserPasswordStateConflict) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetUserPasswordStateConflict) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -177403,22 +177198,6 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserSignInRequiredSubmitFlowStepForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -177457,9 +177236,6 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSubmitFlowStepForbidden
 					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredSubmitFlowStepForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -177488,10 +177264,6 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSubmitFlowStepForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredSubmitFlowStepForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
