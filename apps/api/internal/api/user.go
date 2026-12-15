@@ -496,8 +496,8 @@ func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswor
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	// Not withOwnAccountRuntime: a project with no deployment has no password
-	// policy to judge the new password by, so the change is refused.
+	// Not withOwnAccountRuntime: a project with no primary deployment has no
+	// password policy to judge the new password by, so the change is refused.
 	ctx, err = h.resolveRuntime(ctx, self.ProjectID(), ownAccountOrigin(ctx, origin))
 	if err != nil {
 		return nil, err
@@ -626,7 +626,7 @@ func ownAccountOrigin(ctx context.Context, origin string) string {
 // @param projectID the project whose release is read.
 // @param origin the Origin the caller sent, "" when it sent none.
 // @returns the context to go on with.
-// @throws the resolution error, except domain.ErrReleaseNoDefault for a project with no deployment.
+// @throws the resolution error, except domain.ErrReleaseNoDefault for a project with no primary deployment.
 func (h *Handler) withOwnAccountRuntime(ctx context.Context, projectID, origin string) (context.Context, error) {
 	resolved, err := h.resolveRuntime(ctx, projectID, ownAccountOrigin(ctx, origin))
 	if err == nil {
