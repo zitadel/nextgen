@@ -29,8 +29,14 @@ const LAST_ADMIN_REFUSAL = {
  * that hold roles, with the command that makes another member the admin.
  */
 const PLATFORM_LAST_ADMIN_REFUSAL = {
-  ...LAST_ADMIN_REFUSAL,
+  code: "E_CONFLICT",
+  message: "{user} is the last admin of team {team}",
+  hint: "Make another member the team's admin first, then remove {user}.",
   next: ["{next}"],
+  details: {
+    team_id: "{teamId}",
+    user_id: "{userId}",
+  },
 } as const satisfies Refusal;
 
 /**
@@ -116,23 +122,31 @@ export default class TeamMemberRm extends Telemetered(
       apply: async (_consent, { team, user }) => {
         const removal = await (await this.service(TeamService)).removeMember(team.id, user.id);
         if (removal.outcome === "last-admin") {
-          const values = {
+          // Only the platform's teams hold roles, so only there does a
+          // command make another member the admin.
+          if (this.family === "platform team") {
+            throw refusalError(
+              PLATFORM_LAST_ADMIN_REFUSAL,
+              {
+                user: user.identifier ?? user.id,
+                team: team.name,
+                teamId: team.id,
+                userId: user.id,
+              },
+              {
+                next: {
+                  id: "platform:team:role:set",
+                  args: { team: team.name, user: "<user>", role: "admin" },
+                },
+              },
+            );
+          }
+          throw refusalError(LAST_ADMIN_REFUSAL, {
             user: user.identifier ?? user.id,
             team: team.name,
             teamId: team.id,
             userId: user.id,
-          };
-          // Only the platform's teams hold roles, so only there does a
-          // command make another member the admin.
-          if (this.family === "platform team") {
-            throw refusalError(PLATFORM_LAST_ADMIN_REFUSAL, values, {
-              next: {
-                id: "platform:team:role:set",
-                args: { team: team.name, user: "<user>", role: "admin" },
-              },
-            });
-          }
-          throw refusalError(LAST_ADMIN_REFUSAL, values);
+          });
         }
         const title = `Removed ${escapeControlCharacters(user.identifier ?? user.id)} from team ${escapeControlCharacters(team.name)}`;
 
