@@ -1,6 +1,13 @@
+import { wordedError } from "@/cli/core/error-support";
 import type { Consent, Gate } from "@/lib/consent";
 import type { Folder } from "@/lib/folder";
-import { errorMessage, ZitadelError, type ZitadelErrorCode } from "@/lib/errors";
+import {
+  errorMessage,
+  toZitadelError,
+  ZitadelError,
+  type ZitadelErrorCode,
+  ZitadelLibError,
+} from "@/lib/errors";
 import type { Suggest, SuggestedCommand } from "@/lib/suggestion";
 
 /**
@@ -151,15 +158,18 @@ export abstract class AbstractSanityCheck implements SanityCheck {
         path: this.path,
       };
     } catch (error) {
+      const worded = wordedError(error, ctx.folder.rootDir);
+      const failure = worded instanceof ZitadelLibError ? toZitadelError(worded) : worded;
+
       return {
         name: this.name,
         status: "fail",
         message: isMissingFile(error) ? `${this.path} was not found` : errorMessage(error),
         path: this.path,
-        ...(error instanceof ZitadelError
+        ...(failure instanceof ZitadelError
           ? {
-              code: error.code,
-              ...(error.hint === undefined ? {} : { hint: error.hint }),
+              code: failure.code,
+              ...(failure.hint === undefined ? {} : { hint: failure.hint }),
             }
           : {}),
       };

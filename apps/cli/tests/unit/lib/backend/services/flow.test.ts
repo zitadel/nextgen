@@ -104,7 +104,7 @@ describe("FlowService.get", () => {
     expect(error).toMatchObject({
       name: "NotFoundError",
       message: 'No flow definition named "typo"',
-      hint: "Run `flow-definition list` to see the flows this project has.",
+      refused: "backend-flow-unnamed",
     });
   });
 });

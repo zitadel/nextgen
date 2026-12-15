@@ -1,6 +1,6 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
-import { ZitadelError } from "@/lib/errors";
+import { SignInError } from "./errors";
 import { signInRequest } from "./http";
 
 /** Where the platform issuer serves the CLI's client document, under the issuer. */
@@ -47,7 +47,7 @@ export type ServerAuthorization = Readonly<{
  * @param server - The server's URL.
  * @param signal - The run's signal.
  * @returns Where and how to sign in.
- * @throws {ZitadelError} When the server signs no person in, or answers with nothing usable.
+ * @throws {SignInError} When the server signs no person in, or answers with nothing usable.
  */
 export async function discoverAuthorization(
   server: string,
@@ -59,8 +59,9 @@ export async function discoverAuthorization(
     ? endpoint.authorization_servers[0]
     : undefined;
   if (typeof issuer !== "string") {
-    throw new ZitadelError("E_NOT_IMPLEMENTED", `${server} does not sign people in with OAuth`, {
-      hint: "The server needs oauth.enabled and its platform project. Use a project secret or a personal access token there instead.",
+    throw new SignInError(`${server} does not sign people in with OAuth`, {
+      code: "E_NOT_IMPLEMENTED",
+      reason: "sign-in-oauth-unsupported",
     });
   }
   const metadata = await getJson(wellKnownUrl("oauth-authorization-server", issuer), signal);
@@ -69,11 +70,17 @@ export async function discoverAuthorization(
     typeof metadata.authorization_endpoint !== "string" ||
     typeof metadata.token_endpoint !== "string"
   ) {
-    throw new ZitadelError("E_VALIDATION", `${issuer} publishes no usable sign-in metadata`);
+    throw new SignInError(`${issuer} publishes no usable sign-in metadata`, {
+      code: "E_VALIDATION",
+      reason: "sign-in-metadata-unusable",
+    });
   }
   const methods = metadata.code_challenge_methods_supported;
   if (!Array.isArray(methods) || !methods.includes("S256")) {
-    throw new ZitadelError("E_VALIDATION", `${issuer} does not support PKCE with S256`);
+    throw new SignInError(`${issuer} does not support PKCE with S256`, {
+      code: "E_VALIDATION",
+      reason: "sign-in-no-pkce",
+    });
   }
   const scopes = Array.isArray(endpoint.scopes_supported)
     ? endpoint.scopes_supported.filter((scope: unknown): scope is string => {
@@ -122,7 +129,10 @@ async function getJson(url: string, signal: AbortSignal): Promise<any> {
     return undefined;
   }
   if (!response.ok) {
-    throw new ZitadelError("E_NETWORK", `${url} answered ${response.status}`);
+    throw new SignInError(`${url} answered ${response.status}`, {
+      code: "E_NETWORK",
+      reason: "sign-in-discovery-failed",
+    });
   }
   return response.json().catch(() => {
     return undefined;

@@ -1,24 +1,39 @@
+import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
+
 /** Seconds per unit a TTL string accepts. */
 const MINUTE = 60;
 const HOUR = 60 * 60;
 const DAY = 24 * 60 * 60;
 
 /**
- * What {@link Ttl.parse} throws for a string that is not a TTL. It belongs to no product: the
- * caller turns it into whatever error its own layer reports.
+ * Why a string is not a TTL, as the CLI words it. Each reason has one wording
+ * in `src/cli/core/error-support/ttl.ts`.
  */
-export class TtlError extends Error {
-  /** What to write instead, as a sentence the caller may show. */
-  readonly hint: string;
+export type TtlReason = "ttl-invalid";
+
+/**
+ * What {@link Ttl.parse} throws for a string that is not a TTL.
+ *
+ * @remarks
+ * It says what was wrong with the input; what to write instead is the CLI's, by
+ * `reason`.
+ */
+export class TtlError extends ZitadelLibError {
+  /**
+   * The error code it is reported with.
+   */
+  override readonly code: ZitadelErrorCode = "E_VALIDATION";
+
+  /**
+   * Why the input is not a TTL.
+   */
+  override readonly reason: TtlReason = "ttl-invalid";
 
   /**
    * @param message - What was wrong with the input.
-   * @param hint - What to write instead.
    */
-  constructor(message: string, hint: string) {
+  constructor(message: string) {
     super(message);
-    this.name = "TtlError";
-    this.hint = hint;
   }
 }
 
@@ -58,10 +73,7 @@ export class Ttl {
   static parse(input: string): Ttl {
     const match = /^([1-9][0-9]*)(s|m|h|d)$/.exec(input.trim());
     if (!match) {
-      throw new TtlError(
-        `${input} is not a valid ttl`,
-        "Use a whole number followed by s, m, h or d, e.g. 7d, 12h or 90m.",
-      );
+      throw new TtlError(`${input} is not a valid ttl`);
     }
     const unit = match[2] === "s" ? 1 : match[2] === "m" ? MINUTE : match[2] === "h" ? HOUR : DAY;
     return new Ttl(Number(match[1]) * unit);

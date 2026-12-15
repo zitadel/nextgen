@@ -8,16 +8,9 @@ import {
   ProjOriginNotAllowedError,
   UnauthorizedError,
   UnavailableError,
-  type UnavailableReason,
 } from "./backend";
-import { isObject } from "./json";
+import { ZitadelLibError } from "./lib-error";
 import type { Suggested } from "./suggestion";
-import {
-  ConflictError as ConfigConflictError,
-  ConfigError,
-  BrokenFlowsError,
-  NotFoundError as ConfigNotFoundError,
-} from "./zitadel";
 
 /**
  * The one sentence a cancellation ends on, wherever it is reported.
@@ -106,6 +99,8 @@ export type ZitadelErrorOptions = {
   details?: unknown;
 };
 
+export { ZitadelLibError };
+
 /**
  * The CLI's single error type. Carries a {@link ZitadelErrorCode} so the
  * top-level handler can derive an exit code and structured output without
@@ -151,41 +146,6 @@ export class PromptCancelled extends ZitadelError {
   constructor() {
     super("E_CANCELLED", "Cancelled by user");
   }
-}
-
-/** What to do about a request that got no usable response, by its reason. */
-const NETWORK_HINTS: Record<UnavailableReason, string> = {
-  unreachable: "Check your connection and the server URL (ZITADEL_URL or --server).",
-  timeout:
-    "The server accepted the connection but did not answer in time. Check that it is healthy, then retry.",
-  unreadable:
-    "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
-};
-
-/**
- * The error code a configuration error is reported with.
- *
- * @remarks
- * A file or directory the OS refused to read carries its errno in
- * `details.code`; a permission failure is `E_AUTH`, as it is for any other
- * file the CLI reads.
- *
- * @param error - The error.
- * @returns The code it is reported with.
- */
-function configErrorCode(error: ConfigError): ZitadelErrorCode {
-  const errno = error.details?.code;
-  if (errno === "EACCES" || errno === "EPERM") {
-    return "E_AUTH";
-  }
-  if (error instanceof ConfigConflictError) {
-    return "E_CONFLICT";
-  }
-  if (error instanceof ConfigNotFoundError) {
-    return "E_NOT_FOUND";
-  }
-
-  return "E_VALIDATION";
 }
 
 /**
@@ -274,63 +234,52 @@ export function toZitadelError(error: unknown): ZitadelError {
     return error;
   }
 
-  if (error instanceof BackendError) {
-    return fromBackendError(error);
+  if (error instanceof ZitadelLibError) {
+    const details = error.details;
+
+    return new ZitadelError(error.code, error.message, {
+      ...(Object.keys(details).length === 0 ? {} : { details }),
+    });
   }
 
-  // Configuration that cannot be read or edited as asked is the developer's
-  // to fix, with the hint and details the configuration library gave.
-  if (error instanceof ConfigError) {
-    return new ZitadelError(configErrorCode(error), error.message, {
-      ...(error.hint === undefined ? {} : { hint: error.hint }),
-      ...(error.details === undefined ? {} : { details: error.details }),
-      ...(error instanceof BrokenFlowsError && error.hint?.includes("deploy --dry-run")
-        ? { nextCommands: [{ id: "deploy", flags: { dryRun: true } }] }
-        : {}),
-    });
+  if (error instanceof BackendError) {
+    return fromBackendError(error);
   }
 
   if (isErrnoException(error)) {
     const details = { original: pickErrorShape(error) };
     if (error.code === "EACCES" || error.code === "EPERM") {
       return new ZitadelError("E_AUTH", `Permission denied: ${error.message}`, {
-        hint: "Check file permissions or run with the right user.",
         details,
       });
     }
     if (error.code === "EEXIST") {
       return new ZitadelError("E_CONFLICT", error.message, {
-        hint: "A file already exists. Use --force to overwrite or remove it first.",
         details,
       });
     }
     if (error.code === "ENOENT") {
       return new ZitadelError("E_VALIDATION", error.message, {
-        hint: "A required file or directory is missing.",
         details,
       });
     }
     if (error.code === "ELINK") {
       return new ZitadelError("E_VALIDATION", error.message, {
-        hint: "Replace the link the message names with a real file or folder inside the project, then run the command again.",
         details,
       });
     }
     if (error.code === "ELOOP") {
       return new ZitadelError("E_VALIDATION", error.message, {
-        hint: "Replace one of the links the message names with a real file or folder, then run the command again.",
         details,
       });
     }
     if (error.code === "EALIAS") {
       return new ZitadelError("E_VALIDATION", error.message, {
-        hint: "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
         details,
       });
     }
     if (error.code === "EOUTSIDE") {
       return new ZitadelError("E_VALIDATION", error.message, {
-        hint: "Name a path inside the project; the CLI does not read or write outside it.",
         details,
       });
     }
@@ -359,7 +308,6 @@ export function toZitadelError(error: unknown): ZitadelError {
 function fromBackendError(error: BackendError): ZitadelError {
   if (error instanceof UnavailableError && error.reason !== undefined) {
     return new ZitadelError("E_NETWORK", error.message, {
-      hint: NETWORK_HINTS[error.reason],
       details: { url: error.url, reason: error.reason },
     });
   }
@@ -376,7 +324,6 @@ function fromBackendError(error: BackendError): ZitadelError {
               : "E_VALIDATION";
 
     return new ZitadelError(code, error.message, {
-      ...(error.hint === undefined ? {} : { hint: error.hint }),
       ...(error.details === undefined ? {} : { details: error.details }),
     });
   }
@@ -396,10 +343,7 @@ function fromBackendError(error: BackendError): ZitadelError {
       return new ZitadelError(
         "E_NOT_FOUND",
         `${error.url} has no such endpoint on this Zitadel server`,
-        {
-          hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
-          details,
-        },
+        { details },
       );
     }
     const wrongServer = error.serverCode === undefined;
@@ -431,119 +375,7 @@ function fromBackendError(error: BackendError): ZitadelError {
           : error.status === 429 || error.status >= 500
             ? "E_NETWORK"
             : "E_VALIDATION";
-  // The platform names the fields it rejected, and the message does not
-  // repeat them: `idp.field_immutable` says only "the field is fixed for the
-  // life of the connection", which leaves the reader to guess which of a
-  // connection document's fields it meant. Promoting them to the hint puts
-  // the answer where the failure is read, not only in `--json`. The same
-  // goes for what a refusal says is missing: `idp.endpoints_partial` names
-  // the endpoints a connection left out only in `missing`.
-  const fields = listedInDetails(error.body, "fields");
-  const missing = listedInDetails(error.body, "missing");
-  const resources = rejectedResources(error.body);
-  const hint = [
-    ...(resources.length > 0 ? [`${resources.join("; ")}.`] : []),
-    ...(fields.length > 0
-      ? [
-          `The server rejected ${new Intl.PluralRules("en").select(fields.length) === "one" ? "this field" : "these fields"}: ${fields.join(", ")}.`,
-        ]
-      : []),
-    ...(missing.length > 0
-      ? [
-          `The server reports ${new Intl.PluralRules("en").select(missing.length) === "one" ? "this endpoint" : "these endpoints"} missing: ${missing.join(", ")}.`,
-        ]
-      : []),
-  ].join(" ");
-
-  return new ZitadelError(code, error.message, {
-    ...(hint !== "" ? { hint } : {}),
-    details,
-  });
-}
-
-/**
- * True when a response body looks like the platform's structured error
- * envelope (`{ code, message, … }`). Its presence proves the request reached
- * a real Zitadel platform API rather than an arbitrary HTTP server.
- */
-/**
- * The names a platform error envelope lists under `key`, if any: the dotted
- * field paths it blames (`fields`), or what it reports missing (`missing`).
- *
- * The envelope nests them under `details`, and the server wraps its own
- * `details` map in the response's `details` field, so the names arrive at
- * `body.details.details.<key>`. Both depths are read: the extra wrapper is
- * the serialiser's doing rather than part of the contract, and a reader that
- * insisted on it would go silent the day it goes away.
- */
-function listedInDetails(
-  body: unknown,
-  key: "fields" | "missing",
-  seen = new Set<string>(),
-  depth = 0,
-): string[] {
-  if (depth >= 4 || !isObject(body)) {
-    return [...seen];
-  }
-  const listed = (body as Record<string, unknown>)[key];
-  if (Array.isArray(listed)) {
-    for (const name of listed) {
-      if (typeof name === "string" && name !== "") {
-        seen.add(name);
-      }
-    }
-  }
-
-  return listedInDetails((body as { details?: unknown }).details, key, seen, depth + 1);
-}
-
-/**
- * The resources a refusal names, one line each: `<kind> <handle>: <message>`.
- * A rejected release carries the reason per schema or flow under
- * `details.resources`, and the top-level message only says the release was
- * invalid, so without these lines the reason shows only in `--json`. A flow
- * keeps its reason in the resource's own `details.details`, behind a generic
- * message, so that text is appended when the message does not already hold it.
- * A connection names what it refused there too, as a list: the fields an
- * `idp.field_immutable` blames, or the endpoints an `idp.endpoints_partial`
- * reports missing. Those are appended the same way.
- */
-function rejectedResources(body: unknown, depth = 0): readonly string[] {
-  if (depth >= 4 || !isObject(body)) {
-    return [];
-  }
-  const listed = (body as Record<string, unknown>).resources;
-  if (Array.isArray(listed)) {
-    return listed.flatMap((item) => {
-      return resourceLine(item) ?? [];
-    });
-  }
-  return rejectedResources((body as { details?: unknown }).details, depth + 1);
-}
-
-function resourceLine(item: unknown): string | undefined {
-  if (!isObject(item)) {
-    return undefined;
-  }
-  const { kind, handle, message, details } = item as Record<string, unknown>;
-  const reason = typeof message === "string" ? message : "";
-  const nested = isObject(details) ? (details as Record<string, unknown>).details : undefined;
-  const detail =
-    typeof nested === "string"
-      ? nested
-      : [...listedInDetails(details, "fields"), ...listedInDetails(details, "missing")].join(", ");
-  const text =
-    detail === "" || reason.includes(detail) ? reason : [reason, detail].filter(Boolean).join(": ");
-  if (text === "") {
-    return undefined;
-  }
-  const subject = [kind, handle]
-    .filter((part) => {
-      return typeof part === "string" && part !== "";
-    })
-    .join(" ");
-
-  return subject === "" ? text : `${subject}: ${text}`;
+  return new ZitadelError(code, error.message, { details });
 }
 
 /**

@@ -112,7 +112,7 @@ describe("UserService.get", () => {
       expect(error).toBeInstanceOf(NotFoundError);
       expect(error).toMatchObject({
         message: `No user named "${testCase.reference}"`,
-        hint: "Run `user list` to see the users this project has.",
+        refused: "backend-user-unnamed",
       });
     });
   });
@@ -133,7 +133,7 @@ describe("UserService.get", () => {
       expect(error).toBeInstanceOf(ConflictError);
       expect(error).toMatchObject({
         message: 'More than one user is named "ada@example.com"',
-        hint: "Name the user by their id instead. Run `user list` to find it.",
+        refused: "backend-user-ambiguous",
         details: { reference: "ada@example.com", users: ["user_1", "user_2"] },
       });
     });
@@ -164,7 +164,7 @@ describe("UserService.get", () => {
       expect(error).toBeInstanceOf(InvalidError);
       expect(error).toMatchObject({
         message: `"${reference}" is too long to find a user by`,
-        hint: "Name the user by their id instead. Run `user list` to find it.",
+        refused: "backend-user-too-long",
         details: { reference },
       });
     });

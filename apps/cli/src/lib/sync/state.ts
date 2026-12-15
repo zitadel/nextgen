@@ -1,8 +1,9 @@
-import { errorMessage, ZitadelError } from "@/lib/errors";
+import { errorMessage } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
 import type { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
+import { SyncStateError } from "./errors";
 import type { StoredState } from "./types.js";
 
 export type { StoredState } from "./types.js";
@@ -55,7 +56,7 @@ export async function readState(folder: Folder): Promise<StoredState> {
  * @param folder - The project folder.
  * @param paths - The project-relative paths of the files to look up.
  * @returns The ids, by path; a path with none is left out.
- * @throws {@link ZitadelError} With `E_VALIDATION` when the state file cannot
+ * @throws {@link SyncStateError} With `E_VALIDATION` when the state file cannot
  *   be read or parsed, or an entry it holds for one of the paths is malformed.
  */
 export async function publishedIds(
@@ -97,10 +98,9 @@ export async function publishedIds(
     if (isErrno(error, "ENOENT")) {
       return new Map();
     }
-    throw new ZitadelError("E_VALIDATION", `Cannot read ${STATE_PATH}: ${errorMessage(error)}`, {
-      hint:
-        "The file records which platform resource each local file was synced as. " +
-        "Fix or remove it, then run this command again.",
+    throw new SyncStateError(`Cannot read ${STATE_PATH}: ${errorMessage(error)}`, {
+      code: "E_VALIDATION",
+      reason: "sync-state-unreadable",
       details: { file: STATE_PATH },
     });
   }

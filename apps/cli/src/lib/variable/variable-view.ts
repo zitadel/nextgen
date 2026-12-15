@@ -1,6 +1,23 @@
-import type { Parsed } from "@zitadel/config/idp";
-
 import type { Held, Scalar, Variable } from "@/lib/backend";
+
+import { VariableViewError, type VariableViewReason } from "./errors";
+
+/**
+ * The refusal of a typed value: what was wrong with it, and the error that
+ * states it.
+ */
+export type VariableRefusal = {
+  readonly ok: false;
+  readonly problem: string;
+  readonly error: VariableViewError;
+};
+
+/**
+ * The result of reading a typed value: the scalar it stands for, or the refusal.
+ */
+export type VariableParse =
+  | { readonly ok: true; readonly value: string | number | boolean }
+  | VariableRefusal;
 
 /** Stands in for a secret's value, which the platform never discloses. */
 const SECRET_MARKER = "(secret)";
@@ -71,8 +88,8 @@ export class VariableView {
 
   /**
    * Turn what was typed or piped into the scalar to store, as the type asks,
-   * or say what is wrong with it. The problem carries its hint, so a caller
-   * that only has the problem to show loses nothing.
+   * or say what is wrong with it: the problem states the fact, and the error
+   * carries the reason the CLI words a fix by.
    *
    * The type is stated, never guessed: an integer past 2^53 has no exact JSON
    * number, so an ID or a numeric credential would be stored with different
@@ -82,7 +99,7 @@ export class VariableView {
    * @param type - The type it must be.
    * @returns The scalar, or the problem with the text.
    */
-  static parse(raw: string, type: VariableType): Parsed<string | number | boolean> {
+  static parse(raw: string, type: VariableType): VariableParse {
     switch (type) {
       case "string":
         return { ok: true, value: raw };
@@ -92,20 +109,20 @@ export class VariableView {
         }
         return VariableView.refuse(
           `Expected true or false, got ${JSON.stringify(raw)}.`,
-          "A boolean variable is exactly true or false.",
+          "variable-not-boolean",
         );
       case "number": {
         const value = Number(raw);
         if (!JSON_NUMBER.test(raw) || !Number.isFinite(value)) {
           return VariableView.refuse(
             `Expected a number, got ${JSON.stringify(raw)}.`,
-            "Write it as a JSON number, such as 5, -1.5 or 1e3.",
+            "variable-not-number",
           );
         }
         if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
           return VariableView.refuse(
             `${raw} is too large to store exactly as a number.`,
-            "Store it as a string, which keeps every digit.",
+            "variable-number-too-large",
           );
         }
         return { ok: true, value };
@@ -173,13 +190,17 @@ export class VariableView {
   }
 
   /**
-   * A refusal that names what was wrong and how to fix it.
+   * A refusal that says what was wrong with the value and why it is refused.
    *
-   * @param problem - What was wrong.
-   * @param hint - How to fix it.
-   * @returns The failed parse.
+   * @param problem - What was wrong, with the value as it was typed.
+   * @param reason - Why the value is refused; the CLI words how to fix it.
+   * @returns The refusal, with the error that states it.
    */
-  private static refuse(problem: string, hint: string): Parsed<never> {
-    return { ok: false, problem: `${problem} ${hint}` };
+  private static refuse(problem: string, reason: VariableViewReason): VariableRefusal {
+    return {
+      ok: false,
+      problem,
+      error: new VariableViewError(problem, { code: "E_VALIDATION", reason }),
+    };
   }
 }

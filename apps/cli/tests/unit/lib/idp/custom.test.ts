@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
 import AuthMethodSsoEnable from "@/cli/commands/auth-method/sso/enable";
 import {
   checkGivenCustomFlags,
@@ -9,6 +8,7 @@ import {
   customFlagValues,
   ENABLE_FLAG_NAMES,
   givenCustomFlags,
+  IdpError,
   loopbackIssuerWarning,
   selectionFromFlags,
 } from "@/lib/idp";
@@ -30,12 +30,14 @@ function custom(values: Parameters<typeof selectionFromFlags>[1], names = flag) 
   return selection.connection;
 }
 
-function refusal(run: () => unknown): ZitadelError {
+function refusal(run: () => unknown): IdpError {
   try {
     run();
   } catch (error) {
-    expect(error).toBeInstanceOf(ZitadelError);
-    return error as ZitadelError;
+    if (error instanceof IdpError) {
+      return error;
+    }
+    throw error;
   }
   throw new Error("expected a refusal");
 }
@@ -69,7 +71,11 @@ describe("selectionFromFlags for a custom connection", () => {
 
     expect(error.code).toBe("E_VALIDATION");
     expect(error.message).toBe("A custom connection needs --slug, --display-name, --issuer");
-    expect(error.hint).toContain("--provider custom ...");
+    expect(error.reason).toBe("idp-custom-incomplete");
+    expect(error.details).toEqual({
+      missing: ["--slug", "--display-name", "--issuer"],
+      example: "--provider custom ...",
+    });
   });
 
   it.each([
@@ -89,6 +95,7 @@ describe("selectionFromFlags for a custom connection", () => {
     const error = refusal(() => custom({ ...valid, ...over }));
 
     expect(error.code).toBe("E_VALIDATION");
+    expect(error.reason).toBe("idp-setting-invalid");
     expect(error.message).toContain(expected);
   });
 
@@ -127,7 +134,8 @@ describe("selectionFromFlags for a catalog provider", () => {
     );
 
     expect(error.message).toBe("--issuer, --scopes only applies to a custom connection");
-    expect(error.hint).toBe("Add --provider custom, or remove them.");
+    expect(error.reason).toBe("idp-setting-needs-custom");
+    expect(error.details).toEqual({ flags: ["--issuer", "--scopes"], provider: "--provider" });
   });
 
   it("refuses a name nothing answers to", () => {

@@ -6,7 +6,7 @@ import { describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
 
-import { Environment } from "@/lib/environment";
+import { Environment, EnvironmentError } from "@/lib/environment";
 import { ZitadelRuntime } from "@/lib/server";
 import type { Questions } from "@/lib/ui";
 import { thrownBy } from "@tests/helpers/thrown-value";
@@ -415,81 +415,79 @@ describe("Environment.require", () => {
 
     const thrown = thrownBy(() => environment.require("ZITADEL_PROJECT_ID"));
 
-    expect(thrown).toMatchObject({ code: "E_VALIDATION" });
-    expect((thrown as Error).message).toBe(
-      "ZITADEL_PROJECT_ID is not set for the production environment",
-    );
-    const { hint } = thrown as { hint: string };
-    for (const source of [
-      "process environment",
-      ".env.production.local",
-      ".env.production",
-      ".env",
-    ]) {
-      expect(hint).toContain(source);
-    }
+    expect(thrown).toBeInstanceOf(EnvironmentError);
+    expect(thrown).toMatchObject({
+      code: "E_VALIDATION",
+      reason: "environment-variable-missing",
+      message: "ZITADEL_PROJECT_ID is not set for the production environment",
+      details: {
+        environment: "production",
+        variable: "ZITADEL_PROJECT_ID",
+        consulted: expect.arrayContaining([
+          "process environment",
+          ".env.production.local",
+          ".env.production",
+          ".env",
+        ]),
+      },
+    });
   });
 
-  it("points a development environment at project create and suggests nothing for another", async ({
+  it("records the facts a development environment is pointed at project create from", async ({
     dir,
   }) => {
     const development = await resolve(dir);
-    const production = await resolve(dir, { envName: "production" });
 
     expect(() => development.require("ZITADEL_URL")).toThrow(
       expect.objectContaining({
-        nextCommands: [{ id: "project:create", flags: { origin: "<url>", cwd: dir } }],
+        details: expect.objectContaining({ environment: "development" }),
+        adviceFacts: expect.objectContaining({
+          env_file: null,
+          bound: false,
+          bound_file: ".env.development.local",
+          has_project_id: false,
+          cwd: dir,
+        }),
       }),
-    );
-    expect(() => production.require("ZITADEL_URL")).toThrow(
-      expect.objectContaining({ nextCommands: [] }),
     );
   });
 
-  it("points an --env-file run at that file", async ({ dir }) => {
+  it("records the --env-file a run named", async ({ dir }) => {
     await write(dir, "ci.env", { ZITADEL_URL: "https://ci.example" });
     const environment = await resolveFromDir(dir, { envFile: "ci.env" });
 
     expect(() => environment.require("ZITADEL_PROJECT_ID")).toThrow(
       expect.objectContaining({
-        hint: expect.stringContaining("Set ZITADEL_PROJECT_ID in ci.env"),
+        adviceFacts: expect.objectContaining({ env_file: "ci.env", has_project_id: false }),
       }),
     );
   });
 
-  it("never sends an --env-file run to project create, which would create a new project", async ({
-    dir,
-  }) => {
-    await write(dir, "ci.env", { ZITADEL_URL: "https://ci.example" });
-    const environment = await resolveFromDir(dir, { envFile: "ci.env" });
-
-    expect(() => environment.require("ZITADEL_PROJECT_ID")).toThrow(
-      expect.objectContaining({ nextCommands: undefined }),
-    );
-  });
-
-  it("points a bound environment at its own file", async ({ dir }) => {
+  it("records a bound environment and the file it is bound by", async ({ dir }) => {
     await write(dir, ".env.production.local", { ZITADEL_PROJECT_ID: "proj_production" });
     const environment = await resolve(dir, { envName: "production" });
 
     expect(() => environment.require("ZITADEL_PROJECT_SECRET")).toThrow(
       expect.objectContaining({
-        hint: expect.stringContaining("Set ZITADEL_PROJECT_SECRET in .env.production.local"),
-        nextCommands: undefined,
+        adviceFacts: expect.objectContaining({
+          bound: true,
+          bound_file: ".env.production.local",
+          has_project_id: true,
+        }),
       }),
     );
   });
 
-  it("sends no one to project create when the process environment already names the project", async ({
-    dir,
-  }) => {
+  it("records that the process environment already names the project", async ({ dir }) => {
     const environment = await resolve(dir, {
       envName: "production",
       env: { ZITADEL_PROJECT_ID: "proj_ci" },
     });
 
     expect(() => environment.require("ZITADEL_PROJECT_SECRET")).toThrow(
-      expect.objectContaining({ nextCommands: undefined }),
+      expect.objectContaining({
+        adviceFacts: expect.objectContaining({ has_project_id: true }),
+      }),
     );
   });
 

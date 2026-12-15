@@ -3,7 +3,7 @@ import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
-import { ZitadelError } from "@/lib/errors";
+import { PublishError } from "@/lib/publish/errors";
 import { validateStep } from "@/lib/publish/steps/validate";
 import {
   aBranding,
@@ -91,7 +91,7 @@ describe("validateStep", () => {
       return validateStep.run(aStepContext({ config }));
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       code: "E_VALIDATION",
       message: expect.stringContaining("MISSING_VAR"),
@@ -107,7 +107,7 @@ describe("validateStep", () => {
       return validateStep.run(aStepContext({ config }));
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       message: expect.stringMatching(
         /\.zitadel\/schemas\/a\.json[\s\S]*\.zitadel\/schemas\/b\.json/,
@@ -149,7 +149,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_VALIDATION" });
     });
 
@@ -163,7 +163,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         details: {
           issues: [
@@ -210,7 +210,7 @@ describe("validateStep", () => {
       });
 
       expect(error).toMatchObject({
-        hint: "Fix the files named above and rerun; no changes were made. A key a newer Zitadel server added needs a CLI as new as the server.",
+        reason: "publish-validation-failed",
       });
     });
   });
@@ -223,7 +223,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(
@@ -239,10 +239,9 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
-        hint: expect.stringContaining("Publish a secret with the command below"),
-        nextCommands: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
+        reason: "publish-validation-failed",
       });
     });
 
@@ -254,7 +253,7 @@ describe("validateStep", () => {
       });
 
       expect(error).toMatchObject({
-        hint: "Fix the files named above and rerun; no changes were made.",
+        reason: "publish-validation-failed",
       });
     });
 
@@ -284,7 +283,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config, ...overrides }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_VALIDATION" });
     });
 
@@ -300,7 +299,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(".zitadel/idps/b-acme.json: client_secret must reference"),
@@ -327,7 +326,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(JSON.stringify(error)).not.toContain("a-literal-secret");
     });
 
@@ -341,7 +340,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         message: expect.stringContaining(
           ".zitadel/idps/acme.json: oidc names some endpoints but not jwks_uri, token_endpoint, userinfo_endpoint",
@@ -382,7 +381,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(".zitadel/idps/b-bad.json"),
@@ -397,7 +396,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_CREDENTIAL_MISSING" });
     });
   });
@@ -410,7 +409,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         details: {
@@ -502,7 +501,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         details: {
@@ -581,7 +580,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(`.zitadel/policies/${PASSWORD_POLICY}.json: config`),
@@ -595,7 +594,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(
@@ -635,7 +634,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_VALIDATION", message: expect.stringContaining(why) });
     });
 
@@ -663,7 +662,7 @@ describe("validateStep", () => {
         return validateStep.run(aStepContext({ config, store }));
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining("BRAND_NAME"),

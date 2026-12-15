@@ -482,9 +482,7 @@ export abstract class ConfigDocument<Value = unknown> {
       return;
     }
     throw new RefusedEditError(`${this.path}: ${region}`, {
-      hint:
-        "This command edits that region, and it is not the shape it edits. " +
-        "Fix it against the dialect in .zitadel/meta/, then run the command again.",
+      reason: "uneditable-region",
       details: { file: this.path, region },
     });
   }

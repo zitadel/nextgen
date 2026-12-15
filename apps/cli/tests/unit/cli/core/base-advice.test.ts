@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LocalServerCommand } from "@/cli/commands/server-command";
 import { BaseCommand } from "@/cli/core";
-import { LOCAL_SERVER_ADVICE } from "@/lib/suggestion/local-server-advice";
+import { LOCAL_SERVER_ADVICE } from "@/cli/core/error-support/local-server";
 import { Spelling } from "@/lib/suggestion";
 import { LocalServerError, type LocalServerErrorKind } from "@/lib/server";
 import { aConfigAt } from "@tests/helpers/suggestions";

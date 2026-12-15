@@ -1,22 +1,79 @@
 import type { ProviderSelection } from "@zitadel/config/idp";
 
+import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
 import type { FlowIssue, FlowMethodUse } from "@/lib/zitadel/rules/types";
 import type { UserSchema } from "@/lib/zitadel/resources/schemas/schema";
+import type { ToggleableMethod } from "@/lib/zitadel/resources/schemas/types";
 import type { JsonObject } from "@/lib/zitadel/types";
+
+/**
+ * Why a configuration failed, as the CLI words it. Each reason has one wording
+ * in `src/cli/core/error-support/zitadel.ts`, so a new one cannot be added
+ * without it.
+ */
+export type ConfigReason =
+  | "bundle-too-large"
+  | "client-id-mismatch"
+  | "connection-exists"
+  | "directory-in-the-way"
+  | "duplicate-connection-slug"
+  | "duplicate-connection-file"
+  | "duplicate-handle"
+  | "external-schema"
+  | "file-blocked"
+  | "file-exists"
+  | "file-unreadable"
+  | "flows-broken"
+  | "flows-unchecked"
+  | "invalid-handle"
+  | "json-not-object"
+  | "method-in-use"
+  | "no-flow-for-schema"
+  | "no-provider"
+  | "no-sign-in-left"
+  | "nothing-to-deploy"
+  | "not-oidc-connection"
+  | "outside-config"
+  | "password-needs-identifier"
+  | "password-policy-invalid"
+  | "reference-alias"
+  | "reference-outside-project"
+  | "reference-secret"
+  | "reference-unreadable"
+  | "schema-ambiguous"
+  | "schema-not-found"
+  | "second-descriptor"
+  | "shared-credentials"
+  | "shared-variable"
+  | "signup-policy-invalid"
+  | "slug-taken"
+  | "slug-taken-by-file"
+  | "slug-taken-elsewhere"
+  | "sso-action-collision"
+  | "sso-lossy-rename"
+  | "sso-rename-to-action"
+  | "uneditable-region"
+  | "unusable-setting"
+  | "broken-files";
 
 /**
  * What a configuration failure carries beyond its message.
  */
 export type ConfigErrorOptions = {
   /**
-   * What to do about it.
+   * Why it failed.
    */
-  readonly hint?: string | undefined;
+  readonly reason: ConfigReason;
 
   /**
    * Structured facts about the failure, for a `--json` reader.
    */
   readonly details?: JsonObject | undefined;
+
+  /**
+   * Facts only the CLI's wording reads; a report does not show them.
+   */
+  readonly advice?: Record<string, unknown> | undefined;
 };
 
 /**
@@ -24,34 +81,84 @@ export type ConfigErrorOptions = {
  *
  * @remarks
  * A caller catches this, or one of its subclasses; the CLI turns it into its
- * own error in one place.
+ * own error in one place. It says what failed and why; what to do about it is
+ * the CLI's, by `reason`.
  */
-export class ConfigError extends Error {
+export class ConfigError extends ZitadelLibError {
   /**
    * The class's name, which a log or a stack trace shows.
    */
   override readonly name: string = "ConfigError";
 
   /**
-   * What to do about it.
+   * Why it failed.
    */
-  readonly hint: string | undefined;
+  override readonly reason: ConfigReason;
 
   /**
    * Structured facts about the failure, for a `--json` reader.
    */
-  readonly details: JsonObject | undefined;
+  private readonly facts: JsonObject | undefined;
+
+  /**
+   * Facts only the CLI's wording reads.
+   */
+  private readonly forAdvice: Record<string, unknown> | undefined;
 
   /**
    * Make a configuration failure.
    *
    * @param message - What went wrong.
-   * @param options - What to do about it, and the facts behind it.
+   * @param options - Why it failed, and the facts behind it.
    */
-  constructor(message: string, options: ConfigErrorOptions = {}) {
+  constructor(message: string, options: ConfigErrorOptions) {
     super(message);
-    this.hint = options.hint;
-    this.details = options.details;
+    this.reason = options.reason;
+    this.facts = options.details;
+    this.forAdvice = options.advice;
+  }
+
+  /**
+   * The error code it is reported with.
+   *
+   * @remarks
+   * A file or directory the OS refused to read carries its errno in
+   * `details.code`; a permission failure is `E_AUTH`, as it is for any other
+   * file the CLI reads.
+   *
+   * @returns The code.
+   */
+  override get code(): ZitadelErrorCode {
+    const errno = this.facts?.code;
+    if (errno === "EACCES" || errno === "EPERM") {
+      return "E_AUTH";
+    }
+    if (this instanceof ConflictError) {
+      return "E_CONFLICT";
+    }
+    if (this instanceof NotFoundError) {
+      return "E_NOT_FOUND";
+    }
+
+    return "E_VALIDATION";
+  }
+
+  /**
+   * The facts a `--json` reader gets, as the failure was made with them.
+   *
+   * @returns The facts, none when it was made with none.
+   */
+  override get details(): Readonly<Record<string, unknown>> {
+    return this.facts ?? {};
+  }
+
+  /**
+   * The facts the CLI's wording reads and a report does not show.
+   *
+   * @returns The facts, none when it was made with none.
+   */
+  override get adviceFacts(): Readonly<Record<string, unknown>> {
+    return this.forAdvice ?? {};
   }
 }
 
@@ -108,7 +215,7 @@ export class BrokenFilesError extends ConfigError {
         ...lines,
       ].join("\n"),
       {
-        hint: "Fix the files named above, then run the command again; nothing was changed.",
+        reason: "broken-files",
         details: { problems },
       },
     );
@@ -143,7 +250,7 @@ export class InvalidHandleError extends ConfigError {
    */
   constructor(handle: string) {
     super(`${JSON.stringify(handle)} cannot be the name of a file`, {
-      hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
+      reason: "invalid-handle",
       details: { handle },
     });
   }
@@ -215,6 +322,7 @@ export class SchemaNotFoundError extends NotFoundError {
       ? "There is no user schema under .zitadel/schemas"
       : `No user schema is named ${requested}`;
     super(message, {
+      reason: "schema-not-found",
       details: {
         requested: requested ?? null,
         known: namesOf(known),
@@ -263,6 +371,7 @@ export class AmbiguousSchemaError extends ConfigError {
         ? "There is more than one user schema, and none was named"
         : `More than one user schema is named ${requested}`;
     super(message, {
+      reason: "schema-ambiguous",
       details: {
         requested: requested ?? null,
         candidates: namesOf(candidates),
@@ -350,6 +459,7 @@ export class NoSignInLeftError extends ConfigError implements NoSignInLeft {
    */
   constructor(input: NoSignInLeft) {
     super(`${input.path} would have no way to sign in left`, {
+      reason: "no-sign-in-left",
       details: { file: input.path, usable: input.usable, alternatives: input.alternatives },
     });
     this.path = input.path;
@@ -387,7 +497,7 @@ export class FileExistsError extends ConflictError {
    */
   constructor(path: string) {
     super(`${path} already exists`, {
-      hint: "Move or rename the file that is already there, then run the command again.",
+      reason: "file-exists",
       details: { file: path },
     });
     this.path = path;
@@ -428,9 +538,7 @@ export class ConnectionExistsError extends ConflictError {
    */
   constructor(path: string, selection: ProviderSelection) {
     super(`${path} already exists`, {
-      hint:
-        "A connection file is yours to keep, so it is never replaced or removed. " +
-        "Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
+      reason: "connection-exists",
       details: { file: path },
     });
     this.path = path;
@@ -466,7 +574,7 @@ export class ClientIdMismatchError extends ConfigError {
    */
   constructor(path: string, stored: string, supplied: string) {
     super(`${path} already uses client id ${stored}, not ${supplied}`, {
-      hint: "Edit the connection file to change its client id, or run the command without one to reuse it.",
+      reason: "client-id-mismatch",
       details: {
         file: path,
         stored_client_id: stored,
@@ -500,7 +608,7 @@ export class NotOidcConnectionError extends ConflictError {
    */
   constructor(path: string, slug: string) {
     super(`${path} is already named ${slug} and is not an OIDC connection`, {
-      hint: "Fix the file, or choose another slug, then run the command again.",
+      reason: "not-oidc-connection",
       details: { file: path, slug },
     });
     this.path = path;
@@ -532,7 +640,7 @@ export class UnusableSettingError extends ConfigError {
    */
   constructor(path: string, slug: string, what: string, problem: string) {
     super(`${path} holds ${what} that cannot be used: ${problem}`, {
-      hint: "Fix it in that file, or choose another slug.",
+      reason: "unusable-setting",
       details: { file: path, slug },
     });
     this.path = path;
@@ -554,11 +662,6 @@ type BrokenFlowsBase = {
   readonly heading: string;
 
   /**
-   * What to do about the issues.
-   */
-  readonly hint: string;
-
-  /**
    * Every issue, as the server's flow rules word it.
    */
   readonly issues: readonly FlowIssue[];
@@ -569,9 +672,22 @@ type BrokenFlowsBase = {
  * already has, or a method being disabled that steps still use.
  */
 export type BrokenFlows =
-  | (BrokenFlowsBase & { readonly kind: "broken" })
+  | (BrokenFlowsBase & {
+      readonly kind: "broken";
+
+      /**
+       * Set when the flows could not be checked at all, because one already
+       * fails, so the issues are those flows' own and not the change's.
+       */
+      readonly unchecked?: true;
+    })
   | (BrokenFlowsBase & {
       readonly kind: "method-in-use";
+
+      /**
+       * The method being disabled.
+       */
+      readonly method: ToggleableMethod;
 
       /**
        * The steps that use the method being disabled.
@@ -598,9 +714,20 @@ export class BrokenFlowsError extends ConfigError {
   override readonly name: string = "BrokenFlowsError";
 
   /**
+   * The method being disabled, when the failure is a step still using it.
+   */
+  readonly method: ToggleableMethod | undefined;
+
+  /**
+   * The steps that use the method being disabled; none for a report of issues
+   * alone.
+   */
+  readonly uses: readonly FlowMethodUse[];
+
+  /**
    * Make the failure for these issues.
    *
-   * @param input - The schema, the heading and hint, the issues, and the steps
+   * @param input - The schema, the heading, the issues, and the steps
    *   that use a method being disabled.
    */
   constructor(input: BrokenFlows) {
@@ -625,9 +752,25 @@ export class BrokenFlowsError extends ConfigError {
       return { path: item.path, rule: issue.rule, message: issue.message, step: issue.step };
     });
     super([input.heading, ...listed].join("\n"), {
-      hint: input.hint,
+      reason: BrokenFlowsError.reasonOf(input),
       details: BrokenFlowsError.detailsOf(input, issues),
     });
+    this.method = input.kind === "method-in-use" ? input.method : undefined;
+    this.uses = uses;
+  }
+
+  /**
+   * Why a report is a failure to judge, a failure it brings, or a method in
+   * use.
+   *
+   * @param input - The report.
+   * @returns The reason.
+   */
+  private static reasonOf(input: BrokenFlows): ConfigReason {
+    if (input.kind === "method-in-use") {
+      return "method-in-use";
+    }
+    return input.unchecked === true ? "flows-unchecked" : "flows-broken";
   }
 
   /**

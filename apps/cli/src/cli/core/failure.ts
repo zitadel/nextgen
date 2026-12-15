@@ -4,7 +4,7 @@ import { Cmd } from "@/lib/cmd";
 import { failureText, ZitadelError } from "@/lib/errors";
 import { isObject } from "@/lib/json";
 import { LocalServerError } from "@/lib/server";
-import { LOCAL_SERVER_ADVICE, type LocalServerAdvice } from "@/lib/suggestion/local-server-advice";
+import { LOCAL_SERVER_ADVICE, type LocalServerAdvice } from "@/cli/core/error-support/local-server";
 import {
   isSuggestion,
   shellCommand,

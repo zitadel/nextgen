@@ -1,4 +1,5 @@
 import { Args, Flags } from "@oclif/core";
+import type { Parsed } from "@zitadel/config/idp";
 
 import { previewVerdict } from "@/cli/commands/preview";
 import { type Variable, VariableService, VariableWrite } from "@/lib/backend";
@@ -6,6 +7,7 @@ import { errorMessage, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
+import { VARIABLE_WORDINGS } from "@/cli/core/error-support/variable";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Tabulatable } from "@/cli/core/tabulatable";
 import { readingFrom, type SuggestInput, WHAT_CHANGED } from "@/lib/suggestion";
@@ -272,8 +274,16 @@ export default class VariableSet extends Telemetered(Tabulatable(Promptable(Chan
         this.suggest({ id: "variable:set", ...pipeInput(args.name, write, flags.as) }),
         "value.txt",
       ),
-      parse: (raw: string) => {
-        return VariableView.parse(raw, flags.as);
+      parse: (raw: string): Parsed<string | number | boolean> => {
+        const parsed = VariableView.parse(raw, flags.as);
+        if (parsed.ok) {
+          return parsed;
+        }
+
+        return {
+          ok: false,
+          problem: `${parsed.problem} ${VARIABLE_WORDINGS[parsed.error.reason].hint}`,
+        };
       },
     };
     const value = write.secret

@@ -1,5 +1,23 @@
 import { apiErrorCode } from "@zitadel/api/runtime/fetch";
 
+/**
+ * Why a backend refused something it decided itself, as the CLI words it. Each
+ * reason has one wording in `src/cli/core/error-support/backend.ts`.
+ */
+export type BackendReason =
+  | "backend-flow-unnamed"
+  | "backend-method-not-offered"
+  | "backend-operation-method"
+  | "backend-operation-unknown"
+  | "backend-path-unknown"
+  | "backend-release-revoked"
+  | "backend-schema-unnamed"
+  | "backend-team-unnamed"
+  | "backend-user-ambiguous"
+  | "backend-user-too-long"
+  | "backend-user-unnamed"
+  | "backend-variable-unset";
+
 /** What a failure carries beyond its message. */
 export type BackendErrorOptions = Readonly<{
   /** The HTTP status, when the failure is an answer from the server. */
@@ -10,8 +28,8 @@ export type BackendErrorOptions = Readonly<{
   body?: unknown;
   /** The server's ID for the request, which finds it in the server's logs. */
   requestId?: string | undefined;
-  /** What to do about it, when the backend knows. */
-  hint?: string | undefined;
+  /** Why the backend refused, when it refused of its own accord. */
+  refused?: BackendReason | undefined;
   /** Structured facts about the failure. */
   details?: unknown;
   /** The failure this one was made from. */
@@ -33,7 +51,7 @@ export class BackendError extends Error {
   readonly url: string | undefined;
   readonly body: unknown;
   readonly requestId: string | undefined;
-  readonly hint: string | undefined;
+  readonly refused: BackendReason | undefined;
   readonly details: unknown;
 
   constructor(message: string, options: BackendErrorOptions = {}) {
@@ -44,7 +62,7 @@ export class BackendError extends Error {
     this.url = options.url;
     this.body = options.body;
     this.requestId = options.requestId;
-    this.hint = options.hint;
+    this.refused = options.refused;
     this.details = options.details;
   }
 

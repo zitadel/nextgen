@@ -30,11 +30,6 @@ const FLOW_PATH = `${CONFIG_DIRECTORIES.flows}/login.json`;
 const GOOGLE_PATH = `${CONFIG_DIRECTORIES.connections}/google.json`;
 
 /**
- * What the refusal tells the developer to do.
- */
-const HINT = "Fix the steps named above.";
-
-/**
  * What a schema left with no way to sign in is refused with.
  */
 const NO_SIGN_IN_LEFT = {
@@ -109,13 +104,12 @@ function refusalOf(
   const refused = {
     file: SCHEMA_PATH,
     heading: "A login flow would stop validating after this change:",
-    hint: HINT,
     issues,
   };
   if (uses === undefined) {
     return new BrokenFlowsError({ ...refused, kind: "broken" });
   }
-  return new BrokenFlowsError({ ...refused, kind: "method-in-use", uses });
+  return new BrokenFlowsError({ ...refused, kind: "method-in-use", method: "password", uses });
 }
 
 describe("BrokenFlowsError", () => {
@@ -130,10 +124,16 @@ describe("BrokenFlowsError", () => {
     );
   });
 
-  it("carries the hint it was given", () => {
+  it("states the flows-broken reason for a change that breaks a flow", () => {
     const error = refusalOf([BROKEN]);
 
-    expect(error.hint).toBe(HINT);
+    expect(error.reason).toBe("flows-broken");
+  });
+
+  it("states the method-in-use reason for a method still in use", () => {
+    const error = refusalOf([BROKEN], [useOf("password")]);
+
+    expect(error.reason).toBe("method-in-use");
   });
 
   it("names the schema and each issue in its details", () => {
@@ -327,7 +327,7 @@ describe("ConnectionExistsError", () => {
   it("never offers to replace the file", () => {
     const error = new ConnectionExistsError(GOOGLE_PATH, googleSelection);
 
-    expect(error.hint).not.toContain("--force");
+    expect(error.reason).toBe("connection-exists");
   });
 
   it("names the file in its details", () => {
@@ -350,10 +350,10 @@ describe("FileExistsError", () => {
     expect(error).toBeInstanceOf(ConflictError);
   });
 
-  it("names no flag, as not every command that writes a file has one", () => {
+  it("states the file-exists reason", () => {
     const error = new FileExistsError(GOOGLE_PATH);
 
-    expect(error.hint).not.toContain("--");
+    expect(error.reason).toBe("file-exists");
   });
 
   it("names the file in its details", () => {

@@ -143,7 +143,7 @@ export class ReleaseService extends ApiService {
       throw new ConflictError(
         `This content was already released as ${release.id}, which is revoked`,
         {
-          hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
+          refused: "backend-release-revoked",
           details: {
             release_id: release.id,
             content_hash: release.content_hash,

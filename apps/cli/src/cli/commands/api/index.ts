@@ -18,6 +18,7 @@ import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import { SignIn } from "@/lib/sign-in";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, CREDENTIALS, type CommandResult, nonBlankString } from "@/cli/core";
+import { wordedError } from "@/cli/core/error-support";
 import { reads, type Refused } from "@/cli/core/flags";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { Suggested } from "@/lib/suggestion";
@@ -92,8 +93,9 @@ function resolveTarget(ref: string, method?: string): Target {
     return Operation.named(ref, method);
   } catch (error) {
     if (error instanceof InvalidError) {
+      const worded = wordedError(error, "");
       throw new ZitadelError("E_VALIDATION", error.message, {
-        hint: error.hint,
+        hint: worded instanceof ZitadelError ? worded.hint : undefined,
         nextCommands: [
           {
             id: "api:ls",

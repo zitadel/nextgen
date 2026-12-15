@@ -109,7 +109,7 @@ describe("SchemaService.get", () => {
     expect(error).toMatchObject({
       name: "NotFoundError",
       message: 'No schema named "typo"',
-      hint: "Run `schema list` to see the object types this project has.",
+      refused: "backend-schema-unnamed",
     });
   });
 

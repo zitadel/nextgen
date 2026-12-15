@@ -1,6 +1,6 @@
 import type { LocalServerErrorKind } from "@/lib/server";
 import { PM } from "@/lib/pm";
-import { type Suggested, suggestedCommandOf } from "./index";
+import { type Suggested, suggestedCommandOf } from "@/lib/suggestion";
 import { CliPackage } from "@/lib/upgrade";
 
 /** What a reader is told to do about one kind of local server failure. */

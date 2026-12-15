@@ -967,7 +967,7 @@ export class SsoGenerator {
       throw new RefusedEditError(
         `steps.${step}: transition "${old}" is renamed to "${next}", which is an action on this step`,
         {
-          hint: `Rename the action "${next}" on step "${step}" (and its transition), then run auth-method sso enable again.`,
+          reason: "sso-rename-to-action",
           details: { step, action: next },
         },
       );
@@ -985,7 +985,7 @@ export class SsoGenerator {
       throw new RefusedEditError(
         `steps.${step}: transition "${old}" declares purpose or action, which "${next}" cannot`,
         {
-          hint: `Remove purpose and action from the transition "${old}" on step "${step}", then run auth-method sso enable again.`,
+          reason: "sso-lossy-rename",
           details: { step, transition: old },
         },
       );
@@ -1038,7 +1038,7 @@ export class SsoGenerator {
           throw new RefusedEditError(
             `steps.${name}: action "${actionName}" uses a name auth-method sso enable writes as an outcome on this step`,
             {
-              hint: `Rename the action "${actionName}" on step "${name}" (and its transition), then run auth-method sso enable again.`,
+              reason: "sso-action-collision",
               details: { step: name, action: actionName },
             },
           );

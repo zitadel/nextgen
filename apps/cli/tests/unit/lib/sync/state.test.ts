@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
+import { SyncStateError } from "@/lib/sync/errors";
 import { publishedIds, readState } from "@/lib/sync/state";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
@@ -146,7 +146,7 @@ describe("publishedIds", () => {
         return publishedIds(Folder.of(dir), [CUSTOMERS]);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(SyncStateError);
       expect(error).toMatchObject({ code: "E_VALIDATION" });
     },
   );
