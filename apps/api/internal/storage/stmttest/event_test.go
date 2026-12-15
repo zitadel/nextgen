@@ -962,4 +962,68 @@ func TestEventStatements_SurviveProjectHardDelete(t *testing.T) {
 	})
 }
 
+func TestEventStatements_InsertEvents(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		require.NoError(t, d.stmts.InsertEvents(ctx, nil))
+
+		projectA, idA := uniqueEventIDs(t)
+		projectB := projectA + "-b"
+		ensureEventProject(t, d.stmts, projectA)
+		ensureEventProject(t, d.stmts, projectB)
+
+		// Single event delegates cleanly.
+		solo := sampleEvent(projectA, idA+"-solo")
+		require.NoError(t, d.stmts.InsertEvents(ctx, []*domain.Event{solo}))
+		assert.False(t, solo.CreatedAt.IsZero())
+		gotSolo, err := d.stmts.GetEventByID(ctx, projectA, solo.ID)
+		require.NoError(t, err)
+		assert.Equal(t, solo.ID, gotSolo.ID)
+
+		// Multi-event batch across projects with request columns and auto-IDs.
+		rec := domain.RequestAPIPayload{OperationID: "listUsers", Method: "POST", RouteTemplate: "listUsers", Status: 200}
+		recPayload, err := json.Marshal(rec)
+		require.NoError(t, err)
+		reqEv := &domain.Event{
+			ProjectID:      projectB,
+			EventType:      domain.EventTypeRequestAPI,
+			Category:       domain.EventCategoryRequest,
+			OccurredAtWait: 150 * time.Millisecond,
+			Payload:        recPayload,
+		}
+		reqEv.OperationID, reqEv.StatusClass = rec.Indexed()
+
+		sameProj1 := sampleEvent(projectA, "")
+		sameProj2 := sampleEvent(projectA, idA+"-2")
+		chain := "chain_batch"
+		sameProj2.CorrelationID = &chain
+
+		batch := []*domain.Event{sameProj1, sameProj2, reqEv}
+		require.NoError(t, d.stmts.InsertEvents(ctx, batch))
+		for _, ev := range batch {
+			require.NotEmpty(t, ev.ID)
+			assert.False(t, ev.CreatedAt.IsZero())
+			assert.False(t, ev.OccurredAt.IsZero())
+			got, err := d.stmts.GetEventByID(ctx, ev.ProjectID, ev.ID)
+			require.NoError(t, err)
+			assert.Equal(t, ev.EventType, got.EventType)
+			assert.JSONEq(t, string(ev.Payload), string(got.Payload))
+		}
+		gotReq, err := d.stmts.GetEventByID(ctx, projectB, reqEv.ID)
+		require.NoError(t, err)
+		require.NotNil(t, gotReq.OperationID)
+		assert.Equal(t, "listUsers", *gotReq.OperationID)
+		require.NotNil(t, gotReq.StatusClass)
+		assert.Equal(t, domain.HTTPStatusClassSuccessful, *gotReq.StatusClass)
+
+		// Duplicate ID in batch rolls back the entire batch atomically.
+		fresh := sampleEvent(projectA, idA+"-rollback")
+		dup := sampleEvent(projectA, sameProj2.ID)
+		err = d.stmts.InsertEvents(ctx, []*domain.Event{fresh, dup})
+		require.Error(t, err)
+		_, err = d.stmts.GetEventByID(ctx, projectA, fresh.ID)
+		var notFound *database.NoRowFoundError
+		assert.ErrorAs(t, err, &notFound, "failed batch must not leave partial rows")
+	})
+}
 func ptr[T any](v T) *T { return &v }

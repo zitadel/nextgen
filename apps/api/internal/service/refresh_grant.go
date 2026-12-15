@@ -285,11 +285,12 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 }
 
 // startRefreshGrant stores a new grant for token and returns its first
-// refresh token and the grant's id, writing auth.token.issued for the grant.
-func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, string, error) {
+// refresh token, the grant's id, and the auth.token.issued event spec for
+// the caller to batch with the access token's event.
+func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, string, *audit.EmitSpec, error) {
 	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	grant := &domain.RefreshGrant{
 		ProjectID: token.ProjectID,
@@ -300,15 +301,15 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		ExpiresAt: refreshExpiry(now, now),
 	}
 	if err := stmts.CreateRefreshGrant(ctx, grant); err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	token.GrantID, token.TokenID = grant.ID, tokenID
 	sealed, err := token.Seal(encrypter)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	actorType := domain.EventActorTypeHuman
-	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+	spec := &audit.EmitSpec{
 		Type:       domain.EventTypeAuthTokenIssued,
 		Category:   domain.EventCategoryAuth,
 		ProjectID:  grant.ProjectID,
@@ -320,10 +321,8 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		ActorType:  &actorType,
 		ClientID:   grant.ClientID,
 		Payload:    domain.AuthTokenIssuedPayload{Scopes: token.Scopes, ClientID: grant.ClientID},
-	}); err != nil {
-		return "", "", err
 	}
-	return sealed, grant.ID, nil
+	return sealed, grant.ID, spec, nil
 }
 
 // refreshExpiry is when a refresh token issued at now, for a grant given at

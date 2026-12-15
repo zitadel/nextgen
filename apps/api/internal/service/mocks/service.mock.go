@@ -6325,6 +6325,44 @@ func (c *MockAllStatementsInsertEventCall) DoAndReturn(f func(context.Context, *
 	return c
 }
 
+// InsertEvents mocks base method.
+func (m *MockAllStatements) InsertEvents(ctx context.Context, arg1 []*domain.Event) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertEvents", ctx, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertEvents indicates an expected call of InsertEvents.
+func (mr *MockAllStatementsMockRecorder) InsertEvents(ctx, arg1 any) *MockAllStatementsInsertEventsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertEvents", reflect.TypeOf((*MockAllStatements)(nil).InsertEvents), ctx, arg1)
+	return &MockAllStatementsInsertEventsCall{Call: call}
+}
+
+// MockAllStatementsInsertEventsCall wrap *gomock.Call
+type MockAllStatementsInsertEventsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsInsertEventsCall) Return(arg0 error) *MockAllStatementsInsertEventsCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsInsertEventsCall) Do(f func(context.Context, []*domain.Event) error) *MockAllStatementsInsertEventsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsInsertEventsCall) DoAndReturn(f func(context.Context, []*domain.Event) error) *MockAllStatementsInsertEventsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // InsertOrigin mocks base method.
 func (m *MockAllStatements) InsertOrigin(ctx context.Context, projectID string, origin domain.Origin) (bool, error) {
 	m.ctrl.T.Helper()
@@ -18370,6 +18408,44 @@ func (c *MockEventStatementsInsertEventCall) Do(f func(context.Context, *domain.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockEventStatementsInsertEventCall) DoAndReturn(f func(context.Context, *domain.Event) error) *MockEventStatementsInsertEventCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// InsertEvents mocks base method.
+func (m *MockEventStatements) InsertEvents(ctx context.Context, arg1 []*domain.Event) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertEvents", ctx, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertEvents indicates an expected call of InsertEvents.
+func (mr *MockEventStatementsMockRecorder) InsertEvents(ctx, arg1 any) *MockEventStatementsInsertEventsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertEvents", reflect.TypeOf((*MockEventStatements)(nil).InsertEvents), ctx, arg1)
+	return &MockEventStatementsInsertEventsCall{Call: call}
+}
+
+// MockEventStatementsInsertEventsCall wrap *gomock.Call
+type MockEventStatementsInsertEventsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockEventStatementsInsertEventsCall) Return(arg0 error) *MockEventStatementsInsertEventsCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockEventStatementsInsertEventsCall) Do(f func(context.Context, []*domain.Event) error) *MockEventStatementsInsertEventsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockEventStatementsInsertEventsCall) DoAndReturn(f func(context.Context, []*domain.Event) error) *MockEventStatementsInsertEventsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
