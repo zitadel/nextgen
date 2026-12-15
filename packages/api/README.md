@@ -23,7 +23,7 @@ export const api = getApi(project);
 
 Every operation goes to its client's base URL — the proxy path, or a server URL —
 followed by `/api/v1`, where the server serves the API: `getUser` calls
-`/__nextgen/api/v1/users/{id}`. Give a server's origin, without `/api/v1`; one
+`/__nextgen/api/v1/projects/{project_id}/users/{id}`. Give a server's origin, without `/api/v1`; one
 that already ends in it keeps a single prefix. A `404` with the code
 `req.not_found` means the server has no such operation: a server older than the
 client does not serve the API under `/api/v1`.

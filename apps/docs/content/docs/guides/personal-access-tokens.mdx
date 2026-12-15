@@ -29,10 +29,10 @@ zitadel personal-access-token create --server "$ZITADEL_URL" --name "Deploy from
 
 ## Create a PAT through the API
 
-Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
+Call `createMyPersonalAccessToken` (`POST /platform/users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
 
 ```sh
-curl -X POST "$ZITADEL_URL/api/v1/users/me/personal_access_tokens" \
+curl -X POST "$ZITADEL_URL/api/v1/platform/users/me/personal_access_tokens" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Deploy from CI","scopes":["project.read","deployment.read"],"expires_at":"2027-03-02T10:00:00Z"}'
@@ -59,9 +59,9 @@ Every event of a call made with a PAT names you as the actor, the PAT's ID as `t
 
 ## List and revoke your PATs
 
-`listMyPersonalAccessTokens` (`GET /users/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
+`listMyPersonalAccessTokens` (`GET /platform/users/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
 
-`revokeMyPersonalAccessToken` (`DELETE /users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
+`revokeMyPersonalAccessToken` (`DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
 
 If a PAT leaks, revoke it at once. Deactivating your account ends all of them.
 
