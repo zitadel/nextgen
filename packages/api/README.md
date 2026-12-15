@@ -112,10 +112,12 @@ A failed call throws the class of its status. `ApiError` is the base.
 status with a class extends one of those, such as `HttpNotFoundError` for `404`.
 Each code the spec names also has a class under its status, such as
 `ProjNotFoundError` for `proj.not_found`, and `instanceof` matches it when the
-status and the code both do. So `error instanceof HttpNotFoundError` holds
-exactly when `error.status` is `404`, whatever the code. Import the status
-classes from `@zitadel/api/runtime/fetch` and the code classes from
-`@zitadel/api/generated/errors`; a bundle holds only the code classes you import.
+status and the code both do. A code the server answers with two statuses has one
+class under the class the two share, such as `ApiError`. So
+`error instanceof HttpNotFoundError` holds exactly when `error.status` is `404`,
+whatever the code. Import the status classes from `@zitadel/api/runtime/fetch`
+and the code classes from `@zitadel/api/generated/errors`; a bundle holds only
+the code classes you import.
 
 The generated files come from the OpenAPI 3.1 source in the
 [`zitadel/nextgen`](https://github.com/zitadel/nextgen) repository — do not
