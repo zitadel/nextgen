@@ -9,6 +9,7 @@ content:
         - $ref: '../../../../components/schemas/errors/att-not_completed.yaml'
         - $ref: '../../../../components/schemas/errors/att-proof_rejected.yaml'
         - $ref: '../../../../components/schemas/errors/att-stale_challenge.yaml'
+        - $ref: '../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
         - $ref: '../../../../components/schemas/errors/flow-restart_required.yaml'
         - $ref: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
         - $ref: '../../../../components/schemas/errors/proj-last_owner.yaml'
@@ -24,6 +25,7 @@ content:
           att.not_completed: '../../../../components/schemas/errors/att-not_completed.yaml'
           att.proof_rejected: '../../../../components/schemas/errors/att-proof_rejected.yaml'
           att.stale_challenge: '../../../../components/schemas/errors/att-stale_challenge.yaml'
+          att.unmet_authentication_requirements: '../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
           flow.restart_required: '../../../../components/schemas/errors/flow-restart_required.yaml'
           flow.sso_user_schema_mismatch: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
           proj.last_owner: '../../../../components/schemas/errors/proj-last_owner.yaml'
@@ -42,6 +44,8 @@ content:
         $ref: '../../../../components/examples/errors/att-proof_rejected.yaml'
       att.stale_challenge:
         $ref: '../../../../components/examples/errors/att-stale_challenge.yaml'
+      att.unmet_authentication_requirements:
+        $ref: '../../../../components/examples/errors/att-unmet_authentication_requirements.yaml'
       flow.restart_required:
         $ref: '../../../../components/examples/errors/flow-restart_required.yaml'
       flow.sso_user_schema_mismatch:

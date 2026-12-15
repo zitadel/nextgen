@@ -11,6 +11,15 @@ post:
     the attempt is in `completed` state. Otherwise it answers `409` with
     `att.not_completed`: verify the remaining factors, then call again.
 
+    The release the attempt was created under can hold an `authentication`
+    policy, for example with `mfa_enabled`. When the verified factors do not
+    meet that policy, the attempt stays `in_progress` and this call returns
+    `409` with `att.unmet_authentication_requirements`: verify another factor,
+    such as a passkey after a password, then call again. The refusal is
+    recorded as a `policy.evaluate.denied` event, which the webhook of the
+    same name delivers. The event is best-effort, and it is not recorded when
+    the server records no denied decisions.
+
     Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60
     seconds to receive the session and its `session_token`. The handoff token is:
 
