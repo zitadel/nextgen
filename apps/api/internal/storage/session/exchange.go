@@ -20,25 +20,6 @@ type StoredCheck struct {
 	Type           domain.AuthCheckType
 	LastVerifiedAt time.Time
 	OnAttempt      bool
-	UserID         string
-	Factor         domain.AuthFactor
-}
-
-// StoredCheckFromFactor builds a StoredCheck carrying the already-decoded
-// factor (and user ID for user checks) from a joined attempt or session read.
-func StoredCheckFromFactor(id string, checkType domain.AuthCheckType, verifiedAt time.Time, onAttempt bool, factor domain.AuthFactor) StoredCheck {
-	var userID string
-	if uf, ok := factor.(*domain.AuthFactorUser); ok {
-		userID = uf.UserID
-	}
-	return StoredCheck{
-		ID:             id,
-		Type:           checkType,
-		LastVerifiedAt: verifiedAt,
-		OnAttempt:      onAttempt,
-		UserID:         userID,
-		Factor:         factor,
-	}
 }
 
 // HashHandoffToken returns the SHA-256 digest stored on auth_attempts.handoff_token.

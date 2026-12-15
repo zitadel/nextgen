@@ -224,44 +224,30 @@ func (as authAttemptStatements) GetAuthAttemptByID(ctx context.Context, projectI
 
 // GetAuthAttemptByHandoffToken implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error) {
-	attempt, _, err := as.getAuthAttemptForExchange(ctx, projectID, handoffToken)
-	return attempt, err
-}
-
-func (as authAttemptStatements) getAuthAttemptForExchange(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, []session.StoredCheck, error) {
 	var c statementCompiler
 	c.WriteString(authAttemptGetSelect)
 	c.WriteString(" WHERE aa.project_id = ")
 	c.WriteArg(projectID)
 	c.WriteString(" AND aa.handoff_token = ")
 	c.WriteArg(handoffToken)
-	return as.getWithChecks(ctx, c.String(), c.args...)
+	return as.get(ctx, c.String(), c.args...)
 }
 
 func (as authAttemptStatements) get(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, error) {
-	attempt, _, err := as.getWithChecks(ctx, query, args...)
-	return attempt, err
-}
-
-func (as authAttemptStatements) getWithChecks(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, []session.StoredCheck, error) {
 	attempt := new(domain.AuthAttempt)
 	rows, err := as.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, wrapError(err)
 	}
 	defer rows.Close()
-	verified, err := as.scan(rows, attempt)
-	if err != nil {
-		return nil, nil, err
+	if err := as.scan(rows, attempt); err != nil {
+		return nil, err
 	}
-	return attempt, verified, nil
+	return attempt, nil
 }
 
-func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt) ([]session.StoredCheck, error) {
-	var (
-		found    bool
-		verified []session.StoredCheck
-	)
+func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt) error {
+	var found bool
 	for rows.Next() {
 		found = true
 		var (
@@ -289,7 +275,7 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 			&deploymentID, &releaseID, &flowID, &correlationID,
 			&challengeID, &lastChallengedAt, &verifiedAt, &lastFailedAt, &failureCount, &challenge, &factor)
 		if err != nil {
-			return nil, wrapError(err)
+			return wrapError(err)
 		}
 
 		attempt.RequiredChecks = make([]domain.AuthCheckType, len(requiredChecks))
@@ -344,22 +330,19 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 		}
 		checks, err := session.DecodeAuthChecks(*checkType, challengeIDV, lastChallengedAtV, lastFailedAtV, verifiedAtV, failureCountV, challenge, factor)
 		if err != nil {
-			return nil, fmt.Errorf("failed to unmarshal auth check: %w", err)
+			return fmt.Errorf("failed to unmarshal auth check: %w", err)
 		}
 		for _, checker := range checks {
 			attempt.SetCheck(checker)
-			if f, ok := checker.(domain.AuthFactor); ok && !verifiedAtV.IsZero() {
-				verified = append(verified, session.StoredCheckFromFactor(challengeIDV, *checkType, verifiedAtV, true, f))
-			}
 		}
 	}
 	if !found {
-		return nil, domain.ErrAuthAttemptNotFound()
+		return domain.ErrAuthAttemptNotFound()
 	}
 	if err := rows.Err(); err != nil {
-		return nil, wrapError(err)
+		return wrapError(err)
 	}
-	return verified, nil
+	return nil
 }
 
 // DeleteAuthAttemptByID implements [service.AuthAttemptStatements].

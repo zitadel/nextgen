@@ -201,53 +201,33 @@ func (s sessionExchangeStore) InsertSession(ctx context.Context, session *domain
 	return s.insertSession(ctx, session)
 }
 
-func (s sessionExchangeStore) GetAuthAttemptForExchange(ctx context.Context, projectID string, handoffTokenHash []byte) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
-	return newAuthAttemptStatements(s.client).getAuthAttemptForExchange(ctx, projectID, handoffTokenHash)
+func (s sessionExchangeStore) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffTokenHash []byte) (*domain.AuthAttempt, error) {
+	return newAuthAttemptStatements(s.client).GetAuthAttemptByHandoffToken(ctx, projectID, handoffTokenHash)
 }
 
 func (s sessionExchangeStore) GetReleaseByID(ctx context.Context, projectID, id string) (*domain.Release, error) {
 	return newReleaseStatements(s.client).GetReleaseByID(ctx, projectID, id)
 }
 
-func (s sessionExchangeStore) GetSessionForExchange(ctx context.Context, projectID, sessionID string) (*domain.Session, []v2session.StoredCheck, error) {
-	sessions, checksBySession, err := s.querySessionsWithChecks(ctx, &database.ListOptions[domain.SessionField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.SessionFieldProjectID), projectID),
-			database.Equal(database.Col(domain.SessionFieldID), sessionID),
-		),
-		Pagination: database.Page[domain.SessionField]{
-			OrderBy: database.OrderBy[domain.SessionField]{Columns: []database.Column[domain.SessionField]{database.Col(domain.SessionFieldID)}},
-		},
-	})
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(sessions) == 0 {
-		return nil, nil, domain.ErrSessionNotFound()
-	}
-	return sessions[0], checksBySession[sessions[0].ID], nil
+func (s sessionExchangeStore) DeleteAuthAttempt(ctx context.Context, projectID, attemptID string) error {
+	return newAuthAttemptStatements(s.client).DeleteAuthAttemptByID(ctx, projectID, attemptID)
 }
 
 func (ss sessionStatements) querySessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) ([]*domain.Session, error) {
-	sessions, _, err := ss.querySessionsWithChecks(ctx, filter)
-	return sessions, err
-}
-
-func (ss sessionStatements) querySessionsWithChecks(ctx context.Context, filter *database.ListOptions[domain.SessionField]) ([]*domain.Session, map[string][]v2session.StoredCheck, error) {
 	var compiler statementCompiler
 	compiler.WriteString(sessionQuerySelect)
 	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	compiler.WriteString(sessionQueryJoins)
 	// The joins do not preserve the subquery's order.
 	compileOrderBy(&compiler, filter.Pagination.OrderBy, sessionSchema)
 	rows, err := ss.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, wrapError(err)
 	}
 	defer rows.Close()
-	return scanSessionsWithChecks(rows)
+	return scanSessions(rows)
 }
 
 // insertSession writes user_agent (optional), session, and resource_scope with
@@ -343,84 +323,35 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	return deleted, nil
 }
 
-// FinalizeExchange deletes the consumed auth attempt, updates the session's
-// user_id and time_to_live, creates the new session token, and revokes the
-// previous session token if one existed. It answers an exchange conflict when
-// the attempt was already consumed or the session's token is no longer the one
-// this exchange read (in.PreviousTokenID, empty for none), so the caller's
-// transaction rolls back the promotions.
-func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.FinalizeExchangeInput) (*v2session.FinalizeExchangeOutput, error) {
-	deleted, err := execAffected(ctx, ss.client, deleteAuthAttemptByIDStmt, in.ProjectID, in.AttemptID)
-	if err != nil {
-		return nil, err
-	}
-	if deleted == 0 {
-		return nil, domain.ErrSessionExchangeConflict()
-	}
-
+// UpdateSessionAfterExchange updates user_id and/or time_to_live on a session.
+func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error {
 	var c statementCompiler
 	c.WriteString(`UPDATE sessions SET updated_at = `)
 	c.WriteArg(nowUnixNano())
-	if in.UserID != nil {
+	if userID != nil {
 		c.WriteString(", user_id = ")
-		c.WriteArg(*in.UserID)
+		c.WriteArg(*userID)
 	}
-	if in.TTL > 0 {
+	if ttl > 0 {
 		c.WriteString(", time_to_live = ")
-		c.WriteArg(in.TTL.Nanoseconds())
+		c.WriteArg(ttl.Nanoseconds())
 	}
 	c.WriteString(" WHERE project_id = ")
-	c.WriteArg(in.ProjectID)
+	c.WriteArg(projectID)
 	c.WriteString(" AND id = ")
-	c.WriteArg(in.SessionID)
-	c.WriteString(" AND COALESCE(token_id, '') = ")
-	c.WriteArg(in.PreviousTokenID)
-	c.WriteString(" RETURNING created_at, updated_at, expires_at, time_to_live, user_id")
-
-	var (
-		createdNano, updatedNano, expiresNano int64
-		ttlNanos                              int64
-		userID                                sql.NullString
-	)
-	if err := ss.client.QueryRow(ctx, c.String(), c.args...).Scan(
-		&createdNano, &updatedNano, &expiresNano, &ttlNanos, &userID,
-	); err != nil {
-		if err == sql.ErrNoRows {
-			// The session is gone or another exchange changed its token.
-			return nil, domain.ErrSessionExchangeConflict()
-		}
-		return nil, wrapError(err)
-	}
-
-	out := &v2session.FinalizeExchangeOutput{
-		CreatedAt:  timeFromUnixNano(createdNano),
-		UpdatedAt:  timeFromUnixNano(updatedNano),
-		ExpiresAt:  timeFromUnixNano(expiresNano),
-		TimeToLive: time.Duration(ttlNanos),
-	}
-	if userID.Valid {
-		v := userID.String
-		out.UserID = &v
-	}
-
-	sess := &domain.Session{
-		ProjectID: in.ProjectID,
-		ID:        in.SessionID,
-		ExpiresAt: out.ExpiresAt,
-		UserID:    out.UserID,
-	}
-	deletedPrevious, err := ss.CreateSessionToken(ctx, sess, in.PreviousTokenID)
+	c.WriteArg(sessionID)
+	n, err := execAffected(ctx, ss.client, c.String(), c.args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	out.TokenID = sess.TokenID
-	out.DeletedPrevious = deletedPrevious
-	return out, nil
+	if n == 0 {
+		return domain.ErrSessionNotFound()
+	}
+	return nil
 }
 
-// ApplyExchange promotes attempt checks onto the session and, when
-// hasExistingSessionChecks is true, prunes losing pre-existing session checks.
-func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessionID string, last map[domain.AuthCheckType]v2session.StoredCheck, hasExistingSessionChecks bool) error {
+// ApplyExchange promotes attempt checks onto the session and prunes duplicates.
+func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessionID string, last map[domain.AuthCheckType]v2session.StoredCheck) error {
 	for _, c := range last {
 		if !c.OnAttempt {
 			continue
@@ -434,9 +365,6 @@ func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessio
 		if n == 0 {
 			return fmt.Errorf("failed to promote check %s", c.ID)
 		}
-	}
-	if !hasExistingSessionChecks {
-		return nil
 	}
 	for _, c := range last {
 		// Prune every losing row in the winner's class, not just its exact
@@ -454,9 +382,65 @@ func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessio
 	return nil
 }
 
-func scanSessionsWithChecks(rows *sql.Rows) ([]*domain.Session, map[string][]v2session.StoredCheck, error) {
+// UserIDFromLastVerifiedChecks reads the user factor payload from the check row.
+func (ss sessionStatements) UserIDFromLastVerifiedChecks(ctx context.Context, projectID string, last map[domain.AuthCheckType]v2session.StoredCheck) (*string, error) {
+	w, ok := last[domain.AuthCheckTypeUser]
+	if !ok {
+		return nil, nil
+	}
+	var factorPayload sql.NullString
+	err := ss.client.QueryRow(ctx,
+		`SELECT factor_payload FROM checks WHERE project_id = ? AND id = ?`,
+		projectID, w.ID,
+	).Scan(&factorPayload)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load user factor payload: %w", wrapError(err))
+	}
+	var payload domain.AuthFactorUser
+	if factorPayload.Valid && factorPayload.String != "" {
+		if err := json.Unmarshal([]byte(factorPayload.String), &payload); err != nil {
+			return nil, err
+		}
+	}
+	if payload.UserID == "" {
+		return nil, nil
+	}
+	return &payload.UserID, nil
+}
+
+// LoadVerifiedChecks loads the verified checks for either a session or an auth attempt.
+func (ss sessionStatements) LoadVerifiedChecks(ctx context.Context, projectID, id string, onAttempt bool) ([]v2session.StoredCheck, error) {
+	query := `SELECT id, type, last_verified_at FROM checks WHERE project_id = ? AND session_id = ? AND last_verified_at IS NOT NULL`
+	if onAttempt {
+		query = `SELECT id, type, last_verified_at FROM checks WHERE project_id = ? AND auth_attempt_id = ? AND last_verified_at IS NOT NULL`
+	}
+	rows, err := ss.client.Query(ctx, query, projectID, id)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var out []v2session.StoredCheck
+	for rows.Next() {
+		var (
+			cid          string
+			typ          int64
+			verifiedNano int64
+		)
+		if err := rows.Scan(&cid, &typ, &verifiedNano); err != nil {
+			return nil, err
+		}
+		out = append(out, v2session.StoredCheck{
+			ID:             cid,
+			Type:           domain.AuthCheckType(typ),
+			LastVerifiedAt: timeFromUnixNano(verifiedNano),
+			OnAttempt:      onAttempt,
+		})
+	}
+	return out, rows.Err()
+}
+
+func scanSessions(rows *sql.Rows) ([]*domain.Session, error) {
 	byID := map[string]*domain.Session{}
-	checksBySession := map[string][]v2session.StoredCheck{}
 	order := []string{}
 	for rows.Next() {
 		var (
@@ -479,7 +463,7 @@ func scanSessionsWithChecks(rows *sql.Rows) ([]*domain.Session, map[string][]v2s
 			&checkType, &checkID, &lastChallengedNano, &lastVerifiedNano, &lastFailedNano, &failureCount,
 			&challengePayload, &factorPayload,
 		); err != nil {
-			return nil, nil, fmt.Errorf("failed to scan session row: %w", err)
+			return nil, fmt.Errorf("failed to scan session row: %w", err)
 		}
 		session, ok := byID[sessionID]
 		if !ok {
@@ -504,7 +488,7 @@ func scanSessionsWithChecks(rows *sql.Rows) ([]*domain.Session, map[string][]v2s
 				info := map[string]any{}
 				if userAgentInfo.Valid && userAgentInfo.String != "" {
 					if err := json.Unmarshal([]byte(userAgentInfo.String), &info); err != nil {
-						return nil, nil, err
+						return nil, err
 					}
 				}
 				session.UserAgent = v2session.UserAgentFromStoredInfo(info)
@@ -541,31 +525,22 @@ func scanSessionsWithChecks(rows *sql.Rows) ([]*domain.Session, map[string][]v2s
 			nullJSONBytes(factorPayload),
 		)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for _, check := range checks {
 			if f, ok := check.(domain.AuthFactor); ok {
 				v2session.AppendFactor(session, f)
-				if lastVerifiedNano.Valid {
-					checksBySession[sessionID] = append(checksBySession[sessionID], v2session.StoredCheckFromFactor(
-						checkID.String,
-						domain.AuthCheckType(checkType.Int64),
-						verifiedAt,
-						false,
-						f,
-					))
-				}
 			}
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, wrapError(err)
+		return nil, wrapError(err)
 	}
 	out := make([]*domain.Session, 0, len(order))
 	for _, id := range order {
 		out = append(out, byID[id])
 	}
-	return out, checksBySession, nil
+	return out, nil
 }
 
 func coerceSessionDuration(v any) (any, error) {
