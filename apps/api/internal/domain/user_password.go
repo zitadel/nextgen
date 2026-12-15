@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -40,6 +41,9 @@ func ErrUserSignInRequired() Error {
 type UserSignInRequiredDetails struct {
 	Reason        string `json:"reason"`
 	MaxAgeSeconds int    `json:"max_age_seconds,omitempty"`
+	// MissingFactors names the factor types the attempt does not prove in time,
+	// for a password change that needs a proof (ADR 097 §4.6).
+	MissingFactors []string `json:"missing_factors,omitempty"`
 }
 
 // UserSignInRequired is [ErrUserSignInRequired] as a refused request answers
@@ -57,6 +61,27 @@ func UserSignInRequired(reason string) Error {
 			Reason:        SignInTooOld,
 			MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),
 		})
+}
+
+// UserSignInRequiredProof is [ErrUserSignInRequired] for a password change whose
+// attempt does not prove a fresh check of every enrolled factor type. Its details
+// name the reason and the missing factor types, lowercased.
+//
+// @param proof the decision of [DecidePasswordChangeProof], which must not hold.
+// @returns the refusal with its reason and missing factor types.
+func UserSignInRequiredProof(proof PasswordChangeProof) Error {
+	missing := make([]string, 0, len(proof.Missing))
+	for _, typ := range proof.Missing {
+		missing = append(missing, strings.ToLower(typ.String()))
+	}
+	if proof.Reason == SignInAttemptUnusable {
+		return ErrUserSignInRequired().
+			WithMessage("Sign in again, then retry: the attempt that proves this change is missing, expired or not yours.").
+			WithDetails(UserSignInRequiredDetails{Reason: proof.Reason, MissingFactors: missing})
+	}
+	return ErrUserSignInRequired().
+		WithMessage(fmt.Sprintf("Sign in again, then retry: this change needs a fresh check of %s in one attempt.", strings.Join(missing, " and "))).
+		WithDetails(UserSignInRequiredDetails{Reason: proof.Reason, MissingFactors: missing})
 }
 
 func ErrUserPasswordEmpty() Error {
