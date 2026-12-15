@@ -245,11 +245,11 @@ func TestRefreshService_Refresh(t *testing.T) {
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, tt.grantErr)
 			if tt.reach >= stepUser {
-				stmts.EXPECT().GetUser(gomock.Any(), database.And(
-					database.Equal(database.Col(domain.UserFieldProjectID), "proj_1"),
-					database.Equal(database.Col(domain.UserFieldID), "user_1"),
-					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-				), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, tt.userErr)
+				if _, inactive := errors.AsType[*database.NoRowFoundError](tt.userErr); inactive {
+					stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(false, nil)
+				} else {
+					stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(tt.userErr == nil, tt.userErr)
+				}
 			}
 			var events []*domain.Event
 			insertEvent := func() {
@@ -467,7 +467,7 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 		stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, nil),
 		stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(&won, nil),
 	)
-	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, nil).Times(2)
+	stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(true, nil).Times(2)
 	gomock.InOrder(
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_loser", nil),
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_access", nil),
@@ -649,7 +649,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				CodeExpiresAt: new(time.Now().Add(domain.AuthCodeTTL)),
 			}, nil)
 			stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, nil)
-			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, nil)
+			stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(true, nil)
 			// The grant starts first, so the access token can name it.
 			gomock.InOrder(
 				stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_refresh", nil),

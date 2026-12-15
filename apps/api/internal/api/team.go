@@ -26,10 +26,10 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 		if !ok || !refused {
 			return nil, err
 		}
-		if err := h.requirePersonMayCreateTeam(ctx, input.ProjectID, person); err != nil {
-			return nil, err
-		}
+		// The service counts the person's teams in the transaction that
+		// creates this one, so concurrent creates cannot pass the limit.
 		input.FirstAdmin = person
+		input.TeamLimit = domain.PlatformTeamsPerPerson
 	}
 	if h.platformHomed(input.ProjectID) {
 		if err := refuseReservedTeamName(input.Name); err != nil {

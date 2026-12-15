@@ -132,7 +132,7 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 		return false, domain.ErrInternal(errors.New("authz statements not configured"))
 	}
 	stmts := h.pool.Statements()
-	r := resolver.New()
+	r := resolverFromContext(ctx)
 	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
 	if err != nil {
 		return false, mapCeilingError(err, eventsAccess, opRead, nil)

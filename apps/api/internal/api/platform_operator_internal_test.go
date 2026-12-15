@@ -99,7 +99,6 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 
 		require.NoError(t, requireProjectAccess(ctx, stmts, "proj_customer", projectAccess, opWrite))
 		assert.Equal(t, []domain.AuthzPlatformCheckParams{{
-			CatalogID:         domain.SystemCatalogID,
 			PlatformProjectID: testPlatformProject,
 			UserID:            "user_op",
 			ObjectType:        "project",
@@ -163,9 +162,7 @@ func operatorHandler(t *testing.T, operator *bool) (Handler, *servicemocks.MockP
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	if operator != nil {
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
-			CatalogID:         domain.SystemCatalogID,
 			PlatformProjectID: testPlatformProject,
 			UserID:            "user_op",
 			ObjectType:        "project",

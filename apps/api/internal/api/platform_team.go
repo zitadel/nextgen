@@ -174,33 +174,6 @@ func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID,
 	return personal.TeamID == teamID, nil
 }
 
-// requirePersonMayCreateTeam holds a person creating a team of the platform
-// project without a role there to PlatformTeamsPerPerson memberships.
-func (h *Handler) requirePersonMayCreateTeam(ctx context.Context, projectID, userID string) error {
-	page, err := h.pool.Statements().ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
-			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
-			database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
-		),
-		Pagination: database.Page[domain.TeamMembershipField]{
-			Limit: domain.PlatformTeamsPerPerson,
-			OrderBy: database.OrderBy[domain.TeamMembershipField]{
-				Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldTeamID)},
-				Direction: database.OrderAsc,
-			},
-		},
-	})
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to count the person's teams")
-	}
-	if len(page.Items) >= domain.PlatformTeamsPerPerson {
-		return coverRefused(teamAccess, domain.AuthzRefusalTeamLimit,
-			"you are a member of as many teams as a person creates teams up to: leave one first")
-	}
-	return nil
-}
-
 // refuseReservedTeamName keeps the personal teams' names (the prefix and a
 // SHA-256 in hex) to the server: a team that took a user's personal team name
 // would keep that user from ever getting one. Names are unique regardless of

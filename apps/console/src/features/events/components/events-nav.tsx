@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
+  SIDEBAR_FIELD,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -123,9 +124,8 @@ export function EventViewPicker() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton
-            // The sidebar's outlined row, as search above it: one width, one
-            // radius, one height.
-            variant="outline"
+            // The sidebar's field, as search above it.
+            className={SIDEBAR_FIELD}
             tooltip={`View: ${VIEW_LABEL[current.view]}`}
             aria-label={`View: ${VIEW_LABEL[current.view]}`}
           >
@@ -229,7 +229,7 @@ export function EventFilters() {
     <SidebarGroup
       role="group"
       aria-label="Filters"
-      className="pt-4 group-data-[collapsible=icon]:hidden"
+      className="pt-1 group-data-[collapsible=icon]:hidden"
     >
       {/* The group's name, a step above its filters' names. Clearing is the
           group's action, so it sits on the heading. */}
@@ -698,7 +698,7 @@ function TypeFilter({
   );
 }
 
-/** A filter's control: the sidebar's width, and its rows' 36px and 14px. */
+/** A filter's control: the sidebar's width, and its field's 36px and 14px. */
 const CONTROL = "h-9 w-full text-sm md:text-sm";
 
 /** A custom range's field names, under the group's. */

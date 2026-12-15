@@ -44,6 +44,10 @@ func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttem
 	if err != nil {
 		return nil, err
 	}
+	// An attempt for a session starts with the checks of that session.
+	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
+		return nil, err
+	}
 	return authAttemptToAPI(attempt), nil
 }
 
@@ -54,6 +58,9 @@ func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptPa
 	}
 	attempt, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID))
 	if err != nil {
+		return nil, err
+	}
+	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
 	return authAttemptToAPI(attempt), nil
@@ -123,6 +130,9 @@ func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.Verify
 		Proof:       proof,
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
 	return authAttemptToAPI(attempt), nil
@@ -343,6 +353,7 @@ func authAttemptErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrAuthAttemptInvalidState().Code,
 		domain.ErrAuthAttemptAlreadyCompleted().Code,
 		domain.ErrAuthAttemptNotCompleted().Code,
+		domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code,
 		domain.ErrAuthAttemptStaleChallenge().Code,
 		domain.ErrAuthAttemptAlreadyHandedOff().Code,
 		domain.ErrAuthAttemptProofRejected(nil).Code:

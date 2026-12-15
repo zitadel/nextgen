@@ -543,3 +543,101 @@ func TestCreateSession_UsesCredentialProject(t *testing.T) {
 	_, err := h.CreateSession(ctx, &api.CreateSessionRequest{}, api.CreateSessionParams{ProjectID: "proj_secret"})
 	require.ErrorIs(t, err, crypterErr)
 }
+
+func TestMySessionEndpointsUseJoinedSessionTokenStatus(t *testing.T) {
+	t.Parallel()
+
+	sessID := "sess_joined"
+	cookie := "cookie-raw-value"
+	baseCtx := func(status service.SessionTokenStatus) context.Context {
+		ctx := context.WithValue(t.Context(), sessionTokenKey{}, &domain.Token{
+			ProjectID: "proj_1",
+			TokenID:   "tkn_current",
+			SessionID: &sessID,
+			Type:      domain.TokenTypeSessionToken,
+		})
+		ctx = context.WithValue(ctx, sessionCookieKey{}, cookie)
+		return context.WithValue(ctx, sessionTokenStatusKey{}, status)
+	}
+
+	t.Run("GetMySessionCsrfToken skips sessionService.Get when status is attached", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_current",
+			ExpiresAt:      time.Now().Add(time.Hour),
+		})
+		res, err := h.GetMySessionCsrfToken(ctx, api.GetMySessionCsrfTokenParams{})
+		require.NoError(t, err)
+		headers, ok := res.(*api.CsrfTokenResponseHeaders)
+		require.True(t, ok)
+		require.Equal(t, CSRFToken(cookie), headers.Response.CsrfToken)
+	})
+
+	t.Run("GetMySessionCsrfToken rejects superseded token without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl)
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_newer",
+			ExpiresAt:      time.Now().Add(time.Hour),
+		})
+		_, err := h.GetMySessionCsrfToken(ctx, api.GetMySessionCsrfTokenParams{})
+		require.Error(t, err)
+		require.True(t, errors.Is(err, domain.ErrAuthUnauthorized(nil)))
+	})
+
+	t.Run("GetMySessionCsrfToken checks project mismatch before session state", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl)
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{Exists: false})
+		_, err := h.GetMySessionCsrfToken(ctx, api.GetMySessionCsrfTokenParams{
+			ProjectID: api.ProjectID("proj_other"),
+		})
+		require.ErrorIs(t, err, domain.ErrSessionProjectMismatch())
+	})
+
+	t.Run("RevokeMySession skips sessionService.Get and calls Delete directly", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl)
+		sessions.EXPECT().Delete(gomock.Any(), service.DeleteSessionInput{
+			ProjectID: "proj_1",
+			SessionID: sessID,
+		}).Return(nil)
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_current",
+			ExpiresAt:      time.Now().Add(time.Hour),
+		})
+		res, err := h.RevokeMySession(ctx, api.RevokeMySessionParams{})
+		require.NoError(t, err)
+		_, ok := res.(*api.RevokeMySessionNoContent)
+		require.True(t, ok)
+	})
+
+	t.Run("RevokeMySession returns 204 when joined session is already gone", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // neither Get nor Delete expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{Exists: false})
+		res, err := h.RevokeMySession(ctx, api.RevokeMySessionParams{})
+		require.NoError(t, err)
+		_, ok := res.(*api.RevokeMySessionNoContent)
+		require.True(t, ok)
+	})
+}

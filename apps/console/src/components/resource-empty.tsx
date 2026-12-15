@@ -32,7 +32,7 @@ export function ResourceEmpty({
 }) {
   return (
     <div className={`${RESOURCE_TABLE_WRAP} p-6`}>
-      <Empty className="gap-4 p-6 md:p-12">
+      <Empty className="gap-4 px-4 py-12 md:px-12">
         <EmptyHeader className="max-w-none gap-4">
           <EmptyMedia variant="icon" className="mb-0">
             <Icon aria-hidden strokeWidth={1.5} className="size-6" />

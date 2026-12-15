@@ -1,6 +1,12 @@
 import { Args } from "@oclif/core";
 
-import { BackendError, type PolicyEvaluation, PolicyService, ReleaseService } from "@/lib/backend";
+import {
+  BackendError,
+  type PolicyEvaluation,
+  PolicyService,
+  ReleaseService,
+  ReqInvalidError,
+} from "@/lib/backend";
 import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -460,7 +466,7 @@ The server evaluates every case, so the command needs a connection to it. By def
       async (run): Promise<{ readonly suite: number; readonly result: PolicyCaseResult }> => {
         const actual = await service.evaluate(run.request).catch((error: unknown) => {
           // req.invalid is about this case alone, and the server's message does not name it.
-          if (error instanceof BackendError && error.serverCode === "req.invalid") {
+          if (error instanceof BackendError && error.cause instanceof ReqInvalidError) {
             throw refusalError(CASE_REFUSED_REFUSAL, {
               name: run.testCase.name,
               policy: run.request.policy,

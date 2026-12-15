@@ -38,6 +38,12 @@ type Admission interface {
 	Admit(ctx context.Context, projectID, origin string) error
 }
 
+// contextAdmission is an optional extension of Admission that also returns a
+// context carrying the admitted project for reuse by downstream resolution.
+type contextAdmission interface {
+	AdmitContext(ctx context.Context, projectID, origin string) (context.Context, error)
+}
+
 // Settings are the OAuth settings of an issuer's project, with the
 // deployment and release they were read from, so a flow the issuer opens
 // keeps reading that release.
@@ -103,7 +109,11 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 		var state issuerState
 		state.issuer, state.err = s.deriveIssuer(r, op.TenantFromContext(ctx))
 		if state.err == nil {
-			state.err = s.admission.Admit(ctx, state.issuer.ProjectID, state.issuer.Origin())
+			if ca, ok := s.admission.(contextAdmission); ok {
+				ctx, state.err = ca.AdmitContext(ctx, state.issuer.ProjectID, state.issuer.Origin())
+			} else {
+				state.err = s.admission.Admit(ctx, state.issuer.ProjectID, state.issuer.Origin())
+			}
 		}
 		if state.err == nil {
 			ctx = op.ContextWithIssuer(ctx, state.issuer.URL.String())

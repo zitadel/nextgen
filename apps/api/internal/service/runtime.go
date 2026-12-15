@@ -112,13 +112,18 @@ func (r *RuntimeResolver) ResolvePrimary(ctx context.Context, projectID string) 
 }
 
 func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
-	stmts := r.v2Pool.Statements()
-	project, err := stmts.GetProjectByID(ctx, projectID)
-	if err != nil {
-		if isNoRowFound(err) {
-			return nil, domain.ErrProjectNotFound()
+	var project *domain.Project
+	if served := RuntimeResolutionFromContext(ctx); served != nil && served.Project != nil && served.Project.ID == projectID {
+		project = served.Project
+	} else {
+		var err error
+		project, err = r.v2Pool.Statements().GetProjectByID(ctx, projectID)
+		if err != nil {
+			if isNoRowFound(err) {
+				return nil, domain.ErrProjectNotFound()
+			}
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the project")
 		}
-		return nil, domain.ErrInternal(err).WithMessage("failed to read the project")
 	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {

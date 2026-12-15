@@ -104,7 +104,7 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		return domain.ErrInternal(errors.New("authz statements not configured"))
 	}
 	stmts := h.pool.Statements()
-	r := resolver.New()
+	r := resolverFromContext(ctx)
 	operator, err := h.platformOperatorWith(ctx, r, scope)
 	if err != nil {
 		return err
@@ -463,7 +463,7 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 		return res.denied()
 	}
 	stmts := h.pool.Statements()
-	r := resolver.New()
+	r := resolverFromContext(ctx)
 	operator := func() (bool, error) {
 		operator, err := h.platformOperatorWith(ctx, r, scope)
 		if operator {

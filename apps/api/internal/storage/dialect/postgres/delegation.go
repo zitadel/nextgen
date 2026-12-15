@@ -18,7 +18,13 @@ const (
 	createDelegationStmt = `INSERT INTO zitadel_nextgen.delegations` +
 		` (project_id, id, type, user_id, client_id, grantor, idp_connection_id, resource, scopes, issuer, expires_at)` +
 		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING created_at`
-	getDelegationStmt   = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations WHERE project_id = $1 AND id = $2`
+	getDelegationStmt                = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations WHERE project_id = $1 AND id = $2`
+	getDelegationForVerificationStmt = `SELECT d.project_id, d.id, d.type, d.user_id, d.client_id, d.grantor, d.idp_connection_id,` +
+		` d.resource, d.scopes, d.issuer, d.created_at, d.expires_at, d.revoked_at, d.revoked_reason,` +
+		` COALESCE(u.status = 'active', FALSE)` +
+		` FROM zitadel_nextgen.delegations d` +
+		` LEFT JOIN zitadel_nextgen.users u ON u.project_id = d.project_id AND u.id = d.user_id` +
+		` WHERE d.project_id = $1 AND d.id = $2`
 	listDelegationsStmt = `SELECT ` + delegationColumns + ` FROM zitadel_nextgen.delegations`
 	// revokeDelegationStmt revokes the delegation unless it already is. A
 	// concurrent revoke holds the row until it commits; this one then reads
@@ -70,6 +76,27 @@ func (s delegationStatements) GetDelegation(ctx context.Context, projectID, id s
 		return nil, wrapError(err)
 	}
 	return delegation, nil
+}
+
+// GetDelegationForVerification implements [service.DelegationStatements].
+func (s delegationStatements) GetDelegationForVerification(ctx context.Context, projectID, id string) (*domain.Delegation, bool, error) {
+	rows, err := s.client.Query(ctx, getDelegationForVerificationStmt, projectID, id)
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	type result struct {
+		delegation *domain.Delegation
+		userActive bool
+	}
+	got, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (result, error) {
+		var userActive bool
+		delegation, err := scanDelegationWith(row, &userActive)
+		return result{delegation: delegation, userActive: userActive}, err
+	})
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	return got.delegation, got.userActive, nil
 }
 
 // ListDelegations implements [service.DelegationStatements].
@@ -132,11 +159,15 @@ func (s delegationStatements) RevokeIDPDelegations(ctx context.Context, projectI
 }
 
 func scanDelegation(row pgx.CollectableRow) (*domain.Delegation, error) {
+	return scanDelegationWith(row)
+}
+
+func scanDelegationWith(row pgx.CollectableRow, extra ...any) (*domain.Delegation, error) {
 	var (
 		delegation domain.Delegation
 		kind       string
 	)
-	if err := row.Scan(
+	if err := row.Scan(append([]any{
 		&delegation.ProjectID,
 		&delegation.ID,
 		&kind,
@@ -151,7 +182,7 @@ func scanDelegation(row pgx.CollectableRow) (*domain.Delegation, error) {
 		&delegation.ExpiresAt,
 		&delegation.RevokedAt,
 		&delegation.RevokedReason,
-	); err != nil {
+	}, extra...)...); err != nil {
 		return nil, err
 	}
 	delegation.Type = domain.DelegationType(kind)
