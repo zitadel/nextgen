@@ -404,8 +404,7 @@ export class VariableService extends ApiService {
     const value = response[kind];
     if (value === undefined) {
       throw new NotFoundError(`Variable ${name} has no ${kind} value.`, {
-        refused: "backend-variable-unset",
-        details: { kind },
+        refused: kind === "preview" ? "backend-preview-unset" : "backend-variable-unset",
       });
     }
     return Variable.of(name, value);

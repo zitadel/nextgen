@@ -606,8 +606,8 @@ export class Connections extends Collection<Connection> {
     if (taken) {
       const path: ConnectionPath = `${CONFIG_DIRECTORIES.connections}/${slug}.json`;
       throw new ConflictError(`${path} already exists and is not the ${slug} connection`, {
-        reason: "slug-taken-by-file",
-        details: { file: path, slug, catalog: Connections.inCatalog(slug) },
+        reason: Connections.inCatalog(slug) ? "slug-taken-by-catalog-file" : "slug-taken-by-file",
+        details: { file: path, slug },
       });
     }
     const parsed = parseConnectionSlug(slug);
@@ -660,12 +660,10 @@ export class Connections extends Collection<Connection> {
     throw new ConflictError(
       `${candidate.path} already exists and is not the ${candidate.slug} connection`,
       {
-        reason: "slug-taken-by-file",
-        details: {
-          file: candidate.path,
-          slug: occupied.slug,
-          catalog: Connections.inCatalog(candidate.slug),
-        },
+        reason: Connections.inCatalog(candidate.slug)
+          ? "slug-taken-by-catalog-file"
+          : "slug-taken-by-file",
+        details: { file: candidate.path, slug: occupied.slug },
       },
     );
   }

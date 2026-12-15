@@ -134,7 +134,7 @@ describe("selectionFromFlags for a catalog provider", () => {
     );
 
     expect(error.message).toBe("--issuer, --scopes only applies to a custom connection");
-    expect(error.reason).toBe("idp-setting-needs-custom");
+    expect(error.reason).toBe("idp-settings-need-custom");
     expect(error.details).toEqual({ flags: ["--issuer", "--scopes"], provider: "--provider" });
   });
 

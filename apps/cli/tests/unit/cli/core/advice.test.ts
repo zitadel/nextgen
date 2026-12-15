@@ -464,8 +464,7 @@ describe("idp", () => {
         reason: "idp-setting-needs-custom",
         details: { flags: ["--issuer"], provider: "--provider" },
       }),
-      hint: "Add {provider} custom, or remove {remainder}.",
-      values: { provider: "--provider", remainder: "it" },
+      hint: "Add {provider} custom, or remove it.",
     },
     {
       reason: "idp-provider-unknown",
@@ -475,7 +474,6 @@ describe("idp", () => {
         details: { known: ["google", "custom"] },
       }),
       hint: "Use one of {known}.",
-      values: { known: "google, custom" },
     },
     {
       reason: "idp-custom-incomplete",
@@ -493,28 +491,24 @@ describe("idp", () => {
       expect(adviceOf(error)).toMatchObject({ hint });
     });
 
-    it.each(rows)("gives the $reason reason its filled values", ({ error, values }) => {
-      expect(adviceOf(error).values).toEqual(values);
-    });
-
     it.each(rows)("fills every {name} in the $reason hint from its facts", ({ error }) => {
       const advice = adviceOf(error);
       const names = [...(advice.hint ?? "").matchAll(/\{([\w-]+)\}/g)].map((match) => {
         return match[1] ?? "";
       });
-      const known = new Set([...Object.keys(error.details), ...Object.keys(advice.values ?? {})]);
+      const known = new Set(Object.keys(error.details));
 
       expect(names.filter((name) => !known.has(name))).toEqual([]);
     });
 
-    it("says it for one flag and them for more", () => {
+    it("says them when more than one flag is given", () => {
       const error = new IdpError("--issuer, --scopes only applies to a custom connection", {
         code: "E_VALIDATION",
-        reason: "idp-setting-needs-custom",
+        reason: "idp-settings-need-custom",
         details: { flags: ["--issuer", "--scopes"], provider: "--provider" },
       });
 
-      expect(adviceOf(error).values).toEqual({ provider: "--provider", remainder: "them" });
+      expect(adviceOf(error)).toMatchObject({ hint: "Add {provider} custom, or remove them." });
     });
   });
 });

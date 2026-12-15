@@ -1243,7 +1243,7 @@ describe("Connections.resolveExisting", () => {
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
           reason: "slug-taken-by-file",
-          details: { catalog: false, file: ".zitadel/idps/acme-sso.json", slug: "acme-sso" },
+          details: { file: ".zitadel/idps/acme-sso.json", slug: "acme-sso" },
         });
       });
     });
@@ -1266,8 +1266,8 @@ describe("Connections.resolveExisting", () => {
 
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
-          reason: "slug-taken-by-file",
-          details: { catalog: true, file: ".zitadel/idps/google.json", slug: "something-else" },
+          reason: "slug-taken-by-catalog-file",
+          details: { file: ".zitadel/idps/google.json", slug: "something-else" },
         });
       });
     });

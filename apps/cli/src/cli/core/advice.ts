@@ -98,9 +98,17 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-operation-method": {
     hint: "Leave out -X, or pass -X {method}.",
   },
-  "backend-operation-unknown": backendOperationUnknown,
+  "backend-operation-similar": {
+    hint: "Did you mean {near}? List them all with `zitadel api ls`.",
+  },
+  "backend-operation-unknown": {
+    hint: "List them with `zitadel api ls`, or give a path such as /users/query.",
+  },
   "backend-path-unknown": {
     hint: "List the paths with `zitadel api ls`.",
+  },
+  "backend-preview-unset": {
+    hint: "A name has a preview value only once one is set with `--preview`.",
   },
   "backend-rejected": backendRejected,
   "backend-release-revoked": {
@@ -130,7 +138,9 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-user-unnamed": {
     hint: "Run `user list` to see the users this project has.",
   },
-  "backend-variable-unset": backendVariableUnset,
+  "backend-variable-unset": {
+    hint: "Set one with `variable set`.",
+  },
   "broken-files": {
     hint: "Fix the files named above, then run the command again; nothing was changed.",
   },
@@ -226,11 +236,18 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "idp-custom-incomplete": {
     hint: "Describe the connection, e.g. {example}",
   },
-  "idp-provider-unknown": idpProviderUnknown,
+  "idp-provider-unknown": {
+    hint: "Use one of {known}.",
+  },
   "idp-setting-invalid": {
     hint: "Fix {flag} and run the command again.",
   },
-  "idp-setting-needs-custom": idpSettingNeedsCustom,
+  "idp-setting-needs-custom": {
+    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove it.`,
+  },
+  "idp-settings-need-custom": {
+    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove them.`,
+  },
   "invalid-handle": {
     hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
   },
@@ -242,7 +259,9 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "no-free-port": {
     hint: "Free a port, or pick one with `zitadel start --port <port>`.",
   },
-  "no-provider": noProvider,
+  "no-provider": {
+    hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
+  },
   "no-sign-in-left": {},
   "not-oidc-connection": {
     hint: "Fix the file, or choose another slug, then run the command again.",
@@ -402,7 +421,12 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "slug-taken": {
     hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
   },
-  "slug-taken-by-file": slugTakenByFile,
+  "slug-taken-by-catalog-file": {
+    hint: "Rename or remove that file, then run the command again.",
+  },
+  "slug-taken-by-file": {
+    hint: "Rename or remove that file, or choose another slug, then run the command again.",
+  },
   "slug-taken-elsewhere": {
     hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
   },
@@ -487,24 +511,6 @@ function adminMalformed(error: LocalServerError): Advice {
 }
 
 /**
- * The advice for a `backend-operation-unknown` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function backendOperationUnknown(error: BackendError): Advice {
-  const near = isObject(error.details) ? error.details.near : undefined;
-  if (Array.isArray(near) && near.length > 0) {
-    return {
-      hint: "Did you mean {near}? List them all with `zitadel api ls`.",
-      values: { near: near.join(", ") },
-    };
-  }
-
-  return { hint: "List them with `zitadel api ls`, or give a path such as /users/query." };
-}
-
-/**
  * The advice for a `backend-rejected` failure, from the facts the error carries.
  *
  * @param error - The error.
@@ -529,20 +535,6 @@ function backendRejected(error: BackendError): Advice {
   ].join(" ");
 
   return hint === "" ? {} : { hint: "{rejection}", values: { rejection: hint } };
-}
-
-/**
- * The advice for a `backend-variable-unset` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function backendVariableUnset(error: BackendError): Advice {
-  if (isObject(error.details) && error.details.kind === "preview") {
-    return { hint: "A name has a preview value only once one is set with `--preview`." };
-  }
-
-  return { hint: "Set one with `variable set`." };
 }
 
 /**
@@ -586,39 +578,6 @@ function environmentVariableMissing(error: EnvironmentError): Advice {
 
   return {
     hint: `${consulted} Set ${variable} in ${file ?? boundFile} or the process environment.`,
-  };
-}
-
-/**
- * The advice for a `idp-provider-unknown` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function idpProviderUnknown(error: IdpError): Advice {
-  const known = Array.isArray(error.details.known) ? error.details.known : [];
-
-  return {
-    hint: "Use one of {known}.",
-    values: { known: known.join(", ") },
-  };
-}
-
-/**
- * The advice for a `idp-setting-needs-custom` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function idpSettingNeedsCustom(error: IdpError): Advice {
-  const flags = Array.isArray(error.details.flags) ? error.details.flags : [];
-
-  return {
-    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove {remainder}.`,
-    values: {
-      provider: String(error.details.provider),
-      remainder: new Intl.PluralRules("en").select(flags.length) === "one" ? "it" : "them",
-    },
   };
 }
 
@@ -702,25 +661,6 @@ function methodInUse(error: ConfigError): Advice {
       "`zitadel deploy --dry-run` checks the edited flow; then run the command again.",
     ].join(" "),
     next: DRY_RUN,
-  };
-}
-
-/**
- * The advice for a `no-provider` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function noProvider(error: ConfigError): Advice {
-  const { offered, connections } = error.details;
-
-  return {
-    hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
-    values: {
-      offered: Array.isArray(offered) && offered.length > 0 ? offered.join(", ") : "none",
-      connections:
-        Array.isArray(connections) && connections.length > 0 ? connections.join(", ") : "none",
-    },
   };
 }
 
@@ -897,18 +837,18 @@ function resourceLine(item: unknown): string | undefined {
 }
 
 /**
- * The advice for a `slug-taken-by-file` failure, from the facts the error carries.
+ * The facts as a hint reads them: a list is its items joined with a comma, and
+ * an empty list is `none`.
  *
- * @param error - The error.
- * @returns The advice.
+ * @param facts - What the error states.
+ * @returns The same facts, with each list as text.
  */
-function slugTakenByFile(error: ConfigError): Advice {
-  return {
-    hint:
-      error.details.catalog === true
-        ? "Rename or remove that file, then run the command again."
-        : "Rename or remove that file, or choose another slug, then run the command again.",
-  };
+function listed(facts: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(facts).map(([name, value]) => {
+      return [name, Array.isArray(value) ? value.join(", ") || "none" : value];
+    }),
+  );
 }
 
 /**
@@ -1029,9 +969,7 @@ export function wordedError(error: unknown, cwd: string): unknown {
     const advice = error instanceof LocalServerError ? inFolder(error, worded, cwd) : worded;
 
     return advised(toZitadelError(error), advice, {
-      ...Object.fromEntries(Object.entries(error)),
-      ...error.details,
-      ...error.adviceFacts,
+      ...listed({ ...error.details, ...error.adviceFacts }),
       message: error.message,
     });
   }

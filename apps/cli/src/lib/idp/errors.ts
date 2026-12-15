@@ -8,6 +8,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 export type IdpReason =
   | "idp-setting-invalid"
   | "idp-setting-needs-custom"
+  | "idp-settings-need-custom"
   | "idp-provider-unknown"
   | "idp-custom-incomplete";
 

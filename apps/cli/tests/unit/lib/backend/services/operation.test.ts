@@ -398,7 +398,7 @@ describe("Operation.named", () => {
   it("suggests the operation a typo meant", () => {
     expect(() => Operation.named("querUsers")).toThrow(
       expect.objectContaining({
-        refused: "backend-operation-unknown",
+        refused: "backend-operation-similar",
         details: { near: expect.arrayContaining(["queryUsers"]) },
       }),
     );

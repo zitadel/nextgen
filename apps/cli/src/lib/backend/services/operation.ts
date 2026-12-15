@@ -350,8 +350,8 @@ export class Operation {
         return candidate.id;
       });
     throw new InvalidError(`No operation is called ${ref}`, {
-      refused: "backend-operation-unknown",
-      details: { near: near.slice(0, 5) },
+      refused: near.length > 0 ? "backend-operation-similar" : "backend-operation-unknown",
+      details: near.length > 0 ? { near: near.slice(0, 5) } : {},
     });
   }
 

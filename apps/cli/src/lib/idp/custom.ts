@@ -311,7 +311,7 @@ export function selectionFromFlags(
     if (given.length > 0) {
       throw new IdpError(`${given.join(", ")} only applies to a custom connection`, {
         code: "E_VALIDATION",
-        reason: "idp-setting-needs-custom",
+        reason: given.length === 1 ? "idp-setting-needs-custom" : "idp-settings-need-custom",
         details: { flags: given, provider: flag.provider },
       });
     }

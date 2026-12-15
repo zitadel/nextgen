@@ -47,6 +47,7 @@ export type ConfigReason =
   | "shared-variable"
   | "signup-policy-invalid"
   | "slug-taken"
+  | "slug-taken-by-catalog-file"
   | "slug-taken-by-file"
   | "slug-taken-elsewhere"
   | "sso-action-collision"
