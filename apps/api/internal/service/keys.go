@@ -53,9 +53,14 @@ type keyService struct {
 // KeyServiceOption configures a KeyService.
 type KeyServiceOption func(*keyService)
 
-// WithEncryptionKeyCache caches immutable encryption key rows by (id, algorithm),
-// sparing direct GetEncryptionKey callers (such as RefreshService.Open) a
-// database lookup on warm keys.
+// WithEncryptionKeyCache caches encryption key rows, still wrapped, by
+// (id, algorithm), sparing direct GetEncryptionKey callers (such as
+// RefreshService.Open) a database lookup on warm keys.
+//
+// Nothing invalidates an entry. That is safe only because a row's one change,
+// the re-wrap in MigrateToLatestMasterKey, leaves the old master key loaded
+// until a restart, which also empties the cache. Whoever adds a key state
+// change (revoke, disable) must invalidate entries here.
 func WithEncryptionKeyCache(c cache.Cache[CrypterCacheKey, domain.EncryptionKey]) KeyServiceOption {
 	return func(s *keyService) { s.encryptionKeyCache = c }
 }
