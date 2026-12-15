@@ -44,6 +44,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -364,10 +365,7 @@ func writeErrorResponses(
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
 	unlisted := map[string][]string{}
-	if !placeholder {
-		defer reportFaults(faults)
-		defer reportUnlisted(unlisted)
-	}
+	overridden := map[string]bool{}
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -441,7 +439,10 @@ func writeErrorResponses(
 		byStatus := map[int][]ErrorCode{}
 		handWrittenCodes := map[int][]string{}
 		for _, errorCode := range errorCodes {
-			status := errorstatus.For(statuses, errorCode.Code)
+			status := responseStatus(statuses, endpoint.operationID, errorCode.Code)
+			if _, ok := operationStatuses[endpoint.operationID][errorCode.Code]; ok {
+				overridden[endpoint.operationID+" "+errorCode.Code] = true
+			}
 			if handWritten, ok := customized[status]; ok {
 				if !handWritten.admits(errorCode.Code) {
 					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
@@ -506,6 +507,19 @@ func writeErrorResponses(
 
 		fmt.Printf("✅ Generated %d error responses for %s (%d errors)\n", len(written), endpoint.operationID, len(errorCodes))
 	}
+
+	if placeholder {
+		return
+	}
+	reportFaults(faults)
+	if err := unlistedError(unlisted); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
+		fail()
+	}
+	if err := unusedStatusError(overridden); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
+		fail()
+	}
 }
 
 // writeSharedResponses renders components/responses/<status>-response.yaml for every
@@ -562,19 +576,21 @@ func reportFaults(faults map[string][]string) {
 	}
 }
 
-// reportUnlisted warns about each operation whose hand-written response for a
-// status does not admit an error the server answers with that status: a
-// client cannot decode that error, since the hand-written response is the only
-// one the status has.
-func reportUnlisted(unlisted map[string][]string) {
+// unlistedError reports each operation whose hand-written response for a
+// status does not admit an error the server answers with that status, or nil
+// when there is none. A client cannot decode such an error, since the
+// hand-written response is the only one the status has.
+func unlistedError(unlisted map[string][]string) error {
 	if len(unlisted) == 0 {
-		return
+		return nil
 	}
-	fmt.Printf("\n⚠️  %d hand-written responses do not admit every error the server sends with their status:\n", len(unlisted))
+	var message strings.Builder
+	fmt.Fprintf(&message, "%d hand-written responses do not admit every error the server sends with their status:", len(unlisted))
 	for _, key := range slices.Sorted(maps.Keys(unlisted)) {
 		codes := slices.Compact(slices.Sorted(slices.Values(unlisted[key])))
-		fmt.Printf("   %s: %s\n", key, strings.Join(codes, ", "))
+		fmt.Fprintf(&message, "\n   %s: %s", key, strings.Join(codes, ", "))
 	}
+	return errors.New(message.String())
 }
 
 // beforeExit, when set, runs before the generator exits on a failure: the
@@ -1341,6 +1357,41 @@ var remappedErrors = []string{
 	"domain.ErrUserAttributesInvalid",
 	// A finished invitation answers inv.not_found, so its state stays hidden.
 	"domain.ErrInvitationNotPending",
+}
+
+// operationStatuses names the codes an operation's handler answers with a status
+// of its own, which the server-wide mapping does not say.
+var operationStatuses = map[string]map[string]int{
+	// A connection the server could not sign in with is the author's mistake
+	// here, and a server fault at sign-in.
+	"publishIdp": {"idp.endpoints_partial": http.StatusBadRequest},
+}
+
+// responseStatus is the status an operation answers a code with.
+func responseStatus(statuses map[string]int, operationID, code string) int {
+	if status, ok := operationStatuses[operationID][code]; ok {
+		return status
+	}
+	return errorstatus.For(statuses, code)
+}
+
+// unusedStatusError reports each operationStatuses entry that no operation and
+// code matched, keyed "<operationId> <code>" in used, or nil when all did. Such
+// an entry is left behind by a rename, and its code moves back without a word.
+func unusedStatusError(used map[string]bool) error {
+	var unused []string
+	for operationID, codes := range operationStatuses {
+		for code := range codes {
+			if key := operationID + " " + code; !used[key] {
+				unused = append(unused, key)
+			}
+		}
+	}
+	if len(unused) == 0 {
+		return nil
+	}
+	slices.Sort(unused)
+	return fmt.Errorf("operationStatuses entries match no operation and code: %s", strings.Join(unused, ", "))
 }
 
 // operationExcludedErrors drops internal sentinels from the generated default

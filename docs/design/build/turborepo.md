@@ -409,7 +409,9 @@ lanes, so a lane starts once its own dependencies are done) on GitHub's
 32-core arm64 runner, with `--concurrency=100%` (a task per core; the script
 keeps turbo's default of 10, which a laptop can take), measured from the pull request's or the merge group's base; a
 dispatch and the nightly run on `main` measure from the repository's first
-commit, so they run every task, and the nightly reads no cache. Pull requests and merge groups restore the Go
+commit, so they run every task, and the nightly reads no cache. A pull request compiles only the runner's own
+server platform binary and gives the other four a placeholder (`RELEASE_HOST_BINARY_ONLY`, scripts/release.mjs);
+the merge queue, the nightly run and every release build all five. Pull requests and merge groups restore the Go
 caches the nightly saves, no run caches the pnpm store (ci.yml says why), and turbo reads and writes Vercel's
 remote cache over OIDC; a fork's pull request
 gets no token and runs with the local cache only. A Changesets version PR

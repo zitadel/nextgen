@@ -3,6 +3,7 @@ package resolver
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -61,22 +62,61 @@ type memoKey struct {
 	PlatformProjectID string
 }
 
+// platformAdminKey is the request-scoped cache key for platform operator
+// decisions, which do not depend on the target project.
+type platformAdminKey struct {
+	PlatformProjectID string
+	UserID            string
+	ObjectType        string
+	Relation          string
+}
+
 // outcome is one memoized Check: the decision and the path that allowed it.
 type outcome struct {
 	decision Decision
 	path     Path
 }
 
-// Resolver evaluates checks with optional request-scoped memoization.
-// Create one per request; it is not safe for concurrent use.
+// Resolver evaluates checks with request-scoped memoization.
+// Create one per request; it is safe for concurrent use within a request.
 type Resolver struct {
-	catalogID string
-	memo      map[memoKey]outcome
+	mu         sync.Mutex
+	memo       map[memoKey]outcome
+	platformOp map[platformAdminKey]bool
 }
 
 // New returns a request-scoped resolver.
 func New() *Resolver {
-	return &Resolver{memo: make(map[memoKey]outcome)}
+	return &Resolver{
+		memo:       make(map[memoKey]outcome),
+		platformOp: make(map[platformAdminKey]bool),
+	}
+}
+
+func (r *Resolver) getMemo(key memoKey) (outcome, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	o, ok := r.memo[key]
+	return o, ok
+}
+
+func (r *Resolver) setMemo(key memoKey, o outcome) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.memo[key] = o
+}
+
+func (r *Resolver) getPlatformAdmin(key platformAdminKey) (bool, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ok, found := r.platformOp[key]
+	return ok, found
+}
+
+func (r *Resolver) setPlatformAdmin(key platformAdminKey, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.platformOp[key] = ok
 }
 
 // Check returns Allow / NotFound / Forbidden for one permission check.
@@ -120,7 +160,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		HomeProjectID:     req.HomeProjectID,
 		PlatformProjectID: req.PlatformProjectID,
 	}
-	if o, ok := r.memo[key]; ok {
+	if o, ok := r.getMemo(key); ok {
 		return o.decision, o.path, nil
 	}
 
@@ -129,36 +169,52 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		if err != nil {
 			return DecisionUnspecified, PathNone, err
 		}
-		r.memo[key] = o
+		r.setMemo(key, o)
 		return o.decision, o.path, nil
 	}
 
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return DecisionUnspecified, PathNone, err
+	params := checkParams(req)
+	eligible := params.PlatformAdminEligible()
+	var (
+		pk            platformAdminKey
+		operatorVal   bool
+		operatorKnown bool
+	)
+	if eligible {
+		pk = platformAdminKey{
+			PlatformProjectID: params.PlatformProjectID,
+			UserID:            params.PrincipalID,
+			ObjectType:        params.ObjectType,
+			Relation:          params.Relation,
+		}
+		operatorVal, operatorKnown = r.getPlatformAdmin(pk)
+		if operatorKnown {
+			// Already decided for this request; omit the platform operator CTE
+			// arm from CheckAuthz so SQL checks only the target project's grants.
+			params.PlatformProjectID = ""
+		}
 	}
 
-	params := checkParams(catalogID, req)
-	allowed, foothold, err := stmts.CheckAuthz(ctx, params)
+	allowed, foothold, platformOp, err := stmts.CheckAuthz(ctx, params)
 	if err != nil {
 		return DecisionUnspecified, PathNone, err
 	}
 	o := outcome{decision: DecisionNotFound}
 	if allowed {
 		o = outcome{decision: DecisionAllow, path: PathGrant}
-	} else if params.PlatformAdminEligible() {
-		operator, err := stmts.CheckPlatformAdmin(ctx, params.PlatformCheckParams())
-		if err != nil {
-			return DecisionUnspecified, PathNone, err
+	} else if eligible {
+		if !operatorKnown {
+			operatorVal = platformOp
+			r.setPlatformAdmin(pk, platformOp)
 		}
-		if operator {
+		if operatorVal {
 			o = outcome{decision: DecisionAllow, path: PathPlatformAdmin}
 		}
 	}
 	if o.decision == DecisionNotFound && foothold {
 		o = outcome{decision: DecisionForbidden}
 	}
-	r.memo[key] = o
+	r.setMemo(key, o)
 	return o.decision, o.path, nil
 }
 
@@ -192,11 +248,7 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 	if err := validateCheckRequest(req); err != nil {
 		return nil, nil, err
 	}
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return nil, nil, err
-	}
-	params := checkParams(catalogID, req)
+	params := checkParams(req)
 	results, err := stmts.CheckAuthzProjects(ctx, params, projectIDs)
 	if err != nil {
 		return nil, nil, err
@@ -211,7 +263,7 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 		case params.PlatformAdminEligible():
 			if !operatorAsked {
 				operatorAsked = true
-				operator, err = stmts.CheckPlatformAdmin(ctx, params.PlatformCheckParams())
+				operator, err = r.PlatformAdmin(ctx, stmts, req)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -240,11 +292,22 @@ func (r *Resolver) PlatformAdmin(ctx context.Context, stmts service.AuthzResolve
 	if !req.PlatformAdminEligible() {
 		return false, nil
 	}
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
+	p := checkParams(req).PlatformCheckParams()
+	pk := platformAdminKey{
+		PlatformProjectID: p.PlatformProjectID,
+		UserID:            p.UserID,
+		ObjectType:        p.ObjectType,
+		Relation:          p.Relation,
+	}
+	if ok, found := r.getPlatformAdmin(pk); found {
+		return ok, nil
+	}
+	ok, err := stmts.CheckPlatformAdmin(ctx, p)
 	if err != nil {
 		return false, err
 	}
-	return stmts.CheckPlatformAdmin(ctx, checkParams(catalogID, req).PlatformCheckParams())
+	r.setPlatformAdmin(pk, ok)
+	return ok, nil
 }
 
 // StrongestProjectRole returns the strongest of domain.ProjectRoles req's
@@ -272,7 +335,7 @@ func (r *Resolver) StrongestProjectRole(ctx context.Context, stmts service.Authz
 // operator relation at all (domain.AuthzCheckParams.PlatformAdminEligible),
 // so a caller can skip the question before it has statements to ask with.
 func (req Request) PlatformAdminEligible() bool {
-	return checkParams("", req).PlatformAdminEligible()
+	return checkParams(req).PlatformAdminEligible()
 }
 
 // ListObjects returns resource_scope_index ids of ResourceKind the principal may see.
@@ -292,12 +355,8 @@ func (r *Resolver) ListObjects(ctx context.Context, stmts service.AuthzResolverS
 		!skTeamPermissionAllowed(PermissionName(req.ObjectType, req.Relation)) {
 		return []string{}, nil
 	}
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return nil, err
-	}
 	return stmts.ListAuthzObjectIDs(ctx, domain.AuthzListObjectsParams{
-		AuthzCheckParams: checkParams(catalogID, req.Request),
+		AuthzCheckParams: checkParams(req.Request),
 		ResourceKind:     req.ResourceKind,
 	})
 }
@@ -310,20 +369,18 @@ func (r *Resolver) ListObjects(ctx context.Context, stmts service.AuthzResolverS
 // uses. sk_team Checks of project.viewer are DecisionNotFound, so HTTP lists
 // never take the Forbidden / filter branch for those principals. ConstraintTeamID
 // plumbing stays so a future allowlisted project relation still constrains SQL.
-func (r *Resolver) CheckParams(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (domain.AuthzCheckParams, error) {
-	catalogID, err := r.ActiveCatalogID(ctx, stmts)
-	if err != nil {
-		return domain.AuthzCheckParams{}, err
-	}
-	return checkParams(catalogID, req), nil
+func (r *Resolver) CheckParams(req Request) domain.AuthzCheckParams {
+	return checkParams(req)
 }
 
-func checkParams(catalogID string, req Request) domain.AuthzCheckParams {
+// checkParams leaves CatalogID empty: the storage SQL then reads the active
+// system catalog in the same statement as the check, so a request costs no
+// separate catalog round trip.
+func checkParams(req Request) domain.AuthzCheckParams {
 	// Home vs target: HomeProjectID is the credential project; ProjectID is
 	// the protected resource's project. Do not default home to target here
 	// (#333 / ADR 052).
 	p := domain.AuthzCheckParams{
-		CatalogID:              catalogID,
 		ProjectID:              req.ProjectID,
 		PrincipalHomeProjectID: req.HomeProjectID,
 		PrincipalType:          req.PrincipalType,
@@ -338,18 +395,6 @@ func checkParams(catalogID string, req Request) domain.AuthzCheckParams {
 		p.ConstraintTeamID = req.TeamID
 	}
 	return p
-}
-
-func (r *Resolver) ActiveCatalogID(ctx context.Context, stmts service.AuthzResolverStatements) (string, error) {
-	if r.catalogID != "" {
-		return r.catalogID, nil
-	}
-	id, err := stmts.ActiveSystemCatalogID(ctx)
-	if err != nil {
-		return "", err
-	}
-	r.catalogID = id
-	return id, nil
 }
 
 func validateCheckRequest(req Request) error {

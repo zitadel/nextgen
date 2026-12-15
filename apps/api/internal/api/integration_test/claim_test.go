@@ -466,7 +466,9 @@ func TestClaimStatusBearerMismatch(t *testing.T) {
 		ChallengeID: initOK.ChallengeID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.ProjPermissionDenied{}, statusResp, helpers.MustMarshal(t, statusResp))
+	forbidden, ok := statusResp.(*api.GetProjectClaimStatusForbidden)
+	require.True(t, ok, helpers.MustMarshal(t, statusResp))
+	assert.Equal(t, api.ProjPermissionDeniedGetProjectClaimStatusForbidden, forbidden.Type, "the secret of the same project that did not start the claim")
 }
 
 // TestCompleteClaimConcurrent races two completes of the same challenge:

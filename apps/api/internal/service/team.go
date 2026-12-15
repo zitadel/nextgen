@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -39,6 +40,13 @@ type CreateTeamInput struct {
 	// platform project without a role there manages it as its team admin
 	// (ADR 101), so a team without one would be nobody's.
 	FirstAdmin string
+	// TeamLimit, when above zero, refuses the create when FirstAdmin is
+	// already an active member of that many teams of the project
+	// (domain.AuthzRefusalTeamLimit). The count runs in the create's
+	// transaction with FirstAdmin's user row held, so a person's concurrent
+	// creates are counted one after the other and cannot pass the limit
+	// together.
+	TeamLimit int
 }
 
 func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *domain.Team, err error) {
@@ -51,6 +59,11 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 	}
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if input.FirstAdmin != "" && input.TeamLimit > 0 {
+			if err := requireUnderTeamLimit(ctx, tx.Statements(), model.ProjectID, input.FirstAdmin, input.TeamLimit); err != nil {
+				return err
+			}
+		}
 		if err := tx.Statements().CreateTeam(ctx, model); err != nil {
 			return err
 		}
@@ -110,6 +123,43 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 		return nil, domain.ErrInternal(err).WithMessage("failed to create team")
 	}
 	return model, nil
+}
+
+// requireUnderTeamLimit holds userID's user row for the rest of the
+// transaction, then refuses when they are an active member of limit teams of
+// projectID or more. Holding the row first makes a second create by the same
+// person wait for this one's commit, and then count its team.
+func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, userID string, limit int) error {
+	if err := stmts.LockUserForTeamCreate(ctx, projectID, userID); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			// The person was deleted while signed in.
+			return domain.ErrTeamPermissionDenied()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to hold the person's teams")
+	}
+	page, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
+			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
+			database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+		),
+		Pagination: database.Page[domain.TeamMembershipField]{
+			Limit: uint32(limit),
+			OrderBy: database.OrderBy[domain.TeamMembershipField]{
+				Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldTeamID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to count the person's teams")
+	}
+	if len(page.Items) >= limit {
+		return domain.ErrTeamPermissionDenied().
+			WithMessage("you are a member of as many teams as a person creates teams up to: leave one first").
+			WithDetails(domain.AuthzRefusalDetails{Reason: domain.AuthzRefusalTeamLimit})
+	}
+	return nil
 }
 
 func (s *TeamService) Get(ctx context.Context, projectID string, teamID string) (_ *domain.Team, err error) {
@@ -548,7 +598,15 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 	defer end(&err)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		owningTeams, err := owningTeamsOfLifecycleUsers(ctx, tx.Statements(), projectID, teamID)
+		affected, err := teamsOfLifecycleUsers(ctx, tx.Statements(), projectID, teamID)
+		if err != nil {
+			return err
+		}
+		owningTeams, err := owningTeamsOf(ctx, tx.Statements(), affected)
+		if err != nil {
+			return err
+		}
+		administered, err := teamsWithAnAdmin(ctx, tx.Statements(), projectID, affected)
 		if err != nil {
 			return err
 		}
@@ -567,6 +625,9 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 			return domain.ErrTeamOwnsProject()
 		}
 		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
+			return err
+		}
+		if err := ensureCascadeLeavesAnAdmin(ctx, tx.Statements(), projectID, administered); err != nil {
 			return err
 		}
 		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
@@ -593,10 +654,11 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 // to one statement reads.
 const lifecycleUsersPage = 100
 
-// owningTeamsOfLifecycleUsers lists, before a team's deactivation cascades to
-// the users whose lifecycle it owns (ADR 024), the other teams of projectID
-// that own a project and have one of those users as an active member.
-func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, teamID string) ([]string, error) {
+// teamsOfLifecycleUsers lists, before a team's deactivation cascades to the
+// users whose lifecycle it owns (ADR 024), the other teams of projectID that
+// have one of those users as an active member, in id order: the teams the
+// cascade takes members from.
+func teamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, teamID string) ([]string, error) {
 	teams := map[string]bool{}
 	var cursor []byte
 	// A check of the server's own, not a list the caller reads.
@@ -636,8 +698,15 @@ func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, proje
 		}
 		cursor = page.NextCursor
 	}
+	ids := slices.Collect(maps.Keys(teams))
+	slices.Sort(ids)
+	return ids, nil
+}
+
+// owningTeamsOf returns those of teams that own a project, in their order.
+func owningTeamsOf(ctx context.Context, stmts AllStatements, teams []string) ([]string, error) {
 	var owning []string
-	for team := range teams {
+	for _, team := range teams {
 		owns, err := stmts.HasActiveOwningTeamGrant(ctx, team)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to check project owners")
@@ -646,8 +715,60 @@ func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, proje
 			owning = append(owning, team)
 		}
 	}
-	slices.Sort(owning)
 	return owning, nil
+}
+
+// teamsWithAnAdmin returns those of teams of projectID that have an active
+// admin, in their order.
+func teamsWithAnAdmin(ctx context.Context, stmts AllStatements, projectID string, teams []string) ([]string, error) {
+	var administered []string
+	for _, team := range teams {
+		has, err := stmts.HasActiveTeamAdmin(ctx, projectID, team)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to check team admins")
+		}
+		if has {
+			administered = append(administered, team)
+		}
+	}
+	return administered, nil
+}
+
+// ensureCascadeLeavesAnAdmin refuses, with team.last_admin, a team's
+// deactivation whose cascade took the last active admin of another team that
+// active members stay on: every team keeps an admin, as when the admin is
+// removed or deleted. administered are the teams the cascade takes members
+// from that had an admin before it; a team that had none is not the
+// cascade's doing. The reads run after the cascade's writes, which hold the
+// rows of the memberships they removed: a change that takes another admin
+// of the same team at the same moment holds its admins' rows first
+// (LockActiveTeamAdmins), so one of the two waits and the second sees the
+// first. The transaction then changes nothing.
+func ensureCascadeLeavesAnAdmin(ctx context.Context, stmts AllStatements, projectID string, administered []string) error {
+	for _, team := range administered {
+		has, err := stmts.HasActiveTeamAdmin(ctx, projectID, team)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check team admins")
+		}
+		if has {
+			continue
+		}
+		members, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
+				database.Equal(database.Col(domain.TeamMembershipFieldTeamID), team),
+				database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+			),
+			Pagination: database.Page[domain.TeamMembershipField]{Limit: 1},
+		})
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check team members")
+		}
+		if len(members.Items) > 0 {
+			return domain.ErrTeamLastAdmin().WithMessage("Deactivating this team deactivates the last active admin of team " + team + ". Make another member of that team its admin, then try again.")
+		}
+	}
+	return nil
 }
 
 // ensureOwningTeamsKeepAMember refuses, after a team's deactivation cascaded,

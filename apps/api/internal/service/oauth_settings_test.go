@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -235,4 +236,27 @@ func TestBuildRelease_EmitsOAuthSettingsCreated(t *testing.T) {
 	require.NotNil(t, created.EntityID)
 	assert.Equal(t, "oauthset_new", *created.EntityID)
 	assert.JSONEq(t, `{"enabled":true}`, string(created.Payload))
+}
+
+func TestOAuthSettingsService_Get_CachesImmutableRevisions(t *testing.T) {
+	t.Parallel()
+	pool, statements := mockedBuildPool(t)
+	revisions, err := cache.NewMeteredLRU[service.OAuthSettingsRevisionKey, *domain.OAuthSettings](cache.NameOAuthSettingsRevision, 16)
+	require.NoError(t, err)
+	svc := service.NewOAuthSettingsService(pool, service.WithOAuthSettingsRevisionCache(revisions))
+
+	stored := &domain.OAuthSettings{ProjectID: "proj_1", ID: "oauthset_1", Enabled: true}
+	statements.EXPECT().GetOAuthSettingsByID(gomock.Any(), "proj_1", "oauthset_1").Return(stored, nil).Times(1)
+	statements.EXPECT().GetOAuthSettingsByID(gomock.Any(), "proj_1", "oauthset_missing").Return(nil, new(database.NoRowFoundError)).Times(2)
+
+	first, err := svc.Get(t.Context(), "proj_1", "oauthset_1")
+	require.NoError(t, err)
+	second, err := svc.Get(t.Context(), "proj_1", "oauthset_1")
+	require.NoError(t, err)
+	assert.Same(t, first, second)
+
+	_, err = svc.Get(t.Context(), "proj_1", "oauthset_missing")
+	require.Error(t, err)
+	_, err = svc.Get(t.Context(), "proj_1", "oauthset_missing")
+	require.Error(t, err)
 }

@@ -20,6 +20,11 @@ get:
     new one. If this render resolves parked SSO state, it first returns the
     updated cookie; fetch the step again to obtain its puzzle.
 
+    A render that resolves an external sign-in can complete the flow. When
+    the release's `authentication` policy does not allow that, the response
+    is the step with `error.unmet_authentication_requirements` and no
+    `handoff_token`, as `submitFlowStep` describes.
+
     The browser sends the flow's cookie, `_zflow_{flow_id}`, which
     `createFlow` or the last submit set. A request without it, or whose
     cookie holds another flow, answers `404` with `flow.not_found`.
@@ -57,6 +62,7 @@ get:
         - att.already_handed_off
         - att.invalid_state
         - att.not_completed
+        - att.unmet_authentication_requirements
         - flow.restart_required
         - flow.sso_user_schema_mismatch
         - proj.last_owner
@@ -86,7 +92,6 @@ get:
                 message: 'the release this attempt runs on was revoked'
     '404':
       x-zitadel-error-codes:
-        - app.client_not_found
         - att.not_found
         - dep.not_found
         - flow.not_found
@@ -109,19 +114,20 @@ get:
           schema:
             $ref: ../../../../components/error-details.yaml
     '429':
-      x-zitadel-error-codes:
-        - flow.rate_limited
       description: |
         The server is hashing or checking as many passwords as it allows right
-        now and could not take on another within its wait. Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
+        now and could not take on another within its wait, or the flow spent its
+        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed.
+        For `user.password_hashing_busy`, retry after the number of seconds in
+        the `Retry-After` header. `flow.rate_limited` sends no header: retry
+        after a minute.
       headers:
         Retry-After:
           $ref: ../../../../components/headers/retry-after.yaml
       content:
         application/json:
           schema:
-            $ref: ../../../../components/schemas/too-many-requests.yaml
+            $ref: ../../../flows/flow-too-many-requests.yaml
     '400':
       $ref: ../../../flows/session/errors/getFlowStep-bad-request.yaml
     '401':

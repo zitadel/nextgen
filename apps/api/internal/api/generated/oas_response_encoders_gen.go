@@ -8940,7 +8940,7 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *TooManyRequestsHeaders:
+	case *FlowTooManyRequestsHeaders:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -10143,18 +10143,6 @@ func encodeGetMyPlatformSessionCsrfTokenResponse(response GetMyPlatformSessionCs
 
 		return nil
 
-	case *GetMySessionCsrfTokenNotFound:
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(404)
-
-		e := new(jx.Encoder)
-		response.Encode(e)
-		if _, err := e.WriteTo(w); err != nil {
-			return errors.Wrap(err, "write")
-		}
-
-		return nil
-
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -10829,18 +10817,6 @@ func encodeGetMySessionCsrfTokenResponse(response GetMySessionCsrfTokenRes, w ht
 
 		e := new(jx.Encoder)
 		response.Response.Encode(e)
-		if _, err := e.WriteTo(w); err != nil {
-			return errors.Wrap(err, "write")
-		}
-
-		return nil
-
-	case *GetMySessionCsrfTokenNotFound:
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(404)
-
-		e := new(jx.Encoder)
-		response.Encode(e)
 		if _, err := e.WriteTo(w); err != nil {
 			return errors.Wrap(err, "write")
 		}
@@ -12695,7 +12671,7 @@ func encodeGetPlatformFlowStepResponse(response GetPlatformFlowStepRes, w http.R
 
 		return nil
 
-	case *TooManyRequestsHeaders:
+	case *FlowTooManyRequestsHeaders:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -15024,7 +15000,7 @@ func encodeGetProjectClaimStatusResponse(response GetProjectClaimStatusRes, w ht
 
 		return nil
 
-	case *ProjPermissionDenied:
+	case *GetProjectClaimStatusForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
 
@@ -23429,7 +23405,7 @@ func encodePublishIdpResponse(response PublishIdpRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *PublishIdpInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -24065,7 +24041,7 @@ func encodePublishPlatformIdpResponse(response PublishPlatformIdpRes, w http.Res
 
 		return nil
 
-	case *PublishIdpInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -31130,7 +31106,7 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 
 		return nil
 
-	case *TooManyRequestsHeaders:
+	case *FlowTooManyRequestsHeaders:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -31415,7 +31391,7 @@ func encodeSubmitPlatformFlowStepResponse(response SubmitPlatformFlowStepRes, w 
 
 		return nil
 
-	case *TooManyRequestsHeaders:
+	case *FlowTooManyRequestsHeaders:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err

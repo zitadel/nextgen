@@ -2742,7 +2742,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Get the current step of a flow",
-        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nThe browser sends the flow's cookie, `_zflow_{flow_id}`, which\n`createFlow` or the last submit set. A request without it, or whose\ncookie holds another flow, answers `404` with `flow.not_found`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nA render that resolves an external sign-in can complete the flow. When\nthe release's `authentication` policy does not allow that, the response\nis the step with `error.unmet_authentication_requirements` and no\n`handoff_token`, as `submitFlowStep` describes.\n\nThe browser sends the flow's cookie, `_zflow_{flow_id}`, which\n`createFlow` or the last submit set. A request without it, or whose\ncookie holds another flow, answers `404` with `flow.not_found`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -2782,7 +2782,6 @@
           },
           "404": {
             "x-zitadel-error-codes": [
-              "app.client_not_found",
               "att.not_found",
               "dep.not_found",
               "flow.not_found",
@@ -2805,6 +2804,7 @@
               "att.already_handed_off",
               "att.invalid_state",
               "att.not_completed",
+              "att.unmet_authentication_requirements",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
               "proj.last_owner",
@@ -2848,10 +2848,7 @@
             }
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -2860,7 +2857,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -2894,7 +2891,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -2999,10 +2996,7 @@
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -3011,7 +3005,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -3385,7 +3379,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify another factor,\nsuch as a passkey after a password, then call again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4018,14 +4012,25 @@
             "description": "Missing or invalid credentials."
           },
           "403": {
-            "x-zitadel-error-codes": [
-              "auth.project_mismatch"
-            ],
-            "description": "The presented project secret did not initiate this challenge.",
+            "description": "Forbidden, for one of two reasons told apart by `code`.\n`proj.permission_denied` means the presented project secret did not\ninitiate this challenge. `auth.project_mismatch` means the secret\nbelongs to another project than the path names.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/proj-permission_denied"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/proj-permission_denied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/auth-project_mismatch"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code",
+                    "mapping": {
+                      "proj.permission_denied": "#/components/schemas/proj-permission_denied",
+                      "auth.project_mismatch": "#/components/schemas/auth-project_mismatch"
+                    }
+                  }
                 }
               }
             }
@@ -5280,9 +5285,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/getMySessionCsrfToken-not-found"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8164,6 +8166,7 @@
           "400": {
             "x-zitadel-error-codes": [
               "evt.invalid",
+              "idp.endpoints_partial",
               "idp.field_immutable",
               "req.invalid"
             ],
@@ -8193,7 +8196,7 @@
             "$ref": "#/components/responses/publishIdp-conflict"
           },
           "500": {
-            "$ref": "#/components/responses/publishIdp-internal-server-error"
+            "$ref": "#/components/responses/internal-server-error-response"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -9889,7 +9892,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations` and\nno `code`.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations`. It\nhas the `code` `att.unmet_authentication_requirements` for the operation\n`auth.attempt.hand_off` only, and only when `facts` has a password, a\npasskey or an external sign-in: a token refresh and a session read are\nnot refused yet, and a handoff without one of these checks returns\n`att.not_completed`, whatever the policy decides. `allowed` is the\ndecision of the policy alone, so it can be `true` for such a handoff.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -10034,9 +10037,10 @@
                     }
                   },
                   "mfa": {
-                    "summary": "The checks prove one factor type",
+                    "summary": "The checks of a handoff prove one factor type",
                     "value": {
                       "allowed": false,
+                      "code": "att.unmet_authentication_requirements",
                       "violations": {
                         "mfa": true
                       }
@@ -13400,11 +13404,7 @@
             }
           },
           "400": {
-            "x-zitadel-error-codes": [
-              "evt.invalid",
-              "var.document_too_deep"
-            ],
-            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.",
+            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing`, `dep.variables_not_secret`, `evt.invalid`, `req.invalid` or `var.document_too_deep`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16293,7 +16293,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Get the current step of a flow on the platform",
-        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nThe browser sends the flow's cookie, `_zflow_{flow_id}`, which\n`createFlow` or the last submit set. A request without it, or whose\ncookie holds another flow, answers `404` with `flow.not_found`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `getFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns the current step of a flow without advancing it. Use it to render\nthe step again after a page reload or a network error.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. `createFlow` (`POST /flows`) starts a flow, and\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) advances it.\n\nFor a sign-up step, prepares `step.gates.signup_pow.challenge`: one that\ncreates its user on submit, or one carrying a passkey registration that\ncreates its user.\nReuses challenges with more than a minute remaining; otherwise issues a\nnew one. If this render resolves parked SSO state, it first returns the\nupdated cookie; fetch the step again to obtain its puzzle.\n\nA render that resolves an external sign-in can complete the flow. When\nthe release's `authentication` policy does not allow that, the response\nis the step with `error.unmet_authentication_requirements` and no\n`handoff_token`, as `submitFlowStep` describes.\n\nThe browser sends the flow's cookie, `_zflow_{flow_id}`, which\n`createFlow` or the last submit set. A request without it, or whose\ncookie holds another flow, answers `404` with `flow.not_found`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `getFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -16330,7 +16330,6 @@
           },
           "404": {
             "x-zitadel-error-codes": [
-              "app.client_not_found",
               "att.not_found",
               "dep.not_found",
               "flow.not_found",
@@ -16353,6 +16352,7 @@
               "att.already_handed_off",
               "att.invalid_state",
               "att.not_completed",
+              "att.unmet_authentication_requirements",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
               "proj.last_owner",
@@ -16396,10 +16396,7 @@
             }
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -16408,7 +16405,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -16443,7 +16440,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step on the platform",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -16545,10 +16542,7 @@
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
-            "x-zitadel-error-codes": [
-              "flow.rate_limited"
-            ],
-            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
               "Retry-After": {
                 "$ref": "#/components/headers/retry-after"
@@ -16557,7 +16551,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/too-many-requests"
+                  "$ref": "#/components/schemas/flow-too-many-requests"
                 }
               }
             }
@@ -16922,7 +16916,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token on the platform",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n\nThe platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify another factor,\nsuch as a passkey after a password, then call again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n\nThe platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18067,9 +18061,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/getMySessionCsrfToken-not-found"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20796,6 +20787,7 @@
           "400": {
             "x-zitadel-error-codes": [
               "evt.invalid",
+              "idp.endpoints_partial",
               "idp.field_immutable",
               "req.invalid"
             ],
@@ -20825,7 +20817,7 @@
             "$ref": "#/components/responses/publishIdp-conflict"
           },
           "500": {
-            "$ref": "#/components/responses/publishIdp-internal-server-error"
+            "$ref": "#/components/responses/internal-server-error-response"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -22489,7 +22481,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy on the platform",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations` and\nno `code`.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n\nThe platform's own `evaluatePolicy`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations`. It\nhas the `code` `att.unmet_authentication_requirements` for the operation\n`auth.attempt.hand_off` only, and only when `facts` has a password, a\npasskey or an external sign-in: a token refresh and a session read are\nnot refused yet, and a handoff without one of these checks returns\n`att.not_completed`, whatever the policy decides. `allowed` is the\ndecision of the policy alone, so it can be `true` for such a handoff.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n\nThe platform's own `evaluatePolicy`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -22629,9 +22621,10 @@
                     }
                   },
                   "mfa": {
-                    "summary": "The checks prove one factor type",
+                    "summary": "The checks of a handoff prove one factor type",
                     "value": {
                       "allowed": false,
+                      "code": "att.unmet_authentication_requirements",
                       "violations": {
                         "mfa": true
                       }
@@ -24951,11 +24944,7 @@
             }
           },
           "400": {
-            "x-zitadel-error-codes": [
-              "evt.invalid",
-              "var.document_too_deep"
-            ],
-            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.",
+            "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing`, `dep.variables_not_secret`, `evt.invalid`, `req.invalid` or `var.document_too_deep`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31547,26 +31536,6 @@
           }
         ]
       },
-      "app-client_not_found": {
-        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.client_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dep-not_found": {
         "description": "Deployment: not found\n\nError code: dep.not_found\n",
         "allOf": [
@@ -31599,106 +31568,6 @@
               "code": {
                 "type": "string",
                 "const": "flowdef.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "authreq-code_not_issued": {
-        "description": "Auth request: the request is unknown or already has a code\n\nError code: authreq.code_not_issued\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "authreq.code_not_issued"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-invalid": {
-        "description": "Client document: the client metadata document cannot be used\n\nError code: clientdoc.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-not_admitted": {
-        "description": "Client document: this server does not admit clients whose document that host serves\n\nError code: clientdoc.not_admitted\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.not_admitted"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "clientdoc-unavailable": {
-        "description": "Client document: the client metadata document could not be fetched\n\nError code: clientdoc.unavailable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "clientdoc.unavailable"
               }
             },
             "required": [
@@ -31907,6 +31776,45 @@
           }
         ]
       },
+      "flow-rate_limited": {
+        "description": "Signup request limit reached; retry after one minute\n\nError code: flow.rate_limited\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.rate_limited"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-too-many-requests": {
+        "title": "FlowTooManyRequests",
+        "description": "Why the server refused a flow request for now, told apart by `code`: it is\nhashing as many passwords as it allows, or the flow spent its sign-up budget.\n`user.password_hashing_busy` carries a `Retry-After` header with the seconds\nto wait. `flow.rate_limited` carries none: retry after a minute.\n",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/user-password_hashing_busy"
+          },
+          {
+            "$ref": "#/components/schemas/flow-rate_limited"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "code",
+          "mapping": {
+            "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
+            "flow.rate_limited": "#/components/schemas/flow-rate_limited"
+          }
+        }
+      },
       "idp-endpoint_cleartext": {
         "description": "Identity provider connection: an endpoint is not https\n\nError code: idp.endpoint_cleartext\n",
         "allOf": [
@@ -32102,6 +32010,26 @@
               "code": {
                 "type": "string",
                 "const": "att.not_completed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "att-unmet_authentication_requirements": {
+        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
               }
             },
             "required": [
@@ -32364,7 +32292,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Overall state of the authentication attempt:\n- `in_progress`: factors are still being collected; continue issuing challenges.\n- `completed`: all required factors have been verified; the attempt is ready for handoff.\n- `failed`: the attempt has failed, for example after too many failed proofs, and cannot be continued.\n- `expired`: the attempt's 15-minute lifetime has passed.\n",
+            "description": "Overall state of the authentication attempt:\n- `in_progress`: factors are still being collected; continue issuing challenges.\n  An attempt also stays `in_progress` while its verified factors do not meet the\n  `authentication` policy of the release it was created under.\n- `completed`: all required factors have been verified; the attempt is ready for handoff.\n- `failed`: the attempt has failed, for example after too many failed proofs, and cannot be continued.\n- `expired`: the attempt's 15-minute lifetime has passed.\n",
             "enum": [
               "in_progress",
               "completed",
@@ -33745,6 +33673,26 @@
               "code": {
                 "type": "string",
                 "const": "sess.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
               }
             },
             "required": [
@@ -36752,6 +36700,26 @@
           }
         }
       },
+      "app-client_not_found": {
+        "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "application-revision-id": {
         "type": "string",
         "description": "The identifier of one immutable revision of an application.",
@@ -37671,7 +37639,7 @@
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. With\n`user.password_policy_violation` it matches the live error's\n`details.violations`. The `authentication` policy sets it without a\n`code`, for example `{\"mfa\": true}`.\n"
+            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. With\n`user.password_policy_violation` it matches the live error's\n`details.violations`. For the `authentication` policy it is\n`{\"mfa\": true}`, with a `code` only for the operation\n`auth.attempt.hand_off` and only when `facts` has a password, a\npasskey or an external sign-in.\n"
           }
         }
       },
@@ -43997,6 +43965,26 @@
           }
         }
       },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-deployment-bad-request": {
         "title": "CreateDeploymentBadRequest",
         "description": "The deployment cannot be made, told apart by `code`; `req.invalid` is a\nrequest the schema rejects.\n",
@@ -44012,6 +44000,12 @@
           },
           {
             "$ref": "#/components/schemas/req-invalid"
+          },
+          {
+            "$ref": "#/components/schemas/evt-invalid"
+          },
+          {
+            "$ref": "#/components/schemas/var-document_too_deep"
           }
         ],
         "discriminator": {
@@ -44020,7 +44014,9 @@
             "dep.invalid": "#/components/schemas/dep-invalid",
             "dep.variables_missing": "#/components/schemas/deployment-variables-missing",
             "dep.variables_not_secret": "#/components/schemas/deployment-variables-not-secret",
-            "req.invalid": "#/components/schemas/req-invalid"
+            "req.invalid": "#/components/schemas/req-invalid",
+            "evt.invalid": "#/components/schemas/evt-invalid",
+            "var.document_too_deep": "#/components/schemas/var-document_too_deep"
           }
         }
       },
@@ -44171,26 +44167,6 @@
               "code": {
                 "type": "string",
                 "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
               }
             },
             "required": [
@@ -44534,13 +44510,6 @@
           "message": "unknown or unsupported flow purpose"
         }
       },
-      "app-client_not_found": {
-        "summary": "app.client_not_found",
-        "value": {
-          "code": "app.client_not_found",
-          "message": "application: no client serving the request holds this client_id"
-        }
-      },
       "dep-not_found": {
         "summary": "dep.not_found",
         "value": {
@@ -44553,41 +44522,6 @@
         "value": {
           "code": "flowdef.not_found",
           "message": "flow definition: not found"
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
-        }
-      },
-      "authreq-code_not_issued": {
-        "summary": "authreq.code_not_issued",
-        "value": {
-          "code": "authreq.code_not_issued",
-          "message": "auth request: the request is unknown or already has a code"
-        }
-      },
-      "clientdoc-invalid": {
-        "summary": "clientdoc.invalid",
-        "value": {
-          "code": "clientdoc.invalid",
-          "message": "client document: the client metadata document cannot be used"
-        }
-      },
-      "clientdoc-not_admitted": {
-        "summary": "clientdoc.not_admitted",
-        "value": {
-          "code": "clientdoc.not_admitted",
-          "message": "client document: this server does not admit clients whose document that host serves"
-        }
-      },
-      "clientdoc-unavailable": {
-        "summary": "clientdoc.unavailable",
-        "value": {
-          "code": "clientdoc.unavailable",
-          "message": "client document: the client metadata document could not be fetched"
         }
       },
       "enc_key-decrypt_failed": {
@@ -44707,6 +44641,13 @@
         "value": {
           "code": "att.not_completed",
           "message": "The auth attempt must be completed for any further action."
+        }
+      },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
       "flow-restart_required": {
@@ -44847,6 +44788,13 @@
         "value": {
           "code": "sess.permission_denied",
           "message": "session: requires a session scope bound to the project"
+        }
+      },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
         }
       },
       "sess-exchange_conflict": {
@@ -45169,6 +45117,13 @@
         "value": {
           "code": "app.idempotency_key_reused",
           "message": "application: the Idempotency-Key was sent before with another body"
+        }
+      },
+      "app-client_not_found": {
+        "summary": "app.client_not_found",
+        "value": {
+          "code": "app.client_not_found",
+          "message": "application: no client serving the request holds this client_id"
         }
       },
       "pol-permission_denied": {
@@ -48157,9 +48112,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/app-client_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
@@ -48170,27 +48122,19 @@
                 },
                 {
                   "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
-                  "sess.not_found": "#/components/schemas/sess-not_found"
+                  "rel.not_found": "#/components/schemas/rel-not_found"
                 }
               }
             },
             "examples": {
-              "app.client_not_found": {
-                "$ref": "#/components/examples/app-client_not_found"
-              },
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
               },
@@ -48202,9 +48146,6 @@
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
-              },
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
               }
             }
           }
@@ -48256,18 +48197,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -48292,10 +48221,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -48307,18 +48232,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -48478,18 +48391,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
-                {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
@@ -48526,10 +48427,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -48545,18 +48442,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -48679,9 +48564,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/app-client_not_found"
-                },
-                {
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
@@ -48700,7 +48582,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.not_found": "#/components/schemas/att-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
@@ -48710,9 +48591,6 @@
               }
             },
             "examples": {
-              "app.client_not_found": {
-                "$ref": "#/components/examples/app-client_not_found"
-              },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
               },
@@ -48754,6 +48632,9 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/flow-restart_required"
                 },
                 {
@@ -48786,6 +48667,7 @@
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "flow.restart_required": "#/components/schemas/flow-restart_required",
                   "flow.sso_user_schema_mismatch": "#/components/schemas/flow-sso_user_schema_mismatch",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
@@ -48812,6 +48694,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "flow.restart_required": {
                 "$ref": "#/components/examples/flow-restart_required"
@@ -48847,18 +48732,6 @@
           "application/json": {
             "schema": {
               "oneOf": [
-                {
-                  "$ref": "#/components/schemas/authreq-code_not_issued"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-not_admitted"
-                },
-                {
-                  "$ref": "#/components/schemas/clientdoc-unavailable"
-                },
                 {
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
@@ -48896,10 +48769,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
-                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
-                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
-                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
@@ -48915,18 +48784,6 @@
               }
             },
             "examples": {
-              "authreq.code_not_issued": {
-                "$ref": "#/components/examples/authreq-code_not_issued"
-              },
-              "clientdoc.invalid": {
-                "$ref": "#/components/examples/clientdoc-invalid"
-              },
-              "clientdoc.not_admitted": {
-                "$ref": "#/components/examples/clientdoc-not_admitted"
-              },
-              "clientdoc.unavailable": {
-                "$ref": "#/components/examples/clientdoc-unavailable"
-              },
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
@@ -49014,21 +48871,13 @@
                 },
                 {
                   "$ref": "#/components/schemas/proj-mismatch"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-origin_not_allowed"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-preview_not_live"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "proj.mismatch": "#/components/schemas/proj-mismatch",
-                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live"
+                  "proj.mismatch": "#/components/schemas/proj-mismatch"
                 }
               }
             },
@@ -49038,12 +48887,6 @@
               },
               "proj.mismatch": {
                 "$ref": "#/components/examples/proj-mismatch"
-              },
-              "proj.origin_not_allowed": {
-                "$ref": "#/components/examples/proj-origin_not_allowed"
-              },
-              "proj.preview_not_live": {
-                "$ref": "#/components/examples/proj-preview_not_live"
               }
             }
           }
@@ -49091,9 +48934,6 @@
                   "$ref": "#/components/schemas/rel-no_default"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-not_deployed"
-                },
-                {
                   "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
@@ -49101,7 +48941,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "rel.no_default": "#/components/schemas/rel-no_default",
-                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
@@ -49109,9 +48948,6 @@
             "examples": {
               "rel.no_default": {
                 "$ref": "#/components/examples/rel-no_default"
-              },
-              "rel.not_deployed": {
-                "$ref": "#/components/examples/rel-not_deployed"
               },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"
@@ -49631,6 +49467,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
@@ -49638,7 +49477,8 @@
                 "mapping": {
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
-                  "att.not_completed": "#/components/schemas/att-not_completed"
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -49651,6 +49491,9 @@
               },
               "att.not_completed": {
                 "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -50352,17 +50195,13 @@
                 },
                 {
                   "$ref": "#/components/schemas/proj-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "claim_challenge.not_found": "#/components/schemas/claim_challenge-not_found",
-                  "proj.not_found": "#/components/schemas/proj-not_found",
-                  "sess.not_found": "#/components/schemas/sess-not_found"
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
@@ -50372,9 +50211,6 @@
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
-              },
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
               }
             }
           }
@@ -51530,31 +51366,6 @@
           }
         }
       },
-      "getMySessionCsrfToken-not-found": {
-        "description": "Not Found",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/sess-not_found"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "sess.not_found": "#/components/schemas/sess-not_found"
-                }
-              }
-            },
-            "examples": {
-              "sess.not_found": {
-                "$ref": "#/components/examples/sess-not_found"
-              }
-            }
-          }
-        }
-      },
       "listSchemas-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -52630,6 +52441,9 @@
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
+                  "$ref": "#/components/schemas/team-last_admin"
+                },
+                {
                   "$ref": "#/components/schemas/team-owns_project"
                 }
               ],
@@ -52637,6 +52451,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.last_admin": "#/components/schemas/team-last_admin",
                   "team.owns_project": "#/components/schemas/team-owns_project"
                 }
               }
@@ -52644,6 +52459,9 @@
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               },
               "team.owns_project": {
                 "$ref": "#/components/examples/team-owns_project"
@@ -53989,38 +53807,6 @@
               },
               "idp.issuer_taken": {
                 "$ref": "#/components/examples/idp-issuer_taken"
-              }
-            }
-          }
-        }
-      },
-      "publishIdp-internal-server-error": {
-        "description": "Internal Server Error",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/idp-endpoints_partial"
-                },
-                {
-                  "$ref": "#/components/schemas/internal"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
-                  "internal": "#/components/schemas/internal"
-                }
-              }
-            },
-            "examples": {
-              "idp.endpoints_partial": {
-                "$ref": "#/components/examples/idp-endpoints_partial"
-              },
-              "internal": {
-                "$ref": "#/components/examples/internal"
               }
             }
           }
@@ -58740,7 +58526,7 @@
     },
     "headers": {
       "retry-after": {
-        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself; a 429 from a proxy or edge in\nfront of it may come without one.\n",
+        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself, except `flow.rate_limited`; a\n429 from a proxy or edge in front of it may come without one.\n",
         "required": false,
         "schema": {
           "type": "integer",
