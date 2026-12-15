@@ -118,9 +118,11 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		// Read with the write, so a password set that commits first is seen:
 		// SQLite's one writer and Spanner's serializable transactions then
-		// leave no gap. Postgres reads committed data without a lock on the
-		// user, so there a set that commits between this read and the commit
-		// below still lets the token through.
+		// leave no gap.
+		// shortcut: known, accepted gap: Postgres reads committed data without
+		// a lock on the user, so a set that commits between this read and the
+		// commit below still lets the token through. The user lock that closes
+		// it comes with the password change.
 		if err := s.signedIn(ctx, tx.Statements(), input); err != nil {
 			return err
 		}
