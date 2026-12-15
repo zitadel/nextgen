@@ -25,12 +25,7 @@ func ErrorCodes(op string) []string {
 }
 
 var createFlowCodes = []string{
-	"app.client_not_found",
 	"att.invalid_request",
-	"authreq.code_not_issued",
-	"clientdoc.invalid",
-	"clientdoc.not_admitted",
-	"clientdoc.unavailable",
 	"dep.not_found",
 	"enc_key.decrypt_failed",
 	"enc_key.encrypt_failed",
@@ -53,23 +48,17 @@ var createFlowCodes = []string{
 	"rel.not_found",
 	"rel.revoked",
 	"req.invalid",
-	"sess.not_found",
 	"tkn.invalid",
 	"unavailable",
 }
 
 var submitFlowStepCodes = []string{
-	"app.client_not_found",
 	"att.already_handed_off",
 	"att.invalid_state",
 	"att.not_completed",
 	"att.not_found",
 	"att.proof_rejected",
 	"att.stale_challenge",
-	"authreq.code_not_issued",
-	"clientdoc.invalid",
-	"clientdoc.not_admitted",
-	"clientdoc.unavailable",
 	"dep.not_found",
 	"enc_key.decrypt_failed",
 	"enc_key.encrypt_failed",

@@ -7,6 +7,8 @@ oneOf:
   - $ref: deployment-variables-missing.yaml
   - $ref: deployment-variables-not-secret.yaml
   - $ref: ../../components/schemas/errors/req-invalid.yaml
+  - $ref: ../../components/schemas/errors/evt-invalid.yaml
+  - $ref: ../../components/schemas/errors/var-document_too_deep.yaml
 discriminator:
   propertyName: code
   mapping:
@@ -14,3 +16,5 @@ discriminator:
     dep.variables_missing: deployment-variables-missing.yaml
     dep.variables_not_secret: deployment-variables-not-secret.yaml
     req.invalid: ../../components/schemas/errors/req-invalid.yaml
+    evt.invalid: ../../components/schemas/errors/evt-invalid.yaml
+    var.document_too_deep: ../../components/schemas/errors/var-document_too_deep.yaml
