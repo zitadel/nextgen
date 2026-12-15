@@ -111,21 +111,12 @@ jobs:
           --filter='@zitadel/docs...'
           --filter='@zitadel/website...'
 
-      - name: Set up Turborepo remote cache
-        id: remote-cache
-        if: steps.earlier.outputs.build == 'true'
-        continue-on-error: true
-        uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
-        with:
-          team: ${{ vars.TURBO_TEAM }}
-
-      - name: Use the local cache only without a token
-        if: steps.earlier.outputs.build == 'true' && steps.remote-cache.outcome != 'success'
-        run: echo "TURBO_CACHE=local:rw" >> "$GITHUB_ENV"
-
+      # Only main builds what staging and production run: no Turborepo
+      # cache, which pull requests' runs write too (as release-publish.yml).
       - name: Build the console and the Next.js apps
         if: steps.earlier.outputs.build == 'true'
         env:
+          TURBO_CACHE: "local:,remote:"
           CONSOLE_BASE_PATH: /console/
           CONSOLE_ADDON: ../cloud-console
           NEXT_OUTPUT: standalone
@@ -169,10 +160,11 @@ jobs:
           done
 
       # Each image is tagged main-<commit>, what a release file resolves to
-      # (deploy/cloud/release/README.md). An image whose build context did
-      # not change is reused: main-content-<hash> finds it, and rev-<commit>
-      # stays on the commit that built it. The release registry's tags never
-      # move (deploy/cloud/base/release.tf).
+      # (deploy/cloud/release/README.md), and rev-<commit> marks the commit
+      # that built it. An image whose build context did not change is
+      # reused (main-content-<hash>); the Next.js apps stamp the commit as
+      # their deploymentId, so in practice that is a re-run's. The release
+      # registry's tags never move (deploy/cloud/base/release.tf).
       - name: Build, push and tag the images
         if: steps.earlier.outputs.build == 'true'
         run: |
