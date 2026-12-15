@@ -1453,6 +1453,8 @@ type changePasswordFixture struct {
 	// steps is the order of the sign-in lock, the sign-in read and the password
 	// write, as the change makes them.
 	steps *[]string
+	// revoked makes the session read find no session.
+	revoked *bool
 }
 
 // newChangePasswordFixture wires the fixture. The current password reads as
@@ -1487,12 +1489,16 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr).AnyTimes()
 	signedInOwner := "user_1"
 	steps := &[]string{}
+	revoked := new(bool)
 	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").DoAndReturn(func(context.Context, string, string) error {
 		*steps = append(*steps, "lock")
 		return nil
 	}).AnyTimes()
 	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").DoAndReturn(func(context.Context, string, string) (*domain.Session, error) {
 		*steps = append(*steps, "session")
+		if *revoked {
+			return nil, domain.ErrSessionNotFound()
+		}
 		return &domain.Session{
 			ProjectID: "proj_1",
 			ID:        "sess_own",
@@ -1519,7 +1525,8 @@ func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassw
 	require.NoError(t, err)
 
 	return changePasswordFixture{
-		steps: steps,
+		steps:   steps,
+		revoked: revoked,
 		svc: service.NewUserService(
 			pool,
 			domainmock.NewMockJSONSchemaStore(ctrl),
@@ -1624,6 +1631,24 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 
 		require.NoError(t, f.change(t))
 		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
+	})
+
+	t.Run("a change takes the sign-in lock, then reads the session, then writes", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
+	})
+
+	t.Run("a change from a revoked session is refused and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.revoked = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.Equal(t, []string{"lock", "session"}, *f.steps)
 	})
 
 	t.Run("a first password set after a long sign-in is refused and changes nothing", func(t *testing.T) {

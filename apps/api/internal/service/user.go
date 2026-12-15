@@ -1193,7 +1193,8 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // ChangeMyPassword is SetPassword for the user's own password: the same gate
 // and hashing, with the history check on (SelfService). A user who has a
 // password gives it first, so a session left open on a shared screen cannot
-// change it; a user with none sets a first one without it. The change ends the
+// change it; a user with none sets a first one without it. A session revoked
+// before the write changes nothing. The change ends the
 // user's other sessions in the same transaction and keeps the caller's own. It
 // ends no grant: the person's connected apps stay connected (ADR 082, amendment
 // of 2026-12-03).
@@ -1209,6 +1210,7 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // @returns domain.ErrUserPasswordDisabled when the user's schema turns password
 // sign-in off, domain.ErrUserPasswordInvalid when the current password is wrong,
 // domain.ErrUserConflict when the password changed after it was verified,
+// user.sign_in_required when the session is gone, or too old for a first password,
 // a policy error when the new one is refused, or an internal error.
 func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
@@ -1250,15 +1252,14 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		SessionID:   input.Self.SessionID(),
 	}, s.hashers, s.passwords)
 	set.replaces = &verifiedPasswordID
-	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
-	if verifiedPasswordID == "" {
-		return s.ApplyActions(ctx,
-			&recentSignInForFirstPasswordAction{ProjectID: projectID, UserID: userID, SessionID: input.Self.SessionID()},
-			set,
-			others,
-		)
+	session := &ownSessionForPasswordAction{
+		ProjectID:     projectID,
+		UserID:        userID,
+		SessionID:     input.Self.SessionID(),
+		FirstPassword: verifiedPasswordID == "",
 	}
-	return s.ApplyActions(ctx, set, others)
+	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
+	return s.ApplyActions(ctx, session, set, others)
 }
 
 // recordFailedPasswordCheck writes auth.factor.password.failed for a wrong current password, in
@@ -1859,29 +1860,44 @@ func (l UserStatementsLookup) GetByAttributes(ctx context.Context, projectID str
 	)
 }
 
-// recentSignInForFirstPasswordAction refuses a self-service first password unless
-// the session that asks signed in recently. It runs before the write, in its
-// transaction, after the user's sign-in methods are locked.
-type recentSignInForFirstPasswordAction struct {
-	ProjectID string
-	UserID    string
-	SessionID string
+// ownSessionForPasswordAction refuses a self-service password write unless the
+// session that asks still exists, and for a first password unless it signed in
+// recently. It runs before the write, in its transaction, after the user's
+// sign-in methods are locked.
+type ownSessionForPasswordAction struct {
+	ProjectID     string
+	UserID        string
+	SessionID     string
+	FirstPassword bool
 }
 
 // Prepare implements [UserAction]; there is nothing to do outside the
 // transaction.
 //
 // @returns nil.
-func (a *recentSignInForFirstPasswordAction) Prepare(context.Context) error { return nil }
+func (a *ownSessionForPasswordAction) Prepare(context.Context) error { return nil }
 
 // Apply implements [UserAction].
 //
 // @param ctx the transaction's context.
 // @param stmts the statements of the transaction.
-// @returns user.sign_in_required, or an internal error when the lock fails.
-func (a *recentSignInForFirstPasswordAction) Apply(ctx context.Context, stmts AllStatements) error {
+// @returns user.sign_in_required, or an internal error when the lock or the read fails.
+func (a *ownSessionForPasswordAction) Apply(ctx context.Context, stmts AllStatements) error {
 	if err := stmts.LockUserSignInMethods(ctx, a.ProjectID, a.UserID); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to set password")
 	}
-	return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID)
+	if a.FirstPassword {
+		return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID)
+	}
+	session, err := stmts.GetSessionByID(ctx, a.ProjectID, a.SessionID)
+	if errors.Is(err, domain.ErrSessionNotFound()) {
+		return domain.UserSignInRequired(domain.SignInTooOld)
+	}
+	if err != nil {
+		return signInReadFault(err, "failed to read the session of the request")
+	}
+	if session.UserID == nil || *session.UserID != a.UserID {
+		return domain.UserSignInRequired(domain.SignInTooOld)
+	}
+	return nil
 }
