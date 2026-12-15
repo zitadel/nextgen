@@ -2376,12 +2376,28 @@ describe("api-mock releases and deployments", () => {
     });
     const decision = async (...completed_factors: object[]): Promise<unknown> =>
       (await evaluate({ facts: { completed_factors } })).json();
-    const denied = { allowed: false, violations: { mfa: true } };
+    const denied = {
+      allowed: false,
+      code: "att.unmet_authentication_requirements",
+      violations: { mfa: true },
+    };
 
-    expect(await decision()).toEqual(denied);
+    // No credential: the handoff would return att.not_completed, so no code.
+    expect(await decision()).toEqual({ allowed: false, violations: { mfa: true } });
+    expect(await decision({ method: "identifier", verified_at })).toEqual({
+      allowed: false,
+      violations: { mfa: true },
+    });
     expect(await decision(password)).toEqual(denied);
     expect(await decision(passkey(false))).toEqual(denied);
+    expect(await decision({ method: "sso", verified_at })).toEqual(denied);
     expect(await decision({ method: "sso", verified_at }, passkey(false))).toEqual(denied);
+    // A token refresh and a session read are not refused yet: no code.
+    expect(
+      await (
+        await evaluate({ operation: "session.read", facts: { completed_factors: [password] } })
+      ).json(),
+    ).toEqual({ allowed: false, violations: { mfa: true } });
     expect(await decision(passkey(true))).toEqual({ allowed: true });
     expect(await decision(password, passkey(false))).toEqual({ allowed: true });
     expect(

@@ -146,3 +146,23 @@ func TestUserCreatePolicy_RecordsItsDecision(t *testing.T) {
 	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1","violations":{"challenge":"turnstile"}}`, string(f.events[1].Payload))
 	assert.Nil(t, f.events[0].UserID, "a sign-up names no user")
 }
+
+func TestAuthenticationPolicy_RecordsTheDecisionItRefusesOn(t *testing.T) {
+	f := newDecisionFixture(t, service.NoPolicyResolver{})
+	gate, err := service.NewAuthenticationPolicy(service.NewPolicyGates(mustPolicyEngine(t), userCreatePolicy{config: map[string]any{"mfa_enabled": true}}, f.recorder), "auth.attempt.hand_off")
+	require.NoError(t, err)
+	password := []domain.AuthCheck{&domain.AuthFactorPassword{}}
+	passkey := []domain.AuthCheck{&domain.AuthFactorPasskey{UserVerified: true}}
+
+	for _, checks := range [][]domain.AuthCheck{passkey, password} {
+		_, err = gate.Check(t.Context(), "proj_1", "", checks, false)
+		require.NoError(t, err)
+	}
+	require.Empty(t, f.events, "an evaluation that only reports state")
+
+	for _, checks := range [][]domain.AuthCheck{passkey, password} {
+		_, err = gate.Check(t.Context(), "proj_1", "", checks, true)
+		require.NoError(t, err)
+	}
+	require.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed, domain.EventTypePolicyEvaluateDenied}, f.eventTypes())
+}

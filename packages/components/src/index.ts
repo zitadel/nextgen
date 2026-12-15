@@ -121,3 +121,5 @@ export {
   type ResolvedTheme,
   type ThemeMode,
 } from "./orchestrator/index.js";
+
+export type { SessionChange, SessionChangeDetail } from "./events.js";

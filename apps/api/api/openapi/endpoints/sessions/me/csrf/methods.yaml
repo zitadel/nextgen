@@ -50,8 +50,6 @@ get:
             $ref: ../../../../components/schemas/errors/sess-project_mismatch.yaml
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
-    '404':
-      $ref: errors/getMySessionCsrfToken-not-found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

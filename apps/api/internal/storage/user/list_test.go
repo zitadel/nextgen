@@ -34,3 +34,23 @@ func TestGroupByProject_ClearsAttributesAndIndexes(t *testing.T) {
 	assert.Equal(t, "p2", groups[1].ProjectID)
 	assert.Equal(t, []string{"u3"}, groups[1].IDs)
 }
+
+func TestDecodeAttributes(t *testing.T) {
+	got, err := DecodeAttributes(nil)
+	require.NoError(t, err)
+	assert.Nil(t, got)
+
+	got, err = DecodeAttributes([]byte(`[]`))
+	require.NoError(t, err)
+	assert.Nil(t, got)
+
+	got, err = DecodeAttributes([]byte(`[["email","alice@example.com"],["age",42],["verified",true],["empty",null],["meta",{"role":"admin"}]]`))
+	require.NoError(t, err)
+	assert.Equal(t, domain.Attributes{
+		{Key: "email", Value: "alice@example.com"},
+		{Key: "age", Value: float64(42)},
+		{Key: "verified", Value: true},
+		{Key: "empty", Value: nil},
+		{Key: "meta", Value: map[string]any{"role": "admin"}},
+	}, got)
+}

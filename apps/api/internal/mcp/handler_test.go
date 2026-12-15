@@ -1676,3 +1676,57 @@ func TestFieldsAreNoArgumentOfAToolThatAnswersACredential(t *testing.T) {
 	assert.Empty(t, at.questions())
 	assert.Empty(t, api.requests())
 }
+
+// Credential.Enrich runs at most once per HTTP request so a JSON-RPC batch on
+// an older protocol revision re-verifies on subsequent tool calls in case an
+// earlier call in the batch revoked or disabled the bearer.
+func TestCredentialEnrichRunsOncePerHTTPRequest(t *testing.T) {
+	t.Parallel()
+	type enrichedKey struct{}
+	var enrichedCalls atomic.Int32
+	var totalCalls atomic.Int32
+	handler, err := New(Config{
+		Version:    "0.0.0-test",
+		Document:   openapibundled.Reader(),
+		PathPrefix: apiPrefix,
+		API: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			totalCalls.Add(1)
+			if r.Context().Value(enrichedKey{}) == true {
+				enrichedCalls.Add(1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, `{"id":"user_1"}`)
+		}),
+		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
+			if bearer != testSecret {
+				return Credential{}, false, nil
+			}
+			return Credential{
+				ProjectID: testProject,
+				Covers:    byScope(readScopes),
+				Enrich: func(ctx context.Context) context.Context {
+					return context.WithValue(ctx, enrichedKey{}, true)
+				},
+			}, true, nil
+		},
+	})
+	require.NoError(t, err)
+
+	batchBody := `[` +
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}},` +
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"getUser","arguments":{"user_id":"user_1"}}}` +
+		`]`
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(batchBody))
+	req.Header.Set("Authorization", "Bearer "+testSecret)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set(protocolVersionHeader, "2025-03-26")
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, int32(2), totalCalls.Load())
+	assert.Equal(t, int32(1), enrichedCalls.Load(), "only the first tool call in a batch may reuse the outer verified credential")
+}

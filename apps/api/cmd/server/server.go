@@ -87,6 +87,29 @@ const flagSeed = "seed"
 // handful; the bound is for the URLs anyone can make it fetch.
 const clientDocumentCacheSize = 1024
 
+// policyRevisionCacheSize bounds the pinned policy revisions kept in memory.
+// A project's release pins a handful, so this covers many projects per
+// instance; an evicted revision is read again on its next use.
+const policyRevisionCacheSize = 4096
+
+// brandingRevisionCacheSize and oauthSettingsRevisionCacheSize bound the
+// immutable branding and OAuth settings revisions kept in memory.
+const (
+	brandingRevisionCacheSize      = 2048
+	oauthSettingsRevisionCacheSize = 2048
+)
+
+// userSchemaDesignationsCacheSize and userSchemaDesignationsCacheTTL bound the
+// per-project user-schema designation snapshots kept for UserRef resolution.
+const (
+	userSchemaDesignationsCacheSize = 1024
+	userSchemaDesignationsCacheTTL  = 5 * time.Minute
+)
+
+// consoleRuntimeCacheTTL bounds how long a resolved /console/runtime.json
+// document (once a default project exists) is served from memory.
+const consoleRuntimeCacheTTL = 30 * time.Second
+
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
@@ -301,17 +324,27 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	builtinBases := domain.BuiltinSchemaBasesFor(cfg.Schema.BuiltinPublicBase)
 	schemaStore := domain.WithBuiltinSchemaAliases(serviceDBPool.Statements(), builtinBases)
 
-	userLookup := service.UserStatementsLookup{Pool: serviceDBPool}
-	userRefs := service.StatementsUserRefResolver{Pool: serviceDBPool}
-
 	// ── Services ─────────────────────
 	// Whether anything is exported stays the existing instrumentation.metric
 	// config's decision: with no exporter the provider is a no-op and the
 	// instruments cost nothing.
 	cacheMeter := metrics.WithMeterProvider(telemetry.MeterProvider())
+	userSchemaDesignationsCache, err := cache.NewMeteredExpirableLRU[string, service.ProjectUserSchemas](
+		cache.NameUserSchemaDesignations, userSchemaDesignationsCacheSize, userSchemaDesignationsCacheTTL, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build user schema designations cache: %w", err)
+	}
+	userLookup := service.UserStatementsLookup{Pool: serviceDBPool}
+	userRefs := service.StatementsUserRefResolver{Pool: serviceDBPool, Cache: userSchemaDesignationsCache}
+
 	crypterCache, err := cache.NewMeteredLRU[service.CrypterCacheKey, op.Crypto](cache.NameCrypter, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
 	if err != nil {
 		return fmt.Errorf("failed to build crypter cache: %w", err)
+	}
+	projectEncryptionKeyCache, err := cache.NewMeteredLRU[service.ProjectEncryptionKeyCacheKey, domain.EncryptionKey](
+		cache.NameProjectEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build project encryption key cache: %w", err)
 	}
 	signingKeyCache, err := cache.NewMeteredLRU[service.SigningKeyCacheKey, domain.SigningKey](cache.NameSigningKey, cfg.Keys.SigningKeyLRUCacheSize, cacheMeter)
 	if err != nil {
@@ -325,16 +358,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return fmt.Errorf("failed to build public signing key cache: %w", err)
 		}
 	}
-	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache, publicSigningKeyCache)
+	keyService := service.NewKeyService(
+		serviceDBPool,
+		*masterKey,
+		crypterCache,
+		signingKeyCache,
+		publicSigningKeyCache,
+		service.WithProjectEncryptionKeyCache(projectEncryptionKeyCache),
+	)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
-	authAttemptSvc := service.NewAuthAttemptService(
-		serviceDBPool,
-		sessionResolver,
-		userLookup,
-		projectHashers,
-		passwordHasher,
-	)
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
@@ -372,8 +405,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	roleAssignmentService := service.NewRoleAssignmentService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, roleAssignmentService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
-	brandingService := service.NewBrandingService(serviceDBPool)
-	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
+	brandingRevisionCache, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, brandingRevisionCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build branding revision cache: %w", err)
+	}
+	brandingService := service.NewBrandingService(serviceDBPool, service.WithBrandingRevisionCache(brandingRevisionCache))
+	oauthSettingsRevisionCache, err := cache.NewMeteredLRU[service.OAuthSettingsRevisionKey, *domain.OAuthSettings](cache.NameOAuthSettingsRevision, oauthSettingsRevisionCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build oauth settings revision cache: %w", err)
+	}
+	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool, service.WithOAuthSettingsRevisionCache(oauthSettingsRevisionCache))
 	variableService := service.NewVariableService(serviceDBPool, keyService)
 	idpConnectionService := service.NewIDPConnectionService(serviceDBPool, schemaValidator)
 	applicationService := service.NewApplicationService(serviceDBPool, schemaValidator, secrets.NewRandomSecretGenerator(), variableService, keyService)
@@ -389,7 +430,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to compile the policy catalog: %w", err)
 	}
-	policyService := service.NewPolicyService(serviceDBPool, policyEngine)
+	// Pinned policy revisions never change, so the cache needs no
+	// invalidation; its size only bounds memory.
+	policyRevisionCache, err := cache.NewMeteredLRU[service.PolicyRevisionKey, *domain.Policy](cache.NamePolicyRevision, policyRevisionCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build policy revision cache: %w", err)
+	}
+	policyService := service.NewPolicyService(serviceDBPool, policyEngine, service.WithPolicyRevisionCache(policyRevisionCache))
 	// A release build publishes the policies its bundle carries.
 	releaseService := service.NewReleaseService(
 		serviceDBPool,
@@ -440,6 +487,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	authenticationPolicy, err := service.NewAuthenticationPolicy(policyGates, domain.OperationAuthAttemptHandOff)
+	if err != nil {
+		return err
+	}
+	authAttemptSvc := service.NewAuthAttemptService(
+		serviceDBPool,
+		sessionResolver,
+		userLookup,
+		projectHashers,
+		passwordHasher,
+		authenticationPolicy,
+	)
 	// Personal access tokens belong to the people of the reserved platform
 	// project (ADR 095 §1), so a password set there ends them, whether or
 	// not the server still serves any: a token made while they were on must
@@ -773,7 +832,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
 		withConsoleAnalytics(
-			standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+			withCachedConsoleRuntime(
+				standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+				defaultProjectID(projectService, cfg.Platform.ResolvedProjectID()),
+				consoleRuntimeCacheTTL,
+			),
 			consoleAnalyticsFor(cfg.Console.Analytics, facts, os.Getenv("VERCEL_ENV")),
 		),
 		requestEventBuf,
@@ -1456,6 +1519,7 @@ func buildHTTPMux(
 			api.WithAuthRequestBinding,
 			api.WithFlowCookies,
 			api.WithBrowserSessionCookie,
+			api.WithAuthzResolver,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1600,7 +1664,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
+				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
 			Annotate:  annotateMCPCall,

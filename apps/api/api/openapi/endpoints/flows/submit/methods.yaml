@@ -69,6 +69,16 @@ post:
     reference with no variable behind it, re-renders the step with
     `error.sso_unavailable`.
 
+    The release the flow started under can hold an `authentication` policy,
+    for example with `mfa_enabled`. When an action would complete the flow
+    and the verified checks do not meet that policy, the response is the
+    step of the action with `error.unmet_authentication_requirements` and no
+    `handoff_token`. The user then verifies another check, such as a passkey
+    after a password, or repeats a passkey with user verification. A step
+    that asks for the identifier continues on a new auth attempt, so the
+    user identifies again there. The refusal is recorded as a
+    `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
+
     Reuses the deployment sealed into the flow's cookie at `createFlow`; it
     does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
@@ -164,19 +174,20 @@ post:
         racing the request that hands the attempt off can still fail with
         `att.already_handed_off`.
     '429':
-      x-zitadel-error-codes:
-        - flow.rate_limited
       description: |
         The server is hashing or checking as many passwords as it allows right
-        now and could not take on another within its wait. Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
+        now and could not take on another within its wait, or the flow spent its
+        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed.
+        For `user.password_hashing_busy`, retry after the number of seconds in
+        the `Retry-After` header. `flow.rate_limited` sends no header: retry
+        after a minute.
       headers:
         Retry-After:
           $ref: ../../../components/headers/retry-after.yaml
       content:
         application/json:
           schema:
-            $ref: ../../../components/schemas/too-many-requests.yaml
+            $ref: ../flow-too-many-requests.yaml
     '401':
       $ref: errors/submitFlowStep-unauthorized.yaml
     '403':
