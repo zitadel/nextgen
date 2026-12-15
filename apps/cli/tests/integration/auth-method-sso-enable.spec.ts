@@ -603,6 +603,21 @@ describe("auth-method sso enable", () => {
         });
       });
 
+      describe("on a preset that asks for a passkey after the password", () => {
+        it("sends a provider sign-in to the passkey step", async () => {
+          const app = await aSetUpApp(["--preset", "password-passkey"]);
+
+          await app.enableSso(GOOGLE, CREDENTIALS);
+
+          expect(await app.stepsOfferingSsoOnceDeployed()).toContainEqual(
+            expect.objectContaining({
+              name: "password",
+              transitions: expect.objectContaining({ sso_authenticated: { target: "passkey" } }),
+            }),
+          );
+        });
+      });
+
       describe.each(PRESETS)("on the %s preset", (preset) => {
         it("offers the provider on the password step", async () => {
           const app = await aSetUpApp(["--preset", preset]);

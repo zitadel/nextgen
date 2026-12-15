@@ -153,20 +153,26 @@ user has no passkey, and point the `submit` of the step with
 `"on_success": "create_user"` at it. `--preset password-passkey` scaffolds
 both steps.
 
-`zitadel auth-method sso enable` ends every provider sign-in on `done`, so
-those users skip the passkey step. To send them to it, change the target
-`done` to the passkey step on these transitions: `sso_authenticated` on
-each step with `sso_providers`, `submit` on `register-sso` (a new user who
-filled in the fields the provider did not supply), and `submit` and
-`sso_authenticated` on `sso-conflict` (an existing account matched by email,
-signed in with its password or a provider). After such a match, a user who
-has no passkey does not see "Use a passkey"; the server hides it. Other
-provider users see it, including a new user, who has no passkey to use.
+In a flow from `--preset password-passkey`, `zitadel auth-method sso enable`
+sends provider sign-ins to the passkey steps:
 
-After this change, `auth-method sso enable` treats `password`, `register-sso`
-and `sso-conflict` as edited by hand and leaves them alone. When you enable
-another provider, add it to the `sso_providers` of `password` and
-`sso-conflict` yourself, and keep `sso_authenticated` on the passkey step.
+| The user | Step and outcome | Goes to |
+| --- | --- | --- |
+| Signs in with the provider | `sso_authenticated` on `identifier`, `password`, `register` and `sso-conflict` | `passkey` |
+| Matched an existing account and entered its password | `submit` on `sso-conflict` | `passkey` |
+| Is new and completed `register-sso` | `submit` on `register-sso` | `register-passkey` |
+| Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
+
+The `passkey` action on `identifier` keeps going to `done`. After an account
+match, a user who has no passkey does not see "Use a passkey"; the server
+hides it.
+
+The command recognizes the preset by its password steps: the `submit` of
+`password` goes to `passkey`, and that of `register-password` to
+`register-passkey`. In any other flow it ends every provider sign-in on `done`.
+It does the same in a flow that already ends a provider sign-in on `done`, and
+rewrites none of its routes. To change such a flow, set the targets in the
+table by hand.
 
 Remove the `skip` action and its transition from both passkey steps before
 you require MFA. Until then, users can enroll a passkey at their next

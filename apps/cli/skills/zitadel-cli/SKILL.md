@@ -1088,6 +1088,20 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   the provider, `data.next_actions` says to delete the file before deploying
   and to `variable rm` its variables once that deploy is live, in that order.
 
+In a flow from the `password-passkey` preset, `sso enable` sends a provider
+sign-in to a passkey step, because a provider alone is one factor:
+
+| The user | Step and outcome | Goes to |
+| --- | --- | --- |
+| Signs in with the provider | `sso_authenticated` on `identifier`, `password`, `register` and `sso-conflict` | `passkey` |
+| Matched an existing account and entered its password | `submit` on `sso-conflict` | `passkey` |
+| Is new and completed `register-sso` | `submit` on `register-sso` | `register-passkey` |
+| Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
+
+The `passkey` action on `identifier` stays on `done`. Any other flow, and a
+flow that already ends a provider sign-in on `done`, ends every provider
+sign-in on `done`.
+
 Every `auth-method` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept
 or still needs doing, such as the files `sso disable` keeps. The text output
