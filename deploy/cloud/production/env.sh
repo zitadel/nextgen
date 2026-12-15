@@ -13,9 +13,11 @@ SERVER_MIN_INSTANCES=2
 SERVER_MAX_INSTANCES=10
 WEB_MAX_INSTANCES=10
 
-# Only main's builds: an image from any other registry is refused, whatever
-# a release file says.
+# Main's builds, tagged main-<commit> (deploy/cloud/base/release.tf).
 RELEASE_REGISTRY=europe-west3-docker.pkg.dev/zitadel-cloud-infra/release
+# Every image production rolls is also tagged prod-<commit>, which the
+# registry keeps however old it gets.
+KEEP_TAG_PREFIX=prod
 
 # Pinned: a new secret version reaches production with a change to this
 # file, not on the next instance start. The migrator's URL is a role of its

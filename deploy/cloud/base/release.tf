@@ -2,10 +2,17 @@
 # (deploy/cloud/release/README.md).
 #
 # Only gh-staging-deploy writes here, and it is federated for
-# cloud-staging.yml on main alone (github.tf). Pull request builds go to
-# the `cloud` repository (infra.tf), which preview's deployer writes from
-# any branch, so a release can name only digests a main build produced:
-# deploy.sh refuses any other registry for production.
+# cloud-staging.yml on main alone (github.tf). Each build tags its images
+# main-<commit>, which a release file resolves to; rev-<commit> marks the
+# commit that built an image, which later commits reuse while it does not
+# change. Pull request builds go to the `cloud` repository (infra.tf), which
+# preview's deployer writes from any branch, so staging and production can
+# run only what a main build produced. Tags never move.
+#
+# Production's deployer, when it exists, adds tags here and nothing else
+# (prod-<commit>, below): a custom role with artifactregistry.tags.create
+# and .get on this repository, for the identity federated for the
+# `production` environment only.
 
 resource "google_artifact_registry_repository" "release" {
   project       = local.infra.id
@@ -40,8 +47,8 @@ resource "google_artifact_registry_repository" "release" {
   }
 
   # A KEEP rule wins over every DELETE rule. Production's deploy tags what it
-  # rolls prod-<date>-<commit>, so a pinned release and its rollback target
-  # stay however old they get.
+  # rolls prod-<commit>, so a pinned release and its rollback target stay
+  # however old they get.
   cleanup_policies {
     id     = "keep-production"
     action = "KEEP"

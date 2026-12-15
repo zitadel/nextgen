@@ -7,9 +7,8 @@ URL=https://staging.zitadel.io
 SQL_INSTANCE=zitadel-cloud-staging:europe-west3:staging
 RUN_SA=staging-run@zitadel-cloud-staging.iam.gserviceaccount.com
 
-# Main's builds; a deploy by hand that tries a pull request's image sets
-# RELEASE_REGISTRY to the empty string.
-RELEASE_REGISTRY="${RELEASE_REGISTRY-europe-west3-docker.pkg.dev/zitadel-cloud-infra/release}"
+# Main's builds, tagged main-<commit> (deploy/cloud/base/release.tf).
+RELEASE_REGISTRY=europe-west3-docker.pkg.dev/zitadel-cloud-infra/release
 
 SERVER_MIN_INSTANCES=1
 SERVER_MAX_INSTANCES=3

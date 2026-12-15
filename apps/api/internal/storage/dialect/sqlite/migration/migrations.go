@@ -5,13 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
 	"strings"
 
 	"github.com/pressly/goose/v3"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 //go:embed sql
@@ -50,28 +51,57 @@ func Migrate(ctx context.Context, sqlDB *sql.DB) error {
 }
 
 // CheckCurrent returns an error when sqlDB lacks a migration this build
-// embeds, or holds them out of order. It writes nothing.
+// embeds. It reads goose's version table and nothing else: no writes, not
+// even the table itself when it is missing.
 func CheckCurrent(ctx context.Context, sqlDB *sql.DB) error {
 	p, err := newProvider(sqlDB)
 	if err != nil {
 		return err
 	}
-	pending, err := p.HasPending(ctx)
-	if err != nil {
+	var tables int
+	if err := sqlDB.QueryRowContext(ctx,
+		"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'goose_db_version'").Scan(&tables); err != nil {
 		return fmt.Errorf("read the applied migrations: %w", err)
 	}
-	if pending {
-		current, target, err := p.GetVersions(ctx)
+	var applied []int64
+	if tables > 0 {
+		applied, err = appliedVersions(ctx, sqlDB)
 		if err != nil {
-			return fmt.Errorf("read the applied migrations: %w", err)
+			return err
 		}
-		return fmt.Errorf("%w: it is at migration %d, this build needs %d; run the migrate command first", ErrBehind, current, target)
 	}
-	return nil
+	sources := p.ListSources()
+	embedded := make([]int64, len(sources))
+	for i, s := range sources {
+		embedded[i] = s.Version
+	}
+	return database.CompareMigrations(embedded, applied)
+}
+
+// appliedVersions reads the versions goose recorded. Goose counts every row
+// as applied (a down migration deletes its row), and so does this.
+func appliedVersions(ctx context.Context, sqlDB *sql.DB) ([]int64, error) {
+	rows, err := sqlDB.QueryContext(ctx, "SELECT version_id FROM goose_db_version")
+	if err != nil {
+		return nil, fmt.Errorf("read the applied migrations: %w", err)
+	}
+	defer rows.Close()
+	var versions []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("read the applied migrations: %w", err)
+		}
+		versions = append(versions, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the applied migrations: %w", err)
+	}
+	return versions, nil
 }
 
 // ErrBehind marks a database that lacks migrations the build embeds.
-var ErrBehind = errors.New("the database lacks migrations this build ships")
+var ErrBehind = database.ErrSchemaBehind
 
 // newProvider builds the goose provider over the embedded migrations. Shared
 // with the round-trip test, which walks the Down direction too.

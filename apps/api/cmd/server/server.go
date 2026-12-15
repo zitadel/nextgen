@@ -194,7 +194,7 @@ func noArguments(_ *cobra.Command, args []string) error {
 func addServerFlags(cmd *cobra.Command, applyMigrations, requireSchema, seedAtStart *bool, userFiles *[]string) {
 	cmd.Flags().BoolVar(applyMigrations, "migrate", false, "Apply database migrations before serving")
 	cmd.Flags().BoolVar(requireSchema, flagRequireSchema, false,
-		"Fail the start when the database lacks a migration this build ships; for a deployment whose release job migrates before the server rolls")
+		"Fail the start when the database lacks a migration this build ships; for a deployment whose release job migrates before the server rolls (with --migrate, the server migrates instead)")
 	cmd.Flags().BoolVar(seedAtStart, flagSeed, true, "Seed the database before serving; false for a server whose deployment ran the seed command")
 	cmd.Flags().StringArrayVar(userFiles, "user-file", nil, "Bootstrap user JSON file (repeatable)")
 	cmd.Flags().Bool(flagDisableMasterKeyGeneration, false,

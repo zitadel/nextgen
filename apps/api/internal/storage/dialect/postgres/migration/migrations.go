@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/pressly/goose/v3"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 //go:embed sql/*.sql
@@ -47,32 +49,61 @@ func Migrate(ctx context.Context, db *sql.DB) (err error) {
 	return err
 }
 
-// CheckCurrent returns an error when db lacks a migration this build embeds,
-// or holds them out of order. It takes no lock and writes nothing, not even
-// goose's version table, so a server may call it while a release job
-// migrates. Versions in db that the build does not know are fine: they are a
-// newer release's, and the previous release keeps serving on them.
+// CheckCurrent returns an error when db lacks a migration this build embeds.
+// It reads goose's version table and nothing else: no lock, no writes, not
+// even the table itself when it is missing, so a server may call it while a
+// release job migrates, under a role that may not change the schema.
+// Versions in db that the build does not know are fine: they are a newer
+// release's, and the previous release keeps serving on them.
 func CheckCurrent(ctx context.Context, db *sql.DB) error {
 	p, err := newProvider(db)
 	if err != nil {
 		return err
 	}
-	pending, err := p.HasPending(ctx)
-	if err != nil {
+	table := SchemaName + ".goose_db_version"
+	var exists bool
+	if err := db.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&exists); err != nil {
 		return fmt.Errorf("read the applied migrations: %w", err)
 	}
-	if pending {
-		current, target, err := p.GetVersions(ctx)
+	var applied []int64
+	if exists {
+		applied, err = appliedVersions(ctx, db, "SELECT version_id FROM "+table)
 		if err != nil {
-			return fmt.Errorf("read the applied migrations: %w", err)
+			return err
 		}
-		return fmt.Errorf("%w: it is at migration %d, this build needs %d; run the migrate command first", ErrBehind, current, target)
 	}
-	return nil
+	sources := p.ListSources()
+	embedded := make([]int64, len(sources))
+	for i, s := range sources {
+		embedded[i] = s.Version
+	}
+	return database.CompareMigrations(embedded, applied)
+}
+
+// appliedVersions reads the versions goose recorded. Goose counts every row
+// as applied (a down migration deletes its row), and so does this.
+func appliedVersions(ctx context.Context, db *sql.DB, query string) ([]int64, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("read the applied migrations: %w", err)
+	}
+	defer rows.Close()
+	var versions []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("read the applied migrations: %w", err)
+		}
+		versions = append(versions, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the applied migrations: %w", err)
+	}
+	return versions, nil
 }
 
 // ErrBehind marks a database that lacks migrations the build embeds.
-var ErrBehind = errors.New("the database lacks migrations this build ships")
+var ErrBehind = database.ErrSchemaBehind
 
 // newProvider builds the goose provider over the embedded migrations. Shared
 // with the round-trip test, which walks the Down direction too.

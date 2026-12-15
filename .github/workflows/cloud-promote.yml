@@ -1,33 +1,39 @@
-# Promotes what staging ran to production: copies the release a green
-# cloud-staging run kept (its `release` artifact) into
+# Promotes what staging ran to production: writes the commits a green
+# cloud-staging run deployed (its `release` record) into
 # deploy/cloud/production/release.yaml on a promote/<run> branch, and links
-# the pull request to open. Merging it deploys (cloud-production.yml);
-# reverting it rolls back. See deploy/cloud/release/README.md.
+# the pull request to open. A component production lets follow a branch
+# keeps following it. Merging deploys (cloud-production.yml); reverting
+# rolls back. See deploy/cloud/release/README.md.
 #
-# It needs no cloud identity: the release names image digests that the
-# staging run built and checked. It opens no pull request itself, so the
-# person who opens it starts CI as usual, and no workflow can approve one.
+# It needs no cloud identity, and it opens no pull request itself: the
+# person who opens it starts CI as usual (cloud-release-check.yml checks
+# the file against the run), and no workflow can approve one.
 name: cloud-promote
 
 on:
   workflow_dispatch:
     inputs:
       run:
-        description: A cloud-staging run's id (blank for main's newest green one that deployed)
+        description: A cloud-staging run's id (blank for main's newest green run that deployed)
         required: false
         type: string
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   promote:
-    if: github.repository == 'zitadel/nextgen'
+    # From main only: the promote branch starts at main's file.
+    if: github.repository == 'zitadel/nextgen' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       # Pushes the promote/ branch.
       contents: write
-      # Reads the staging runs and their artifacts.
+      # Reads the staging runs and their records.
       actions: read
     steps:
       - uses: actions/checkout@v7
@@ -35,91 +41,107 @@ jobs:
           # The commits and migrations between what production runs and
           # what it would run.
           fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
 
       - name: Find the staging run
         id: run
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run }}
-        run: |
-          has_release() {
-            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1/artifacts" \
-              --jq '[.artifacts[] | select(.name == "release" and (.expired | not))] | length'
-          }
-          if [ -z "$RUN" ]; then
-            for id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/cloud-staging.yml/runs?branch=main&status=success&per_page=20" --jq '.workflow_runs[].id'); do
-              if [ "$(has_release "$id")" != 0 ]; then RUN="$id"; break; fi
-            done
-            [ -n "$RUN" ] || { echo "::error::no green cloud-staging run on main kept a release"; exit 1; }
-          fi
-          run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}")"
-          if [ "$(jq -r .path <<<"$run")" != ".github/workflows/cloud-staging.yml" ] ||
-            [ "$(jq -r .head_branch <<<"$run")" != "main" ] ||
-            [ "$(jq -r .conclusion <<<"$run")" != "success" ]; then
-            echo "::error::run ${RUN} is not a green cloud-staging run on main"
-            exit 1
-          fi
-          [ "$(has_release "$RUN")" != 0 ] || { echo "::error::run ${RUN} kept no release (a newer push had superseded it)"; exit 1; }
-          gh run download "$RUN" --name release --dir "$RUNNER_TEMP/staged"
-          echo "id=${RUN}" >>"$GITHUB_OUTPUT"
+        run: deploy/cloud/release/last-record.sh cloud-staging.yml "$RUNNER_TEMP/staged" "$RUN" >>"$GITHUB_OUTPUT"
 
       - name: Write the production release
         id: release
         env:
-          RUN: ${{ steps.run.outputs.id }}
+          RUN: ${{ steps.run.outputs.run }}
+          MAIN_HEAD: ${{ steps.run.outputs.head }}
         run: |
           file=deploy/cloud/production/release.yaml
-          old="$(yq '.source.commit // ""' "$file")"
-          new="$(yq '.source.commit' "$RUNNER_TEMP/staged/release.yaml")"
-          if [ "$old" = "$new" ]; then
-            echo "::notice::production already runs ${new}"
+          staged="$RUNNER_TEMP/staged/release.yaml"
+          components=(server cloud-functions docs website)
+          # What production runs now, resolved as deploy.sh resolves it.
+          before="$RUNNER_TEMP/before.yaml"
+          if [ "$(yq '.components | length' "$file")" != 0 ]; then
+            DRY_RUN=1 PLACEHOLDER_IMAGES=1 RECORD="$before" OUT_DIR="$RUNNER_TEMP/before" \
+              deploy/cloud/release/deploy.sh production "$file" >/dev/null
+          else
+            printf 'components: {}\n' >"$before"
+          fi
+
+          declare -A ref
+          for c in "${components[@]}"; do
+            branch="$(yq ".components.\"$c\".branch // \"\"" "$file")"
+            commit="$(yq ".components.\"$c\".commit" "$staged")"
+            if [ -n "$branch" ]; then
+              ref[$c]="branch: ${branch}"
+            elif tag="$(git describe --exact-match --tags --match 'v[0-9]*' "$commit" 2>/dev/null)"; then
+              ref[$c]="version: ${tag#v}"
+            else
+              ref[$c]="commit: ${commit}"
+            fi
+          done
+          {
+            echo "# What production runs (deploy/cloud/release/README.md): each component"
+            echo "# names a commit or a version, or follows a branch. cloud-promote.yml"
+            echo "# writes the commits a green staging run deployed; merging deploys"
+            echo "# (cloud-production.yml), reverting rolls back."
+            echo "schema: 2"
+            echo "source:"
+            echo "  # The cloud-staging run that deployed these commits."
+            echo "  run: ${RUN}"
+            echo "components:"
+            for c in "${components[@]}"; do echo "  ${c}: { ${ref[$c]} }"; done
+          } >"$file"
+          if [ "$(git show "HEAD:${file}" | yq -o=json -I0 '.components')" = "$(yq -o=json -I0 '.components' "$file")" ]; then
+            git checkout -- "$file"
+            echo "::notice::production already runs what run ${RUN} deployed"
             echo "changed=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          {
-            echo "# What production runs. cloud-promote.yml writes this file from a green"
-            echo "# cloud-staging run; merging it deploys (cloud-production.yml), reverting"
-            echo "# it rolls back. deploy/cloud/release/README.md has the format."
-            yq '... comments=""' "$RUNNER_TEMP/staged/release.yaml"
-          } >"$file"
 
           # The description the pull request starts with: what changes, and
           # the migrations production runs while the old server serves.
           body="$RUNNER_TEMP/body.md"
+          repo="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          short() { [ -n "$1" ] && [ "$1" != null ] && echo "\`${1:0:12}\`" || echo "none"; }
           {
-            echo "Promotes [staging run ${RUN}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${RUN}) to production."
+            echo "Promotes what [staging run ${RUN}](${repo}/actions/runs/${RUN}) deployed to production."
             echo
-            if [ -n "$old" ]; then
-              echo "Changes: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${old:0:12}...${new:0:12} ($(git rev-list --count "${old}..${new}") commits)"
-              range="${old}..${new}"
-            else
-              echo "Production's first release: ${new}"
-              range="${new}"
-            fi
+            echo "| Component | Production runs | Promoted |"
+            echo "| --- | --- | --- |"
+            for c in "${components[@]}"; do
+              old="$(yq ".components.\"$c\".commit // \"\"" "$before")"
+              new="$(yq ".components.\"$c\".commit" "$staged")"
+              case "${ref[$c]}" in
+                branch:*) echo "| ${c} | $(short "$old") | follows ${ref[$c]#branch: }, unchanged |" ;;
+                *) if [ -n "$old" ] && [ "$old" != "$new" ]; then
+                     echo "| ${c} | $(short "$old") | $(short "$new") ([changes](${repo}/compare/${old:0:12}...${new:0:12})) |"
+                   else
+                     echo "| ${c} | $(short "$old") | $(short "$new") |"
+                   fi ;;
+              esac
+            done
             echo
-            migrations="$(git log --format= --name-only --diff-filter=A "$range" -- apps/api/internal/storage/dialect/postgres/migration/sql | grep '\.sql$' | sort -u || true)"
-            if [ -n "$migrations" ] && [ -n "$old" ]; then
-              echo "Migrations the release job runs before the server rolls:"
-              for m in $migrations; do
-                if grep -qiE '^[[:space:]]*--[[:space:]]*contract:' "$m" 2>/dev/null; then
-                  echo "- \`$(basename "$m")\` **contract step**: check production no longer runs code that uses what it removes"
-                else
-                  echo "- \`$(basename "$m")\`"
-                fi
-              done
-            else
-              echo "No new migrations."
-            fi
+            case "${ref[server]}" in
+              branch:*) echo "The server follows ${ref[server]#branch: }: its migrations run with each of its deploys." ;;
+              *) running="$(yq '.components.server.commit // ""' "$before")"
+                if ! node scripts/check-migrations.mjs --promotion "$running" "$(yq '.components.server.commit' "$staged")"; then
+                  echo "::error::this release would contract the schema under the server production runs (above)" >&2
+                  exit 1
+                fi ;;
+            esac
           } >"$body"
           cat "$body" >>"$GITHUB_STEP_SUMMARY"
           echo "changed=true" >>"$GITHUB_OUTPUT"
-          echo "commit=${new}" >>"$GITHUB_OUTPUT"
 
       - name: Push the promote branch
         if: steps.release.outputs.changed == 'true'
         env:
-          RUN: ${{ steps.run.outputs.id }}
-          COMMIT: ${{ steps.release.outputs.commit }}
+          RUN: ${{ steps.run.outputs.run }}
         run: |
           branch="promote/${RUN}"
           git config user.name "github-actions[bot]"
@@ -129,7 +151,7 @@ jobs:
           # The one commit's message becomes the pull request's title and
           # description when it is opened from the link below.
           git commit -q -F - <<EOF
-          chore: promote ${COMMIT:0:12} to production
+          chore: promote staging run ${RUN} to production
 
           $(cat "$RUNNER_TEMP/body.md")
           EOF

@@ -11,6 +11,11 @@ the one-database rule `stmttest` runs under.
   not a production peer to PostgreSQL.
 - Dialects (pool, migrations, statements) live under `dialect/`. `testdb`
   brings up Postgres for integration tests (testcontainers or an env DSN).
+- A Postgres migration runs while the previous server still serves: add a
+  new file, never edit one on main; expand only, and mark a contract step
+  `-- contract: unused since <commit> <why>`
+  ([rules](../../../../deploy/cloud/release/README.md#migrations); CI runs
+  `scripts/check-migrations.mjs`).
 - List a new package with `postgres_integration` or `sqlite_integration` tests
   in `test:postgres` or `test:sqlite`; `TestDatabaseLanesListEveryTaggedPackage` fails otherwise.
 

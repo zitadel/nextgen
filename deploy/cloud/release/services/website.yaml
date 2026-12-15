@@ -5,7 +5,7 @@ metadata:
   name: website
   labels:
     env: ${ENV_NAME}
-    commit: ${COMMIT_LABEL}
+    commit: ${DEPLOY_COMMIT}
   annotations:
     run.googleapis.com/ingress: internal-and-cloud-load-balancing
     run.googleapis.com/invoker-iam-disabled: "true"
@@ -14,7 +14,7 @@ spec:
     metadata:
       labels:
         env: ${ENV_NAME}
-        commit: ${COMMIT_LABEL}
+        commit: ${BUILD_COMMIT}
       annotations:
         autoscaling.knative.dev/minScale: "0"
         autoscaling.knative.dev/maxScale: "${WEB_MAX_INSTANCES}"
