@@ -268,6 +268,7 @@ post:
     '400':
       x-zitadel-error-codes:
         - evt.invalid
+        - idp.endpoints_partial
         - idp.field_immutable
         - req.invalid
       x-zitadel-status-override: true
@@ -292,7 +293,7 @@ post:
     '409':
       $ref: ../../idps/errors/publishIdp-conflict.yaml
     '500':
-      $ref: ../../idps/errors/publishIdp-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':

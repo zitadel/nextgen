@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf16"
@@ -214,6 +215,11 @@ type Credential struct {
 	// lists a tool only to a credential that covers its operation. Nil covers
 	// nothing.
 	Covers func(operationID string, scopes []string) bool
+	// Enrich, when set, attaches verified credential state to the first
+	// in-process API request context of an HTTP request so the API skips
+	// re-verifying the same bearer. Subsequent tool calls in a JSON-RPC batch
+	// re-verify so revocation or disablement earlier in the batch takes effect.
+	Enrich func(ctx context.Context) context.Context
 }
 
 // covers reports whether the credential may be used on an operation.
@@ -252,6 +258,10 @@ type contextKey struct{}
 type caller struct {
 	request    *http.Request
 	credential Credential
+	// enriched limits credential.Enrich to the first tool call of an HTTP
+	// request so a JSON-RPC batch (older protocol revisions) re-verifies on
+	// subsequent calls in case an earlier call revoked or disabled the bearer.
+	enriched *atomic.Bool
 	// chosen is what the URL the client connects to lists.
 	chosen selection
 }
@@ -326,7 +336,7 @@ func New(cfg Config) (http.Handler, error) {
 			}
 			info := auth.TokenInfoFromContext(r.Context())
 			credential, _ := info.Extra[credentialExtra].(Credential)
-			ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, chosen: chosen})
+			ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, enriched: new(atomic.Bool), chosen: chosen})
 			s.tools.ServeHTTP(w, r.WithContext(ctx))
 		}))).ServeHTTP(w, r)
 	}), nil
@@ -795,6 +805,9 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 				return asked, nil
 			}
 			confirmed = outcome == metrics.MCPConfirmationAccepted
+		}
+		if from.credential.Enrich != nil && from.enriched != nil && from.enriched.CompareAndSwap(false, true) {
+			inner = inner.WithContext(from.credential.Enrich(inner.Context()))
 		}
 		if s.cfg.Annotate != nil {
 			inner = inner.WithContext(s.cfg.Annotate(inner.Context(), callOf(req, from.request, confirmed)))

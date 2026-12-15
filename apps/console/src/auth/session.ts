@@ -1,5 +1,6 @@
+import { SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { GetMySession200 } from "@zitadel/api/generated/model";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { HttpUnauthorizedError } from "@zitadel/api/runtime/fetch";
 
 import { api, csrf } from "@/api/zitadel";
 import { clearSessionCaches } from "@/lib/session-cache";
@@ -116,7 +117,7 @@ async function readSession(): Promise<ConsoleSession | null> {
     const session = await api.getMySession(projectId, withCredentials);
     return session.project_id === projectId ? session : null;
   } catch (cause) {
-    if (apiErrorCode(cause) === "sess.project_mismatch") return null;
+    if (cause instanceof SessProjectMismatchError) return null;
     throw cause;
   }
 }
@@ -143,7 +144,7 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   } catch (cause) {
     // The session is gone, and with it the token and the reads cached for it.
     // A transport failure says nothing about the session and keeps them.
-    if (cause instanceof ApiError && cause.status === 401) invalidateSessionCache();
+    if (cause instanceof HttpUnauthorizedError) invalidateSessionCache();
     return null;
   }
   if (reloading) return startOver();
@@ -215,7 +216,7 @@ async function recheckAfterRejection(): Promise<string | undefined> {
   try {
     session = await readSession();
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 401) void startOver();
+    if (cause instanceof HttpUnauthorizedError) void startOver();
     return undefined;
   }
   if (reloading) return undefined;

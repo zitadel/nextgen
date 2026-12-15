@@ -4,16 +4,20 @@ package integration_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // createPlatformTeam creates a team of the platform project as the person the
@@ -381,4 +385,99 @@ func TestPlatformTeamPersonalTeamOfADeletedUserIsOrdinary(t *testing.T) {
 	got, err := harness.EnsureServiceDB(t).Statements().GetTeamByID(t.Context(), platform.ID, team.ID)
 	require.NoError(t, err)
 	assert.Empty(t, got.PersonalOwnerUserID)
+}
+
+// TestPlatformTeamLimitHoldsUnderConcurrentCreates pins that a person who
+// creates teams of the platform without a role there stops at
+// domain.PlatformTeamsPerPerson active memberships even when the creates
+// race: one below the limit, of several concurrent creates exactly one
+// succeeds and the others are refused team_limit.
+func TestPlatformTeamLimitHoldsUnderConcurrentCreates(t *testing.T) {
+	t.Parallel()
+
+	platform := harness.EnsurePlatformProject(t)
+	person := platformMember(t, platform.ID)
+	stmts := harness.EnsureServiceDB(t).Statements()
+	activeTeams := func() int {
+		t.Helper()
+		page, err := stmts.ListTeamMemberships(t.Context(), &database.ListOptions[domain.TeamMembershipField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.TeamMembershipFieldProjectID), platform.ID),
+				database.Equal(database.Col(domain.TeamMembershipFieldUserID), person),
+				database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+			),
+		})
+		require.NoError(t, err)
+		return len(page.Items)
+	}
+	for activeTeams() < domain.PlatformTeamsPerPerson-1 {
+		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: platform.ID, Name: helpers.TeamName()})
+		require.NoError(t, err)
+		cleanupPlatformTeam(t, platform.ID, team.ID)
+		require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: platform.ID,
+			TeamID:    team.ID,
+			UserID:    person,
+			Status:    domain.MembershipStatusActive,
+		}))
+	}
+	require.Equal(t, domain.PlatformTeamsPerPerson-1, activeTeams())
+
+	// The creates race on their own goroutines, so nothing in them may stop
+	// the test: each reports its status and body.
+	cookie := platformSessionCookie(t, person)
+	url := harness.APIBaseURL(t) + "/platform/teams"
+	client := harness.EnsureHttpClient(t)
+	const racers = 5
+	type answer struct {
+		status int
+		body   string
+		err    error
+	}
+	answers := make([]answer, racers)
+	var wg sync.WaitGroup
+	for i := range racers {
+		body := `{"name":"` + helpers.TeamName() + `"}`
+		wg.Go(func() {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(body))
+			if err != nil {
+				answers[i].err = err
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set(internalapi.CSRFHeader, internalapi.CSRFToken(cookie.Value))
+			req.AddCookie(cookie)
+			resp, err := client.Do(req)
+			if err != nil {
+				answers[i].err = err
+				return
+			}
+			defer resp.Body.Close()
+			payload, err := io.ReadAll(resp.Body)
+			answers[i] = answer{status: resp.StatusCode, body: string(payload), err: err}
+		})
+	}
+	wg.Wait()
+
+	created, refused := 0, 0
+	for _, a := range answers {
+		require.NoError(t, a.err)
+		switch a.status {
+		case http.StatusCreated:
+			created++
+			var team struct {
+				ID string `json:"id"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(a.body), &team), a.body)
+			cleanupPlatformTeam(t, platform.ID, team.ID)
+		case http.StatusForbidden:
+			refused++
+			assert.Contains(t, a.body, domain.AuthzRefusalTeamLimit, a.body)
+		default:
+			t.Errorf("unexpected answer %d: %s", a.status, a.body)
+		}
+	}
+	assert.Equal(t, 1, created, "exactly one create fits under the limit")
+	assert.Equal(t, racers-1, refused)
+	assert.Equal(t, domain.PlatformTeamsPerPerson, activeTeams())
 }

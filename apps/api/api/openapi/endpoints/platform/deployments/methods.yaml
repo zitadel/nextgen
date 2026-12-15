@@ -167,10 +167,7 @@ post:
                   deployed_by: null
                   deployed_by_type: service
     '400':
-      x-zitadel-error-codes:
-        - evt.invalid
-        - var.document_too_deep
-      description: 'The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.'
+      description: 'The request cannot be deployed: `dep.invalid`, `dep.variables_missing`, `dep.variables_not_secret`, `evt.invalid`, `req.invalid` or `var.document_too_deep`.'
       content:
         application/json:
           schema:
