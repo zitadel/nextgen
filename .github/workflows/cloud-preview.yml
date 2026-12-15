@@ -177,7 +177,13 @@ jobs:
           echo "url=$url" >>"$GITHUB_OUTPUT"
           probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
           otlp="OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"
-          gcloud run deploy "$SERVICE" --quiet \
+          # A deploy changes the containers it names and keeps the others,
+          # so containers of an older layout go explicitly.
+          stale="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json 2>/dev/null |
+            jq -r '[.spec.template.spec.containers[].name] - ["router", "server", "cloud-functions", "docs", "website", "otel"] | join(",")' || true)"
+          remove=()
+          if [ -n "$stale" ]; then remove=(--remove-containers="$stale"); fi
+          gcloud run deploy "$SERVICE" --quiet "${remove[@]}" \
             --project="$PROJECT" --region="$REGION" \
             --service-account="$RUN_SA" \
             --add-cloudsql-instances="$SQL_INSTANCE" \
