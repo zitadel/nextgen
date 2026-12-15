@@ -102,9 +102,8 @@ func newSSOConflictFixture(t *testing.T) *ssoResolutionFixture {
 	var def api.FlowDefinition
 	require.NoError(t, def.UnmarshalJSON(fmt.Appendf(nil, ssoConflictFlowDefinition, defaultSchemaURL())))
 	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: def,
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	f.definitionName = "sso-conflict-login"
@@ -126,7 +125,7 @@ func (f *ssoResolutionFixture) submitAction(t *testing.T, flow ssoFlow, action s
 		}
 		req.Fields = api.NewOptFlowSubmitRequestFields(raw)
 	}
-	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), req, api.SubmitFlowStepParams{FlowID: flow.id})
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), req, api.SubmitFlowStepParams{ProjectID: f.client.ProjectID(t), FlowID: flow.id})
 	require.NoError(t, err)
 	return resp
 }

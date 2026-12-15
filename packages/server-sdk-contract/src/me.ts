@@ -86,7 +86,7 @@ const signedIn = mockIt.extend<{ token: string; reads: Request[] }>({
     async ({ server }, use) => {
       const reads: Request[] = [];
       server.use(
-        http.get(`${BACKEND}/api/v1/users/me`, ({ request }) => {
+        http.get(`${BACKEND}/api/v1/projects/${PROJECT}/users/me`, ({ request }) => {
           reads.push(request);
           return HttpResponse.json(PROFILE);
         }),
@@ -128,7 +128,7 @@ export function describeGetMe(adapter: GetMeAdapter): void {
 
     signedIn("rejects when the backend refuses the read", async ({ server, token }) => {
       server.use(
-        http.get(`${BACKEND}/api/v1/users/me`, () => {
+        http.get(`${BACKEND}/api/v1/projects/${PROJECT}/users/me`, () => {
           return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
         }),
       );

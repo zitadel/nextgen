@@ -41,7 +41,7 @@ Runtime resources:
 | `team`    | list, get, create, update, deactivate | `POST /teams/query`, `/teams/{id}`              |
 | `session` | list, get, revoke                     | `POST /sessions/query`, `DELETE /sessions/{id}` |
 | `event`   | list, get                             | `GET /events`, `GET /events/{event_id}`         |
-| `grant`   | list, get, create, delete             | `POST /grants/query`, `/grants/{grant_id}`      |
+| `role-assignment` | list, get, create, delete | `POST /role_assignments/query`, `/role_assignments/{role_assignment_id}` |
 | `project` | list, get, update                     | `POST /projects/query`, `/projects/{id}`        |
 
 Configuration resources, read-only — they are authored as files and shipped
@@ -257,7 +257,7 @@ says so: `(required with oidc.*)`.
 
 ```sh
 zitadel user create --schema human-user --attributes email=ada@example.com
-zitadel grant create --relation viewer --user-identifier alice@acme.com
+zitadel role-assignment create --role viewer --user-identifier alice@acme.com
 zitadel project update prj_01J… --password-hash-algorithm bcrypt --password-hash-params-cost 12
 ```
 
@@ -356,9 +356,9 @@ the caller is missing rather than as schema issues. A nested field counts once
 its optional object is given:
 
 ```console
-$ zitadel grant create --expires-at 2030-01-01T00:00:00Z --json | jq -r '.message, .hint'
-grant create is missing required field: --relation
-Pass --relation, or include it in --data / --file. See `grant create --help`.
+$ zitadel role-assignment create --expires-at 2030-01-01T00:00:00Z --json | jq -r '.message, .hint'
+role-assignment create is missing required field: --role
+Pass --role, or include it in --data / --file. See `role-assignment create --help`.
 ```
 
 The assembled body is then validated against the generated request schema
@@ -386,7 +386,7 @@ saved as a document to send later with `--file`.
   `--force` guard: a preview that sends nothing needs no permission, which is
   also the order `reset` uses.
 - Success reports what the API actually did, which is not always removal:
-  `{ "id": "…", "deleted": true }` for users and grants, `"revoked"` for
+  `{ "id": "…", "deleted": true }` for users and role assignments, `"revoked"` for
   sessions, and `"deactivated"` for teams, whose DELETE deactivates the team and
   leaves it readable (ADR 024). The API answers `204` with no body, so the CLI
   echoes the id rather than inventing a resource; read the property beside `id`

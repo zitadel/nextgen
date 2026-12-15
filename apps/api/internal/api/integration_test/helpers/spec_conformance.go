@@ -5,6 +5,7 @@ package helpers
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,7 +20,6 @@ import (
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 
 	"github.com/zitadel/nextgen/api/client"
-	internalapi "github.com/zitadel/nextgen/internal/api"
 )
 
 // SpecValidator checks what the server under test answers against an OpenAPI
@@ -93,6 +93,15 @@ func (v *SpecValidator) record(r *http.Request, status int, header http.Header, 
 	}
 }
 
+// routerNotFound reports whether body is the router's own not-found answer,
+// req.not_found, which no operation gives.
+func routerNotFound(body []byte) bool {
+	var answer struct {
+		Code string `json:"code"`
+	}
+	return json.Unmarshal(body, &answer) == nil && answer.Code == "req.not_found"
+}
+
 // errNoOperation: no operation matches, and the server said so.
 var errNoOperation = errors.New("no operation matches")
 
@@ -100,11 +109,6 @@ var errNoOperation = errors.New("no operation matches")
 // matches).
 func (v *SpecValidator) check(r *http.Request, status int, header http.Header, body []byte) (string, error) {
 	match := r.Clone(context.Background())
-	// Until 1.0.0 the flow operations answer at `/flow` too (ADR 077 §4): an
-	// answer there is checked as the operation's at `/flows`.
-	if target, ok := internalapi.LegacyFlowPathTarget(match.URL); ok {
-		match.URL = target
-	}
 	// The router matches the escaped path: an ID with an escaped slash, such
 	// as a schema's URL, is one segment.
 	match.URL.Path, match.URL.RawPath = stripPathPrefix(match.URL.Path), stripPathPrefix(match.URL.RawPath)
@@ -114,6 +118,13 @@ func (v *SpecValidator) check(r *http.Request, status int, header http.Header, b
 			return "", errNoOperation
 		}
 		return "", fmt.Errorf("%s %s names no operation in the spec, yet the server answered %d", r.Method, r.URL.Path, status)
+	}
+	if status == http.StatusNotFound && routerNotFound(body) {
+		// The server's router answered before any operation: a path the
+		// spec's template matches that no operation serves, such as the
+		// platform project's path of a platform account (/platform/me is
+		// its only path).
+		return "", errNoOperation
 	}
 	operation := route.Operation.OperationID
 	responses := route.Operation.Responses

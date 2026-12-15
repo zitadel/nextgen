@@ -48,8 +48,9 @@ built with, a pool client or an open transaction.
 - A single SQL string, even a CTE or upsert touching many tables, is already
   atomic: do not wrap it.
 - Never call `pool.Transaction` from a statement. `withTransaction` opens a
-  transaction or joins the outer one (a Postgres savepoint); `pool.Transaction`
-  would take another Postgres connection.
+  transaction or joins the outer one; `pool.Transaction` would take another
+  Postgres connection. Use Postgres' `withSavepoint` only where a caller
+  catches a failed statement and keeps using the outer transaction.
 - Inside a transaction callback, keep the cause in the chain:
   `fmt.Errorf("...: %w", err)`, `fmt.Errorf("%w: %w", sentinel, err)`, or
   `domain.Err…(err)` / `.WithParent(err)`. `%v`, or a bare `domain.Err…()`

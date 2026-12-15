@@ -16,6 +16,9 @@ import { server } from "@/test/msw";
 
 beforeEach(() => {
   _resetSessionForTesting();
+  // The session's path names the console's project, as the server's runtime
+  // document gives it.
+  _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
   vi.spyOn(sessionPage, "reload").mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -31,7 +34,7 @@ afterEach(() => {
  */
 function stubSession(userId: string | null | "unreachable") {
   server.use(
-    http.get("*/sessions/me", () => {
+    http.get("*/projects/:project_id/sessions/me", () => {
       if (userId === "unreachable") return HttpResponse.text("bad gateway", { status: 502 });
       return userId
         ? HttpResponse.json(makeTestSession({ user_id: userId }))
@@ -42,14 +45,18 @@ function stubSession(userId: string | null | "unreachable") {
 
 /** Answers GET /sessions/me with a session built from `overrides`. */
 function stubSessionBody(overrides: Parameters<typeof makeTestSession>[0]) {
-  server.use(http.get("*/sessions/me", () => HttpResponse.json(makeTestSession(overrides))));
+  server.use(
+    http.get("*/projects/:project_id/sessions/me", () =>
+      HttpResponse.json(makeTestSession(overrides)),
+    ),
+  );
 }
 
 /** Answers GET /sessions/me/csrf with `respond`; reports how often it was asked. */
 function stubCsrf(respond: () => Response) {
   let calls = 0;
   server.use(
-    http.get("*/sessions/me/csrf", () => {
+    http.get("*/projects/:project_id/sessions/me/csrf", () => {
       calls++;
       return respond();
     }),
@@ -215,21 +222,41 @@ describe("fetchSession", () => {
 // hold an app's session. It signs no one in to the console.
 describe("fetchSession, held to the console's project", () => {
   beforeEach(() => {
-    _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
+    _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_console" });
   });
 
   it("names the console's project in the session read", async () => {
     const urls: string[] = [];
     server.use(
-      http.get("*/sessions/me", ({ request }) => {
+      http.get("*/projects/:project_id/sessions/me", ({ request }) => {
+        urls.push(request.url);
+        return HttpResponse.json(makeTestSession({ project_id: "proj_console" }));
+      }),
+    );
+    stubCsrf(token("tok"));
+
+    expect(await fetchSession()).toMatchObject({ project_id: "proj_console" });
+    expect(new URL(urls[0] ?? "").pathname).toContain("/projects/proj_console/");
+  });
+
+  // The platform is no project path: the client sends its session read to
+  // the platform's own.
+  it("reads the platform's session at the platform's path", async () => {
+    _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
+    const urls: string[] = [];
+    server.use(
+      http.get("*/platform/sessions/me", ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json(makeTestSession({ project_id: "proj_platform" }));
       }),
     );
     stubCsrf(token("tok"));
+    server.use(
+      http.get("*/platform/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "tok" })),
+    );
 
     expect(await fetchSession()).toMatchObject({ project_id: "proj_platform" });
-    expect(new URL(urls[0] ?? "").searchParams.get("project_id")).toBe("proj_platform");
+    expect(new URL(urls[0] ?? "").pathname).toBe("/api/v1/platform/sessions/me");
   });
 
   it.each([
@@ -246,7 +273,7 @@ describe("fetchSession, held to the console's project", () => {
       () => HttpResponse.json(makeTestSession({ project_id: "proj_app" })),
     ],
   ])("reports no session for an app's session when %s", async (_label, respond) => {
-    server.use(http.get("*/sessions/me", respond));
+    server.use(http.get("*/projects/:project_id/sessions/me", respond));
     const calls = stubCsrf(failing);
 
     expect(await fetchSession()).toBeNull();
@@ -254,17 +281,17 @@ describe("fetchSession, held to the console's project", () => {
   });
 
   it("names the console's project in the token read", async () => {
-    stubSessionBody({ project_id: "proj_platform" });
+    stubSessionBody({ project_id: "proj_console" });
     const urls: string[] = [];
     server.use(
-      http.get("*/sessions/me/csrf", ({ request }) => {
+      http.get("*/projects/:project_id/sessions/me/csrf", ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({ csrf_token: "tok" });
       }),
     );
 
     await fetchSession();
-    expect(new URL(urls[0] ?? "").searchParams.get("project_id")).toBe("proj_platform");
+    expect(new URL(urls[0] ?? "").pathname).toContain("/projects/proj_console/");
     expect(csrf.token).toBe("tok");
   });
 
@@ -273,7 +300,7 @@ describe("fetchSession, held to the console's project", () => {
   it("names the console's project in the sign-out, and takes its refusal as signed out", async () => {
     const urls: string[] = [];
     server.use(
-      http.delete("*/sessions/me", ({ request }) => {
+      http.delete("*/projects/:project_id/sessions/me", ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json(
           { code: "sess.project_mismatch", message: "different project" },
@@ -283,7 +310,7 @@ describe("fetchSession, held to the console's project", () => {
     );
 
     await expect(signOut()).resolves.toBeUndefined();
-    expect(new URL(urls[0] ?? "").searchParams.get("project_id")).toBe("proj_platform");
+    expect(new URL(urls[0] ?? "").pathname).toContain("/projects/proj_console/");
   });
 });
 
@@ -355,7 +382,9 @@ describe("CSRF rejection", () => {
     await fetchSession();
 
     server.use(
-      http.get("*/sessions/me", () => HttpResponse.text("<html>Forbidden</html>", { status: 403 })),
+      http.get("*/projects/:project_id/sessions/me", () =>
+        HttpResponse.text("<html>Forbidden</html>", { status: 403 }),
+      ),
     );
     expect(await rejectWrite()).toBeUndefined();
 
@@ -387,7 +416,7 @@ describe("CSRF rejection", () => {
     const held = new Promise<void>((resolve) => (answer = resolve));
     let reads = 0;
     server.use(
-      http.get("*/sessions/me", async () => {
+      http.get("*/projects/:project_id/sessions/me", async () => {
         // The re-check's read is held until fetchSession has started over.
         if (reads++ === 0) await held;
         return HttpResponse.json(makeTestSession({ user_id: "user_b" }));
@@ -411,7 +440,7 @@ describe("signOut", () => {
   function stubRevoke(want: string) {
     const sent: (string | null)[] = [];
     server.use(
-      http.delete("*/sessions/me", ({ request }) => {
+      http.delete("*/projects/:project_id/sessions/me", ({ request }) => {
         const csrf = request.headers.get("x-zitadel-csrf");
         sent.push(csrf);
         return csrf === want

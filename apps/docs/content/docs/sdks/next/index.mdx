@@ -171,7 +171,7 @@ async function Greeting() {
 
 ## Read the signed-in user's data on the server
 
-`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()`, `teams()` and `projects()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that `getAuth()` verified. A method rejects when Zitadel refuses the read or cannot be reached.
+`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()` and `teams()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that `getAuth()` verified. A method rejects when Zitadel refuses the read or cannot be reached.
 
 ```tsx
 import { getMe } from "@zitadel/sdk-next/server";
@@ -227,7 +227,6 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyPasswordState`](/docs/sdks/next/hooks/use-my-password-state) reads the password state of the signed-in user.
 - [`useMyAccessTokens`](/docs/sdks/next/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/next/hooks/use-my-teams) reads the teams the signed-in user belongs to.
-- [`useMyProjects`](/docs/sdks/next/hooks/use-my-projects) reads the projects the signed-in user can act on.
 
 ## Check that sign-in works
 

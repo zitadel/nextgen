@@ -633,6 +633,7 @@ type AddProjectOriginForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   AddProjectOriginForbiddenType
 	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthProjectMismatch    AuthProjectMismatch
 	AuthScopeInsufficient  AuthScopeInsufficient
 	OriginPermissionDenied OriginPermissionDenied
 }
@@ -643,6 +644,7 @@ type AddProjectOriginForbiddenType string
 // Possible values for AddProjectOriginForbiddenType.
 const (
 	AuthCsrfInvalidAddProjectOriginForbidden        AddProjectOriginForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchAddProjectOriginForbidden    AddProjectOriginForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientAddProjectOriginForbidden  AddProjectOriginForbiddenType = "auth.scope_insufficient"
 	OriginPermissionDeniedAddProjectOriginForbidden AddProjectOriginForbiddenType = "origin.permission_denied"
 )
@@ -650,6 +652,11 @@ const (
 // IsAuthCsrfInvalid reports whether AddProjectOriginForbidden is AuthCsrfInvalid.
 func (s AddProjectOriginForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidAddProjectOriginForbidden
+}
+
+// IsAuthProjectMismatch reports whether AddProjectOriginForbidden is AuthProjectMismatch.
+func (s AddProjectOriginForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchAddProjectOriginForbidden
 }
 
 // IsAuthScopeInsufficient reports whether AddProjectOriginForbidden is AuthScopeInsufficient.
@@ -680,6 +687,27 @@ func (s AddProjectOriginForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidAddProjectOriginForbidden(v AuthCsrfInvalid) AddProjectOriginForbidden {
 	var s AddProjectOriginForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets AddProjectOriginForbidden to AuthProjectMismatch.
+func (s *AddProjectOriginForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchAddProjectOriginForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if AddProjectOriginForbidden is AuthProjectMismatch.
+func (s AddProjectOriginForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchAddProjectOriginForbidden returns new AddProjectOriginForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchAddProjectOriginForbidden(v AuthProjectMismatch) AddProjectOriginForbidden {
+	var s AddProjectOriginForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -3887,6 +3915,59 @@ func (s *AttStaleChallengeDetails) init() AttStaleChallengeDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type AttUnmetAuthenticationRequirements struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAttUnmetAuthenticationRequirementsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AttUnmetAuthenticationRequirements) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AttUnmetAuthenticationRequirements) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AttUnmetAuthenticationRequirements) GetDetails() OptAttUnmetAuthenticationRequirementsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AttUnmetAuthenticationRequirements) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AttUnmetAuthenticationRequirements) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AttUnmetAuthenticationRequirements) SetDetails(val OptAttUnmetAuthenticationRequirementsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AttUnmetAuthenticationRequirementsDetails map[string]jx.Raw
+
+func (s *AttUnmetAuthenticationRequirementsDetails) init() AttUnmetAuthenticationRequirementsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type AttemptID string
 
 // Merged schema.
@@ -4885,7 +4966,9 @@ type AuthAttemptResponse struct {
 	ProjectID ProjectID `json:"project_id"`
 	// Overall state of the authentication attempt:
 	//
-	//  - `in_progress`: factors are still being collected; continue issuing challenges.
+	//  - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
+	//    stays `in_progress` while its verified factors do not meet the `authentication` policy of the
+	//    release it was created under.
 	//  - `completed`: all required factors have been verified; the attempt is ready for handoff.
 	//  - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 	//    continued.
@@ -5025,7 +5108,9 @@ func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
-//   - `in_progress`: factors are still being collected; continue issuing challenges.
+//   - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
+//     stays `in_progress` while its verified factors do not meet the `authentication` policy of the
+//     release it was created under.
 //   - `completed`: all required factors have been verified; the attempt is ready for handoff.
 //   - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 //     continued.
@@ -7765,6 +7850,59 @@ func (s *AuthMethods) SetSSO(val OptSSOAuthMethod) {
 // SetOtp sets the value of Otp.
 func (s *AuthMethods) SetOtp(val OptAuthMethod) {
 	s.Otp = val
+}
+
+// Merged schema.
+// Ref: #
+type AuthProjectMismatch struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAuthProjectMismatchDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AuthProjectMismatch) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AuthProjectMismatch) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AuthProjectMismatch) GetDetails() OptAuthProjectMismatchDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AuthProjectMismatch) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AuthProjectMismatch) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AuthProjectMismatch) SetDetails(val OptAuthProjectMismatchDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AuthProjectMismatchDetails map[string]jx.Raw
+
+func (s *AuthProjectMismatchDetails) init() AuthProjectMismatchDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // Merged schema.
@@ -13778,1026 +13916,6 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
-// Ref: #
-type AuthzGrantedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category AuthzGrantedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilAuthzGrantedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthzGrantedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                          `json:"delegation_id"`
-	Grantor        OptString                          `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString        `json:"correlation_id"`
-	Metadata      OptEventMetadata    `json:"metadata"`
-	Payload       AuthzGrantedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *AuthzGrantedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *AuthzGrantedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *AuthzGrantedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *AuthzGrantedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *AuthzGrantedEvent) GetCategory() AuthzGrantedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *AuthzGrantedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *AuthzGrantedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *AuthzGrantedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *AuthzGrantedEvent) GetActorType() OptNilAuthzGrantedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *AuthzGrantedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *AuthzGrantedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *AuthzGrantedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *AuthzGrantedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *AuthzGrantedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *AuthzGrantedEvent) GetDelegationType() OptAuthzGrantedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *AuthzGrantedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *AuthzGrantedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *AuthzGrantedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *AuthzGrantedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *AuthzGrantedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzGrantedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *AuthzGrantedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *AuthzGrantedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *AuthzGrantedEvent) GetPayload() AuthzGrantedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *AuthzGrantedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *AuthzGrantedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *AuthzGrantedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *AuthzGrantedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *AuthzGrantedEvent) SetCategory(val AuthzGrantedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *AuthzGrantedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *AuthzGrantedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *AuthzGrantedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *AuthzGrantedEvent) SetActorType(val OptNilAuthzGrantedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *AuthzGrantedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *AuthzGrantedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *AuthzGrantedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *AuthzGrantedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *AuthzGrantedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *AuthzGrantedEvent) SetDelegationType(val OptAuthzGrantedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *AuthzGrantedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *AuthzGrantedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *AuthzGrantedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *AuthzGrantedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *AuthzGrantedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzGrantedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *AuthzGrantedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *AuthzGrantedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *AuthzGrantedEvent) SetPayload(val AuthzGrantedPayload) {
-	s.Payload = val
-}
-
-type AuthzGrantedEventActorType string
-
-const (
-	AuthzGrantedEventActorTypeHuman   AuthzGrantedEventActorType = "human"
-	AuthzGrantedEventActorTypeService AuthzGrantedEventActorType = "service"
-	AuthzGrantedEventActorTypeSystem  AuthzGrantedEventActorType = "system"
-	AuthzGrantedEventActorTypeAgent   AuthzGrantedEventActorType = "agent"
-)
-
-// AllValues returns all AuthzGrantedEventActorType values.
-func (AuthzGrantedEventActorType) AllValues() []AuthzGrantedEventActorType {
-	return []AuthzGrantedEventActorType{
-		AuthzGrantedEventActorTypeHuman,
-		AuthzGrantedEventActorTypeService,
-		AuthzGrantedEventActorTypeSystem,
-		AuthzGrantedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventActorTypeHuman:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeService:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeSystem:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventActorType(data) {
-	case AuthzGrantedEventActorTypeHuman:
-		*s = AuthzGrantedEventActorTypeHuman
-		return nil
-	case AuthzGrantedEventActorTypeService:
-		*s = AuthzGrantedEventActorTypeService
-		return nil
-	case AuthzGrantedEventActorTypeSystem:
-		*s = AuthzGrantedEventActorTypeSystem
-		return nil
-	case AuthzGrantedEventActorTypeAgent:
-		*s = AuthzGrantedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type AuthzGrantedEventCategory string
-
-const (
-	AuthzGrantedEventCategoryRequest AuthzGrantedEventCategory = "request"
-	AuthzGrantedEventCategoryAuth    AuthzGrantedEventCategory = "auth"
-	AuthzGrantedEventCategorySession AuthzGrantedEventCategory = "session"
-	AuthzGrantedEventCategoryAdmin   AuthzGrantedEventCategory = "admin"
-	AuthzGrantedEventCategoryEntity  AuthzGrantedEventCategory = "entity"
-	AuthzGrantedEventCategorySignal  AuthzGrantedEventCategory = "signal"
-	AuthzGrantedEventCategoryPolicy  AuthzGrantedEventCategory = "policy"
-	AuthzGrantedEventCategoryAuthz   AuthzGrantedEventCategory = "authz"
-)
-
-// AllValues returns all AuthzGrantedEventCategory values.
-func (AuthzGrantedEventCategory) AllValues() []AuthzGrantedEventCategory {
-	return []AuthzGrantedEventCategory{
-		AuthzGrantedEventCategoryRequest,
-		AuthzGrantedEventCategoryAuth,
-		AuthzGrantedEventCategorySession,
-		AuthzGrantedEventCategoryAdmin,
-		AuthzGrantedEventCategoryEntity,
-		AuthzGrantedEventCategorySignal,
-		AuthzGrantedEventCategoryPolicy,
-		AuthzGrantedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventCategoryRequest:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAuth:
-		return []byte(s), nil
-	case AuthzGrantedEventCategorySession:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAdmin:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryEntity:
-		return []byte(s), nil
-	case AuthzGrantedEventCategorySignal:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryPolicy:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventCategory(data) {
-	case AuthzGrantedEventCategoryRequest:
-		*s = AuthzGrantedEventCategoryRequest
-		return nil
-	case AuthzGrantedEventCategoryAuth:
-		*s = AuthzGrantedEventCategoryAuth
-		return nil
-	case AuthzGrantedEventCategorySession:
-		*s = AuthzGrantedEventCategorySession
-		return nil
-	case AuthzGrantedEventCategoryAdmin:
-		*s = AuthzGrantedEventCategoryAdmin
-		return nil
-	case AuthzGrantedEventCategoryEntity:
-		*s = AuthzGrantedEventCategoryEntity
-		return nil
-	case AuthzGrantedEventCategorySignal:
-		*s = AuthzGrantedEventCategorySignal
-		return nil
-	case AuthzGrantedEventCategoryPolicy:
-		*s = AuthzGrantedEventCategoryPolicy
-		return nil
-	case AuthzGrantedEventCategoryAuthz:
-		*s = AuthzGrantedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type AuthzGrantedEventDelegationType string
-
-const (
-	AuthzGrantedEventDelegationTypeDirect    AuthzGrantedEventDelegationType = "direct"
-	AuthzGrantedEventDelegationTypeDelegated AuthzGrantedEventDelegationType = "delegated"
-	AuthzGrantedEventDelegationTypePatShared AuthzGrantedEventDelegationType = "pat_shared"
-	AuthzGrantedEventDelegationTypeExchanged AuthzGrantedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all AuthzGrantedEventDelegationType values.
-func (AuthzGrantedEventDelegationType) AllValues() []AuthzGrantedEventDelegationType {
-	return []AuthzGrantedEventDelegationType{
-		AuthzGrantedEventDelegationTypeDirect,
-		AuthzGrantedEventDelegationTypeDelegated,
-		AuthzGrantedEventDelegationTypePatShared,
-		AuthzGrantedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventDelegationType(data) {
-	case AuthzGrantedEventDelegationTypeDirect:
-		*s = AuthzGrantedEventDelegationTypeDirect
-		return nil
-	case AuthzGrantedEventDelegationTypeDelegated:
-		*s = AuthzGrantedEventDelegationTypeDelegated
-		return nil
-	case AuthzGrantedEventDelegationTypePatShared:
-		*s = AuthzGrantedEventDelegationTypePatShared
-		return nil
-	case AuthzGrantedEventDelegationTypeExchanged:
-		*s = AuthzGrantedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Payload for `authz.granted` events.
-// Ref: #
-type AuthzGrantedPayload struct {
-	PrincipalType OptString `json:"principal_type"`
-	PrincipalID   OptString `json:"principal_id"`
-	Relation      OptString `json:"relation"`
-}
-
-// GetPrincipalType returns the value of PrincipalType.
-func (s *AuthzGrantedPayload) GetPrincipalType() OptString {
-	return s.PrincipalType
-}
-
-// GetPrincipalID returns the value of PrincipalID.
-func (s *AuthzGrantedPayload) GetPrincipalID() OptString {
-	return s.PrincipalID
-}
-
-// GetRelation returns the value of Relation.
-func (s *AuthzGrantedPayload) GetRelation() OptString {
-	return s.Relation
-}
-
-// SetPrincipalType sets the value of PrincipalType.
-func (s *AuthzGrantedPayload) SetPrincipalType(val OptString) {
-	s.PrincipalType = val
-}
-
-// SetPrincipalID sets the value of PrincipalID.
-func (s *AuthzGrantedPayload) SetPrincipalID(val OptString) {
-	s.PrincipalID = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *AuthzGrantedPayload) SetRelation(val OptString) {
-	s.Relation = val
-}
-
-// Merged schema.
-// Ref: #
-type AuthzRevokedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category AuthzRevokedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilAuthzRevokedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthzRevokedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                          `json:"delegation_id"`
-	Grantor        OptString                          `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString        `json:"correlation_id"`
-	Metadata      OptEventMetadata    `json:"metadata"`
-	Payload       AuthzGrantedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *AuthzRevokedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *AuthzRevokedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *AuthzRevokedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *AuthzRevokedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *AuthzRevokedEvent) GetCategory() AuthzRevokedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *AuthzRevokedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *AuthzRevokedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *AuthzRevokedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *AuthzRevokedEvent) GetActorType() OptNilAuthzRevokedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *AuthzRevokedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *AuthzRevokedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *AuthzRevokedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *AuthzRevokedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *AuthzRevokedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *AuthzRevokedEvent) GetDelegationType() OptAuthzRevokedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *AuthzRevokedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *AuthzRevokedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *AuthzRevokedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *AuthzRevokedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *AuthzRevokedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzRevokedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *AuthzRevokedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *AuthzRevokedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *AuthzRevokedEvent) GetPayload() AuthzGrantedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *AuthzRevokedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *AuthzRevokedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *AuthzRevokedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *AuthzRevokedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *AuthzRevokedEvent) SetCategory(val AuthzRevokedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *AuthzRevokedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *AuthzRevokedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *AuthzRevokedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *AuthzRevokedEvent) SetActorType(val OptNilAuthzRevokedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *AuthzRevokedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *AuthzRevokedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *AuthzRevokedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *AuthzRevokedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *AuthzRevokedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *AuthzRevokedEvent) SetDelegationType(val OptAuthzRevokedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *AuthzRevokedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *AuthzRevokedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *AuthzRevokedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *AuthzRevokedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *AuthzRevokedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzRevokedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *AuthzRevokedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *AuthzRevokedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *AuthzRevokedEvent) SetPayload(val AuthzGrantedPayload) {
-	s.Payload = val
-}
-
-type AuthzRevokedEventActorType string
-
-const (
-	AuthzRevokedEventActorTypeHuman   AuthzRevokedEventActorType = "human"
-	AuthzRevokedEventActorTypeService AuthzRevokedEventActorType = "service"
-	AuthzRevokedEventActorTypeSystem  AuthzRevokedEventActorType = "system"
-	AuthzRevokedEventActorTypeAgent   AuthzRevokedEventActorType = "agent"
-)
-
-// AllValues returns all AuthzRevokedEventActorType values.
-func (AuthzRevokedEventActorType) AllValues() []AuthzRevokedEventActorType {
-	return []AuthzRevokedEventActorType{
-		AuthzRevokedEventActorTypeHuman,
-		AuthzRevokedEventActorTypeService,
-		AuthzRevokedEventActorTypeSystem,
-		AuthzRevokedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventActorTypeHuman:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeService:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeSystem:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventActorType(data) {
-	case AuthzRevokedEventActorTypeHuman:
-		*s = AuthzRevokedEventActorTypeHuman
-		return nil
-	case AuthzRevokedEventActorTypeService:
-		*s = AuthzRevokedEventActorTypeService
-		return nil
-	case AuthzRevokedEventActorTypeSystem:
-		*s = AuthzRevokedEventActorTypeSystem
-		return nil
-	case AuthzRevokedEventActorTypeAgent:
-		*s = AuthzRevokedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type AuthzRevokedEventCategory string
-
-const (
-	AuthzRevokedEventCategoryRequest AuthzRevokedEventCategory = "request"
-	AuthzRevokedEventCategoryAuth    AuthzRevokedEventCategory = "auth"
-	AuthzRevokedEventCategorySession AuthzRevokedEventCategory = "session"
-	AuthzRevokedEventCategoryAdmin   AuthzRevokedEventCategory = "admin"
-	AuthzRevokedEventCategoryEntity  AuthzRevokedEventCategory = "entity"
-	AuthzRevokedEventCategorySignal  AuthzRevokedEventCategory = "signal"
-	AuthzRevokedEventCategoryPolicy  AuthzRevokedEventCategory = "policy"
-	AuthzRevokedEventCategoryAuthz   AuthzRevokedEventCategory = "authz"
-)
-
-// AllValues returns all AuthzRevokedEventCategory values.
-func (AuthzRevokedEventCategory) AllValues() []AuthzRevokedEventCategory {
-	return []AuthzRevokedEventCategory{
-		AuthzRevokedEventCategoryRequest,
-		AuthzRevokedEventCategoryAuth,
-		AuthzRevokedEventCategorySession,
-		AuthzRevokedEventCategoryAdmin,
-		AuthzRevokedEventCategoryEntity,
-		AuthzRevokedEventCategorySignal,
-		AuthzRevokedEventCategoryPolicy,
-		AuthzRevokedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventCategoryRequest:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAuth:
-		return []byte(s), nil
-	case AuthzRevokedEventCategorySession:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAdmin:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryEntity:
-		return []byte(s), nil
-	case AuthzRevokedEventCategorySignal:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryPolicy:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventCategory(data) {
-	case AuthzRevokedEventCategoryRequest:
-		*s = AuthzRevokedEventCategoryRequest
-		return nil
-	case AuthzRevokedEventCategoryAuth:
-		*s = AuthzRevokedEventCategoryAuth
-		return nil
-	case AuthzRevokedEventCategorySession:
-		*s = AuthzRevokedEventCategorySession
-		return nil
-	case AuthzRevokedEventCategoryAdmin:
-		*s = AuthzRevokedEventCategoryAdmin
-		return nil
-	case AuthzRevokedEventCategoryEntity:
-		*s = AuthzRevokedEventCategoryEntity
-		return nil
-	case AuthzRevokedEventCategorySignal:
-		*s = AuthzRevokedEventCategorySignal
-		return nil
-	case AuthzRevokedEventCategoryPolicy:
-		*s = AuthzRevokedEventCategoryPolicy
-		return nil
-	case AuthzRevokedEventCategoryAuthz:
-		*s = AuthzRevokedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type AuthzRevokedEventDelegationType string
-
-const (
-	AuthzRevokedEventDelegationTypeDirect    AuthzRevokedEventDelegationType = "direct"
-	AuthzRevokedEventDelegationTypeDelegated AuthzRevokedEventDelegationType = "delegated"
-	AuthzRevokedEventDelegationTypePatShared AuthzRevokedEventDelegationType = "pat_shared"
-	AuthzRevokedEventDelegationTypeExchanged AuthzRevokedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all AuthzRevokedEventDelegationType values.
-func (AuthzRevokedEventDelegationType) AllValues() []AuthzRevokedEventDelegationType {
-	return []AuthzRevokedEventDelegationType{
-		AuthzRevokedEventDelegationTypeDirect,
-		AuthzRevokedEventDelegationTypeDelegated,
-		AuthzRevokedEventDelegationTypePatShared,
-		AuthzRevokedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventDelegationType(data) {
-	case AuthzRevokedEventDelegationTypeDirect:
-		*s = AuthzRevokedEventDelegationTypeDirect
-		return nil
-	case AuthzRevokedEventDelegationTypeDelegated:
-		*s = AuthzRevokedEventDelegationTypeDelegated
-		return nil
-	case AuthzRevokedEventDelegationTypePatShared:
-		*s = AuthzRevokedEventDelegationTypePatShared
-		return nil
-	case AuthzRevokedEventDelegationTypeExchanged:
-		*s = AuthzRevokedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // BadRequestResponse represents sum type.
 type BadRequestResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -14843,7 +13961,6 @@ func (*BadRequestResponse) getAuthAttemptRes()             {}
 func (*BadRequestResponse) getBrandingRes()                {}
 func (*BadRequestResponse) getDelegationRes()              {}
 func (*BadRequestResponse) getDeploymentRes()              {}
-func (*BadRequestResponse) getGrantRes()                   {}
 func (*BadRequestResponse) getIdpRes()                     {}
 func (*BadRequestResponse) getIdpRevisionRes()             {}
 func (*BadRequestResponse) getInvitationRes()              {}
@@ -14861,9 +13978,11 @@ func (*BadRequestResponse) getProjectClaimWindowRes()      {}
 func (*BadRequestResponse) getProjectRes()                 {}
 func (*BadRequestResponse) getReadyRes()                   {}
 func (*BadRequestResponse) getReleaseRes()                 {}
+func (*BadRequestResponse) getRoleAssignmentRes()          {}
 func (*BadRequestResponse) getSchemaRes()                  {}
 func (*BadRequestResponse) getSessionRes()                 {}
 func (*BadRequestResponse) getTeamRes()                    {}
+func (*BadRequestResponse) getTeamRoleRes()                {}
 func (*BadRequestResponse) getUserPasswordStateRes()       {}
 func (*BadRequestResponse) getUserRes()                    {}
 func (*BadRequestResponse) getVariableRes()                {}
@@ -16768,6 +15887,7 @@ func (*BuildReleaseCreated) buildReleaseRes() {}
 type BuildReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  BuildReleaseForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -16777,9 +15897,15 @@ type BuildReleaseForbiddenType string
 
 // Possible values for BuildReleaseForbiddenType.
 const (
+	AuthProjectMismatchBuildReleaseForbidden   BuildReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientBuildReleaseForbidden BuildReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedBuildReleaseForbidden   BuildReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether BuildReleaseForbidden is AuthProjectMismatch.
+func (s BuildReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchBuildReleaseForbidden
+}
 
 // IsAuthScopeInsufficient reports whether BuildReleaseForbidden is AuthScopeInsufficient.
 func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
@@ -16789,6 +15915,27 @@ func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether BuildReleaseForbidden is RelPermissionDenied.
 func (s BuildReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedBuildReleaseForbidden
+}
+
+// SetAuthProjectMismatch sets BuildReleaseForbidden to AuthProjectMismatch.
+func (s *BuildReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchBuildReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if BuildReleaseForbidden is AuthProjectMismatch.
+func (s BuildReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchBuildReleaseForbidden returns new BuildReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchBuildReleaseForbidden(v AuthProjectMismatch) BuildReleaseForbidden {
+	var s BuildReleaseForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets BuildReleaseForbidden to AuthScopeInsufficient.
@@ -17252,6 +16399,7 @@ type CancelInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CancelInvitationForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -17262,6 +16410,7 @@ type CancelInvitationForbiddenType string
 // Possible values for CancelInvitationForbiddenType.
 const (
 	AuthCsrfInvalidCancelInvitationForbidden       CancelInvitationForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCancelInvitationForbidden   CancelInvitationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCancelInvitationForbidden CancelInvitationForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedCancelInvitationForbidden   CancelInvitationForbiddenType = "inv.permission_denied"
 )
@@ -17269,6 +16418,11 @@ const (
 // IsAuthCsrfInvalid reports whether CancelInvitationForbidden is AuthCsrfInvalid.
 func (s CancelInvitationForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCancelInvitationForbidden
+}
+
+// IsAuthProjectMismatch reports whether CancelInvitationForbidden is AuthProjectMismatch.
+func (s CancelInvitationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCancelInvitationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CancelInvitationForbidden is AuthScopeInsufficient.
@@ -17299,6 +16453,27 @@ func (s CancelInvitationForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidCancelInvitationForbidden(v AuthCsrfInvalid) CancelInvitationForbidden {
 	var s CancelInvitationForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CancelInvitationForbidden to AuthProjectMismatch.
+func (s *CancelInvitationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCancelInvitationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CancelInvitationForbidden is AuthProjectMismatch.
+func (s CancelInvitationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCancelInvitationForbidden returns new CancelInvitationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCancelInvitationForbidden(v AuthProjectMismatch) CancelInvitationForbidden {
+	var s CancelInvitationForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -20149,6 +19324,7 @@ func (*CompleteUserPasskeyRegistrationConflict) completeUserPasskeyRegistrationR
 type CompleteUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CompleteUserPasskeyRegistrationForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -20158,9 +19334,15 @@ type CompleteUserPasskeyRegistrationForbiddenType string
 
 // Possible values for CompleteUserPasskeyRegistrationForbiddenType.
 const (
+	AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden  CompleteUserPasskeyRegistrationForbiddenType = "auth.project_mismatch"
 	UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden CompleteUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCompleteUserPasskeyRegistrationForbidden    CompleteUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether CompleteUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CompleteUserPasskeyRegistrationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
+}
 
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationForbidden is UserPermissionDenied.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
@@ -20170,6 +19352,27 @@ func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool 
 // IsUserRootProtected reports whether CompleteUserPasskeyRegistrationForbidden is UserRootProtected.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedCompleteUserPasskeyRegistrationForbidden
+}
+
+// SetAuthProjectMismatch sets CompleteUserPasskeyRegistrationForbidden to AuthProjectMismatch.
+func (s *CompleteUserPasskeyRegistrationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CompleteUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CompleteUserPasskeyRegistrationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCompleteUserPasskeyRegistrationForbidden returns new CompleteUserPasskeyRegistrationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCompleteUserPasskeyRegistrationForbidden(v AuthProjectMismatch) CompleteUserPasskeyRegistrationForbidden {
+	var s CompleteUserPasskeyRegistrationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetUserPermissionDenied sets CompleteUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -21193,6 +20396,77 @@ func NewAttInvalidStateCreateAuthAttemptChallengeConflict(v AttInvalidState) Cre
 
 func (*CreateAuthAttemptChallengeConflict) createAuthAttemptChallengeRes() {}
 
+// CreateAuthAttemptChallengeForbidden represents sum type.
+type CreateAuthAttemptChallengeForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                CreateAuthAttemptChallengeForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// CreateAuthAttemptChallengeForbiddenType is oneOf type of CreateAuthAttemptChallengeForbidden.
+type CreateAuthAttemptChallengeForbiddenType string
+
+// Possible values for CreateAuthAttemptChallengeForbiddenType.
+const (
+	AuthProjectMismatchCreateAuthAttemptChallengeForbidden CreateAuthAttemptChallengeForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateAuthAttemptChallengeForbidden        CreateAuthAttemptChallengeForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether CreateAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptChallengeForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateAuthAttemptChallengeForbidden
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptChallengeForbidden is ProjMismatch.
+func (s CreateAuthAttemptChallengeForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptChallengeForbidden
+}
+
+// SetAuthProjectMismatch sets CreateAuthAttemptChallengeForbidden to AuthProjectMismatch.
+func (s *CreateAuthAttemptChallengeForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateAuthAttemptChallengeForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptChallengeForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateAuthAttemptChallengeForbidden returns new CreateAuthAttemptChallengeForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateAuthAttemptChallengeForbidden(v AuthProjectMismatch) CreateAuthAttemptChallengeForbidden {
+	var s CreateAuthAttemptChallengeForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets CreateAuthAttemptChallengeForbidden to ProjMismatch.
+func (s *CreateAuthAttemptChallengeForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptChallengeForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptChallengeForbidden is ProjMismatch.
+func (s CreateAuthAttemptChallengeForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptChallengeForbidden returns new CreateAuthAttemptChallengeForbidden from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptChallengeForbidden(v ProjMismatch) CreateAuthAttemptChallengeForbidden {
+	var s CreateAuthAttemptChallengeForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*CreateAuthAttemptChallengeForbidden) createAuthAttemptChallengeRes() {}
+
 // CreateAuthAttemptChallengeNotFound represents sum type.
 type CreateAuthAttemptChallengeNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -21310,8 +20584,9 @@ func (*CreateAuthAttemptConflict) createAuthAttemptRes() {}
 // CreateAuthAttemptForbidden represents sum type.
 type CreateAuthAttemptForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         CreateAuthAttemptForbiddenType
-	ProjMismatch ProjMismatch
+	Type                CreateAuthAttemptForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
 }
 
 // CreateAuthAttemptForbiddenType is oneOf type of CreateAuthAttemptForbidden.
@@ -21319,12 +20594,39 @@ type CreateAuthAttemptForbiddenType string
 
 // Possible values for CreateAuthAttemptForbiddenType.
 const (
-	ProjMismatchCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.mismatch"
+	AuthProjectMismatchCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateAuthAttemptForbidden        CreateAuthAttemptForbiddenType = "proj.mismatch"
 )
+
+// IsAuthProjectMismatch reports whether CreateAuthAttemptForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateAuthAttemptForbidden
+}
 
 // IsProjMismatch reports whether CreateAuthAttemptForbidden is ProjMismatch.
 func (s CreateAuthAttemptForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchCreateAuthAttemptForbidden
+}
+
+// SetAuthProjectMismatch sets CreateAuthAttemptForbidden to AuthProjectMismatch.
+func (s *CreateAuthAttemptForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateAuthAttemptForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateAuthAttemptForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateAuthAttemptForbidden(v AuthProjectMismatch) CreateAuthAttemptForbidden {
+	var s CreateAuthAttemptForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjMismatch sets CreateAuthAttemptForbidden to ProjMismatch.
@@ -21424,10 +20726,11 @@ func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes() {}
 // CreateAuthAttemptHandoffConflict represents sum type.
 type CreateAuthAttemptHandoffConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                CreateAuthAttemptHandoffConflictType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
-	AttNotCompleted     AttNotCompleted
+	Type                               CreateAuthAttemptHandoffConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 }
 
 // CreateAuthAttemptHandoffConflictType is oneOf type of CreateAuthAttemptHandoffConflict.
@@ -21435,9 +20738,10 @@ type CreateAuthAttemptHandoffConflictType string
 
 // Possible values for CreateAuthAttemptHandoffConflictType.
 const (
-	AttAlreadyHandedOffCreateAuthAttemptHandoffConflict CreateAuthAttemptHandoffConflictType = "att.already_handed_off"
-	AttInvalidStateCreateAuthAttemptHandoffConflict     CreateAuthAttemptHandoffConflictType = "att.invalid_state"
-	AttNotCompletedCreateAuthAttemptHandoffConflict     CreateAuthAttemptHandoffConflictType = "att.not_completed"
+	AttAlreadyHandedOffCreateAuthAttemptHandoffConflict                CreateAuthAttemptHandoffConflictType = "att.already_handed_off"
+	AttInvalidStateCreateAuthAttemptHandoffConflict                    CreateAuthAttemptHandoffConflictType = "att.invalid_state"
+	AttNotCompletedCreateAuthAttemptHandoffConflict                    CreateAuthAttemptHandoffConflictType = "att.not_completed"
+	AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict CreateAuthAttemptHandoffConflictType = "att.unmet_authentication_requirements"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateAuthAttemptHandoffConflict is AttAlreadyHandedOff.
@@ -21453,6 +20757,11 @@ func (s CreateAuthAttemptHandoffConflict) IsAttInvalidState() bool {
 // IsAttNotCompleted reports whether CreateAuthAttemptHandoffConflict is AttNotCompleted.
 func (s CreateAuthAttemptHandoffConflict) IsAttNotCompleted() bool {
 	return s.Type == AttNotCompletedCreateAuthAttemptHandoffConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateAuthAttemptHandoffConflict is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptHandoffConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict
 }
 
 // SetAttAlreadyHandedOff sets CreateAuthAttemptHandoffConflict to AttAlreadyHandedOff.
@@ -21518,7 +20827,99 @@ func NewAttNotCompletedCreateAuthAttemptHandoffConflict(v AttNotCompleted) Creat
 	return s
 }
 
+// SetAttUnmetAuthenticationRequirements sets CreateAuthAttemptHandoffConflict to AttUnmetAuthenticationRequirements.
+func (s *CreateAuthAttemptHandoffConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateAuthAttemptHandoffConflict is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptHandoffConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict returns new CreateAuthAttemptHandoffConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict(v AttUnmetAuthenticationRequirements) CreateAuthAttemptHandoffConflict {
+	var s CreateAuthAttemptHandoffConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
 func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes() {}
+
+// CreateAuthAttemptHandoffForbidden represents sum type.
+type CreateAuthAttemptHandoffForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                CreateAuthAttemptHandoffForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// CreateAuthAttemptHandoffForbiddenType is oneOf type of CreateAuthAttemptHandoffForbidden.
+type CreateAuthAttemptHandoffForbiddenType string
+
+// Possible values for CreateAuthAttemptHandoffForbiddenType.
+const (
+	AuthProjectMismatchCreateAuthAttemptHandoffForbidden CreateAuthAttemptHandoffForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateAuthAttemptHandoffForbidden        CreateAuthAttemptHandoffForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether CreateAuthAttemptHandoffForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptHandoffForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateAuthAttemptHandoffForbidden
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptHandoffForbidden is ProjMismatch.
+func (s CreateAuthAttemptHandoffForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptHandoffForbidden
+}
+
+// SetAuthProjectMismatch sets CreateAuthAttemptHandoffForbidden to AuthProjectMismatch.
+func (s *CreateAuthAttemptHandoffForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateAuthAttemptHandoffForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateAuthAttemptHandoffForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptHandoffForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateAuthAttemptHandoffForbidden returns new CreateAuthAttemptHandoffForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateAuthAttemptHandoffForbidden(v AuthProjectMismatch) CreateAuthAttemptHandoffForbidden {
+	var s CreateAuthAttemptHandoffForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets CreateAuthAttemptHandoffForbidden to ProjMismatch.
+func (s *CreateAuthAttemptHandoffForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptHandoffForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptHandoffForbidden is ProjMismatch.
+func (s CreateAuthAttemptHandoffForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptHandoffForbidden returns new CreateAuthAttemptHandoffForbidden from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptHandoffForbidden(v ProjMismatch) CreateAuthAttemptHandoffForbidden {
+	var s CreateAuthAttemptHandoffForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*CreateAuthAttemptHandoffForbidden) createAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffNotFound represents sum type.
 type CreateAuthAttemptHandoffNotFound struct {
@@ -21736,18 +21137,12 @@ func (*CreateAuthAttemptNotFound) createAuthAttemptRes() {}
 // Request to create an authentication attempt.
 // Ref: #
 type CreateAuthAttemptRequest struct {
-	ProjectID      ProjectID         `json:"project_id"`
 	ChallengeNonce OptChallengeNonce `json:"challenge_nonce"`
 	// Optional. If provided, this attempt adds factors to an existing session (step-up authentication). If
 	// omitted, a new session is created implicitly when the handoff is exchanged. Requires
 	// `session_token`.
 	SessionID    OptNilSessionID      `json:"session_id"`
 	SessionToken OptSessionProofToken `json:"session_token"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateAuthAttemptRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetChallengeNonce returns the value of ChallengeNonce.
@@ -21763,11 +21158,6 @@ func (s *CreateAuthAttemptRequest) GetSessionID() OptNilSessionID {
 // GetSessionToken returns the value of SessionToken.
 func (s *CreateAuthAttemptRequest) GetSessionToken() OptSessionProofToken {
 	return s.SessionToken
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateAuthAttemptRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetChallengeNonce sets the value of ChallengeNonce.
@@ -21979,6 +21369,7 @@ type CreateDeploymentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateDeploymentForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 	ProjOriginNotAllowed  ProjOriginNotAllowed
@@ -21990,6 +21381,7 @@ type CreateDeploymentForbiddenType string
 // Possible values for CreateDeploymentForbiddenType.
 const (
 	AuthCsrfInvalidCreateDeploymentForbidden       CreateDeploymentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateDeploymentForbidden   CreateDeploymentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateDeploymentForbidden CreateDeploymentForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedCreateDeploymentForbidden   CreateDeploymentForbiddenType = "dep.permission_denied"
 	ProjOriginNotAllowedCreateDeploymentForbidden  CreateDeploymentForbiddenType = "proj.origin_not_allowed"
@@ -21998,6 +21390,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateDeploymentForbidden is AuthCsrfInvalid.
 func (s CreateDeploymentForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateDeploymentForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateDeploymentForbidden is AuthProjectMismatch.
+func (s CreateDeploymentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateDeploymentForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateDeploymentForbidden is AuthScopeInsufficient.
@@ -22033,6 +21430,27 @@ func (s CreateDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidCreateDeploymentForbidden(v AuthCsrfInvalid) CreateDeploymentForbidden {
 	var s CreateDeploymentForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateDeploymentForbidden to AuthProjectMismatch.
+func (s *CreateDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateDeploymentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateDeploymentForbidden is AuthProjectMismatch.
+func (s CreateDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateDeploymentForbidden(v AuthProjectMismatch) CreateDeploymentForbidden {
+	var s CreateDeploymentForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -22699,14 +22117,8 @@ func (*CreateFlowConflict) createFlowRes() {}
 // The request body for creating a flow definition.
 // Ref: #
 type CreateFlowDefinitionRequest struct {
-	ProjectID      ProjectID      `json:"project_id"`
 	SchemaURI      OptSchemaURI   `json:"schema_uri"`
 	FlowDefinition FlowDefinition `json:"flow_definition"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetSchemaURI returns the value of SchemaURI.
@@ -22717,11 +22129,6 @@ func (s *CreateFlowDefinitionRequest) GetSchemaURI() OptSchemaURI {
 // GetFlowDefinition returns the value of FlowDefinition.
 func (s *CreateFlowDefinitionRequest) GetFlowDefinition() FlowDefinition {
 	return s.FlowDefinition
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetSchemaURI sets the value of SchemaURI.
@@ -23140,7 +22547,6 @@ func (*CreateFlowNotFound) createFlowRes() {}
 // The request body for starting a flow.
 // Ref: #
 type CreateFlowRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// What the user is doing. It selects the entry step the flow definition lists for this purpose.
 	Purpose CreateFlowRequestPurpose `json:"purpose"`
 	// Name of a specific flow definition to use. When omitted, the server selects the best-matching
@@ -23210,11 +22616,6 @@ type CreateFlowRequest struct {
 	Hint        OptFlowHint `json:"hint"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetPurpose returns the value of Purpose.
 func (s *CreateFlowRequest) GetPurpose() CreateFlowRequestPurpose {
 	return s.Purpose
@@ -23263,11 +22664,6 @@ func (s *CreateFlowRequest) GetRedirectURI() OptString {
 // GetHint returns the value of Hint.
 func (s *CreateFlowRequest) GetHint() OptFlowHint {
 	return s.Hint
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetPurpose sets the value of Purpose.
@@ -23384,453 +22780,6 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// CreateGrantAccepted is response for CreateGrant operation.
-type CreateGrantAccepted struct{}
-
-func (*CreateGrantAccepted) createGrantRes() {}
-
-// CreateGrantBadRequest represents sum type.
-type CreateGrantBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         CreateGrantBadRequestType
-	EvtInvalid   EvtInvalid
-	GrantInvalid GrantInvalid
-	ReqInvalid   ReqInvalid
-}
-
-// CreateGrantBadRequestType is oneOf type of CreateGrantBadRequest.
-type CreateGrantBadRequestType string
-
-// Possible values for CreateGrantBadRequestType.
-const (
-	EvtInvalidCreateGrantBadRequest   CreateGrantBadRequestType = "evt.invalid"
-	GrantInvalidCreateGrantBadRequest CreateGrantBadRequestType = "grant.invalid"
-	ReqInvalidCreateGrantBadRequest   CreateGrantBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether CreateGrantBadRequest is EvtInvalid.
-func (s CreateGrantBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidCreateGrantBadRequest }
-
-// IsGrantInvalid reports whether CreateGrantBadRequest is GrantInvalid.
-func (s CreateGrantBadRequest) IsGrantInvalid() bool {
-	return s.Type == GrantInvalidCreateGrantBadRequest
-}
-
-// IsReqInvalid reports whether CreateGrantBadRequest is ReqInvalid.
-func (s CreateGrantBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidCreateGrantBadRequest }
-
-// SetEvtInvalid sets CreateGrantBadRequest to EvtInvalid.
-func (s *CreateGrantBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidCreateGrantBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if CreateGrantBadRequest is EvtInvalid.
-func (s CreateGrantBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidCreateGrantBadRequest returns new CreateGrantBadRequest from EvtInvalid.
-func NewEvtInvalidCreateGrantBadRequest(v EvtInvalid) CreateGrantBadRequest {
-	var s CreateGrantBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetGrantInvalid sets CreateGrantBadRequest to GrantInvalid.
-func (s *CreateGrantBadRequest) SetGrantInvalid(v GrantInvalid) {
-	s.Type = GrantInvalidCreateGrantBadRequest
-	s.GrantInvalid = v
-}
-
-// GetGrantInvalid returns GrantInvalid and true boolean if CreateGrantBadRequest is GrantInvalid.
-func (s CreateGrantBadRequest) GetGrantInvalid() (v GrantInvalid, ok bool) {
-	if !s.IsGrantInvalid() {
-		return v, false
-	}
-	return s.GrantInvalid, true
-}
-
-// NewGrantInvalidCreateGrantBadRequest returns new CreateGrantBadRequest from GrantInvalid.
-func NewGrantInvalidCreateGrantBadRequest(v GrantInvalid) CreateGrantBadRequest {
-	var s CreateGrantBadRequest
-	s.SetGrantInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets CreateGrantBadRequest to ReqInvalid.
-func (s *CreateGrantBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidCreateGrantBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if CreateGrantBadRequest is ReqInvalid.
-func (s CreateGrantBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidCreateGrantBadRequest returns new CreateGrantBadRequest from ReqInvalid.
-func NewReqInvalidCreateGrantBadRequest(v ReqInvalid) CreateGrantBadRequest {
-	var s CreateGrantBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*CreateGrantBadRequest) createGrantRes() {}
-
-// CreateGrantConflict represents sum type.
-type CreateGrantConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               CreateGrantConflictType
-	GrantAlreadyExists GrantAlreadyExists
-}
-
-// CreateGrantConflictType is oneOf type of CreateGrantConflict.
-type CreateGrantConflictType string
-
-// Possible values for CreateGrantConflictType.
-const (
-	GrantAlreadyExistsCreateGrantConflict CreateGrantConflictType = "grant.already_exists"
-)
-
-// IsGrantAlreadyExists reports whether CreateGrantConflict is GrantAlreadyExists.
-func (s CreateGrantConflict) IsGrantAlreadyExists() bool {
-	return s.Type == GrantAlreadyExistsCreateGrantConflict
-}
-
-// SetGrantAlreadyExists sets CreateGrantConflict to GrantAlreadyExists.
-func (s *CreateGrantConflict) SetGrantAlreadyExists(v GrantAlreadyExists) {
-	s.Type = GrantAlreadyExistsCreateGrantConflict
-	s.GrantAlreadyExists = v
-}
-
-// GetGrantAlreadyExists returns GrantAlreadyExists and true boolean if CreateGrantConflict is GrantAlreadyExists.
-func (s CreateGrantConflict) GetGrantAlreadyExists() (v GrantAlreadyExists, ok bool) {
-	if !s.IsGrantAlreadyExists() {
-		return v, false
-	}
-	return s.GrantAlreadyExists, true
-}
-
-// NewGrantAlreadyExistsCreateGrantConflict returns new CreateGrantConflict from GrantAlreadyExists.
-func NewGrantAlreadyExistsCreateGrantConflict(v GrantAlreadyExists) CreateGrantConflict {
-	var s CreateGrantConflict
-	s.SetGrantAlreadyExists(v)
-	return s
-}
-
-func (*CreateGrantConflict) createGrantRes() {}
-
-// CreateGrantForbidden represents sum type.
-type CreateGrantForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  CreateGrantForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
-	GrantProjectUnclaimed GrantProjectUnclaimed
-}
-
-// CreateGrantForbiddenType is oneOf type of CreateGrantForbidden.
-type CreateGrantForbiddenType string
-
-// Possible values for CreateGrantForbiddenType.
-const (
-	AuthCsrfInvalidCreateGrantForbidden       CreateGrantForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientCreateGrantForbidden CreateGrantForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedCreateGrantForbidden CreateGrantForbiddenType = "grant.permission_denied"
-	GrantProjectUnclaimedCreateGrantForbidden CreateGrantForbiddenType = "grant.project_unclaimed"
-)
-
-// IsAuthCsrfInvalid reports whether CreateGrantForbidden is AuthCsrfInvalid.
-func (s CreateGrantForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidCreateGrantForbidden
-}
-
-// IsAuthScopeInsufficient reports whether CreateGrantForbidden is AuthScopeInsufficient.
-func (s CreateGrantForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateGrantForbidden
-}
-
-// IsGrantPermissionDenied reports whether CreateGrantForbidden is GrantPermissionDenied.
-func (s CreateGrantForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedCreateGrantForbidden
-}
-
-// IsGrantProjectUnclaimed reports whether CreateGrantForbidden is GrantProjectUnclaimed.
-func (s CreateGrantForbidden) IsGrantProjectUnclaimed() bool {
-	return s.Type == GrantProjectUnclaimedCreateGrantForbidden
-}
-
-// SetAuthCsrfInvalid sets CreateGrantForbidden to AuthCsrfInvalid.
-func (s *CreateGrantForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidCreateGrantForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateGrantForbidden is AuthCsrfInvalid.
-func (s CreateGrantForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidCreateGrantForbidden returns new CreateGrantForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidCreateGrantForbidden(v AuthCsrfInvalid) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateGrantForbidden to AuthScopeInsufficient.
-func (s *CreateGrantForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateGrantForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateGrantForbidden is AuthScopeInsufficient.
-func (s CreateGrantForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateGrantForbidden returns new CreateGrantForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateGrantForbidden(v AuthScopeInsufficient) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets CreateGrantForbidden to GrantPermissionDenied.
-func (s *CreateGrantForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedCreateGrantForbidden
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if CreateGrantForbidden is GrantPermissionDenied.
-func (s CreateGrantForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedCreateGrantForbidden returns new CreateGrantForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedCreateGrantForbidden(v GrantPermissionDenied) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetGrantProjectUnclaimed sets CreateGrantForbidden to GrantProjectUnclaimed.
-func (s *CreateGrantForbidden) SetGrantProjectUnclaimed(v GrantProjectUnclaimed) {
-	s.Type = GrantProjectUnclaimedCreateGrantForbidden
-	s.GrantProjectUnclaimed = v
-}
-
-// GetGrantProjectUnclaimed returns GrantProjectUnclaimed and true boolean if CreateGrantForbidden is GrantProjectUnclaimed.
-func (s CreateGrantForbidden) GetGrantProjectUnclaimed() (v GrantProjectUnclaimed, ok bool) {
-	if !s.IsGrantProjectUnclaimed() {
-		return v, false
-	}
-	return s.GrantProjectUnclaimed, true
-}
-
-// NewGrantProjectUnclaimedCreateGrantForbidden returns new CreateGrantForbidden from GrantProjectUnclaimed.
-func NewGrantProjectUnclaimedCreateGrantForbidden(v GrantProjectUnclaimed) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetGrantProjectUnclaimed(v)
-	return s
-}
-
-func (*CreateGrantForbidden) createGrantRes() {}
-
-// CreateGrantNotFound represents sum type.
-type CreateGrantNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                   CreateGrantNotFoundType
-	GrantNotFound          GrantNotFound
-	GrantPrincipalNotFound GrantPrincipalNotFound
-}
-
-// CreateGrantNotFoundType is oneOf type of CreateGrantNotFound.
-type CreateGrantNotFoundType string
-
-// Possible values for CreateGrantNotFoundType.
-const (
-	GrantNotFoundCreateGrantNotFound          CreateGrantNotFoundType = "grant.not_found"
-	GrantPrincipalNotFoundCreateGrantNotFound CreateGrantNotFoundType = "grant.principal_not_found"
-)
-
-// IsGrantNotFound reports whether CreateGrantNotFound is GrantNotFound.
-func (s CreateGrantNotFound) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundCreateGrantNotFound
-}
-
-// IsGrantPrincipalNotFound reports whether CreateGrantNotFound is GrantPrincipalNotFound.
-func (s CreateGrantNotFound) IsGrantPrincipalNotFound() bool {
-	return s.Type == GrantPrincipalNotFoundCreateGrantNotFound
-}
-
-// SetGrantNotFound sets CreateGrantNotFound to GrantNotFound.
-func (s *CreateGrantNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundCreateGrantNotFound
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if CreateGrantNotFound is GrantNotFound.
-func (s CreateGrantNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundCreateGrantNotFound returns new CreateGrantNotFound from GrantNotFound.
-func NewGrantNotFoundCreateGrantNotFound(v GrantNotFound) CreateGrantNotFound {
-	var s CreateGrantNotFound
-	s.SetGrantNotFound(v)
-	return s
-}
-
-// SetGrantPrincipalNotFound sets CreateGrantNotFound to GrantPrincipalNotFound.
-func (s *CreateGrantNotFound) SetGrantPrincipalNotFound(v GrantPrincipalNotFound) {
-	s.Type = GrantPrincipalNotFoundCreateGrantNotFound
-	s.GrantPrincipalNotFound = v
-}
-
-// GetGrantPrincipalNotFound returns GrantPrincipalNotFound and true boolean if CreateGrantNotFound is GrantPrincipalNotFound.
-func (s CreateGrantNotFound) GetGrantPrincipalNotFound() (v GrantPrincipalNotFound, ok bool) {
-	if !s.IsGrantPrincipalNotFound() {
-		return v, false
-	}
-	return s.GrantPrincipalNotFound, true
-}
-
-// NewGrantPrincipalNotFoundCreateGrantNotFound returns new CreateGrantNotFound from GrantPrincipalNotFound.
-func NewGrantPrincipalNotFoundCreateGrantNotFound(v GrantPrincipalNotFound) CreateGrantNotFound {
-	var s CreateGrantNotFound
-	s.SetGrantPrincipalNotFound(v)
-	return s
-}
-
-func (*CreateGrantNotFound) createGrantRes() {}
-
-// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
-// are `relation` and optional `expires_at`. Sending both locators or neither is `grant.invalid`.
-// Ref: #
-type CreateGrantRequest struct {
-	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
-	Relation CreateGrantRequestRelation `json:"relation"`
-	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
-	// binding: delete the grant before creating the same principal and relation again.
-	ExpiresAt OptDateTime `json:"expires_at"`
-	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `team`.
-	User OptUserLocator `json:"user"`
-	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `user`.
-	Team OptTeamLocator `json:"team"`
-}
-
-// GetRelation returns the value of Relation.
-func (s *CreateGrantRequest) GetRelation() CreateGrantRequestRelation {
-	return s.Relation
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *CreateGrantRequest) GetExpiresAt() OptDateTime {
-	return s.ExpiresAt
-}
-
-// GetUser returns the value of User.
-func (s *CreateGrantRequest) GetUser() OptUserLocator {
-	return s.User
-}
-
-// GetTeam returns the value of Team.
-func (s *CreateGrantRequest) GetTeam() OptTeamLocator {
-	return s.Team
-}
-
-// SetRelation sets the value of Relation.
-func (s *CreateGrantRequest) SetRelation(val CreateGrantRequestRelation) {
-	s.Relation = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *CreateGrantRequest) SetExpiresAt(val OptDateTime) {
-	s.ExpiresAt = val
-}
-
-// SetUser sets the value of User.
-func (s *CreateGrantRequest) SetUser(val OptUserLocator) {
-	s.User = val
-}
-
-// SetTeam sets the value of Team.
-func (s *CreateGrantRequest) SetTeam(val OptTeamLocator) {
-	s.Team = val
-}
-
-// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
-type CreateGrantRequestRelation string
-
-const (
-	CreateGrantRequestRelationViewer CreateGrantRequestRelation = "viewer"
-	CreateGrantRequestRelationEditor CreateGrantRequestRelation = "editor"
-	CreateGrantRequestRelationAdmin  CreateGrantRequestRelation = "admin"
-)
-
-// AllValues returns all CreateGrantRequestRelation values.
-func (CreateGrantRequestRelation) AllValues() []CreateGrantRequestRelation {
-	return []CreateGrantRequestRelation{
-		CreateGrantRequestRelationViewer,
-		CreateGrantRequestRelationEditor,
-		CreateGrantRequestRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CreateGrantRequestRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case CreateGrantRequestRelationViewer:
-		return []byte(s), nil
-	case CreateGrantRequestRelationEditor:
-		return []byte(s), nil
-	case CreateGrantRequestRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CreateGrantRequestRelation) UnmarshalText(data []byte) error {
-	switch CreateGrantRequestRelation(data) {
-	case CreateGrantRequestRelationViewer:
-		*s = CreateGrantRequestRelationViewer
-		return nil
-	case CreateGrantRequestRelationEditor:
-		*s = CreateGrantRequestRelationEditor
-		return nil
-	case CreateGrantRequestRelationAdmin:
-		*s = CreateGrantRequestRelationAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -24060,6 +23009,7 @@ type CreateInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateInvitationForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -24070,6 +23020,7 @@ type CreateInvitationForbiddenType string
 // Possible values for CreateInvitationForbiddenType.
 const (
 	AuthCsrfInvalidCreateInvitationForbidden       CreateInvitationForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateInvitationForbidden   CreateInvitationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateInvitationForbidden CreateInvitationForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedCreateInvitationForbidden   CreateInvitationForbiddenType = "inv.permission_denied"
 )
@@ -24077,6 +23028,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateInvitationForbidden is AuthCsrfInvalid.
 func (s CreateInvitationForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateInvitationForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateInvitationForbidden is AuthProjectMismatch.
+func (s CreateInvitationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateInvitationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateInvitationForbidden is AuthScopeInsufficient.
@@ -24107,6 +23063,27 @@ func (s CreateInvitationForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidCreateInvitationForbidden(v AuthCsrfInvalid) CreateInvitationForbidden {
 	var s CreateInvitationForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateInvitationForbidden to AuthProjectMismatch.
+func (s *CreateInvitationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateInvitationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateInvitationForbidden is AuthProjectMismatch.
+func (s CreateInvitationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateInvitationForbidden returns new CreateInvitationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateInvitationForbidden(v AuthProjectMismatch) CreateInvitationForbidden {
+	var s CreateInvitationForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -25626,7 +24603,7 @@ type CreatePersonalAccessTokenResponse struct {
 	ID PersonalAccessTokenID `json:"id"`
 	// The name its owner gave it, to tell it from their others.
 	Name string `json:"name"`
-	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// The scopes it may be used with. They cap what its owner's roles allow and never grant anything
 	// themselves.
 	Scopes []string `json:"scopes"`
 	// When it was created.
@@ -26026,6 +25003,7 @@ func (*CreateProjectClaimBadRequest) createProjectClaimRes() {}
 type CreateProjectClaimForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateProjectClaimForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	ProjPermissionDenied ProjPermissionDenied
 }
 
@@ -26034,12 +25012,39 @@ type CreateProjectClaimForbiddenType string
 
 // Possible values for CreateProjectClaimForbiddenType.
 const (
+	AuthProjectMismatchCreateProjectClaimForbidden  CreateProjectClaimForbiddenType = "auth.project_mismatch"
 	ProjPermissionDeniedCreateProjectClaimForbidden CreateProjectClaimForbiddenType = "proj.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether CreateProjectClaimForbidden is AuthProjectMismatch.
+func (s CreateProjectClaimForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateProjectClaimForbidden
+}
 
 // IsProjPermissionDenied reports whether CreateProjectClaimForbidden is ProjPermissionDenied.
 func (s CreateProjectClaimForbidden) IsProjPermissionDenied() bool {
 	return s.Type == ProjPermissionDeniedCreateProjectClaimForbidden
+}
+
+// SetAuthProjectMismatch sets CreateProjectClaimForbidden to AuthProjectMismatch.
+func (s *CreateProjectClaimForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateProjectClaimForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateProjectClaimForbidden is AuthProjectMismatch.
+func (s CreateProjectClaimForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateProjectClaimForbidden returns new CreateProjectClaimForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateProjectClaimForbidden(v AuthProjectMismatch) CreateProjectClaimForbidden {
+	var s CreateProjectClaimForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjPermissionDenied sets CreateProjectClaimForbidden to ProjPermissionDenied.
@@ -26758,6 +25763,7 @@ func (*CreateReleaseCreated) createReleaseRes() {}
 type CreateReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateReleaseForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -26767,9 +25773,15 @@ type CreateReleaseForbiddenType string
 
 // Possible values for CreateReleaseForbiddenType.
 const (
+	AuthProjectMismatchCreateReleaseForbidden   CreateReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateReleaseForbidden CreateReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedCreateReleaseForbidden   CreateReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether CreateReleaseForbidden is AuthProjectMismatch.
+func (s CreateReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateReleaseForbidden
+}
 
 // IsAuthScopeInsufficient reports whether CreateReleaseForbidden is AuthScopeInsufficient.
 func (s CreateReleaseForbidden) IsAuthScopeInsufficient() bool {
@@ -26779,6 +25791,27 @@ func (s CreateReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether CreateReleaseForbidden is RelPermissionDenied.
 func (s CreateReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedCreateReleaseForbidden
+}
+
+// SetAuthProjectMismatch sets CreateReleaseForbidden to AuthProjectMismatch.
+func (s *CreateReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateReleaseForbidden is AuthProjectMismatch.
+func (s CreateReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateReleaseForbidden returns new CreateReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateReleaseForbidden(v AuthProjectMismatch) CreateReleaseForbidden {
+	var s CreateReleaseForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets CreateReleaseForbidden to AuthScopeInsufficient.
@@ -26999,6 +26032,485 @@ func (s *CreateReleaseRequest) SetGitDirty(val OptBool) {
 	s.GitDirty = val
 }
 
+// CreateRoleAssignmentAccepted is response for CreateRoleAssignment operation.
+type CreateRoleAssignmentAccepted struct{}
+
+func (*CreateRoleAssignmentAccepted) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentBadRequest represents sum type.
+type CreateRoleAssignmentBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  CreateRoleAssignmentBadRequestType
+	EvtInvalid            EvtInvalid
+	ReqInvalid            ReqInvalid
+	RoleAssignmentInvalid RoleAssignmentInvalid
+}
+
+// CreateRoleAssignmentBadRequestType is oneOf type of CreateRoleAssignmentBadRequest.
+type CreateRoleAssignmentBadRequestType string
+
+// Possible values for CreateRoleAssignmentBadRequestType.
+const (
+	EvtInvalidCreateRoleAssignmentBadRequest            CreateRoleAssignmentBadRequestType = "evt.invalid"
+	ReqInvalidCreateRoleAssignmentBadRequest            CreateRoleAssignmentBadRequestType = "req.invalid"
+	RoleAssignmentInvalidCreateRoleAssignmentBadRequest CreateRoleAssignmentBadRequestType = "role_assignment.invalid"
+)
+
+// IsEvtInvalid reports whether CreateRoleAssignmentBadRequest is EvtInvalid.
+func (s CreateRoleAssignmentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateRoleAssignmentBadRequest
+}
+
+// IsReqInvalid reports whether CreateRoleAssignmentBadRequest is ReqInvalid.
+func (s CreateRoleAssignmentBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateRoleAssignmentBadRequest
+}
+
+// IsRoleAssignmentInvalid reports whether CreateRoleAssignmentBadRequest is RoleAssignmentInvalid.
+func (s CreateRoleAssignmentBadRequest) IsRoleAssignmentInvalid() bool {
+	return s.Type == RoleAssignmentInvalidCreateRoleAssignmentBadRequest
+}
+
+// SetEvtInvalid sets CreateRoleAssignmentBadRequest to EvtInvalid.
+func (s *CreateRoleAssignmentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateRoleAssignmentBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateRoleAssignmentBadRequest is EvtInvalid.
+func (s CreateRoleAssignmentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateRoleAssignmentBadRequest returns new CreateRoleAssignmentBadRequest from EvtInvalid.
+func NewEvtInvalidCreateRoleAssignmentBadRequest(v EvtInvalid) CreateRoleAssignmentBadRequest {
+	var s CreateRoleAssignmentBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets CreateRoleAssignmentBadRequest to ReqInvalid.
+func (s *CreateRoleAssignmentBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateRoleAssignmentBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateRoleAssignmentBadRequest is ReqInvalid.
+func (s CreateRoleAssignmentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateRoleAssignmentBadRequest returns new CreateRoleAssignmentBadRequest from ReqInvalid.
+func NewReqInvalidCreateRoleAssignmentBadRequest(v ReqInvalid) CreateRoleAssignmentBadRequest {
+	var s CreateRoleAssignmentBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentInvalid sets CreateRoleAssignmentBadRequest to RoleAssignmentInvalid.
+func (s *CreateRoleAssignmentBadRequest) SetRoleAssignmentInvalid(v RoleAssignmentInvalid) {
+	s.Type = RoleAssignmentInvalidCreateRoleAssignmentBadRequest
+	s.RoleAssignmentInvalid = v
+}
+
+// GetRoleAssignmentInvalid returns RoleAssignmentInvalid and true boolean if CreateRoleAssignmentBadRequest is RoleAssignmentInvalid.
+func (s CreateRoleAssignmentBadRequest) GetRoleAssignmentInvalid() (v RoleAssignmentInvalid, ok bool) {
+	if !s.IsRoleAssignmentInvalid() {
+		return v, false
+	}
+	return s.RoleAssignmentInvalid, true
+}
+
+// NewRoleAssignmentInvalidCreateRoleAssignmentBadRequest returns new CreateRoleAssignmentBadRequest from RoleAssignmentInvalid.
+func NewRoleAssignmentInvalidCreateRoleAssignmentBadRequest(v RoleAssignmentInvalid) CreateRoleAssignmentBadRequest {
+	var s CreateRoleAssignmentBadRequest
+	s.SetRoleAssignmentInvalid(v)
+	return s
+}
+
+func (*CreateRoleAssignmentBadRequest) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentConflict represents sum type.
+type CreateRoleAssignmentConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        CreateRoleAssignmentConflictType
+	RoleAssignmentAlreadyExists RoleAssignmentAlreadyExists
+}
+
+// CreateRoleAssignmentConflictType is oneOf type of CreateRoleAssignmentConflict.
+type CreateRoleAssignmentConflictType string
+
+// Possible values for CreateRoleAssignmentConflictType.
+const (
+	RoleAssignmentAlreadyExistsCreateRoleAssignmentConflict CreateRoleAssignmentConflictType = "role_assignment.already_exists"
+)
+
+// IsRoleAssignmentAlreadyExists reports whether CreateRoleAssignmentConflict is RoleAssignmentAlreadyExists.
+func (s CreateRoleAssignmentConflict) IsRoleAssignmentAlreadyExists() bool {
+	return s.Type == RoleAssignmentAlreadyExistsCreateRoleAssignmentConflict
+}
+
+// SetRoleAssignmentAlreadyExists sets CreateRoleAssignmentConflict to RoleAssignmentAlreadyExists.
+func (s *CreateRoleAssignmentConflict) SetRoleAssignmentAlreadyExists(v RoleAssignmentAlreadyExists) {
+	s.Type = RoleAssignmentAlreadyExistsCreateRoleAssignmentConflict
+	s.RoleAssignmentAlreadyExists = v
+}
+
+// GetRoleAssignmentAlreadyExists returns RoleAssignmentAlreadyExists and true boolean if CreateRoleAssignmentConflict is RoleAssignmentAlreadyExists.
+func (s CreateRoleAssignmentConflict) GetRoleAssignmentAlreadyExists() (v RoleAssignmentAlreadyExists, ok bool) {
+	if !s.IsRoleAssignmentAlreadyExists() {
+		return v, false
+	}
+	return s.RoleAssignmentAlreadyExists, true
+}
+
+// NewRoleAssignmentAlreadyExistsCreateRoleAssignmentConflict returns new CreateRoleAssignmentConflict from RoleAssignmentAlreadyExists.
+func NewRoleAssignmentAlreadyExistsCreateRoleAssignmentConflict(v RoleAssignmentAlreadyExists) CreateRoleAssignmentConflict {
+	var s CreateRoleAssignmentConflict
+	s.SetRoleAssignmentAlreadyExists(v)
+	return s
+}
+
+func (*CreateRoleAssignmentConflict) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentForbidden represents sum type.
+type CreateRoleAssignmentForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           CreateRoleAssignmentForbiddenType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthProjectMismatch            AuthProjectMismatch
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	RoleAssignmentProjectUnclaimed RoleAssignmentProjectUnclaimed
+}
+
+// CreateRoleAssignmentForbiddenType is oneOf type of CreateRoleAssignmentForbidden.
+type CreateRoleAssignmentForbiddenType string
+
+// Possible values for CreateRoleAssignmentForbiddenType.
+const (
+	AuthCsrfInvalidCreateRoleAssignmentForbidden                CreateRoleAssignmentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateRoleAssignmentForbidden            CreateRoleAssignmentForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientCreateRoleAssignmentForbidden          CreateRoleAssignmentForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden CreateRoleAssignmentForbiddenType = "role_assignment.permission_denied"
+	RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden CreateRoleAssignmentForbiddenType = "role_assignment.project_unclaimed"
+)
+
+// IsAuthCsrfInvalid reports whether CreateRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s CreateRoleAssignmentForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateRoleAssignmentForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateRoleAssignmentForbidden is AuthProjectMismatch.
+func (s CreateRoleAssignmentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateRoleAssignmentForbidden
+}
+
+// IsAuthScopeInsufficient reports whether CreateRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s CreateRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateRoleAssignmentForbidden
+}
+
+// IsRoleAssignmentPermissionDenied reports whether CreateRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s CreateRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden
+}
+
+// IsRoleAssignmentProjectUnclaimed reports whether CreateRoleAssignmentForbidden is RoleAssignmentProjectUnclaimed.
+func (s CreateRoleAssignmentForbidden) IsRoleAssignmentProjectUnclaimed() bool {
+	return s.Type == RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden
+}
+
+// SetAuthCsrfInvalid sets CreateRoleAssignmentForbidden to AuthCsrfInvalid.
+func (s *CreateRoleAssignmentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateRoleAssignmentForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s CreateRoleAssignmentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateRoleAssignmentForbidden(v AuthCsrfInvalid) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateRoleAssignmentForbidden to AuthProjectMismatch.
+func (s *CreateRoleAssignmentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateRoleAssignmentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateRoleAssignmentForbidden is AuthProjectMismatch.
+func (s CreateRoleAssignmentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateRoleAssignmentForbidden(v AuthProjectMismatch) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateRoleAssignmentForbidden to AuthScopeInsufficient.
+func (s *CreateRoleAssignmentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateRoleAssignmentForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s CreateRoleAssignmentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateRoleAssignmentForbidden(v AuthScopeInsufficient) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets CreateRoleAssignmentForbidden to RoleAssignmentPermissionDenied.
+func (s *CreateRoleAssignmentForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if CreateRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s CreateRoleAssignmentForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden(v RoleAssignmentPermissionDenied) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetRoleAssignmentProjectUnclaimed sets CreateRoleAssignmentForbidden to RoleAssignmentProjectUnclaimed.
+func (s *CreateRoleAssignmentForbidden) SetRoleAssignmentProjectUnclaimed(v RoleAssignmentProjectUnclaimed) {
+	s.Type = RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden
+	s.RoleAssignmentProjectUnclaimed = v
+}
+
+// GetRoleAssignmentProjectUnclaimed returns RoleAssignmentProjectUnclaimed and true boolean if CreateRoleAssignmentForbidden is RoleAssignmentProjectUnclaimed.
+func (s CreateRoleAssignmentForbidden) GetRoleAssignmentProjectUnclaimed() (v RoleAssignmentProjectUnclaimed, ok bool) {
+	if !s.IsRoleAssignmentProjectUnclaimed() {
+		return v, false
+	}
+	return s.RoleAssignmentProjectUnclaimed, true
+}
+
+// NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from RoleAssignmentProjectUnclaimed.
+func NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden(v RoleAssignmentProjectUnclaimed) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetRoleAssignmentProjectUnclaimed(v)
+	return s
+}
+
+func (*CreateRoleAssignmentForbidden) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentNotFound represents sum type.
+type CreateRoleAssignmentNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                            CreateRoleAssignmentNotFoundType
+	RoleAssignmentNotFound          RoleAssignmentNotFound
+	RoleAssignmentPrincipalNotFound RoleAssignmentPrincipalNotFound
+}
+
+// CreateRoleAssignmentNotFoundType is oneOf type of CreateRoleAssignmentNotFound.
+type CreateRoleAssignmentNotFoundType string
+
+// Possible values for CreateRoleAssignmentNotFoundType.
+const (
+	RoleAssignmentNotFoundCreateRoleAssignmentNotFound          CreateRoleAssignmentNotFoundType = "role_assignment.not_found"
+	RoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound CreateRoleAssignmentNotFoundType = "role_assignment.principal_not_found"
+)
+
+// IsRoleAssignmentNotFound reports whether CreateRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s CreateRoleAssignmentNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundCreateRoleAssignmentNotFound
+}
+
+// IsRoleAssignmentPrincipalNotFound reports whether CreateRoleAssignmentNotFound is RoleAssignmentPrincipalNotFound.
+func (s CreateRoleAssignmentNotFound) IsRoleAssignmentPrincipalNotFound() bool {
+	return s.Type == RoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound
+}
+
+// SetRoleAssignmentNotFound sets CreateRoleAssignmentNotFound to RoleAssignmentNotFound.
+func (s *CreateRoleAssignmentNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundCreateRoleAssignmentNotFound
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if CreateRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s CreateRoleAssignmentNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundCreateRoleAssignmentNotFound returns new CreateRoleAssignmentNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundCreateRoleAssignmentNotFound(v RoleAssignmentNotFound) CreateRoleAssignmentNotFound {
+	var s CreateRoleAssignmentNotFound
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentPrincipalNotFound sets CreateRoleAssignmentNotFound to RoleAssignmentPrincipalNotFound.
+func (s *CreateRoleAssignmentNotFound) SetRoleAssignmentPrincipalNotFound(v RoleAssignmentPrincipalNotFound) {
+	s.Type = RoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound
+	s.RoleAssignmentPrincipalNotFound = v
+}
+
+// GetRoleAssignmentPrincipalNotFound returns RoleAssignmentPrincipalNotFound and true boolean if CreateRoleAssignmentNotFound is RoleAssignmentPrincipalNotFound.
+func (s CreateRoleAssignmentNotFound) GetRoleAssignmentPrincipalNotFound() (v RoleAssignmentPrincipalNotFound, ok bool) {
+	if !s.IsRoleAssignmentPrincipalNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentPrincipalNotFound, true
+}
+
+// NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound returns new CreateRoleAssignmentNotFound from RoleAssignmentPrincipalNotFound.
+func NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound(v RoleAssignmentPrincipalNotFound) CreateRoleAssignmentNotFound {
+	var s CreateRoleAssignmentNotFound
+	s.SetRoleAssignmentPrincipalNotFound(v)
+	return s
+}
+
+func (*CreateRoleAssignmentNotFound) createRoleAssignmentRes() {}
+
+// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
+// are `role` and optional `expires_at`. Sending both locators or neither is `role_assignment.invalid`.
+// Ref: #
+type CreateRoleAssignmentRequest struct {
+	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+	Role CreateRoleAssignmentRequestRole `json:"role"`
+	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
+	// binding: delete the role assignment before creating the same principal and role again.
+	ExpiresAt OptDateTime `json:"expires_at"`
+	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
+	// platform project when a platform project is configured. Mutually exclusive with `team`.
+	User OptUserLocator `json:"user"`
+	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
+	// platform project when a platform project is configured. Mutually exclusive with `user`.
+	Team OptTeamLocator `json:"team"`
+}
+
+// GetRole returns the value of Role.
+func (s *CreateRoleAssignmentRequest) GetRole() CreateRoleAssignmentRequestRole {
+	return s.Role
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreateRoleAssignmentRequest) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetUser returns the value of User.
+func (s *CreateRoleAssignmentRequest) GetUser() OptUserLocator {
+	return s.User
+}
+
+// GetTeam returns the value of Team.
+func (s *CreateRoleAssignmentRequest) GetTeam() OptTeamLocator {
+	return s.Team
+}
+
+// SetRole sets the value of Role.
+func (s *CreateRoleAssignmentRequest) SetRole(val CreateRoleAssignmentRequestRole) {
+	s.Role = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreateRoleAssignmentRequest) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetUser sets the value of User.
+func (s *CreateRoleAssignmentRequest) SetUser(val OptUserLocator) {
+	s.User = val
+}
+
+// SetTeam sets the value of Team.
+func (s *CreateRoleAssignmentRequest) SetTeam(val OptTeamLocator) {
+	s.Team = val
+}
+
+// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+type CreateRoleAssignmentRequestRole string
+
+const (
+	CreateRoleAssignmentRequestRoleViewer CreateRoleAssignmentRequestRole = "viewer"
+	CreateRoleAssignmentRequestRoleEditor CreateRoleAssignmentRequestRole = "editor"
+	CreateRoleAssignmentRequestRoleAdmin  CreateRoleAssignmentRequestRole = "admin"
+)
+
+// AllValues returns all CreateRoleAssignmentRequestRole values.
+func (CreateRoleAssignmentRequestRole) AllValues() []CreateRoleAssignmentRequestRole {
+	return []CreateRoleAssignmentRequestRole{
+		CreateRoleAssignmentRequestRoleViewer,
+		CreateRoleAssignmentRequestRoleEditor,
+		CreateRoleAssignmentRequestRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateRoleAssignmentRequestRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateRoleAssignmentRequestRoleViewer:
+		return []byte(s), nil
+	case CreateRoleAssignmentRequestRoleEditor:
+		return []byte(s), nil
+	case CreateRoleAssignmentRequestRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateRoleAssignmentRequestRole) UnmarshalText(data []byte) error {
+	switch CreateRoleAssignmentRequestRole(data) {
+	case CreateRoleAssignmentRequestRoleViewer:
+		*s = CreateRoleAssignmentRequestRoleViewer
+		return nil
+	case CreateRoleAssignmentRequestRoleEditor:
+		*s = CreateRoleAssignmentRequestRoleEditor
+		return nil
+	case CreateRoleAssignmentRequestRoleAdmin:
+		*s = CreateRoleAssignmentRequestRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // CreateSessionBadRequest represents sum type.
 type CreateSessionBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -27073,8 +26585,9 @@ func (*CreateSessionBadRequest) createSessionRes() {}
 // CreateSessionForbidden represents sum type.
 type CreateSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         CreateSessionForbiddenType
-	ProjMismatch ProjMismatch
+	Type                CreateSessionForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
 }
 
 // CreateSessionForbiddenType is oneOf type of CreateSessionForbidden.
@@ -27082,12 +26595,39 @@ type CreateSessionForbiddenType string
 
 // Possible values for CreateSessionForbiddenType.
 const (
-	ProjMismatchCreateSessionForbidden CreateSessionForbiddenType = "proj.mismatch"
+	AuthProjectMismatchCreateSessionForbidden CreateSessionForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateSessionForbidden        CreateSessionForbiddenType = "proj.mismatch"
 )
+
+// IsAuthProjectMismatch reports whether CreateSessionForbidden is AuthProjectMismatch.
+func (s CreateSessionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateSessionForbidden
+}
 
 // IsProjMismatch reports whether CreateSessionForbidden is ProjMismatch.
 func (s CreateSessionForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchCreateSessionForbidden
+}
+
+// SetAuthProjectMismatch sets CreateSessionForbidden to AuthProjectMismatch.
+func (s *CreateSessionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateSessionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateSessionForbidden is AuthProjectMismatch.
+func (s CreateSessionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateSessionForbidden returns new CreateSessionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateSessionForbidden(v AuthProjectMismatch) CreateSessionForbidden {
+	var s CreateSessionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjMismatch sets CreateSessionForbidden to ProjMismatch.
@@ -27327,25 +26867,14 @@ func (*CreateSessionInternalServerError) createSessionRes() {}
 // Request to create an anonymous session.
 // Ref: #
 type CreateSessionRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// Optional user agent / device context to attach to the session. Useful for correlating telemetry and
 	// device signals with the eventual authenticated session from the start.
 	UserAgent OptCreateSessionRequestUserAgent `json:"user_agent"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateSessionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetUserAgent returns the value of UserAgent.
 func (s *CreateSessionRequest) GetUserAgent() OptCreateSessionRequestUserAgent {
 	return s.UserAgent
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateSessionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetUserAgent sets the value of UserAgent.
@@ -27547,6 +27076,7 @@ type CreateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateTeamForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -27557,6 +27087,7 @@ type CreateTeamForbiddenType string
 // Possible values for CreateTeamForbiddenType.
 const (
 	AuthCsrfInvalidCreateTeamForbidden       CreateTeamForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateTeamForbidden   CreateTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateTeamForbidden CreateTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedCreateTeamForbidden  CreateTeamForbiddenType = "team.permission_denied"
 )
@@ -27564,6 +27095,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateTeamForbidden is AuthCsrfInvalid.
 func (s CreateTeamForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateTeamForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateTeamForbidden is AuthProjectMismatch.
+func (s CreateTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateTeamForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateTeamForbidden is AuthScopeInsufficient.
@@ -27594,6 +27130,27 @@ func (s CreateTeamForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidCreateTeamForbidden(v AuthCsrfInvalid) CreateTeamForbidden {
 	var s CreateTeamForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateTeamForbidden to AuthProjectMismatch.
+func (s *CreateTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateTeamForbidden is AuthProjectMismatch.
+func (s CreateTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateTeamForbidden returns new CreateTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateTeamForbidden(v AuthProjectMismatch) CreateTeamForbidden {
+	var s CreateTeamForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -27760,6 +27317,7 @@ type CreateTeamMembershipForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateTeamMembershipForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -27770,6 +27328,7 @@ type CreateTeamMembershipForbiddenType string
 // Possible values for CreateTeamMembershipForbiddenType.
 const (
 	AuthCsrfInvalidCreateTeamMembershipForbidden       CreateTeamMembershipForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateTeamMembershipForbidden   CreateTeamMembershipForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateTeamMembershipForbidden CreateTeamMembershipForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedCreateTeamMembershipForbidden  CreateTeamMembershipForbiddenType = "team.permission_denied"
 )
@@ -27777,6 +27336,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateTeamMembershipForbidden is AuthCsrfInvalid.
 func (s CreateTeamMembershipForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateTeamMembershipForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateTeamMembershipForbidden is AuthProjectMismatch.
+func (s CreateTeamMembershipForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateTeamMembershipForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateTeamMembershipForbidden is AuthScopeInsufficient.
@@ -27807,6 +27371,27 @@ func (s CreateTeamMembershipForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidCreateTeamMembershipForbidden(v AuthCsrfInvalid) CreateTeamMembershipForbidden {
 	var s CreateTeamMembershipForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateTeamMembershipForbidden to AuthProjectMismatch.
+func (s *CreateTeamMembershipForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateTeamMembershipForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateTeamMembershipForbidden is AuthProjectMismatch.
+func (s CreateTeamMembershipForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateTeamMembershipForbidden returns new CreateTeamMembershipForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateTeamMembershipForbidden(v AuthProjectMismatch) CreateTeamMembershipForbidden {
+	var s CreateTeamMembershipForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -28170,6 +27755,7 @@ type CreateUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -28180,6 +27766,7 @@ type CreateUserForbiddenType string
 // Possible values for CreateUserForbiddenType.
 const (
 	AuthCsrfInvalidCreateUserForbidden       CreateUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateUserForbidden   CreateUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateUserForbidden CreateUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedCreateUserForbidden  CreateUserForbiddenType = "user.permission_denied"
 )
@@ -28187,6 +27774,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateUserForbidden is AuthCsrfInvalid.
 func (s CreateUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateUserForbidden is AuthProjectMismatch.
+func (s CreateUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateUserForbidden is AuthScopeInsufficient.
@@ -28217,6 +27809,27 @@ func (s CreateUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidCreateUserForbidden(v AuthCsrfInvalid) CreateUserForbidden {
 	var s CreateUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateUserForbidden to AuthProjectMismatch.
+func (s *CreateUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateUserForbidden is AuthProjectMismatch.
+func (s CreateUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateUserForbidden returns new CreateUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateUserForbidden(v AuthProjectMismatch) CreateUserForbidden {
+	var s CreateUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -28507,6 +28120,7 @@ func (*CreateUserPasskeyRegistrationConflict) createUserPasskeyRegistrationRes()
 type CreateUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateUserPasskeyRegistrationForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -28516,9 +28130,15 @@ type CreateUserPasskeyRegistrationForbiddenType string
 
 // Possible values for CreateUserPasskeyRegistrationForbiddenType.
 const (
+	AuthProjectMismatchCreateUserPasskeyRegistrationForbidden  CreateUserPasskeyRegistrationForbiddenType = "auth.project_mismatch"
 	UserPermissionDeniedCreateUserPasskeyRegistrationForbidden CreateUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCreateUserPasskeyRegistrationForbidden    CreateUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether CreateUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CreateUserPasskeyRegistrationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
+}
 
 // IsUserPermissionDenied reports whether CreateUserPasskeyRegistrationForbidden is UserPermissionDenied.
 func (s CreateUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
@@ -28528,6 +28148,27 @@ func (s CreateUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether CreateUserPasskeyRegistrationForbidden is UserRootProtected.
 func (s CreateUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedCreateUserPasskeyRegistrationForbidden
+}
+
+// SetAuthProjectMismatch sets CreateUserPasskeyRegistrationForbidden to AuthProjectMismatch.
+func (s *CreateUserPasskeyRegistrationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CreateUserPasskeyRegistrationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateUserPasskeyRegistrationForbidden returns new CreateUserPasskeyRegistrationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateUserPasskeyRegistrationForbidden(v AuthProjectMismatch) CreateUserPasskeyRegistrationForbidden {
+	var s CreateUserPasskeyRegistrationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetUserPermissionDenied sets CreateUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -28818,6 +28459,7 @@ type DeactivateTeamConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type            DeactivateTeamConflictType
 	ProjLastOwner   ProjLastOwner
+	TeamLastAdmin   TeamLastAdmin
 	TeamOwnsProject TeamOwnsProject
 }
 
@@ -28827,12 +28469,18 @@ type DeactivateTeamConflictType string
 // Possible values for DeactivateTeamConflictType.
 const (
 	ProjLastOwnerDeactivateTeamConflict   DeactivateTeamConflictType = "proj.last_owner"
+	TeamLastAdminDeactivateTeamConflict   DeactivateTeamConflictType = "team.last_admin"
 	TeamOwnsProjectDeactivateTeamConflict DeactivateTeamConflictType = "team.owns_project"
 )
 
 // IsProjLastOwner reports whether DeactivateTeamConflict is ProjLastOwner.
 func (s DeactivateTeamConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerDeactivateTeamConflict
+}
+
+// IsTeamLastAdmin reports whether DeactivateTeamConflict is TeamLastAdmin.
+func (s DeactivateTeamConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeactivateTeamConflict
 }
 
 // IsTeamOwnsProject reports whether DeactivateTeamConflict is TeamOwnsProject.
@@ -28858,6 +28506,27 @@ func (s DeactivateTeamConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 func NewProjLastOwnerDeactivateTeamConflict(v ProjLastOwner) DeactivateTeamConflict {
 	var s DeactivateTeamConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeactivateTeamConflict to TeamLastAdmin.
+func (s *DeactivateTeamConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeactivateTeamConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeactivateTeamConflict is TeamLastAdmin.
+func (s DeactivateTeamConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeactivateTeamConflict returns new DeactivateTeamConflict from TeamLastAdmin.
+func NewTeamLastAdminDeactivateTeamConflict(v TeamLastAdmin) DeactivateTeamConflict {
+	var s DeactivateTeamConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 
@@ -28888,6 +28557,7 @@ func (*DeactivateTeamConflict) deactivateTeamRes() {}
 type DeactivateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeactivateTeamForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -28897,9 +28567,15 @@ type DeactivateTeamForbiddenType string
 
 // Possible values for DeactivateTeamForbiddenType.
 const (
+	AuthProjectMismatchDeactivateTeamForbidden   DeactivateTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeactivateTeamForbidden DeactivateTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedDeactivateTeamForbidden  DeactivateTeamForbiddenType = "team.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether DeactivateTeamForbidden is AuthProjectMismatch.
+func (s DeactivateTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeactivateTeamForbidden
+}
 
 // IsAuthScopeInsufficient reports whether DeactivateTeamForbidden is AuthScopeInsufficient.
 func (s DeactivateTeamForbidden) IsAuthScopeInsufficient() bool {
@@ -28909,6 +28585,27 @@ func (s DeactivateTeamForbidden) IsAuthScopeInsufficient() bool {
 // IsTeamPermissionDenied reports whether DeactivateTeamForbidden is TeamPermissionDenied.
 func (s DeactivateTeamForbidden) IsTeamPermissionDenied() bool {
 	return s.Type == TeamPermissionDeniedDeactivateTeamForbidden
+}
+
+// SetAuthProjectMismatch sets DeactivateTeamForbidden to AuthProjectMismatch.
+func (s *DeactivateTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeactivateTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeactivateTeamForbidden is AuthProjectMismatch.
+func (s DeactivateTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeactivateTeamForbidden returns new DeactivateTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeactivateTeamForbidden(v AuthProjectMismatch) DeactivateTeamForbidden {
+	var s DeactivateTeamForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets DeactivateTeamForbidden to AuthScopeInsufficient.
@@ -29392,219 +29089,251 @@ func (s *DelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// DeleteGrantBadRequest represents sum type.
-type DeleteGrantBadRequest struct {
+// DeleteRoleAssignmentBadRequest represents sum type.
+type DeleteRoleAssignmentBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type       DeleteGrantBadRequestType
+	Type       DeleteRoleAssignmentBadRequestType
 	EvtInvalid EvtInvalid
 	ReqInvalid ReqInvalid
 }
 
-// DeleteGrantBadRequestType is oneOf type of DeleteGrantBadRequest.
-type DeleteGrantBadRequestType string
+// DeleteRoleAssignmentBadRequestType is oneOf type of DeleteRoleAssignmentBadRequest.
+type DeleteRoleAssignmentBadRequestType string
 
-// Possible values for DeleteGrantBadRequestType.
+// Possible values for DeleteRoleAssignmentBadRequestType.
 const (
-	EvtInvalidDeleteGrantBadRequest DeleteGrantBadRequestType = "evt.invalid"
-	ReqInvalidDeleteGrantBadRequest DeleteGrantBadRequestType = "req.invalid"
+	EvtInvalidDeleteRoleAssignmentBadRequest DeleteRoleAssignmentBadRequestType = "evt.invalid"
+	ReqInvalidDeleteRoleAssignmentBadRequest DeleteRoleAssignmentBadRequestType = "req.invalid"
 )
 
-// IsEvtInvalid reports whether DeleteGrantBadRequest is EvtInvalid.
-func (s DeleteGrantBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidDeleteGrantBadRequest }
+// IsEvtInvalid reports whether DeleteRoleAssignmentBadRequest is EvtInvalid.
+func (s DeleteRoleAssignmentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteRoleAssignmentBadRequest
+}
 
-// IsReqInvalid reports whether DeleteGrantBadRequest is ReqInvalid.
-func (s DeleteGrantBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidDeleteGrantBadRequest }
+// IsReqInvalid reports whether DeleteRoleAssignmentBadRequest is ReqInvalid.
+func (s DeleteRoleAssignmentBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteRoleAssignmentBadRequest
+}
 
-// SetEvtInvalid sets DeleteGrantBadRequest to EvtInvalid.
-func (s *DeleteGrantBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidDeleteGrantBadRequest
+// SetEvtInvalid sets DeleteRoleAssignmentBadRequest to EvtInvalid.
+func (s *DeleteRoleAssignmentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteRoleAssignmentBadRequest
 	s.EvtInvalid = v
 }
 
-// GetEvtInvalid returns EvtInvalid and true boolean if DeleteGrantBadRequest is EvtInvalid.
-func (s DeleteGrantBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteRoleAssignmentBadRequest is EvtInvalid.
+func (s DeleteRoleAssignmentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 	if !s.IsEvtInvalid() {
 		return v, false
 	}
 	return s.EvtInvalid, true
 }
 
-// NewEvtInvalidDeleteGrantBadRequest returns new DeleteGrantBadRequest from EvtInvalid.
-func NewEvtInvalidDeleteGrantBadRequest(v EvtInvalid) DeleteGrantBadRequest {
-	var s DeleteGrantBadRequest
+// NewEvtInvalidDeleteRoleAssignmentBadRequest returns new DeleteRoleAssignmentBadRequest from EvtInvalid.
+func NewEvtInvalidDeleteRoleAssignmentBadRequest(v EvtInvalid) DeleteRoleAssignmentBadRequest {
+	var s DeleteRoleAssignmentBadRequest
 	s.SetEvtInvalid(v)
 	return s
 }
 
-// SetReqInvalid sets DeleteGrantBadRequest to ReqInvalid.
-func (s *DeleteGrantBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidDeleteGrantBadRequest
+// SetReqInvalid sets DeleteRoleAssignmentBadRequest to ReqInvalid.
+func (s *DeleteRoleAssignmentBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteRoleAssignmentBadRequest
 	s.ReqInvalid = v
 }
 
-// GetReqInvalid returns ReqInvalid and true boolean if DeleteGrantBadRequest is ReqInvalid.
-func (s DeleteGrantBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteRoleAssignmentBadRequest is ReqInvalid.
+func (s DeleteRoleAssignmentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
 	if !s.IsReqInvalid() {
 		return v, false
 	}
 	return s.ReqInvalid, true
 }
 
-// NewReqInvalidDeleteGrantBadRequest returns new DeleteGrantBadRequest from ReqInvalid.
-func NewReqInvalidDeleteGrantBadRequest(v ReqInvalid) DeleteGrantBadRequest {
-	var s DeleteGrantBadRequest
+// NewReqInvalidDeleteRoleAssignmentBadRequest returns new DeleteRoleAssignmentBadRequest from ReqInvalid.
+func NewReqInvalidDeleteRoleAssignmentBadRequest(v ReqInvalid) DeleteRoleAssignmentBadRequest {
+	var s DeleteRoleAssignmentBadRequest
 	s.SetReqInvalid(v)
 	return s
 }
 
-func (*DeleteGrantBadRequest) deleteGrantRes() {}
+func (*DeleteRoleAssignmentBadRequest) deleteRoleAssignmentRes() {}
 
-// DeleteGrantForbidden represents sum type.
-type DeleteGrantForbidden struct {
+// DeleteRoleAssignmentForbidden represents sum type.
+type DeleteRoleAssignmentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  DeleteGrantForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
+	Type                           DeleteRoleAssignmentForbiddenType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthProjectMismatch            AuthProjectMismatch
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
 }
 
-// DeleteGrantForbiddenType is oneOf type of DeleteGrantForbidden.
-type DeleteGrantForbiddenType string
+// DeleteRoleAssignmentForbiddenType is oneOf type of DeleteRoleAssignmentForbidden.
+type DeleteRoleAssignmentForbiddenType string
 
-// Possible values for DeleteGrantForbiddenType.
+// Possible values for DeleteRoleAssignmentForbiddenType.
 const (
-	AuthCsrfInvalidDeleteGrantForbidden       DeleteGrantForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientDeleteGrantForbidden DeleteGrantForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedDeleteGrantForbidden DeleteGrantForbiddenType = "grant.permission_denied"
+	AuthCsrfInvalidDeleteRoleAssignmentForbidden                DeleteRoleAssignmentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteRoleAssignmentForbidden            DeleteRoleAssignmentForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientDeleteRoleAssignmentForbidden          DeleteRoleAssignmentForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden DeleteRoleAssignmentForbiddenType = "role_assignment.permission_denied"
 )
 
-// IsAuthCsrfInvalid reports whether DeleteGrantForbidden is AuthCsrfInvalid.
-func (s DeleteGrantForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidDeleteGrantForbidden
+// IsAuthCsrfInvalid reports whether DeleteRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s DeleteRoleAssignmentForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteRoleAssignmentForbidden
 }
 
-// IsAuthScopeInsufficient reports whether DeleteGrantForbidden is AuthScopeInsufficient.
-func (s DeleteGrantForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientDeleteGrantForbidden
+// IsAuthProjectMismatch reports whether DeleteRoleAssignmentForbidden is AuthProjectMismatch.
+func (s DeleteRoleAssignmentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteRoleAssignmentForbidden
 }
 
-// IsGrantPermissionDenied reports whether DeleteGrantForbidden is GrantPermissionDenied.
-func (s DeleteGrantForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedDeleteGrantForbidden
+// IsAuthScopeInsufficient reports whether DeleteRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s DeleteRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteRoleAssignmentForbidden
 }
 
-// SetAuthCsrfInvalid sets DeleteGrantForbidden to AuthCsrfInvalid.
-func (s *DeleteGrantForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidDeleteGrantForbidden
+// IsRoleAssignmentPermissionDenied reports whether DeleteRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s DeleteRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden
+}
+
+// SetAuthCsrfInvalid sets DeleteRoleAssignmentForbidden to AuthCsrfInvalid.
+func (s *DeleteRoleAssignmentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteRoleAssignmentForbidden
 	s.AuthCsrfInvalid = v
 }
 
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteGrantForbidden is AuthCsrfInvalid.
-func (s DeleteGrantForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s DeleteRoleAssignmentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 	if !s.IsAuthCsrfInvalid() {
 		return v, false
 	}
 	return s.AuthCsrfInvalid, true
 }
 
-// NewAuthCsrfInvalidDeleteGrantForbidden returns new DeleteGrantForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidDeleteGrantForbidden(v AuthCsrfInvalid) DeleteGrantForbidden {
-	var s DeleteGrantForbidden
+// NewAuthCsrfInvalidDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteRoleAssignmentForbidden(v AuthCsrfInvalid) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
 	s.SetAuthCsrfInvalid(v)
 	return s
 }
 
-// SetAuthScopeInsufficient sets DeleteGrantForbidden to AuthScopeInsufficient.
-func (s *DeleteGrantForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientDeleteGrantForbidden
+// SetAuthProjectMismatch sets DeleteRoleAssignmentForbidden to AuthProjectMismatch.
+func (s *DeleteRoleAssignmentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteRoleAssignmentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteRoleAssignmentForbidden is AuthProjectMismatch.
+func (s DeleteRoleAssignmentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteRoleAssignmentForbidden(v AuthProjectMismatch) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeleteRoleAssignmentForbidden to AuthScopeInsufficient.
+func (s *DeleteRoleAssignmentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteRoleAssignmentForbidden
 	s.AuthScopeInsufficient = v
 }
 
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteGrantForbidden is AuthScopeInsufficient.
-func (s DeleteGrantForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s DeleteRoleAssignmentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
 	if !s.IsAuthScopeInsufficient() {
 		return v, false
 	}
 	return s.AuthScopeInsufficient, true
 }
 
-// NewAuthScopeInsufficientDeleteGrantForbidden returns new DeleteGrantForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientDeleteGrantForbidden(v AuthScopeInsufficient) DeleteGrantForbidden {
-	var s DeleteGrantForbidden
+// NewAuthScopeInsufficientDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteRoleAssignmentForbidden(v AuthScopeInsufficient) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
 	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
-// SetGrantPermissionDenied sets DeleteGrantForbidden to GrantPermissionDenied.
-func (s *DeleteGrantForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedDeleteGrantForbidden
-	s.GrantPermissionDenied = v
+// SetRoleAssignmentPermissionDenied sets DeleteRoleAssignmentForbidden to RoleAssignmentPermissionDenied.
+func (s *DeleteRoleAssignmentForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden
+	s.RoleAssignmentPermissionDenied = v
 }
 
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if DeleteGrantForbidden is GrantPermissionDenied.
-func (s DeleteGrantForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if DeleteRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s DeleteRoleAssignmentForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
 		return v, false
 	}
-	return s.GrantPermissionDenied, true
+	return s.RoleAssignmentPermissionDenied, true
 }
 
-// NewGrantPermissionDeniedDeleteGrantForbidden returns new DeleteGrantForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedDeleteGrantForbidden(v GrantPermissionDenied) DeleteGrantForbidden {
-	var s DeleteGrantForbidden
-	s.SetGrantPermissionDenied(v)
+// NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden(v RoleAssignmentPermissionDenied) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
 	return s
 }
 
-func (*DeleteGrantForbidden) deleteGrantRes() {}
+func (*DeleteRoleAssignmentForbidden) deleteRoleAssignmentRes() {}
 
-// DeleteGrantNoContent is response for DeleteGrant operation.
-type DeleteGrantNoContent struct{}
+// DeleteRoleAssignmentNoContent is response for DeleteRoleAssignment operation.
+type DeleteRoleAssignmentNoContent struct{}
 
-func (*DeleteGrantNoContent) deleteGrantRes() {}
+func (*DeleteRoleAssignmentNoContent) deleteRoleAssignmentRes() {}
 
-// DeleteGrantNotFound represents sum type.
-type DeleteGrantNotFound struct {
+// DeleteRoleAssignmentNotFound represents sum type.
+type DeleteRoleAssignmentNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type          DeleteGrantNotFoundType
-	GrantNotFound GrantNotFound
+	Type                   DeleteRoleAssignmentNotFoundType
+	RoleAssignmentNotFound RoleAssignmentNotFound
 }
 
-// DeleteGrantNotFoundType is oneOf type of DeleteGrantNotFound.
-type DeleteGrantNotFoundType string
+// DeleteRoleAssignmentNotFoundType is oneOf type of DeleteRoleAssignmentNotFound.
+type DeleteRoleAssignmentNotFoundType string
 
-// Possible values for DeleteGrantNotFoundType.
+// Possible values for DeleteRoleAssignmentNotFoundType.
 const (
-	GrantNotFoundDeleteGrantNotFound DeleteGrantNotFoundType = "grant.not_found"
+	RoleAssignmentNotFoundDeleteRoleAssignmentNotFound DeleteRoleAssignmentNotFoundType = "role_assignment.not_found"
 )
 
-// IsGrantNotFound reports whether DeleteGrantNotFound is GrantNotFound.
-func (s DeleteGrantNotFound) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundDeleteGrantNotFound
+// IsRoleAssignmentNotFound reports whether DeleteRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s DeleteRoleAssignmentNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundDeleteRoleAssignmentNotFound
 }
 
-// SetGrantNotFound sets DeleteGrantNotFound to GrantNotFound.
-func (s *DeleteGrantNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundDeleteGrantNotFound
-	s.GrantNotFound = v
+// SetRoleAssignmentNotFound sets DeleteRoleAssignmentNotFound to RoleAssignmentNotFound.
+func (s *DeleteRoleAssignmentNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundDeleteRoleAssignmentNotFound
+	s.RoleAssignmentNotFound = v
 }
 
-// GetGrantNotFound returns GrantNotFound and true boolean if DeleteGrantNotFound is GrantNotFound.
-func (s DeleteGrantNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if DeleteRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s DeleteRoleAssignmentNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
 		return v, false
 	}
-	return s.GrantNotFound, true
+	return s.RoleAssignmentNotFound, true
 }
 
-// NewGrantNotFoundDeleteGrantNotFound returns new DeleteGrantNotFound from GrantNotFound.
-func NewGrantNotFoundDeleteGrantNotFound(v GrantNotFound) DeleteGrantNotFound {
-	var s DeleteGrantNotFound
-	s.SetGrantNotFound(v)
+// NewRoleAssignmentNotFoundDeleteRoleAssignmentNotFound returns new DeleteRoleAssignmentNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundDeleteRoleAssignmentNotFound(v RoleAssignmentNotFound) DeleteRoleAssignmentNotFound {
+	var s DeleteRoleAssignmentNotFound
+	s.SetRoleAssignmentNotFound(v)
 	return s
 }
 
-func (*DeleteGrantNotFound) deleteGrantRes() {}
+func (*DeleteRoleAssignmentNotFound) deleteRoleAssignmentRes() {}
 
 // DeleteTeamMembershipBadRequest represents sum type.
 type DeleteTeamMembershipBadRequest struct {
@@ -29682,6 +29411,7 @@ type DeleteTeamMembershipConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type          DeleteTeamMembershipConflictType
 	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
 }
 
 // DeleteTeamMembershipConflictType is oneOf type of DeleteTeamMembershipConflict.
@@ -29690,11 +29420,17 @@ type DeleteTeamMembershipConflictType string
 // Possible values for DeleteTeamMembershipConflictType.
 const (
 	ProjLastOwnerDeleteTeamMembershipConflict DeleteTeamMembershipConflictType = "proj.last_owner"
+	TeamLastAdminDeleteTeamMembershipConflict DeleteTeamMembershipConflictType = "team.last_admin"
 )
 
 // IsProjLastOwner reports whether DeleteTeamMembershipConflict is ProjLastOwner.
 func (s DeleteTeamMembershipConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerDeleteTeamMembershipConflict
+}
+
+// IsTeamLastAdmin reports whether DeleteTeamMembershipConflict is TeamLastAdmin.
+func (s DeleteTeamMembershipConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeleteTeamMembershipConflict
 }
 
 // SetProjLastOwner sets DeleteTeamMembershipConflict to ProjLastOwner.
@@ -29718,6 +29454,27 @@ func NewProjLastOwnerDeleteTeamMembershipConflict(v ProjLastOwner) DeleteTeamMem
 	return s
 }
 
+// SetTeamLastAdmin sets DeleteTeamMembershipConflict to TeamLastAdmin.
+func (s *DeleteTeamMembershipConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeleteTeamMembershipConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteTeamMembershipConflict is TeamLastAdmin.
+func (s DeleteTeamMembershipConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeleteTeamMembershipConflict returns new DeleteTeamMembershipConflict from TeamLastAdmin.
+func NewTeamLastAdminDeleteTeamMembershipConflict(v TeamLastAdmin) DeleteTeamMembershipConflict {
+	var s DeleteTeamMembershipConflict
+	s.SetTeamLastAdmin(v)
+	return s
+}
+
 func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes() {}
 
 // DeleteTeamMembershipForbidden represents sum type.
@@ -29725,6 +29482,7 @@ type DeleteTeamMembershipForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteTeamMembershipForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -29735,6 +29493,7 @@ type DeleteTeamMembershipForbiddenType string
 // Possible values for DeleteTeamMembershipForbiddenType.
 const (
 	AuthCsrfInvalidDeleteTeamMembershipForbidden       DeleteTeamMembershipForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteTeamMembershipForbidden   DeleteTeamMembershipForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteTeamMembershipForbidden DeleteTeamMembershipForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedDeleteTeamMembershipForbidden  DeleteTeamMembershipForbiddenType = "team.permission_denied"
 )
@@ -29742,6 +29501,11 @@ const (
 // IsAuthCsrfInvalid reports whether DeleteTeamMembershipForbidden is AuthCsrfInvalid.
 func (s DeleteTeamMembershipForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteTeamMembershipForbidden
+}
+
+// IsAuthProjectMismatch reports whether DeleteTeamMembershipForbidden is AuthProjectMismatch.
+func (s DeleteTeamMembershipForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteTeamMembershipForbidden
 }
 
 // IsAuthScopeInsufficient reports whether DeleteTeamMembershipForbidden is AuthScopeInsufficient.
@@ -29772,6 +29536,27 @@ func (s DeleteTeamMembershipForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidDeleteTeamMembershipForbidden(v AuthCsrfInvalid) DeleteTeamMembershipForbidden {
 	var s DeleteTeamMembershipForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets DeleteTeamMembershipForbidden to AuthProjectMismatch.
+func (s *DeleteTeamMembershipForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteTeamMembershipForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteTeamMembershipForbidden is AuthProjectMismatch.
+func (s DeleteTeamMembershipForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteTeamMembershipForbidden returns new DeleteTeamMembershipForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteTeamMembershipForbidden(v AuthProjectMismatch) DeleteTeamMembershipForbidden {
+	var s DeleteTeamMembershipForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -29895,6 +29680,351 @@ func NewUserNotFoundDeleteTeamMembershipNotFound(v UserNotFound) DeleteTeamMembe
 
 func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes() {}
 
+// DeleteTeamRoleBadRequest represents sum type.
+type DeleteTeamRoleBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       DeleteTeamRoleBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// DeleteTeamRoleBadRequestType is oneOf type of DeleteTeamRoleBadRequest.
+type DeleteTeamRoleBadRequestType string
+
+// Possible values for DeleteTeamRoleBadRequestType.
+const (
+	EvtInvalidDeleteTeamRoleBadRequest DeleteTeamRoleBadRequestType = "evt.invalid"
+	ReqInvalidDeleteTeamRoleBadRequest DeleteTeamRoleBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether DeleteTeamRoleBadRequest is EvtInvalid.
+func (s DeleteTeamRoleBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteTeamRoleBadRequest
+}
+
+// IsReqInvalid reports whether DeleteTeamRoleBadRequest is ReqInvalid.
+func (s DeleteTeamRoleBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteTeamRoleBadRequest
+}
+
+// SetEvtInvalid sets DeleteTeamRoleBadRequest to EvtInvalid.
+func (s *DeleteTeamRoleBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteTeamRoleBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteTeamRoleBadRequest is EvtInvalid.
+func (s DeleteTeamRoleBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteTeamRoleBadRequest returns new DeleteTeamRoleBadRequest from EvtInvalid.
+func NewEvtInvalidDeleteTeamRoleBadRequest(v EvtInvalid) DeleteTeamRoleBadRequest {
+	var s DeleteTeamRoleBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteTeamRoleBadRequest to ReqInvalid.
+func (s *DeleteTeamRoleBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteTeamRoleBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteTeamRoleBadRequest is ReqInvalid.
+func (s DeleteTeamRoleBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteTeamRoleBadRequest returns new DeleteTeamRoleBadRequest from ReqInvalid.
+func NewReqInvalidDeleteTeamRoleBadRequest(v ReqInvalid) DeleteTeamRoleBadRequest {
+	var s DeleteTeamRoleBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*DeleteTeamRoleBadRequest) deleteTeamRoleRes() {}
+
+// DeleteTeamRoleConflict represents sum type.
+type DeleteTeamRoleConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type          DeleteTeamRoleConflictType
+	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
+}
+
+// DeleteTeamRoleConflictType is oneOf type of DeleteTeamRoleConflict.
+type DeleteTeamRoleConflictType string
+
+// Possible values for DeleteTeamRoleConflictType.
+const (
+	ProjLastOwnerDeleteTeamRoleConflict DeleteTeamRoleConflictType = "proj.last_owner"
+	TeamLastAdminDeleteTeamRoleConflict DeleteTeamRoleConflictType = "team.last_admin"
+)
+
+// IsProjLastOwner reports whether DeleteTeamRoleConflict is ProjLastOwner.
+func (s DeleteTeamRoleConflict) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerDeleteTeamRoleConflict
+}
+
+// IsTeamLastAdmin reports whether DeleteTeamRoleConflict is TeamLastAdmin.
+func (s DeleteTeamRoleConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeleteTeamRoleConflict
+}
+
+// SetProjLastOwner sets DeleteTeamRoleConflict to ProjLastOwner.
+func (s *DeleteTeamRoleConflict) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerDeleteTeamRoleConflict
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if DeleteTeamRoleConflict is ProjLastOwner.
+func (s DeleteTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerDeleteTeamRoleConflict returns new DeleteTeamRoleConflict from ProjLastOwner.
+func NewProjLastOwnerDeleteTeamRoleConflict(v ProjLastOwner) DeleteTeamRoleConflict {
+	var s DeleteTeamRoleConflict
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeleteTeamRoleConflict to TeamLastAdmin.
+func (s *DeleteTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeleteTeamRoleConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteTeamRoleConflict is TeamLastAdmin.
+func (s DeleteTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeleteTeamRoleConflict returns new DeleteTeamRoleConflict from TeamLastAdmin.
+func NewTeamLastAdminDeleteTeamRoleConflict(v TeamLastAdmin) DeleteTeamRoleConflict {
+	var s DeleteTeamRoleConflict
+	s.SetTeamLastAdmin(v)
+	return s
+}
+
+func (*DeleteTeamRoleConflict) deleteTeamRoleRes() {}
+
+// DeleteTeamRoleForbidden represents sum type.
+type DeleteTeamRoleForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  DeleteTeamRoleForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	TeamPermissionDenied  TeamPermissionDenied
+}
+
+// DeleteTeamRoleForbiddenType is oneOf type of DeleteTeamRoleForbidden.
+type DeleteTeamRoleForbiddenType string
+
+// Possible values for DeleteTeamRoleForbiddenType.
+const (
+	AuthCsrfInvalidDeleteTeamRoleForbidden       DeleteTeamRoleForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteTeamRoleForbidden   DeleteTeamRoleForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientDeleteTeamRoleForbidden DeleteTeamRoleForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedDeleteTeamRoleForbidden  DeleteTeamRoleForbiddenType = "team.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteTeamRoleForbidden is AuthCsrfInvalid.
+func (s DeleteTeamRoleForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteTeamRoleForbidden
+}
+
+// IsAuthProjectMismatch reports whether DeleteTeamRoleForbidden is AuthProjectMismatch.
+func (s DeleteTeamRoleForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteTeamRoleForbidden
+}
+
+// IsAuthScopeInsufficient reports whether DeleteTeamRoleForbidden is AuthScopeInsufficient.
+func (s DeleteTeamRoleForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteTeamRoleForbidden
+}
+
+// IsTeamPermissionDenied reports whether DeleteTeamRoleForbidden is TeamPermissionDenied.
+func (s DeleteTeamRoleForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedDeleteTeamRoleForbidden
+}
+
+// SetAuthCsrfInvalid sets DeleteTeamRoleForbidden to AuthCsrfInvalid.
+func (s *DeleteTeamRoleForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteTeamRoleForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteTeamRoleForbidden is AuthCsrfInvalid.
+func (s DeleteTeamRoleForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteTeamRoleForbidden(v AuthCsrfInvalid) DeleteTeamRoleForbidden {
+	var s DeleteTeamRoleForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets DeleteTeamRoleForbidden to AuthProjectMismatch.
+func (s *DeleteTeamRoleForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteTeamRoleForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteTeamRoleForbidden is AuthProjectMismatch.
+func (s DeleteTeamRoleForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteTeamRoleForbidden(v AuthProjectMismatch) DeleteTeamRoleForbidden {
+	var s DeleteTeamRoleForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeleteTeamRoleForbidden to AuthScopeInsufficient.
+func (s *DeleteTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteTeamRoleForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteTeamRoleForbidden is AuthScopeInsufficient.
+func (s DeleteTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteTeamRoleForbidden(v AuthScopeInsufficient) DeleteTeamRoleForbidden {
+	var s DeleteTeamRoleForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets DeleteTeamRoleForbidden to TeamPermissionDenied.
+func (s *DeleteTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedDeleteTeamRoleForbidden
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if DeleteTeamRoleForbidden is TeamPermissionDenied.
+func (s DeleteTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedDeleteTeamRoleForbidden(v TeamPermissionDenied) DeleteTeamRoleForbidden {
+	var s DeleteTeamRoleForbidden
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+func (*DeleteTeamRoleForbidden) deleteTeamRoleRes() {}
+
+// DeleteTeamRoleNoContent is response for DeleteTeamRole operation.
+type DeleteTeamRoleNoContent struct{}
+
+func (*DeleteTeamRoleNoContent) deleteTeamRoleRes() {}
+
+// DeleteTeamRoleNotFound represents sum type.
+type DeleteTeamRoleNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             DeleteTeamRoleNotFoundType
+	TeamTeamNotFound TeamTeamNotFound
+	UserNotFound     UserNotFound
+}
+
+// DeleteTeamRoleNotFoundType is oneOf type of DeleteTeamRoleNotFound.
+type DeleteTeamRoleNotFoundType string
+
+// Possible values for DeleteTeamRoleNotFoundType.
+const (
+	TeamTeamNotFoundDeleteTeamRoleNotFound DeleteTeamRoleNotFoundType = "team.team_not_found"
+	UserNotFoundDeleteTeamRoleNotFound     DeleteTeamRoleNotFoundType = "user.not_found"
+)
+
+// IsTeamTeamNotFound reports whether DeleteTeamRoleNotFound is TeamTeamNotFound.
+func (s DeleteTeamRoleNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundDeleteTeamRoleNotFound
+}
+
+// IsUserNotFound reports whether DeleteTeamRoleNotFound is UserNotFound.
+func (s DeleteTeamRoleNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundDeleteTeamRoleNotFound
+}
+
+// SetTeamTeamNotFound sets DeleteTeamRoleNotFound to TeamTeamNotFound.
+func (s *DeleteTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundDeleteTeamRoleNotFound
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if DeleteTeamRoleNotFound is TeamTeamNotFound.
+func (s DeleteTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundDeleteTeamRoleNotFound returns new DeleteTeamRoleNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundDeleteTeamRoleNotFound(v TeamTeamNotFound) DeleteTeamRoleNotFound {
+	var s DeleteTeamRoleNotFound
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets DeleteTeamRoleNotFound to UserNotFound.
+func (s *DeleteTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundDeleteTeamRoleNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if DeleteTeamRoleNotFound is UserNotFound.
+func (s DeleteTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundDeleteTeamRoleNotFound returns new DeleteTeamRoleNotFound from UserNotFound.
+func NewUserNotFoundDeleteTeamRoleNotFound(v UserNotFound) DeleteTeamRoleNotFound {
+	var s DeleteTeamRoleNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*DeleteTeamRoleNotFound) deleteTeamRoleRes() {}
+
 // DeleteUserBadRequest represents sum type.
 type DeleteUserBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -29967,6 +30097,7 @@ type DeleteUserConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type          DeleteUserConflictType
 	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
 }
 
 // DeleteUserConflictType is oneOf type of DeleteUserConflict.
@@ -29975,10 +30106,14 @@ type DeleteUserConflictType string
 // Possible values for DeleteUserConflictType.
 const (
 	ProjLastOwnerDeleteUserConflict DeleteUserConflictType = "proj.last_owner"
+	TeamLastAdminDeleteUserConflict DeleteUserConflictType = "team.last_admin"
 )
 
 // IsProjLastOwner reports whether DeleteUserConflict is ProjLastOwner.
 func (s DeleteUserConflict) IsProjLastOwner() bool { return s.Type == ProjLastOwnerDeleteUserConflict }
+
+// IsTeamLastAdmin reports whether DeleteUserConflict is TeamLastAdmin.
+func (s DeleteUserConflict) IsTeamLastAdmin() bool { return s.Type == TeamLastAdminDeleteUserConflict }
 
 // SetProjLastOwner sets DeleteUserConflict to ProjLastOwner.
 func (s *DeleteUserConflict) SetProjLastOwner(v ProjLastOwner) {
@@ -30001,6 +30136,27 @@ func NewProjLastOwnerDeleteUserConflict(v ProjLastOwner) DeleteUserConflict {
 	return s
 }
 
+// SetTeamLastAdmin sets DeleteUserConflict to TeamLastAdmin.
+func (s *DeleteUserConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeleteUserConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteUserConflict is TeamLastAdmin.
+func (s DeleteUserConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeleteUserConflict returns new DeleteUserConflict from TeamLastAdmin.
+func NewTeamLastAdminDeleteUserConflict(v TeamLastAdmin) DeleteUserConflict {
+	var s DeleteUserConflict
+	s.SetTeamLastAdmin(v)
+	return s
+}
+
 func (*DeleteUserConflict) deleteUserRes() {}
 
 // DeleteUserForbidden represents sum type.
@@ -30008,6 +30164,7 @@ type DeleteUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
@@ -30019,6 +30176,7 @@ type DeleteUserForbiddenType string
 // Possible values for DeleteUserForbiddenType.
 const (
 	AuthCsrfInvalidDeleteUserForbidden       DeleteUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteUserForbidden   DeleteUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteUserForbidden DeleteUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedDeleteUserForbidden  DeleteUserForbiddenType = "user.permission_denied"
 	UserRootProtectedDeleteUserForbidden     DeleteUserForbiddenType = "user.root_protected"
@@ -30027,6 +30185,11 @@ const (
 // IsAuthCsrfInvalid reports whether DeleteUserForbidden is AuthCsrfInvalid.
 func (s DeleteUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether DeleteUserForbidden is AuthProjectMismatch.
+func (s DeleteUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether DeleteUserForbidden is AuthScopeInsufficient.
@@ -30062,6 +30225,27 @@ func (s DeleteUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidDeleteUserForbidden(v AuthCsrfInvalid) DeleteUserForbidden {
 	var s DeleteUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets DeleteUserForbidden to AuthProjectMismatch.
+func (s *DeleteUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteUserForbidden is AuthProjectMismatch.
+func (s DeleteUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteUserForbidden returns new DeleteUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteUserForbidden(v AuthProjectMismatch) DeleteUserForbidden {
+	var s DeleteUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -30251,6 +30435,7 @@ func (*DeleteVariableBadRequest) deleteVariableRes() {}
 type DeleteVariableForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteVariableForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -30260,9 +30445,15 @@ type DeleteVariableForbiddenType string
 
 // Possible values for DeleteVariableForbiddenType.
 const (
+	AuthProjectMismatchDeleteVariableForbidden   DeleteVariableForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteVariableForbidden DeleteVariableForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedDeleteVariableForbidden   DeleteVariableForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether DeleteVariableForbidden is AuthProjectMismatch.
+func (s DeleteVariableForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteVariableForbidden
+}
 
 // IsAuthScopeInsufficient reports whether DeleteVariableForbidden is AuthScopeInsufficient.
 func (s DeleteVariableForbidden) IsAuthScopeInsufficient() bool {
@@ -30272,6 +30463,27 @@ func (s DeleteVariableForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether DeleteVariableForbidden is VarPermissionDenied.
 func (s DeleteVariableForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedDeleteVariableForbidden
+}
+
+// SetAuthProjectMismatch sets DeleteVariableForbidden to AuthProjectMismatch.
+func (s *DeleteVariableForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteVariableForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteVariableForbidden is AuthProjectMismatch.
+func (s DeleteVariableForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteVariableForbidden returns new DeleteVariableForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteVariableForbidden(v AuthProjectMismatch) DeleteVariableForbidden {
+	var s DeleteVariableForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets DeleteVariableForbidden to AuthScopeInsufficient.
@@ -32418,8 +32630,8 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 }
 
 func (*ErrorDetails) completeProjectClaimRes()  {}
-func (*ErrorDetails) createGrantRes()           {}
 func (*ErrorDetails) createProjectRes()         {}
+func (*ErrorDetails) createRoleAssignmentRes()  {}
 func (*ErrorDetails) createTeamRes()            {}
 func (*ErrorDetails) getProjectClaimStatusRes() {}
 func (*ErrorDetails) getProjectClaimWindowRes() {}
@@ -32544,6 +32756,7 @@ type EvaluatePolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  EvaluatePolicyForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -32554,6 +32767,7 @@ type EvaluatePolicyForbiddenType string
 // Possible values for EvaluatePolicyForbiddenType.
 const (
 	AuthCsrfInvalidEvaluatePolicyForbidden       EvaluatePolicyForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchEvaluatePolicyForbidden   EvaluatePolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientEvaluatePolicyForbidden EvaluatePolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedEvaluatePolicyForbidden   EvaluatePolicyForbiddenType = "pol.permission_denied"
 )
@@ -32561,6 +32775,11 @@ const (
 // IsAuthCsrfInvalid reports whether EvaluatePolicyForbidden is AuthCsrfInvalid.
 func (s EvaluatePolicyForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidEvaluatePolicyForbidden
+}
+
+// IsAuthProjectMismatch reports whether EvaluatePolicyForbidden is AuthProjectMismatch.
+func (s EvaluatePolicyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchEvaluatePolicyForbidden
 }
 
 // IsAuthScopeInsufficient reports whether EvaluatePolicyForbidden is AuthScopeInsufficient.
@@ -32591,6 +32810,27 @@ func (s EvaluatePolicyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok boo
 func NewAuthCsrfInvalidEvaluatePolicyForbidden(v AuthCsrfInvalid) EvaluatePolicyForbidden {
 	var s EvaluatePolicyForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets EvaluatePolicyForbidden to AuthProjectMismatch.
+func (s *EvaluatePolicyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchEvaluatePolicyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if EvaluatePolicyForbidden is AuthProjectMismatch.
+func (s EvaluatePolicyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchEvaluatePolicyForbidden returns new EvaluatePolicyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchEvaluatePolicyForbidden(v AuthProjectMismatch) EvaluatePolicyForbidden {
+	var s EvaluatePolicyForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -32826,8 +33066,9 @@ type EvaluatePolicyResponse struct {
 	Code OptString `json:"code"`
 	// Every failed rule keyed by name, with the value of the setting it reads, for example
 	// `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
-	// `details.violations`. The `authentication` policy sets it without a `code`, for example
-	// `{"mfa": true}`.
+	// `details.violations`. For the `authentication` policy it is `{"mfa": true}`, with a `code` only for
+	// the operation `auth.attempt.hand_off` and only when `facts` has a password, a passkey or an external
+	// sign-in.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
 }
 
@@ -32865,8 +33106,9 @@ func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
-// `details.violations`. The `authentication` policy sets it without a `code`, for example
-// `{"mfa": true}`.
+// `details.violations`. For the `authentication` policy it is `{"mfa": true}`, with a `code` only for
+// the operation `auth.attempt.hand_off` and only when `facts` has a password, a passkey or an external
+// sign-in.
 type EvaluatePolicyResponseViolations map[string]jx.Raw
 
 func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolations {
@@ -32905,8 +33147,6 @@ type Event struct {
 	AuthTokenRevokedEvent               AuthTokenRevokedEvent
 	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
 	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
-	AuthzGrantedEvent                   AuthzGrantedEvent
-	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
 	ClaimCompletedEvent                 ClaimCompletedEvent
@@ -32937,6 +33177,8 @@ type Event struct {
 	ReleaseCreatedEvent                 ReleaseCreatedEvent
 	ReleaseRevokedEvent                 ReleaseRevokedEvent
 	RequestAPIEvent                     RequestAPIEvent
+	RoleAssignmentCreatedEvent          RoleAssignmentCreatedEvent
+	RoleAssignmentDeletedEvent          RoleAssignmentDeletedEvent
 	SchemaCreatedEvent                  SchemaCreatedEvent
 	SessionDeletedEvent                 SessionDeletedEvent
 	SessionEstablishedEvent             SessionEstablishedEvent
@@ -32979,8 +33221,6 @@ const (
 	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
 	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
 	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
-	AuthzGrantedEventEvent                   EventType = "authz.granted"
-	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
 	ClaimCompletedEventEvent                 EventType = "claim.completed"
@@ -33011,6 +33251,8 @@ const (
 	ReleaseCreatedEventEvent                 EventType = "release.created"
 	ReleaseRevokedEventEvent                 EventType = "release.revoked"
 	RequestAPIEventEvent                     EventType = "request.api"
+	RoleAssignmentCreatedEventEvent          EventType = "role_assignment.created"
+	RoleAssignmentDeletedEventEvent          EventType = "role_assignment.deleted"
 	SchemaCreatedEventEvent                  EventType = "schema.created"
 	SessionDeletedEventEvent                 EventType = "session.deleted"
 	SessionEstablishedEventEvent             EventType = "session.established"
@@ -33101,12 +33343,6 @@ func (s Event) IsAuthzDelegationCreatedEvent() bool {
 func (s Event) IsAuthzDelegationRevokedEvent() bool {
 	return s.Type == AuthzDelegationRevokedEventEvent
 }
-
-// IsAuthzGrantedEvent reports whether Event is AuthzGrantedEvent.
-func (s Event) IsAuthzGrantedEvent() bool { return s.Type == AuthzGrantedEventEvent }
-
-// IsAuthzRevokedEvent reports whether Event is AuthzRevokedEvent.
-func (s Event) IsAuthzRevokedEvent() bool { return s.Type == AuthzRevokedEventEvent }
 
 // IsBrandingCreatedEvent reports whether Event is BrandingCreatedEvent.
 func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedEventEvent }
@@ -33203,6 +33439,12 @@ func (s Event) IsReleaseRevokedEvent() bool { return s.Type == ReleaseRevokedEve
 
 // IsRequestAPIEvent reports whether Event is RequestAPIEvent.
 func (s Event) IsRequestAPIEvent() bool { return s.Type == RequestAPIEventEvent }
+
+// IsRoleAssignmentCreatedEvent reports whether Event is RoleAssignmentCreatedEvent.
+func (s Event) IsRoleAssignmentCreatedEvent() bool { return s.Type == RoleAssignmentCreatedEventEvent }
+
+// IsRoleAssignmentDeletedEvent reports whether Event is RoleAssignmentDeletedEvent.
+func (s Event) IsRoleAssignmentDeletedEvent() bool { return s.Type == RoleAssignmentDeletedEventEvent }
 
 // IsSchemaCreatedEvent reports whether Event is SchemaCreatedEvent.
 func (s Event) IsSchemaCreatedEvent() bool { return s.Type == SchemaCreatedEventEvent }
@@ -33666,48 +33908,6 @@ func (s Event) GetAuthzDelegationRevokedEvent() (v AuthzDelegationRevokedEvent, 
 func NewAuthzDelegationRevokedEventEvent(v AuthzDelegationRevokedEvent) Event {
 	var s Event
 	s.SetAuthzDelegationRevokedEvent(v)
-	return s
-}
-
-// SetAuthzGrantedEvent sets Event to AuthzGrantedEvent.
-func (s *Event) SetAuthzGrantedEvent(v AuthzGrantedEvent) {
-	s.Type = AuthzGrantedEventEvent
-	s.AuthzGrantedEvent = v
-}
-
-// GetAuthzGrantedEvent returns AuthzGrantedEvent and true boolean if Event is AuthzGrantedEvent.
-func (s Event) GetAuthzGrantedEvent() (v AuthzGrantedEvent, ok bool) {
-	if !s.IsAuthzGrantedEvent() {
-		return v, false
-	}
-	return s.AuthzGrantedEvent, true
-}
-
-// NewAuthzGrantedEventEvent returns new Event from AuthzGrantedEvent.
-func NewAuthzGrantedEventEvent(v AuthzGrantedEvent) Event {
-	var s Event
-	s.SetAuthzGrantedEvent(v)
-	return s
-}
-
-// SetAuthzRevokedEvent sets Event to AuthzRevokedEvent.
-func (s *Event) SetAuthzRevokedEvent(v AuthzRevokedEvent) {
-	s.Type = AuthzRevokedEventEvent
-	s.AuthzRevokedEvent = v
-}
-
-// GetAuthzRevokedEvent returns AuthzRevokedEvent and true boolean if Event is AuthzRevokedEvent.
-func (s Event) GetAuthzRevokedEvent() (v AuthzRevokedEvent, ok bool) {
-	if !s.IsAuthzRevokedEvent() {
-		return v, false
-	}
-	return s.AuthzRevokedEvent, true
-}
-
-// NewAuthzRevokedEventEvent returns new Event from AuthzRevokedEvent.
-func NewAuthzRevokedEventEvent(v AuthzRevokedEvent) Event {
-	var s Event
-	s.SetAuthzRevokedEvent(v)
 	return s
 }
 
@@ -34341,6 +34541,48 @@ func NewRequestAPIEventEvent(v RequestAPIEvent) Event {
 	return s
 }
 
+// SetRoleAssignmentCreatedEvent sets Event to RoleAssignmentCreatedEvent.
+func (s *Event) SetRoleAssignmentCreatedEvent(v RoleAssignmentCreatedEvent) {
+	s.Type = RoleAssignmentCreatedEventEvent
+	s.RoleAssignmentCreatedEvent = v
+}
+
+// GetRoleAssignmentCreatedEvent returns RoleAssignmentCreatedEvent and true boolean if Event is RoleAssignmentCreatedEvent.
+func (s Event) GetRoleAssignmentCreatedEvent() (v RoleAssignmentCreatedEvent, ok bool) {
+	if !s.IsRoleAssignmentCreatedEvent() {
+		return v, false
+	}
+	return s.RoleAssignmentCreatedEvent, true
+}
+
+// NewRoleAssignmentCreatedEventEvent returns new Event from RoleAssignmentCreatedEvent.
+func NewRoleAssignmentCreatedEventEvent(v RoleAssignmentCreatedEvent) Event {
+	var s Event
+	s.SetRoleAssignmentCreatedEvent(v)
+	return s
+}
+
+// SetRoleAssignmentDeletedEvent sets Event to RoleAssignmentDeletedEvent.
+func (s *Event) SetRoleAssignmentDeletedEvent(v RoleAssignmentDeletedEvent) {
+	s.Type = RoleAssignmentDeletedEventEvent
+	s.RoleAssignmentDeletedEvent = v
+}
+
+// GetRoleAssignmentDeletedEvent returns RoleAssignmentDeletedEvent and true boolean if Event is RoleAssignmentDeletedEvent.
+func (s Event) GetRoleAssignmentDeletedEvent() (v RoleAssignmentDeletedEvent, ok bool) {
+	if !s.IsRoleAssignmentDeletedEvent() {
+		return v, false
+	}
+	return s.RoleAssignmentDeletedEvent, true
+}
+
+// NewRoleAssignmentDeletedEventEvent returns new Event from RoleAssignmentDeletedEvent.
+func NewRoleAssignmentDeletedEventEvent(v RoleAssignmentDeletedEvent) Event {
+	var s Event
+	s.SetRoleAssignmentDeletedEvent(v)
+	return s
+}
+
 // SetSchemaCreatedEvent sets Event to SchemaCreatedEvent.
 func (s *Event) SetSchemaCreatedEvent(v SchemaCreatedEvent) {
 	s.Type = SchemaCreatedEventEvent
@@ -34663,7 +34905,7 @@ func (*Event) getEventRes() {}
 // on `request_id`. It is not a live risk-evaluator input.
 // Ref: #
 type EventMetadata struct {
-	// What authorized the request, when it was not a grant on the event's project. Every event of such a
+	// What authorized the request, when it was not a role on the event's project. Every event of such a
 	// request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
@@ -34757,15 +34999,14 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 	return m
 }
 
-// What authorized the request, when it was not a grant on the event's project. Every event of such a
+// What authorized the request, when it was not a role on the event's project. Every event of such a
 // request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_operator`: the deployment's platform operator relation, which administers every project.
 	//
-	// `owning_team_recovery`: an admin of the platform project added a member to a team that owns a
-	// project and had no active member, on a deployment that names no platform operator ([ADR 054] §8).
-	//
-	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
+	// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
+	// of the platform project added a member to a team that owned a project and had no active member. No
+	// request is authorized this way any more.
 	Path EventMetadataAuthorizationPath `json:"path"`
 	// The project the actor's user belongs to.
 	ActorHomeProjectID OptString `json:"actor_home_project_id"`
@@ -34793,10 +35034,9 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 
 // `platform_operator`: the deployment's platform operator relation, which administers every project.
 //
-// `owning_team_recovery`: an admin of the platform project added a member to a team that owns a
-// project and had no active member, on a deployment that names no platform operator ([ADR 054] §8).
-//
-// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
+// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
+// of the platform project added a member to a team that owned a project and had no active member. No
+// request is authorized this way any more.
 type EventMetadataAuthorizationPath string
 
 const (
@@ -35300,8 +35540,9 @@ func (*ExchangeHandoffConflict) exchangeHandoffRes() {}
 // ExchangeHandoffForbidden represents sum type.
 type ExchangeHandoffForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         ExchangeHandoffForbiddenType
-	ProjMismatch ProjMismatch
+	Type                ExchangeHandoffForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
 }
 
 // ExchangeHandoffForbiddenType is oneOf type of ExchangeHandoffForbidden.
@@ -35309,12 +35550,39 @@ type ExchangeHandoffForbiddenType string
 
 // Possible values for ExchangeHandoffForbiddenType.
 const (
-	ProjMismatchExchangeHandoffForbidden ExchangeHandoffForbiddenType = "proj.mismatch"
+	AuthProjectMismatchExchangeHandoffForbidden ExchangeHandoffForbiddenType = "auth.project_mismatch"
+	ProjMismatchExchangeHandoffForbidden        ExchangeHandoffForbiddenType = "proj.mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ExchangeHandoffForbidden is AuthProjectMismatch.
+func (s ExchangeHandoffForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchExchangeHandoffForbidden
+}
 
 // IsProjMismatch reports whether ExchangeHandoffForbidden is ProjMismatch.
 func (s ExchangeHandoffForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchExchangeHandoffForbidden
+}
+
+// SetAuthProjectMismatch sets ExchangeHandoffForbidden to AuthProjectMismatch.
+func (s *ExchangeHandoffForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchExchangeHandoffForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ExchangeHandoffForbidden is AuthProjectMismatch.
+func (s ExchangeHandoffForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchExchangeHandoffForbidden returns new ExchangeHandoffForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchExchangeHandoffForbidden(v AuthProjectMismatch) ExchangeHandoffForbidden {
+	var s ExchangeHandoffForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjMismatch sets ExchangeHandoffForbidden to ProjMismatch.
@@ -42693,6 +42961,7 @@ type GetApplicationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetApplicationForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -42702,12 +42971,18 @@ type GetApplicationForbiddenType string
 // Possible values for GetApplicationForbiddenType.
 const (
 	AppPermissionDeniedGetApplicationForbidden   GetApplicationForbiddenType = "app.permission_denied"
+	AuthProjectMismatchGetApplicationForbidden   GetApplicationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetApplicationForbidden GetApplicationForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether GetApplicationForbidden is AppPermissionDenied.
 func (s GetApplicationForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedGetApplicationForbidden
+}
+
+// IsAuthProjectMismatch reports whether GetApplicationForbidden is AuthProjectMismatch.
+func (s GetApplicationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetApplicationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether GetApplicationForbidden is AuthScopeInsufficient.
@@ -42733,6 +43008,27 @@ func (s GetApplicationForbidden) GetAppPermissionDenied() (v AppPermissionDenied
 func NewAppPermissionDeniedGetApplicationForbidden(v AppPermissionDenied) GetApplicationForbidden {
 	var s GetApplicationForbidden
 	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets GetApplicationForbidden to AuthProjectMismatch.
+func (s *GetApplicationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetApplicationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetApplicationForbidden is AuthProjectMismatch.
+func (s GetApplicationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetApplicationForbidden returns new GetApplicationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetApplicationForbidden(v AuthProjectMismatch) GetApplicationForbidden {
+	var s GetApplicationForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -42807,6 +43103,7 @@ type GetApplicationRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetApplicationRevisionForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -42816,12 +43113,18 @@ type GetApplicationRevisionForbiddenType string
 // Possible values for GetApplicationRevisionForbiddenType.
 const (
 	AppPermissionDeniedGetApplicationRevisionForbidden   GetApplicationRevisionForbiddenType = "app.permission_denied"
+	AuthProjectMismatchGetApplicationRevisionForbidden   GetApplicationRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetApplicationRevisionForbidden GetApplicationRevisionForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether GetApplicationRevisionForbidden is AppPermissionDenied.
 func (s GetApplicationRevisionForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedGetApplicationRevisionForbidden
+}
+
+// IsAuthProjectMismatch reports whether GetApplicationRevisionForbidden is AuthProjectMismatch.
+func (s GetApplicationRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetApplicationRevisionForbidden
 }
 
 // IsAuthScopeInsufficient reports whether GetApplicationRevisionForbidden is AuthScopeInsufficient.
@@ -42847,6 +43150,27 @@ func (s GetApplicationRevisionForbidden) GetAppPermissionDenied() (v AppPermissi
 func NewAppPermissionDeniedGetApplicationRevisionForbidden(v AppPermissionDenied) GetApplicationRevisionForbidden {
 	var s GetApplicationRevisionForbidden
 	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets GetApplicationRevisionForbidden to AuthProjectMismatch.
+func (s *GetApplicationRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetApplicationRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetApplicationRevisionForbidden is AuthProjectMismatch.
+func (s GetApplicationRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetApplicationRevisionForbidden returns new GetApplicationRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetApplicationRevisionForbidden(v AuthProjectMismatch) GetApplicationRevisionForbidden {
+	var s GetApplicationRevisionForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -42916,6 +43240,77 @@ func NewAppNotFoundGetApplicationRevisionNotFound(v AppNotFound) GetApplicationR
 
 func (*GetApplicationRevisionNotFound) getApplicationRevisionRes() {}
 
+// GetAuthAttemptForbidden represents sum type.
+type GetAuthAttemptForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                GetAuthAttemptForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// GetAuthAttemptForbiddenType is oneOf type of GetAuthAttemptForbidden.
+type GetAuthAttemptForbiddenType string
+
+// Possible values for GetAuthAttemptForbiddenType.
+const (
+	AuthProjectMismatchGetAuthAttemptForbidden GetAuthAttemptForbiddenType = "auth.project_mismatch"
+	ProjMismatchGetAuthAttemptForbidden        GetAuthAttemptForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether GetAuthAttemptForbidden is AuthProjectMismatch.
+func (s GetAuthAttemptForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetAuthAttemptForbidden
+}
+
+// IsProjMismatch reports whether GetAuthAttemptForbidden is ProjMismatch.
+func (s GetAuthAttemptForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchGetAuthAttemptForbidden
+}
+
+// SetAuthProjectMismatch sets GetAuthAttemptForbidden to AuthProjectMismatch.
+func (s *GetAuthAttemptForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetAuthAttemptForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetAuthAttemptForbidden is AuthProjectMismatch.
+func (s GetAuthAttemptForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetAuthAttemptForbidden returns new GetAuthAttemptForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetAuthAttemptForbidden(v AuthProjectMismatch) GetAuthAttemptForbidden {
+	var s GetAuthAttemptForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets GetAuthAttemptForbidden to ProjMismatch.
+func (s *GetAuthAttemptForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchGetAuthAttemptForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if GetAuthAttemptForbidden is ProjMismatch.
+func (s GetAuthAttemptForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchGetAuthAttemptForbidden returns new GetAuthAttemptForbidden from ProjMismatch.
+func NewProjMismatchGetAuthAttemptForbidden(v ProjMismatch) GetAuthAttemptForbidden {
+	var s GetAuthAttemptForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*GetAuthAttemptForbidden) getAuthAttemptRes() {}
+
 // GetAuthAttemptNotFound represents sum type.
 type GetAuthAttemptNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -42963,6 +43358,7 @@ func (*GetAuthAttemptNotFound) getAuthAttemptRes() {}
 type GetBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetBrandingForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	BrndPermissionDenied  BrndPermissionDenied
 }
@@ -42972,9 +43368,15 @@ type GetBrandingForbiddenType string
 
 // Possible values for GetBrandingForbiddenType.
 const (
+	AuthProjectMismatchGetBrandingForbidden   GetBrandingForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetBrandingForbidden GetBrandingForbiddenType = "auth.scope_insufficient"
 	BrndPermissionDeniedGetBrandingForbidden  GetBrandingForbiddenType = "brnd.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetBrandingForbidden is AuthProjectMismatch.
+func (s GetBrandingForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetBrandingForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetBrandingForbidden is AuthScopeInsufficient.
 func (s GetBrandingForbidden) IsAuthScopeInsufficient() bool {
@@ -42984,6 +43386,27 @@ func (s GetBrandingForbidden) IsAuthScopeInsufficient() bool {
 // IsBrndPermissionDenied reports whether GetBrandingForbidden is BrndPermissionDenied.
 func (s GetBrandingForbidden) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedGetBrandingForbidden
+}
+
+// SetAuthProjectMismatch sets GetBrandingForbidden to AuthProjectMismatch.
+func (s *GetBrandingForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetBrandingForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetBrandingForbidden is AuthProjectMismatch.
+func (s GetBrandingForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetBrandingForbidden returns new GetBrandingForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetBrandingForbidden(v AuthProjectMismatch) GetBrandingForbidden {
+	var s GetBrandingForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetBrandingForbidden to AuthScopeInsufficient.
@@ -43075,6 +43498,7 @@ func (*GetBrandingNotFound) getBrandingRes() {}
 type GetDelegationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetDelegationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DlgPermissionDenied   DlgPermissionDenied
 }
@@ -43084,9 +43508,15 @@ type GetDelegationForbiddenType string
 
 // Possible values for GetDelegationForbiddenType.
 const (
+	AuthProjectMismatchGetDelegationForbidden   GetDelegationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetDelegationForbidden GetDelegationForbiddenType = "auth.scope_insufficient"
 	DlgPermissionDeniedGetDelegationForbidden   GetDelegationForbiddenType = "dlg.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetDelegationForbidden is AuthProjectMismatch.
+func (s GetDelegationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetDelegationForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetDelegationForbidden is AuthScopeInsufficient.
 func (s GetDelegationForbidden) IsAuthScopeInsufficient() bool {
@@ -43096,6 +43526,27 @@ func (s GetDelegationForbidden) IsAuthScopeInsufficient() bool {
 // IsDlgPermissionDenied reports whether GetDelegationForbidden is DlgPermissionDenied.
 func (s GetDelegationForbidden) IsDlgPermissionDenied() bool {
 	return s.Type == DlgPermissionDeniedGetDelegationForbidden
+}
+
+// SetAuthProjectMismatch sets GetDelegationForbidden to AuthProjectMismatch.
+func (s *GetDelegationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetDelegationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetDelegationForbidden is AuthProjectMismatch.
+func (s GetDelegationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetDelegationForbidden returns new GetDelegationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetDelegationForbidden(v AuthProjectMismatch) GetDelegationForbidden {
+	var s GetDelegationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetDelegationForbidden to AuthScopeInsufficient.
@@ -43189,6 +43640,7 @@ func (*GetDelegationNotFound) getDelegationRes() {}
 type GetDeploymentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetDeploymentForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -43198,9 +43650,15 @@ type GetDeploymentForbiddenType string
 
 // Possible values for GetDeploymentForbiddenType.
 const (
+	AuthProjectMismatchGetDeploymentForbidden   GetDeploymentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetDeploymentForbidden GetDeploymentForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedGetDeploymentForbidden   GetDeploymentForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetDeploymentForbidden is AuthProjectMismatch.
+func (s GetDeploymentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetDeploymentForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetDeploymentForbidden is AuthScopeInsufficient.
 func (s GetDeploymentForbidden) IsAuthScopeInsufficient() bool {
@@ -43210,6 +43668,27 @@ func (s GetDeploymentForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether GetDeploymentForbidden is DepPermissionDenied.
 func (s GetDeploymentForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedGetDeploymentForbidden
+}
+
+// SetAuthProjectMismatch sets GetDeploymentForbidden to AuthProjectMismatch.
+func (s *GetDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetDeploymentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetDeploymentForbidden is AuthProjectMismatch.
+func (s GetDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetDeploymentForbidden returns new GetDeploymentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetDeploymentForbidden(v AuthProjectMismatch) GetDeploymentForbidden {
+	var s GetDeploymentForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetDeploymentForbidden to AuthScopeInsufficient.
@@ -43370,6 +43849,7 @@ func (*GetEventBadRequest) getEventRes() {}
 type GetEventForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetEventForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	EvtPermissionDenied   EvtPermissionDenied
 }
@@ -43379,9 +43859,15 @@ type GetEventForbiddenType string
 
 // Possible values for GetEventForbiddenType.
 const (
+	AuthProjectMismatchGetEventForbidden   GetEventForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetEventForbidden GetEventForbiddenType = "auth.scope_insufficient"
 	EvtPermissionDeniedGetEventForbidden   GetEventForbiddenType = "evt.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetEventForbidden is AuthProjectMismatch.
+func (s GetEventForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetEventForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetEventForbidden is AuthScopeInsufficient.
 func (s GetEventForbidden) IsAuthScopeInsufficient() bool {
@@ -43391,6 +43877,27 @@ func (s GetEventForbidden) IsAuthScopeInsufficient() bool {
 // IsEvtPermissionDenied reports whether GetEventForbidden is EvtPermissionDenied.
 func (s GetEventForbidden) IsEvtPermissionDenied() bool {
 	return s.Type == EvtPermissionDeniedGetEventForbidden
+}
+
+// SetAuthProjectMismatch sets GetEventForbidden to AuthProjectMismatch.
+func (s *GetEventForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetEventForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetEventForbidden is AuthProjectMismatch.
+func (s GetEventForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetEventForbidden returns new GetEventForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetEventForbidden(v AuthProjectMismatch) GetEventForbidden {
+	var s GetEventForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetEventForbidden to AuthScopeInsufficient.
@@ -43581,6 +44088,7 @@ func (*GetFlowDefinitionBadRequest) getFlowDefinitionRes() {}
 type GetFlowDefinitionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    GetFlowDefinitionForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
 }
@@ -43590,9 +44098,15 @@ type GetFlowDefinitionForbiddenType string
 
 // Possible values for GetFlowDefinitionForbiddenType.
 const (
+	AuthProjectMismatchGetFlowDefinitionForbidden     GetFlowDefinitionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetFlowDefinitionForbidden   GetFlowDefinitionForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedGetFlowDefinitionForbidden GetFlowDefinitionForbiddenType = "flowdef.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetFlowDefinitionForbidden is AuthProjectMismatch.
+func (s GetFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetFlowDefinitionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetFlowDefinitionForbidden is AuthScopeInsufficient.
 func (s GetFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
@@ -43602,6 +44116,27 @@ func (s GetFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
 // IsFlowdefPermissionDenied reports whether GetFlowDefinitionForbidden is FlowdefPermissionDenied.
 func (s GetFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
 	return s.Type == FlowdefPermissionDeniedGetFlowDefinitionForbidden
+}
+
+// SetAuthProjectMismatch sets GetFlowDefinitionForbidden to AuthProjectMismatch.
+func (s *GetFlowDefinitionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetFlowDefinitionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetFlowDefinitionForbidden is AuthProjectMismatch.
+func (s GetFlowDefinitionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetFlowDefinitionForbidden returns new GetFlowDefinitionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetFlowDefinitionForbidden(v AuthProjectMismatch) GetFlowDefinitionForbidden {
+	var s GetFlowDefinitionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetFlowDefinitionForbidden to AuthScopeInsufficient.
@@ -44416,150 +44951,11 @@ func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowSte
 
 func (*GetFlowStepUnauthorized) getFlowStepRes() {}
 
-// GetGrantForbidden represents sum type.
-type GetGrantForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetGrantForbiddenType
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
-	UserPermissionDenied  UserPermissionDenied
-}
-
-// GetGrantForbiddenType is oneOf type of GetGrantForbidden.
-type GetGrantForbiddenType string
-
-// Possible values for GetGrantForbiddenType.
-const (
-	AuthScopeInsufficientGetGrantForbidden GetGrantForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedGetGrantForbidden GetGrantForbiddenType = "grant.permission_denied"
-	UserPermissionDeniedGetGrantForbidden  GetGrantForbiddenType = "user.permission_denied"
-)
-
-// IsAuthScopeInsufficient reports whether GetGrantForbidden is AuthScopeInsufficient.
-func (s GetGrantForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetGrantForbidden
-}
-
-// IsGrantPermissionDenied reports whether GetGrantForbidden is GrantPermissionDenied.
-func (s GetGrantForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedGetGrantForbidden
-}
-
-// IsUserPermissionDenied reports whether GetGrantForbidden is UserPermissionDenied.
-func (s GetGrantForbidden) IsUserPermissionDenied() bool {
-	return s.Type == UserPermissionDeniedGetGrantForbidden
-}
-
-// SetAuthScopeInsufficient sets GetGrantForbidden to AuthScopeInsufficient.
-func (s *GetGrantForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetGrantForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetGrantForbidden is AuthScopeInsufficient.
-func (s GetGrantForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetGrantForbidden returns new GetGrantForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetGrantForbidden(v AuthScopeInsufficient) GetGrantForbidden {
-	var s GetGrantForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets GetGrantForbidden to GrantPermissionDenied.
-func (s *GetGrantForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedGetGrantForbidden
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if GetGrantForbidden is GrantPermissionDenied.
-func (s GetGrantForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedGetGrantForbidden returns new GetGrantForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedGetGrantForbidden(v GrantPermissionDenied) GetGrantForbidden {
-	var s GetGrantForbidden
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetUserPermissionDenied sets GetGrantForbidden to UserPermissionDenied.
-func (s *GetGrantForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
-	s.Type = UserPermissionDeniedGetGrantForbidden
-	s.UserPermissionDenied = v
-}
-
-// GetUserPermissionDenied returns UserPermissionDenied and true boolean if GetGrantForbidden is UserPermissionDenied.
-func (s GetGrantForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
-	if !s.IsUserPermissionDenied() {
-		return v, false
-	}
-	return s.UserPermissionDenied, true
-}
-
-// NewUserPermissionDeniedGetGrantForbidden returns new GetGrantForbidden from UserPermissionDenied.
-func NewUserPermissionDeniedGetGrantForbidden(v UserPermissionDenied) GetGrantForbidden {
-	var s GetGrantForbidden
-	s.SetUserPermissionDenied(v)
-	return s
-}
-
-func (*GetGrantForbidden) getGrantRes() {}
-
-// GetGrantNotFound represents sum type.
-type GetGrantNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type          GetGrantNotFoundType
-	GrantNotFound GrantNotFound
-}
-
-// GetGrantNotFoundType is oneOf type of GetGrantNotFound.
-type GetGrantNotFoundType string
-
-// Possible values for GetGrantNotFoundType.
-const (
-	GrantNotFoundGetGrantNotFound GetGrantNotFoundType = "grant.not_found"
-)
-
-// IsGrantNotFound reports whether GetGrantNotFound is GrantNotFound.
-func (s GetGrantNotFound) IsGrantNotFound() bool { return s.Type == GrantNotFoundGetGrantNotFound }
-
-// SetGrantNotFound sets GetGrantNotFound to GrantNotFound.
-func (s *GetGrantNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundGetGrantNotFound
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if GetGrantNotFound is GrantNotFound.
-func (s GetGrantNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundGetGrantNotFound returns new GetGrantNotFound from GrantNotFound.
-func NewGrantNotFoundGetGrantNotFound(v GrantNotFound) GetGrantNotFound {
-	var s GetGrantNotFound
-	s.SetGrantNotFound(v)
-	return s
-}
-
-func (*GetGrantNotFound) getGrantRes() {}
-
 // GetIdpForbidden represents sum type.
 type GetIdpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetIdpForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -44569,9 +44965,15 @@ type GetIdpForbiddenType string
 
 // Possible values for GetIdpForbiddenType.
 const (
+	AuthProjectMismatchGetIdpForbidden   GetIdpForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetIdpForbidden GetIdpForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedGetIdpForbidden   GetIdpForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetIdpForbidden is AuthProjectMismatch.
+func (s GetIdpForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetIdpForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetIdpForbidden is AuthScopeInsufficient.
 func (s GetIdpForbidden) IsAuthScopeInsufficient() bool {
@@ -44581,6 +44983,27 @@ func (s GetIdpForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether GetIdpForbidden is IdpPermissionDenied.
 func (s GetIdpForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedGetIdpForbidden
+}
+
+// SetAuthProjectMismatch sets GetIdpForbidden to AuthProjectMismatch.
+func (s *GetIdpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetIdpForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetIdpForbidden is AuthProjectMismatch.
+func (s GetIdpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetIdpForbidden returns new GetIdpForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetIdpForbidden(v AuthProjectMismatch) GetIdpForbidden {
+	var s GetIdpForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetIdpForbidden to AuthScopeInsufficient.
@@ -44672,6 +45095,7 @@ func (*GetIdpNotFound) getIdpRes() {}
 type GetIdpRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetIdpRevisionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -44681,9 +45105,15 @@ type GetIdpRevisionForbiddenType string
 
 // Possible values for GetIdpRevisionForbiddenType.
 const (
+	AuthProjectMismatchGetIdpRevisionForbidden   GetIdpRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetIdpRevisionForbidden GetIdpRevisionForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedGetIdpRevisionForbidden   GetIdpRevisionForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetIdpRevisionForbidden is AuthProjectMismatch.
+func (s GetIdpRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetIdpRevisionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetIdpRevisionForbidden is AuthScopeInsufficient.
 func (s GetIdpRevisionForbidden) IsAuthScopeInsufficient() bool {
@@ -44693,6 +45123,27 @@ func (s GetIdpRevisionForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether GetIdpRevisionForbidden is IdpPermissionDenied.
 func (s GetIdpRevisionForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedGetIdpRevisionForbidden
+}
+
+// SetAuthProjectMismatch sets GetIdpRevisionForbidden to AuthProjectMismatch.
+func (s *GetIdpRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetIdpRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetIdpRevisionForbidden is AuthProjectMismatch.
+func (s GetIdpRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetIdpRevisionForbidden returns new GetIdpRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetIdpRevisionForbidden(v AuthProjectMismatch) GetIdpRevisionForbidden {
+	var s GetIdpRevisionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetIdpRevisionForbidden to AuthScopeInsufficient.
@@ -44786,6 +45237,7 @@ func (*GetIdpRevisionNotFound) getIdpRevisionRes() {}
 type GetInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetInvitationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -44795,9 +45247,15 @@ type GetInvitationForbiddenType string
 
 // Possible values for GetInvitationForbiddenType.
 const (
+	AuthProjectMismatchGetInvitationForbidden   GetInvitationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetInvitationForbidden GetInvitationForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedGetInvitationForbidden   GetInvitationForbiddenType = "inv.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetInvitationForbidden is AuthProjectMismatch.
+func (s GetInvitationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetInvitationForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetInvitationForbidden is AuthScopeInsufficient.
 func (s GetInvitationForbidden) IsAuthScopeInsufficient() bool {
@@ -44807,6 +45265,27 @@ func (s GetInvitationForbidden) IsAuthScopeInsufficient() bool {
 // IsInvPermissionDenied reports whether GetInvitationForbidden is InvPermissionDenied.
 func (s GetInvitationForbidden) IsInvPermissionDenied() bool {
 	return s.Type == InvPermissionDeniedGetInvitationForbidden
+}
+
+// SetAuthProjectMismatch sets GetInvitationForbidden to AuthProjectMismatch.
+func (s *GetInvitationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetInvitationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetInvitationForbidden is AuthProjectMismatch.
+func (s GetInvitationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetInvitationForbidden returns new GetInvitationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetInvitationForbidden(v AuthProjectMismatch) GetInvitationForbidden {
+	var s GetInvitationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetInvitationForbidden to AuthScopeInsufficient.
@@ -44916,6 +45395,7 @@ func (*GetLiveOK) getLiveRes() {}
 type GetMyPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyPasswordStateForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -44925,9 +45405,15 @@ type GetMyPasswordStateForbiddenType string
 
 // Possible values for GetMyPasswordStateForbiddenType.
 const (
+	AuthProjectMismatchGetMyPasswordStateForbidden   GetMyPasswordStateForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetMyPasswordStateForbidden GetMyPasswordStateForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchGetMyPasswordStateForbidden   GetMyPasswordStateForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether GetMyPasswordStateForbidden is AuthProjectMismatch.
+func (s GetMyPasswordStateForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetMyPasswordStateForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetMyPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetMyPasswordStateForbidden) IsAuthScopeInsufficient() bool {
@@ -44937,6 +45423,27 @@ func (s GetMyPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether GetMyPasswordStateForbidden is SessProjectMismatch.
 func (s GetMyPasswordStateForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchGetMyPasswordStateForbidden
+}
+
+// SetAuthProjectMismatch sets GetMyPasswordStateForbidden to AuthProjectMismatch.
+func (s *GetMyPasswordStateForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetMyPasswordStateForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetMyPasswordStateForbidden is AuthProjectMismatch.
+func (s GetMyPasswordStateForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetMyPasswordStateForbidden returns new GetMyPasswordStateForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetMyPasswordStateForbidden(v AuthProjectMismatch) GetMyPasswordStateForbidden {
+	var s GetMyPasswordStateForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetMyPasswordStateForbidden to AuthScopeInsufficient.
@@ -45030,6 +45537,7 @@ func (*GetMyPasswordStateNotFound) getMyPasswordStateRes() {}
 type GetMyUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyUserForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -45039,9 +45547,15 @@ type GetMyUserForbiddenType string
 
 // Possible values for GetMyUserForbiddenType.
 const (
+	AuthProjectMismatchGetMyUserForbidden   GetMyUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetMyUserForbidden GetMyUserForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchGetMyUserForbidden   GetMyUserForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether GetMyUserForbidden is AuthProjectMismatch.
+func (s GetMyUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetMyUserForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetMyUserForbidden is AuthScopeInsufficient.
 func (s GetMyUserForbidden) IsAuthScopeInsufficient() bool {
@@ -45051,6 +45565,27 @@ func (s GetMyUserForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether GetMyUserForbidden is SessProjectMismatch.
 func (s GetMyUserForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchGetMyUserForbidden
+}
+
+// SetAuthProjectMismatch sets GetMyUserForbidden to AuthProjectMismatch.
+func (s *GetMyUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetMyUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetMyUserForbidden is AuthProjectMismatch.
+func (s GetMyUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetMyUserForbidden returns new GetMyUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetMyUserForbidden(v AuthProjectMismatch) GetMyUserForbidden {
+	var s GetMyUserForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetMyUserForbidden to AuthScopeInsufficient.
@@ -45101,6 +45636,7 @@ func (*GetMyUserForbidden) getMyUserRes() {}
 type GetMyUserSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyUserSchemaForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -45110,9 +45646,15 @@ type GetMyUserSchemaForbiddenType string
 
 // Possible values for GetMyUserSchemaForbiddenType.
 const (
+	AuthProjectMismatchGetMyUserSchemaForbidden   GetMyUserSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetMyUserSchemaForbidden GetMyUserSchemaForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchGetMyUserSchemaForbidden   GetMyUserSchemaForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether GetMyUserSchemaForbidden is AuthProjectMismatch.
+func (s GetMyUserSchemaForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetMyUserSchemaForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetMyUserSchemaForbidden is AuthScopeInsufficient.
 func (s GetMyUserSchemaForbidden) IsAuthScopeInsufficient() bool {
@@ -45122,6 +45664,27 @@ func (s GetMyUserSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether GetMyUserSchemaForbidden is SessProjectMismatch.
 func (s GetMyUserSchemaForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchGetMyUserSchemaForbidden
+}
+
+// SetAuthProjectMismatch sets GetMyUserSchemaForbidden to AuthProjectMismatch.
+func (s *GetMyUserSchemaForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetMyUserSchemaForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetMyUserSchemaForbidden is AuthProjectMismatch.
+func (s GetMyUserSchemaForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetMyUserSchemaForbidden returns new GetMyUserSchemaForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetMyUserSchemaForbidden(v AuthProjectMismatch) GetMyUserSchemaForbidden {
+	var s GetMyUserSchemaForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetMyUserSchemaForbidden to AuthScopeInsufficient.
@@ -45172,6 +45735,7 @@ func (*GetMyUserSchemaForbidden) getMyUserSchemaRes() {}
 type GetOAuthSettingsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     GetOAuthSettingsForbiddenType
+	AuthProjectMismatch      AuthProjectMismatch
 	AuthScopeInsufficient    AuthScopeInsufficient
 	OauthsetPermissionDenied OauthsetPermissionDenied
 }
@@ -45181,9 +45745,15 @@ type GetOAuthSettingsForbiddenType string
 
 // Possible values for GetOAuthSettingsForbiddenType.
 const (
+	AuthProjectMismatchGetOAuthSettingsForbidden      GetOAuthSettingsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetOAuthSettingsForbidden    GetOAuthSettingsForbiddenType = "auth.scope_insufficient"
 	OauthsetPermissionDeniedGetOAuthSettingsForbidden GetOAuthSettingsForbiddenType = "oauthset.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetOAuthSettingsForbidden is AuthProjectMismatch.
+func (s GetOAuthSettingsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetOAuthSettingsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetOAuthSettingsForbidden is AuthScopeInsufficient.
 func (s GetOAuthSettingsForbidden) IsAuthScopeInsufficient() bool {
@@ -45193,6 +45763,27 @@ func (s GetOAuthSettingsForbidden) IsAuthScopeInsufficient() bool {
 // IsOauthsetPermissionDenied reports whether GetOAuthSettingsForbidden is OauthsetPermissionDenied.
 func (s GetOAuthSettingsForbidden) IsOauthsetPermissionDenied() bool {
 	return s.Type == OauthsetPermissionDeniedGetOAuthSettingsForbidden
+}
+
+// SetAuthProjectMismatch sets GetOAuthSettingsForbidden to AuthProjectMismatch.
+func (s *GetOAuthSettingsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetOAuthSettingsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetOAuthSettingsForbidden is AuthProjectMismatch.
+func (s GetOAuthSettingsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetOAuthSettingsForbidden returns new GetOAuthSettingsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetOAuthSettingsForbidden(v AuthProjectMismatch) GetOAuthSettingsForbidden {
+	var s GetOAuthSettingsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetOAuthSettingsForbidden to AuthScopeInsufficient.
@@ -45286,6 +45877,7 @@ func (*GetOAuthSettingsNotFound) getOAuthSettingsRes() {}
 type GetPolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetPolicyForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -45295,9 +45887,15 @@ type GetPolicyForbiddenType string
 
 // Possible values for GetPolicyForbiddenType.
 const (
+	AuthProjectMismatchGetPolicyForbidden   GetPolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetPolicyForbidden GetPolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedGetPolicyForbidden   GetPolicyForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetPolicyForbidden is AuthProjectMismatch.
+func (s GetPolicyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetPolicyForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetPolicyForbidden is AuthScopeInsufficient.
 func (s GetPolicyForbidden) IsAuthScopeInsufficient() bool {
@@ -45307,6 +45905,27 @@ func (s GetPolicyForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether GetPolicyForbidden is PolPermissionDenied.
 func (s GetPolicyForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedGetPolicyForbidden
+}
+
+// SetAuthProjectMismatch sets GetPolicyForbidden to AuthProjectMismatch.
+func (s *GetPolicyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetPolicyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetPolicyForbidden is AuthProjectMismatch.
+func (s GetPolicyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetPolicyForbidden returns new GetPolicyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetPolicyForbidden(v AuthProjectMismatch) GetPolicyForbidden {
+	var s GetPolicyForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetPolicyForbidden to AuthScopeInsufficient.
@@ -45398,6 +46017,7 @@ func (*GetPolicyNotFound) getPolicyRes() {}
 type GetPolicyRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetPolicyRevisionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -45407,9 +46027,15 @@ type GetPolicyRevisionForbiddenType string
 
 // Possible values for GetPolicyRevisionForbiddenType.
 const (
+	AuthProjectMismatchGetPolicyRevisionForbidden   GetPolicyRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetPolicyRevisionForbidden GetPolicyRevisionForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedGetPolicyRevisionForbidden   GetPolicyRevisionForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetPolicyRevisionForbidden is AuthProjectMismatch.
+func (s GetPolicyRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetPolicyRevisionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetPolicyRevisionForbidden is AuthScopeInsufficient.
 func (s GetPolicyRevisionForbidden) IsAuthScopeInsufficient() bool {
@@ -45419,6 +46045,27 @@ func (s GetPolicyRevisionForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether GetPolicyRevisionForbidden is PolPermissionDenied.
 func (s GetPolicyRevisionForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedGetPolicyRevisionForbidden
+}
+
+// SetAuthProjectMismatch sets GetPolicyRevisionForbidden to AuthProjectMismatch.
+func (s *GetPolicyRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetPolicyRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetPolicyRevisionForbidden is AuthProjectMismatch.
+func (s GetPolicyRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetPolicyRevisionForbidden returns new GetPolicyRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetPolicyRevisionForbidden(v AuthProjectMismatch) GetPolicyRevisionForbidden {
+	var s GetPolicyRevisionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetPolicyRevisionForbidden to AuthScopeInsufficient.
@@ -45507,6 +46154,77 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 }
 
 func (*GetPolicyRevisionNotFound) getPolicyRevisionRes() {}
+
+// GetProjectClaimStatusForbidden represents sum type.
+type GetProjectClaimStatusForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 GetProjectClaimStatusForbiddenType
+	ProjPermissionDenied ProjPermissionDenied
+	AuthProjectMismatch  AuthProjectMismatch
+}
+
+// GetProjectClaimStatusForbiddenType is oneOf type of GetProjectClaimStatusForbidden.
+type GetProjectClaimStatusForbiddenType string
+
+// Possible values for GetProjectClaimStatusForbiddenType.
+const (
+	ProjPermissionDeniedGetProjectClaimStatusForbidden GetProjectClaimStatusForbiddenType = "proj.permission_denied"
+	AuthProjectMismatchGetProjectClaimStatusForbidden  GetProjectClaimStatusForbiddenType = "auth.project_mismatch"
+)
+
+// IsProjPermissionDenied reports whether GetProjectClaimStatusForbidden is ProjPermissionDenied.
+func (s GetProjectClaimStatusForbidden) IsProjPermissionDenied() bool {
+	return s.Type == ProjPermissionDeniedGetProjectClaimStatusForbidden
+}
+
+// IsAuthProjectMismatch reports whether GetProjectClaimStatusForbidden is AuthProjectMismatch.
+func (s GetProjectClaimStatusForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetProjectClaimStatusForbidden
+}
+
+// SetProjPermissionDenied sets GetProjectClaimStatusForbidden to ProjPermissionDenied.
+func (s *GetProjectClaimStatusForbidden) SetProjPermissionDenied(v ProjPermissionDenied) {
+	s.Type = ProjPermissionDeniedGetProjectClaimStatusForbidden
+	s.ProjPermissionDenied = v
+}
+
+// GetProjPermissionDenied returns ProjPermissionDenied and true boolean if GetProjectClaimStatusForbidden is ProjPermissionDenied.
+func (s GetProjectClaimStatusForbidden) GetProjPermissionDenied() (v ProjPermissionDenied, ok bool) {
+	if !s.IsProjPermissionDenied() {
+		return v, false
+	}
+	return s.ProjPermissionDenied, true
+}
+
+// NewProjPermissionDeniedGetProjectClaimStatusForbidden returns new GetProjectClaimStatusForbidden from ProjPermissionDenied.
+func NewProjPermissionDeniedGetProjectClaimStatusForbidden(v ProjPermissionDenied) GetProjectClaimStatusForbidden {
+	var s GetProjectClaimStatusForbidden
+	s.SetProjPermissionDenied(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets GetProjectClaimStatusForbidden to AuthProjectMismatch.
+func (s *GetProjectClaimStatusForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetProjectClaimStatusForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetProjectClaimStatusForbidden is AuthProjectMismatch.
+func (s GetProjectClaimStatusForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetProjectClaimStatusForbidden returns new GetProjectClaimStatusForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetProjectClaimStatusForbidden(v AuthProjectMismatch) GetProjectClaimStatusForbidden {
+	var s GetProjectClaimStatusForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+func (*GetProjectClaimStatusForbidden) getProjectClaimStatusRes() {}
 
 // GetProjectClaimStatusGone represents sum type.
 type GetProjectClaimStatusGone struct {
@@ -45697,6 +46415,7 @@ func (*GetProjectClaimWindowNotFound) getProjectClaimWindowRes() {}
 type GetProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetProjectForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjPermissionDenied  ProjPermissionDenied
 }
@@ -45706,9 +46425,15 @@ type GetProjectForbiddenType string
 
 // Possible values for GetProjectForbiddenType.
 const (
+	AuthProjectMismatchGetProjectForbidden   GetProjectForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetProjectForbidden GetProjectForbiddenType = "auth.scope_insufficient"
 	ProjPermissionDeniedGetProjectForbidden  GetProjectForbiddenType = "proj.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetProjectForbidden is AuthProjectMismatch.
+func (s GetProjectForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetProjectForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetProjectForbidden is AuthScopeInsufficient.
 func (s GetProjectForbidden) IsAuthScopeInsufficient() bool {
@@ -45718,6 +46443,27 @@ func (s GetProjectForbidden) IsAuthScopeInsufficient() bool {
 // IsProjPermissionDenied reports whether GetProjectForbidden is ProjPermissionDenied.
 func (s GetProjectForbidden) IsProjPermissionDenied() bool {
 	return s.Type == ProjPermissionDeniedGetProjectForbidden
+}
+
+// SetAuthProjectMismatch sets GetProjectForbidden to AuthProjectMismatch.
+func (s *GetProjectForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetProjectForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetProjectForbidden is AuthProjectMismatch.
+func (s GetProjectForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetProjectForbidden returns new GetProjectForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetProjectForbidden(v AuthProjectMismatch) GetProjectForbidden {
+	var s GetProjectForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetProjectForbidden to AuthScopeInsufficient.
@@ -45841,6 +46587,7 @@ func (*GetReadyServiceUnavailable) getReadyRes() {}
 type GetReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetReleaseForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -45850,9 +46597,15 @@ type GetReleaseForbiddenType string
 
 // Possible values for GetReleaseForbiddenType.
 const (
+	AuthProjectMismatchGetReleaseForbidden   GetReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetReleaseForbidden GetReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedGetReleaseForbidden   GetReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetReleaseForbidden is AuthProjectMismatch.
+func (s GetReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetReleaseForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetReleaseForbidden is AuthScopeInsufficient.
 func (s GetReleaseForbidden) IsAuthScopeInsufficient() bool {
@@ -45862,6 +46615,27 @@ func (s GetReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether GetReleaseForbidden is RelPermissionDenied.
 func (s GetReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedGetReleaseForbidden
+}
+
+// SetAuthProjectMismatch sets GetReleaseForbidden to AuthProjectMismatch.
+func (s *GetReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetReleaseForbidden is AuthProjectMismatch.
+func (s GetReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetReleaseForbidden returns new GetReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetReleaseForbidden(v AuthProjectMismatch) GetReleaseForbidden {
+	var s GetReleaseForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetReleaseForbidden to AuthScopeInsufficient.
@@ -45949,10 +46723,181 @@ func NewRelNotFoundGetReleaseNotFound(v RelNotFound) GetReleaseNotFound {
 
 func (*GetReleaseNotFound) getReleaseRes() {}
 
+// GetRoleAssignmentForbidden represents sum type.
+type GetRoleAssignmentForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           GetRoleAssignmentForbiddenType
+	AuthProjectMismatch            AuthProjectMismatch
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	UserPermissionDenied           UserPermissionDenied
+}
+
+// GetRoleAssignmentForbiddenType is oneOf type of GetRoleAssignmentForbidden.
+type GetRoleAssignmentForbiddenType string
+
+// Possible values for GetRoleAssignmentForbiddenType.
+const (
+	AuthProjectMismatchGetRoleAssignmentForbidden            GetRoleAssignmentForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetRoleAssignmentForbidden          GetRoleAssignmentForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden GetRoleAssignmentForbiddenType = "role_assignment.permission_denied"
+	UserPermissionDeniedGetRoleAssignmentForbidden           GetRoleAssignmentForbiddenType = "user.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether GetRoleAssignmentForbidden is AuthProjectMismatch.
+func (s GetRoleAssignmentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetRoleAssignmentForbidden
+}
+
+// IsAuthScopeInsufficient reports whether GetRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s GetRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetRoleAssignmentForbidden
+}
+
+// IsRoleAssignmentPermissionDenied reports whether GetRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s GetRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden
+}
+
+// IsUserPermissionDenied reports whether GetRoleAssignmentForbidden is UserPermissionDenied.
+func (s GetRoleAssignmentForbidden) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedGetRoleAssignmentForbidden
+}
+
+// SetAuthProjectMismatch sets GetRoleAssignmentForbidden to AuthProjectMismatch.
+func (s *GetRoleAssignmentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetRoleAssignmentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetRoleAssignmentForbidden is AuthProjectMismatch.
+func (s GetRoleAssignmentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetRoleAssignmentForbidden(v AuthProjectMismatch) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets GetRoleAssignmentForbidden to AuthScopeInsufficient.
+func (s *GetRoleAssignmentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetRoleAssignmentForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s GetRoleAssignmentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetRoleAssignmentForbidden(v AuthScopeInsufficient) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets GetRoleAssignmentForbidden to RoleAssignmentPermissionDenied.
+func (s *GetRoleAssignmentForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if GetRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s GetRoleAssignmentForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedGetRoleAssignmentForbidden(v RoleAssignmentPermissionDenied) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUserPermissionDenied sets GetRoleAssignmentForbidden to UserPermissionDenied.
+func (s *GetRoleAssignmentForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedGetRoleAssignmentForbidden
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if GetRoleAssignmentForbidden is UserPermissionDenied.
+func (s GetRoleAssignmentForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from UserPermissionDenied.
+func NewUserPermissionDeniedGetRoleAssignmentForbidden(v UserPermissionDenied) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+func (*GetRoleAssignmentForbidden) getRoleAssignmentRes() {}
+
+// GetRoleAssignmentNotFound represents sum type.
+type GetRoleAssignmentNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   GetRoleAssignmentNotFoundType
+	RoleAssignmentNotFound RoleAssignmentNotFound
+}
+
+// GetRoleAssignmentNotFoundType is oneOf type of GetRoleAssignmentNotFound.
+type GetRoleAssignmentNotFoundType string
+
+// Possible values for GetRoleAssignmentNotFoundType.
+const (
+	RoleAssignmentNotFoundGetRoleAssignmentNotFound GetRoleAssignmentNotFoundType = "role_assignment.not_found"
+)
+
+// IsRoleAssignmentNotFound reports whether GetRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s GetRoleAssignmentNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundGetRoleAssignmentNotFound
+}
+
+// SetRoleAssignmentNotFound sets GetRoleAssignmentNotFound to RoleAssignmentNotFound.
+func (s *GetRoleAssignmentNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundGetRoleAssignmentNotFound
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if GetRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s GetRoleAssignmentNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundGetRoleAssignmentNotFound returns new GetRoleAssignmentNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundGetRoleAssignmentNotFound(v RoleAssignmentNotFound) GetRoleAssignmentNotFound {
+	var s GetRoleAssignmentNotFound
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+func (*GetRoleAssignmentNotFound) getRoleAssignmentRes() {}
+
 // GetSchemaForbidden represents sum type.
 type GetSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetSchemaForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
 }
@@ -45962,9 +46907,15 @@ type GetSchemaForbiddenType string
 
 // Possible values for GetSchemaForbiddenType.
 const (
+	AuthProjectMismatchGetSchemaForbidden   GetSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetSchemaForbidden GetSchemaForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedGetSchemaForbidden   GetSchemaForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetSchemaForbidden is AuthProjectMismatch.
+func (s GetSchemaForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetSchemaForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetSchemaForbidden is AuthScopeInsufficient.
 func (s GetSchemaForbidden) IsAuthScopeInsufficient() bool {
@@ -45974,6 +46925,27 @@ func (s GetSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether GetSchemaForbidden is SchPermissionDenied.
 func (s GetSchemaForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedGetSchemaForbidden
+}
+
+// SetAuthProjectMismatch sets GetSchemaForbidden to AuthProjectMismatch.
+func (s *GetSchemaForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetSchemaForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetSchemaForbidden is AuthProjectMismatch.
+func (s GetSchemaForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetSchemaForbidden returns new GetSchemaForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetSchemaForbidden(v AuthProjectMismatch) GetSchemaForbidden {
+	var s GetSchemaForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetSchemaForbidden to AuthScopeInsufficient.
@@ -46065,6 +47037,7 @@ func (*GetSchemaNotFound) getSchemaRes() {}
 type GetSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetSessionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
 }
@@ -46074,9 +47047,15 @@ type GetSessionForbiddenType string
 
 // Possible values for GetSessionForbiddenType.
 const (
+	AuthProjectMismatchGetSessionForbidden   GetSessionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetSessionForbidden GetSessionForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedGetSessionForbidden  GetSessionForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetSessionForbidden is AuthProjectMismatch.
+func (s GetSessionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetSessionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetSessionForbidden is AuthScopeInsufficient.
 func (s GetSessionForbidden) IsAuthScopeInsufficient() bool {
@@ -46086,6 +47065,27 @@ func (s GetSessionForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether GetSessionForbidden is SessPermissionDenied.
 func (s GetSessionForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedGetSessionForbidden
+}
+
+// SetAuthProjectMismatch sets GetSessionForbidden to AuthProjectMismatch.
+func (s *GetSessionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetSessionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetSessionForbidden is AuthProjectMismatch.
+func (s GetSessionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetSessionForbidden returns new GetSessionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetSessionForbidden(v AuthProjectMismatch) GetSessionForbidden {
+	var s GetSessionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetSessionForbidden to AuthScopeInsufficient.
@@ -46177,6 +47177,7 @@ func (*GetSessionNotFound) getSessionRes() {}
 type GetTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetTeamForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -46186,9 +47187,15 @@ type GetTeamForbiddenType string
 
 // Possible values for GetTeamForbiddenType.
 const (
+	AuthProjectMismatchGetTeamForbidden   GetTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetTeamForbidden GetTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedGetTeamForbidden  GetTeamForbiddenType = "team.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetTeamForbidden is AuthProjectMismatch.
+func (s GetTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetTeamForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetTeamForbidden is AuthScopeInsufficient.
 func (s GetTeamForbidden) IsAuthScopeInsufficient() bool {
@@ -46198,6 +47205,27 @@ func (s GetTeamForbidden) IsAuthScopeInsufficient() bool {
 // IsTeamPermissionDenied reports whether GetTeamForbidden is TeamPermissionDenied.
 func (s GetTeamForbidden) IsTeamPermissionDenied() bool {
 	return s.Type == TeamPermissionDeniedGetTeamForbidden
+}
+
+// SetAuthProjectMismatch sets GetTeamForbidden to AuthProjectMismatch.
+func (s *GetTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetTeamForbidden is AuthProjectMismatch.
+func (s GetTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetTeamForbidden returns new GetTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetTeamForbidden(v AuthProjectMismatch) GetTeamForbidden {
+	var s GetTeamForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetTeamForbidden to AuthScopeInsufficient.
@@ -46285,10 +47313,209 @@ func NewTeamTeamNotFoundGetTeamNotFound(v TeamTeamNotFound) GetTeamNotFound {
 
 func (*GetTeamNotFound) getTeamRes() {}
 
+// GetTeamRoleForbidden represents sum type.
+type GetTeamRoleForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetTeamRoleForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	TeamPermissionDenied  TeamPermissionDenied
+}
+
+// GetTeamRoleForbiddenType is oneOf type of GetTeamRoleForbidden.
+type GetTeamRoleForbiddenType string
+
+// Possible values for GetTeamRoleForbiddenType.
+const (
+	AuthProjectMismatchGetTeamRoleForbidden   GetTeamRoleForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetTeamRoleForbidden GetTeamRoleForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedGetTeamRoleForbidden  GetTeamRoleForbiddenType = "team.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether GetTeamRoleForbidden is AuthProjectMismatch.
+func (s GetTeamRoleForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetTeamRoleForbidden
+}
+
+// IsAuthScopeInsufficient reports whether GetTeamRoleForbidden is AuthScopeInsufficient.
+func (s GetTeamRoleForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetTeamRoleForbidden
+}
+
+// IsTeamPermissionDenied reports whether GetTeamRoleForbidden is TeamPermissionDenied.
+func (s GetTeamRoleForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedGetTeamRoleForbidden
+}
+
+// SetAuthProjectMismatch sets GetTeamRoleForbidden to AuthProjectMismatch.
+func (s *GetTeamRoleForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetTeamRoleForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetTeamRoleForbidden is AuthProjectMismatch.
+func (s GetTeamRoleForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetTeamRoleForbidden returns new GetTeamRoleForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetTeamRoleForbidden(v AuthProjectMismatch) GetTeamRoleForbidden {
+	var s GetTeamRoleForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets GetTeamRoleForbidden to AuthScopeInsufficient.
+func (s *GetTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetTeamRoleForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetTeamRoleForbidden is AuthScopeInsufficient.
+func (s GetTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetTeamRoleForbidden returns new GetTeamRoleForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetTeamRoleForbidden(v AuthScopeInsufficient) GetTeamRoleForbidden {
+	var s GetTeamRoleForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets GetTeamRoleForbidden to TeamPermissionDenied.
+func (s *GetTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedGetTeamRoleForbidden
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if GetTeamRoleForbidden is TeamPermissionDenied.
+func (s GetTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedGetTeamRoleForbidden returns new GetTeamRoleForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedGetTeamRoleForbidden(v TeamPermissionDenied) GetTeamRoleForbidden {
+	var s GetTeamRoleForbidden
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+func (*GetTeamRoleForbidden) getTeamRoleRes() {}
+
+// GetTeamRoleNotFound represents sum type.
+type GetTeamRoleNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               GetTeamRoleNotFoundType
+	TeamMemberNotFound TeamMemberNotFound
+	TeamTeamNotFound   TeamTeamNotFound
+	TeamRoleNotFound   TeamRoleNotFound
+}
+
+// GetTeamRoleNotFoundType is oneOf type of GetTeamRoleNotFound.
+type GetTeamRoleNotFoundType string
+
+// Possible values for GetTeamRoleNotFoundType.
+const (
+	TeamMemberNotFoundGetTeamRoleNotFound GetTeamRoleNotFoundType = "team.member_not_found"
+	TeamTeamNotFoundGetTeamRoleNotFound   GetTeamRoleNotFoundType = "team.team_not_found"
+	TeamRoleNotFoundGetTeamRoleNotFound   GetTeamRoleNotFoundType = "team.role_not_found"
+)
+
+// IsTeamMemberNotFound reports whether GetTeamRoleNotFound is TeamMemberNotFound.
+func (s GetTeamRoleNotFound) IsTeamMemberNotFound() bool {
+	return s.Type == TeamMemberNotFoundGetTeamRoleNotFound
+}
+
+// IsTeamTeamNotFound reports whether GetTeamRoleNotFound is TeamTeamNotFound.
+func (s GetTeamRoleNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundGetTeamRoleNotFound
+}
+
+// IsTeamRoleNotFound reports whether GetTeamRoleNotFound is TeamRoleNotFound.
+func (s GetTeamRoleNotFound) IsTeamRoleNotFound() bool {
+	return s.Type == TeamRoleNotFoundGetTeamRoleNotFound
+}
+
+// SetTeamMemberNotFound sets GetTeamRoleNotFound to TeamMemberNotFound.
+func (s *GetTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
+	s.Type = TeamMemberNotFoundGetTeamRoleNotFound
+	s.TeamMemberNotFound = v
+}
+
+// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if GetTeamRoleNotFound is TeamMemberNotFound.
+func (s GetTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
+	if !s.IsTeamMemberNotFound() {
+		return v, false
+	}
+	return s.TeamMemberNotFound, true
+}
+
+// NewTeamMemberNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamMemberNotFound.
+func NewTeamMemberNotFoundGetTeamRoleNotFound(v TeamMemberNotFound) GetTeamRoleNotFound {
+	var s GetTeamRoleNotFound
+	s.SetTeamMemberNotFound(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets GetTeamRoleNotFound to TeamTeamNotFound.
+func (s *GetTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundGetTeamRoleNotFound
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if GetTeamRoleNotFound is TeamTeamNotFound.
+func (s GetTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundGetTeamRoleNotFound(v TeamTeamNotFound) GetTeamRoleNotFound {
+	var s GetTeamRoleNotFound
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetTeamRoleNotFound sets GetTeamRoleNotFound to TeamRoleNotFound.
+func (s *GetTeamRoleNotFound) SetTeamRoleNotFound(v TeamRoleNotFound) {
+	s.Type = TeamRoleNotFoundGetTeamRoleNotFound
+	s.TeamRoleNotFound = v
+}
+
+// GetTeamRoleNotFound returns TeamRoleNotFound and true boolean if GetTeamRoleNotFound is TeamRoleNotFound.
+func (s GetTeamRoleNotFound) GetTeamRoleNotFound() (v TeamRoleNotFound, ok bool) {
+	if !s.IsTeamRoleNotFound() {
+		return v, false
+	}
+	return s.TeamRoleNotFound, true
+}
+
+// NewTeamRoleNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamRoleNotFound.
+func NewTeamRoleNotFoundGetTeamRoleNotFound(v TeamRoleNotFound) GetTeamRoleNotFound {
+	var s GetTeamRoleNotFound
+	s.SetTeamRoleNotFound(v)
+	return s
+}
+
+func (*GetTeamRoleNotFound) getTeamRoleRes() {}
+
 // GetUserForbidden represents sum type.
 type GetUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetUserForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -46298,9 +47525,15 @@ type GetUserForbiddenType string
 
 // Possible values for GetUserForbiddenType.
 const (
+	AuthProjectMismatchGetUserForbidden   GetUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetUserForbidden GetUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedGetUserForbidden  GetUserForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetUserForbidden is AuthProjectMismatch.
+func (s GetUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetUserForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetUserForbidden is AuthScopeInsufficient.
 func (s GetUserForbidden) IsAuthScopeInsufficient() bool {
@@ -46310,6 +47543,27 @@ func (s GetUserForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether GetUserForbidden is UserPermissionDenied.
 func (s GetUserForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedGetUserForbidden
+}
+
+// SetAuthProjectMismatch sets GetUserForbidden to AuthProjectMismatch.
+func (s *GetUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetUserForbidden is AuthProjectMismatch.
+func (s GetUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetUserForbidden returns new GetUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetUserForbidden(v AuthProjectMismatch) GetUserForbidden {
+	var s GetUserForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetUserForbidden to AuthScopeInsufficient.
@@ -46401,6 +47655,7 @@ func (*GetUserNotFound) getUserRes() {}
 type GetUserPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetUserPasswordStateForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -46410,9 +47665,15 @@ type GetUserPasswordStateForbiddenType string
 
 // Possible values for GetUserPasswordStateForbiddenType.
 const (
+	AuthProjectMismatchGetUserPasswordStateForbidden   GetUserPasswordStateForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetUserPasswordStateForbidden GetUserPasswordStateForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedGetUserPasswordStateForbidden  GetUserPasswordStateForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetUserPasswordStateForbidden is AuthProjectMismatch.
+func (s GetUserPasswordStateForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetUserPasswordStateForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetUserPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetUserPasswordStateForbidden) IsAuthScopeInsufficient() bool {
@@ -46422,6 +47683,27 @@ func (s GetUserPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether GetUserPasswordStateForbidden is UserPermissionDenied.
 func (s GetUserPasswordStateForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedGetUserPasswordStateForbidden
+}
+
+// SetAuthProjectMismatch sets GetUserPasswordStateForbidden to AuthProjectMismatch.
+func (s *GetUserPasswordStateForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetUserPasswordStateForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetUserPasswordStateForbidden is AuthProjectMismatch.
+func (s GetUserPasswordStateForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetUserPasswordStateForbidden returns new GetUserPasswordStateForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetUserPasswordStateForbidden(v AuthProjectMismatch) GetUserPasswordStateForbidden {
+	var s GetUserPasswordStateForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetUserPasswordStateForbidden to AuthScopeInsufficient.
@@ -46515,6 +47797,7 @@ func (*GetUserPasswordStateNotFound) getUserPasswordStateRes() {}
 type GetVariableForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetVariableForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -46524,9 +47807,15 @@ type GetVariableForbiddenType string
 
 // Possible values for GetVariableForbiddenType.
 const (
+	AuthProjectMismatchGetVariableForbidden   GetVariableForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetVariableForbidden GetVariableForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedGetVariableForbidden   GetVariableForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetVariableForbidden is AuthProjectMismatch.
+func (s GetVariableForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetVariableForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetVariableForbidden is AuthScopeInsufficient.
 func (s GetVariableForbidden) IsAuthScopeInsufficient() bool {
@@ -46536,6 +47825,27 @@ func (s GetVariableForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether GetVariableForbidden is VarPermissionDenied.
 func (s GetVariableForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedGetVariableForbidden
+}
+
+// SetAuthProjectMismatch sets GetVariableForbidden to AuthProjectMismatch.
+func (s *GetVariableForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetVariableForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetVariableForbidden is AuthProjectMismatch.
+func (s GetVariableForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetVariableForbidden returns new GetVariableForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetVariableForbidden(v AuthProjectMismatch) GetVariableForbidden {
+	var s GetVariableForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetVariableForbidden to AuthScopeInsufficient.
@@ -46622,850 +47932,6 @@ func NewVarNotFoundGetVariableNotFound(v VarNotFound) GetVariableNotFound {
 }
 
 func (*GetVariableNotFound) getVariableRes() {}
-
-// A collaboration grant: it gives a user or a team a role on a project. Check which of `user` or
-// `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds extra fields
-// on the same object rather than a sibling.
-// Ref: #
-type Grant struct {
-	// Managed assignment id (`asgn_<opaque>`).
-	ID string `json:"id"`
-	// The project this grant is scoped to.
-	ProjectID string `json:"project_id"`
-	// The type of object the role applies to. Always `project` for this API.
-	ObjectType GrantObjectType `json:"object_type"`
-	// The role on the project.
-	Relation GrantRelation `json:"relation"`
-	// When the grant was created.
-	CreatedAt time.Time `json:"created_at"`
-	// When the grant expires. Null when it does not expire. GET still returns expired unrevoked grants;
-	// authorization ignores them.
-	ExpiresAt OptNilDateTime `json:"expires_at"`
-	// Present on a user grant. Omit on a team grant. Always a user-ref (`user_id`); expand adds envelope
-	// fields on this same object.
-	User OptGrantUser `json:"user"`
-	// Present on a team grant. Omit on a user grant. Always a team-ref (`team_id`); expand adds envelope
-	// fields on this same object.
-	Team OptGrantTeam `json:"team"`
-}
-
-// GetID returns the value of ID.
-func (s *Grant) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *Grant) GetProjectID() string {
-	return s.ProjectID
-}
-
-// GetObjectType returns the value of ObjectType.
-func (s *Grant) GetObjectType() GrantObjectType {
-	return s.ObjectType
-}
-
-// GetRelation returns the value of Relation.
-func (s *Grant) GetRelation() GrantRelation {
-	return s.Relation
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Grant) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *Grant) GetExpiresAt() OptNilDateTime {
-	return s.ExpiresAt
-}
-
-// GetUser returns the value of User.
-func (s *Grant) GetUser() OptGrantUser {
-	return s.User
-}
-
-// GetTeam returns the value of Team.
-func (s *Grant) GetTeam() OptGrantTeam {
-	return s.Team
-}
-
-// SetID sets the value of ID.
-func (s *Grant) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *Grant) SetProjectID(val string) {
-	s.ProjectID = val
-}
-
-// SetObjectType sets the value of ObjectType.
-func (s *Grant) SetObjectType(val GrantObjectType) {
-	s.ObjectType = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *Grant) SetRelation(val GrantRelation) {
-	s.Relation = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Grant) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *Grant) SetExpiresAt(val OptNilDateTime) {
-	s.ExpiresAt = val
-}
-
-// SetUser sets the value of User.
-func (s *Grant) SetUser(val OptGrantUser) {
-	s.User = val
-}
-
-// SetTeam sets the value of Team.
-func (s *Grant) SetTeam(val OptGrantTeam) {
-	s.Team = val
-}
-
-func (*Grant) createGrantRes() {}
-func (*Grant) getGrantRes()    {}
-
-// Merged schema.
-// Ref: #
-type GrantAlreadyExists struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantAlreadyExistsDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantAlreadyExists) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantAlreadyExists) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantAlreadyExists) GetDetails() OptGrantAlreadyExistsDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantAlreadyExists) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantAlreadyExists) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantAlreadyExists) SetDetails(val OptGrantAlreadyExistsDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantAlreadyExistsDetails map[string]jx.Raw
-
-func (s *GrantAlreadyExistsDetails) init() GrantAlreadyExistsDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Ask for extra fields on the bound user or team. Those extras land on `user` or `team` themselves;
-// there is no sibling `principal` object.
-//
-// `principal` adds `schema`, `attributes`, and `metadata` on `user`, or `status`, `created_at`, and
-// `updated_at` on `team`. The id (`user_id` / `team_id`) is always present. If the user or team cannot
-// be loaded, the object stays id-only — the same shape as not expanding.
-//
-// Expanding requires read on the whole of the principal's home project (the platform project when the
-// server has one), checked once per home project. A project secret of another project never has it,
-// and a session has it only with a grant that covers the whole of that project. A caller without it
-// gets 403 `user.permission_denied`; extras are never omitted silently. An access token issued for a
-// person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without
-// `expand`, every caller who may read the grants sees `user_id`, `identifier` and `display`, or the
-// team's `name`.
-// Ref: #
-type GrantExpand string
-
-const (
-	GrantExpandPrincipal GrantExpand = "principal"
-)
-
-// AllValues returns all GrantExpand values.
-func (GrantExpand) AllValues() []GrantExpand {
-	return []GrantExpand{
-		GrantExpandPrincipal,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantExpand) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantExpandPrincipal:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantExpand) UnmarshalText(data []byte) error {
-	switch GrantExpand(data) {
-	case GrantExpandPrincipal:
-		*s = GrantExpandPrincipal
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Field to filter grants by:
-//
-//   - `created_at`: RFC3339 timestamp
-//   - `user_id`: user principal id (`user_<opaque>`)
-//   - `team_id`: team principal id (`team_<opaque>`)
-//   - `relation`: `viewer`, `editor`, or `admin`
-//   - `expires_at`: RFC3339 timestamp (null when the grant does not expire)
-//
-// Ref: #
-type GrantFilterField string
-
-const (
-	GrantFilterFieldCreatedAt GrantFilterField = "created_at"
-	GrantFilterFieldUserID    GrantFilterField = "user_id"
-	GrantFilterFieldTeamID    GrantFilterField = "team_id"
-	GrantFilterFieldRelation  GrantFilterField = "relation"
-	GrantFilterFieldExpiresAt GrantFilterField = "expires_at"
-)
-
-// AllValues returns all GrantFilterField values.
-func (GrantFilterField) AllValues() []GrantFilterField {
-	return []GrantFilterField{
-		GrantFilterFieldCreatedAt,
-		GrantFilterFieldUserID,
-		GrantFilterFieldTeamID,
-		GrantFilterFieldRelation,
-		GrantFilterFieldExpiresAt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantFilterField) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantFilterFieldCreatedAt:
-		return []byte(s), nil
-	case GrantFilterFieldUserID:
-		return []byte(s), nil
-	case GrantFilterFieldTeamID:
-		return []byte(s), nil
-	case GrantFilterFieldRelation:
-		return []byte(s), nil
-	case GrantFilterFieldExpiresAt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantFilterField) UnmarshalText(data []byte) error {
-	switch GrantFilterField(data) {
-	case GrantFilterFieldCreatedAt:
-		*s = GrantFilterFieldCreatedAt
-		return nil
-	case GrantFilterFieldUserID:
-		*s = GrantFilterFieldUserID
-		return nil
-	case GrantFilterFieldTeamID:
-		*s = GrantFilterFieldTeamID
-		return nil
-	case GrantFilterFieldRelation:
-		*s = GrantFilterFieldRelation
-		return nil
-	case GrantFilterFieldExpiresAt:
-		*s = GrantFilterFieldExpiresAt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantInvalid) GetDetails() OptGrantInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantInvalid) SetDetails(val OptGrantInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantInvalidDetails map[string]jx.Raw
-
-func (s *GrantInvalidDetails) init() GrantInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantNotFound) GetDetails() OptGrantNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantNotFound) SetDetails(val OptGrantNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantNotFoundDetails map[string]jx.Raw
-
-func (s *GrantNotFoundDetails) init() GrantNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The type of object the role applies to. Always `project` for this API.
-type GrantObjectType string
-
-const (
-	GrantObjectTypeProject GrantObjectType = "project"
-)
-
-// AllValues returns all GrantObjectType values.
-func (GrantObjectType) AllValues() []GrantObjectType {
-	return []GrantObjectType{
-		GrantObjectTypeProject,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantObjectType) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantObjectTypeProject:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantObjectType) UnmarshalText(data []byte) error {
-	switch GrantObjectType(data) {
-	case GrantObjectTypeProject:
-		*s = GrantObjectTypeProject
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantPermissionDenied struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantPermissionDeniedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantPermissionDenied) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantPermissionDenied) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantPermissionDenied) GetDetails() OptGrantPermissionDeniedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantPermissionDenied) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantPermissionDenied) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantPermissionDenied) SetDetails(val OptGrantPermissionDeniedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantPermissionDeniedDetails map[string]jx.Raw
-
-func (s *GrantPermissionDeniedDetails) init() GrantPermissionDeniedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantPrincipalNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantPrincipalNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantPrincipalNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantPrincipalNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantPrincipalNotFound) GetDetails() OptGrantPrincipalNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantPrincipalNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantPrincipalNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantPrincipalNotFound) SetDetails(val OptGrantPrincipalNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantPrincipalNotFoundDetails map[string]jx.Raw
-
-func (s *GrantPrincipalNotFoundDetails) init() GrantPrincipalNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantProjectUnclaimed struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantProjectUnclaimedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantProjectUnclaimed) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantProjectUnclaimed) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantProjectUnclaimed) GetDetails() OptGrantProjectUnclaimedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantProjectUnclaimed) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantProjectUnclaimed) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantProjectUnclaimed) SetDetails(val OptGrantProjectUnclaimedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantProjectUnclaimedDetails map[string]jx.Raw
-
-func (s *GrantProjectUnclaimedDetails) init() GrantProjectUnclaimedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The role on the project.
-type GrantRelation string
-
-const (
-	GrantRelationViewer GrantRelation = "viewer"
-	GrantRelationEditor GrantRelation = "editor"
-	GrantRelationAdmin  GrantRelation = "admin"
-)
-
-// AllValues returns all GrantRelation values.
-func (GrantRelation) AllValues() []GrantRelation {
-	return []GrantRelation{
-		GrantRelationViewer,
-		GrantRelationEditor,
-		GrantRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantRelationViewer:
-		return []byte(s), nil
-	case GrantRelationEditor:
-		return []byte(s), nil
-	case GrantRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantRelation) UnmarshalText(data []byte) error {
-	switch GrantRelation(data) {
-	case GrantRelationViewer:
-		*s = GrantRelationViewer
-		return nil
-	case GrantRelationEditor:
-		*s = GrantRelationEditor
-		return nil
-	case GrantRelationAdmin:
-		*s = GrantRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Field to sort grants by. Default is `created_at` ascending with `id` as the tiebreaker.
-// Ref: #
-type GrantSortingField string
-
-const (
-	GrantSortingFieldCreatedAt GrantSortingField = "created_at"
-	GrantSortingFieldExpiresAt GrantSortingField = "expires_at"
-	GrantSortingFieldID        GrantSortingField = "id"
-)
-
-// AllValues returns all GrantSortingField values.
-func (GrantSortingField) AllValues() []GrantSortingField {
-	return []GrantSortingField{
-		GrantSortingFieldCreatedAt,
-		GrantSortingFieldExpiresAt,
-		GrantSortingFieldID,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantSortingField) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantSortingFieldCreatedAt:
-		return []byte(s), nil
-	case GrantSortingFieldExpiresAt:
-		return []byte(s), nil
-	case GrantSortingFieldID:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantSortingField) UnmarshalText(data []byte) error {
-	switch GrantSortingField(data) {
-	case GrantSortingFieldCreatedAt:
-		*s = GrantSortingFieldCreatedAt
-		return nil
-	case GrantSortingFieldExpiresAt:
-		*s = GrantSortingFieldExpiresAt
-		return nil
-	case GrantSortingFieldID:
-		*s = GrantSortingFieldID
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantTeam struct {
-	// The referenced team's ID (`team_<opaque>`). Always present.
-	TeamID string `json:"team_id"`
-	// The team's name. Absent when the team can no longer be loaded, or where the referencing endpoint
-	// leaves it out for a team the caller may not see.
-	Name OptString `json:"name"`
-	// Team lifecycle. Present only when the request asked for `expand: ["principal"]` and the team could
-	// be loaded.
-	Status OptTeamStatus `json:"status"`
-	// When the team was created. Present only when expand loaded the team.
-	CreatedAt OptDateTime `json:"created_at"`
-	// When the team was last updated. Present only when expand loaded the team.
-	UpdatedAt OptDateTime `json:"updated_at"`
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *GrantTeam) GetTeamID() string {
-	return s.TeamID
-}
-
-// GetName returns the value of Name.
-func (s *GrantTeam) GetName() OptString {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *GrantTeam) GetStatus() OptTeamStatus {
-	return s.Status
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *GrantTeam) GetCreatedAt() OptDateTime {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *GrantTeam) GetUpdatedAt() OptDateTime {
-	return s.UpdatedAt
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *GrantTeam) SetTeamID(val string) {
-	s.TeamID = val
-}
-
-// SetName sets the value of Name.
-func (s *GrantTeam) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *GrantTeam) SetStatus(val OptTeamStatus) {
-	s.Status = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *GrantTeam) SetCreatedAt(val OptDateTime) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *GrantTeam) SetUpdatedAt(val OptDateTime) {
-	s.UpdatedAt = val
-}
-
-// Merged schema.
-// Ref: #
-type GrantUser struct {
-	// The referenced user's ID. Always present.
-	UserID UserID `json:"user_id"`
-	// The current value of the schema's designated identifier (`x-identifier`). Absent when the schema
-	// designates no identifier or the user carries no value for it.
-	Identifier OptString `json:"identifier"`
-	// The schema property `identifier` came from, so clients can reach the property's schema for semantics
-	// (a mailto link, a field label) instead of guessing from the value. Present exactly when `identifier`
-	// is.
-	IdentifierProperty OptString `json:"identifier_property"`
-	// The `x-display` rendering: the designated properties' values joined in list order. It is for display
-	// only and names no source. Absent when the schema designates no display properties or the user
-	// carries no values for them.
-	Display OptString `json:"display"`
-	// The schema that defines `attributes`. Present only when the request asked for
-	// `expand: ["principal"]` and the user could be loaded.
-	Schema OptString `json:"schema"`
-	// Present only when the request asked for `expand: ["principal"]` and the user could be loaded.
-	Attributes OptUserAttributes `json:"attributes"`
-	// Server-owned user envelope. Present only when the request asked for `expand: ["principal"]` and the
-	// user could be loaded. Grant expand does not populate `lifecycle_owner_team`.
-	Metadata OptUserMetadata `json:"metadata"`
-}
-
-// GetUserID returns the value of UserID.
-func (s *GrantUser) GetUserID() UserID {
-	return s.UserID
-}
-
-// GetIdentifier returns the value of Identifier.
-func (s *GrantUser) GetIdentifier() OptString {
-	return s.Identifier
-}
-
-// GetIdentifierProperty returns the value of IdentifierProperty.
-func (s *GrantUser) GetIdentifierProperty() OptString {
-	return s.IdentifierProperty
-}
-
-// GetDisplay returns the value of Display.
-func (s *GrantUser) GetDisplay() OptString {
-	return s.Display
-}
-
-// GetSchema returns the value of Schema.
-func (s *GrantUser) GetSchema() OptString {
-	return s.Schema
-}
-
-// GetAttributes returns the value of Attributes.
-func (s *GrantUser) GetAttributes() OptUserAttributes {
-	return s.Attributes
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *GrantUser) GetMetadata() OptUserMetadata {
-	return s.Metadata
-}
-
-// SetUserID sets the value of UserID.
-func (s *GrantUser) SetUserID(val UserID) {
-	s.UserID = val
-}
-
-// SetIdentifier sets the value of Identifier.
-func (s *GrantUser) SetIdentifier(val OptString) {
-	s.Identifier = val
-}
-
-// SetIdentifierProperty sets the value of IdentifierProperty.
-func (s *GrantUser) SetIdentifierProperty(val OptString) {
-	s.IdentifierProperty = val
-}
-
-// SetDisplay sets the value of Display.
-func (s *GrantUser) SetDisplay(val OptString) {
-	s.Display = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *GrantUser) SetSchema(val OptString) {
-	s.Schema = val
-}
-
-// SetAttributes sets the value of Attributes.
-func (s *GrantUser) SetAttributes(val OptUserAttributes) {
-	s.Attributes = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *GrantUser) SetMetadata(val OptUserMetadata) {
-	s.Metadata = val
-}
 
 // The handoff token and its expiry.
 //
@@ -50515,16 +50981,17 @@ func (*InternalServerErrorResponse) completeProjectClaimRes()            {}
 func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes() {}
 func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()      {}
 func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()        {}
-func (*InternalServerErrorResponse) createGrantRes()                     {}
 func (*InternalServerErrorResponse) createProjectClaimRes()              {}
 func (*InternalServerErrorResponse) createReleaseRes()                   {}
+func (*InternalServerErrorResponse) createRoleAssignmentRes()            {}
 func (*InternalServerErrorResponse) createTeamMembershipRes()            {}
 func (*InternalServerErrorResponse) createTeamRes()                      {}
 func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()   {}
 func (*InternalServerErrorResponse) createUserRes()                      {}
 func (*InternalServerErrorResponse) deactivateTeamRes()                  {}
-func (*InternalServerErrorResponse) deleteGrantRes()                     {}
+func (*InternalServerErrorResponse) deleteRoleAssignmentRes()            {}
 func (*InternalServerErrorResponse) deleteTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) deleteTeamRoleRes()                  {}
 func (*InternalServerErrorResponse) deleteUserRes()                      {}
 func (*InternalServerErrorResponse) deleteVariableRes()                  {}
 func (*InternalServerErrorResponse) evaluatePolicyRes()                  {}
@@ -50536,7 +51003,6 @@ func (*InternalServerErrorResponse) getDelegationRes()                   {}
 func (*InternalServerErrorResponse) getDeploymentRes()                   {}
 func (*InternalServerErrorResponse) getEventRes()                        {}
 func (*InternalServerErrorResponse) getFlowDefinitionRes()               {}
-func (*InternalServerErrorResponse) getGrantRes()                        {}
 func (*InternalServerErrorResponse) getIdpRes()                          {}
 func (*InternalServerErrorResponse) getIdpRevisionRes()                  {}
 func (*InternalServerErrorResponse) getInvitationRes()                   {}
@@ -50554,9 +51020,11 @@ func (*InternalServerErrorResponse) getProjectClaimWindowRes()           {}
 func (*InternalServerErrorResponse) getProjectRes()                      {}
 func (*InternalServerErrorResponse) getReadyRes()                        {}
 func (*InternalServerErrorResponse) getReleaseRes()                      {}
+func (*InternalServerErrorResponse) getRoleAssignmentRes()               {}
 func (*InternalServerErrorResponse) getSchemaRes()                       {}
 func (*InternalServerErrorResponse) getSessionRes()                      {}
 func (*InternalServerErrorResponse) getTeamRes()                         {}
+func (*InternalServerErrorResponse) getTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) getUserPasswordStateRes()            {}
 func (*InternalServerErrorResponse) getUserRes()                         {}
 func (*InternalServerErrorResponse) getVariableRes()                     {}
@@ -50592,9 +51060,9 @@ func (*InternalServerErrorResponse) publishPolicyRes()                   {}
 func (*InternalServerErrorResponse) publishSchemaRes()                   {}
 func (*InternalServerErrorResponse) queryApplicationsRes()               {}
 func (*InternalServerErrorResponse) queryDelegationsRes()                {}
-func (*InternalServerErrorResponse) queryGrantsRes()                     {}
 func (*InternalServerErrorResponse) queryIdpsRes()                       {}
 func (*InternalServerErrorResponse) queryProjectsRes()                   {}
+func (*InternalServerErrorResponse) queryRoleAssignmentsRes()            {}
 func (*InternalServerErrorResponse) querySessionsRes()                   {}
 func (*InternalServerErrorResponse) queryTeamsRes()                      {}
 func (*InternalServerErrorResponse) queryUsersRes()                      {}
@@ -50611,6 +51079,7 @@ func (*InternalServerErrorResponse) revokeSessionRes()                   {}
 func (*InternalServerErrorResponse) revokeUserConsentsRes()              {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()   {}
 func (*InternalServerErrorResponse) searchRes()                          {}
+func (*InternalServerErrorResponse) setTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) setUserPasswordRes()                 {}
 func (*InternalServerErrorResponse) updateMyUserRes()                    {}
 func (*InternalServerErrorResponse) updateProjectRes()                   {}
@@ -51148,7 +51617,7 @@ func (s *InvSelfRejectDetails) init() InvSelfRejectDetails {
 	return m
 }
 
-// An invitation is a link, valid for 72 hours, that grants a role to whoever redeems it. Discriminate
+// An invitation is a link, valid for 72 hours, that gives a role to whoever redeems it. Discriminate
 // on `type`; the object named after the type holds everything specific to that type.
 // Ref: #
 // Invitation represents sum type.
@@ -51715,8 +52184,9 @@ func (s *InvitationAcceptedEventDelegationType) UnmarshalText(data []byte) error
 
 // Payload for `invitation.accepted`. The invitation ID is the event's `entity_id`, and `user_id` is
 // the user who redeemed the link. Discriminate on `type`; the object named after it says what the
-// invitation granted. Grant events the acceptance writes, such as `authz.granted`, carry this event's
-// `request_id`. There are none when the user already holds an identical active grant.
+// invitation granted. Role assignment events the acceptance writes, such as `role_assignment.created`,
+// carry this event's `request_id`. There are none when the user already holds an identical active role
+// assignment.
 // Ref: #
 // InvitationAcceptedPayload represents sum type.
 type InvitationAcceptedPayload struct {
@@ -53147,7 +53617,7 @@ func (s *InvitationCreatedEventDelegationType) UnmarshalText(data []byte) error 
 }
 
 // Payload for `invitation.created`. The invitation ID is the event's `entity_id`. Discriminate on
-// `type`; the object named after it says what the invitation's link grants. The metadata entered at
+// `type`; the object named after it says what the invitation's link gives. The metadata entered at
 // creation and the link's token never appear.
 // Ref: #
 // InvitationCreatedPayload represents sum type.
@@ -53415,8 +53885,8 @@ func (s *InvitationCreatedTeamMemberPayloadType) UnmarshalText(data []byte) erro
 //
 //   - `inviter`: the user who created the invitation, as `inviter`, a user reference. It is null when a
 //     project secret created the invitation. The property is omitted when not requested.
-//     It needs no permission beyond listing: like the user on a grant, the reference carries only
-//     `user_id`, `identifier` and `display`, never the user's record.
+//     It needs no permission beyond listing: like the user on a role assignment, the reference carries
+//     only `user_id`, `identifier` and `display`, never the user's record.
 //
 // Ref: #
 type InvitationExpand string
@@ -53458,48 +53928,48 @@ type InvitationID string
 // The access the signed-in user already has to the project.
 // Ref: #
 type InvitationLookupMembership struct {
-	// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
-	// owning team, or operating the deployment. A stronger role includes the weaker ones.
-	Relation InvitationLookupMembershipRelation `json:"relation"`
+	// The user's strongest role on the project, by any path: a role assignment to them or to a team
+	// they're in, the owning team, or operating the deployment. A stronger role includes the weaker ones.
+	Role InvitationLookupMembershipRole `json:"role"`
 }
 
-// GetRelation returns the value of Relation.
-func (s *InvitationLookupMembership) GetRelation() InvitationLookupMembershipRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *InvitationLookupMembership) GetRole() InvitationLookupMembershipRole {
+	return s.Role
 }
 
-// SetRelation sets the value of Relation.
-func (s *InvitationLookupMembership) SetRelation(val InvitationLookupMembershipRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *InvitationLookupMembership) SetRole(val InvitationLookupMembershipRole) {
+	s.Role = val
 }
 
-// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
-// owning team, or operating the deployment. A stronger role includes the weaker ones.
-type InvitationLookupMembershipRelation string
+// The user's strongest role on the project, by any path: a role assignment to them or to a team
+// they're in, the owning team, or operating the deployment. A stronger role includes the weaker ones.
+type InvitationLookupMembershipRole string
 
 const (
-	InvitationLookupMembershipRelationViewer InvitationLookupMembershipRelation = "viewer"
-	InvitationLookupMembershipRelationEditor InvitationLookupMembershipRelation = "editor"
-	InvitationLookupMembershipRelationAdmin  InvitationLookupMembershipRelation = "admin"
+	InvitationLookupMembershipRoleViewer InvitationLookupMembershipRole = "viewer"
+	InvitationLookupMembershipRoleEditor InvitationLookupMembershipRole = "editor"
+	InvitationLookupMembershipRoleAdmin  InvitationLookupMembershipRole = "admin"
 )
 
-// AllValues returns all InvitationLookupMembershipRelation values.
-func (InvitationLookupMembershipRelation) AllValues() []InvitationLookupMembershipRelation {
-	return []InvitationLookupMembershipRelation{
-		InvitationLookupMembershipRelationViewer,
-		InvitationLookupMembershipRelationEditor,
-		InvitationLookupMembershipRelationAdmin,
+// AllValues returns all InvitationLookupMembershipRole values.
+func (InvitationLookupMembershipRole) AllValues() []InvitationLookupMembershipRole {
+	return []InvitationLookupMembershipRole{
+		InvitationLookupMembershipRoleViewer,
+		InvitationLookupMembershipRoleEditor,
+		InvitationLookupMembershipRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
+func (s InvitationLookupMembershipRole) MarshalText() ([]byte, error) {
 	switch s {
-	case InvitationLookupMembershipRelationViewer:
+	case InvitationLookupMembershipRoleViewer:
 		return []byte(s), nil
-	case InvitationLookupMembershipRelationEditor:
+	case InvitationLookupMembershipRoleEditor:
 		return []byte(s), nil
-	case InvitationLookupMembershipRelationAdmin:
+	case InvitationLookupMembershipRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -53507,16 +53977,16 @@ func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InvitationLookupMembershipRelation) UnmarshalText(data []byte) error {
-	switch InvitationLookupMembershipRelation(data) {
-	case InvitationLookupMembershipRelationViewer:
-		*s = InvitationLookupMembershipRelationViewer
+func (s *InvitationLookupMembershipRole) UnmarshalText(data []byte) error {
+	switch InvitationLookupMembershipRole(data) {
+	case InvitationLookupMembershipRoleViewer:
+		*s = InvitationLookupMembershipRoleViewer
 		return nil
-	case InvitationLookupMembershipRelationEditor:
-		*s = InvitationLookupMembershipRelationEditor
+	case InvitationLookupMembershipRoleEditor:
+		*s = InvitationLookupMembershipRoleEditor
 		return nil
-	case InvitationLookupMembershipRelationAdmin:
-		*s = InvitationLookupMembershipRelationAdmin
+	case InvitationLookupMembershipRoleAdmin:
+		*s = InvitationLookupMembershipRoleAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54258,46 +54728,46 @@ func (s *InvitationProjectMemberCreatedByType) UnmarshalText(data []byte) error 
 // Type-specific input for a `project_member` invitation.
 // Ref: #
 type InvitationProjectMemberPayload struct {
-	// The project role the accepter receives, as in `POST /grants`.
-	Relation InvitationProjectMemberPayloadRelation `json:"relation"`
+	// The project role the accepter receives, as in `POST /role_assignments`.
+	Role InvitationProjectMemberPayloadRole `json:"role"`
 }
 
-// GetRelation returns the value of Relation.
-func (s *InvitationProjectMemberPayload) GetRelation() InvitationProjectMemberPayloadRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *InvitationProjectMemberPayload) GetRole() InvitationProjectMemberPayloadRole {
+	return s.Role
 }
 
-// SetRelation sets the value of Relation.
-func (s *InvitationProjectMemberPayload) SetRelation(val InvitationProjectMemberPayloadRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *InvitationProjectMemberPayload) SetRole(val InvitationProjectMemberPayloadRole) {
+	s.Role = val
 }
 
-// The project role the accepter receives, as in `POST /grants`.
-type InvitationProjectMemberPayloadRelation string
+// The project role the accepter receives, as in `POST /role_assignments`.
+type InvitationProjectMemberPayloadRole string
 
 const (
-	InvitationProjectMemberPayloadRelationViewer InvitationProjectMemberPayloadRelation = "viewer"
-	InvitationProjectMemberPayloadRelationEditor InvitationProjectMemberPayloadRelation = "editor"
-	InvitationProjectMemberPayloadRelationAdmin  InvitationProjectMemberPayloadRelation = "admin"
+	InvitationProjectMemberPayloadRoleViewer InvitationProjectMemberPayloadRole = "viewer"
+	InvitationProjectMemberPayloadRoleEditor InvitationProjectMemberPayloadRole = "editor"
+	InvitationProjectMemberPayloadRoleAdmin  InvitationProjectMemberPayloadRole = "admin"
 )
 
-// AllValues returns all InvitationProjectMemberPayloadRelation values.
-func (InvitationProjectMemberPayloadRelation) AllValues() []InvitationProjectMemberPayloadRelation {
-	return []InvitationProjectMemberPayloadRelation{
-		InvitationProjectMemberPayloadRelationViewer,
-		InvitationProjectMemberPayloadRelationEditor,
-		InvitationProjectMemberPayloadRelationAdmin,
+// AllValues returns all InvitationProjectMemberPayloadRole values.
+func (InvitationProjectMemberPayloadRole) AllValues() []InvitationProjectMemberPayloadRole {
+	return []InvitationProjectMemberPayloadRole{
+		InvitationProjectMemberPayloadRoleViewer,
+		InvitationProjectMemberPayloadRoleEditor,
+		InvitationProjectMemberPayloadRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s InvitationProjectMemberPayloadRelation) MarshalText() ([]byte, error) {
+func (s InvitationProjectMemberPayloadRole) MarshalText() ([]byte, error) {
 	switch s {
-	case InvitationProjectMemberPayloadRelationViewer:
+	case InvitationProjectMemberPayloadRoleViewer:
 		return []byte(s), nil
-	case InvitationProjectMemberPayloadRelationEditor:
+	case InvitationProjectMemberPayloadRoleEditor:
 		return []byte(s), nil
-	case InvitationProjectMemberPayloadRelationAdmin:
+	case InvitationProjectMemberPayloadRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54305,16 +54775,16 @@ func (s InvitationProjectMemberPayloadRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InvitationProjectMemberPayloadRelation) UnmarshalText(data []byte) error {
-	switch InvitationProjectMemberPayloadRelation(data) {
-	case InvitationProjectMemberPayloadRelationViewer:
-		*s = InvitationProjectMemberPayloadRelationViewer
+func (s *InvitationProjectMemberPayloadRole) UnmarshalText(data []byte) error {
+	switch InvitationProjectMemberPayloadRole(data) {
+	case InvitationProjectMemberPayloadRoleViewer:
+		*s = InvitationProjectMemberPayloadRoleViewer
 		return nil
-	case InvitationProjectMemberPayloadRelationEditor:
-		*s = InvitationProjectMemberPayloadRelationEditor
+	case InvitationProjectMemberPayloadRoleEditor:
+		*s = InvitationProjectMemberPayloadRoleEditor
 		return nil
-	case InvitationProjectMemberPayloadRelationAdmin:
-		*s = InvitationProjectMemberPayloadRelationAdmin
+	case InvitationProjectMemberPayloadRoleAdmin:
+		*s = InvitationProjectMemberPayloadRoleAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -55417,6 +55887,7 @@ type Limit int
 type ListBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListBrandingForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	BrndPermissionDenied  BrndPermissionDenied
 }
@@ -55426,9 +55897,15 @@ type ListBrandingForbiddenType string
 
 // Possible values for ListBrandingForbiddenType.
 const (
+	AuthProjectMismatchListBrandingForbidden   ListBrandingForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListBrandingForbidden ListBrandingForbiddenType = "auth.scope_insufficient"
 	BrndPermissionDeniedListBrandingForbidden  ListBrandingForbiddenType = "brnd.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListBrandingForbidden is AuthProjectMismatch.
+func (s ListBrandingForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListBrandingForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListBrandingForbidden is AuthScopeInsufficient.
 func (s ListBrandingForbidden) IsAuthScopeInsufficient() bool {
@@ -55438,6 +55915,27 @@ func (s ListBrandingForbidden) IsAuthScopeInsufficient() bool {
 // IsBrndPermissionDenied reports whether ListBrandingForbidden is BrndPermissionDenied.
 func (s ListBrandingForbidden) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedListBrandingForbidden
+}
+
+// SetAuthProjectMismatch sets ListBrandingForbidden to AuthProjectMismatch.
+func (s *ListBrandingForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListBrandingForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListBrandingForbidden is AuthProjectMismatch.
+func (s ListBrandingForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListBrandingForbidden returns new ListBrandingForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListBrandingForbidden(v AuthProjectMismatch) ListBrandingForbidden {
+	var s ListBrandingForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListBrandingForbidden to AuthScopeInsufficient.
@@ -55562,6 +56060,7 @@ func (*ListBrandingResponse) listBrandingRes() {}
 type ListDeploymentVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListDeploymentVariablesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 	VarPermissionDenied   VarPermissionDenied
@@ -55572,10 +56071,16 @@ type ListDeploymentVariablesForbiddenType string
 
 // Possible values for ListDeploymentVariablesForbiddenType.
 const (
+	AuthProjectMismatchListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListDeploymentVariablesForbidden ListDeploymentVariablesForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "dep.permission_denied"
 	VarPermissionDeniedListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListDeploymentVariablesForbidden is AuthProjectMismatch.
+func (s ListDeploymentVariablesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListDeploymentVariablesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListDeploymentVariablesForbidden is AuthScopeInsufficient.
 func (s ListDeploymentVariablesForbidden) IsAuthScopeInsufficient() bool {
@@ -55590,6 +56095,27 @@ func (s ListDeploymentVariablesForbidden) IsDepPermissionDenied() bool {
 // IsVarPermissionDenied reports whether ListDeploymentVariablesForbidden is VarPermissionDenied.
 func (s ListDeploymentVariablesForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedListDeploymentVariablesForbidden
+}
+
+// SetAuthProjectMismatch sets ListDeploymentVariablesForbidden to AuthProjectMismatch.
+func (s *ListDeploymentVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListDeploymentVariablesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListDeploymentVariablesForbidden is AuthProjectMismatch.
+func (s ListDeploymentVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListDeploymentVariablesForbidden returns new ListDeploymentVariablesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListDeploymentVariablesForbidden(v AuthProjectMismatch) ListDeploymentVariablesForbidden {
+	var s ListDeploymentVariablesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListDeploymentVariablesForbidden to AuthScopeInsufficient.
@@ -55732,6 +56258,7 @@ func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes() {}
 type ListDeploymentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListDeploymentsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -55741,9 +56268,15 @@ type ListDeploymentsForbiddenType string
 
 // Possible values for ListDeploymentsForbiddenType.
 const (
+	AuthProjectMismatchListDeploymentsForbidden   ListDeploymentsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListDeploymentsForbidden ListDeploymentsForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedListDeploymentsForbidden   ListDeploymentsForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListDeploymentsForbidden is AuthProjectMismatch.
+func (s ListDeploymentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListDeploymentsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListDeploymentsForbidden is AuthScopeInsufficient.
 func (s ListDeploymentsForbidden) IsAuthScopeInsufficient() bool {
@@ -55753,6 +56286,27 @@ func (s ListDeploymentsForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether ListDeploymentsForbidden is DepPermissionDenied.
 func (s ListDeploymentsForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedListDeploymentsForbidden
+}
+
+// SetAuthProjectMismatch sets ListDeploymentsForbidden to AuthProjectMismatch.
+func (s *ListDeploymentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListDeploymentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListDeploymentsForbidden is AuthProjectMismatch.
+func (s ListDeploymentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListDeploymentsForbidden returns new ListDeploymentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListDeploymentsForbidden(v AuthProjectMismatch) ListDeploymentsForbidden {
+	var s ListDeploymentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListDeploymentsForbidden to AuthScopeInsufficient.
@@ -56027,6 +56581,7 @@ func (s *ListEventsCategoryItem) UnmarshalText(data []byte) error {
 type ListEventsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListEventsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	EvtPermissionDenied   EvtPermissionDenied
 }
@@ -56036,9 +56591,15 @@ type ListEventsForbiddenType string
 
 // Possible values for ListEventsForbiddenType.
 const (
+	AuthProjectMismatchListEventsForbidden   ListEventsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListEventsForbidden ListEventsForbiddenType = "auth.scope_insufficient"
 	EvtPermissionDeniedListEventsForbidden   ListEventsForbiddenType = "evt.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListEventsForbidden is AuthProjectMismatch.
+func (s ListEventsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListEventsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListEventsForbidden is AuthScopeInsufficient.
 func (s ListEventsForbidden) IsAuthScopeInsufficient() bool {
@@ -56048,6 +56609,27 @@ func (s ListEventsForbidden) IsAuthScopeInsufficient() bool {
 // IsEvtPermissionDenied reports whether ListEventsForbidden is EvtPermissionDenied.
 func (s ListEventsForbidden) IsEvtPermissionDenied() bool {
 	return s.Type == EvtPermissionDeniedListEventsForbidden
+}
+
+// SetAuthProjectMismatch sets ListEventsForbidden to AuthProjectMismatch.
+func (s *ListEventsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListEventsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListEventsForbidden is AuthProjectMismatch.
+func (s ListEventsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListEventsForbidden returns new ListEventsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListEventsForbidden(v AuthProjectMismatch) ListEventsForbidden {
+	var s ListEventsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListEventsForbidden to AuthScopeInsufficient.
@@ -56375,6 +56957,7 @@ func (*ListFlowDefinitionsBadRequest) listFlowDefinitionsRes() {}
 type ListFlowDefinitionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    ListFlowDefinitionsForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
 	SchPermissionDenied     SchPermissionDenied
@@ -56385,10 +56968,16 @@ type ListFlowDefinitionsForbiddenType string
 
 // Possible values for ListFlowDefinitionsForbiddenType.
 const (
+	AuthProjectMismatchListFlowDefinitionsForbidden     ListFlowDefinitionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListFlowDefinitionsForbidden   ListFlowDefinitionsForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedListFlowDefinitionsForbidden ListFlowDefinitionsForbiddenType = "flowdef.permission_denied"
 	SchPermissionDeniedListFlowDefinitionsForbidden     ListFlowDefinitionsForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListFlowDefinitionsForbidden is AuthProjectMismatch.
+func (s ListFlowDefinitionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListFlowDefinitionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListFlowDefinitionsForbidden is AuthScopeInsufficient.
 func (s ListFlowDefinitionsForbidden) IsAuthScopeInsufficient() bool {
@@ -56403,6 +56992,27 @@ func (s ListFlowDefinitionsForbidden) IsFlowdefPermissionDenied() bool {
 // IsSchPermissionDenied reports whether ListFlowDefinitionsForbidden is SchPermissionDenied.
 func (s ListFlowDefinitionsForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedListFlowDefinitionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListFlowDefinitionsForbidden to AuthProjectMismatch.
+func (s *ListFlowDefinitionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListFlowDefinitionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListFlowDefinitionsForbidden is AuthProjectMismatch.
+func (s ListFlowDefinitionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListFlowDefinitionsForbidden returns new ListFlowDefinitionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListFlowDefinitionsForbidden(v AuthProjectMismatch) ListFlowDefinitionsForbidden {
+	var s ListFlowDefinitionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListFlowDefinitionsForbidden to AuthScopeInsufficient.
@@ -56655,6 +57265,7 @@ func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
 type ListIdpRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListIdpRevisionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -56664,9 +57275,15 @@ type ListIdpRevisionsForbiddenType string
 
 // Possible values for ListIdpRevisionsForbiddenType.
 const (
+	AuthProjectMismatchListIdpRevisionsForbidden   ListIdpRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListIdpRevisionsForbidden ListIdpRevisionsForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedListIdpRevisionsForbidden   ListIdpRevisionsForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListIdpRevisionsForbidden is AuthProjectMismatch.
+func (s ListIdpRevisionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListIdpRevisionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListIdpRevisionsForbidden is AuthScopeInsufficient.
 func (s ListIdpRevisionsForbidden) IsAuthScopeInsufficient() bool {
@@ -56676,6 +57293,27 @@ func (s ListIdpRevisionsForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether ListIdpRevisionsForbidden is IdpPermissionDenied.
 func (s ListIdpRevisionsForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedListIdpRevisionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListIdpRevisionsForbidden to AuthProjectMismatch.
+func (s *ListIdpRevisionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListIdpRevisionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListIdpRevisionsForbidden is AuthProjectMismatch.
+func (s ListIdpRevisionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListIdpRevisionsForbidden returns new ListIdpRevisionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListIdpRevisionsForbidden(v AuthProjectMismatch) ListIdpRevisionsForbidden {
+	var s ListIdpRevisionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListIdpRevisionsForbidden to AuthScopeInsufficient.
@@ -56800,6 +57438,7 @@ func (*ListIdpRevisionsResponse) listIdpRevisionsRes() {}
 type ListInvitationsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListInvitationsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -56809,9 +57448,15 @@ type ListInvitationsForbiddenType string
 
 // Possible values for ListInvitationsForbiddenType.
 const (
+	AuthProjectMismatchListInvitationsForbidden   ListInvitationsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListInvitationsForbidden ListInvitationsForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedListInvitationsForbidden   ListInvitationsForbiddenType = "inv.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListInvitationsForbidden is AuthProjectMismatch.
+func (s ListInvitationsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListInvitationsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListInvitationsForbidden is AuthScopeInsufficient.
 func (s ListInvitationsForbidden) IsAuthScopeInsufficient() bool {
@@ -56821,6 +57466,27 @@ func (s ListInvitationsForbidden) IsAuthScopeInsufficient() bool {
 // IsInvPermissionDenied reports whether ListInvitationsForbidden is InvPermissionDenied.
 func (s ListInvitationsForbidden) IsInvPermissionDenied() bool {
 	return s.Type == InvPermissionDeniedListInvitationsForbidden
+}
+
+// SetAuthProjectMismatch sets ListInvitationsForbidden to AuthProjectMismatch.
+func (s *ListInvitationsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListInvitationsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListInvitationsForbidden is AuthProjectMismatch.
+func (s ListInvitationsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListInvitationsForbidden returns new ListInvitationsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListInvitationsForbidden(v AuthProjectMismatch) ListInvitationsForbidden {
+	var s ListInvitationsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListInvitationsForbidden to AuthScopeInsufficient.
@@ -56986,6 +57652,7 @@ func (s *ListInvitationsType) UnmarshalText(data []byte) error {
 type ListMyConsentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyConsentsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -56995,9 +57662,15 @@ type ListMyConsentsForbiddenType string
 
 // Possible values for ListMyConsentsForbiddenType.
 const (
+	AuthProjectMismatchListMyConsentsForbidden   ListMyConsentsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyConsentsForbidden ListMyConsentsForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyConsentsForbidden   ListMyConsentsForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyConsentsForbidden is AuthProjectMismatch.
+func (s ListMyConsentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyConsentsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyConsentsForbidden is AuthScopeInsufficient.
 func (s ListMyConsentsForbidden) IsAuthScopeInsufficient() bool {
@@ -57007,6 +57680,27 @@ func (s ListMyConsentsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyConsentsForbidden is SessProjectMismatch.
 func (s ListMyConsentsForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyConsentsForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyConsentsForbidden to AuthProjectMismatch.
+func (s *ListMyConsentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyConsentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyConsentsForbidden is AuthProjectMismatch.
+func (s ListMyConsentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyConsentsForbidden returns new ListMyConsentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyConsentsForbidden(v AuthProjectMismatch) ListMyConsentsForbidden {
+	var s ListMyConsentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyConsentsForbidden to AuthScopeInsufficient.
@@ -57114,6 +57808,7 @@ func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
 type ListMyIdentityLinksForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyIdentityLinksForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -57123,9 +57818,15 @@ type ListMyIdentityLinksForbiddenType string
 
 // Possible values for ListMyIdentityLinksForbiddenType.
 const (
+	AuthProjectMismatchListMyIdentityLinksForbidden   ListMyIdentityLinksForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyIdentityLinksForbidden ListMyIdentityLinksForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyIdentityLinksForbidden   ListMyIdentityLinksForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListMyIdentityLinksForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyIdentityLinksForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyIdentityLinksForbidden is AuthScopeInsufficient.
 func (s ListMyIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
@@ -57135,6 +57836,27 @@ func (s ListMyIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyIdentityLinksForbidden is SessProjectMismatch.
 func (s ListMyIdentityLinksForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyIdentityLinksForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyIdentityLinksForbidden to AuthProjectMismatch.
+func (s *ListMyIdentityLinksForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyIdentityLinksForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListMyIdentityLinksForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyIdentityLinksForbidden returns new ListMyIdentityLinksForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyIdentityLinksForbidden(v AuthProjectMismatch) ListMyIdentityLinksForbidden {
+	var s ListMyIdentityLinksForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyIdentityLinksForbidden to AuthScopeInsufficient.
@@ -57228,6 +57950,7 @@ func (*ListMyIdentityLinksNotFound) listMyIdentityLinksRes() {}
 type ListMyPasskeysForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyPasskeysForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -57237,9 +57960,15 @@ type ListMyPasskeysForbiddenType string
 
 // Possible values for ListMyPasskeysForbiddenType.
 const (
+	AuthProjectMismatchListMyPasskeysForbidden   ListMyPasskeysForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyPasskeysForbidden ListMyPasskeysForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyPasskeysForbidden   ListMyPasskeysForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyPasskeysForbidden is AuthProjectMismatch.
+func (s ListMyPasskeysForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyPasskeysForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyPasskeysForbidden is AuthScopeInsufficient.
 func (s ListMyPasskeysForbidden) IsAuthScopeInsufficient() bool {
@@ -57249,6 +57978,27 @@ func (s ListMyPasskeysForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyPasskeysForbidden is SessProjectMismatch.
 func (s ListMyPasskeysForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyPasskeysForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyPasskeysForbidden to AuthProjectMismatch.
+func (s *ListMyPasskeysForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyPasskeysForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyPasskeysForbidden is AuthProjectMismatch.
+func (s ListMyPasskeysForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyPasskeysForbidden returns new ListMyPasskeysForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyPasskeysForbidden(v AuthProjectMismatch) ListMyPasskeysForbidden {
+	var s ListMyPasskeysForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyPasskeysForbidden to AuthScopeInsufficient.
@@ -57640,6 +58390,7 @@ func (*ListMySessionsBadRequest) listMySessionsRes() {}
 type ListMySessionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMySessionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -57649,9 +58400,15 @@ type ListMySessionsForbiddenType string
 
 // Possible values for ListMySessionsForbiddenType.
 const (
+	AuthProjectMismatchListMySessionsForbidden   ListMySessionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMySessionsForbidden ListMySessionsForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMySessionsForbidden   ListMySessionsForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMySessionsForbidden is AuthProjectMismatch.
+func (s ListMySessionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMySessionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMySessionsForbidden is AuthScopeInsufficient.
 func (s ListMySessionsForbidden) IsAuthScopeInsufficient() bool {
@@ -57661,6 +58418,27 @@ func (s ListMySessionsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMySessionsForbidden is SessProjectMismatch.
 func (s ListMySessionsForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMySessionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListMySessionsForbidden to AuthProjectMismatch.
+func (s *ListMySessionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMySessionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMySessionsForbidden is AuthProjectMismatch.
+func (s ListMySessionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMySessionsForbidden returns new ListMySessionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMySessionsForbidden(v AuthProjectMismatch) ListMySessionsForbidden {
+	var s ListMySessionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMySessionsForbidden to AuthScopeInsufficient.
@@ -57711,6 +58489,7 @@ func (*ListMySessionsForbidden) listMySessionsRes() {}
 type ListMyTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyTeamsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -57720,9 +58499,15 @@ type ListMyTeamsForbiddenType string
 
 // Possible values for ListMyTeamsForbiddenType.
 const (
+	AuthProjectMismatchListMyTeamsForbidden   ListMyTeamsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyTeamsForbidden ListMyTeamsForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyTeamsForbidden   ListMyTeamsForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyTeamsForbidden is AuthProjectMismatch.
+func (s ListMyTeamsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyTeamsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyTeamsForbidden is AuthScopeInsufficient.
 func (s ListMyTeamsForbidden) IsAuthScopeInsufficient() bool {
@@ -57732,6 +58517,27 @@ func (s ListMyTeamsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyTeamsForbidden is SessProjectMismatch.
 func (s ListMyTeamsForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyTeamsForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyTeamsForbidden to AuthProjectMismatch.
+func (s *ListMyTeamsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyTeamsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyTeamsForbidden is AuthProjectMismatch.
+func (s ListMyTeamsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyTeamsForbidden returns new ListMyTeamsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyTeamsForbidden(v AuthProjectMismatch) ListMyTeamsForbidden {
+	var s ListMyTeamsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyTeamsForbidden to AuthScopeInsufficient.
@@ -57880,6 +58686,7 @@ func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() 
 type ListPoliciesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListPoliciesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -57889,9 +58696,15 @@ type ListPoliciesForbiddenType string
 
 // Possible values for ListPoliciesForbiddenType.
 const (
+	AuthProjectMismatchListPoliciesForbidden   ListPoliciesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListPoliciesForbidden ListPoliciesForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedListPoliciesForbidden   ListPoliciesForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListPoliciesForbidden is AuthProjectMismatch.
+func (s ListPoliciesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListPoliciesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListPoliciesForbidden is AuthScopeInsufficient.
 func (s ListPoliciesForbidden) IsAuthScopeInsufficient() bool {
@@ -57901,6 +58714,27 @@ func (s ListPoliciesForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether ListPoliciesForbidden is PolPermissionDenied.
 func (s ListPoliciesForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedListPoliciesForbidden
+}
+
+// SetAuthProjectMismatch sets ListPoliciesForbidden to AuthProjectMismatch.
+func (s *ListPoliciesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListPoliciesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListPoliciesForbidden is AuthProjectMismatch.
+func (s ListPoliciesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListPoliciesForbidden returns new ListPoliciesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListPoliciesForbidden(v AuthProjectMismatch) ListPoliciesForbidden {
+	var s ListPoliciesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListPoliciesForbidden to AuthScopeInsufficient.
@@ -58023,6 +58857,7 @@ func (*ListPoliciesResponse) listPoliciesRes() {}
 type ListPolicyRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListPolicyRevisionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -58032,9 +58867,15 @@ type ListPolicyRevisionsForbiddenType string
 
 // Possible values for ListPolicyRevisionsForbiddenType.
 const (
+	AuthProjectMismatchListPolicyRevisionsForbidden   ListPolicyRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListPolicyRevisionsForbidden ListPolicyRevisionsForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedListPolicyRevisionsForbidden   ListPolicyRevisionsForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListPolicyRevisionsForbidden is AuthProjectMismatch.
+func (s ListPolicyRevisionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListPolicyRevisionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListPolicyRevisionsForbidden is AuthScopeInsufficient.
 func (s ListPolicyRevisionsForbidden) IsAuthScopeInsufficient() bool {
@@ -58044,6 +58885,27 @@ func (s ListPolicyRevisionsForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether ListPolicyRevisionsForbidden is PolPermissionDenied.
 func (s ListPolicyRevisionsForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedListPolicyRevisionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListPolicyRevisionsForbidden to AuthProjectMismatch.
+func (s *ListPolicyRevisionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListPolicyRevisionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListPolicyRevisionsForbidden is AuthProjectMismatch.
+func (s ListPolicyRevisionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListPolicyRevisionsForbidden returns new ListPolicyRevisionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListPolicyRevisionsForbidden(v AuthProjectMismatch) ListPolicyRevisionsForbidden {
+	var s ListPolicyRevisionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListPolicyRevisionsForbidden to AuthScopeInsufficient.
@@ -58270,6 +59132,7 @@ func (*ListProjectMembersBadRequest) listProjectMembersRes() {}
 type ListProjectMembersForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListProjectMembersForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjPermissionDenied  ProjPermissionDenied
 }
@@ -58279,9 +59142,15 @@ type ListProjectMembersForbiddenType string
 
 // Possible values for ListProjectMembersForbiddenType.
 const (
+	AuthProjectMismatchListProjectMembersForbidden   ListProjectMembersForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListProjectMembersForbidden ListProjectMembersForbiddenType = "auth.scope_insufficient"
 	ProjPermissionDeniedListProjectMembersForbidden  ListProjectMembersForbiddenType = "proj.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListProjectMembersForbidden is AuthProjectMismatch.
+func (s ListProjectMembersForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListProjectMembersForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListProjectMembersForbidden is AuthScopeInsufficient.
 func (s ListProjectMembersForbidden) IsAuthScopeInsufficient() bool {
@@ -58291,6 +59160,27 @@ func (s ListProjectMembersForbidden) IsAuthScopeInsufficient() bool {
 // IsProjPermissionDenied reports whether ListProjectMembersForbidden is ProjPermissionDenied.
 func (s ListProjectMembersForbidden) IsProjPermissionDenied() bool {
 	return s.Type == ProjPermissionDeniedListProjectMembersForbidden
+}
+
+// SetAuthProjectMismatch sets ListProjectMembersForbidden to AuthProjectMismatch.
+func (s *ListProjectMembersForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListProjectMembersForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListProjectMembersForbidden is AuthProjectMismatch.
+func (s ListProjectMembersForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListProjectMembersForbidden returns new ListProjectMembersForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListProjectMembersForbidden(v AuthProjectMismatch) ListProjectMembersForbidden {
+	var s ListProjectMembersForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListProjectMembersForbidden to AuthScopeInsufficient.
@@ -58380,54 +59270,6 @@ func NewProjNotFoundListProjectMembersNotFound(v ProjNotFound) ListProjectMember
 
 func (*ListProjectMembersNotFound) listProjectMembersRes() {}
 
-type ListProjectMembersRelation string
-
-const (
-	ListProjectMembersRelationViewer ListProjectMembersRelation = "viewer"
-	ListProjectMembersRelationEditor ListProjectMembersRelation = "editor"
-	ListProjectMembersRelationAdmin  ListProjectMembersRelation = "admin"
-)
-
-// AllValues returns all ListProjectMembersRelation values.
-func (ListProjectMembersRelation) AllValues() []ListProjectMembersRelation {
-	return []ListProjectMembersRelation{
-		ListProjectMembersRelationViewer,
-		ListProjectMembersRelationEditor,
-		ListProjectMembersRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListProjectMembersRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case ListProjectMembersRelationViewer:
-		return []byte(s), nil
-	case ListProjectMembersRelationEditor:
-		return []byte(s), nil
-	case ListProjectMembersRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListProjectMembersRelation) UnmarshalText(data []byte) error {
-	switch ListProjectMembersRelation(data) {
-	case ListProjectMembersRelationViewer:
-		*s = ListProjectMembersRelationViewer
-		return nil
-	case ListProjectMembersRelationEditor:
-		*s = ListProjectMembersRelationEditor
-		return nil
-	case ListProjectMembersRelationAdmin:
-		*s = ListProjectMembersRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // A page of the people who have a role on a project.
 // Ref: #
 type ListProjectMembersResponse struct {
@@ -58459,10 +59301,59 @@ func (s *ListProjectMembersResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListProjectMembersResponse) listProjectMembersRes() {}
 
+type ListProjectMembersRole string
+
+const (
+	ListProjectMembersRoleViewer ListProjectMembersRole = "viewer"
+	ListProjectMembersRoleEditor ListProjectMembersRole = "editor"
+	ListProjectMembersRoleAdmin  ListProjectMembersRole = "admin"
+)
+
+// AllValues returns all ListProjectMembersRole values.
+func (ListProjectMembersRole) AllValues() []ListProjectMembersRole {
+	return []ListProjectMembersRole{
+		ListProjectMembersRoleViewer,
+		ListProjectMembersRoleEditor,
+		ListProjectMembersRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProjectMembersRole) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProjectMembersRoleViewer:
+		return []byte(s), nil
+	case ListProjectMembersRoleEditor:
+		return []byte(s), nil
+	case ListProjectMembersRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProjectMembersRole) UnmarshalText(data []byte) error {
+	switch ListProjectMembersRole(data) {
+	case ListProjectMembersRoleViewer:
+		*s = ListProjectMembersRoleViewer
+		return nil
+	case ListProjectMembersRoleEditor:
+		*s = ListProjectMembersRoleEditor
+		return nil
+	case ListProjectMembersRoleAdmin:
+		*s = ListProjectMembersRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // ListProjectPreviewsForbidden represents sum type.
 type ListProjectPreviewsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListProjectPreviewsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -58472,9 +59363,15 @@ type ListProjectPreviewsForbiddenType string
 
 // Possible values for ListProjectPreviewsForbiddenType.
 const (
+	AuthProjectMismatchListProjectPreviewsForbidden   ListProjectPreviewsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListProjectPreviewsForbidden ListProjectPreviewsForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedListProjectPreviewsForbidden   ListProjectPreviewsForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListProjectPreviewsForbidden is AuthProjectMismatch.
+func (s ListProjectPreviewsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListProjectPreviewsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListProjectPreviewsForbidden is AuthScopeInsufficient.
 func (s ListProjectPreviewsForbidden) IsAuthScopeInsufficient() bool {
@@ -58484,6 +59381,27 @@ func (s ListProjectPreviewsForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether ListProjectPreviewsForbidden is DepPermissionDenied.
 func (s ListProjectPreviewsForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedListProjectPreviewsForbidden
+}
+
+// SetAuthProjectMismatch sets ListProjectPreviewsForbidden to AuthProjectMismatch.
+func (s *ListProjectPreviewsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListProjectPreviewsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListProjectPreviewsForbidden is AuthProjectMismatch.
+func (s ListProjectPreviewsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListProjectPreviewsForbidden returns new ListProjectPreviewsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListProjectPreviewsForbidden(v AuthProjectMismatch) ListProjectPreviewsForbidden {
+	var s ListProjectPreviewsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListProjectPreviewsForbidden to AuthScopeInsufficient.
@@ -58577,6 +59495,7 @@ func (*ListProjectPreviewsNotFound) listProjectPreviewsRes() {}
 type ListReleasesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListReleasesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -58586,9 +59505,15 @@ type ListReleasesForbiddenType string
 
 // Possible values for ListReleasesForbiddenType.
 const (
+	AuthProjectMismatchListReleasesForbidden   ListReleasesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListReleasesForbidden ListReleasesForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedListReleasesForbidden   ListReleasesForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListReleasesForbidden is AuthProjectMismatch.
+func (s ListReleasesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListReleasesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListReleasesForbidden is AuthScopeInsufficient.
 func (s ListReleasesForbidden) IsAuthScopeInsufficient() bool {
@@ -58598,6 +59523,27 @@ func (s ListReleasesForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether ListReleasesForbidden is RelPermissionDenied.
 func (s ListReleasesForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedListReleasesForbidden
+}
+
+// SetAuthProjectMismatch sets ListReleasesForbidden to AuthProjectMismatch.
+func (s *ListReleasesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListReleasesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListReleasesForbidden is AuthProjectMismatch.
+func (s ListReleasesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListReleasesForbidden returns new ListReleasesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListReleasesForbidden(v AuthProjectMismatch) ListReleasesForbidden {
+	var s ListReleasesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListReleasesForbidden to AuthScopeInsufficient.
@@ -58720,6 +59666,7 @@ func (*ListReleasesResponse) listReleasesRes() {}
 type ListSchemasForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListSchemasForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
 }
@@ -58729,9 +59676,15 @@ type ListSchemasForbiddenType string
 
 // Possible values for ListSchemasForbiddenType.
 const (
+	AuthProjectMismatchListSchemasForbidden   ListSchemasForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListSchemasForbidden ListSchemasForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedListSchemasForbidden   ListSchemasForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListSchemasForbidden is AuthProjectMismatch.
+func (s ListSchemasForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListSchemasForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListSchemasForbidden is AuthScopeInsufficient.
 func (s ListSchemasForbidden) IsAuthScopeInsufficient() bool {
@@ -58741,6 +59694,27 @@ func (s ListSchemasForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether ListSchemasForbidden is SchPermissionDenied.
 func (s ListSchemasForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedListSchemasForbidden
+}
+
+// SetAuthProjectMismatch sets ListSchemasForbidden to AuthProjectMismatch.
+func (s *ListSchemasForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListSchemasForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListSchemasForbidden is AuthProjectMismatch.
+func (s ListSchemasForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListSchemasForbidden returns new ListSchemasForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListSchemasForbidden(v AuthProjectMismatch) ListSchemasForbidden {
+	var s ListSchemasForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListSchemasForbidden to AuthScopeInsufficient.
@@ -58938,6 +59912,7 @@ func (s *ListSchemasRevisions) UnmarshalText(data []byte) error {
 type ListUserIdentityLinksForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListUserIdentityLinksForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -58947,9 +59922,15 @@ type ListUserIdentityLinksForbiddenType string
 
 // Possible values for ListUserIdentityLinksForbiddenType.
 const (
+	AuthProjectMismatchListUserIdentityLinksForbidden   ListUserIdentityLinksForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListUserIdentityLinksForbidden ListUserIdentityLinksForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedListUserIdentityLinksForbidden  ListUserIdentityLinksForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListUserIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListUserIdentityLinksForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListUserIdentityLinksForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListUserIdentityLinksForbidden is AuthScopeInsufficient.
 func (s ListUserIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
@@ -58959,6 +59940,27 @@ func (s ListUserIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether ListUserIdentityLinksForbidden is UserPermissionDenied.
 func (s ListUserIdentityLinksForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedListUserIdentityLinksForbidden
+}
+
+// SetAuthProjectMismatch sets ListUserIdentityLinksForbidden to AuthProjectMismatch.
+func (s *ListUserIdentityLinksForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListUserIdentityLinksForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListUserIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListUserIdentityLinksForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListUserIdentityLinksForbidden returns new ListUserIdentityLinksForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListUserIdentityLinksForbidden(v AuthProjectMismatch) ListUserIdentityLinksForbidden {
+	var s ListUserIdentityLinksForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListUserIdentityLinksForbidden to AuthScopeInsufficient.
@@ -59111,6 +60113,7 @@ func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes() {}
 type ListUserPasskeysForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListUserPasskeysForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -59120,9 +60123,15 @@ type ListUserPasskeysForbiddenType string
 
 // Possible values for ListUserPasskeysForbiddenType.
 const (
+	AuthProjectMismatchListUserPasskeysForbidden   ListUserPasskeysForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListUserPasskeysForbidden ListUserPasskeysForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedListUserPasskeysForbidden  ListUserPasskeysForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListUserPasskeysForbidden is AuthProjectMismatch.
+func (s ListUserPasskeysForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListUserPasskeysForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListUserPasskeysForbidden is AuthScopeInsufficient.
 func (s ListUserPasskeysForbidden) IsAuthScopeInsufficient() bool {
@@ -59132,6 +60141,27 @@ func (s ListUserPasskeysForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether ListUserPasskeysForbidden is UserPermissionDenied.
 func (s ListUserPasskeysForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedListUserPasskeysForbidden
+}
+
+// SetAuthProjectMismatch sets ListUserPasskeysForbidden to AuthProjectMismatch.
+func (s *ListUserPasskeysForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListUserPasskeysForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListUserPasskeysForbidden is AuthProjectMismatch.
+func (s ListUserPasskeysForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListUserPasskeysForbidden returns new ListUserPasskeysForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListUserPasskeysForbidden(v AuthProjectMismatch) ListUserPasskeysForbidden {
+	var s ListUserPasskeysForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListUserPasskeysForbidden to AuthScopeInsufficient.
@@ -59323,6 +60353,7 @@ func (s *ListUserPasskeysResponsePasskeysItem) SetCreatedAt(val time.Time) {
 type ListUserTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListUserTeamsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -59332,9 +60363,15 @@ type ListUserTeamsForbiddenType string
 
 // Possible values for ListUserTeamsForbiddenType.
 const (
+	AuthProjectMismatchListUserTeamsForbidden   ListUserTeamsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListUserTeamsForbidden ListUserTeamsForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedListUserTeamsForbidden  ListUserTeamsForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListUserTeamsForbidden is AuthProjectMismatch.
+func (s ListUserTeamsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListUserTeamsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListUserTeamsForbidden is AuthScopeInsufficient.
 func (s ListUserTeamsForbidden) IsAuthScopeInsufficient() bool {
@@ -59344,6 +60381,27 @@ func (s ListUserTeamsForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether ListUserTeamsForbidden is UserPermissionDenied.
 func (s ListUserTeamsForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedListUserTeamsForbidden
+}
+
+// SetAuthProjectMismatch sets ListUserTeamsForbidden to AuthProjectMismatch.
+func (s *ListUserTeamsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListUserTeamsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListUserTeamsForbidden is AuthProjectMismatch.
+func (s ListUserTeamsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListUserTeamsForbidden returns new ListUserTeamsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListUserTeamsForbidden(v AuthProjectMismatch) ListUserTeamsForbidden {
+	var s ListUserTeamsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListUserTeamsForbidden to AuthScopeInsufficient.
@@ -59496,6 +60554,7 @@ func (*ListUserTeamsResponseHeaders) listMyTeamsRes() {}
 type ListVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListVariablesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -59505,9 +60564,15 @@ type ListVariablesForbiddenType string
 
 // Possible values for ListVariablesForbiddenType.
 const (
+	AuthProjectMismatchListVariablesForbidden   ListVariablesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListVariablesForbidden ListVariablesForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedListVariablesForbidden   ListVariablesForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListVariablesForbidden is AuthProjectMismatch.
+func (s ListVariablesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListVariablesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListVariablesForbidden is AuthScopeInsufficient.
 func (s ListVariablesForbidden) IsAuthScopeInsufficient() bool {
@@ -59517,6 +60582,27 @@ func (s ListVariablesForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether ListVariablesForbidden is VarPermissionDenied.
 func (s ListVariablesForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedListVariablesForbidden
+}
+
+// SetAuthProjectMismatch sets ListVariablesForbidden to AuthProjectMismatch.
+func (s *ListVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListVariablesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListVariablesForbidden is AuthProjectMismatch.
+func (s ListVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListVariablesForbidden returns new ListVariablesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListVariablesForbidden(v AuthProjectMismatch) ListVariablesForbidden {
+	var s ListVariablesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListVariablesForbidden to AuthScopeInsufficient.
@@ -59962,19 +61048,20 @@ func (*NotImplementedResponse) createAuthAttemptHandoffRes()        {}
 func (*NotImplementedResponse) createAuthAttemptRes()               {}
 func (*NotImplementedResponse) createDeploymentRes()                {}
 func (*NotImplementedResponse) createFlowRes()                      {}
-func (*NotImplementedResponse) createGrantRes()                     {}
 func (*NotImplementedResponse) createMyPersonalAccessTokenRes()     {}
 func (*NotImplementedResponse) createProjectClaimRes()              {}
 func (*NotImplementedResponse) createProjectRes()                   {}
 func (*NotImplementedResponse) createReleaseRes()                   {}
+func (*NotImplementedResponse) createRoleAssignmentRes()            {}
 func (*NotImplementedResponse) createSessionRes()                   {}
 func (*NotImplementedResponse) createTeamMembershipRes()            {}
 func (*NotImplementedResponse) createTeamRes()                      {}
 func (*NotImplementedResponse) createUserPasskeyRegistrationRes()   {}
 func (*NotImplementedResponse) createUserRes()                      {}
 func (*NotImplementedResponse) deactivateTeamRes()                  {}
-func (*NotImplementedResponse) deleteGrantRes()                     {}
+func (*NotImplementedResponse) deleteRoleAssignmentRes()            {}
 func (*NotImplementedResponse) deleteTeamMembershipRes()            {}
+func (*NotImplementedResponse) deleteTeamRoleRes()                  {}
 func (*NotImplementedResponse) deleteUserRes()                      {}
 func (*NotImplementedResponse) deleteVariableRes()                  {}
 func (*NotImplementedResponse) evaluatePolicyRes()                  {}
@@ -59988,7 +61075,6 @@ func (*NotImplementedResponse) getDeploymentRes()                   {}
 func (*NotImplementedResponse) getEventRes()                        {}
 func (*NotImplementedResponse) getFlowDefinitionRes()               {}
 func (*NotImplementedResponse) getFlowStepRes()                     {}
-func (*NotImplementedResponse) getGrantRes()                        {}
 func (*NotImplementedResponse) getIdpRes()                          {}
 func (*NotImplementedResponse) getIdpRevisionRes()                  {}
 func (*NotImplementedResponse) getInvitationRes()                   {}
@@ -60003,9 +61089,11 @@ func (*NotImplementedResponse) getPolicyRevisionRes()               {}
 func (*NotImplementedResponse) getProjectClaimStatusRes()           {}
 func (*NotImplementedResponse) getProjectRes()                      {}
 func (*NotImplementedResponse) getReleaseRes()                      {}
+func (*NotImplementedResponse) getRoleAssignmentRes()               {}
 func (*NotImplementedResponse) getSchemaRes()                       {}
 func (*NotImplementedResponse) getSessionRes()                      {}
 func (*NotImplementedResponse) getTeamRes()                         {}
+func (*NotImplementedResponse) getTeamRoleRes()                     {}
 func (*NotImplementedResponse) getUserPasswordStateRes()            {}
 func (*NotImplementedResponse) getUserRes()                         {}
 func (*NotImplementedResponse) getVariableRes()                     {}
@@ -60042,9 +61130,9 @@ func (*NotImplementedResponse) publishPolicyRes()                   {}
 func (*NotImplementedResponse) publishSchemaRes()                   {}
 func (*NotImplementedResponse) queryApplicationsRes()               {}
 func (*NotImplementedResponse) queryDelegationsRes()                {}
-func (*NotImplementedResponse) queryGrantsRes()                     {}
 func (*NotImplementedResponse) queryIdpsRes()                       {}
 func (*NotImplementedResponse) queryProjectsRes()                   {}
+func (*NotImplementedResponse) queryRoleAssignmentsRes()            {}
 func (*NotImplementedResponse) querySessionsRes()                   {}
 func (*NotImplementedResponse) queryTeamsRes()                      {}
 func (*NotImplementedResponse) queryUsersRes()                      {}
@@ -60062,6 +61150,7 @@ func (*NotImplementedResponse) revokeUserConsentsRes()              {}
 func (*NotImplementedResponse) rollbackDeploymentRes()              {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()   {}
 func (*NotImplementedResponse) searchRes()                          {}
+func (*NotImplementedResponse) setTeamRoleRes()                     {}
 func (*NotImplementedResponse) setUserPasswordRes()                 {}
 func (*NotImplementedResponse) setVariablesRes()                    {}
 func (*NotImplementedResponse) submitFlowStepRes()                  {}
@@ -61759,6 +62848,52 @@ func (o OptAttStaleChallengeDetails) Or(d AttStaleChallengeDetails) AttStaleChal
 	return d
 }
 
+// NewOptAttUnmetAuthenticationRequirementsDetails returns new OptAttUnmetAuthenticationRequirementsDetails with value set to v.
+func NewOptAttUnmetAuthenticationRequirementsDetails(v AttUnmetAuthenticationRequirementsDetails) OptAttUnmetAuthenticationRequirementsDetails {
+	return OptAttUnmetAuthenticationRequirementsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttUnmetAuthenticationRequirementsDetails is optional AttUnmetAuthenticationRequirementsDetails.
+type OptAttUnmetAuthenticationRequirementsDetails struct {
+	Value AttUnmetAuthenticationRequirementsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAttUnmetAuthenticationRequirementsDetails was set.
+func (o OptAttUnmetAuthenticationRequirementsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) Reset() {
+	var v AttUnmetAuthenticationRequirementsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) SetTo(v AttUnmetAuthenticationRequirementsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Get() (v AttUnmetAuthenticationRequirementsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Or(d AttUnmetAuthenticationRequirementsDetails) AttUnmetAuthenticationRequirementsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthAttemptCreatedEventDelegationType returns new OptAuthAttemptCreatedEventDelegationType with value set to v.
 func NewOptAuthAttemptCreatedEventDelegationType(v AuthAttemptCreatedEventDelegationType) OptAuthAttemptCreatedEventDelegationType {
 	return OptAuthAttemptCreatedEventDelegationType{
@@ -62167,6 +63302,52 @@ func (o OptAuthMethod) Get() (v AuthMethod, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthMethod) Or(d AuthMethod) AuthMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthProjectMismatchDetails returns new OptAuthProjectMismatchDetails with value set to v.
+func NewOptAuthProjectMismatchDetails(v AuthProjectMismatchDetails) OptAuthProjectMismatchDetails {
+	return OptAuthProjectMismatchDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthProjectMismatchDetails is optional AuthProjectMismatchDetails.
+type OptAuthProjectMismatchDetails struct {
+	Value AuthProjectMismatchDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAuthProjectMismatchDetails was set.
+func (o OptAuthProjectMismatchDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthProjectMismatchDetails) Reset() {
+	var v AuthProjectMismatchDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthProjectMismatchDetails) SetTo(v AuthProjectMismatchDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthProjectMismatchDetails) Get() (v AuthProjectMismatchDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthProjectMismatchDetails) Or(d AuthProjectMismatchDetails) AuthProjectMismatchDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -62903,98 +64084,6 @@ func (o OptAuthzDelegationRevokedEventDelegationType) Get() (v AuthzDelegationRe
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthzDelegationRevokedEventDelegationType) Or(d AuthzDelegationRevokedEventDelegationType) AuthzDelegationRevokedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAuthzGrantedEventDelegationType returns new OptAuthzGrantedEventDelegationType with value set to v.
-func NewOptAuthzGrantedEventDelegationType(v AuthzGrantedEventDelegationType) OptAuthzGrantedEventDelegationType {
-	return OptAuthzGrantedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthzGrantedEventDelegationType is optional AuthzGrantedEventDelegationType.
-type OptAuthzGrantedEventDelegationType struct {
-	Value AuthzGrantedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptAuthzGrantedEventDelegationType was set.
-func (o OptAuthzGrantedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthzGrantedEventDelegationType) Reset() {
-	var v AuthzGrantedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthzGrantedEventDelegationType) SetTo(v AuthzGrantedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthzGrantedEventDelegationType) Get() (v AuthzGrantedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthzGrantedEventDelegationType) Or(d AuthzGrantedEventDelegationType) AuthzGrantedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAuthzRevokedEventDelegationType returns new OptAuthzRevokedEventDelegationType with value set to v.
-func NewOptAuthzRevokedEventDelegationType(v AuthzRevokedEventDelegationType) OptAuthzRevokedEventDelegationType {
-	return OptAuthzRevokedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthzRevokedEventDelegationType is optional AuthzRevokedEventDelegationType.
-type OptAuthzRevokedEventDelegationType struct {
-	Value AuthzRevokedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptAuthzRevokedEventDelegationType was set.
-func (o OptAuthzRevokedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthzRevokedEventDelegationType) Reset() {
-	var v AuthzRevokedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthzRevokedEventDelegationType) SetTo(v AuthzRevokedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthzRevokedEventDelegationType) Get() (v AuthzRevokedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthzRevokedEventDelegationType) Or(d AuthzRevokedEventDelegationType) AuthzRevokedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -67969,374 +69058,6 @@ func (o OptGateConfig) Or(d GateConfig) GateConfig {
 	return d
 }
 
-// NewOptGrantAlreadyExistsDetails returns new OptGrantAlreadyExistsDetails with value set to v.
-func NewOptGrantAlreadyExistsDetails(v GrantAlreadyExistsDetails) OptGrantAlreadyExistsDetails {
-	return OptGrantAlreadyExistsDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantAlreadyExistsDetails is optional GrantAlreadyExistsDetails.
-type OptGrantAlreadyExistsDetails struct {
-	Value GrantAlreadyExistsDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantAlreadyExistsDetails was set.
-func (o OptGrantAlreadyExistsDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantAlreadyExistsDetails) Reset() {
-	var v GrantAlreadyExistsDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantAlreadyExistsDetails) SetTo(v GrantAlreadyExistsDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantAlreadyExistsDetails) Get() (v GrantAlreadyExistsDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantAlreadyExistsDetails) Or(d GrantAlreadyExistsDetails) GrantAlreadyExistsDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantInvalidDetails returns new OptGrantInvalidDetails with value set to v.
-func NewOptGrantInvalidDetails(v GrantInvalidDetails) OptGrantInvalidDetails {
-	return OptGrantInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantInvalidDetails is optional GrantInvalidDetails.
-type OptGrantInvalidDetails struct {
-	Value GrantInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantInvalidDetails was set.
-func (o OptGrantInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantInvalidDetails) Reset() {
-	var v GrantInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantInvalidDetails) SetTo(v GrantInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantInvalidDetails) Get() (v GrantInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantInvalidDetails) Or(d GrantInvalidDetails) GrantInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantNotFoundDetails returns new OptGrantNotFoundDetails with value set to v.
-func NewOptGrantNotFoundDetails(v GrantNotFoundDetails) OptGrantNotFoundDetails {
-	return OptGrantNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantNotFoundDetails is optional GrantNotFoundDetails.
-type OptGrantNotFoundDetails struct {
-	Value GrantNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantNotFoundDetails was set.
-func (o OptGrantNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantNotFoundDetails) Reset() {
-	var v GrantNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantNotFoundDetails) SetTo(v GrantNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantNotFoundDetails) Get() (v GrantNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantNotFoundDetails) Or(d GrantNotFoundDetails) GrantNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantPermissionDeniedDetails returns new OptGrantPermissionDeniedDetails with value set to v.
-func NewOptGrantPermissionDeniedDetails(v GrantPermissionDeniedDetails) OptGrantPermissionDeniedDetails {
-	return OptGrantPermissionDeniedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantPermissionDeniedDetails is optional GrantPermissionDeniedDetails.
-type OptGrantPermissionDeniedDetails struct {
-	Value GrantPermissionDeniedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantPermissionDeniedDetails was set.
-func (o OptGrantPermissionDeniedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantPermissionDeniedDetails) Reset() {
-	var v GrantPermissionDeniedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantPermissionDeniedDetails) SetTo(v GrantPermissionDeniedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantPermissionDeniedDetails) Get() (v GrantPermissionDeniedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantPermissionDeniedDetails) Or(d GrantPermissionDeniedDetails) GrantPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantPrincipalNotFoundDetails returns new OptGrantPrincipalNotFoundDetails with value set to v.
-func NewOptGrantPrincipalNotFoundDetails(v GrantPrincipalNotFoundDetails) OptGrantPrincipalNotFoundDetails {
-	return OptGrantPrincipalNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantPrincipalNotFoundDetails is optional GrantPrincipalNotFoundDetails.
-type OptGrantPrincipalNotFoundDetails struct {
-	Value GrantPrincipalNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantPrincipalNotFoundDetails was set.
-func (o OptGrantPrincipalNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantPrincipalNotFoundDetails) Reset() {
-	var v GrantPrincipalNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantPrincipalNotFoundDetails) SetTo(v GrantPrincipalNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantPrincipalNotFoundDetails) Get() (v GrantPrincipalNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantPrincipalNotFoundDetails) Or(d GrantPrincipalNotFoundDetails) GrantPrincipalNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantProjectUnclaimedDetails returns new OptGrantProjectUnclaimedDetails with value set to v.
-func NewOptGrantProjectUnclaimedDetails(v GrantProjectUnclaimedDetails) OptGrantProjectUnclaimedDetails {
-	return OptGrantProjectUnclaimedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantProjectUnclaimedDetails is optional GrantProjectUnclaimedDetails.
-type OptGrantProjectUnclaimedDetails struct {
-	Value GrantProjectUnclaimedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantProjectUnclaimedDetails was set.
-func (o OptGrantProjectUnclaimedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantProjectUnclaimedDetails) Reset() {
-	var v GrantProjectUnclaimedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantProjectUnclaimedDetails) SetTo(v GrantProjectUnclaimedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantProjectUnclaimedDetails) Get() (v GrantProjectUnclaimedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantProjectUnclaimedDetails) Or(d GrantProjectUnclaimedDetails) GrantProjectUnclaimedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantTeam returns new OptGrantTeam with value set to v.
-func NewOptGrantTeam(v GrantTeam) OptGrantTeam {
-	return OptGrantTeam{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantTeam is optional GrantTeam.
-type OptGrantTeam struct {
-	Value GrantTeam
-	Set   bool
-}
-
-// IsSet returns true if OptGrantTeam was set.
-func (o OptGrantTeam) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantTeam) Reset() {
-	var v GrantTeam
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantTeam) SetTo(v GrantTeam) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantTeam) Get() (v GrantTeam, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantTeam) Or(d GrantTeam) GrantTeam {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantUser returns new OptGrantUser with value set to v.
-func NewOptGrantUser(v GrantUser) OptGrantUser {
-	return OptGrantUser{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantUser is optional GrantUser.
-type OptGrantUser struct {
-	Value GrantUser
-	Set   bool
-}
-
-// IsSet returns true if OptGrantUser was set.
-func (o OptGrantUser) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantUser) Reset() {
-	var v GrantUser
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantUser) SetTo(v GrantUser) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantUser) Get() (v GrantUser, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantUser) Or(d GrantUser) GrantUser {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptIdpConnectionClaimMapping returns new OptIdpConnectionClaimMapping with value set to v.
 func NewOptIdpConnectionClaimMapping(v IdpConnectionClaimMapping) OptIdpConnectionClaimMapping {
 	return OptIdpConnectionClaimMapping{
@@ -70453,38 +71174,38 @@ func (o OptListInvitationsType) Or(d ListInvitationsType) ListInvitationsType {
 	return d
 }
 
-// NewOptListProjectMembersRelation returns new OptListProjectMembersRelation with value set to v.
-func NewOptListProjectMembersRelation(v ListProjectMembersRelation) OptListProjectMembersRelation {
-	return OptListProjectMembersRelation{
+// NewOptListProjectMembersRole returns new OptListProjectMembersRole with value set to v.
+func NewOptListProjectMembersRole(v ListProjectMembersRole) OptListProjectMembersRole {
+	return OptListProjectMembersRole{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptListProjectMembersRelation is optional ListProjectMembersRelation.
-type OptListProjectMembersRelation struct {
-	Value ListProjectMembersRelation
+// OptListProjectMembersRole is optional ListProjectMembersRole.
+type OptListProjectMembersRole struct {
+	Value ListProjectMembersRole
 	Set   bool
 }
 
-// IsSet returns true if OptListProjectMembersRelation was set.
-func (o OptListProjectMembersRelation) IsSet() bool { return o.Set }
+// IsSet returns true if OptListProjectMembersRole was set.
+func (o OptListProjectMembersRole) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptListProjectMembersRelation) Reset() {
-	var v ListProjectMembersRelation
+func (o *OptListProjectMembersRole) Reset() {
+	var v ListProjectMembersRole
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptListProjectMembersRelation) SetTo(v ListProjectMembersRelation) {
+func (o *OptListProjectMembersRole) SetTo(v ListProjectMembersRole) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptListProjectMembersRelation) Get() (v ListProjectMembersRelation, ok bool) {
+func (o OptListProjectMembersRole) Get() (v ListProjectMembersRole, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -70492,7 +71213,7 @@ func (o OptListProjectMembersRelation) Get() (v ListProjectMembersRelation, ok b
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptListProjectMembersRelation) Or(d ListProjectMembersRelation) ListProjectMembersRelation {
+func (o OptListProjectMembersRole) Or(d ListProjectMembersRole) ListProjectMembersRole {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -71945,142 +72666,6 @@ func (o OptNilAuthzDelegationRevokedEventActorType) Get() (v AuthzDelegationRevo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthzDelegationRevokedEventActorType) Or(d AuthzDelegationRevokedEventActorType) AuthzDelegationRevokedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilAuthzGrantedEventActorType returns new OptNilAuthzGrantedEventActorType with value set to v.
-func NewOptNilAuthzGrantedEventActorType(v AuthzGrantedEventActorType) OptNilAuthzGrantedEventActorType {
-	return OptNilAuthzGrantedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilAuthzGrantedEventActorType is optional nullable AuthzGrantedEventActorType.
-type OptNilAuthzGrantedEventActorType struct {
-	Value AuthzGrantedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilAuthzGrantedEventActorType was set.
-func (o OptNilAuthzGrantedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilAuthzGrantedEventActorType) Reset() {
-	var v AuthzGrantedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilAuthzGrantedEventActorType) SetTo(v AuthzGrantedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilAuthzGrantedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilAuthzGrantedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v AuthzGrantedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthzGrantedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthzGrantedEventActorType) Get() (v AuthzGrantedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilAuthzGrantedEventActorType) Or(d AuthzGrantedEventActorType) AuthzGrantedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilAuthzRevokedEventActorType returns new OptNilAuthzRevokedEventActorType with value set to v.
-func NewOptNilAuthzRevokedEventActorType(v AuthzRevokedEventActorType) OptNilAuthzRevokedEventActorType {
-	return OptNilAuthzRevokedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilAuthzRevokedEventActorType is optional nullable AuthzRevokedEventActorType.
-type OptNilAuthzRevokedEventActorType struct {
-	Value AuthzRevokedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilAuthzRevokedEventActorType was set.
-func (o OptNilAuthzRevokedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilAuthzRevokedEventActorType) Reset() {
-	var v AuthzRevokedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilAuthzRevokedEventActorType) SetTo(v AuthzRevokedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilAuthzRevokedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilAuthzRevokedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v AuthzRevokedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthzRevokedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthzRevokedEventActorType) Get() (v AuthzRevokedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilAuthzRevokedEventActorType) Or(d AuthzRevokedEventActorType) AuthzRevokedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -75209,6 +75794,142 @@ func (o OptNilRequestAPIEventActorType) Get() (v RequestAPIEventActorType, ok bo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilRequestAPIEventActorType) Or(d RequestAPIEventActorType) RequestAPIEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilRoleAssignmentCreatedEventActorType returns new OptNilRoleAssignmentCreatedEventActorType with value set to v.
+func NewOptNilRoleAssignmentCreatedEventActorType(v RoleAssignmentCreatedEventActorType) OptNilRoleAssignmentCreatedEventActorType {
+	return OptNilRoleAssignmentCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilRoleAssignmentCreatedEventActorType is optional nullable RoleAssignmentCreatedEventActorType.
+type OptNilRoleAssignmentCreatedEventActorType struct {
+	Value RoleAssignmentCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilRoleAssignmentCreatedEventActorType was set.
+func (o OptNilRoleAssignmentCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilRoleAssignmentCreatedEventActorType) Reset() {
+	var v RoleAssignmentCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilRoleAssignmentCreatedEventActorType) SetTo(v RoleAssignmentCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilRoleAssignmentCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilRoleAssignmentCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v RoleAssignmentCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilRoleAssignmentCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilRoleAssignmentCreatedEventActorType) Get() (v RoleAssignmentCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilRoleAssignmentCreatedEventActorType) Or(d RoleAssignmentCreatedEventActorType) RoleAssignmentCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilRoleAssignmentDeletedEventActorType returns new OptNilRoleAssignmentDeletedEventActorType with value set to v.
+func NewOptNilRoleAssignmentDeletedEventActorType(v RoleAssignmentDeletedEventActorType) OptNilRoleAssignmentDeletedEventActorType {
+	return OptNilRoleAssignmentDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilRoleAssignmentDeletedEventActorType is optional nullable RoleAssignmentDeletedEventActorType.
+type OptNilRoleAssignmentDeletedEventActorType struct {
+	Value RoleAssignmentDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilRoleAssignmentDeletedEventActorType was set.
+func (o OptNilRoleAssignmentDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilRoleAssignmentDeletedEventActorType) Reset() {
+	var v RoleAssignmentDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilRoleAssignmentDeletedEventActorType) SetTo(v RoleAssignmentDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilRoleAssignmentDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilRoleAssignmentDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v RoleAssignmentDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilRoleAssignmentDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilRoleAssignmentDeletedEventActorType) Get() (v RoleAssignmentDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilRoleAssignmentDeletedEventActorType) Or(d RoleAssignmentDeletedEventActorType) RoleAssignmentDeletedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -79101,52 +79822,6 @@ func (o OptQueryDelegationsRequestSorting) Or(d QueryDelegationsRequestSorting) 
 	return d
 }
 
-// NewOptQueryGrantsRequestSorting returns new OptQueryGrantsRequestSorting with value set to v.
-func NewOptQueryGrantsRequestSorting(v QueryGrantsRequestSorting) OptQueryGrantsRequestSorting {
-	return OptQueryGrantsRequestSorting{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptQueryGrantsRequestSorting is optional QueryGrantsRequestSorting.
-type OptQueryGrantsRequestSorting struct {
-	Value QueryGrantsRequestSorting
-	Set   bool
-}
-
-// IsSet returns true if OptQueryGrantsRequestSorting was set.
-func (o OptQueryGrantsRequestSorting) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptQueryGrantsRequestSorting) Reset() {
-	var v QueryGrantsRequestSorting
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptQueryGrantsRequestSorting) SetTo(v QueryGrantsRequestSorting) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptQueryGrantsRequestSorting) Get() (v QueryGrantsRequestSorting, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptQueryGrantsRequestSorting) Or(d QueryGrantsRequestSorting) QueryGrantsRequestSorting {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptQueryIdpsRequestSorting returns new OptQueryIdpsRequestSorting with value set to v.
 func NewOptQueryIdpsRequestSorting(v QueryIdpsRequestSorting) OptQueryIdpsRequestSorting {
 	return OptQueryIdpsRequestSorting{
@@ -79233,6 +79908,52 @@ func (o OptQueryProjectsRequestSorting) Get() (v QueryProjectsRequestSorting, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptQueryProjectsRequestSorting) Or(d QueryProjectsRequestSorting) QueryProjectsRequestSorting {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueryRoleAssignmentsRequestSorting returns new OptQueryRoleAssignmentsRequestSorting with value set to v.
+func NewOptQueryRoleAssignmentsRequestSorting(v QueryRoleAssignmentsRequestSorting) OptQueryRoleAssignmentsRequestSorting {
+	return OptQueryRoleAssignmentsRequestSorting{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryRoleAssignmentsRequestSorting is optional QueryRoleAssignmentsRequestSorting.
+type OptQueryRoleAssignmentsRequestSorting struct {
+	Value QueryRoleAssignmentsRequestSorting
+	Set   bool
+}
+
+// IsSet returns true if OptQueryRoleAssignmentsRequestSorting was set.
+func (o OptQueryRoleAssignmentsRequestSorting) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryRoleAssignmentsRequestSorting) Reset() {
+	var v QueryRoleAssignmentsRequestSorting
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryRoleAssignmentsRequestSorting) SetTo(v QueryRoleAssignmentsRequestSorting) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryRoleAssignmentsRequestSorting) Get() (v QueryRoleAssignmentsRequestSorting, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryRoleAssignmentsRequestSorting) Or(d QueryRoleAssignmentsRequestSorting) QueryRoleAssignmentsRequestSorting {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -80153,6 +80874,466 @@ func (o OptRequestAPIEventDelegationType) Get() (v RequestAPIEventDelegationType
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRequestAPIEventDelegationType) Or(d RequestAPIEventDelegationType) RequestAPIEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentAlreadyExistsDetails returns new OptRoleAssignmentAlreadyExistsDetails with value set to v.
+func NewOptRoleAssignmentAlreadyExistsDetails(v RoleAssignmentAlreadyExistsDetails) OptRoleAssignmentAlreadyExistsDetails {
+	return OptRoleAssignmentAlreadyExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentAlreadyExistsDetails is optional RoleAssignmentAlreadyExistsDetails.
+type OptRoleAssignmentAlreadyExistsDetails struct {
+	Value RoleAssignmentAlreadyExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentAlreadyExistsDetails was set.
+func (o OptRoleAssignmentAlreadyExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentAlreadyExistsDetails) Reset() {
+	var v RoleAssignmentAlreadyExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentAlreadyExistsDetails) SetTo(v RoleAssignmentAlreadyExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentAlreadyExistsDetails) Get() (v RoleAssignmentAlreadyExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentAlreadyExistsDetails) Or(d RoleAssignmentAlreadyExistsDetails) RoleAssignmentAlreadyExistsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentCreatedEventDelegationType returns new OptRoleAssignmentCreatedEventDelegationType with value set to v.
+func NewOptRoleAssignmentCreatedEventDelegationType(v RoleAssignmentCreatedEventDelegationType) OptRoleAssignmentCreatedEventDelegationType {
+	return OptRoleAssignmentCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentCreatedEventDelegationType is optional RoleAssignmentCreatedEventDelegationType.
+type OptRoleAssignmentCreatedEventDelegationType struct {
+	Value RoleAssignmentCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentCreatedEventDelegationType was set.
+func (o OptRoleAssignmentCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentCreatedEventDelegationType) Reset() {
+	var v RoleAssignmentCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentCreatedEventDelegationType) SetTo(v RoleAssignmentCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentCreatedEventDelegationType) Get() (v RoleAssignmentCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentCreatedEventDelegationType) Or(d RoleAssignmentCreatedEventDelegationType) RoleAssignmentCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentDeletedEventDelegationType returns new OptRoleAssignmentDeletedEventDelegationType with value set to v.
+func NewOptRoleAssignmentDeletedEventDelegationType(v RoleAssignmentDeletedEventDelegationType) OptRoleAssignmentDeletedEventDelegationType {
+	return OptRoleAssignmentDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentDeletedEventDelegationType is optional RoleAssignmentDeletedEventDelegationType.
+type OptRoleAssignmentDeletedEventDelegationType struct {
+	Value RoleAssignmentDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentDeletedEventDelegationType was set.
+func (o OptRoleAssignmentDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentDeletedEventDelegationType) Reset() {
+	var v RoleAssignmentDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentDeletedEventDelegationType) SetTo(v RoleAssignmentDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentDeletedEventDelegationType) Get() (v RoleAssignmentDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentDeletedEventDelegationType) Or(d RoleAssignmentDeletedEventDelegationType) RoleAssignmentDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentInvalidDetails returns new OptRoleAssignmentInvalidDetails with value set to v.
+func NewOptRoleAssignmentInvalidDetails(v RoleAssignmentInvalidDetails) OptRoleAssignmentInvalidDetails {
+	return OptRoleAssignmentInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentInvalidDetails is optional RoleAssignmentInvalidDetails.
+type OptRoleAssignmentInvalidDetails struct {
+	Value RoleAssignmentInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentInvalidDetails was set.
+func (o OptRoleAssignmentInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentInvalidDetails) Reset() {
+	var v RoleAssignmentInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentInvalidDetails) SetTo(v RoleAssignmentInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentInvalidDetails) Get() (v RoleAssignmentInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentInvalidDetails) Or(d RoleAssignmentInvalidDetails) RoleAssignmentInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentNotFoundDetails returns new OptRoleAssignmentNotFoundDetails with value set to v.
+func NewOptRoleAssignmentNotFoundDetails(v RoleAssignmentNotFoundDetails) OptRoleAssignmentNotFoundDetails {
+	return OptRoleAssignmentNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentNotFoundDetails is optional RoleAssignmentNotFoundDetails.
+type OptRoleAssignmentNotFoundDetails struct {
+	Value RoleAssignmentNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentNotFoundDetails was set.
+func (o OptRoleAssignmentNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentNotFoundDetails) Reset() {
+	var v RoleAssignmentNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentNotFoundDetails) SetTo(v RoleAssignmentNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentNotFoundDetails) Get() (v RoleAssignmentNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentNotFoundDetails) Or(d RoleAssignmentNotFoundDetails) RoleAssignmentNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentPermissionDeniedDetails returns new OptRoleAssignmentPermissionDeniedDetails with value set to v.
+func NewOptRoleAssignmentPermissionDeniedDetails(v RoleAssignmentPermissionDeniedDetails) OptRoleAssignmentPermissionDeniedDetails {
+	return OptRoleAssignmentPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentPermissionDeniedDetails is optional RoleAssignmentPermissionDeniedDetails.
+type OptRoleAssignmentPermissionDeniedDetails struct {
+	Value RoleAssignmentPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentPermissionDeniedDetails was set.
+func (o OptRoleAssignmentPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentPermissionDeniedDetails) Reset() {
+	var v RoleAssignmentPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentPermissionDeniedDetails) SetTo(v RoleAssignmentPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentPermissionDeniedDetails) Get() (v RoleAssignmentPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentPermissionDeniedDetails) Or(d RoleAssignmentPermissionDeniedDetails) RoleAssignmentPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentPrincipalNotFoundDetails returns new OptRoleAssignmentPrincipalNotFoundDetails with value set to v.
+func NewOptRoleAssignmentPrincipalNotFoundDetails(v RoleAssignmentPrincipalNotFoundDetails) OptRoleAssignmentPrincipalNotFoundDetails {
+	return OptRoleAssignmentPrincipalNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentPrincipalNotFoundDetails is optional RoleAssignmentPrincipalNotFoundDetails.
+type OptRoleAssignmentPrincipalNotFoundDetails struct {
+	Value RoleAssignmentPrincipalNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentPrincipalNotFoundDetails was set.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentPrincipalNotFoundDetails) Reset() {
+	var v RoleAssignmentPrincipalNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentPrincipalNotFoundDetails) SetTo(v RoleAssignmentPrincipalNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) Get() (v RoleAssignmentPrincipalNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) Or(d RoleAssignmentPrincipalNotFoundDetails) RoleAssignmentPrincipalNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentProjectUnclaimedDetails returns new OptRoleAssignmentProjectUnclaimedDetails with value set to v.
+func NewOptRoleAssignmentProjectUnclaimedDetails(v RoleAssignmentProjectUnclaimedDetails) OptRoleAssignmentProjectUnclaimedDetails {
+	return OptRoleAssignmentProjectUnclaimedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentProjectUnclaimedDetails is optional RoleAssignmentProjectUnclaimedDetails.
+type OptRoleAssignmentProjectUnclaimedDetails struct {
+	Value RoleAssignmentProjectUnclaimedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentProjectUnclaimedDetails was set.
+func (o OptRoleAssignmentProjectUnclaimedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentProjectUnclaimedDetails) Reset() {
+	var v RoleAssignmentProjectUnclaimedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentProjectUnclaimedDetails) SetTo(v RoleAssignmentProjectUnclaimedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentProjectUnclaimedDetails) Get() (v RoleAssignmentProjectUnclaimedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentProjectUnclaimedDetails) Or(d RoleAssignmentProjectUnclaimedDetails) RoleAssignmentProjectUnclaimedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentTeam returns new OptRoleAssignmentTeam with value set to v.
+func NewOptRoleAssignmentTeam(v RoleAssignmentTeam) OptRoleAssignmentTeam {
+	return OptRoleAssignmentTeam{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentTeam is optional RoleAssignmentTeam.
+type OptRoleAssignmentTeam struct {
+	Value RoleAssignmentTeam
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentTeam was set.
+func (o OptRoleAssignmentTeam) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentTeam) Reset() {
+	var v RoleAssignmentTeam
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentTeam) SetTo(v RoleAssignmentTeam) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentTeam) Get() (v RoleAssignmentTeam, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentTeam) Or(d RoleAssignmentTeam) RoleAssignmentTeam {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentUser returns new OptRoleAssignmentUser with value set to v.
+func NewOptRoleAssignmentUser(v RoleAssignmentUser) OptRoleAssignmentUser {
+	return OptRoleAssignmentUser{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentUser is optional RoleAssignmentUser.
+type OptRoleAssignmentUser struct {
+	Value RoleAssignmentUser
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentUser was set.
+func (o OptRoleAssignmentUser) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentUser) Reset() {
+	var v RoleAssignmentUser
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentUser) SetTo(v RoleAssignmentUser) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentUser) Get() (v RoleAssignmentUser, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentUser) Or(d RoleAssignmentUser) RoleAssignmentUser {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -81769,6 +82950,52 @@ func (o OptTeamID) Or(d TeamID) TeamID {
 	return d
 }
 
+// NewOptTeamLastAdminDetails returns new OptTeamLastAdminDetails with value set to v.
+func NewOptTeamLastAdminDetails(v TeamLastAdminDetails) OptTeamLastAdminDetails {
+	return OptTeamLastAdminDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamLastAdminDetails is optional TeamLastAdminDetails.
+type OptTeamLastAdminDetails struct {
+	Value TeamLastAdminDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamLastAdminDetails was set.
+func (o OptTeamLastAdminDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamLastAdminDetails) Reset() {
+	var v TeamLastAdminDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamLastAdminDetails) SetTo(v TeamLastAdminDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamLastAdminDetails) Get() (v TeamLastAdminDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamLastAdminDetails) Or(d TeamLastAdminDetails) TeamLastAdminDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptTeamLocator returns new OptTeamLocator with value set to v.
 func NewOptTeamLocator(v TeamLocator) OptTeamLocator {
 	return OptTeamLocator{
@@ -81809,6 +83036,52 @@ func (o OptTeamLocator) Get() (v TeamLocator, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamLocator) Or(d TeamLocator) TeamLocator {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamMemberNotFoundDetails returns new OptTeamMemberNotFoundDetails with value set to v.
+func NewOptTeamMemberNotFoundDetails(v TeamMemberNotFoundDetails) OptTeamMemberNotFoundDetails {
+	return OptTeamMemberNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamMemberNotFoundDetails is optional TeamMemberNotFoundDetails.
+type OptTeamMemberNotFoundDetails struct {
+	Value TeamMemberNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamMemberNotFoundDetails was set.
+func (o OptTeamMemberNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamMemberNotFoundDetails) Reset() {
+	var v TeamMemberNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamMemberNotFoundDetails) SetTo(v TeamMemberNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamMemberNotFoundDetails) Get() (v TeamMemberNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamMemberNotFoundDetails) Or(d TeamMemberNotFoundDetails) TeamMemberNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -82085,6 +83358,52 @@ func (o OptTeamRef) Get() (v TeamRef, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamRef) Or(d TeamRef) TeamRef {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamRoleNotFoundDetails returns new OptTeamRoleNotFoundDetails with value set to v.
+func NewOptTeamRoleNotFoundDetails(v TeamRoleNotFoundDetails) OptTeamRoleNotFoundDetails {
+	return OptTeamRoleNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamRoleNotFoundDetails is optional TeamRoleNotFoundDetails.
+type OptTeamRoleNotFoundDetails struct {
+	Value TeamRoleNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamRoleNotFoundDetails was set.
+func (o OptTeamRoleNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamRoleNotFoundDetails) Reset() {
+	var v TeamRoleNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamRoleNotFoundDetails) SetTo(v TeamRoleNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamRoleNotFoundDetails) Get() (v TeamRoleNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamRoleNotFoundDetails) Or(d TeamRoleNotFoundDetails) TeamRoleNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -86965,7 +88284,7 @@ type PersonalAccessToken struct {
 	ID PersonalAccessTokenID `json:"id"`
 	// The name its owner gave it, to tell it from their others.
 	Name string `json:"name"`
-	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// The scopes it may be used with. They cap what its owner's roles allow and never grant anything
 	// themselves.
 	Scopes []string `json:"scopes"`
 	// When it was created.
@@ -90693,8 +92012,6 @@ func (s *ProjPermissionDenied) SetDetails(val OptProjPermissionDeniedDetails) {
 	s.Details = val
 }
 
-func (*ProjPermissionDenied) getProjectClaimStatusRes() {}
-
 // Additional error-specific context.
 type ProjPermissionDeniedDetails map[string]jx.Raw
 
@@ -91762,8 +93079,8 @@ type ProjectDetailResponse struct {
 	// project, for example before it is claimed.
 	//
 	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /projects/{project_id}/members?relation=admin` lists the people who administer the project,
-	// through it or through a grant.
+	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
+	// it or through a role assignment.
 	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 
@@ -91848,9 +93165,10 @@ type ProjectMember struct {
 	// The person. A user-ref: render `display`, falling back to `identifier`, then `user_id`.
 	User UserRef `json:"user"`
 	// The person's strongest role on the project. A stronger role includes the weaker ones.
-	Relation ProjectMemberRelation `json:"relation"`
-	// How the person holds `relation`: owning-team access first, then grants to teams, then grants to the
-	// person. Grants of a weaker role are left out; they still show in the project's grants.
+	Role ProjectMemberRole `json:"role"`
+	// How the person holds `role`: owning-team access first, then role assignments to teams, then role
+	// assignments to the person. Role assignments of a weaker role are left out; they still show in the
+	// project's role assignments.
 	Sources []ProjectMemberSource `json:"sources"`
 }
 
@@ -91859,9 +93177,9 @@ func (s *ProjectMember) GetUser() UserRef {
 	return s.User
 }
 
-// GetRelation returns the value of Relation.
-func (s *ProjectMember) GetRelation() ProjectMemberRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *ProjectMember) GetRole() ProjectMemberRole {
+	return s.Role
 }
 
 // GetSources returns the value of Sources.
@@ -91874,9 +93192,9 @@ func (s *ProjectMember) SetUser(val UserRef) {
 	s.User = val
 }
 
-// SetRelation sets the value of Relation.
-func (s *ProjectMember) SetRelation(val ProjectMemberRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *ProjectMember) SetRole(val ProjectMemberRole) {
+	s.Role = val
 }
 
 // SetSources sets the value of Sources.
@@ -91884,81 +93202,7 @@ func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 	s.Sources = val
 }
 
-// A role through a grant on the project, to the person or to a team they are an active member of.
-// Ref: #
-type ProjectMemberGrantSource struct {
-	Type ProjectMemberGrantSourceType `json:"type"`
-	// The grant (`asgn_<opaque>`), as served by `GET /grants/{id}`.
-	GrantID string `json:"grant_id"`
-	// The team the grant is to, absent for a grant to the person directly.
-	Team OptTeamRef `json:"team"`
-}
-
-// GetType returns the value of Type.
-func (s *ProjectMemberGrantSource) GetType() ProjectMemberGrantSourceType {
-	return s.Type
-}
-
-// GetGrantID returns the value of GrantID.
-func (s *ProjectMemberGrantSource) GetGrantID() string {
-	return s.GrantID
-}
-
-// GetTeam returns the value of Team.
-func (s *ProjectMemberGrantSource) GetTeam() OptTeamRef {
-	return s.Team
-}
-
-// SetType sets the value of Type.
-func (s *ProjectMemberGrantSource) SetType(val ProjectMemberGrantSourceType) {
-	s.Type = val
-}
-
-// SetGrantID sets the value of GrantID.
-func (s *ProjectMemberGrantSource) SetGrantID(val string) {
-	s.GrantID = val
-}
-
-// SetTeam sets the value of Team.
-func (s *ProjectMemberGrantSource) SetTeam(val OptTeamRef) {
-	s.Team = val
-}
-
-type ProjectMemberGrantSourceType string
-
-const (
-	ProjectMemberGrantSourceTypeGrant ProjectMemberGrantSourceType = "grant"
-)
-
-// AllValues returns all ProjectMemberGrantSourceType values.
-func (ProjectMemberGrantSourceType) AllValues() []ProjectMemberGrantSourceType {
-	return []ProjectMemberGrantSourceType{
-		ProjectMemberGrantSourceTypeGrant,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ProjectMemberGrantSourceType) MarshalText() ([]byte, error) {
-	switch s {
-	case ProjectMemberGrantSourceTypeGrant:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProjectMemberGrantSourceType) UnmarshalText(data []byte) error {
-	switch ProjectMemberGrantSourceType(data) {
-	case ProjectMemberGrantSourceTypeGrant:
-		*s = ProjectMemberGrantSourceTypeGrant
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Admin access as an active member of the team that owns the project.
+// Access through a role on the team the project belongs to.
 // Ref: #
 type ProjectMemberOwningTeamSource struct {
 	Type ProjectMemberOwningTeamSourceType `json:"type"`
@@ -92021,31 +93265,31 @@ func (s *ProjectMemberOwningTeamSourceType) UnmarshalText(data []byte) error {
 }
 
 // The person's strongest role on the project. A stronger role includes the weaker ones.
-type ProjectMemberRelation string
+type ProjectMemberRole string
 
 const (
-	ProjectMemberRelationViewer ProjectMemberRelation = "viewer"
-	ProjectMemberRelationEditor ProjectMemberRelation = "editor"
-	ProjectMemberRelationAdmin  ProjectMemberRelation = "admin"
+	ProjectMemberRoleViewer ProjectMemberRole = "viewer"
+	ProjectMemberRoleEditor ProjectMemberRole = "editor"
+	ProjectMemberRoleAdmin  ProjectMemberRole = "admin"
 )
 
-// AllValues returns all ProjectMemberRelation values.
-func (ProjectMemberRelation) AllValues() []ProjectMemberRelation {
-	return []ProjectMemberRelation{
-		ProjectMemberRelationViewer,
-		ProjectMemberRelationEditor,
-		ProjectMemberRelationAdmin,
+// AllValues returns all ProjectMemberRole values.
+func (ProjectMemberRole) AllValues() []ProjectMemberRole {
+	return []ProjectMemberRole{
+		ProjectMemberRoleViewer,
+		ProjectMemberRoleEditor,
+		ProjectMemberRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s ProjectMemberRelation) MarshalText() ([]byte, error) {
+func (s ProjectMemberRole) MarshalText() ([]byte, error) {
 	switch s {
-	case ProjectMemberRelationViewer:
+	case ProjectMemberRoleViewer:
 		return []byte(s), nil
-	case ProjectMemberRelationEditor:
+	case ProjectMemberRoleEditor:
 		return []byte(s), nil
-	case ProjectMemberRelationAdmin:
+	case ProjectMemberRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -92053,16 +93297,91 @@ func (s ProjectMemberRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProjectMemberRelation) UnmarshalText(data []byte) error {
-	switch ProjectMemberRelation(data) {
-	case ProjectMemberRelationViewer:
-		*s = ProjectMemberRelationViewer
+func (s *ProjectMemberRole) UnmarshalText(data []byte) error {
+	switch ProjectMemberRole(data) {
+	case ProjectMemberRoleViewer:
+		*s = ProjectMemberRoleViewer
 		return nil
-	case ProjectMemberRelationEditor:
-		*s = ProjectMemberRelationEditor
+	case ProjectMemberRoleEditor:
+		*s = ProjectMemberRoleEditor
 		return nil
-	case ProjectMemberRelationAdmin:
-		*s = ProjectMemberRelationAdmin
+	case ProjectMemberRoleAdmin:
+		*s = ProjectMemberRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A role through a role assignment on the project, to the person or to a team they are an active
+// member of.
+// Ref: #
+type ProjectMemberRoleAssignmentSource struct {
+	Type ProjectMemberRoleAssignmentSourceType `json:"type"`
+	// The role assignment (`asgn_<opaque>`), as served by `GET /role_assignments/{id}`.
+	RoleAssignmentID string `json:"role_assignment_id"`
+	// The team the role assignment is to, absent for a role assignment to the person directly.
+	Team OptTeamRef `json:"team"`
+}
+
+// GetType returns the value of Type.
+func (s *ProjectMemberRoleAssignmentSource) GetType() ProjectMemberRoleAssignmentSourceType {
+	return s.Type
+}
+
+// GetRoleAssignmentID returns the value of RoleAssignmentID.
+func (s *ProjectMemberRoleAssignmentSource) GetRoleAssignmentID() string {
+	return s.RoleAssignmentID
+}
+
+// GetTeam returns the value of Team.
+func (s *ProjectMemberRoleAssignmentSource) GetTeam() OptTeamRef {
+	return s.Team
+}
+
+// SetType sets the value of Type.
+func (s *ProjectMemberRoleAssignmentSource) SetType(val ProjectMemberRoleAssignmentSourceType) {
+	s.Type = val
+}
+
+// SetRoleAssignmentID sets the value of RoleAssignmentID.
+func (s *ProjectMemberRoleAssignmentSource) SetRoleAssignmentID(val string) {
+	s.RoleAssignmentID = val
+}
+
+// SetTeam sets the value of Team.
+func (s *ProjectMemberRoleAssignmentSource) SetTeam(val OptTeamRef) {
+	s.Team = val
+}
+
+type ProjectMemberRoleAssignmentSourceType string
+
+const (
+	ProjectMemberRoleAssignmentSourceTypeRoleAssignment ProjectMemberRoleAssignmentSourceType = "role_assignment"
+)
+
+// AllValues returns all ProjectMemberRoleAssignmentSourceType values.
+func (ProjectMemberRoleAssignmentSourceType) AllValues() []ProjectMemberRoleAssignmentSourceType {
+	return []ProjectMemberRoleAssignmentSourceType{
+		ProjectMemberRoleAssignmentSourceTypeRoleAssignment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectMemberRoleAssignmentSourceType) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectMemberRoleAssignmentSourceTypeRoleAssignment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectMemberRoleAssignmentSourceType) UnmarshalText(data []byte) error {
+	switch ProjectMemberRoleAssignmentSourceType(data) {
+	case ProjectMemberRoleAssignmentSourceTypeRoleAssignment:
+		*s = ProjectMemberRoleAssignmentSourceTypeRoleAssignment
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -92071,18 +93390,21 @@ func (s *ProjectMemberRelation) UnmarshalText(data []byte) error {
 
 // One way a person holds their role on the project. Discriminate on `type`.
 //
-//   - `owning_team`: the person is an active member of the owning team named by `team`, which holds
-//     `admin`. There is no `grant_id`: this access is not a grant, so the grants API cannot revoke it.
-//   - `grant`: a grant on the project, named by `grant_id`. `team` is present when the grant is to a
-//     team the person is an active member of. It is absent when the grant is to the person directly.
+//   - `owning_team`: the person holds a role on the team the project belongs to, named by `team`, and
+//     that role holds on the project. Membership of the team alone gives nothing. There is no
+//     `role_assignment_id`: the role is on the team, not the project, so the project's role assignments
+//     API cannot revoke it.
+//   - `role_assignment`: a role assignment on the project, named by `role_assignment_id`. `team` is
+//     present when the role assignment is to a team the person is an active member of. It is absent
+//     when the role assignment is to the person directly.
 //
 // Ref: #
 // ProjectMemberSource represents sum type.
 type ProjectMemberSource struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                          ProjectMemberSourceType
-	ProjectMemberOwningTeamSource ProjectMemberOwningTeamSource
-	ProjectMemberGrantSource      ProjectMemberGrantSource
+	Type                              ProjectMemberSourceType
+	ProjectMemberOwningTeamSource     ProjectMemberOwningTeamSource
+	ProjectMemberRoleAssignmentSource ProjectMemberRoleAssignmentSource
 }
 
 // ProjectMemberSourceType is oneOf type of ProjectMemberSource.
@@ -92090,8 +93412,8 @@ type ProjectMemberSourceType string
 
 // Possible values for ProjectMemberSourceType.
 const (
-	ProjectMemberOwningTeamSourceProjectMemberSource ProjectMemberSourceType = "owning_team"
-	ProjectMemberGrantSourceProjectMemberSource      ProjectMemberSourceType = "grant"
+	ProjectMemberOwningTeamSourceProjectMemberSource     ProjectMemberSourceType = "owning_team"
+	ProjectMemberRoleAssignmentSourceProjectMemberSource ProjectMemberSourceType = "role_assignment"
 )
 
 // IsProjectMemberOwningTeamSource reports whether ProjectMemberSource is ProjectMemberOwningTeamSource.
@@ -92099,9 +93421,9 @@ func (s ProjectMemberSource) IsProjectMemberOwningTeamSource() bool {
 	return s.Type == ProjectMemberOwningTeamSourceProjectMemberSource
 }
 
-// IsProjectMemberGrantSource reports whether ProjectMemberSource is ProjectMemberGrantSource.
-func (s ProjectMemberSource) IsProjectMemberGrantSource() bool {
-	return s.Type == ProjectMemberGrantSourceProjectMemberSource
+// IsProjectMemberRoleAssignmentSource reports whether ProjectMemberSource is ProjectMemberRoleAssignmentSource.
+func (s ProjectMemberSource) IsProjectMemberRoleAssignmentSource() bool {
+	return s.Type == ProjectMemberRoleAssignmentSourceProjectMemberSource
 }
 
 // SetProjectMemberOwningTeamSource sets ProjectMemberSource to ProjectMemberOwningTeamSource.
@@ -92125,24 +93447,24 @@ func NewProjectMemberOwningTeamSourceProjectMemberSource(v ProjectMemberOwningTe
 	return s
 }
 
-// SetProjectMemberGrantSource sets ProjectMemberSource to ProjectMemberGrantSource.
-func (s *ProjectMemberSource) SetProjectMemberGrantSource(v ProjectMemberGrantSource) {
-	s.Type = ProjectMemberGrantSourceProjectMemberSource
-	s.ProjectMemberGrantSource = v
+// SetProjectMemberRoleAssignmentSource sets ProjectMemberSource to ProjectMemberRoleAssignmentSource.
+func (s *ProjectMemberSource) SetProjectMemberRoleAssignmentSource(v ProjectMemberRoleAssignmentSource) {
+	s.Type = ProjectMemberRoleAssignmentSourceProjectMemberSource
+	s.ProjectMemberRoleAssignmentSource = v
 }
 
-// GetProjectMemberGrantSource returns ProjectMemberGrantSource and true boolean if ProjectMemberSource is ProjectMemberGrantSource.
-func (s ProjectMemberSource) GetProjectMemberGrantSource() (v ProjectMemberGrantSource, ok bool) {
-	if !s.IsProjectMemberGrantSource() {
+// GetProjectMemberRoleAssignmentSource returns ProjectMemberRoleAssignmentSource and true boolean if ProjectMemberSource is ProjectMemberRoleAssignmentSource.
+func (s ProjectMemberSource) GetProjectMemberRoleAssignmentSource() (v ProjectMemberRoleAssignmentSource, ok bool) {
+	if !s.IsProjectMemberRoleAssignmentSource() {
 		return v, false
 	}
-	return s.ProjectMemberGrantSource, true
+	return s.ProjectMemberRoleAssignmentSource, true
 }
 
-// NewProjectMemberGrantSourceProjectMemberSource returns new ProjectMemberSource from ProjectMemberGrantSource.
-func NewProjectMemberGrantSourceProjectMemberSource(v ProjectMemberGrantSource) ProjectMemberSource {
+// NewProjectMemberRoleAssignmentSourceProjectMemberSource returns new ProjectMemberSource from ProjectMemberRoleAssignmentSource.
+func NewProjectMemberRoleAssignmentSourceProjectMemberSource(v ProjectMemberRoleAssignmentSource) ProjectMemberSource {
 	var s ProjectMemberSource
-	s.SetProjectMemberGrantSource(v)
+	s.SetProjectMemberRoleAssignmentSource(v)
 	return s
 }
 
@@ -93072,6 +94394,7 @@ type PublishApplicationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishApplicationForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -93081,12 +94404,18 @@ type PublishApplicationForbiddenType string
 // Possible values for PublishApplicationForbiddenType.
 const (
 	AppPermissionDeniedPublishApplicationForbidden   PublishApplicationForbiddenType = "app.permission_denied"
+	AuthProjectMismatchPublishApplicationForbidden   PublishApplicationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishApplicationForbidden PublishApplicationForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether PublishApplicationForbidden is AppPermissionDenied.
 func (s PublishApplicationForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedPublishApplicationForbidden
+}
+
+// IsAuthProjectMismatch reports whether PublishApplicationForbidden is AuthProjectMismatch.
+func (s PublishApplicationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishApplicationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether PublishApplicationForbidden is AuthScopeInsufficient.
@@ -93112,6 +94441,27 @@ func (s PublishApplicationForbidden) GetAppPermissionDenied() (v AppPermissionDe
 func NewAppPermissionDeniedPublishApplicationForbidden(v AppPermissionDenied) PublishApplicationForbidden {
 	var s PublishApplicationForbidden
 	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets PublishApplicationForbidden to AuthProjectMismatch.
+func (s *PublishApplicationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishApplicationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishApplicationForbidden is AuthProjectMismatch.
+func (s PublishApplicationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishApplicationForbidden returns new PublishApplicationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishApplicationForbidden(v AuthProjectMismatch) PublishApplicationForbidden {
+	var s PublishApplicationForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -93359,6 +94709,7 @@ func (*PublishBrandingBadRequest) publishBrandingRes() {}
 type PublishBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishBrandingForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	BrndPermissionDenied  BrndPermissionDenied
 }
@@ -93368,9 +94719,15 @@ type PublishBrandingForbiddenType string
 
 // Possible values for PublishBrandingForbiddenType.
 const (
+	AuthProjectMismatchPublishBrandingForbidden   PublishBrandingForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishBrandingForbidden PublishBrandingForbiddenType = "auth.scope_insufficient"
 	BrndPermissionDeniedPublishBrandingForbidden  PublishBrandingForbiddenType = "brnd.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishBrandingForbidden is AuthProjectMismatch.
+func (s PublishBrandingForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishBrandingForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishBrandingForbidden is AuthScopeInsufficient.
 func (s PublishBrandingForbidden) IsAuthScopeInsufficient() bool {
@@ -93380,6 +94737,27 @@ func (s PublishBrandingForbidden) IsAuthScopeInsufficient() bool {
 // IsBrndPermissionDenied reports whether PublishBrandingForbidden is BrndPermissionDenied.
 func (s PublishBrandingForbidden) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedPublishBrandingForbidden
+}
+
+// SetAuthProjectMismatch sets PublishBrandingForbidden to AuthProjectMismatch.
+func (s *PublishBrandingForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishBrandingForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishBrandingForbidden is AuthProjectMismatch.
+func (s PublishBrandingForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishBrandingForbidden returns new PublishBrandingForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishBrandingForbidden(v AuthProjectMismatch) PublishBrandingForbidden {
+	var s PublishBrandingForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishBrandingForbidden to AuthScopeInsufficient.
@@ -93615,6 +94993,7 @@ func (*PublishFlowDefinitionConflict) publishFlowDefinitionRes() {}
 type PublishFlowDefinitionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    PublishFlowDefinitionForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
 }
@@ -93624,9 +95003,15 @@ type PublishFlowDefinitionForbiddenType string
 
 // Possible values for PublishFlowDefinitionForbiddenType.
 const (
+	AuthProjectMismatchPublishFlowDefinitionForbidden     PublishFlowDefinitionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishFlowDefinitionForbidden   PublishFlowDefinitionForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedPublishFlowDefinitionForbidden PublishFlowDefinitionForbiddenType = "flowdef.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishFlowDefinitionForbidden is AuthProjectMismatch.
+func (s PublishFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishFlowDefinitionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishFlowDefinitionForbidden is AuthScopeInsufficient.
 func (s PublishFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
@@ -93636,6 +95021,27 @@ func (s PublishFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
 // IsFlowdefPermissionDenied reports whether PublishFlowDefinitionForbidden is FlowdefPermissionDenied.
 func (s PublishFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
 	return s.Type == FlowdefPermissionDeniedPublishFlowDefinitionForbidden
+}
+
+// SetAuthProjectMismatch sets PublishFlowDefinitionForbidden to AuthProjectMismatch.
+func (s *PublishFlowDefinitionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishFlowDefinitionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishFlowDefinitionForbidden is AuthProjectMismatch.
+func (s PublishFlowDefinitionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishFlowDefinitionForbidden returns new PublishFlowDefinitionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishFlowDefinitionForbidden(v AuthProjectMismatch) PublishFlowDefinitionForbidden {
+	var s PublishFlowDefinitionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishFlowDefinitionForbidden to AuthScopeInsufficient.
@@ -93903,6 +95309,7 @@ func (*PublishIdpCreated) publishIdpRes() {}
 type PublishIdpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishIdpForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -93912,9 +95319,15 @@ type PublishIdpForbiddenType string
 
 // Possible values for PublishIdpForbiddenType.
 const (
+	AuthProjectMismatchPublishIdpForbidden   PublishIdpForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishIdpForbidden PublishIdpForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedPublishIdpForbidden   PublishIdpForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishIdpForbidden is AuthProjectMismatch.
+func (s PublishIdpForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishIdpForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishIdpForbidden is AuthScopeInsufficient.
 func (s PublishIdpForbidden) IsAuthScopeInsufficient() bool {
@@ -93924,6 +95337,27 @@ func (s PublishIdpForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether PublishIdpForbidden is IdpPermissionDenied.
 func (s PublishIdpForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedPublishIdpForbidden
+}
+
+// SetAuthProjectMismatch sets PublishIdpForbidden to AuthProjectMismatch.
+func (s *PublishIdpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishIdpForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishIdpForbidden is AuthProjectMismatch.
+func (s PublishIdpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishIdpForbidden returns new PublishIdpForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishIdpForbidden(v AuthProjectMismatch) PublishIdpForbidden {
+	var s PublishIdpForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishIdpForbidden to AuthScopeInsufficient.
@@ -94161,6 +95595,7 @@ func (*PublishPolicyConflict) publishPolicyRes() {}
 type PublishPolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishPolicyForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -94170,9 +95605,15 @@ type PublishPolicyForbiddenType string
 
 // Possible values for PublishPolicyForbiddenType.
 const (
+	AuthProjectMismatchPublishPolicyForbidden   PublishPolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishPolicyForbidden PublishPolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedPublishPolicyForbidden   PublishPolicyForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishPolicyForbidden is AuthProjectMismatch.
+func (s PublishPolicyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishPolicyForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishPolicyForbidden is AuthScopeInsufficient.
 func (s PublishPolicyForbidden) IsAuthScopeInsufficient() bool {
@@ -94182,6 +95623,27 @@ func (s PublishPolicyForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether PublishPolicyForbidden is PolPermissionDenied.
 func (s PublishPolicyForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedPublishPolicyForbidden
+}
+
+// SetAuthProjectMismatch sets PublishPolicyForbidden to AuthProjectMismatch.
+func (s *PublishPolicyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishPolicyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishPolicyForbidden is AuthProjectMismatch.
+func (s PublishPolicyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishPolicyForbidden returns new PublishPolicyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishPolicyForbidden(v AuthProjectMismatch) PublishPolicyForbidden {
+	var s PublishPolicyForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishPolicyForbidden to AuthScopeInsufficient.
@@ -94742,6 +96204,7 @@ func (*PublishSchemaConflict) publishSchemaRes() {}
 type PublishSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishSchemaForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
 }
@@ -94751,9 +96214,15 @@ type PublishSchemaForbiddenType string
 
 // Possible values for PublishSchemaForbiddenType.
 const (
+	AuthProjectMismatchPublishSchemaForbidden   PublishSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishSchemaForbidden PublishSchemaForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedPublishSchemaForbidden   PublishSchemaForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishSchemaForbidden is AuthProjectMismatch.
+func (s PublishSchemaForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishSchemaForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishSchemaForbidden is AuthScopeInsufficient.
 func (s PublishSchemaForbidden) IsAuthScopeInsufficient() bool {
@@ -94763,6 +96232,27 @@ func (s PublishSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether PublishSchemaForbidden is SchPermissionDenied.
 func (s PublishSchemaForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedPublishSchemaForbidden
+}
+
+// SetAuthProjectMismatch sets PublishSchemaForbidden to AuthProjectMismatch.
+func (s *PublishSchemaForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishSchemaForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishSchemaForbidden is AuthProjectMismatch.
+func (s PublishSchemaForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishSchemaForbidden returns new PublishSchemaForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishSchemaForbidden(v AuthProjectMismatch) PublishSchemaForbidden {
+	var s PublishSchemaForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishSchemaForbidden to AuthScopeInsufficient.
@@ -94923,6 +96413,7 @@ type QueryApplicationsForbidden struct {
 	Type                  QueryApplicationsForbiddenType
 	AppPermissionDenied   AppPermissionDenied
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -94933,6 +96424,7 @@ type QueryApplicationsForbiddenType string
 const (
 	AppPermissionDeniedQueryApplicationsForbidden   QueryApplicationsForbiddenType = "app.permission_denied"
 	AuthCsrfInvalidQueryApplicationsForbidden       QueryApplicationsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryApplicationsForbidden   QueryApplicationsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryApplicationsForbidden QueryApplicationsForbiddenType = "auth.scope_insufficient"
 )
 
@@ -94944,6 +96436,11 @@ func (s QueryApplicationsForbidden) IsAppPermissionDenied() bool {
 // IsAuthCsrfInvalid reports whether QueryApplicationsForbidden is AuthCsrfInvalid.
 func (s QueryApplicationsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryApplicationsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryApplicationsForbidden is AuthProjectMismatch.
+func (s QueryApplicationsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryApplicationsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryApplicationsForbidden is AuthScopeInsufficient.
@@ -94990,6 +96487,27 @@ func (s QueryApplicationsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok 
 func NewAuthCsrfInvalidQueryApplicationsForbidden(v AuthCsrfInvalid) QueryApplicationsForbidden {
 	var s QueryApplicationsForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryApplicationsForbidden to AuthProjectMismatch.
+func (s *QueryApplicationsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryApplicationsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryApplicationsForbidden is AuthProjectMismatch.
+func (s QueryApplicationsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryApplicationsForbidden returns new QueryApplicationsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryApplicationsForbidden(v AuthProjectMismatch) QueryApplicationsForbidden {
+	var s QueryApplicationsForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -95213,6 +96731,7 @@ func (*QueryApplicationsResponse) queryApplicationsRes() {}
 type QueryDelegationsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryDelegationsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DlgPermissionDenied   DlgPermissionDenied
 }
@@ -95222,9 +96741,15 @@ type QueryDelegationsForbiddenType string
 
 // Possible values for QueryDelegationsForbiddenType.
 const (
+	AuthProjectMismatchQueryDelegationsForbidden   QueryDelegationsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryDelegationsForbidden QueryDelegationsForbiddenType = "auth.scope_insufficient"
 	DlgPermissionDeniedQueryDelegationsForbidden   QueryDelegationsForbiddenType = "dlg.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether QueryDelegationsForbidden is AuthProjectMismatch.
+func (s QueryDelegationsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryDelegationsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether QueryDelegationsForbidden is AuthScopeInsufficient.
 func (s QueryDelegationsForbidden) IsAuthScopeInsufficient() bool {
@@ -95234,6 +96759,27 @@ func (s QueryDelegationsForbidden) IsAuthScopeInsufficient() bool {
 // IsDlgPermissionDenied reports whether QueryDelegationsForbidden is DlgPermissionDenied.
 func (s QueryDelegationsForbidden) IsDlgPermissionDenied() bool {
 	return s.Type == DlgPermissionDeniedQueryDelegationsForbidden
+}
+
+// SetAuthProjectMismatch sets QueryDelegationsForbidden to AuthProjectMismatch.
+func (s *QueryDelegationsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryDelegationsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryDelegationsForbidden is AuthProjectMismatch.
+func (s QueryDelegationsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryDelegationsForbidden returns new QueryDelegationsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryDelegationsForbidden(v AuthProjectMismatch) QueryDelegationsForbidden {
+	var s QueryDelegationsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets QueryDelegationsForbidden to AuthScopeInsufficient.
@@ -95470,412 +97016,12 @@ func (s *QueryDelegationsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryDelegationsResponse) queryDelegationsRes() {}
 
-// QueryGrantsBadRequest represents sum type.
-type QueryGrantsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         QueryGrantsBadRequestType
-	GrantInvalid GrantInvalid
-	ReqInvalid   ReqInvalid
-}
-
-// QueryGrantsBadRequestType is oneOf type of QueryGrantsBadRequest.
-type QueryGrantsBadRequestType string
-
-// Possible values for QueryGrantsBadRequestType.
-const (
-	GrantInvalidQueryGrantsBadRequest QueryGrantsBadRequestType = "grant.invalid"
-	ReqInvalidQueryGrantsBadRequest   QueryGrantsBadRequestType = "req.invalid"
-)
-
-// IsGrantInvalid reports whether QueryGrantsBadRequest is GrantInvalid.
-func (s QueryGrantsBadRequest) IsGrantInvalid() bool {
-	return s.Type == GrantInvalidQueryGrantsBadRequest
-}
-
-// IsReqInvalid reports whether QueryGrantsBadRequest is ReqInvalid.
-func (s QueryGrantsBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidQueryGrantsBadRequest }
-
-// SetGrantInvalid sets QueryGrantsBadRequest to GrantInvalid.
-func (s *QueryGrantsBadRequest) SetGrantInvalid(v GrantInvalid) {
-	s.Type = GrantInvalidQueryGrantsBadRequest
-	s.GrantInvalid = v
-}
-
-// GetGrantInvalid returns GrantInvalid and true boolean if QueryGrantsBadRequest is GrantInvalid.
-func (s QueryGrantsBadRequest) GetGrantInvalid() (v GrantInvalid, ok bool) {
-	if !s.IsGrantInvalid() {
-		return v, false
-	}
-	return s.GrantInvalid, true
-}
-
-// NewGrantInvalidQueryGrantsBadRequest returns new QueryGrantsBadRequest from GrantInvalid.
-func NewGrantInvalidQueryGrantsBadRequest(v GrantInvalid) QueryGrantsBadRequest {
-	var s QueryGrantsBadRequest
-	s.SetGrantInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets QueryGrantsBadRequest to ReqInvalid.
-func (s *QueryGrantsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryGrantsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryGrantsBadRequest is ReqInvalid.
-func (s QueryGrantsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryGrantsBadRequest returns new QueryGrantsBadRequest from ReqInvalid.
-func NewReqInvalidQueryGrantsBadRequest(v ReqInvalid) QueryGrantsBadRequest {
-	var s QueryGrantsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*QueryGrantsBadRequest) queryGrantsRes() {}
-
-// QueryGrantsForbidden represents sum type.
-type QueryGrantsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  QueryGrantsForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
-	UserPermissionDenied  UserPermissionDenied
-}
-
-// QueryGrantsForbiddenType is oneOf type of QueryGrantsForbidden.
-type QueryGrantsForbiddenType string
-
-// Possible values for QueryGrantsForbiddenType.
-const (
-	AuthCsrfInvalidQueryGrantsForbidden       QueryGrantsForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientQueryGrantsForbidden QueryGrantsForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedQueryGrantsForbidden QueryGrantsForbiddenType = "grant.permission_denied"
-	UserPermissionDeniedQueryGrantsForbidden  QueryGrantsForbiddenType = "user.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether QueryGrantsForbidden is AuthCsrfInvalid.
-func (s QueryGrantsForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidQueryGrantsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether QueryGrantsForbidden is AuthScopeInsufficient.
-func (s QueryGrantsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientQueryGrantsForbidden
-}
-
-// IsGrantPermissionDenied reports whether QueryGrantsForbidden is GrantPermissionDenied.
-func (s QueryGrantsForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedQueryGrantsForbidden
-}
-
-// IsUserPermissionDenied reports whether QueryGrantsForbidden is UserPermissionDenied.
-func (s QueryGrantsForbidden) IsUserPermissionDenied() bool {
-	return s.Type == UserPermissionDeniedQueryGrantsForbidden
-}
-
-// SetAuthCsrfInvalid sets QueryGrantsForbidden to AuthCsrfInvalid.
-func (s *QueryGrantsForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidQueryGrantsForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryGrantsForbidden is AuthCsrfInvalid.
-func (s QueryGrantsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidQueryGrantsForbidden returns new QueryGrantsForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidQueryGrantsForbidden(v AuthCsrfInvalid) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets QueryGrantsForbidden to AuthScopeInsufficient.
-func (s *QueryGrantsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientQueryGrantsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryGrantsForbidden is AuthScopeInsufficient.
-func (s QueryGrantsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientQueryGrantsForbidden returns new QueryGrantsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientQueryGrantsForbidden(v AuthScopeInsufficient) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets QueryGrantsForbidden to GrantPermissionDenied.
-func (s *QueryGrantsForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedQueryGrantsForbidden
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if QueryGrantsForbidden is GrantPermissionDenied.
-func (s QueryGrantsForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedQueryGrantsForbidden returns new QueryGrantsForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedQueryGrantsForbidden(v GrantPermissionDenied) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetUserPermissionDenied sets QueryGrantsForbidden to UserPermissionDenied.
-func (s *QueryGrantsForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
-	s.Type = UserPermissionDeniedQueryGrantsForbidden
-	s.UserPermissionDenied = v
-}
-
-// GetUserPermissionDenied returns UserPermissionDenied and true boolean if QueryGrantsForbidden is UserPermissionDenied.
-func (s QueryGrantsForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
-	if !s.IsUserPermissionDenied() {
-		return v, false
-	}
-	return s.UserPermissionDenied, true
-}
-
-// NewUserPermissionDeniedQueryGrantsForbidden returns new QueryGrantsForbidden from UserPermissionDenied.
-func NewUserPermissionDeniedQueryGrantsForbidden(v UserPermissionDenied) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetUserPermissionDenied(v)
-	return s
-}
-
-func (*QueryGrantsForbidden) queryGrantsRes() {}
-
-// QueryGrantsNotFound represents sum type.
-type QueryGrantsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type          QueryGrantsNotFoundType
-	GrantNotFound GrantNotFound
-}
-
-// QueryGrantsNotFoundType is oneOf type of QueryGrantsNotFound.
-type QueryGrantsNotFoundType string
-
-// Possible values for QueryGrantsNotFoundType.
-const (
-	GrantNotFoundQueryGrantsNotFound QueryGrantsNotFoundType = "grant.not_found"
-)
-
-// IsGrantNotFound reports whether QueryGrantsNotFound is GrantNotFound.
-func (s QueryGrantsNotFound) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundQueryGrantsNotFound
-}
-
-// SetGrantNotFound sets QueryGrantsNotFound to GrantNotFound.
-func (s *QueryGrantsNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundQueryGrantsNotFound
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if QueryGrantsNotFound is GrantNotFound.
-func (s QueryGrantsNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundQueryGrantsNotFound returns new QueryGrantsNotFound from GrantNotFound.
-func NewGrantNotFoundQueryGrantsNotFound(v GrantNotFound) QueryGrantsNotFound {
-	var s QueryGrantsNotFound
-	s.SetGrantNotFound(v)
-	return s
-}
-
-func (*QueryGrantsNotFound) queryGrantsRes() {}
-
-// Request to query the grants of a project.
-// Ref: #
-type QueryGrantsRequest struct {
-	Limit OptLimit `json:"limit"`
-	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
-	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
-	// matches the token.
-	PageToken OptNilPageToken `json:"page_token"`
-	// Extra principal fields to add onto each grant's `user` or `team`. Omit it and those objects stay
-	// refs. An unrecognised value is rejected.
-	Expand  []GrantExpand                `json:"expand"`
-	Sorting OptQueryGrantsRequestSorting `json:"sorting"`
-	// Filter criteria for querying grants. Combined with AND.
-	Filter []QueryGrantsRequestFilterItem `json:"filter"`
-}
-
-// GetLimit returns the value of Limit.
-func (s *QueryGrantsRequest) GetLimit() OptLimit {
-	return s.Limit
-}
-
-// GetPageToken returns the value of PageToken.
-func (s *QueryGrantsRequest) GetPageToken() OptNilPageToken {
-	return s.PageToken
-}
-
-// GetExpand returns the value of Expand.
-func (s *QueryGrantsRequest) GetExpand() []GrantExpand {
-	return s.Expand
-}
-
-// GetSorting returns the value of Sorting.
-func (s *QueryGrantsRequest) GetSorting() OptQueryGrantsRequestSorting {
-	return s.Sorting
-}
-
-// GetFilter returns the value of Filter.
-func (s *QueryGrantsRequest) GetFilter() []QueryGrantsRequestFilterItem {
-	return s.Filter
-}
-
-// SetLimit sets the value of Limit.
-func (s *QueryGrantsRequest) SetLimit(val OptLimit) {
-	s.Limit = val
-}
-
-// SetPageToken sets the value of PageToken.
-func (s *QueryGrantsRequest) SetPageToken(val OptNilPageToken) {
-	s.PageToken = val
-}
-
-// SetExpand sets the value of Expand.
-func (s *QueryGrantsRequest) SetExpand(val []GrantExpand) {
-	s.Expand = val
-}
-
-// SetSorting sets the value of Sorting.
-func (s *QueryGrantsRequest) SetSorting(val OptQueryGrantsRequestSorting) {
-	s.Sorting = val
-}
-
-// SetFilter sets the value of Filter.
-func (s *QueryGrantsRequest) SetFilter(val []QueryGrantsRequestFilterItem) {
-	s.Filter = val
-}
-
-type QueryGrantsRequestFilterItem struct {
-	// The field to filter by.
-	Field     GrantFilterField `json:"field"`
-	Value     OptFilterValue   `json:"value"`
-	Operation FilterOperation  `json:"operation"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryGrantsRequestFilterItem) GetField() GrantFilterField {
-	return s.Field
-}
-
-// GetValue returns the value of Value.
-func (s *QueryGrantsRequestFilterItem) GetValue() OptFilterValue {
-	return s.Value
-}
-
-// GetOperation returns the value of Operation.
-func (s *QueryGrantsRequestFilterItem) GetOperation() FilterOperation {
-	return s.Operation
-}
-
-// SetField sets the value of Field.
-func (s *QueryGrantsRequestFilterItem) SetField(val GrantFilterField) {
-	s.Field = val
-}
-
-// SetValue sets the value of Value.
-func (s *QueryGrantsRequestFilterItem) SetValue(val OptFilterValue) {
-	s.Value = val
-}
-
-// SetOperation sets the value of Operation.
-func (s *QueryGrantsRequestFilterItem) SetOperation(val FilterOperation) {
-	s.Operation = val
-}
-
-type QueryGrantsRequestSorting struct {
-	// The field to sort by.
-	Field GrantSortingField `json:"field"`
-	// The direction to sort by.
-	Direction SortDirection `json:"direction"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryGrantsRequestSorting) GetField() GrantSortingField {
-	return s.Field
-}
-
-// GetDirection returns the value of Direction.
-func (s *QueryGrantsRequestSorting) GetDirection() SortDirection {
-	return s.Direction
-}
-
-// SetField sets the value of Field.
-func (s *QueryGrantsRequestSorting) SetField(val GrantSortingField) {
-	s.Field = val
-}
-
-// SetDirection sets the value of Direction.
-func (s *QueryGrantsRequestSorting) SetDirection(val SortDirection) {
-	s.Direction = val
-}
-
-// Paginated list of grants.
-// Ref: #
-type QueryGrantsResponse struct {
-	Grants []Grant `json:"grants"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
-	// only when both pages use the default).
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetGrants returns the value of Grants.
-func (s *QueryGrantsResponse) GetGrants() []Grant {
-	return s.Grants
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *QueryGrantsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetGrants sets the value of Grants.
-func (s *QueryGrantsResponse) SetGrants(val []Grant) {
-	s.Grants = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *QueryGrantsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*QueryGrantsResponse) queryGrantsRes() {}
-
 // QueryIdpsForbidden represents sum type.
 type QueryIdpsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryIdpsForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -95886,6 +97032,7 @@ type QueryIdpsForbiddenType string
 // Possible values for QueryIdpsForbiddenType.
 const (
 	AuthCsrfInvalidQueryIdpsForbidden       QueryIdpsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryIdpsForbidden   QueryIdpsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryIdpsForbidden QueryIdpsForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedQueryIdpsForbidden   QueryIdpsForbiddenType = "idp.permission_denied"
 )
@@ -95893,6 +97040,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryIdpsForbidden is AuthCsrfInvalid.
 func (s QueryIdpsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryIdpsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryIdpsForbidden is AuthProjectMismatch.
+func (s QueryIdpsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryIdpsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryIdpsForbidden is AuthScopeInsufficient.
@@ -95923,6 +97075,27 @@ func (s QueryIdpsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidQueryIdpsForbidden(v AuthCsrfInvalid) QueryIdpsForbidden {
 	var s QueryIdpsForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryIdpsForbidden to AuthProjectMismatch.
+func (s *QueryIdpsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryIdpsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryIdpsForbidden is AuthProjectMismatch.
+func (s QueryIdpsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryIdpsForbidden returns new QueryIdpsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryIdpsForbidden(v AuthProjectMismatch) QueryIdpsForbidden {
+	var s QueryIdpsForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -96468,6 +97641,437 @@ func (s *QueryProjectsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryProjectsResponse) queryProjectsRes() {}
 
+// QueryRoleAssignmentsBadRequest represents sum type.
+type QueryRoleAssignmentsBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  QueryRoleAssignmentsBadRequestType
+	ReqInvalid            ReqInvalid
+	RoleAssignmentInvalid RoleAssignmentInvalid
+}
+
+// QueryRoleAssignmentsBadRequestType is oneOf type of QueryRoleAssignmentsBadRequest.
+type QueryRoleAssignmentsBadRequestType string
+
+// Possible values for QueryRoleAssignmentsBadRequestType.
+const (
+	ReqInvalidQueryRoleAssignmentsBadRequest            QueryRoleAssignmentsBadRequestType = "req.invalid"
+	RoleAssignmentInvalidQueryRoleAssignmentsBadRequest QueryRoleAssignmentsBadRequestType = "role_assignment.invalid"
+)
+
+// IsReqInvalid reports whether QueryRoleAssignmentsBadRequest is ReqInvalid.
+func (s QueryRoleAssignmentsBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidQueryRoleAssignmentsBadRequest
+}
+
+// IsRoleAssignmentInvalid reports whether QueryRoleAssignmentsBadRequest is RoleAssignmentInvalid.
+func (s QueryRoleAssignmentsBadRequest) IsRoleAssignmentInvalid() bool {
+	return s.Type == RoleAssignmentInvalidQueryRoleAssignmentsBadRequest
+}
+
+// SetReqInvalid sets QueryRoleAssignmentsBadRequest to ReqInvalid.
+func (s *QueryRoleAssignmentsBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidQueryRoleAssignmentsBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if QueryRoleAssignmentsBadRequest is ReqInvalid.
+func (s QueryRoleAssignmentsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidQueryRoleAssignmentsBadRequest returns new QueryRoleAssignmentsBadRequest from ReqInvalid.
+func NewReqInvalidQueryRoleAssignmentsBadRequest(v ReqInvalid) QueryRoleAssignmentsBadRequest {
+	var s QueryRoleAssignmentsBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentInvalid sets QueryRoleAssignmentsBadRequest to RoleAssignmentInvalid.
+func (s *QueryRoleAssignmentsBadRequest) SetRoleAssignmentInvalid(v RoleAssignmentInvalid) {
+	s.Type = RoleAssignmentInvalidQueryRoleAssignmentsBadRequest
+	s.RoleAssignmentInvalid = v
+}
+
+// GetRoleAssignmentInvalid returns RoleAssignmentInvalid and true boolean if QueryRoleAssignmentsBadRequest is RoleAssignmentInvalid.
+func (s QueryRoleAssignmentsBadRequest) GetRoleAssignmentInvalid() (v RoleAssignmentInvalid, ok bool) {
+	if !s.IsRoleAssignmentInvalid() {
+		return v, false
+	}
+	return s.RoleAssignmentInvalid, true
+}
+
+// NewRoleAssignmentInvalidQueryRoleAssignmentsBadRequest returns new QueryRoleAssignmentsBadRequest from RoleAssignmentInvalid.
+func NewRoleAssignmentInvalidQueryRoleAssignmentsBadRequest(v RoleAssignmentInvalid) QueryRoleAssignmentsBadRequest {
+	var s QueryRoleAssignmentsBadRequest
+	s.SetRoleAssignmentInvalid(v)
+	return s
+}
+
+func (*QueryRoleAssignmentsBadRequest) queryRoleAssignmentsRes() {}
+
+// QueryRoleAssignmentsForbidden represents sum type.
+type QueryRoleAssignmentsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           QueryRoleAssignmentsForbiddenType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthProjectMismatch            AuthProjectMismatch
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	UserPermissionDenied           UserPermissionDenied
+}
+
+// QueryRoleAssignmentsForbiddenType is oneOf type of QueryRoleAssignmentsForbidden.
+type QueryRoleAssignmentsForbiddenType string
+
+// Possible values for QueryRoleAssignmentsForbiddenType.
+const (
+	AuthCsrfInvalidQueryRoleAssignmentsForbidden                QueryRoleAssignmentsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryRoleAssignmentsForbidden            QueryRoleAssignmentsForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientQueryRoleAssignmentsForbidden          QueryRoleAssignmentsForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden QueryRoleAssignmentsForbiddenType = "role_assignment.permission_denied"
+	UserPermissionDeniedQueryRoleAssignmentsForbidden           QueryRoleAssignmentsForbiddenType = "user.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether QueryRoleAssignmentsForbidden is AuthCsrfInvalid.
+func (s QueryRoleAssignmentsForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidQueryRoleAssignmentsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryRoleAssignmentsForbidden is AuthProjectMismatch.
+func (s QueryRoleAssignmentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryRoleAssignmentsForbidden
+}
+
+// IsAuthScopeInsufficient reports whether QueryRoleAssignmentsForbidden is AuthScopeInsufficient.
+func (s QueryRoleAssignmentsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQueryRoleAssignmentsForbidden
+}
+
+// IsRoleAssignmentPermissionDenied reports whether QueryRoleAssignmentsForbidden is RoleAssignmentPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden
+}
+
+// IsUserPermissionDenied reports whether QueryRoleAssignmentsForbidden is UserPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedQueryRoleAssignmentsForbidden
+}
+
+// SetAuthCsrfInvalid sets QueryRoleAssignmentsForbidden to AuthCsrfInvalid.
+func (s *QueryRoleAssignmentsForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidQueryRoleAssignmentsForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryRoleAssignmentsForbidden is AuthCsrfInvalid.
+func (s QueryRoleAssignmentsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidQueryRoleAssignmentsForbidden(v AuthCsrfInvalid) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryRoleAssignmentsForbidden to AuthProjectMismatch.
+func (s *QueryRoleAssignmentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryRoleAssignmentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryRoleAssignmentsForbidden is AuthProjectMismatch.
+func (s QueryRoleAssignmentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryRoleAssignmentsForbidden(v AuthProjectMismatch) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets QueryRoleAssignmentsForbidden to AuthScopeInsufficient.
+func (s *QueryRoleAssignmentsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQueryRoleAssignmentsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryRoleAssignmentsForbidden is AuthScopeInsufficient.
+func (s QueryRoleAssignmentsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQueryRoleAssignmentsForbidden(v AuthScopeInsufficient) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets QueryRoleAssignmentsForbidden to RoleAssignmentPermissionDenied.
+func (s *QueryRoleAssignmentsForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if QueryRoleAssignmentsForbidden is RoleAssignmentPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden(v RoleAssignmentPermissionDenied) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUserPermissionDenied sets QueryRoleAssignmentsForbidden to UserPermissionDenied.
+func (s *QueryRoleAssignmentsForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedQueryRoleAssignmentsForbidden
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if QueryRoleAssignmentsForbidden is UserPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from UserPermissionDenied.
+func NewUserPermissionDeniedQueryRoleAssignmentsForbidden(v UserPermissionDenied) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+func (*QueryRoleAssignmentsForbidden) queryRoleAssignmentsRes() {}
+
+// QueryRoleAssignmentsNotFound represents sum type.
+type QueryRoleAssignmentsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   QueryRoleAssignmentsNotFoundType
+	RoleAssignmentNotFound RoleAssignmentNotFound
+}
+
+// QueryRoleAssignmentsNotFoundType is oneOf type of QueryRoleAssignmentsNotFound.
+type QueryRoleAssignmentsNotFoundType string
+
+// Possible values for QueryRoleAssignmentsNotFoundType.
+const (
+	RoleAssignmentNotFoundQueryRoleAssignmentsNotFound QueryRoleAssignmentsNotFoundType = "role_assignment.not_found"
+)
+
+// IsRoleAssignmentNotFound reports whether QueryRoleAssignmentsNotFound is RoleAssignmentNotFound.
+func (s QueryRoleAssignmentsNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundQueryRoleAssignmentsNotFound
+}
+
+// SetRoleAssignmentNotFound sets QueryRoleAssignmentsNotFound to RoleAssignmentNotFound.
+func (s *QueryRoleAssignmentsNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundQueryRoleAssignmentsNotFound
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if QueryRoleAssignmentsNotFound is RoleAssignmentNotFound.
+func (s QueryRoleAssignmentsNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundQueryRoleAssignmentsNotFound returns new QueryRoleAssignmentsNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundQueryRoleAssignmentsNotFound(v RoleAssignmentNotFound) QueryRoleAssignmentsNotFound {
+	var s QueryRoleAssignmentsNotFound
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+func (*QueryRoleAssignmentsNotFound) queryRoleAssignmentsRes() {}
+
+// Request to query the role assignments of a project.
+// Ref: #
+type QueryRoleAssignmentsRequest struct {
+	Limit OptLimit `json:"limit"`
+	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
+	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
+	// matches the token.
+	PageToken OptNilPageToken `json:"page_token"`
+	// Extra principal fields to add onto each role assignment's `user` or `team`. Omit it and those
+	// objects stay refs. An unrecognised value is rejected.
+	Expand  []RoleAssignmentExpand                `json:"expand"`
+	Sorting OptQueryRoleAssignmentsRequestSorting `json:"sorting"`
+	// Filter criteria for querying role assignments. Combined with AND.
+	Filter []QueryRoleAssignmentsRequestFilterItem `json:"filter"`
+}
+
+// GetLimit returns the value of Limit.
+func (s *QueryRoleAssignmentsRequest) GetLimit() OptLimit {
+	return s.Limit
+}
+
+// GetPageToken returns the value of PageToken.
+func (s *QueryRoleAssignmentsRequest) GetPageToken() OptNilPageToken {
+	return s.PageToken
+}
+
+// GetExpand returns the value of Expand.
+func (s *QueryRoleAssignmentsRequest) GetExpand() []RoleAssignmentExpand {
+	return s.Expand
+}
+
+// GetSorting returns the value of Sorting.
+func (s *QueryRoleAssignmentsRequest) GetSorting() OptQueryRoleAssignmentsRequestSorting {
+	return s.Sorting
+}
+
+// GetFilter returns the value of Filter.
+func (s *QueryRoleAssignmentsRequest) GetFilter() []QueryRoleAssignmentsRequestFilterItem {
+	return s.Filter
+}
+
+// SetLimit sets the value of Limit.
+func (s *QueryRoleAssignmentsRequest) SetLimit(val OptLimit) {
+	s.Limit = val
+}
+
+// SetPageToken sets the value of PageToken.
+func (s *QueryRoleAssignmentsRequest) SetPageToken(val OptNilPageToken) {
+	s.PageToken = val
+}
+
+// SetExpand sets the value of Expand.
+func (s *QueryRoleAssignmentsRequest) SetExpand(val []RoleAssignmentExpand) {
+	s.Expand = val
+}
+
+// SetSorting sets the value of Sorting.
+func (s *QueryRoleAssignmentsRequest) SetSorting(val OptQueryRoleAssignmentsRequestSorting) {
+	s.Sorting = val
+}
+
+// SetFilter sets the value of Filter.
+func (s *QueryRoleAssignmentsRequest) SetFilter(val []QueryRoleAssignmentsRequestFilterItem) {
+	s.Filter = val
+}
+
+type QueryRoleAssignmentsRequestFilterItem struct {
+	// The field to filter by.
+	Field     RoleAssignmentFilterField `json:"field"`
+	Value     OptFilterValue            `json:"value"`
+	Operation FilterOperation           `json:"operation"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetField() RoleAssignmentFilterField {
+	return s.Field
+}
+
+// GetValue returns the value of Value.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetValue() OptFilterValue {
+	return s.Value
+}
+
+// GetOperation returns the value of Operation.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetOperation() FilterOperation {
+	return s.Operation
+}
+
+// SetField sets the value of Field.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetField(val RoleAssignmentFilterField) {
+	s.Field = val
+}
+
+// SetValue sets the value of Value.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetValue(val OptFilterValue) {
+	s.Value = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetOperation(val FilterOperation) {
+	s.Operation = val
+}
+
+type QueryRoleAssignmentsRequestSorting struct {
+	// The field to sort by.
+	Field RoleAssignmentSortField `json:"field"`
+	// The direction to sort by.
+	Direction SortDirection `json:"direction"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryRoleAssignmentsRequestSorting) GetField() RoleAssignmentSortField {
+	return s.Field
+}
+
+// GetDirection returns the value of Direction.
+func (s *QueryRoleAssignmentsRequestSorting) GetDirection() SortDirection {
+	return s.Direction
+}
+
+// SetField sets the value of Field.
+func (s *QueryRoleAssignmentsRequestSorting) SetField(val RoleAssignmentSortField) {
+	s.Field = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *QueryRoleAssignmentsRequestSorting) SetDirection(val SortDirection) {
+	s.Direction = val
+}
+
+// Paginated list of role assignments.
+// Ref: #
+type QueryRoleAssignmentsResponse struct {
+	RoleAssignments []RoleAssignment `json:"role_assignments"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
+	// only when both pages use the default).
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetRoleAssignments returns the value of RoleAssignments.
+func (s *QueryRoleAssignmentsResponse) GetRoleAssignments() []RoleAssignment {
+	return s.RoleAssignments
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *QueryRoleAssignmentsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetRoleAssignments sets the value of RoleAssignments.
+func (s *QueryRoleAssignmentsResponse) SetRoleAssignments(val []RoleAssignment) {
+	s.RoleAssignments = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *QueryRoleAssignmentsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*QueryRoleAssignmentsResponse) queryRoleAssignmentsRes() {}
+
 // QuerySessionsBadRequest represents sum type.
 type QuerySessionsBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -96543,6 +98147,7 @@ func (*QuerySessionsBadRequest) querySessionsRes() {}
 type QuerySessionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QuerySessionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
 }
@@ -96552,9 +98157,15 @@ type QuerySessionsForbiddenType string
 
 // Possible values for QuerySessionsForbiddenType.
 const (
+	AuthProjectMismatchQuerySessionsForbidden   QuerySessionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQuerySessionsForbidden QuerySessionsForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedQuerySessionsForbidden  QuerySessionsForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether QuerySessionsForbidden is AuthProjectMismatch.
+func (s QuerySessionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQuerySessionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether QuerySessionsForbidden is AuthScopeInsufficient.
 func (s QuerySessionsForbidden) IsAuthScopeInsufficient() bool {
@@ -96564,6 +98175,27 @@ func (s QuerySessionsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether QuerySessionsForbidden is SessPermissionDenied.
 func (s QuerySessionsForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedQuerySessionsForbidden
+}
+
+// SetAuthProjectMismatch sets QuerySessionsForbidden to AuthProjectMismatch.
+func (s *QuerySessionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQuerySessionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QuerySessionsForbidden is AuthProjectMismatch.
+func (s QuerySessionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQuerySessionsForbidden returns new QuerySessionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQuerySessionsForbidden(v AuthProjectMismatch) QuerySessionsForbidden {
+	var s QuerySessionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets QuerySessionsForbidden to AuthScopeInsufficient.
@@ -96832,6 +98464,7 @@ type QueryTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryTeamsForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -96842,6 +98475,7 @@ type QueryTeamsForbiddenType string
 // Possible values for QueryTeamsForbiddenType.
 const (
 	AuthCsrfInvalidQueryTeamsForbidden       QueryTeamsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryTeamsForbidden   QueryTeamsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryTeamsForbidden QueryTeamsForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedQueryTeamsForbidden  QueryTeamsForbiddenType = "team.permission_denied"
 )
@@ -96849,6 +98483,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryTeamsForbidden is AuthCsrfInvalid.
 func (s QueryTeamsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryTeamsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryTeamsForbidden is AuthProjectMismatch.
+func (s QueryTeamsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryTeamsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryTeamsForbidden is AuthScopeInsufficient.
@@ -96879,6 +98518,27 @@ func (s QueryTeamsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidQueryTeamsForbidden(v AuthCsrfInvalid) QueryTeamsForbidden {
 	var s QueryTeamsForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryTeamsForbidden to AuthProjectMismatch.
+func (s *QueryTeamsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryTeamsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryTeamsForbidden is AuthProjectMismatch.
+func (s QueryTeamsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryTeamsForbidden returns new QueryTeamsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryTeamsForbidden(v AuthProjectMismatch) QueryTeamsForbidden {
+	var s QueryTeamsForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -97151,6 +98811,7 @@ type QueryUsersForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryUsersForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -97161,6 +98822,7 @@ type QueryUsersForbiddenType string
 // Possible values for QueryUsersForbiddenType.
 const (
 	AuthCsrfInvalidQueryUsersForbidden       QueryUsersForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryUsersForbidden   QueryUsersForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryUsersForbidden QueryUsersForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedQueryUsersForbidden  QueryUsersForbiddenType = "user.permission_denied"
 )
@@ -97168,6 +98830,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryUsersForbidden is AuthCsrfInvalid.
 func (s QueryUsersForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryUsersForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryUsersForbidden is AuthProjectMismatch.
+func (s QueryUsersForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryUsersForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryUsersForbidden is AuthScopeInsufficient.
@@ -97198,6 +98865,27 @@ func (s QueryUsersForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidQueryUsersForbidden(v AuthCsrfInvalid) QueryUsersForbidden {
 	var s QueryUsersForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryUsersForbidden to AuthProjectMismatch.
+func (s *QueryUsersForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryUsersForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryUsersForbidden is AuthProjectMismatch.
+func (s QueryUsersForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryUsersForbidden returns new QueryUsersForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryUsersForbidden(v AuthProjectMismatch) QueryUsersForbidden {
+	var s QueryUsersForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -99962,6 +101650,7 @@ type RemoveProjectOriginForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   RemoveProjectOriginForbiddenType
 	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthProjectMismatch    AuthProjectMismatch
 	AuthScopeInsufficient  AuthScopeInsufficient
 	OriginPermissionDenied OriginPermissionDenied
 }
@@ -99972,6 +101661,7 @@ type RemoveProjectOriginForbiddenType string
 // Possible values for RemoveProjectOriginForbiddenType.
 const (
 	AuthCsrfInvalidRemoveProjectOriginForbidden        RemoveProjectOriginForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRemoveProjectOriginForbidden    RemoveProjectOriginForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRemoveProjectOriginForbidden  RemoveProjectOriginForbiddenType = "auth.scope_insufficient"
 	OriginPermissionDeniedRemoveProjectOriginForbidden RemoveProjectOriginForbiddenType = "origin.permission_denied"
 )
@@ -99979,6 +101669,11 @@ const (
 // IsAuthCsrfInvalid reports whether RemoveProjectOriginForbidden is AuthCsrfInvalid.
 func (s RemoveProjectOriginForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRemoveProjectOriginForbidden
+}
+
+// IsAuthProjectMismatch reports whether RemoveProjectOriginForbidden is AuthProjectMismatch.
+func (s RemoveProjectOriginForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRemoveProjectOriginForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RemoveProjectOriginForbidden is AuthScopeInsufficient.
@@ -100009,6 +101704,27 @@ func (s RemoveProjectOriginForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, o
 func NewAuthCsrfInvalidRemoveProjectOriginForbidden(v AuthCsrfInvalid) RemoveProjectOriginForbidden {
 	var s RemoveProjectOriginForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RemoveProjectOriginForbidden to AuthProjectMismatch.
+func (s *RemoveProjectOriginForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRemoveProjectOriginForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RemoveProjectOriginForbidden is AuthProjectMismatch.
+func (s RemoveProjectOriginForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRemoveProjectOriginForbidden returns new RemoveProjectOriginForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRemoveProjectOriginForbidden(v AuthProjectMismatch) RemoveProjectOriginForbidden {
+	var s RemoveProjectOriginForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -100196,6 +101912,7 @@ func (*RemoveProjectPreviewBadRequest) removeProjectPreviewRes() {}
 type RemoveProjectPreviewForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RemoveProjectPreviewForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -100205,9 +101922,15 @@ type RemoveProjectPreviewForbiddenType string
 
 // Possible values for RemoveProjectPreviewForbiddenType.
 const (
+	AuthProjectMismatchRemoveProjectPreviewForbidden   RemoveProjectPreviewForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRemoveProjectPreviewForbidden RemoveProjectPreviewForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedRemoveProjectPreviewForbidden   RemoveProjectPreviewForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether RemoveProjectPreviewForbidden is AuthProjectMismatch.
+func (s RemoveProjectPreviewForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRemoveProjectPreviewForbidden
+}
 
 // IsAuthScopeInsufficient reports whether RemoveProjectPreviewForbidden is AuthScopeInsufficient.
 func (s RemoveProjectPreviewForbidden) IsAuthScopeInsufficient() bool {
@@ -100217,6 +101940,27 @@ func (s RemoveProjectPreviewForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether RemoveProjectPreviewForbidden is DepPermissionDenied.
 func (s RemoveProjectPreviewForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedRemoveProjectPreviewForbidden
+}
+
+// SetAuthProjectMismatch sets RemoveProjectPreviewForbidden to AuthProjectMismatch.
+func (s *RemoveProjectPreviewForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRemoveProjectPreviewForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RemoveProjectPreviewForbidden is AuthProjectMismatch.
+func (s RemoveProjectPreviewForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRemoveProjectPreviewForbidden returns new RemoveProjectPreviewForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRemoveProjectPreviewForbidden(v AuthProjectMismatch) RemoveProjectPreviewForbidden {
+	var s RemoveProjectPreviewForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RemoveProjectPreviewForbidden to AuthScopeInsufficient.
@@ -101096,6 +102840,7 @@ func (*RevokeDelegationBadRequest) revokeDelegationRes() {}
 type RevokeDelegationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeDelegationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DlgPermissionDenied   DlgPermissionDenied
 }
@@ -101105,9 +102850,15 @@ type RevokeDelegationForbiddenType string
 
 // Possible values for RevokeDelegationForbiddenType.
 const (
+	AuthProjectMismatchRevokeDelegationForbidden   RevokeDelegationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeDelegationForbidden RevokeDelegationForbiddenType = "auth.scope_insufficient"
 	DlgPermissionDeniedRevokeDelegationForbidden   RevokeDelegationForbiddenType = "dlg.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether RevokeDelegationForbidden is AuthProjectMismatch.
+func (s RevokeDelegationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeDelegationForbidden
+}
 
 // IsAuthScopeInsufficient reports whether RevokeDelegationForbidden is AuthScopeInsufficient.
 func (s RevokeDelegationForbidden) IsAuthScopeInsufficient() bool {
@@ -101117,6 +102868,27 @@ func (s RevokeDelegationForbidden) IsAuthScopeInsufficient() bool {
 // IsDlgPermissionDenied reports whether RevokeDelegationForbidden is DlgPermissionDenied.
 func (s RevokeDelegationForbidden) IsDlgPermissionDenied() bool {
 	return s.Type == DlgPermissionDeniedRevokeDelegationForbidden
+}
+
+// SetAuthProjectMismatch sets RevokeDelegationForbidden to AuthProjectMismatch.
+func (s *RevokeDelegationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeDelegationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeDelegationForbidden is AuthProjectMismatch.
+func (s RevokeDelegationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeDelegationForbidden returns new RevokeDelegationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeDelegationForbidden(v AuthProjectMismatch) RevokeDelegationForbidden {
+	var s RevokeDelegationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RevokeDelegationForbidden to AuthScopeInsufficient.
@@ -102119,6 +103891,7 @@ type RevokeReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeReleaseForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -102129,6 +103902,7 @@ type RevokeReleaseForbiddenType string
 // Possible values for RevokeReleaseForbiddenType.
 const (
 	AuthCsrfInvalidRevokeReleaseForbidden       RevokeReleaseForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRevokeReleaseForbidden   RevokeReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeReleaseForbidden RevokeReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedRevokeReleaseForbidden   RevokeReleaseForbiddenType = "rel.permission_denied"
 )
@@ -102136,6 +103910,11 @@ const (
 // IsAuthCsrfInvalid reports whether RevokeReleaseForbidden is AuthCsrfInvalid.
 func (s RevokeReleaseForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRevokeReleaseForbidden
+}
+
+// IsAuthProjectMismatch reports whether RevokeReleaseForbidden is AuthProjectMismatch.
+func (s RevokeReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeReleaseForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RevokeReleaseForbidden is AuthScopeInsufficient.
@@ -102166,6 +103945,27 @@ func (s RevokeReleaseForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool
 func NewAuthCsrfInvalidRevokeReleaseForbidden(v AuthCsrfInvalid) RevokeReleaseForbidden {
 	var s RevokeReleaseForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RevokeReleaseForbidden to AuthProjectMismatch.
+func (s *RevokeReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeReleaseForbidden is AuthProjectMismatch.
+func (s RevokeReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeReleaseForbidden returns new RevokeReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeReleaseForbidden(v AuthProjectMismatch) RevokeReleaseForbidden {
+	var s RevokeReleaseForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -102359,6 +104159,7 @@ func (*RevokeSessionBadRequest) revokeSessionRes() {}
 type RevokeSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeSessionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
 }
@@ -102368,9 +104169,15 @@ type RevokeSessionForbiddenType string
 
 // Possible values for RevokeSessionForbiddenType.
 const (
+	AuthProjectMismatchRevokeSessionForbidden   RevokeSessionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeSessionForbidden RevokeSessionForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedRevokeSessionForbidden  RevokeSessionForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether RevokeSessionForbidden is AuthProjectMismatch.
+func (s RevokeSessionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeSessionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether RevokeSessionForbidden is AuthScopeInsufficient.
 func (s RevokeSessionForbidden) IsAuthScopeInsufficient() bool {
@@ -102380,6 +104187,27 @@ func (s RevokeSessionForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether RevokeSessionForbidden is SessPermissionDenied.
 func (s RevokeSessionForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedRevokeSessionForbidden
+}
+
+// SetAuthProjectMismatch sets RevokeSessionForbidden to AuthProjectMismatch.
+func (s *RevokeSessionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeSessionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeSessionForbidden is AuthProjectMismatch.
+func (s RevokeSessionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeSessionForbidden returns new RevokeSessionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeSessionForbidden(v AuthProjectMismatch) RevokeSessionForbidden {
+	var s RevokeSessionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RevokeSessionForbidden to AuthScopeInsufficient.
@@ -102577,6 +104405,7 @@ func (*RevokeUserConsentsBadRequest) revokeUserConsentsRes() {}
 type RevokeUserConsentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 RevokeUserConsentsForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -102586,9 +104415,15 @@ type RevokeUserConsentsForbiddenType string
 
 // Possible values for RevokeUserConsentsForbiddenType.
 const (
+	AuthProjectMismatchRevokeUserConsentsForbidden  RevokeUserConsentsForbiddenType = "auth.project_mismatch"
 	UserPermissionDeniedRevokeUserConsentsForbidden RevokeUserConsentsForbiddenType = "user.permission_denied"
 	UserRootProtectedRevokeUserConsentsForbidden    RevokeUserConsentsForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether RevokeUserConsentsForbidden is AuthProjectMismatch.
+func (s RevokeUserConsentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeUserConsentsForbidden
+}
 
 // IsUserPermissionDenied reports whether RevokeUserConsentsForbidden is UserPermissionDenied.
 func (s RevokeUserConsentsForbidden) IsUserPermissionDenied() bool {
@@ -102598,6 +104433,27 @@ func (s RevokeUserConsentsForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether RevokeUserConsentsForbidden is UserRootProtected.
 func (s RevokeUserConsentsForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedRevokeUserConsentsForbidden
+}
+
+// SetAuthProjectMismatch sets RevokeUserConsentsForbidden to AuthProjectMismatch.
+func (s *RevokeUserConsentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeUserConsentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeUserConsentsForbidden is AuthProjectMismatch.
+func (s RevokeUserConsentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeUserConsentsForbidden returns new RevokeUserConsentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeUserConsentsForbidden(v AuthProjectMismatch) RevokeUserConsentsForbidden {
+	var s RevokeUserConsentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetUserPermissionDenied sets RevokeUserConsentsForbidden to UserPermissionDenied.
@@ -102691,6 +104547,1870 @@ func NewUserNotFoundRevokeUserConsentsNotFound(v UserNotFound) RevokeUserConsent
 }
 
 func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
+
+// A collaboration role assignment: it gives a user or a team a role on a project. Check which of
+// `user` or `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds
+// extra fields on the same object rather than a sibling.
+// Ref: #
+type RoleAssignment struct {
+	// Managed assignment id (`asgn_<opaque>`).
+	ID string `json:"id"`
+	// The project this role assignment is scoped to.
+	ProjectID string `json:"project_id"`
+	// The type of object the role applies to. Always `project` for this API.
+	ObjectType RoleAssignmentObjectType `json:"object_type"`
+	// The role on the project.
+	Role RoleAssignmentRole `json:"role"`
+	// When the role assignment was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When the role assignment expires. Null when it does not expire. GET still returns expired unrevoked
+	// role assignments; authorization ignores them.
+	ExpiresAt OptNilDateTime `json:"expires_at"`
+	// Present on a user role assignment. Omit on a team role assignment. Always a user-ref (`user_id`);
+	// expand adds envelope fields on this same object.
+	User OptRoleAssignmentUser `json:"user"`
+	// Present on a team role assignment. Omit on a user role assignment. Always a team-ref (`team_id`);
+	// expand adds envelope fields on this same object.
+	Team OptRoleAssignmentTeam `json:"team"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignment) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignment) GetProjectID() string {
+	return s.ProjectID
+}
+
+// GetObjectType returns the value of ObjectType.
+func (s *RoleAssignment) GetObjectType() RoleAssignmentObjectType {
+	return s.ObjectType
+}
+
+// GetRole returns the value of Role.
+func (s *RoleAssignment) GetRole() RoleAssignmentRole {
+	return s.Role
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignment) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *RoleAssignment) GetExpiresAt() OptNilDateTime {
+	return s.ExpiresAt
+}
+
+// GetUser returns the value of User.
+func (s *RoleAssignment) GetUser() OptRoleAssignmentUser {
+	return s.User
+}
+
+// GetTeam returns the value of Team.
+func (s *RoleAssignment) GetTeam() OptRoleAssignmentTeam {
+	return s.Team
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignment) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignment) SetProjectID(val string) {
+	s.ProjectID = val
+}
+
+// SetObjectType sets the value of ObjectType.
+func (s *RoleAssignment) SetObjectType(val RoleAssignmentObjectType) {
+	s.ObjectType = val
+}
+
+// SetRole sets the value of Role.
+func (s *RoleAssignment) SetRole(val RoleAssignmentRole) {
+	s.Role = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignment) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *RoleAssignment) SetExpiresAt(val OptNilDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetUser sets the value of User.
+func (s *RoleAssignment) SetUser(val OptRoleAssignmentUser) {
+	s.User = val
+}
+
+// SetTeam sets the value of Team.
+func (s *RoleAssignment) SetTeam(val OptRoleAssignmentTeam) {
+	s.Team = val
+}
+
+func (*RoleAssignment) createRoleAssignmentRes() {}
+func (*RoleAssignment) getRoleAssignmentRes()    {}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentAlreadyExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentAlreadyExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentAlreadyExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentAlreadyExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentAlreadyExists) GetDetails() OptRoleAssignmentAlreadyExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentAlreadyExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentAlreadyExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentAlreadyExists) SetDetails(val OptRoleAssignmentAlreadyExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentAlreadyExistsDetails map[string]jx.Raw
+
+func (s *RoleAssignmentAlreadyExistsDetails) init() RoleAssignmentAlreadyExistsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category RoleAssignmentCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilRoleAssignmentCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptRoleAssignmentCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       RoleAssignmentPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignmentCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *RoleAssignmentCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *RoleAssignmentCreatedEvent) GetCategory() RoleAssignmentCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *RoleAssignmentCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *RoleAssignmentCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *RoleAssignmentCreatedEvent) GetActorType() OptNilRoleAssignmentCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *RoleAssignmentCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *RoleAssignmentCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *RoleAssignmentCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *RoleAssignmentCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *RoleAssignmentCreatedEvent) GetDelegationType() OptRoleAssignmentCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *RoleAssignmentCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *RoleAssignmentCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *RoleAssignmentCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *RoleAssignmentCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *RoleAssignmentCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *RoleAssignmentCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *RoleAssignmentCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *RoleAssignmentCreatedEvent) GetPayload() RoleAssignmentPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignmentCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *RoleAssignmentCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *RoleAssignmentCreatedEvent) SetCategory(val RoleAssignmentCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *RoleAssignmentCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *RoleAssignmentCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *RoleAssignmentCreatedEvent) SetActorType(val OptNilRoleAssignmentCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *RoleAssignmentCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *RoleAssignmentCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *RoleAssignmentCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *RoleAssignmentCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *RoleAssignmentCreatedEvent) SetDelegationType(val OptRoleAssignmentCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *RoleAssignmentCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *RoleAssignmentCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *RoleAssignmentCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *RoleAssignmentCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *RoleAssignmentCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *RoleAssignmentCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *RoleAssignmentCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *RoleAssignmentCreatedEvent) SetPayload(val RoleAssignmentPayload) {
+	s.Payload = val
+}
+
+type RoleAssignmentCreatedEventActorType string
+
+const (
+	RoleAssignmentCreatedEventActorTypeHuman   RoleAssignmentCreatedEventActorType = "human"
+	RoleAssignmentCreatedEventActorTypeService RoleAssignmentCreatedEventActorType = "service"
+	RoleAssignmentCreatedEventActorTypeSystem  RoleAssignmentCreatedEventActorType = "system"
+	RoleAssignmentCreatedEventActorTypeAgent   RoleAssignmentCreatedEventActorType = "agent"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventActorType values.
+func (RoleAssignmentCreatedEventActorType) AllValues() []RoleAssignmentCreatedEventActorType {
+	return []RoleAssignmentCreatedEventActorType{
+		RoleAssignmentCreatedEventActorTypeHuman,
+		RoleAssignmentCreatedEventActorTypeService,
+		RoleAssignmentCreatedEventActorTypeSystem,
+		RoleAssignmentCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeService:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventActorType(data) {
+	case RoleAssignmentCreatedEventActorTypeHuman:
+		*s = RoleAssignmentCreatedEventActorTypeHuman
+		return nil
+	case RoleAssignmentCreatedEventActorTypeService:
+		*s = RoleAssignmentCreatedEventActorTypeService
+		return nil
+	case RoleAssignmentCreatedEventActorTypeSystem:
+		*s = RoleAssignmentCreatedEventActorTypeSystem
+		return nil
+	case RoleAssignmentCreatedEventActorTypeAgent:
+		*s = RoleAssignmentCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type RoleAssignmentCreatedEventCategory string
+
+const (
+	RoleAssignmentCreatedEventCategoryRequest RoleAssignmentCreatedEventCategory = "request"
+	RoleAssignmentCreatedEventCategoryAuth    RoleAssignmentCreatedEventCategory = "auth"
+	RoleAssignmentCreatedEventCategorySession RoleAssignmentCreatedEventCategory = "session"
+	RoleAssignmentCreatedEventCategoryAdmin   RoleAssignmentCreatedEventCategory = "admin"
+	RoleAssignmentCreatedEventCategoryEntity  RoleAssignmentCreatedEventCategory = "entity"
+	RoleAssignmentCreatedEventCategorySignal  RoleAssignmentCreatedEventCategory = "signal"
+	RoleAssignmentCreatedEventCategoryPolicy  RoleAssignmentCreatedEventCategory = "policy"
+	RoleAssignmentCreatedEventCategoryAuthz   RoleAssignmentCreatedEventCategory = "authz"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventCategory values.
+func (RoleAssignmentCreatedEventCategory) AllValues() []RoleAssignmentCreatedEventCategory {
+	return []RoleAssignmentCreatedEventCategory{
+		RoleAssignmentCreatedEventCategoryRequest,
+		RoleAssignmentCreatedEventCategoryAuth,
+		RoleAssignmentCreatedEventCategorySession,
+		RoleAssignmentCreatedEventCategoryAdmin,
+		RoleAssignmentCreatedEventCategoryEntity,
+		RoleAssignmentCreatedEventCategorySignal,
+		RoleAssignmentCreatedEventCategoryPolicy,
+		RoleAssignmentCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategorySession:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategorySignal:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventCategory(data) {
+	case RoleAssignmentCreatedEventCategoryRequest:
+		*s = RoleAssignmentCreatedEventCategoryRequest
+		return nil
+	case RoleAssignmentCreatedEventCategoryAuth:
+		*s = RoleAssignmentCreatedEventCategoryAuth
+		return nil
+	case RoleAssignmentCreatedEventCategorySession:
+		*s = RoleAssignmentCreatedEventCategorySession
+		return nil
+	case RoleAssignmentCreatedEventCategoryAdmin:
+		*s = RoleAssignmentCreatedEventCategoryAdmin
+		return nil
+	case RoleAssignmentCreatedEventCategoryEntity:
+		*s = RoleAssignmentCreatedEventCategoryEntity
+		return nil
+	case RoleAssignmentCreatedEventCategorySignal:
+		*s = RoleAssignmentCreatedEventCategorySignal
+		return nil
+	case RoleAssignmentCreatedEventCategoryPolicy:
+		*s = RoleAssignmentCreatedEventCategoryPolicy
+		return nil
+	case RoleAssignmentCreatedEventCategoryAuthz:
+		*s = RoleAssignmentCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type RoleAssignmentCreatedEventDelegationType string
+
+const (
+	RoleAssignmentCreatedEventDelegationTypeDirect    RoleAssignmentCreatedEventDelegationType = "direct"
+	RoleAssignmentCreatedEventDelegationTypeDelegated RoleAssignmentCreatedEventDelegationType = "delegated"
+	RoleAssignmentCreatedEventDelegationTypePatShared RoleAssignmentCreatedEventDelegationType = "pat_shared"
+	RoleAssignmentCreatedEventDelegationTypeExchanged RoleAssignmentCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventDelegationType values.
+func (RoleAssignmentCreatedEventDelegationType) AllValues() []RoleAssignmentCreatedEventDelegationType {
+	return []RoleAssignmentCreatedEventDelegationType{
+		RoleAssignmentCreatedEventDelegationTypeDirect,
+		RoleAssignmentCreatedEventDelegationTypeDelegated,
+		RoleAssignmentCreatedEventDelegationTypePatShared,
+		RoleAssignmentCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventDelegationType(data) {
+	case RoleAssignmentCreatedEventDelegationTypeDirect:
+		*s = RoleAssignmentCreatedEventDelegationTypeDirect
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypeDelegated:
+		*s = RoleAssignmentCreatedEventDelegationTypeDelegated
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypePatShared:
+		*s = RoleAssignmentCreatedEventDelegationTypePatShared
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypeExchanged:
+		*s = RoleAssignmentCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category RoleAssignmentDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilRoleAssignmentDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptRoleAssignmentDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       RoleAssignmentPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignmentDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *RoleAssignmentDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *RoleAssignmentDeletedEvent) GetCategory() RoleAssignmentDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *RoleAssignmentDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *RoleAssignmentDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *RoleAssignmentDeletedEvent) GetActorType() OptNilRoleAssignmentDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *RoleAssignmentDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *RoleAssignmentDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *RoleAssignmentDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *RoleAssignmentDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *RoleAssignmentDeletedEvent) GetDelegationType() OptRoleAssignmentDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *RoleAssignmentDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *RoleAssignmentDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *RoleAssignmentDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *RoleAssignmentDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *RoleAssignmentDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *RoleAssignmentDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *RoleAssignmentDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *RoleAssignmentDeletedEvent) GetPayload() RoleAssignmentPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignmentDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *RoleAssignmentDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *RoleAssignmentDeletedEvent) SetCategory(val RoleAssignmentDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *RoleAssignmentDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *RoleAssignmentDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *RoleAssignmentDeletedEvent) SetActorType(val OptNilRoleAssignmentDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *RoleAssignmentDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *RoleAssignmentDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *RoleAssignmentDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *RoleAssignmentDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *RoleAssignmentDeletedEvent) SetDelegationType(val OptRoleAssignmentDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *RoleAssignmentDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *RoleAssignmentDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *RoleAssignmentDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *RoleAssignmentDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *RoleAssignmentDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *RoleAssignmentDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *RoleAssignmentDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *RoleAssignmentDeletedEvent) SetPayload(val RoleAssignmentPayload) {
+	s.Payload = val
+}
+
+type RoleAssignmentDeletedEventActorType string
+
+const (
+	RoleAssignmentDeletedEventActorTypeHuman   RoleAssignmentDeletedEventActorType = "human"
+	RoleAssignmentDeletedEventActorTypeService RoleAssignmentDeletedEventActorType = "service"
+	RoleAssignmentDeletedEventActorTypeSystem  RoleAssignmentDeletedEventActorType = "system"
+	RoleAssignmentDeletedEventActorTypeAgent   RoleAssignmentDeletedEventActorType = "agent"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventActorType values.
+func (RoleAssignmentDeletedEventActorType) AllValues() []RoleAssignmentDeletedEventActorType {
+	return []RoleAssignmentDeletedEventActorType{
+		RoleAssignmentDeletedEventActorTypeHuman,
+		RoleAssignmentDeletedEventActorTypeService,
+		RoleAssignmentDeletedEventActorTypeSystem,
+		RoleAssignmentDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeService:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventActorType(data) {
+	case RoleAssignmentDeletedEventActorTypeHuman:
+		*s = RoleAssignmentDeletedEventActorTypeHuman
+		return nil
+	case RoleAssignmentDeletedEventActorTypeService:
+		*s = RoleAssignmentDeletedEventActorTypeService
+		return nil
+	case RoleAssignmentDeletedEventActorTypeSystem:
+		*s = RoleAssignmentDeletedEventActorTypeSystem
+		return nil
+	case RoleAssignmentDeletedEventActorTypeAgent:
+		*s = RoleAssignmentDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type RoleAssignmentDeletedEventCategory string
+
+const (
+	RoleAssignmentDeletedEventCategoryRequest RoleAssignmentDeletedEventCategory = "request"
+	RoleAssignmentDeletedEventCategoryAuth    RoleAssignmentDeletedEventCategory = "auth"
+	RoleAssignmentDeletedEventCategorySession RoleAssignmentDeletedEventCategory = "session"
+	RoleAssignmentDeletedEventCategoryAdmin   RoleAssignmentDeletedEventCategory = "admin"
+	RoleAssignmentDeletedEventCategoryEntity  RoleAssignmentDeletedEventCategory = "entity"
+	RoleAssignmentDeletedEventCategorySignal  RoleAssignmentDeletedEventCategory = "signal"
+	RoleAssignmentDeletedEventCategoryPolicy  RoleAssignmentDeletedEventCategory = "policy"
+	RoleAssignmentDeletedEventCategoryAuthz   RoleAssignmentDeletedEventCategory = "authz"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventCategory values.
+func (RoleAssignmentDeletedEventCategory) AllValues() []RoleAssignmentDeletedEventCategory {
+	return []RoleAssignmentDeletedEventCategory{
+		RoleAssignmentDeletedEventCategoryRequest,
+		RoleAssignmentDeletedEventCategoryAuth,
+		RoleAssignmentDeletedEventCategorySession,
+		RoleAssignmentDeletedEventCategoryAdmin,
+		RoleAssignmentDeletedEventCategoryEntity,
+		RoleAssignmentDeletedEventCategorySignal,
+		RoleAssignmentDeletedEventCategoryPolicy,
+		RoleAssignmentDeletedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategorySession:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategorySignal:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventCategory(data) {
+	case RoleAssignmentDeletedEventCategoryRequest:
+		*s = RoleAssignmentDeletedEventCategoryRequest
+		return nil
+	case RoleAssignmentDeletedEventCategoryAuth:
+		*s = RoleAssignmentDeletedEventCategoryAuth
+		return nil
+	case RoleAssignmentDeletedEventCategorySession:
+		*s = RoleAssignmentDeletedEventCategorySession
+		return nil
+	case RoleAssignmentDeletedEventCategoryAdmin:
+		*s = RoleAssignmentDeletedEventCategoryAdmin
+		return nil
+	case RoleAssignmentDeletedEventCategoryEntity:
+		*s = RoleAssignmentDeletedEventCategoryEntity
+		return nil
+	case RoleAssignmentDeletedEventCategorySignal:
+		*s = RoleAssignmentDeletedEventCategorySignal
+		return nil
+	case RoleAssignmentDeletedEventCategoryPolicy:
+		*s = RoleAssignmentDeletedEventCategoryPolicy
+		return nil
+	case RoleAssignmentDeletedEventCategoryAuthz:
+		*s = RoleAssignmentDeletedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type RoleAssignmentDeletedEventDelegationType string
+
+const (
+	RoleAssignmentDeletedEventDelegationTypeDirect    RoleAssignmentDeletedEventDelegationType = "direct"
+	RoleAssignmentDeletedEventDelegationTypeDelegated RoleAssignmentDeletedEventDelegationType = "delegated"
+	RoleAssignmentDeletedEventDelegationTypePatShared RoleAssignmentDeletedEventDelegationType = "pat_shared"
+	RoleAssignmentDeletedEventDelegationTypeExchanged RoleAssignmentDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventDelegationType values.
+func (RoleAssignmentDeletedEventDelegationType) AllValues() []RoleAssignmentDeletedEventDelegationType {
+	return []RoleAssignmentDeletedEventDelegationType{
+		RoleAssignmentDeletedEventDelegationTypeDirect,
+		RoleAssignmentDeletedEventDelegationTypeDelegated,
+		RoleAssignmentDeletedEventDelegationTypePatShared,
+		RoleAssignmentDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventDelegationType(data) {
+	case RoleAssignmentDeletedEventDelegationTypeDirect:
+		*s = RoleAssignmentDeletedEventDelegationTypeDirect
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypeDelegated:
+		*s = RoleAssignmentDeletedEventDelegationTypeDelegated
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypePatShared:
+		*s = RoleAssignmentDeletedEventDelegationTypePatShared
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypeExchanged:
+		*s = RoleAssignmentDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ask for extra fields on the bound user or team. Those extras land on `user` or `team` themselves;
+// there is no sibling `principal` object.
+//
+// `principal` adds `schema`, `attributes`, and `metadata` on `user`, or `status`, `created_at`, and
+// `updated_at` on `team`. The id (`user_id` / `team_id`) is always present. If the user or team cannot
+// be loaded, the object stays id-only — the same shape as not expanding.
+//
+// Expanding requires read on the whole of the principal's home project (the platform project when the
+// server has one), checked once per home project. A project secret of another project never has it,
+// and a session has it only with a role assignment that covers the whole of that project. A caller
+// without it gets 403 `user.permission_denied`; extras are never omitted silently. An access token
+// issued for a person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without
+// it. Without `expand`, every caller who may read the role assignments sees `user_id`, `identifier`
+// and `display`, or the team's `name`.
+// Ref: #
+type RoleAssignmentExpand string
+
+const (
+	RoleAssignmentExpandPrincipal RoleAssignmentExpand = "principal"
+)
+
+// AllValues returns all RoleAssignmentExpand values.
+func (RoleAssignmentExpand) AllValues() []RoleAssignmentExpand {
+	return []RoleAssignmentExpand{
+		RoleAssignmentExpandPrincipal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentExpand) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentExpandPrincipal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentExpand) UnmarshalText(data []byte) error {
+	switch RoleAssignmentExpand(data) {
+	case RoleAssignmentExpandPrincipal:
+		*s = RoleAssignmentExpandPrincipal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Field to filter role assignments by:
+//
+//   - `created_at`: RFC3339 timestamp
+//   - `user_id`: user principal id (`user_<opaque>`)
+//   - `team_id`: team principal id (`team_<opaque>`)
+//   - `role`: `viewer`, `editor`, or `admin`
+//   - `expires_at`: RFC3339 timestamp (null when the role assignment does not expire)
+//
+// Ref: #
+type RoleAssignmentFilterField string
+
+const (
+	RoleAssignmentFilterFieldCreatedAt RoleAssignmentFilterField = "created_at"
+	RoleAssignmentFilterFieldUserID    RoleAssignmentFilterField = "user_id"
+	RoleAssignmentFilterFieldTeamID    RoleAssignmentFilterField = "team_id"
+	RoleAssignmentFilterFieldRole      RoleAssignmentFilterField = "role"
+	RoleAssignmentFilterFieldExpiresAt RoleAssignmentFilterField = "expires_at"
+)
+
+// AllValues returns all RoleAssignmentFilterField values.
+func (RoleAssignmentFilterField) AllValues() []RoleAssignmentFilterField {
+	return []RoleAssignmentFilterField{
+		RoleAssignmentFilterFieldCreatedAt,
+		RoleAssignmentFilterFieldUserID,
+		RoleAssignmentFilterFieldTeamID,
+		RoleAssignmentFilterFieldRole,
+		RoleAssignmentFilterFieldExpiresAt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentFilterField) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentFilterFieldCreatedAt:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldUserID:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldTeamID:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldRole:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldExpiresAt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentFilterField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentFilterField(data) {
+	case RoleAssignmentFilterFieldCreatedAt:
+		*s = RoleAssignmentFilterFieldCreatedAt
+		return nil
+	case RoleAssignmentFilterFieldUserID:
+		*s = RoleAssignmentFilterFieldUserID
+		return nil
+	case RoleAssignmentFilterFieldTeamID:
+		*s = RoleAssignmentFilterFieldTeamID
+		return nil
+	case RoleAssignmentFilterFieldRole:
+		*s = RoleAssignmentFilterFieldRole
+		return nil
+	case RoleAssignmentFilterFieldExpiresAt:
+		*s = RoleAssignmentFilterFieldExpiresAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentInvalid) GetDetails() OptRoleAssignmentInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentInvalid) SetDetails(val OptRoleAssignmentInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentInvalidDetails map[string]jx.Raw
+
+func (s *RoleAssignmentInvalidDetails) init() RoleAssignmentInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentNotFound) GetDetails() OptRoleAssignmentNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentNotFound) SetDetails(val OptRoleAssignmentNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentNotFoundDetails map[string]jx.Raw
+
+func (s *RoleAssignmentNotFoundDetails) init() RoleAssignmentNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The type of object the role applies to. Always `project` for this API.
+type RoleAssignmentObjectType string
+
+const (
+	RoleAssignmentObjectTypeProject RoleAssignmentObjectType = "project"
+)
+
+// AllValues returns all RoleAssignmentObjectType values.
+func (RoleAssignmentObjectType) AllValues() []RoleAssignmentObjectType {
+	return []RoleAssignmentObjectType{
+		RoleAssignmentObjectTypeProject,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentObjectType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentObjectTypeProject:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentObjectType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentObjectType(data) {
+	case RoleAssignmentObjectTypeProject:
+		*s = RoleAssignmentObjectTypeProject
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `role_assignment.created` and `role_assignment.deleted` events.
+// Ref: #
+type RoleAssignmentPayload struct {
+	PrincipalType OptString `json:"principal_type"`
+	PrincipalID   OptString `json:"principal_id"`
+	Role          OptString `json:"role"`
+}
+
+// GetPrincipalType returns the value of PrincipalType.
+func (s *RoleAssignmentPayload) GetPrincipalType() OptString {
+	return s.PrincipalType
+}
+
+// GetPrincipalID returns the value of PrincipalID.
+func (s *RoleAssignmentPayload) GetPrincipalID() OptString {
+	return s.PrincipalID
+}
+
+// GetRole returns the value of Role.
+func (s *RoleAssignmentPayload) GetRole() OptString {
+	return s.Role
+}
+
+// SetPrincipalType sets the value of PrincipalType.
+func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
+	s.PrincipalType = val
+}
+
+// SetPrincipalID sets the value of PrincipalID.
+func (s *RoleAssignmentPayload) SetPrincipalID(val OptString) {
+	s.PrincipalID = val
+}
+
+// SetRole sets the value of Role.
+func (s *RoleAssignmentPayload) SetRole(val OptString) {
+	s.Role = val
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentPermissionDenied) GetDetails() OptRoleAssignmentPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentPermissionDenied) SetDetails(val OptRoleAssignmentPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentPermissionDeniedDetails map[string]jx.Raw
+
+func (s *RoleAssignmentPermissionDeniedDetails) init() RoleAssignmentPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentPrincipalNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentPrincipalNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentPrincipalNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentPrincipalNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentPrincipalNotFound) GetDetails() OptRoleAssignmentPrincipalNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentPrincipalNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentPrincipalNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentPrincipalNotFound) SetDetails(val OptRoleAssignmentPrincipalNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentPrincipalNotFoundDetails map[string]jx.Raw
+
+func (s *RoleAssignmentPrincipalNotFoundDetails) init() RoleAssignmentPrincipalNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentProjectUnclaimed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentProjectUnclaimedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentProjectUnclaimed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentProjectUnclaimed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentProjectUnclaimed) GetDetails() OptRoleAssignmentProjectUnclaimedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentProjectUnclaimed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentProjectUnclaimed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentProjectUnclaimed) SetDetails(val OptRoleAssignmentProjectUnclaimedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentProjectUnclaimedDetails map[string]jx.Raw
+
+func (s *RoleAssignmentProjectUnclaimedDetails) init() RoleAssignmentProjectUnclaimedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The role on the project.
+type RoleAssignmentRole string
+
+const (
+	RoleAssignmentRoleViewer RoleAssignmentRole = "viewer"
+	RoleAssignmentRoleEditor RoleAssignmentRole = "editor"
+	RoleAssignmentRoleAdmin  RoleAssignmentRole = "admin"
+)
+
+// AllValues returns all RoleAssignmentRole values.
+func (RoleAssignmentRole) AllValues() []RoleAssignmentRole {
+	return []RoleAssignmentRole{
+		RoleAssignmentRoleViewer,
+		RoleAssignmentRoleEditor,
+		RoleAssignmentRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentRole) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentRoleViewer:
+		return []byte(s), nil
+	case RoleAssignmentRoleEditor:
+		return []byte(s), nil
+	case RoleAssignmentRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentRole) UnmarshalText(data []byte) error {
+	switch RoleAssignmentRole(data) {
+	case RoleAssignmentRoleViewer:
+		*s = RoleAssignmentRoleViewer
+		return nil
+	case RoleAssignmentRoleEditor:
+		*s = RoleAssignmentRoleEditor
+		return nil
+	case RoleAssignmentRoleAdmin:
+		*s = RoleAssignmentRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Field to sort role assignments by. Default is `created_at` ascending with `id` as the tiebreaker.
+// Ref: #
+type RoleAssignmentSortField string
+
+const (
+	RoleAssignmentSortFieldCreatedAt RoleAssignmentSortField = "created_at"
+	RoleAssignmentSortFieldExpiresAt RoleAssignmentSortField = "expires_at"
+	RoleAssignmentSortFieldID        RoleAssignmentSortField = "id"
+)
+
+// AllValues returns all RoleAssignmentSortField values.
+func (RoleAssignmentSortField) AllValues() []RoleAssignmentSortField {
+	return []RoleAssignmentSortField{
+		RoleAssignmentSortFieldCreatedAt,
+		RoleAssignmentSortFieldExpiresAt,
+		RoleAssignmentSortFieldID,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentSortField) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentSortFieldCreatedAt:
+		return []byte(s), nil
+	case RoleAssignmentSortFieldExpiresAt:
+		return []byte(s), nil
+	case RoleAssignmentSortFieldID:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentSortField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentSortField(data) {
+	case RoleAssignmentSortFieldCreatedAt:
+		*s = RoleAssignmentSortFieldCreatedAt
+		return nil
+	case RoleAssignmentSortFieldExpiresAt:
+		*s = RoleAssignmentSortFieldExpiresAt
+		return nil
+	case RoleAssignmentSortFieldID:
+		*s = RoleAssignmentSortFieldID
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentTeam struct {
+	// The referenced team's ID (`team_<opaque>`). Always present.
+	TeamID string `json:"team_id"`
+	// The team's name. Absent when the team can no longer be loaded, or where the referencing endpoint
+	// leaves it out for a team the caller may not see.
+	Name OptString `json:"name"`
+	// Team lifecycle. Present only when the request asked for `expand: ["principal"]` and the team could
+	// be loaded.
+	Status OptTeamStatus `json:"status"`
+	// When the team was created. Present only when expand loaded the team.
+	CreatedAt OptDateTime `json:"created_at"`
+	// When the team was last updated. Present only when expand loaded the team.
+	UpdatedAt OptDateTime `json:"updated_at"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentTeam) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetName returns the value of Name.
+func (s *RoleAssignmentTeam) GetName() OptString {
+	return s.Name
+}
+
+// GetStatus returns the value of Status.
+func (s *RoleAssignmentTeam) GetStatus() OptTeamStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentTeam) GetCreatedAt() OptDateTime {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *RoleAssignmentTeam) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentTeam) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetName sets the value of Name.
+func (s *RoleAssignmentTeam) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetStatus sets the value of Status.
+func (s *RoleAssignmentTeam) SetStatus(val OptTeamStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentTeam) SetCreatedAt(val OptDateTime) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *RoleAssignmentTeam) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentUser struct {
+	// The referenced user's ID. Always present.
+	UserID UserID `json:"user_id"`
+	// The current value of the schema's designated identifier (`x-identifier`). Absent when the schema
+	// designates no identifier or the user carries no value for it.
+	Identifier OptString `json:"identifier"`
+	// The schema property `identifier` came from, so clients can reach the property's schema for semantics
+	// (a mailto link, a field label) instead of guessing from the value. Present exactly when `identifier`
+	// is.
+	IdentifierProperty OptString `json:"identifier_property"`
+	// The `x-display` rendering: the designated properties' values joined in list order. It is for display
+	// only and names no source. Absent when the schema designates no display properties or the user
+	// carries no values for them.
+	Display OptString `json:"display"`
+	// The schema that defines `attributes`. Present only when the request asked for
+	// `expand: ["principal"]` and the user could be loaded.
+	Schema OptString `json:"schema"`
+	// Present only when the request asked for `expand: ["principal"]` and the user could be loaded.
+	Attributes OptUserAttributes `json:"attributes"`
+	// Server-owned user envelope. Present only when the request asked for `expand: ["principal"]` and the
+	// user could be loaded. Role assignment expand does not populate `lifecycle_owner_team`.
+	Metadata OptUserMetadata `json:"metadata"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentUser) GetUserID() UserID {
+	return s.UserID
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *RoleAssignmentUser) GetIdentifier() OptString {
+	return s.Identifier
+}
+
+// GetIdentifierProperty returns the value of IdentifierProperty.
+func (s *RoleAssignmentUser) GetIdentifierProperty() OptString {
+	return s.IdentifierProperty
+}
+
+// GetDisplay returns the value of Display.
+func (s *RoleAssignmentUser) GetDisplay() OptString {
+	return s.Display
+}
+
+// GetSchema returns the value of Schema.
+func (s *RoleAssignmentUser) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *RoleAssignmentUser) GetAttributes() OptUserAttributes {
+	return s.Attributes
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentUser) GetMetadata() OptUserMetadata {
+	return s.Metadata
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentUser) SetUserID(val UserID) {
+	s.UserID = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *RoleAssignmentUser) SetIdentifier(val OptString) {
+	s.Identifier = val
+}
+
+// SetIdentifierProperty sets the value of IdentifierProperty.
+func (s *RoleAssignmentUser) SetIdentifierProperty(val OptString) {
+	s.IdentifierProperty = val
+}
+
+// SetDisplay sets the value of Display.
+func (s *RoleAssignmentUser) SetDisplay(val OptString) {
+	s.Display = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *RoleAssignmentUser) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *RoleAssignmentUser) SetAttributes(val OptUserAttributes) {
+	s.Attributes = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentUser) SetMetadata(val OptUserMetadata) {
+	s.Metadata = val
+}
 
 // RollbackDeploymentBadRequest represents sum type.
 type RollbackDeploymentBadRequest struct {
@@ -102884,6 +106604,7 @@ type RollbackDeploymentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RollbackDeploymentForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -102894,6 +106615,7 @@ type RollbackDeploymentForbiddenType string
 // Possible values for RollbackDeploymentForbiddenType.
 const (
 	AuthCsrfInvalidRollbackDeploymentForbidden       RollbackDeploymentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRollbackDeploymentForbidden   RollbackDeploymentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRollbackDeploymentForbidden RollbackDeploymentForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedRollbackDeploymentForbidden   RollbackDeploymentForbiddenType = "dep.permission_denied"
 )
@@ -102901,6 +106623,11 @@ const (
 // IsAuthCsrfInvalid reports whether RollbackDeploymentForbidden is AuthCsrfInvalid.
 func (s RollbackDeploymentForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRollbackDeploymentForbidden
+}
+
+// IsAuthProjectMismatch reports whether RollbackDeploymentForbidden is AuthProjectMismatch.
+func (s RollbackDeploymentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRollbackDeploymentForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RollbackDeploymentForbidden is AuthScopeInsufficient.
@@ -102931,6 +106658,27 @@ func (s RollbackDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok
 func NewAuthCsrfInvalidRollbackDeploymentForbidden(v AuthCsrfInvalid) RollbackDeploymentForbidden {
 	var s RollbackDeploymentForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RollbackDeploymentForbidden to AuthProjectMismatch.
+func (s *RollbackDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRollbackDeploymentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RollbackDeploymentForbidden is AuthProjectMismatch.
+func (s RollbackDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRollbackDeploymentForbidden returns new RollbackDeploymentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRollbackDeploymentForbidden(v AuthProjectMismatch) RollbackDeploymentForbidden {
+	var s RollbackDeploymentForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -103357,6 +107105,7 @@ type RotateApplicationClientSecretForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RotateApplicationClientSecretForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -103366,12 +107115,18 @@ type RotateApplicationClientSecretForbiddenType string
 // Possible values for RotateApplicationClientSecretForbiddenType.
 const (
 	AppPermissionDeniedRotateApplicationClientSecretForbidden   RotateApplicationClientSecretForbiddenType = "app.permission_denied"
+	AuthProjectMismatchRotateApplicationClientSecretForbidden   RotateApplicationClientSecretForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRotateApplicationClientSecretForbidden RotateApplicationClientSecretForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether RotateApplicationClientSecretForbidden is AppPermissionDenied.
 func (s RotateApplicationClientSecretForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedRotateApplicationClientSecretForbidden
+}
+
+// IsAuthProjectMismatch reports whether RotateApplicationClientSecretForbidden is AuthProjectMismatch.
+func (s RotateApplicationClientSecretForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRotateApplicationClientSecretForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RotateApplicationClientSecretForbidden is AuthScopeInsufficient.
@@ -103397,6 +107152,27 @@ func (s RotateApplicationClientSecretForbidden) GetAppPermissionDenied() (v AppP
 func NewAppPermissionDeniedRotateApplicationClientSecretForbidden(v AppPermissionDenied) RotateApplicationClientSecretForbidden {
 	var s RotateApplicationClientSecretForbidden
 	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RotateApplicationClientSecretForbidden to AuthProjectMismatch.
+func (s *RotateApplicationClientSecretForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRotateApplicationClientSecretForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RotateApplicationClientSecretForbidden is AuthProjectMismatch.
+func (s RotateApplicationClientSecretForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRotateApplicationClientSecretForbidden returns new RotateApplicationClientSecretForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRotateApplicationClientSecretForbidden(v AuthProjectMismatch) RotateApplicationClientSecretForbidden {
+	var s RotateApplicationClientSecretForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -105787,20 +109563,21 @@ func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()        {}
 func (*ServiceUnavailableResponse) createAuthAttemptRes()               {}
 func (*ServiceUnavailableResponse) createDeploymentRes()                {}
 func (*ServiceUnavailableResponse) createFlowRes()                      {}
-func (*ServiceUnavailableResponse) createGrantRes()                     {}
 func (*ServiceUnavailableResponse) createInvitationRes()                {}
 func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()     {}
 func (*ServiceUnavailableResponse) createProjectClaimRes()              {}
 func (*ServiceUnavailableResponse) createProjectRes()                   {}
 func (*ServiceUnavailableResponse) createReleaseRes()                   {}
+func (*ServiceUnavailableResponse) createRoleAssignmentRes()            {}
 func (*ServiceUnavailableResponse) createSessionRes()                   {}
 func (*ServiceUnavailableResponse) createTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) createTeamRes()                      {}
 func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()   {}
 func (*ServiceUnavailableResponse) createUserRes()                      {}
 func (*ServiceUnavailableResponse) deactivateTeamRes()                  {}
-func (*ServiceUnavailableResponse) deleteGrantRes()                     {}
+func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()            {}
 func (*ServiceUnavailableResponse) deleteTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) deleteTeamRoleRes()                  {}
 func (*ServiceUnavailableResponse) deleteUserRes()                      {}
 func (*ServiceUnavailableResponse) deleteVariableRes()                  {}
 func (*ServiceUnavailableResponse) evaluatePolicyRes()                  {}
@@ -105814,7 +109591,6 @@ func (*ServiceUnavailableResponse) getDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getEventRes()                        {}
 func (*ServiceUnavailableResponse) getFlowDefinitionRes()               {}
 func (*ServiceUnavailableResponse) getFlowStepRes()                     {}
-func (*ServiceUnavailableResponse) getGrantRes()                        {}
 func (*ServiceUnavailableResponse) getIdpRes()                          {}
 func (*ServiceUnavailableResponse) getIdpRevisionRes()                  {}
 func (*ServiceUnavailableResponse) getInvitationRes()                   {}
@@ -105829,9 +109605,11 @@ func (*ServiceUnavailableResponse) getPolicyRevisionRes()               {}
 func (*ServiceUnavailableResponse) getProjectClaimStatusRes()           {}
 func (*ServiceUnavailableResponse) getProjectRes()                      {}
 func (*ServiceUnavailableResponse) getReleaseRes()                      {}
+func (*ServiceUnavailableResponse) getRoleAssignmentRes()               {}
 func (*ServiceUnavailableResponse) getSchemaRes()                       {}
 func (*ServiceUnavailableResponse) getSessionRes()                      {}
 func (*ServiceUnavailableResponse) getTeamRes()                         {}
+func (*ServiceUnavailableResponse) getTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) getUserPasswordStateRes()            {}
 func (*ServiceUnavailableResponse) getUserRes()                         {}
 func (*ServiceUnavailableResponse) getVariableRes()                     {}
@@ -105868,9 +109646,9 @@ func (*ServiceUnavailableResponse) publishPolicyRes()                   {}
 func (*ServiceUnavailableResponse) publishSchemaRes()                   {}
 func (*ServiceUnavailableResponse) queryApplicationsRes()               {}
 func (*ServiceUnavailableResponse) queryDelegationsRes()                {}
-func (*ServiceUnavailableResponse) queryGrantsRes()                     {}
 func (*ServiceUnavailableResponse) queryIdpsRes()                       {}
 func (*ServiceUnavailableResponse) queryProjectsRes()                   {}
+func (*ServiceUnavailableResponse) queryRoleAssignmentsRes()            {}
 func (*ServiceUnavailableResponse) querySessionsRes()                   {}
 func (*ServiceUnavailableResponse) queryTeamsRes()                      {}
 func (*ServiceUnavailableResponse) queryUsersRes()                      {}
@@ -105888,6 +109666,7 @@ func (*ServiceUnavailableResponse) revokeUserConsentsRes()              {}
 func (*ServiceUnavailableResponse) rollbackDeploymentRes()              {}
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()   {}
 func (*ServiceUnavailableResponse) searchRes()                          {}
+func (*ServiceUnavailableResponse) setTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) setUserPasswordRes()                 {}
 func (*ServiceUnavailableResponse) setVariablesRes()                    {}
 func (*ServiceUnavailableResponse) submitFlowStepRes()                  {}
@@ -108427,6 +112206,411 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
 func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
 
+// SetTeamRoleBadRequest represents sum type.
+type SetTeamRoleBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       SetTeamRoleBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// SetTeamRoleBadRequestType is oneOf type of SetTeamRoleBadRequest.
+type SetTeamRoleBadRequestType string
+
+// Possible values for SetTeamRoleBadRequestType.
+const (
+	EvtInvalidSetTeamRoleBadRequest SetTeamRoleBadRequestType = "evt.invalid"
+	ReqInvalidSetTeamRoleBadRequest SetTeamRoleBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether SetTeamRoleBadRequest is EvtInvalid.
+func (s SetTeamRoleBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidSetTeamRoleBadRequest }
+
+// IsReqInvalid reports whether SetTeamRoleBadRequest is ReqInvalid.
+func (s SetTeamRoleBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidSetTeamRoleBadRequest }
+
+// SetEvtInvalid sets SetTeamRoleBadRequest to EvtInvalid.
+func (s *SetTeamRoleBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidSetTeamRoleBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if SetTeamRoleBadRequest is EvtInvalid.
+func (s SetTeamRoleBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidSetTeamRoleBadRequest returns new SetTeamRoleBadRequest from EvtInvalid.
+func NewEvtInvalidSetTeamRoleBadRequest(v EvtInvalid) SetTeamRoleBadRequest {
+	var s SetTeamRoleBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets SetTeamRoleBadRequest to ReqInvalid.
+func (s *SetTeamRoleBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidSetTeamRoleBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if SetTeamRoleBadRequest is ReqInvalid.
+func (s SetTeamRoleBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidSetTeamRoleBadRequest returns new SetTeamRoleBadRequest from ReqInvalid.
+func NewReqInvalidSetTeamRoleBadRequest(v ReqInvalid) SetTeamRoleBadRequest {
+	var s SetTeamRoleBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*SetTeamRoleBadRequest) setTeamRoleRes() {}
+
+// SetTeamRoleConflict represents sum type.
+type SetTeamRoleConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type              SetTeamRoleConflictType
+	ProjLastOwner     ProjLastOwner
+	TeamLastAdmin     TeamLastAdmin
+	TeamUserNotActive TeamUserNotActive
+}
+
+// SetTeamRoleConflictType is oneOf type of SetTeamRoleConflict.
+type SetTeamRoleConflictType string
+
+// Possible values for SetTeamRoleConflictType.
+const (
+	ProjLastOwnerSetTeamRoleConflict     SetTeamRoleConflictType = "proj.last_owner"
+	TeamLastAdminSetTeamRoleConflict     SetTeamRoleConflictType = "team.last_admin"
+	TeamUserNotActiveSetTeamRoleConflict SetTeamRoleConflictType = "team.user_not_active"
+)
+
+// IsProjLastOwner reports whether SetTeamRoleConflict is ProjLastOwner.
+func (s SetTeamRoleConflict) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerSetTeamRoleConflict
+}
+
+// IsTeamLastAdmin reports whether SetTeamRoleConflict is TeamLastAdmin.
+func (s SetTeamRoleConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminSetTeamRoleConflict
+}
+
+// IsTeamUserNotActive reports whether SetTeamRoleConflict is TeamUserNotActive.
+func (s SetTeamRoleConflict) IsTeamUserNotActive() bool {
+	return s.Type == TeamUserNotActiveSetTeamRoleConflict
+}
+
+// SetProjLastOwner sets SetTeamRoleConflict to ProjLastOwner.
+func (s *SetTeamRoleConflict) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerSetTeamRoleConflict
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if SetTeamRoleConflict is ProjLastOwner.
+func (s SetTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerSetTeamRoleConflict returns new SetTeamRoleConflict from ProjLastOwner.
+func NewProjLastOwnerSetTeamRoleConflict(v ProjLastOwner) SetTeamRoleConflict {
+	var s SetTeamRoleConflict
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets SetTeamRoleConflict to TeamLastAdmin.
+func (s *SetTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminSetTeamRoleConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SetTeamRoleConflict is TeamLastAdmin.
+func (s SetTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminSetTeamRoleConflict returns new SetTeamRoleConflict from TeamLastAdmin.
+func NewTeamLastAdminSetTeamRoleConflict(v TeamLastAdmin) SetTeamRoleConflict {
+	var s SetTeamRoleConflict
+	s.SetTeamLastAdmin(v)
+	return s
+}
+
+// SetTeamUserNotActive sets SetTeamRoleConflict to TeamUserNotActive.
+func (s *SetTeamRoleConflict) SetTeamUserNotActive(v TeamUserNotActive) {
+	s.Type = TeamUserNotActiveSetTeamRoleConflict
+	s.TeamUserNotActive = v
+}
+
+// GetTeamUserNotActive returns TeamUserNotActive and true boolean if SetTeamRoleConflict is TeamUserNotActive.
+func (s SetTeamRoleConflict) GetTeamUserNotActive() (v TeamUserNotActive, ok bool) {
+	if !s.IsTeamUserNotActive() {
+		return v, false
+	}
+	return s.TeamUserNotActive, true
+}
+
+// NewTeamUserNotActiveSetTeamRoleConflict returns new SetTeamRoleConflict from TeamUserNotActive.
+func NewTeamUserNotActiveSetTeamRoleConflict(v TeamUserNotActive) SetTeamRoleConflict {
+	var s SetTeamRoleConflict
+	s.SetTeamUserNotActive(v)
+	return s
+}
+
+func (*SetTeamRoleConflict) setTeamRoleRes() {}
+
+// SetTeamRoleForbidden represents sum type.
+type SetTeamRoleForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  SetTeamRoleForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	TeamPermissionDenied  TeamPermissionDenied
+}
+
+// SetTeamRoleForbiddenType is oneOf type of SetTeamRoleForbidden.
+type SetTeamRoleForbiddenType string
+
+// Possible values for SetTeamRoleForbiddenType.
+const (
+	AuthCsrfInvalidSetTeamRoleForbidden       SetTeamRoleForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchSetTeamRoleForbidden   SetTeamRoleForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientSetTeamRoleForbidden SetTeamRoleForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedSetTeamRoleForbidden  SetTeamRoleForbiddenType = "team.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether SetTeamRoleForbidden is AuthCsrfInvalid.
+func (s SetTeamRoleForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidSetTeamRoleForbidden
+}
+
+// IsAuthProjectMismatch reports whether SetTeamRoleForbidden is AuthProjectMismatch.
+func (s SetTeamRoleForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetTeamRoleForbidden
+}
+
+// IsAuthScopeInsufficient reports whether SetTeamRoleForbidden is AuthScopeInsufficient.
+func (s SetTeamRoleForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSetTeamRoleForbidden
+}
+
+// IsTeamPermissionDenied reports whether SetTeamRoleForbidden is TeamPermissionDenied.
+func (s SetTeamRoleForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedSetTeamRoleForbidden
+}
+
+// SetAuthCsrfInvalid sets SetTeamRoleForbidden to AuthCsrfInvalid.
+func (s *SetTeamRoleForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidSetTeamRoleForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SetTeamRoleForbidden is AuthCsrfInvalid.
+func (s SetTeamRoleForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidSetTeamRoleForbidden returns new SetTeamRoleForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidSetTeamRoleForbidden(v AuthCsrfInvalid) SetTeamRoleForbidden {
+	var s SetTeamRoleForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets SetTeamRoleForbidden to AuthProjectMismatch.
+func (s *SetTeamRoleForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetTeamRoleForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetTeamRoleForbidden is AuthProjectMismatch.
+func (s SetTeamRoleForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetTeamRoleForbidden returns new SetTeamRoleForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetTeamRoleForbidden(v AuthProjectMismatch) SetTeamRoleForbidden {
+	var s SetTeamRoleForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets SetTeamRoleForbidden to AuthScopeInsufficient.
+func (s *SetTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSetTeamRoleForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetTeamRoleForbidden is AuthScopeInsufficient.
+func (s SetTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSetTeamRoleForbidden returns new SetTeamRoleForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSetTeamRoleForbidden(v AuthScopeInsufficient) SetTeamRoleForbidden {
+	var s SetTeamRoleForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets SetTeamRoleForbidden to TeamPermissionDenied.
+func (s *SetTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedSetTeamRoleForbidden
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if SetTeamRoleForbidden is TeamPermissionDenied.
+func (s SetTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedSetTeamRoleForbidden returns new SetTeamRoleForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedSetTeamRoleForbidden(v TeamPermissionDenied) SetTeamRoleForbidden {
+	var s SetTeamRoleForbidden
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+func (*SetTeamRoleForbidden) setTeamRoleRes() {}
+
+// SetTeamRoleNotFound represents sum type.
+type SetTeamRoleNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               SetTeamRoleNotFoundType
+	TeamMemberNotFound TeamMemberNotFound
+	TeamTeamNotFound   TeamTeamNotFound
+	UserNotFound       UserNotFound
+}
+
+// SetTeamRoleNotFoundType is oneOf type of SetTeamRoleNotFound.
+type SetTeamRoleNotFoundType string
+
+// Possible values for SetTeamRoleNotFoundType.
+const (
+	TeamMemberNotFoundSetTeamRoleNotFound SetTeamRoleNotFoundType = "team.member_not_found"
+	TeamTeamNotFoundSetTeamRoleNotFound   SetTeamRoleNotFoundType = "team.team_not_found"
+	UserNotFoundSetTeamRoleNotFound       SetTeamRoleNotFoundType = "user.not_found"
+)
+
+// IsTeamMemberNotFound reports whether SetTeamRoleNotFound is TeamMemberNotFound.
+func (s SetTeamRoleNotFound) IsTeamMemberNotFound() bool {
+	return s.Type == TeamMemberNotFoundSetTeamRoleNotFound
+}
+
+// IsTeamTeamNotFound reports whether SetTeamRoleNotFound is TeamTeamNotFound.
+func (s SetTeamRoleNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundSetTeamRoleNotFound
+}
+
+// IsUserNotFound reports whether SetTeamRoleNotFound is UserNotFound.
+func (s SetTeamRoleNotFound) IsUserNotFound() bool { return s.Type == UserNotFoundSetTeamRoleNotFound }
+
+// SetTeamMemberNotFound sets SetTeamRoleNotFound to TeamMemberNotFound.
+func (s *SetTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
+	s.Type = TeamMemberNotFoundSetTeamRoleNotFound
+	s.TeamMemberNotFound = v
+}
+
+// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if SetTeamRoleNotFound is TeamMemberNotFound.
+func (s SetTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
+	if !s.IsTeamMemberNotFound() {
+		return v, false
+	}
+	return s.TeamMemberNotFound, true
+}
+
+// NewTeamMemberNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from TeamMemberNotFound.
+func NewTeamMemberNotFoundSetTeamRoleNotFound(v TeamMemberNotFound) SetTeamRoleNotFound {
+	var s SetTeamRoleNotFound
+	s.SetTeamMemberNotFound(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets SetTeamRoleNotFound to TeamTeamNotFound.
+func (s *SetTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundSetTeamRoleNotFound
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if SetTeamRoleNotFound is TeamTeamNotFound.
+func (s SetTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundSetTeamRoleNotFound(v TeamTeamNotFound) SetTeamRoleNotFound {
+	var s SetTeamRoleNotFound
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets SetTeamRoleNotFound to UserNotFound.
+func (s *SetTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundSetTeamRoleNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if SetTeamRoleNotFound is UserNotFound.
+func (s SetTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from UserNotFound.
+func NewUserNotFoundSetTeamRoleNotFound(v UserNotFound) SetTeamRoleNotFound {
+	var s SetTeamRoleNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*SetTeamRoleNotFound) setTeamRoleRes() {}
+
+// Ref: #
+type SetTeamRoleRequest struct {
+	Role TeamRoleName `json:"role"`
+}
+
+// GetRole returns the value of Role.
+func (s *SetTeamRoleRequest) GetRole() TeamRoleName {
+	return s.Role
+}
+
+// SetRole sets the value of Role.
+func (s *SetTeamRoleRequest) SetRole(val TeamRoleName) {
+	s.Role = val
+}
+
 // SetUserPasswordBadRequest represents sum type.
 type SetUserPasswordBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -108741,6 +112925,7 @@ func (*SetUserPasswordConflict) setUserPasswordRes() {}
 type SetUserPasswordForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  SetUserPasswordForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjOriginNotAllowed  ProjOriginNotAllowed
 	ProjPreviewNotLive    ProjPreviewNotLive
@@ -108753,12 +112938,18 @@ type SetUserPasswordForbiddenType string
 
 // Possible values for SetUserPasswordForbiddenType.
 const (
+	AuthProjectMismatchSetUserPasswordForbidden   SetUserPasswordForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientSetUserPasswordForbidden SetUserPasswordForbiddenType = "auth.scope_insufficient"
 	ProjOriginNotAllowedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
 	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether SetUserPasswordForbidden is AuthProjectMismatch.
+func (s SetUserPasswordForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetUserPasswordForbidden
+}
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordForbidden is AuthScopeInsufficient.
 func (s SetUserPasswordForbidden) IsAuthScopeInsufficient() bool {
@@ -108783,6 +112974,27 @@ func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
 func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSetUserPasswordForbidden
+}
+
+// SetAuthProjectMismatch sets SetUserPasswordForbidden to AuthProjectMismatch.
+func (s *SetUserPasswordForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetUserPasswordForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetUserPasswordForbidden is AuthProjectMismatch.
+func (s SetUserPasswordForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetUserPasswordForbidden returns new SetUserPasswordForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetUserPasswordForbidden(v AuthProjectMismatch) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordForbidden to AuthScopeInsufficient.
@@ -109200,6 +113412,7 @@ func (*SetVariablesBadRequest) setVariablesRes() {}
 type SetVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  SetVariablesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -109209,9 +113422,15 @@ type SetVariablesForbiddenType string
 
 // Possible values for SetVariablesForbiddenType.
 const (
+	AuthProjectMismatchSetVariablesForbidden   SetVariablesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientSetVariablesForbidden SetVariablesForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedSetVariablesForbidden   SetVariablesForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether SetVariablesForbidden is AuthProjectMismatch.
+func (s SetVariablesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetVariablesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether SetVariablesForbidden is AuthScopeInsufficient.
 func (s SetVariablesForbidden) IsAuthScopeInsufficient() bool {
@@ -109221,6 +113440,27 @@ func (s SetVariablesForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether SetVariablesForbidden is VarPermissionDenied.
 func (s SetVariablesForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedSetVariablesForbidden
+}
+
+// SetAuthProjectMismatch sets SetVariablesForbidden to AuthProjectMismatch.
+func (s *SetVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetVariablesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetVariablesForbidden is AuthProjectMismatch.
+func (s SetVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetVariablesForbidden returns new SetVariablesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetVariablesForbidden(v AuthProjectMismatch) SetVariablesForbidden {
+	var s SetVariablesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets SetVariablesForbidden to AuthScopeInsufficient.
@@ -109845,19 +114085,21 @@ func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
 // SubmitFlowStepConflict represents sum type.
 type SubmitFlowStepConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                      SubmitFlowStepConflictType
-	AttAlreadyHandedOff       AttAlreadyHandedOff
-	AttInvalidState           AttInvalidState
-	AttNotCompleted           AttNotCompleted
-	AttProofRejected          AttProofRejected
-	AttStaleChallenge         AttStaleChallenge
-	FlowRestartRequired       FlowRestartRequired
-	FlowSSOUserSchemaMismatch FlowSSOUserSchemaMismatch
-	ProjLastOwner             ProjLastOwner
-	RelNotDeployed            RelNotDeployed
-	RelRevoked                RelRevoked
-	UserAlreadyExists         UserAlreadyExists
-	UserConflict              UserConflict
+	Type                               SubmitFlowStepConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttProofRejected                   AttProofRejected
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	FlowRestartRequired                FlowRestartRequired
+	FlowSSOUserSchemaMismatch          FlowSSOUserSchemaMismatch
+	ProjLastOwner                      ProjLastOwner
+	RelNotDeployed                     RelNotDeployed
+	RelRevoked                         RelRevoked
+	TeamLastAdmin                      TeamLastAdmin
+	UserAlreadyExists                  UserAlreadyExists
+	UserConflict                       UserConflict
 }
 
 // SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
@@ -109865,18 +114107,20 @@ type SubmitFlowStepConflictType string
 
 // Possible values for SubmitFlowStepConflictType.
 const (
-	AttAlreadyHandedOffSubmitFlowStepConflict       SubmitFlowStepConflictType = "att.already_handed_off"
-	AttInvalidStateSubmitFlowStepConflict           SubmitFlowStepConflictType = "att.invalid_state"
-	AttNotCompletedSubmitFlowStepConflict           SubmitFlowStepConflictType = "att.not_completed"
-	AttProofRejectedSubmitFlowStepConflict          SubmitFlowStepConflictType = "att.proof_rejected"
-	AttStaleChallengeSubmitFlowStepConflict         SubmitFlowStepConflictType = "att.stale_challenge"
-	FlowRestartRequiredSubmitFlowStepConflict       SubmitFlowStepConflictType = "flow.restart_required"
-	FlowSSOUserSchemaMismatchSubmitFlowStepConflict SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
-	ProjLastOwnerSubmitFlowStepConflict             SubmitFlowStepConflictType = "proj.last_owner"
-	RelNotDeployedSubmitFlowStepConflict            SubmitFlowStepConflictType = "rel.not_deployed"
-	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
-	UserAlreadyExistsSubmitFlowStepConflict         SubmitFlowStepConflictType = "user.already_exists"
-	UserConflictSubmitFlowStepConflict              SubmitFlowStepConflictType = "user.conflict"
+	AttAlreadyHandedOffSubmitFlowStepConflict                SubmitFlowStepConflictType = "att.already_handed_off"
+	AttInvalidStateSubmitFlowStepConflict                    SubmitFlowStepConflictType = "att.invalid_state"
+	AttNotCompletedSubmitFlowStepConflict                    SubmitFlowStepConflictType = "att.not_completed"
+	AttProofRejectedSubmitFlowStepConflict                   SubmitFlowStepConflictType = "att.proof_rejected"
+	AttStaleChallengeSubmitFlowStepConflict                  SubmitFlowStepConflictType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsSubmitFlowStepConflict SubmitFlowStepConflictType = "att.unmet_authentication_requirements"
+	FlowRestartRequiredSubmitFlowStepConflict                SubmitFlowStepConflictType = "flow.restart_required"
+	FlowSSOUserSchemaMismatchSubmitFlowStepConflict          SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
+	ProjLastOwnerSubmitFlowStepConflict                      SubmitFlowStepConflictType = "proj.last_owner"
+	RelNotDeployedSubmitFlowStepConflict                     SubmitFlowStepConflictType = "rel.not_deployed"
+	RelRevokedSubmitFlowStepConflict                         SubmitFlowStepConflictType = "rel.revoked"
+	TeamLastAdminSubmitFlowStepConflict                      SubmitFlowStepConflictType = "team.last_admin"
+	UserAlreadyExistsSubmitFlowStepConflict                  SubmitFlowStepConflictType = "user.already_exists"
+	UserConflictSubmitFlowStepConflict                       SubmitFlowStepConflictType = "user.conflict"
 )
 
 // IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
@@ -109904,6 +114148,11 @@ func (s SubmitFlowStepConflict) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeSubmitFlowStepConflict
 }
 
+// IsAttUnmetAuthenticationRequirements reports whether SubmitFlowStepConflict is AttUnmetAuthenticationRequirements.
+func (s SubmitFlowStepConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
+}
+
 // IsFlowRestartRequired reports whether SubmitFlowStepConflict is FlowRestartRequired.
 func (s SubmitFlowStepConflict) IsFlowRestartRequired() bool {
 	return s.Type == FlowRestartRequiredSubmitFlowStepConflict
@@ -109927,6 +114176,11 @@ func (s SubmitFlowStepConflict) IsRelNotDeployed() bool {
 // IsRelRevoked reports whether SubmitFlowStepConflict is RelRevoked.
 func (s SubmitFlowStepConflict) IsRelRevoked() bool {
 	return s.Type == RelRevokedSubmitFlowStepConflict
+}
+
+// IsTeamLastAdmin reports whether SubmitFlowStepConflict is TeamLastAdmin.
+func (s SubmitFlowStepConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminSubmitFlowStepConflict
 }
 
 // IsUserAlreadyExists reports whether SubmitFlowStepConflict is UserAlreadyExists.
@@ -110044,6 +114298,27 @@ func NewAttStaleChallengeSubmitFlowStepConflict(v AttStaleChallenge) SubmitFlowS
 	return s
 }
 
+// SetAttUnmetAuthenticationRequirements sets SubmitFlowStepConflict to AttUnmetAuthenticationRequirements.
+func (s *SubmitFlowStepConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if SubmitFlowStepConflict is AttUnmetAuthenticationRequirements.
+func (s SubmitFlowStepConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsSubmitFlowStepConflict(v AttUnmetAuthenticationRequirements) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
 // SetFlowRestartRequired sets SubmitFlowStepConflict to FlowRestartRequired.
 func (s *SubmitFlowStepConflict) SetFlowRestartRequired(v FlowRestartRequired) {
 	s.Type = FlowRestartRequiredSubmitFlowStepConflict
@@ -110146,6 +114421,27 @@ func (s SubmitFlowStepConflict) GetRelRevoked() (v RelRevoked, ok bool) {
 func NewRelRevokedSubmitFlowStepConflict(v RelRevoked) SubmitFlowStepConflict {
 	var s SubmitFlowStepConflict
 	s.SetRelRevoked(v)
+	return s
+}
+
+// SetTeamLastAdmin sets SubmitFlowStepConflict to TeamLastAdmin.
+func (s *SubmitFlowStepConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminSubmitFlowStepConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SubmitFlowStepConflict is TeamLastAdmin.
+func (s SubmitFlowStepConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminSubmitFlowStepConflict returns new SubmitFlowStepConflict from TeamLastAdmin.
+func NewTeamLastAdminSubmitFlowStepConflict(v TeamLastAdmin) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 
@@ -111959,8 +116255,61 @@ func (s *TeamFilterField) UnmarshalText(data []byte) error {
 
 type TeamID string
 
-// Names a team with exactly one of `team_id` or `name`. Sending both or neither is `grant.invalid`.
-// Unknown properties are rejected as `req.invalid`.
+// Merged schema.
+// Ref: #
+type TeamLastAdmin struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamLastAdminDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamLastAdmin) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamLastAdmin) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamLastAdmin) GetDetails() OptTeamLastAdminDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamLastAdmin) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamLastAdmin) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamLastAdmin) SetDetails(val OptTeamLastAdminDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamLastAdminDetails map[string]jx.Raw
+
+func (s *TeamLastAdminDetails) init() TeamLastAdminDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Names a team with exactly one of `team_id` or `name`. Sending both or neither is
+// `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.
 // Ref: #
 type TeamLocator struct {
 	// Platform-homed team id (`team_<opaque>`). The team must be active.
@@ -111988,6 +116337,59 @@ func (s *TeamLocator) SetTeamID(val OptTeamID) {
 // SetName sets the value of Name.
 func (s *TeamLocator) SetName(val OptString) {
 	s.Name = val
+}
+
+// Merged schema.
+// Ref: #
+type TeamMemberNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamMemberNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamMemberNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamMemberNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamMemberNotFound) GetDetails() OptTeamMemberNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamMemberNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamMemberNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamMemberNotFound) SetDetails(val OptTeamMemberNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamMemberNotFoundDetails map[string]jx.Raw
+
+func (s *TeamMemberNotFoundDetails) init() TeamMemberNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // A user's membership of a team.
@@ -112919,9 +117321,9 @@ func (s *TeamProjectNotFoundDetails) init() TeamProjectNotFoundDetails {
 	return m
 }
 
-// A resolved reference to a team. It carries the team's ID and name, so a grant list is readable
-// without embedding the full team. Reading it needs only `project.read`, because it holds just the ID
-// and the name. A missing or deleted team degrades to `team_id` only.
+// A resolved reference to a team. It carries the team's ID and name, so a role assignment list is
+// readable without embedding the full team. Reading it needs only `project.read`, because it holds
+// just the ID and the name. A missing or deleted team degrades to `team_id` only.
 // Ref: #
 type TeamRef struct {
 	// The referenced team's ID (`team_<opaque>`). Always present.
@@ -113018,6 +117420,179 @@ func (s *TeamResponse) SetUpdatedAt(val time.Time) {
 func (*TeamResponse) createTeamRes() {}
 func (*TeamResponse) getTeamRes()    {}
 func (*TeamResponse) updateTeamRes() {}
+
+// The role a member holds on a team (ADR 099 §1). A role on a team holds on every project the team
+// holds: `admin` manages the team and administers those projects, `editor` changes them, `viewer`
+// reads them.
+// Ref: #
+type TeamRole struct {
+	// The team the role is held on.
+	TeamID string `json:"team_id"`
+	// The member who holds the role.
+	UserID string       `json:"user_id"`
+	Role   TeamRoleName `json:"role"`
+	// The role assignment (`asgn_<opaque>`) that gives the role. Each change of the role makes a new one.
+	RoleAssignmentID string `json:"role_assignment_id"`
+	// The time the member was given this role.
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *TeamRole) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetUserID returns the value of UserID.
+func (s *TeamRole) GetUserID() string {
+	return s.UserID
+}
+
+// GetRole returns the value of Role.
+func (s *TeamRole) GetRole() TeamRoleName {
+	return s.Role
+}
+
+// GetRoleAssignmentID returns the value of RoleAssignmentID.
+func (s *TeamRole) GetRoleAssignmentID() string {
+	return s.RoleAssignmentID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *TeamRole) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *TeamRole) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *TeamRole) SetUserID(val string) {
+	s.UserID = val
+}
+
+// SetRole sets the value of Role.
+func (s *TeamRole) SetRole(val TeamRoleName) {
+	s.Role = val
+}
+
+// SetRoleAssignmentID sets the value of RoleAssignmentID.
+func (s *TeamRole) SetRoleAssignmentID(val string) {
+	s.RoleAssignmentID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *TeamRole) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+func (*TeamRole) getTeamRoleRes() {}
+func (*TeamRole) setTeamRoleRes() {}
+
+// A role on a team: `admin` manages the team and its roles and administers every project the team
+// holds, `editor` changes those projects, `viewer` reads them.
+// Ref: #
+type TeamRoleName string
+
+const (
+	TeamRoleNameAdmin  TeamRoleName = "admin"
+	TeamRoleNameEditor TeamRoleName = "editor"
+	TeamRoleNameViewer TeamRoleName = "viewer"
+)
+
+// AllValues returns all TeamRoleName values.
+func (TeamRoleName) AllValues() []TeamRoleName {
+	return []TeamRoleName{
+		TeamRoleNameAdmin,
+		TeamRoleNameEditor,
+		TeamRoleNameViewer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TeamRoleName) MarshalText() ([]byte, error) {
+	switch s {
+	case TeamRoleNameAdmin:
+		return []byte(s), nil
+	case TeamRoleNameEditor:
+		return []byte(s), nil
+	case TeamRoleNameViewer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TeamRoleName) UnmarshalText(data []byte) error {
+	switch TeamRoleName(data) {
+	case TeamRoleNameAdmin:
+		*s = TeamRoleNameAdmin
+		return nil
+	case TeamRoleNameEditor:
+		*s = TeamRoleNameEditor
+		return nil
+	case TeamRoleNameViewer:
+		*s = TeamRoleNameViewer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type TeamRoleNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamRoleNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamRoleNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamRoleNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamRoleNotFound) GetDetails() OptTeamRoleNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamRoleNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamRoleNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamRoleNotFound) SetDetails(val OptTeamRoleNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamRoleNotFoundDetails map[string]jx.Raw
+
+func (s *TeamRoleNotFoundDetails) init() TeamRoleNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // The lifecycle state of a team.
 //
@@ -114106,20 +118681,21 @@ func (*UnauthorizedResponse) createAuthAttemptChallengeRes()      {}
 func (*UnauthorizedResponse) createAuthAttemptHandoffRes()        {}
 func (*UnauthorizedResponse) createAuthAttemptRes()               {}
 func (*UnauthorizedResponse) createDeploymentRes()                {}
-func (*UnauthorizedResponse) createGrantRes()                     {}
 func (*UnauthorizedResponse) createInvitationRes()                {}
 func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()     {}
 func (*UnauthorizedResponse) createProjectClaimRes()              {}
 func (*UnauthorizedResponse) createProjectRes()                   {}
 func (*UnauthorizedResponse) createReleaseRes()                   {}
+func (*UnauthorizedResponse) createRoleAssignmentRes()            {}
 func (*UnauthorizedResponse) createSessionRes()                   {}
 func (*UnauthorizedResponse) createTeamMembershipRes()            {}
 func (*UnauthorizedResponse) createTeamRes()                      {}
 func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()   {}
 func (*UnauthorizedResponse) createUserRes()                      {}
 func (*UnauthorizedResponse) deactivateTeamRes()                  {}
-func (*UnauthorizedResponse) deleteGrantRes()                     {}
+func (*UnauthorizedResponse) deleteRoleAssignmentRes()            {}
 func (*UnauthorizedResponse) deleteTeamMembershipRes()            {}
+func (*UnauthorizedResponse) deleteTeamRoleRes()                  {}
 func (*UnauthorizedResponse) deleteUserRes()                      {}
 func (*UnauthorizedResponse) deleteVariableRes()                  {}
 func (*UnauthorizedResponse) evaluatePolicyRes()                  {}
@@ -114132,7 +118708,6 @@ func (*UnauthorizedResponse) getDelegationRes()                   {}
 func (*UnauthorizedResponse) getDeploymentRes()                   {}
 func (*UnauthorizedResponse) getEventRes()                        {}
 func (*UnauthorizedResponse) getFlowDefinitionRes()               {}
-func (*UnauthorizedResponse) getGrantRes()                        {}
 func (*UnauthorizedResponse) getIdpRes()                          {}
 func (*UnauthorizedResponse) getIdpRevisionRes()                  {}
 func (*UnauthorizedResponse) getInvitationRes()                   {}
@@ -114143,9 +118718,11 @@ func (*UnauthorizedResponse) getPolicyRevisionRes()               {}
 func (*UnauthorizedResponse) getProjectClaimStatusRes()           {}
 func (*UnauthorizedResponse) getProjectRes()                      {}
 func (*UnauthorizedResponse) getReleaseRes()                      {}
+func (*UnauthorizedResponse) getRoleAssignmentRes()               {}
 func (*UnauthorizedResponse) getSchemaRes()                       {}
 func (*UnauthorizedResponse) getSessionRes()                      {}
 func (*UnauthorizedResponse) getTeamRes()                         {}
+func (*UnauthorizedResponse) getTeamRoleRes()                     {}
 func (*UnauthorizedResponse) getUserPasswordStateRes()            {}
 func (*UnauthorizedResponse) getUserRes()                         {}
 func (*UnauthorizedResponse) getVariableRes()                     {}
@@ -114176,9 +118753,9 @@ func (*UnauthorizedResponse) publishPolicyRes()                   {}
 func (*UnauthorizedResponse) publishSchemaRes()                   {}
 func (*UnauthorizedResponse) queryApplicationsRes()               {}
 func (*UnauthorizedResponse) queryDelegationsRes()                {}
-func (*UnauthorizedResponse) queryGrantsRes()                     {}
 func (*UnauthorizedResponse) queryIdpsRes()                       {}
 func (*UnauthorizedResponse) queryProjectsRes()                   {}
+func (*UnauthorizedResponse) queryRoleAssignmentsRes()            {}
 func (*UnauthorizedResponse) querySessionsRes()                   {}
 func (*UnauthorizedResponse) queryTeamsRes()                      {}
 func (*UnauthorizedResponse) queryUsersRes()                      {}
@@ -114192,6 +118769,7 @@ func (*UnauthorizedResponse) revokeSessionRes()                   {}
 func (*UnauthorizedResponse) revokeUserConsentsRes()              {}
 func (*UnauthorizedResponse) rollbackDeploymentRes()              {}
 func (*UnauthorizedResponse) rotateApplicationClientSecretRes()   {}
+func (*UnauthorizedResponse) setTeamRoleRes()                     {}
 func (*UnauthorizedResponse) setUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setVariablesRes()                    {}
 func (*UnauthorizedResponse) updateMyUserRes()                    {}
@@ -114428,6 +119006,7 @@ type UpdateMyUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateMyUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 	UserRootProtected     UserRootProtected
@@ -114439,6 +119018,7 @@ type UpdateMyUserForbiddenType string
 // Possible values for UpdateMyUserForbiddenType.
 const (
 	AuthCsrfInvalidUpdateMyUserForbidden       UpdateMyUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateMyUserForbidden   UpdateMyUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateMyUserForbidden UpdateMyUserForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchUpdateMyUserForbidden   UpdateMyUserForbiddenType = "sess.project_mismatch"
 	UserRootProtectedUpdateMyUserForbidden     UpdateMyUserForbiddenType = "user.root_protected"
@@ -114447,6 +119027,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateMyUserForbidden is AuthCsrfInvalid.
 func (s UpdateMyUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateMyUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateMyUserForbidden is AuthProjectMismatch.
+func (s UpdateMyUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateMyUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateMyUserForbidden is AuthScopeInsufficient.
@@ -114482,6 +119067,27 @@ func (s UpdateMyUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool)
 func NewAuthCsrfInvalidUpdateMyUserForbidden(v AuthCsrfInvalid) UpdateMyUserForbidden {
 	var s UpdateMyUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateMyUserForbidden to AuthProjectMismatch.
+func (s *UpdateMyUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateMyUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateMyUserForbidden is AuthProjectMismatch.
+func (s UpdateMyUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateMyUserForbidden returns new UpdateMyUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateMyUserForbidden(v AuthProjectMismatch) UpdateMyUserForbidden {
+	var s UpdateMyUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -114710,6 +119316,7 @@ type UpdateProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateProjectForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjPermissionDenied  ProjPermissionDenied
 }
@@ -114720,6 +119327,7 @@ type UpdateProjectForbiddenType string
 // Possible values for UpdateProjectForbiddenType.
 const (
 	AuthCsrfInvalidUpdateProjectForbidden       UpdateProjectForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateProjectForbidden   UpdateProjectForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateProjectForbidden UpdateProjectForbiddenType = "auth.scope_insufficient"
 	ProjPermissionDeniedUpdateProjectForbidden  UpdateProjectForbiddenType = "proj.permission_denied"
 )
@@ -114727,6 +119335,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateProjectForbidden is AuthCsrfInvalid.
 func (s UpdateProjectForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateProjectForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateProjectForbidden is AuthProjectMismatch.
+func (s UpdateProjectForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateProjectForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateProjectForbidden is AuthScopeInsufficient.
@@ -114757,6 +119370,27 @@ func (s UpdateProjectForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool
 func NewAuthCsrfInvalidUpdateProjectForbidden(v AuthCsrfInvalid) UpdateProjectForbidden {
 	var s UpdateProjectForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateProjectForbidden to AuthProjectMismatch.
+func (s *UpdateProjectForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateProjectForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateProjectForbidden is AuthProjectMismatch.
+func (s UpdateProjectForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateProjectForbidden returns new UpdateProjectForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateProjectForbidden(v AuthProjectMismatch) UpdateProjectForbidden {
+	var s UpdateProjectForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -114990,6 +119624,7 @@ type UpdateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateTeamForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -115000,6 +119635,7 @@ type UpdateTeamForbiddenType string
 // Possible values for UpdateTeamForbiddenType.
 const (
 	AuthCsrfInvalidUpdateTeamForbidden       UpdateTeamForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateTeamForbidden   UpdateTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateTeamForbidden UpdateTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedUpdateTeamForbidden  UpdateTeamForbiddenType = "team.permission_denied"
 )
@@ -115007,6 +119643,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateTeamForbidden is AuthCsrfInvalid.
 func (s UpdateTeamForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateTeamForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateTeamForbidden is AuthProjectMismatch.
+func (s UpdateTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateTeamForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateTeamForbidden is AuthScopeInsufficient.
@@ -115037,6 +119678,27 @@ func (s UpdateTeamForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidUpdateTeamForbidden(v AuthCsrfInvalid) UpdateTeamForbidden {
 	var s UpdateTeamForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateTeamForbidden to AuthProjectMismatch.
+func (s *UpdateTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateTeamForbidden is AuthProjectMismatch.
+func (s UpdateTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateTeamForbidden returns new UpdateTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateTeamForbidden(v AuthProjectMismatch) UpdateTeamForbidden {
+	var s UpdateTeamForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -115338,6 +120000,7 @@ type UpdateUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
@@ -115349,6 +120012,7 @@ type UpdateUserForbiddenType string
 // Possible values for UpdateUserForbiddenType.
 const (
 	AuthCsrfInvalidUpdateUserForbidden       UpdateUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateUserForbidden   UpdateUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateUserForbidden UpdateUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedUpdateUserForbidden  UpdateUserForbiddenType = "user.permission_denied"
 	UserRootProtectedUpdateUserForbidden     UpdateUserForbiddenType = "user.root_protected"
@@ -115357,6 +120021,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateUserForbidden is AuthCsrfInvalid.
 func (s UpdateUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateUserForbidden is AuthProjectMismatch.
+func (s UpdateUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateUserForbidden is AuthScopeInsufficient.
@@ -115392,6 +120061,27 @@ func (s UpdateUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidUpdateUserForbidden(v AuthCsrfInvalid) UpdateUserForbidden {
 	var s UpdateUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateUserForbidden to AuthProjectMismatch.
+func (s *UpdateUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateUserForbidden is AuthProjectMismatch.
+func (s UpdateUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateUserForbidden returns new UpdateUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateUserForbidden(v AuthProjectMismatch) UpdateUserForbidden {
+	var s UpdateUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -118172,7 +122862,7 @@ func (s *UserDeletedEventDelegationType) UnmarshalText(data []byte) error {
 //
 // The scope requirements apply to project secrets. A console session carries no scopes; it may use
 // both expansions when it may read the whole project (the `viewer` role or above). A session whose
-// grant covers only part of the project still lists users, but an expansion is refused with
+// role covers only part of the project still lists users, but an expansion is refused with
 // `403 user.permission_denied`.
 // Ref: #
 type UserExpand string
@@ -118252,7 +122942,7 @@ func (s *UserExpand) UnmarshalText(data []byte) error {
 //
 // Filtering on `team_id` requires `team_membership.read` in addition to `user.read`: it reads the same
 // memberships that `expand: ["teams"]` embeds. A console session, which carries no scopes, may filter
-// on it when it may read the whole project (the `viewer` role or above); with a grant covering only
+// on it when it may read the whole project (the `viewer` role or above); with a role covering only
 // part of the project the filter is refused with `403 user.permission_denied`.
 // Ref: #
 type UserFilterField string
@@ -118436,16 +123126,16 @@ func (s *UserInvalidDetails) init() UserInvalidDetails {
 }
 
 // Names a user with exactly one of `user_id` or `identifier`. Sending both or neither is
-// `grant.invalid`. Unknown properties are rejected as `req.invalid`.
+// `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.
 // Ref: #
 type UserLocator struct {
-	// Platform-homed user id (`user_<opaque>`). The user must be active. Granting the session caller's own
-	// user id is `grant.invalid`.
+	// Platform-homed user id (`user_<opaque>`). The user must be active. Assigning a role to the session
+	// caller's own user id is `role_assignment.invalid`.
 	UserID OptUserID `json:"user_id"`
 	// The user schema's designated identifier (`x-identifier`), looked up in the platform project. Create
 	// answers `202` with no body on every outcome. A hit, a duplicate, a miss and several matches are
 	// indistinguishable, and a miss or several matches write nothing. The server logs the lookup outcome.
-	// Granting the session caller's own resolved user is `grant.invalid`.
+	// Assigning a role to the session caller's own resolved user is `role_assignment.invalid`.
 	Identifier OptString `json:"identifier"`
 }
 
@@ -122425,6 +127115,77 @@ func NewUserAlreadyExistsVerifyAuthAttemptChallengeConflict(v UserAlreadyExists)
 
 func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes() {}
 
+// VerifyAuthAttemptChallengeForbidden represents sum type.
+type VerifyAuthAttemptChallengeForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                VerifyAuthAttemptChallengeForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// VerifyAuthAttemptChallengeForbiddenType is oneOf type of VerifyAuthAttemptChallengeForbidden.
+type VerifyAuthAttemptChallengeForbiddenType string
+
+// Possible values for VerifyAuthAttemptChallengeForbiddenType.
+const (
+	AuthProjectMismatchVerifyAuthAttemptChallengeForbidden VerifyAuthAttemptChallengeForbiddenType = "auth.project_mismatch"
+	ProjMismatchVerifyAuthAttemptChallengeForbidden        VerifyAuthAttemptChallengeForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether VerifyAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchVerifyAuthAttemptChallengeForbidden
+}
+
+// IsProjMismatch reports whether VerifyAuthAttemptChallengeForbidden is ProjMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchVerifyAuthAttemptChallengeForbidden
+}
+
+// SetAuthProjectMismatch sets VerifyAuthAttemptChallengeForbidden to AuthProjectMismatch.
+func (s *VerifyAuthAttemptChallengeForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchVerifyAuthAttemptChallengeForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if VerifyAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchVerifyAuthAttemptChallengeForbidden returns new VerifyAuthAttemptChallengeForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchVerifyAuthAttemptChallengeForbidden(v AuthProjectMismatch) VerifyAuthAttemptChallengeForbidden {
+	var s VerifyAuthAttemptChallengeForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets VerifyAuthAttemptChallengeForbidden to ProjMismatch.
+func (s *VerifyAuthAttemptChallengeForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchVerifyAuthAttemptChallengeForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if VerifyAuthAttemptChallengeForbidden is ProjMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchVerifyAuthAttemptChallengeForbidden returns new VerifyAuthAttemptChallengeForbidden from ProjMismatch.
+func NewProjMismatchVerifyAuthAttemptChallengeForbidden(v ProjMismatch) VerifyAuthAttemptChallengeForbidden {
+	var s VerifyAuthAttemptChallengeForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*VerifyAuthAttemptChallengeForbidden) verifyAuthAttemptChallengeRes() {}
+
 // VerifyAuthAttemptChallengeNotFound represents sum type.
 type VerifyAuthAttemptChallengeNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -122611,169 +127372,3 @@ func NewPasskeyProofVerifyChallengeRequestSum(v PasskeyProof) VerifyChallengeReq
 	s.SetPasskeyProof(v)
 	return s
 }
-
-// Ref: #
-type WebhookDelivered struct {
-	StatusCode int
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *WebhookDelivered) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *WebhookDelivered) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-func (*WebhookDelivered) applicationClientSecretRotatedRes() {}
-func (*WebhookDelivered) applicationCreatedRes()             {}
-func (*WebhookDelivered) applicationUpdatedRes()             {}
-func (*WebhookDelivered) authAttemptCreatedRes()             {}
-func (*WebhookDelivered) authAttemptHandedOffRes()           {}
-func (*WebhookDelivered) authCheckFailedRes()                {}
-func (*WebhookDelivered) authCheckSucceededRes()             {}
-func (*WebhookDelivered) authConsentGrantedRes()             {}
-func (*WebhookDelivered) authFactorPasskeyEnrolledRes()      {}
-func (*WebhookDelivered) authFactorPasswordSetRes()          {}
-func (*WebhookDelivered) authRequestCreatedRes()             {}
-func (*WebhookDelivered) authRequestExchangeFailedRes()      {}
-func (*WebhookDelivered) authRequestRefusedRes()             {}
-func (*WebhookDelivered) authSsoAuthorizationFailedRes()     {}
-func (*WebhookDelivered) authSsoExchangeFailedRes()          {}
-func (*WebhookDelivered) authSsoExchangeSucceededRes()       {}
-func (*WebhookDelivered) authTokenIssuedRes()                {}
-func (*WebhookDelivered) authTokenRevokedRes()               {}
-func (*WebhookDelivered) authzDelegationCreatedRes()         {}
-func (*WebhookDelivered) authzDelegationRevokedRes()         {}
-func (*WebhookDelivered) authzGrantedRes()                   {}
-func (*WebhookDelivered) authzRevokedRes()                   {}
-func (*WebhookDelivered) brandingCreatedRes()                {}
-func (*WebhookDelivered) claimChallengeCreatedRes()          {}
-func (*WebhookDelivered) claimCompletedRes()                 {}
-func (*WebhookDelivered) deploymentCreatedRes()              {}
-func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
-func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
-func (*WebhookDelivered) flowdefCreatedRes()                 {}
-func (*WebhookDelivered) flowdefDeletedRes()                 {}
-func (*WebhookDelivered) flowdefUpdatedRes()                 {}
-func (*WebhookDelivered) idpCreatedRes()                     {}
-func (*WebhookDelivered) idpIdentityLinkCreatedRes()         {}
-func (*WebhookDelivered) idpUpdatedRes()                     {}
-func (*WebhookDelivered) invitationAcceptedRes()             {}
-func (*WebhookDelivered) invitationCancelledRes()            {}
-func (*WebhookDelivered) invitationCreatedRes()              {}
-func (*WebhookDelivered) invitationRejectedRes()             {}
-func (*WebhookDelivered) oauthSettingsCreatedRes()           {}
-func (*WebhookDelivered) originAddedRes()                    {}
-func (*WebhookDelivered) originRemovedRes()                  {}
-func (*WebhookDelivered) policyCreatedRes()                  {}
-func (*WebhookDelivered) policyEvaluateAllowedRes()          {}
-func (*WebhookDelivered) policyEvaluateDeniedRes()           {}
-func (*WebhookDelivered) policyUpdatedRes()                  {}
-func (*WebhookDelivered) previewRemovedRes()                 {}
-func (*WebhookDelivered) projectCreatedRes()                 {}
-func (*WebhookDelivered) projectDeletedRes()                 {}
-func (*WebhookDelivered) projectUpdatedRes()                 {}
-func (*WebhookDelivered) releaseCreatedRes()                 {}
-func (*WebhookDelivered) releaseRevokedRes()                 {}
-func (*WebhookDelivered) requestApiRes()                     {}
-func (*WebhookDelivered) schemaCreatedRes()                  {}
-func (*WebhookDelivered) sessionDeletedRes()                 {}
-func (*WebhookDelivered) sessionEstablishedRes()             {}
-func (*WebhookDelivered) sessionExpiredRes()                 {}
-func (*WebhookDelivered) teamCreatedRes()                    {}
-func (*WebhookDelivered) teamDeactivatedRes()                {}
-func (*WebhookDelivered) teamMembershipUpdatedRes()          {}
-func (*WebhookDelivered) teamUpdatedRes()                    {}
-func (*WebhookDelivered) userCreateFailedRes()               {}
-func (*WebhookDelivered) userCreatedRes()                    {}
-func (*WebhookDelivered) userDeactivatedRes()                {}
-func (*WebhookDelivered) userDeletedRes()                    {}
-func (*WebhookDelivered) userUpdatedRes()                    {}
-func (*WebhookDelivered) variableRemovedRes()                {}
-func (*WebhookDelivered) variableSetRes()                    {}
-
-// Ref: #
-type WebhookNotDelivered struct {
-	StatusCode int
-}
-
-// GetStatusCode returns the value of StatusCode.
-func (s *WebhookNotDelivered) GetStatusCode() int {
-	return s.StatusCode
-}
-
-// SetStatusCode sets the value of StatusCode.
-func (s *WebhookNotDelivered) SetStatusCode(val int) {
-	s.StatusCode = val
-}
-
-func (*WebhookNotDelivered) applicationClientSecretRotatedRes() {}
-func (*WebhookNotDelivered) applicationCreatedRes()             {}
-func (*WebhookNotDelivered) applicationUpdatedRes()             {}
-func (*WebhookNotDelivered) authAttemptCreatedRes()             {}
-func (*WebhookNotDelivered) authAttemptHandedOffRes()           {}
-func (*WebhookNotDelivered) authCheckFailedRes()                {}
-func (*WebhookNotDelivered) authCheckSucceededRes()             {}
-func (*WebhookNotDelivered) authConsentGrantedRes()             {}
-func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()      {}
-func (*WebhookNotDelivered) authFactorPasswordSetRes()          {}
-func (*WebhookNotDelivered) authRequestCreatedRes()             {}
-func (*WebhookNotDelivered) authRequestExchangeFailedRes()      {}
-func (*WebhookNotDelivered) authRequestRefusedRes()             {}
-func (*WebhookNotDelivered) authSsoAuthorizationFailedRes()     {}
-func (*WebhookNotDelivered) authSsoExchangeFailedRes()          {}
-func (*WebhookNotDelivered) authSsoExchangeSucceededRes()       {}
-func (*WebhookNotDelivered) authTokenIssuedRes()                {}
-func (*WebhookNotDelivered) authTokenRevokedRes()               {}
-func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
-func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
-func (*WebhookNotDelivered) authzGrantedRes()                   {}
-func (*WebhookNotDelivered) authzRevokedRes()                   {}
-func (*WebhookNotDelivered) brandingCreatedRes()                {}
-func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
-func (*WebhookNotDelivered) claimCompletedRes()                 {}
-func (*WebhookNotDelivered) deploymentCreatedRes()              {}
-func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
-func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
-func (*WebhookNotDelivered) flowdefCreatedRes()                 {}
-func (*WebhookNotDelivered) flowdefDeletedRes()                 {}
-func (*WebhookNotDelivered) flowdefUpdatedRes()                 {}
-func (*WebhookNotDelivered) idpCreatedRes()                     {}
-func (*WebhookNotDelivered) idpIdentityLinkCreatedRes()         {}
-func (*WebhookNotDelivered) idpUpdatedRes()                     {}
-func (*WebhookNotDelivered) invitationAcceptedRes()             {}
-func (*WebhookNotDelivered) invitationCancelledRes()            {}
-func (*WebhookNotDelivered) invitationCreatedRes()              {}
-func (*WebhookNotDelivered) invitationRejectedRes()             {}
-func (*WebhookNotDelivered) oauthSettingsCreatedRes()           {}
-func (*WebhookNotDelivered) originAddedRes()                    {}
-func (*WebhookNotDelivered) originRemovedRes()                  {}
-func (*WebhookNotDelivered) policyCreatedRes()                  {}
-func (*WebhookNotDelivered) policyEvaluateAllowedRes()          {}
-func (*WebhookNotDelivered) policyEvaluateDeniedRes()           {}
-func (*WebhookNotDelivered) policyUpdatedRes()                  {}
-func (*WebhookNotDelivered) previewRemovedRes()                 {}
-func (*WebhookNotDelivered) projectCreatedRes()                 {}
-func (*WebhookNotDelivered) projectDeletedRes()                 {}
-func (*WebhookNotDelivered) projectUpdatedRes()                 {}
-func (*WebhookNotDelivered) releaseCreatedRes()                 {}
-func (*WebhookNotDelivered) releaseRevokedRes()                 {}
-func (*WebhookNotDelivered) requestApiRes()                     {}
-func (*WebhookNotDelivered) schemaCreatedRes()                  {}
-func (*WebhookNotDelivered) sessionDeletedRes()                 {}
-func (*WebhookNotDelivered) sessionEstablishedRes()             {}
-func (*WebhookNotDelivered) sessionExpiredRes()                 {}
-func (*WebhookNotDelivered) teamCreatedRes()                    {}
-func (*WebhookNotDelivered) teamDeactivatedRes()                {}
-func (*WebhookNotDelivered) teamMembershipUpdatedRes()          {}
-func (*WebhookNotDelivered) teamUpdatedRes()                    {}
-func (*WebhookNotDelivered) userCreateFailedRes()               {}
-func (*WebhookNotDelivered) userCreatedRes()                    {}
-func (*WebhookNotDelivered) userDeactivatedRes()                {}
-func (*WebhookNotDelivered) userDeletedRes()                    {}
-func (*WebhookNotDelivered) userUpdatedRes()                    {}
-func (*WebhookNotDelivered) variableRemovedRes()                {}
-func (*WebhookNotDelivered) variableSetRes()                    {}

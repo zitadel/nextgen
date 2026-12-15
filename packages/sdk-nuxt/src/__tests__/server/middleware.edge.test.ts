@@ -36,13 +36,15 @@ describe("the runtime config in the edge runtime", () => {
     });
     setRuntimeConfig({ zitadel: { projectSecret: "s3cret" } });
     await serve(
-      new Request("http://localhost:3000/__nextgen/api/v1/sessions/exchange", {
+      new Request("http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange", {
         method: "POST",
         body: "{}",
       }),
       { url: "http://localhost:4000" },
     );
-    expect(forwarded[0]?.url).toBe("http://localhost:4000/api/v1/sessions/exchange");
+    expect(forwarded[0]?.url).toBe(
+      "http://localhost:4000/api/v1/projects/proj_test/sessions/exchange",
+    );
     expect(forwarded[0]?.headers.get("authorization")).toBe("Bearer s3cret");
   });
 });

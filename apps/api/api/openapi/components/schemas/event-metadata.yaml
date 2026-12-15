@@ -10,7 +10,7 @@ properties:
   # The authorization path is defined in ADR 053 §8; the platform operator in ADR 075.
   authorization:
     description: |
-      What authorized the request, when it was not a grant on the event's
+      What authorized the request, when it was not a role on the event's
       project. Every event of such a request carries it.
     type: object
     additionalProperties: false
@@ -23,10 +23,10 @@ properties:
           `platform_operator`: the deployment's platform operator relation,
           which administers every project.
 
-          `owning_team_recovery`: an admin of the platform project added a
-          member to a team that owns a project and had no active member, on
-          a deployment that names no platform operator
-          ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8).
+          `owning_team_recovery`: only on events recorded before teams had
+          roles of their own, when an admin of the platform project added a
+          member to a team that owned a project and had no active member.
+          No request is authorized this way any more.
         enum:
           - platform_operator
           - owning_team_recovery

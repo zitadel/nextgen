@@ -25,12 +25,6 @@ import (
 // its own project's attempts and sessions, with no grant asked.
 type runtimeRow struct {
 	op string
-	// carriesProject pins whether the request carries a project_id (in the
-	// body or the params); one naming another project answers proj.mismatch.
-	carriesProject bool
-	// emptyAccepted pins whether an empty project_id passes, the credential's
-	// project standing in for it.
-	emptyAccepted bool
 	// adjust fills what the zero request needs to get to the service.
 	adjust func(*testing.T, opArgs)
 	// serve wires the service the request reaches, recording the project it
@@ -40,7 +34,7 @@ type runtimeRow struct {
 }
 
 var runtimePlaneOperations = []runtimeRow{
-	{op: "CreateAuthAttempt", carriesProject: true, emptyAccepted: true},
+	{op: "CreateAuthAttempt"},
 	{op: "GetAuthAttempt"},
 	{op: "CreateAuthAttemptChallenge", adjust: func(t *testing.T, a opArgs) {
 		argOf[api.IssueChallengeRequest](t, a).Method = api.ChallengeMethodIdentifier
@@ -49,15 +43,13 @@ var runtimePlaneOperations = []runtimeRow{
 		argOf[api.VerifyChallengeRequest](t, a).OneOf = api.NewIdentifierProofVerifyChallengeRequestSum(api.IdentifierProof{LoginName: "alice"})
 	}},
 	{op: "CreateAuthAttemptHandoff"},
-	{op: "CreateSession", carriesProject: true, serve: func(f *gateFixture, asked *[]string) {
+	{op: "CreateSession", serve: func(f *gateFixture, asked *[]string) {
 		f.sessions.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in service.CreateSessionInput) (*domain.Session, error) {
 			*asked = append(*asked, in.ProjectID)
 			return nil, errReachedService
 		})
 	}},
-	// project_id is required in the spec, so the decoder refuses a request
-	// without it; the handler alone would accept it empty.
-	{op: "ExchangeHandoff", carriesProject: true, emptyAccepted: true, serve: func(f *gateFixture, asked *[]string) {
+	{op: "ExchangeHandoff", serve: func(f *gateFixture, asked *[]string) {
 		f.sessions.EXPECT().Exchange(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in service.ExchangeInput) (*domain.Session, error) {
 			*asked = append(*asked, in.ProjectID)
 			return nil, errReachedService
@@ -180,9 +172,9 @@ func (s *recordingAuthAttempts) Handoff(_ context.Context, in service.HandoffInp
 }
 
 // TestRuntimePlaneStaysInTheSecretsProject: a runtime operation acts on the
-// calling secret's own project. A project_id naming another one answers
+// calling secret's own project. A path naming another one answers
 // proj.mismatch before any service is asked; otherwise the service is asked
-// for the credential's project, whatever the request says.
+// for the credential's project.
 func TestRuntimePlaneStaysInTheSecretsProject(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -197,18 +189,19 @@ func TestRuntimePlaneStaysInTheSecretsProject(t *testing.T) {
 			name, project string
 			refused       bool
 		}
-		runs := []run{{name: "own project", project: contractHome}}
-		if row.carriesProject {
-			runs = append(runs,
-				run{name: "another project", project: contractTarget, refused: true},
-				run{name: "no project", project: "", refused: !row.emptyAccepted})
+		// Every runtime operation names its project in the path; the secret
+		// must be that project's.
+		runs := []run{
+			{name: "own project", project: contractHome},
+			{name: "another project", project: contractTarget, refused: true},
+			{name: "no project", project: "", refused: true},
 		}
 		for _, r := range runs {
 			t.Run(row.op+"/"+r.name, func(t *testing.T) {
 				t.Parallel()
 				f := newGateFixture(t, false)
 				args := buildOpArgs(t, row.op, "", gateCall{project: r.project, id: contractPathID})
-				require.Equal(t, row.carriesProject, args.namedProject, "%s: whether the request carries a project_id changed", row.op)
+				require.True(t, args.namedProject, "%s: the path no longer names the project", row.op)
 				if row.adjust != nil {
 					row.adjust(t, args)
 				}
@@ -268,7 +261,13 @@ func TestSelfServiceHoldsTheSessionToItsProject(t *testing.T) {
 				t.Parallel()
 				f := newGateFixture(t, false)
 				args := buildOpArgs(t, op, "", gateCall{project: contractTarget})
-				require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
+				if op == "ListMyProjects" {
+					// The platform's own read: held to the platform project,
+					// which the path does not name.
+					f.handler.platformProjectID = contractTarget
+				} else {
+					require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
+				}
 
 				err := callOperation(t, f.handler, op, args, caller.scope, token)
 

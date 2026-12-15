@@ -153,6 +153,8 @@ const REMOVALS_ON_A_WRITE_SCOPE = {
     "a null in setVariables removes a variable under variable.write, and whoever may overwrite a value can already destroy it",
   removeProjectPreview: "ends a preview early and keeps its deployments in the history",
   revokeRelease: "marks the release revoked and keeps it",
+  deleteTeamRole:
+    "takes a member's role and keeps the membership, under team_membership.write as setTeamRole changes it: whoever may give the role may take it",
   revokeUserConsents:
     "ends the user's grants and keeps the user, under the credential tier setUserPassword takes with user.write, since a password set ends the same grants",
 };
@@ -172,6 +174,8 @@ test("an operation that removes names its resource's own `.delete` scope", async
         path,
         method,
         id: item[method].operationId,
+        // A platform twin (ADR 101) carries its project operation's gate.
+        projectId: item[method]["x-zitadel-platform-of"] ?? item[method].operationId,
         scopes: item[method].security?.find((requirement) => requirement.oauth2)?.oauth2,
       })),
   );
@@ -194,7 +198,7 @@ test("an operation that removes names its resource's own `.delete` scope", async
   assert.ok(removals.length > 0, "found no operation that removes: the bundled document is stale");
   assert.deepEqual(
     removals
-      .filter((op) => !(op.id in REMOVALS_ON_A_WRITE_SCOPE) && !ownDelete(op))
+      .filter((op) => !(op.projectId in REMOVALS_ON_A_WRITE_SCOPE) && !ownDelete(op))
       .map((op) => `${op.id}: ${op.scopes.join(", ")}`),
     [],
     "operations that remove without their resource's own `.delete` scope",

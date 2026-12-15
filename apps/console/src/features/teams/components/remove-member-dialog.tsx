@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
+import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
 /**
@@ -24,6 +25,7 @@ export function RemoveMemberDialog({
   onOpenChange: (open: boolean) => void;
   onRemoved: () => void | Promise<void>;
 }) {
+  const projectId = useRequiredProjectScope();
   return (
     <ConfirmDialog
       open={open}
@@ -33,7 +35,7 @@ export function RemoveMemberDialog({
       action="Remove"
       fallback="Could not remove the member. Try again."
       onConfirm={async () => {
-        await api.deleteTeamMembership(team.id, user.id);
+        await api.deleteTeamMembership(projectId, team.id, user.id);
         toast.success(`${user.name} removed from ${team.name}`);
         await onRemoved();
       }}

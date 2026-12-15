@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
+
 	"github.com/zitadel/nextgen/internal/authz/compiler"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -204,6 +206,13 @@ type FlowDefinitionStatements interface {
 type CryptoKeyStatements interface {
 	Statements
 	GetEncryptionKey(ctx context.Context, filter database.Filter[domain.EncryptionKeyField]) (*domain.EncryptionKey, error)
+	// GetEncryptionKeyWithKEKs loads the encryption key matching (keyID, algorithm)
+	// together with the project's KEK rows in one query so cold crypter unwrapping
+	// needs no second round trip.
+	GetEncryptionKeyWithKEKs(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
+	// GetProjectEncryptionKeyWithKEKs loads the project's active encryption key
+	// for purpose together with the project's KEK rows in one query.
+	GetProjectEncryptionKeyWithKEKs(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
 	ListEncryptionKeys(ctx context.Context, opts *database.ListOptions[domain.EncryptionKeyField]) (*database.ListResult[*domain.EncryptionKey], error)
 	CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error
 	UpdateKey(ctx context.Context, id string, key string) error
@@ -243,6 +252,10 @@ type JSONSchemaStatements interface {
 	Statements
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
 	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
+	// sharing the object_type of schemaID in projectID, in a single query.
+	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
+	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error
 }
@@ -480,6 +493,17 @@ type DeploymentStatements interface {
 	// origins it still serves; a NoRowFoundError when it serves nothing,
 	// including after its preview expired.
 	GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error)
+	// GetLiveDeploymentWithRelease returns the deployment origin serves at now
+	// together with its release in one query.
+	GetLiveDeploymentWithRelease(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, *domain.Release, error)
+	// GetDeploymentWithRelease returns the named deployment together with its
+	// release in one query.
+	GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error)
+	// GetPrimaryRuntime returns the project, its newest primary deployment, and
+	// that deployment's release in one query. Deployment and release are nil when
+	// the project has no primary deployment; returns NoRowFoundError when the
+	// project does not exist.
+	GetPrimaryRuntime(ctx context.Context, projectID string) (*domain.Project, *domain.Deployment, *domain.Release, error)
 }
 
 type PreviewStatements interface {
@@ -547,6 +571,24 @@ type TeamMembershipStatements interface {
 	Statements
 	CreateTeamMembership(ctx context.Context, membership *domain.TeamMembership) error
 	GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error)
+	// LockActiveTeamMembership holds the user's active membership of the team
+	// until the transaction ends, so a role change and a removal of the
+	// membership take turns: a removal that overlaps waits for the commit and
+	// then revokes what it wrote. Postgres takes FOR UPDATE, so two role
+	// changes for the same member also wait for each other. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the user is no active
+	// member of the team.
+	LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error
+	// LockActiveTeamAdmins returns, in user id order, the active users who
+	// hold an unexpired team.admin on the team through an active membership,
+	// and how many active memberships the team has. Postgres locks those
+	// admins' memberships FOR UPDATE in that order, then reads the list again,
+	// so two changes that could each take the team's last other admin take
+	// turns and the second sees what the first did; callers take it before
+	// [TeamMembershipStatements.LockActiveTeamMembership]. SQLite holds the
+	// write lock from BEGIN IMMEDIATE, so its statements are plain reads.
+	LockActiveTeamAdmins(ctx context.Context, projectID, teamID string) (adminIDs []string, activeMembers int, err error)
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
 	// UpdateTeamMembershipStatus sets the membership's status. changed is false
@@ -649,7 +691,11 @@ type AuthAttemptStatements interface {
 	// other means (e.g. the user row was just created in the same transaction).
 	// An existing check row of the same type is overwritten and its challenge
 	// state cleared. Returns the check row's id for audit emits.
-	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
+	//
+	// userID is the user the factor belongs to. The write is guarded as
+	// AuthAttemptChallengeSucceeded's is, and a refusal returns a
+	// [*database.GuardError].
+	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (checkID string, err error)
 	// AddAuthAttemptFactor writes a verified factor like SetAuthAttemptFactor, but
 	// returns a [*database.UniqueError] when a verified factor of that type is
 	// already stored, and gives the row a new check id. It exists so the SSO bind
@@ -657,7 +703,19 @@ type AuthAttemptStatements interface {
 	// the bind can no longer succeed. After a refusal the caller must not use the
 	// transaction again: on Spanner the refused insert has already ended it.
 	AddAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
-	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error
+	// AuthAttemptChallengeSucceeded records the verified factor on the
+	// challenge challengeID; a challenge that was re-issued or replaced since
+	// returns ErrAuthAttemptStaleChallenge. userID is the user the proof was verified
+	// for. The write checks, atomically with itself, that the attempt's user
+	// still allows it, and returns a [*database.GuardError] when not:
+	//   - a user factor applies only while no other factor is verified on the
+	//     attempt, or the attempt's verified user is userID already;
+	//   - any other factor applies only while the attempt's verified user
+	//     factor names userID.
+	//
+	// The service decides on the attempt it read; these checks catch a
+	// concurrent write that read missed.
+	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error
 	AuthAttemptChallengeFailed(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error
 	// IssueSSOState upserts the attempt's single sso_callback row. It mints the check
 	// id when check.ID is empty and re-mints it on a re-issue, so a stale id cannot
@@ -707,6 +765,10 @@ type UniqueAttributeClaim struct {
 // UserQueryOptions carries EAV match/hydrate options for GetUser / ListUsers.
 // Column predicates stay in Filter / ListOptions.
 type UserQueryOptions struct {
+	// SkipAttributes omits attribute hydration completely. Callers that only
+	// need user headers (for example ID resolution) set it to avoid reading
+	// user_attributes rows.
+	SkipAttributes bool
 	// AttributeKeys limits hydrated EAV keys; empty means all attributes.
 	AttributeKeys []string
 	// Attributes, when non-empty, restricts to users matching all key/value pairs.
@@ -823,6 +885,14 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserForTeamCreate holds the user row until the transaction ends so
+	// that the teams one person creates are created one after the other: a
+	// second caller waits for the commit and then counts the first's team.
+	// Postgres takes FOR NO KEY UPDATE, which conflicts with itself and with
+	// LockUser but not with the lock a foreign key check takes; SQLite's
+	// statement is a plain read, as for LockUser. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUserForTeamCreate(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
 	// sessions and active memberships, and holds the rows until the
 	// transaction ends where the dialect locks rows. The caller holds the
@@ -1115,19 +1185,31 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	// GetPersonalTeamForUser resolves the user's earliest membership as the
-	// personal team and returns NoRowFoundError when that membership or its team
-	// is not active. It never falls back to a later membership: a deactivated
-	// personal team is not silently replaced by another team the user belongs to.
+	// GetPersonalTeamForUser resolves the user's personal team: the team
+	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
+	// decide it, so no team someone else adds the user to, or makes them admin
+	// of, can become it. It returns NoRowFoundError when that team or the
+	// user's membership of it is not active, and never falls back to another
+	// team: a deactivated personal team is not silently replaced.
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	// GetEarliestTeamMembership returns the same earliest membership
-	// GetPersonalTeamForUser resolves from, but regardless of its status and
-	// without joining the team. It exists to tell apart the two states
-	// GetPersonalTeamForUser deliberately collapses into NoRowFoundError:
-	// a user who holds no membership at all (NoRowFoundError here too) from one
-	// whose personal team is deactivated (a row with a non-active status).
+	// GetPersonalTeamMembership returns the user's membership of the team
+	// sign-in made for them, regardless of its status and without joining the
+	// team. It exists to tell apart the two states GetPersonalTeamForUser
+	// deliberately collapses into NoRowFoundError: a user with no personal
+	// team (NoRowFoundError here too) from one whose personal team or
+	// membership of it is not active (a row with a non-active status).
 	// Provisioning must create a team for the first and leave the second alone.
-	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	// AdoptPersonalTeam records userID as the owner of the team named
+	// teamName, the name reserved for their personal team, when it has no
+	// owner yet and they hold a membership of it in any status: a personal
+	// team made before teams recorded their owner. It returns
+	// NoRowFoundError when there is no such team.
+	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
+	// ReleasePersonalTeam clears userID as the owner of their personal team,
+	// when they have one: the team becomes an ordinary one. Deleting a user
+	// calls it, so no team stays guarded for an owner who is gone.
+	ReleasePersonalTeam(ctx context.Context, projectID, userID string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).
@@ -1276,10 +1358,11 @@ type AuthzMembershipEdgeStatements interface {
 	UpsertAuthzMembershipEdge(ctx context.Context, edge *domain.AuthzMembershipEdge) error
 	GetAuthzMembershipEdge(ctx context.Context, key domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)
 	ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error)
-	// HasActiveTeamMember reports whether the team of projectID has a
-	// membership edge whose user is active in projectID: an owning team
-	// without one is ownerless (ADR 054 §8).
-	HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error)
+	// HasActiveTeamAdmin reports whether the team of projectID has an admin
+	// (an unrevoked, unexpired team.admin) who is an active user of
+	// projectID: a team that holds a project without one is ownerless
+	// (ADR 099 §2).
+	HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error)
 	DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error
 	DeleteAuthzMembershipEdgesForTeamDeactivate(ctx context.Context, projectID, teamID string) error
 }
@@ -1393,6 +1476,8 @@ type JobStatements interface {
 type EventStatements interface {
 	Statements
 	InsertEvent(ctx context.Context, event *domain.Event) error
+	// InsertEvents persists a batch of events atomically (all or none).
+	InsertEvents(ctx context.Context, events []*domain.Event) error
 	GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error)
 	ListEvents(ctx context.Context, filter *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error)
 	// ScanEvents reads the rows of one index range, within, in its order and

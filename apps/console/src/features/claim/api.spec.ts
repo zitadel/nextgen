@@ -3,12 +3,14 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSessionForTesting, fetchSession, sessionPage } from "@/auth/session";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { makeTestSession } from "@/test/session.fixture";
 import { completeProjectClaim } from "./api";
 import { server } from "@/test/msw";
 
 beforeEach(() => {
   _resetSessionForTesting();
+  _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
   vi.spyOn(sessionPage, "reload").mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -24,8 +26,10 @@ describe("completeProjectClaim", () => {
     let tokenReads = 0;
     const sent: Array<string | null> = [];
     server.use(
-      http.get("*/sessions/me", () => HttpResponse.json(makeTestSession({ user_id: "user_a" }))),
-      http.get("*/sessions/me/csrf", () => {
+      http.get("*/projects/:project_id/sessions/me", () =>
+        HttpResponse.json(makeTestSession({ user_id: "user_a" })),
+      ),
+      http.get("*/projects/:project_id/sessions/me/csrf", () => {
         tokenReads += 1;
         return tokenReads === 1
           ? HttpResponse.json({ code: "internal", message: "no" }, { status: 500 })

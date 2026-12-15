@@ -7,6 +7,7 @@ import (
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -148,14 +149,14 @@ func (h *Handler) QueryProjects(ctx context.Context, req *api.QueryProjectsReque
 // authorization, so a caller with no grants gets an empty page rather than a 403.
 // A platform operator can act on every project of the deployment, so the answer
 // is all of them, listed and searched like anyone's (ADR 075 §6). The session
-// is held to project_id when the caller names one (requireSelf).
+// is the platform project's: the people who manage projects sign in there.
 func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsParams) (api.ListMyProjectsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, h.platformProjectID)
 	if err != nil {
 		return nil, err
 	}
 	scope, _ := GetScopeContext(ctx)
-	operator, err := h.platformOperator(ctx, scope)
+	operator, err := h.platformReader(ctx, resolver.New(), scope)
 	if err != nil {
 		return nil, err
 	}

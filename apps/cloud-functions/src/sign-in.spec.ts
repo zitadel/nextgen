@@ -14,13 +14,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-// Where the server answers the flow operations: `/flows`, and until 1.0.0 the
-// old `/flow` (root ADR 077 §4). Every check holds for both.
-const collections = ["/flows", "/flow"];
+// Where the server answers the flow operations: the platform's own and each
+// project's (root ADR 101). Every check holds for both.
+const collections = ["/platform/flows", "/projects/proj_1/flows"];
 
 describe("the sign-in widget's calls", () => {
   it("knows the collections the server answers the flow operations at", () => {
-    expect([...FLOW_COLLECTIONS]).toEqual(collections);
+    expect([...FLOW_COLLECTIONS]).toEqual(["/platform/flows", "/projects/*/flows"]);
   });
 
   describe.each(collections)("at %s", (collection) => {
@@ -47,6 +47,8 @@ describe("the sign-in widget's calls", () => {
       `/api/v1/api/v1${collection}`,
       `/api/v2${collection}`,
       `/api/v1${collection.slice(1)}`,
+      `/api/v1${collection}/flw_1/submit/x`,
+      `/api/v1/x${collection}`,
     ])("does not take %s for a flow write", (path) => {
       expect(isFlowWrite("POST", path)).toBe(false);
     });
@@ -90,7 +92,7 @@ describe("the sign-in widget's calls", () => {
     });
 
     it.each([
-      `/cloud/zitadel/api/v1/%66low${collection.slice("/flow".length)}`,
+      `/cloud/zitadel/api/v1${collection.replace("/flows", "/%66lows")}`,
       `/cloud/zitadel/api/v1${collection}/flw_1/%73ubmit`,
       `/cloud/zitadel/api/v1${collection}/`,
       `/cloud/zitadel/api/v1/${collection}`,
@@ -109,14 +111,14 @@ describe("the sign-in widget's calls", () => {
     });
   });
 
-  // `/flow%73` is the server's `/flows`: the escape that would turn the old
-  // collection's name into the new one is refused like any other.
-  it("refuses an escaped letter that spells the new collection from the old", async () => {
+  // `/platform%2Fflows` is one escaped segment the server could decode into
+  // the platform's flows: refused like any other escape.
+  it("refuses an escaped slash that spells the platform's flows", async () => {
     const verdict = vi.fn(human);
     const upstream = vi.fn();
     vi.stubGlobal("fetch", upstream);
     const answer = await forwardSignIn(
-      new Request("https://cloud.example/cloud/zitadel/api/v1/flow%73", {
+      new Request("https://cloud.example/cloud/zitadel/api/v1/platform%2Fflows", {
         method: "POST",
         body: "{}",
       }),
@@ -137,48 +139,53 @@ describe("the sign-in widget's calls", () => {
 
   it("has BotID's client mark both writes on each collection", () => {
     expect(FLOW_WRITES).toEqual([
-      { method: "POST", path: "/cloud/zitadel/api/v1/flows" },
-      { method: "POST", path: "/cloud/zitadel/api/v1/flows/*/submit" },
-      { method: "POST", path: "/cloud/zitadel/api/v1/flow" },
-      { method: "POST", path: "/cloud/zitadel/api/v1/flow/*/submit" },
+      { method: "POST", path: "/cloud/zitadel/api/v1/platform/flows" },
+      { method: "POST", path: "/cloud/zitadel/api/v1/platform/flows/*/submit" },
+      { method: "POST", path: "/cloud/zitadel/api/v1/projects/*/flows" },
+      { method: "POST", path: "/cloud/zitadel/api/v1/projects/*/flows/*/submit" },
     ]);
   });
 
-  // Collections whose names only start as a flow collection's does: the
-  // server takes neither for one, so neither is checked as one.
+  // Collections whose names only start as a flow collection's does, and the
+  // paths with no project in them that the server no longer answers: none
+  // starts a flow, so none is checked as one.
   it.each([
-    "/flow_definitions",
-    "/flow_definitions/flowdef_1/submit",
-    "/flowsx",
-    "/flowsx/flw_1/submit",
-    "/flowx",
-    "/flow-definitions",
-    "/flows_definitions",
-    "/flowss/flw_1/submit",
+    "/platform/flow_definitions",
+    "/platform/flow_definitions/flowdef_1/submit",
+    "/platform/flowsx",
+    "/platform/flowsx/flw_1/submit",
+    "/projects/proj_1/flow_definitions",
+    "/projects/proj_1/flowsx/flw_1/submit",
+    "/projects/flows",
+    "/projects/proj_1/x/flows",
+    "/flows",
+    "/flows/flw_1/submit",
+    "/flow",
   ])("does not take %s for a flow write, with or without the prefix", (path) => {
     expect(isFlowWrite("POST", path)).toBe(false);
     expect(isFlowWrite("POST", `/api/v1${path}`)).toBe(false);
   });
 
-  it.each(["/flow_definitions", "/flowsx", "/flowsx/flw_1/submit"])(
-    "forwards a POST to %s without asking for a verdict",
-    async (path) => {
-      const verdict = vi.fn(bot);
-      const upstream = vi.fn(async () => new Response("{}"));
-      vi.stubGlobal("fetch", upstream);
-      const answer = await forwardSignIn(
-        new Request(`https://cloud.example/cloud/zitadel/api/v1${path}`, {
-          method: "POST",
-          body: "{}",
-        }),
-        verdict,
-      );
-      expect(answer.status).toBe(200);
-      expect(verdict).not.toHaveBeenCalled();
-      const [url] = upstream.mock.calls[0] as unknown as [URL];
-      expect(url.href).toBe(`https://cloud.example/api/v1${path}`);
-    },
-  );
+  it.each([
+    "/platform/flow_definitions",
+    "/platform/flowsx",
+    "/projects/proj_1/flowsx/flw_1/submit",
+  ])("forwards a POST to %s without asking for a verdict", async (path) => {
+    const verdict = vi.fn(bot);
+    const upstream = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", upstream);
+    const answer = await forwardSignIn(
+      new Request(`https://cloud.example/cloud/zitadel/api/v1${path}`, {
+        method: "POST",
+        body: "{}",
+      }),
+      verdict,
+    );
+    expect(answer.status).toBe(200);
+    expect(verdict).not.toHaveBeenCalled();
+    const [url] = upstream.mock.calls[0] as unknown as [URL];
+    expect(url.href).toBe(`https://cloud.example/api/v1${path}`);
+  });
 
   it("forwards to the server's own path with the cookie, and hands back what it set", async () => {
     const upstream = vi.fn(
@@ -190,7 +197,7 @@ describe("the sign-in widget's calls", () => {
     );
     vi.stubGlobal("fetch", upstream);
     const answer = await forwardSignIn(
-      new Request("https://cloud.example/cloud/zitadel/api/v1/flows/flw_1/submit?x=1", {
+      new Request("https://cloud.example/cloud/zitadel/api/v1/platform/flows/flw_1/submit?x=1", {
         method: "POST",
         headers: { cookie: "__Host-zitadel_session=old", origin: "https://cloud.example" },
         body: "{}",
@@ -198,7 +205,7 @@ describe("the sign-in widget's calls", () => {
       human,
     );
     const [url, init] = upstream.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(url.href).toBe("https://cloud.example/api/v1/flows/flw_1/submit?x=1");
+    expect(url.href).toBe("https://cloud.example/api/v1/platform/flows/flw_1/submit?x=1");
     expect(new Headers(init.headers).get("cookie")).toBe("__Host-zitadel_session=old");
     expect(answer.headers.getSetCookie()).toEqual(["__Host-zitadel_session=new; Path=/; Secure"]);
   });
@@ -264,14 +271,14 @@ describe("the sign-in widget's calls", () => {
     const upstream = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", upstream);
     await forwardSignIn(
-      new Request("http://localhost:5180/cloud/zitadel/api/v1/flows", {
+      new Request("http://localhost:5180/cloud/zitadel/api/v1/platform/flows", {
         method: "POST",
         body: "{}",
       }),
       human,
     );
     const [url] = upstream.mock.calls[0] as unknown as [URL];
-    expect(url.href).toBe("http://localhost:8094/api/v1/flows");
+    expect(url.href).toBe("http://localhost:8094/api/v1/platform/flows");
   });
 });
 

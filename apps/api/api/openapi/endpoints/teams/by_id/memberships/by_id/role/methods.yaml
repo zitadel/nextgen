@@ -1,0 +1,180 @@
+get:
+  operationId: getTeamRole
+  x-zitadel-availability: both
+  summary: Get a team member's role
+  description: |
+    Returns the role a member holds on a team, or `404 team.role_not_found`
+    when they hold none: membership alone gives nothing
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
+    A user who is no active member of the team answers
+    `404 team.member_not_found`.
+
+    The caller needs to read the team.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../../components/parameters/team-id-path.yaml
+    - $ref: ../../../../../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The member's role on the team.
+      content:
+        application/json:
+          schema:
+            $ref: team-role.yaml
+    '401':
+      $ref: ../../../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/getTeamRole-forbidden.yaml
+      description: Insufficient permissions.
+    '404':
+      $ref: errors/getTeamRole-not-found.yaml
+      description: The team is unknown, the user is no active member of it, or holds no role on it.
+    '500':
+      $ref: ../../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../../../../../components/responses/bad-request-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../../components/error-details.yaml
+put:
+  operationId: setTeamRole
+  x-zitadel-availability: both
+  summary: Set a team member's role
+  description: |
+    Gives an active member of a team `admin`, `editor` or `viewer` on the
+    team, in place of the role they held there
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).
+    A role on a team holds on every project the team holds.
+
+    The caller needs the `admin` role on the team or on the team's project. A
+    platform admin holds both. On the deployment's platform project, a team
+    that holds a project is changed by its admins and platform admins only
+    (`403 team.permission_denied`, reason `team_admins_only`).
+
+    The request is idempotent: setting the role a member holds answers `200`
+    with it and changes nothing. A change revokes the old role assignment and
+    makes a new one, with a `role_assignment.deleted` and a
+    `role_assignment.created` event.
+
+    A user who is not an active member of the team answers
+    `404 team.member_not_found`: add them with `createTeamMembership` first.
+    Taking `admin` from the last active admin of a team that holds a project
+    answers `409 proj.last_owner`, which names those projects: make another
+    member the team's admin first.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../../components/parameters/team-id-path.yaml
+    - $ref: ../../../../../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.write
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: set-team-role-request.yaml
+  responses:
+    '200':
+      description: The member holds the role on the team.
+      content:
+        application/json:
+          schema:
+            $ref: team-role.yaml
+    '400':
+      $ref: errors/setTeamRole-bad-request.yaml
+      description: The provided input was not valid.
+    '401':
+      $ref: ../../../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/setTeamRole-forbidden.yaml
+      description: Insufficient permissions.
+    '404':
+      $ref: errors/setTeamRole-not-found.yaml
+      description: The team is unknown, or the user is not an active member of it.
+    '409':
+      $ref: errors/setTeamRole-conflict.yaml
+      description: The change would leave a team that holds a project without an active admin.
+    '500':
+      $ref: ../../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../../components/error-details.yaml
+delete:
+  operationId: deleteTeamRole
+  x-zitadel-availability: both
+  summary: Delete a team member's role
+  description: |
+    Takes a member's role on a team away; they stay a member, which gives
+    nothing on the team's projects
+    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
+
+    The caller needs what `setTeamRole` needs. The request is idempotent: a
+    member who holds no role answers `204` and changes nothing. A change
+    sends a `role_assignment.deleted` event. Taking `admin` from the last
+    active admin of a team that holds a project answers `409 proj.last_owner`.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../../components/parameters/team-id-path.yaml
+    - $ref: ../../../../../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.write
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The user holds no role on the team.
+    '400':
+      $ref: errors/deleteTeamRole-bad-request.yaml
+      description: The provided input was not valid.
+    '401':
+      $ref: ../../../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/deleteTeamRole-forbidden.yaml
+      description: Insufficient permissions.
+    '404':
+      $ref: errors/deleteTeamRole-not-found.yaml
+      description: The team is unknown, or the user is unknown or belongs to another project.
+    '409':
+      $ref: errors/deleteTeamRole-conflict.yaml
+      description: The change would leave a team that holds a project without an active admin.
+    '500':
+      $ref: ../../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../../components/error-details.yaml

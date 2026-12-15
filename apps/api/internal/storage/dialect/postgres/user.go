@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
+	"github.com/zitadel/nextgen/internal/storage/dialect/compare"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
 )
@@ -107,18 +109,30 @@ FROM unnest(
 
 	userQuery = `SELECT ` + userColumns + ` FROM zitadel_nextgen.users`
 
-	// userAttributesColumn selects a single user's attributes in the same
-	// statement as its header row so GetUser takes one round trip.
-	userAttributesColumn = `COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
-		` WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id), '[]'::json)`
+	// userPageOpen and userPageOpenEnd frame the window that numbers the page's
+	// rows: writeUserPageOpen puts the page's own order between them, so the
+	// numbering does not rest on the window seeing rows in input order.
+	userPageOpen    = `WITH page AS MATERIALIZED (SELECT _p.*, ROW_NUMBER() OVER (`
+	userPageOpenEnd = `) AS _ord FROM (`
+	userPageClose   = `) _p) SELECT p.project_id, p.schema_url, p.id, p.lifecycle_owner_team_id, p.status, p.created_at, p.updated_at, `
 
-	// userWithAttributesQuery reads users with every attribute inline.
-	// userWithKeyedAttributesSelect and userWithKeyedAttributesFrom frame the
-	// same read limited to some attribute keys: the key array goes between them.
-	userWithAttributesQuery       = `SELECT ` + userColumns + `, ` + userAttributesColumn + ` FROM zitadel_nextgen.users`
-	userWithKeyedAttributesSelect = `SELECT ` + userColumns + `, COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
-		` WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id AND ua.key = ANY(`
-	userWithKeyedAttributesFrom = `::text[])), '[]'::json) FROM zitadel_nextgen.users`
+	userPageAllAttrsExpr = `COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
+		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id), '[]'::json)`
+	userPageKeyedAttrsOpen = `COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
+		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id AND ua.key = ANY(`
+	userPageKeyedAttrsClose = `::text[])), '[]'::json)`
+
+	// userPageTeamsOpen renders each membership's timestamps as RFC 3339 in UTC:
+	// json_build_object would write a timestamptz in the session's TimeZone, and
+	// decoding the JSON bypasses the pool's UTC scan location.
+	userPageTeamsOpen = `, COALESCE((SELECT json_agg(json_build_object('team_id', sub.team_id, 'team_name', sub.name, 'status', sub.status, 'created_at', to_char(sub.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'updated_at', to_char(sub.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) ORDER BY sub.name, sub.team_id) FROM (SELECT m.team_id, t.name, m.status, m.created_at, m.updated_at FROM zitadel_nextgen.team_memberships m JOIN zitadel_nextgen.teams t ON t.project_id = m.project_id AND t.id = m.team_id WHERE m.project_id = p.project_id AND m.user_id = p.id AND m.status = ANY(`
+	userPageTeamsMid  = `::text[]) ORDER BY t.name, m.team_id LIMIT `
+	userPageTeamsEnd  = `) sub), '[]'::json)`
+
+	userPageOwnerCols = `, ot.id, ot.name, ot.status, ot.created_at, ot.updated_at`
+	userPageFrom      = ` FROM page p`
+	userPageOwnerJoin = ` LEFT JOIN zitadel_nextgen.teams ot ON ot.project_id = p.project_id AND ot.id = p.lifecycle_owner_team_id`
+	userPageOrder     = ` ORDER BY p._ord`
 
 	// userSearchIndexArm opens one range of a user search across projects,
 	// which carries the project and property its rows answer for.
@@ -202,7 +216,11 @@ WHERE project_id = $1 AND user_id = $2
 	// no session or membership naming the user is written until the delete
 	// commits.
 	lockUserForDeleteStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
-	lockUserSessionsStmt  = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
+	// FOR NO KEY UPDATE conflicts with itself, so a person's team creates
+	// take turns, and not with the FOR KEY SHARE a foreign key check takes,
+	// so sessions and memberships naming the user are still written.
+	lockUserForTeamCreateStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR NO KEY UPDATE`
+	lockUserSessionsStmt      = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
 	// Lock every membership row, including already-removed ones: a concurrent
 	// AddMember can reactivate a removed membership, and that status-only
 	// update must wait for this lock so DeleteUserByID either records the
@@ -407,8 +425,8 @@ func (us userStatements) GetTakenUniqueAttributeKeys(ctx context.Context, projec
 
 // GetUser implements [service.UserStatements].
 // By-id lookup is compileRead-shaped (#839): it skips the #838 list tripwire
-// and reads the user's attributes inline in the same statement so a single-user
-// read takes one round trip when teams and owner team are not requested.
+// GetUser implements [service.UserStatements]. It reads the user header,
+// attributes, and any requested teams or lifecycle owner team in one round trip.
 func (us userStatements) GetUser(ctx context.Context, filter database.Filter[domain.UserField], opts service.UserQueryOptions) (*domain.User, error) {
 	if opts.Search != nil {
 		result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
@@ -426,23 +444,19 @@ func (us userStatements) GetUser(ctx context.Context, filter database.Filter[dom
 	}
 
 	var compiler statementCompiler
-	if len(opts.AttributeKeys) == 0 {
-		compiler.WriteString(userWithAttributesQuery)
-	} else {
-		compiler.WriteString(userWithKeyedAttributesSelect)
-		compiler.WriteArg(opts.AttributeKeys)
-		compiler.WriteString(userWithKeyedAttributesFrom)
-	}
+	writeUserPageOpen(&compiler, database.OrderBy[domain.UserField]{})
+	compiler.WriteString(userQuery)
 	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
 	}
 	compileLimit(&compiler, 2)
+	writeUserPageHydration(&compiler, opts)
 
 	rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	users, err := pgx.CollectRows(rows, scanUserWithAttributes)
+	users, err := pgx.CollectRows(rows, makeHydratedUserScanner(opts))
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -450,25 +464,7 @@ func (us userStatements) GetUser(ctx context.Context, filter database.Filter[dom
 	case 0:
 		return nil, wrapError(pgx.ErrNoRows)
 	case 1:
-		user := users[0]
-		if opts.IncludeTeams || opts.IncludeLifecycleOwnerTeam {
-			groups := []v2user.ProjectGroup{{
-				ProjectID: user.ProjectID,
-				IDs:       []string{user.ID},
-				ByID:      map[string]*domain.User{user.ID: user},
-			}}
-			if opts.IncludeTeams {
-				if err := us.hydrateUserTeams(ctx, groups, opts); err != nil {
-					return nil, err
-				}
-			}
-			if opts.IncludeLifecycleOwnerTeam {
-				if err := us.hydrateUserOwnerTeams(ctx, groups); err != nil {
-					return nil, err
-				}
-			}
-		}
-		return user, nil
+		return users[0], nil
 	default:
 		return nil, wrapError(pgx.ErrTooManyRows)
 	}
@@ -546,6 +542,7 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 			return us.searchUsers(ctx, readFilter, filter.Pagination, opts, limit)
 		}
 		var compiler statementCompiler
+		writeUserPageOpen(&compiler, filter.Pagination.OrderBy)
 		compiler.WriteString(userQuery)
 		hasWhere, err := writeUserQueryBody(&compiler, readFilter, opts)
 		if err != nil {
@@ -555,22 +552,25 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 
 		compileOrderBy(&compiler, filter.Pagination.OrderBy, userSchema)
 		compileLimit(&compiler, limit)
+		writeUserPageHydration(&compiler, opts)
 
 		rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
 		if err != nil {
 			return nil, wrapError(err)
 		}
-		headers, err := pgx.CollectRows(rows, scanUserHeader)
+		items, err := pgx.CollectRows(rows, makeHydratedUserScanner(opts))
 		if err != nil {
 			return nil, wrapError(err)
 		}
-		return headers, nil
+		return items, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := us.hydrateUsers(ctx, users, opts); err != nil {
-		return nil, err
+	if opts.Search != nil {
+		if err := us.hydrateUsers(ctx, users, opts); err != nil {
+			return nil, err
+		}
 	}
 
 	return &database.ListResult[*domain.User]{
@@ -765,6 +765,12 @@ func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userI
 	return wrapError(us.client.QueryRow(ctx, lockUserForDeleteStmt, projectID, userID).Scan(&locked))
 }
 
+// LockUserForTeamCreate implements [service.UserStatements].
+func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserForTeamCreateStmt, projectID, userID).Scan(&locked))
+}
+
 // LockUserAccess implements [service.UserStatements]. The caller holds the
 // user row through LockUserForDelete.
 func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
@@ -836,31 +842,33 @@ func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User,
 	groups := v2user.GroupByProject(users)
 	defer v2user.FillRepeats(groups)
 
-	for _, group := range groups {
-		rows, err := us.client.Query(ctx, userAttributesByIDsQuery, group.ProjectID, group.IDs, attrKeys)
-		if err != nil {
-			return wrapError(err)
-		}
-		_, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (struct{}, error) {
-			var userID string
-			var key domain.AttributeKey
-			var value []byte
-			if err := row.Scan(&userID, &key, &value); err != nil {
-				return struct{}{}, err
+	if !opts.SkipAttributes {
+		for _, group := range groups {
+			rows, err := us.client.Query(ctx, userAttributesByIDsQuery, group.ProjectID, group.IDs, attrKeys)
+			if err != nil {
+				return wrapError(err)
 			}
-			user, ok := group.ByID[userID]
-			if !ok {
+			_, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (struct{}, error) {
+				var userID string
+				var key domain.AttributeKey
+				var value []byte
+				if err := row.Scan(&userID, &key, &value); err != nil {
+					return struct{}{}, err
+				}
+				user, ok := group.ByID[userID]
+				if !ok {
+					return struct{}{}, nil
+				}
+				var val any
+				if err := json.Unmarshal(value, &val); err != nil {
+					return struct{}{}, fmt.Errorf("decode attribute value for %q: %w", key, err)
+				}
+				user.Attributes = append(user.Attributes, domain.Attribute{Key: key, Value: val})
 				return struct{}{}, nil
+			})
+			if err != nil {
+				return wrapError(err)
 			}
-			var val any
-			if err := json.Unmarshal(value, &val); err != nil {
-				return struct{}{}, fmt.Errorf("decode attribute value for %q: %w", key, err)
-			}
-			user.Attributes = append(user.Attributes, domain.Attribute{Key: key, Value: val})
-			return struct{}{}, nil
-		})
-		if err != nil {
-			return wrapError(err)
 		}
 	}
 
@@ -949,23 +957,144 @@ func (us userStatements) hydrateUserOwnerTeams(ctx context.Context, groups []v2u
 	return nil
 }
 
+// writeUserPageOpen opens the page CTE with a window ordered like the inner
+// query, so _ord, and the cursor read from the page's last row, follow the
+// page's order by definition. The order names plain users columns only
+// (EnsureOrderable refuses the computed ones), which the inner select carries.
+func writeUserPageOpen(compiler *statementCompiler, orderBy database.OrderBy[domain.UserField]) {
+	compiler.WriteString(userPageOpen)
+	for i, column := range orderBy.Columns {
+		if i == 0 {
+			compiler.WriteString("ORDER BY ")
+		} else {
+			compiler.WriteString(", ")
+		}
+		compiler.WriteString("_p.")
+		compiler.WriteString(userSchema.SQLName(column))
+		if orderBy.Direction == database.OrderDesc {
+			compiler.WriteString(" DESC")
+		}
+		compare.WriteNullsOrder(compiler, column, orderBy.Direction, userSchema)
+	}
+	compiler.WriteString(userPageOpenEnd)
+}
+
+func writeUserPageHydration(compiler *statementCompiler, opts service.UserQueryOptions) {
+	compiler.WriteString(userPageClose)
+	switch {
+	case opts.SkipAttributes:
+		compiler.WriteString("'[]'::json")
+	case len(opts.AttributeKeys) == 0:
+		compiler.WriteString(userPageAllAttrsExpr)
+	default:
+		compiler.WriteString(userPageKeyedAttrsOpen)
+		compiler.WriteArg(opts.AttributeKeys)
+		compiler.WriteString(userPageKeyedAttrsClose)
+	}
+	if opts.IncludeTeams {
+		limit := opts.TeamsLimit
+		if limit <= 0 {
+			limit = service.DefaultUserTeamsLimit
+		}
+		compiler.WriteString(userPageTeamsOpen)
+		compiler.WriteArg(v2user.MembershipStatusStrings())
+		compiler.WriteString(userPageTeamsMid)
+		compiler.WriteArg(limit + 1)
+		compiler.WriteString(userPageTeamsEnd)
+	}
+	if opts.IncludeLifecycleOwnerTeam {
+		compiler.WriteString(userPageOwnerCols)
+	}
+	compiler.WriteString(userPageFrom)
+	if opts.IncludeLifecycleOwnerTeam {
+		compiler.WriteString(userPageOwnerJoin)
+	}
+	compiler.WriteString(userPageOrder)
+}
+
+type embeddedUserTeam struct {
+	TeamID    string    `json:"team_id"`
+	TeamName  string    `json:"team_name"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func makeHydratedUserScanner(opts service.UserQueryOptions) func(pgx.CollectableRow) (*domain.User, error) {
+	teamsLimit := opts.TeamsLimit
+	if teamsLimit <= 0 {
+		teamsLimit = service.DefaultUserTeamsLimit
+	}
+	return func(row pgx.CollectableRow) (*domain.User, error) {
+		u := new(domain.User)
+		var (
+			rawAttrs                        []byte
+			rawTeams                        []byte
+			ownerID, ownerName, ownerStatus *string
+			ownerCreatedAt, ownerUpdatedAt  *time.Time
+		)
+		more := make([]any, 0, 7)
+		more = append(more, &rawAttrs)
+		if opts.IncludeTeams {
+			more = append(more, &rawTeams)
+		}
+		if opts.IncludeLifecycleOwnerTeam {
+			more = append(more, &ownerID, &ownerName, &ownerStatus, &ownerCreatedAt, &ownerUpdatedAt)
+		}
+		if err := scanUserColumns(row, u, more...); err != nil {
+			return nil, err
+		}
+		if !opts.SkipAttributes {
+			attrs, err := v2user.DecodeAttributes(rawAttrs)
+			if err != nil {
+				return nil, err
+			}
+			u.Attributes = attrs
+		}
+		if opts.IncludeTeams {
+			var decoded []embeddedUserTeam
+			if len(rawTeams) > 0 {
+				if err := json.Unmarshal(rawTeams, &decoded); err != nil {
+					return nil, fmt.Errorf("decode user teams: %w", err)
+				}
+			}
+			if len(decoded) > teamsLimit {
+				u.TeamsTruncated = true
+				decoded = decoded[:teamsLimit]
+			}
+			u.Teams = make([]domain.UserTeam, len(decoded))
+			for i, t := range decoded {
+				u.Teams[i] = domain.UserTeam{
+					ProjectID: u.ProjectID,
+					UserID:    u.ID,
+					TeamID:    t.TeamID,
+					TeamName:  t.TeamName,
+					Status:    domain.MembershipStatus(t.Status),
+					CreatedAt: t.CreatedAt,
+					UpdatedAt: t.UpdatedAt,
+				}
+			}
+		}
+		if opts.IncludeLifecycleOwnerTeam {
+			u.LifecycleOwnerTeamLoaded = true
+			if ownerID != nil {
+				u.LifecycleOwnerTeam = &domain.Team{
+					ProjectID: u.ProjectID,
+					ID:        *ownerID,
+					Name:      *ownerName,
+					Status:    domain.TeamStatus(*ownerStatus),
+					CreatedAt: *ownerCreatedAt,
+					UpdatedAt: *ownerUpdatedAt,
+				}
+			}
+		}
+		return u, nil
+	}
+}
+
 func scanUserHeader(row pgx.CollectableRow) (*domain.User, error) {
 	u := new(domain.User)
 	return u, scanUserColumns(row, u)
-}
-
-func scanUserWithAttributes(row pgx.CollectableRow) (*domain.User, error) {
-	u := new(domain.User)
-	var rawAttrs []byte
-	if err := scanUserColumns(row, u, &rawAttrs); err != nil {
-		return nil, err
-	}
-	attrs, err := v2user.DecodeAttributes(rawAttrs)
-	if err != nil {
-		return nil, err
-	}
-	u.Attributes = attrs
-	return u, nil
 }
 
 // scanUserSearchHeader scans a search read's row: the user header, then the

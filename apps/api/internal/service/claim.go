@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -94,7 +95,8 @@ type claimStatements interface {
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
 	InsertEvent(ctx context.Context, event *domain.Event) error
 }
@@ -128,9 +130,9 @@ func (s *claimService) noPersonalTeamErr(ctx context.Context, stmts claimStateme
 // noPersonalTeamErr says. Creating a project for a person refuses the same
 // way a claim does, since it attaches the project to the same team.
 func personalTeamRefusal(ctx context.Context, stmts interface {
-	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
 }, platformProjectID, userID string) error {
-	membership, err := stmts.GetEarliestTeamMembership(ctx, platformProjectID, userID)
+	membership, err := stmts.GetPersonalTeamMembership(ctx, platformProjectID, userID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrClaimNoPersonalTeam()
@@ -141,6 +143,27 @@ func personalTeamRefusal(ctx context.Context, stmts interface {
 		return domain.ErrClaimNoPersonalTeam()
 	}
 	return domain.ErrPersonalTeamNotActive(membership.Status.String())
+}
+
+// requirePersonalTeamAdmin refuses attaching a project to the team
+// GetPersonalTeamForUser resolved unless userID is its admin (ADR 099 §2).
+// The owner keeps admin on their personal team unless a platform admin takes
+// it, and then the team's projects are its admins', not theirs to add to.
+func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
+	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
+}, platformProjectID, teamID, userID string) error {
+	held, err := stmts.ListAuthzAssignments(ctx, platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	if slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
+	}) {
+		return nil
+	}
+	return domain.ErrClaimNoPersonalTeam().WithMessage(
+		"The user is not the admin of their first team in the platform project, which would hold the project. Ask one of its admins to make them an admin of it.")
 }
 
 // NewClaimService builds the claim service. platformProjectID is the project
@@ -319,6 +342,9 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			}
 			return err
 		}
+		if err := requirePersonalTeamAdmin(ctx, stmts, s.platformProjectID, team.ID, userID); err != nil {
+			return err
+		}
 		// Single-use guard: the pending→completed UPDATE serializes concurrent
 		// completes of the same challenge; the loser sees no row and gets 410.
 		if err := stmts.MarkChallengeCompleted(ctx, projectID, challengeIDHash); err != nil {
@@ -335,7 +361,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		// the grantor columns are reserved for delegations by a schema CHECK.
 		actorType := domain.EventActorTypeHuman
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeAuthzGranted,
+			Type:       domain.EventTypeRoleAssignmentCreated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  asgn.ProjectID,
 			EntityType: "authz_assignment",
@@ -343,10 +369,10 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			UserID:     asgn.PrincipalUserID(),
 			ActorID:    &userID,
 			ActorType:  &actorType,
-			Payload: domain.AuthzGrantedPayload{
+			Payload: domain.RoleAssignmentCreatedPayload{
 				PrincipalType: asgn.PrincipalType.String(),
 				PrincipalID:   asgn.PrincipalID,
-				Relation:      asgn.Relation,
+				Role:          asgn.Relation,
 			},
 		}); err != nil {
 			return err

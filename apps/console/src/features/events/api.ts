@@ -27,8 +27,7 @@ export async function listProjectEvents(
   search: EventsSearch,
   page: { createdAfter?: string; pageToken?: string } = {},
 ): Promise<EventPage> {
-  const answer = await api.listEvents({
-    project_id: projectId,
+  const answer = await api.listEvents(projectId, {
     ...eventsQuery(search, page.createdAfter),
     limit: LIST_PAGE_SIZE,
     page_token: page.pageToken,
@@ -49,10 +48,8 @@ export async function listNewerEvents(
   page: { createdAfter: string; pageToken?: string },
 ): Promise<EventPage> {
   const query = eventsQuery(search);
-  const answer = await api.listEvents({
-    project_id: projectId,
-    ...query,
-    // The later of the two starts: the list's own range may begin after the
+  const answer = await api.listEvents(projectId, {
+    ...query, // The later of the two starts: the list's own range may begin after the
     // newest event it holds, when it holds none.
     created_after:
       query.created_after && query.created_after > page.createdAfter
@@ -83,8 +80,7 @@ export async function listRequestEvents(
   projectId: string,
   requestId: string,
 ): Promise<EventTimeline> {
-  const answer = await api.listEvents({
-    project_id: projectId,
+  const answer = await api.listEvents(projectId, {
     request_id: requestId,
     order: "asc",
     limit: TIMELINE_EVENTS_LIMIT,
@@ -99,8 +95,7 @@ export async function listRequestEvents(
  * flow index; `more` says the flow holds others.
  */
 export async function listFlowEvents(projectId: string, flowId: string): Promise<EventTimeline> {
-  const answer = await api.listEvents({
-    project_id: projectId,
+  const answer = await api.listEvents(projectId, {
     flow_id: flowId,
     order: "asc",
     limit: TIMELINE_EVENTS_LIMIT,
@@ -110,7 +105,7 @@ export async function listFlowEvents(projectId: string, flowId: string): Promise
 
 /** One event of the project. An id the project does not hold is a 404. */
 export function getProjectEvent(projectId: string, eventId: string): Promise<ProjectEvent> {
-  return api.getEvent(eventId, { project_id: projectId });
+  return api.getEvent(projectId, eventId);
 }
 
 /**
@@ -119,10 +114,6 @@ export function getProjectEvent(projectId: string, eventId: string): Promise<Pro
  * so the page fills up to `limit` whenever the project has that many.
  */
 export async function listRecentEvents(projectId: string, limit: number): Promise<ProjectEvent[]> {
-  const answer = await api.listEvents({
-    project_id: projectId,
-    ...eventsQuery({ view: "audit" }),
-    limit,
-  });
+  const answer = await api.listEvents(projectId, { ...eventsQuery({ view: "audit" }), limit });
   return answer.events;
 }

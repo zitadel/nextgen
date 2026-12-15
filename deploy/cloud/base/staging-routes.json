@@ -196,7 +196,7 @@
       "service": "server"
     },
     {
-      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
+      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|role_assignments|idps|platform|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
       "matches": [
         {
           "full": "/auth_attempts"
@@ -235,16 +235,22 @@
           "prefix": "/flow_definitions/"
         },
         {
-          "full": "/grants"
+          "full": "/role_assignments"
         },
         {
-          "prefix": "/grants/"
+          "prefix": "/role_assignments/"
         },
         {
           "full": "/idps"
         },
         {
           "prefix": "/idps/"
+        },
+        {
+          "full": "/platform"
+        },
+        {
+          "prefix": "/platform/"
         },
         {
           "full": "/policies"

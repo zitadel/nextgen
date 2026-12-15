@@ -1,6 +1,7 @@
 import { type ApiOperation, operations } from "@zitadel/api/generated/operations";
 import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { Paging } from "@zitadel/api/runtime/paging";
+import { platformPath } from "@zitadel/api/runtime/platform";
 import { distance } from "fastest-levenshtein";
 
 import { ApiService } from "@/lib/backend/api-service";
@@ -300,7 +301,8 @@ export class Operation {
 
   /**
    * The URL a request for this operation goes to on `server`: the API under its
-   * prefix there, then the path the request filled in.
+   * prefix there, then the path the request filled in, on the platform's own
+   * path (`/platform/...`) when it names the platform project.
    *
    * @param server - The server's URL.
    * @param request - The request.
@@ -313,7 +315,7 @@ export class Operation {
       }),
     );
     const search = query.size > 0 ? `?${query}` : "";
-    return `${apiBaseUrl(server)}${request.path}${search}`;
+    return `${apiBaseUrl(server)}${platformPath(request.path)}${search}`;
   }
 
   /**
