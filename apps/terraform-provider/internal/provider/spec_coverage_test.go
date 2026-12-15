@@ -118,18 +118,18 @@ var apiCoverage = map[string]operationCoverage{
 	"deactivateTeam":       {},
 	"createTeamMembership": {sends: []string{"user_id"}},
 	"deleteTeamMembership": {},
-	"createGrant": {
-		sends: []string{"?project_id", "relation", "expires_at", "user", "user.user_id", "team", "team.team_id"},
+	"createRoleAssignment": {
+		sends: []string{"?project_id", "role", "expires_at", "user", "user.user_id", "team", "team.team_id"},
 		skips: map[string]string{
 			"user.identifier": "user_id names the user",
 			"team.name":       "team_id names the team",
 		},
 	},
-	"getGrant": {
+	"getRoleAssignment": {
 		sends: []string{"?project_id"},
 		skips: map[string]string{"?expand": "the resource reads the principal's ID only"},
 	},
-	"deleteGrant": {sends: []string{"?project_id"}},
+	"deleteRoleAssignment": {sends: []string{"?project_id"}},
 }
 
 // TestAPICoverage checks the provider against the API's spec: that every

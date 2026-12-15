@@ -17,11 +17,11 @@
  * below decides which). Nothing pins it on the client.
  *
  * The browser authenticates with the dev user's session cookie alone, as the
- * embedded console does (#1300); the dev user is granted admin on the seeded
+ * embedded console does (#1300); the dev user is assigned admin on the seeded
  * project below, which is what lets it see and manage that project. The
  * project secret, captured from `POST /projects` by the testkit's boot
  * contract (root ADR 053 §9), is used only here, server-side, to seed and to
- * write that grant — it never reaches the proxy or the browser. `--seed-only`
+ * write that role assignment — it never reaches the proxy or the browser. `--seed-only`
  * prints the variables for a separately-started dev server.
  *
  * The instance is ephemeral: each run gets a fresh database and re-seeds, so
@@ -185,7 +185,7 @@ try {
 }
 
 /**
- * The seeded accounts, for `scripts/dev-real-add-project.mts`: it grants one
+ * The seeded accounts, for `scripts/dev-real-add-project.mts`: it assigns a role to one
  * of them on another project and needs its id. Nothing else can hand that
  * over — the dev proxy holds no credential (#1300) and the project secret
  * stays in this process. Ids and emails only; overwritten on every run.
@@ -209,18 +209,18 @@ const api = apiBaseUrl(baseUrl);
  * Makes the dev account an admin of the seeded project.
  *
  * The console authenticates with the dev user's session cookie alone, so this
- * grant is what every screen reads through: without it the dev user sees "No
+ * role assignment is what every screen reads through: without it the dev user sees "No
  * projects" and every list answers 404. Skipped in claim mode, where claiming
  * is what is meant to produce the access. Best-effort: a failure is reported,
  * not fatal.
  */
-async function grantDevUserAdmin(userId: string): Promise<boolean> {
+async function assignDevUserAdmin(userId: string): Promise<boolean> {
   try {
     const query = new URLSearchParams({ project_id: projectId });
-    const response = await fetch(`${api}/grants?${query.toString()}`, {
+    const response = await fetch(`${api}/role_assignments?${query.toString()}`, {
       method: "POST",
       headers: { authorization: `Bearer ${projectSecret}`, "content-type": "application/json" },
-      body: JSON.stringify({ user: { user_id: userId }, relation: "admin" }),
+      body: JSON.stringify({ user: { user_id: userId }, role: "admin" }),
       signal: AbortSignal.timeout(5_000),
     });
     return response.ok;
@@ -230,9 +230,9 @@ async function grantDevUserAdmin(userId: string): Promise<boolean> {
 }
 
 const devUser = seeded[0];
-if (!claimMode && devUser && !(await grantDevUserAdmin(devUser.id))) {
+if (!claimMode && devUser && !(await assignDevUserAdmin(devUser.id))) {
   console.warn(
-    "[console-dev-real] could not grant the dev user admin on the project; the console will show no project and its lists will answer 404.",
+    "[console-dev-real] could not assign the dev user admin on the project; the console will show no project and its lists will answer 404.",
   );
 }
 
@@ -249,7 +249,7 @@ if (!claimMode && devUser && !(await grantDevUserAdmin(devUser.id))) {
  * with both set, so the user page shows a switch and a number field. The
  * client id and secret are `${{ VAR }}` references to placeholder variables
  * (`seedVariables`), so the connection renders but cannot complete a sign-in,
- * which nothing here asks of it. Best-effort, like the grant: a failure costs
+ * which nothing here asks of it. Best-effort, like the role assignment: a failure costs
  * the screen its data, not the instance.
  */
 const EMPLOYEE_EMAIL = "employee@zitadel.local";

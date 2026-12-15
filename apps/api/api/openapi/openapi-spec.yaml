@@ -134,11 +134,12 @@ tags:
       Previews are the preview URLs that are live. A deployment to a URL
       matching one of the project's preview patterns creates or renews its
       preview. These operations list previews and remove one before it expires.
-  - name: Grants
+  - name: Role assignments
     description: |
-      Grants give a user or a team the project.viewer, project.editor or
+      Role assignments give a user or a team the project.viewer, project.editor or
       project.admin role on a project. These operations create, get, query and
-      revoke grants. There is no operation to change a grant's role yet.
+      delete role assignments. There is no operation to change an assignment's
+      role yet.
   - name: Delegations
     description: |
       A delegation is one client's authority to act for one user, given by an
@@ -338,12 +339,12 @@ paths:
     $ref: endpoints/releases/by_id/methods.yaml
   /releases/{release_id}/revoke:
     $ref: endpoints/releases/by_id/revoke/methods.yaml
-  /grants:
-    $ref: endpoints/grants/methods.yaml
-  /grants/query:
-    $ref: endpoints/grants/query/methods.yaml
-  /grants/{grant_id}:
-    $ref: endpoints/grants/by_id/methods.yaml
+  /role_assignments:
+    $ref: endpoints/role_assignments/methods.yaml
+  /role_assignments/query:
+    $ref: endpoints/role_assignments/query/methods.yaml
+  /role_assignments/{role_assignment_id}:
+    $ref: endpoints/role_assignments/by_id/methods.yaml
   /delegations/query:
     $ref: endpoints/delegations/query/methods.yaml
   /delegations/{delegation_id}:
@@ -424,10 +425,6 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-issued.yaml
   auth.token.revoked:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
-  authz.granted:
-    $ref: endpoints/events/webhooks/authz-granted.yaml
-  authz.revoked:
-    $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:
     $ref: endpoints/events/webhooks/branding-created.yaml
   claim.challenge_created:
@@ -484,6 +481,10 @@ webhooks:
     $ref: endpoints/events/webhooks/release-revoked.yaml
   request.api:
     $ref: endpoints/events/webhooks/request-api.yaml
+  role_assignment.created:
+    $ref: endpoints/events/webhooks/role_assignment-created.yaml
+  role_assignment.deleted:
+    $ref: endpoints/events/webhooks/role_assignment-deleted.yaml
   schema.created:
     $ref: endpoints/events/webhooks/schema-created.yaml
   session.deleted:

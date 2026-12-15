@@ -49,7 +49,7 @@ function lookup(overrides: Record<string, unknown> = {}) {
     project_id: "proj_acme",
     project_name: "acme-app",
     type: "project_member",
-    project_member: { relation: "editor" },
+    project_member: { role: "editor" },
     created_by: "user_admin",
     created_by_type: "human",
     expires_at: IN_TWO_DAYS,
@@ -64,7 +64,7 @@ function finished(status: "accepted" | "rejected") {
     id: "inv_1",
     project_id: "proj_acme",
     type: "project_member",
-    project_member: { relation: "editor" },
+    project_member: { role: "editor" },
     metadata: null,
     status,
     created_at: "2026-11-04T10:00:00Z",
@@ -403,7 +403,7 @@ describe("invitation page", () => {
 
   it("tells someone who already has access so, and offers neither answer", async () => {
     // MSW fails the test if an accept or a decline goes out: none is stubbed.
-    stubLookup(() => HttpResponse.json(lookup({ membership: { relation: "admin" } })));
+    stubLookup(() => HttpResponse.json(lookup({ membership: { role: "admin" } })));
     await openLink();
 
     expect(
@@ -434,7 +434,7 @@ describe("invitation page", () => {
           {
             code: "inv.already_member",
             message: "you already have access to this project",
-            details: { details: { relation: "viewer" } },
+            details: { details: { role: "viewer" } },
           },
           { status: 409 },
         ),

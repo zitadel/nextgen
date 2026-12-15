@@ -16,7 +16,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 const PROJECT_ID = "proj_1";
 
-// The project, its grants and its variables, which the page reads beside the policy. The
+// The project, its role assignments and its variables, which the page reads beside the policy. The
 // person can act on the project, so the switcher names it from their list.
 beforeEach(() =>
   server.use(
@@ -29,7 +29,9 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
+    http.post("http://localhost/api/v1/role_assignments/query", () =>
+      HttpResponse.json({ role_assignments: [] }),
+    ),
     http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
     ),

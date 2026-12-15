@@ -89,14 +89,6 @@ type AuthzDelegationRevokedRes interface {
 	authzDelegationRevokedRes()
 }
 
-type AuthzGrantedRes interface {
-	authzGrantedRes()
-}
-
-type AuthzRevokedRes interface {
-	authzRevokedRes()
-}
-
 type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }
@@ -145,10 +137,6 @@ type CreateFlowRes interface {
 	createFlowRes()
 }
 
-type CreateGrantRes interface {
-	createGrantRes()
-}
-
 type CreateInvitationRes interface {
 	createInvitationRes()
 }
@@ -167,6 +155,10 @@ type CreateProjectRes interface {
 
 type CreateReleaseRes interface {
 	createReleaseRes()
+}
+
+type CreateRoleAssignmentRes interface {
+	createRoleAssignmentRes()
 }
 
 type CreateSessionRes interface {
@@ -193,8 +185,8 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
-type DeleteGrantRes interface {
-	deleteGrantRes()
+type DeleteRoleAssignmentRes interface {
+	deleteRoleAssignmentRes()
 }
 
 type DeleteTeamMembershipRes interface {
@@ -277,10 +269,6 @@ type GetFlowStepRes interface {
 	getFlowStepRes()
 }
 
-type GetGrantRes interface {
-	getGrantRes()
-}
-
 type GetIdpRes interface {
 	getIdpRes()
 }
@@ -347,6 +335,10 @@ type GetReadyRes interface {
 
 type GetReleaseRes interface {
 	getReleaseRes()
+}
+
+type GetRoleAssignmentRes interface {
+	getRoleAssignmentRes()
 }
 
 type GetSchemaRes interface {
@@ -577,16 +569,16 @@ type QueryDelegationsRes interface {
 	queryDelegationsRes()
 }
 
-type QueryGrantsRes interface {
-	queryGrantsRes()
-}
-
 type QueryIdpsRes interface {
 	queryIdpsRes()
 }
 
 type QueryProjectsRes interface {
 	queryProjectsRes()
+}
+
+type QueryRoleAssignmentsRes interface {
+	queryRoleAssignmentsRes()
 }
 
 type QuerySessionsRes interface {
@@ -655,6 +647,14 @@ type RevokeSessionRes interface {
 
 type RevokeUserConsentsRes interface {
 	revokeUserConsentsRes()
+}
+
+type RoleAssignmentCreatedRes interface {
+	roleAssignmentCreatedRes()
+}
+
+type RoleAssignmentDeletedRes interface {
+	roleAssignmentDeletedRes()
 }
 
 type RollbackDeploymentRes interface {

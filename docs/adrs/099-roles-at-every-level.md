@@ -189,7 +189,12 @@ Nothing enforces it in a customer's model.
    names, effective-access source `owning_team` → `team_admin`. Steps 3 and 4
    ship in one release, so SDKs, the CLI and tools break once.
 
-Pre-1.x: no rows are migrated; the cloud is reset.
+Pre-1.x: no rows are migrated; the cloud is reset. One exception: the rename of
+step 4 migrates the stored `authz.granted` and `authz.revoked` events, the
+`relation` key in their payloads and in invitation events, and the `grant.*`
+scopes that tokens, consents, delegations and sign-ins in flight hold, so it
+can merge before the reset without breaking the events list. The source
+`owning_team` → `team_admin` waits for step 2, which makes a team's admins.
 
 ## Consequences
 

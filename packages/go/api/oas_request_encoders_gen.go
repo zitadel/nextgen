@@ -136,20 +136,6 @@ func encodeCreateFlowRequest(
 	return nil
 }
 
-func encodeCreateGrantRequest(
-	req *CreateGrantRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreateInvitationRequest(
 	req CreateInvitationRequest,
 	r *http.Request,
@@ -194,6 +180,20 @@ func encodeCreateProjectRequest(
 
 func encodeCreateReleaseRequest(
 	req *CreateReleaseRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateRoleAssignmentRequest(
+	req *CreateRoleAssignmentRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -430,20 +430,6 @@ func encodeQueryDelegationsRequest(
 	return nil
 }
 
-func encodeQueryGrantsRequest(
-	req *QueryGrantsRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeQueryIdpsRequest(
 	req *QueryIdpsRequest,
 	r *http.Request,
@@ -460,6 +446,20 @@ func encodeQueryIdpsRequest(
 
 func encodeQueryProjectsRequest(
 	req *QueryProjectsRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeQueryRoleAssignmentsRequest(
+	req *QueryRoleAssignmentsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

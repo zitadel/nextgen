@@ -168,7 +168,7 @@ func TestEnsurePersonalTeam_ProvisionsTeamAndMembershipTogether(t *testing.T) {
 		switch ev.EventType {
 		case domain.EventTypeTeamMembershipUpdated:
 			joined = ev
-		case domain.EventTypeAuthzGranted:
+		case domain.EventTypeRoleAssignmentCreated:
 			granted = ev
 		}
 	}

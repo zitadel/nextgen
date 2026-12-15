@@ -74,7 +74,7 @@ function stored(status: "pending" | "accepted") {
     id: INVITATION,
     project_id: "proj_unit",
     type: "project_member",
-    project_member: { relation: "viewer" },
+    project_member: { role: "viewer" },
     metadata: { name: "John Doe" },
     status,
     created_at: "2026-11-10T10:00:00Z",
@@ -204,7 +204,7 @@ describe("invitation create --dry-run", () => {
     await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       "--dry-run",
       "--json",
@@ -224,7 +224,7 @@ describe("invitation create --dry-run", () => {
     const result = await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       "--replaces",
       INVITATION,
@@ -254,7 +254,7 @@ describe("invitation create's output", () => {
     const result = await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       ...extra,
       "--cwd",
@@ -273,7 +273,7 @@ describe("invitation create's output", () => {
     const result = await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       "--json",
       "--cwd",
@@ -297,7 +297,7 @@ function trackedEvents() {
 /** Runs a create that asks nothing, with `extra` flags. */
 function create(cwd: string, ...extra: string[]): Promise<unknown> {
   return runCommand(InvitationCreate, "invitation:create", [
-    "--relation",
+    "--role",
     "viewer",
     ...extra,
     "--json",

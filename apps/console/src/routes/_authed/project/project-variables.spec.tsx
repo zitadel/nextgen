@@ -32,7 +32,9 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
+    http.post("http://localhost/api/v1/role_assignments/query", () =>
+      HttpResponse.json({ role_assignments: [] }),
+    ),
     http.get("http://localhost/api/v1/deployments", () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),
     ),

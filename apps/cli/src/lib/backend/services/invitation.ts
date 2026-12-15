@@ -30,14 +30,14 @@ export const UNACCEPTED_INVITATION_STATUSES: readonly InvitationStatus[] = [
 export type InvitationType = Invitation["type"];
 
 /** The project role a `project_member` invitation grants. */
-export type InvitationRelation = Extract<
+export type InvitationProjectRole = Extract<
   Invitation,
   { type: "project_member" }
->["project_member"]["relation"];
+>["project_member"]["role"];
 
 /** What {@link InvitationService.create} makes. */
 export type InvitationInput = Readonly<{
-  relation: InvitationRelation;
+  role: InvitationProjectRole;
   name?: string;
   replaces?: string;
 }>;
@@ -46,7 +46,7 @@ export type InvitationInput = Readonly<{
 export type InvitationPageQuery = Omit<ListInvitationsParams, "project_id">;
 
 /**
- * The role an invitation grants, in one word: the project relation, or the
+ * The role an invitation grants, in one word: the project role, or the
  * team role for a team invitation.
  *
  * @param invitation - The invitation.
@@ -54,7 +54,7 @@ export type InvitationPageQuery = Omit<ListInvitationsParams, "project_id">;
  */
 export function invitationRole(invitation: Invitation): string {
   return invitation.type === "project_member"
-    ? invitation.project_member.relation
+    ? invitation.project_member.role
     : invitation.team_member.role;
 }
 
@@ -67,7 +67,7 @@ export function invitationRole(invitation: Invitation): string {
  */
 export function invitationGrant(invitation: Invitation): string {
   return invitation.type === "project_member"
-    ? `project_${invitation.project_member.relation}`
+    ? `project_${invitation.project_member.role}`
     : "team_member";
 }
 
@@ -98,7 +98,7 @@ export class InvitationService extends ApiService {
       {
         type: "project_member",
         project_member: {
-          relation: input.relation,
+          role: input.role,
         },
         ...(input.name === undefined ? {} : { metadata: { name: input.name } }),
         ...(input.replaces === undefined ? {} : { replaces_invitation_id: input.replaces }),

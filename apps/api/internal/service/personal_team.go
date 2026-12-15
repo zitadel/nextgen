@@ -146,7 +146,7 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 		}
 		// The exchange's caller is the app, so name the user as actor the
 		// way team.created and team.membership.updated do in this TX.
-		return emitAuthzGranted(ctx, tx.Statements(), owner, &userID, &actorHuman)
+		return emitRoleAssignmentCreated(ctx, tx.Statements(), owner, &userID, &actorHuman)
 	})
 
 	if err != nil {

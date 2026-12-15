@@ -79,18 +79,18 @@ export async function readInvitations(
 export async function createProjectInvitation(
   projectId: string,
   invitation: {
-    relation: ProjectRelation;
+    role: ProjectRelation;
     /** Who the link is for, as a note to the administrators. */
     name?: string;
     /** The invitation this one replaces. */
     replaces?: string;
   },
 ): Promise<CreatedInvitation> {
-  const { relation, name, replaces } = invitation;
+  const { role, name, replaces } = invitation;
   const created = await api.createInvitation(
     {
       type: "project_member",
-      project_member: { relation },
+      project_member: { role },
       ...(name ? { metadata: { name } } : {}),
       ...(replaces ? { replaces_invitation_id: replaces } : {}),
     },
@@ -100,7 +100,7 @@ export async function createProjectInvitation(
     role: analyticsRole(created),
     invitation_journey_id: created.journey_id,
   });
-  return { relation, link: created.link };
+  return { role, link: created.link };
 }
 
 /**

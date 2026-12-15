@@ -68,19 +68,19 @@ func TestReconcileOperatorsSQLite(t *testing.T) {
 	t.Run("grants the listed users that exist", func(t *testing.T) {
 		require.NoError(t, ReconcileOperators(ctx, pool, platform, []string{"user_alice", "user_bob", "user_nobody"}))
 		assert.ElementsMatch(t, []string{"user_alice", "user_bob"}, operators())
-		assert.Equal(t, 2, events(domain.EventTypeAuthzGranted))
+		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentCreated))
 	})
 
 	t.Run("a restart with the same list changes nothing", func(t *testing.T) {
 		require.NoError(t, ReconcileOperators(ctx, pool, platform, []string{"user_alice", "user_bob", "user_nobody"}))
 		assert.ElementsMatch(t, []string{"user_alice", "user_bob"}, operators())
-		assert.Equal(t, 2, events(domain.EventTypeAuthzGranted))
+		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentCreated))
 	})
 
 	t.Run("dropping a user revokes what configuration granted", func(t *testing.T) {
 		require.NoError(t, ReconcileOperators(ctx, pool, platform, []string{"user_alice"}))
 		assert.ElementsMatch(t, []string{"user_alice"}, operators())
-		assert.Equal(t, 1, events(domain.EventTypeAuthzRevoked))
+		assert.Equal(t, 1, events(domain.EventTypeRoleAssignmentDeleted))
 	})
 
 	t.Run("an operator granted any other way is left alone", func(t *testing.T) {
@@ -90,7 +90,7 @@ func TestReconcileOperatorsSQLite(t *testing.T) {
 
 		require.NoError(t, ReconcileOperators(ctx, pool, platform, nil))
 		assert.ElementsMatch(t, []string{"user_carol"}, operators())
-		assert.Equal(t, 2, events(domain.EventTypeAuthzRevoked))
+		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentDeleted))
 	})
 
 	t.Run("a deployment without a platform project has nothing to reconcile", func(t *testing.T) {

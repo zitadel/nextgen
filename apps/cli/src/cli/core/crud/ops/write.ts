@@ -328,7 +328,7 @@ abstract class WriteOperation extends Previewable(ResourceCommand) {
 
   /**
    * Sends the write and says what it made. Some writes answer without a body
-   * (`grant create` by identifier answers 202), so there is no record to get,
+   * (`role-assignment create` by identifier answers 202), so there is no record to get,
    * and `data` is still an object. Such a write has no record to print, so it
    * keeps the generic rendering that says the command completed: printing `{}`
    * would be the record the write did not make.

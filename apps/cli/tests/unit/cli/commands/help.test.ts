@@ -40,7 +40,7 @@ Local server
 Users and access
   user                   Create and manage users
   team                   Create and manage teams
-  grant                  Manage access grants
+  role-assignment        Assign roles on a project to users and teams
   session                View and revoke sessions
   delegation             View and revoke what agents may do for users
   invitation             Invite people into the project with a link

@@ -893,81 +893,6 @@ func decodeCreateFlowParams(args [0]string, argsEscaped bool, r *http.Request) (
 	return params, nil
 }
 
-// CreateGrantParams is parameters of createGrant operation.
-type CreateGrantParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
-	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
-func unpackCreateGrantParams(packed middleware.Parameters) (params CreateGrantParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "query",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	return params
-}
-
-func decodeCreateGrantParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateGrantParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode query: project_id.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
@@ -1145,6 +1070,81 @@ func unpackCreateReleaseParams(packed middleware.Parameters) (params CreateRelea
 }
 
 func decodeCreateReleaseParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateReleaseParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CreateRoleAssignmentParams is parameters of createRoleAssignment operation.
+type CreateRoleAssignmentParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackCreateRoleAssignmentParams(packed middleware.Parameters) (params CreateRoleAssignmentParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeCreateRoleAssignmentParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateRoleAssignmentParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode query: project_id.
 	if err := func() error {
@@ -1763,24 +1763,24 @@ func decodeDeactivateTeamParams(args [1]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
-// DeleteGrantParams is parameters of deleteGrant operation.
-type DeleteGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
-	// `queryGrants` (`POST /grants/query`) lists.
-	GrantID string
+// DeleteRoleAssignmentParams is parameters of deleteRoleAssignment operation.
+type DeleteRoleAssignmentParams struct {
+	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
+	// (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
+	RoleAssignmentID string
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
-func unpackDeleteGrantParams(packed middleware.Parameters) (params DeleteGrantParams) {
+func unpackDeleteRoleAssignmentParams(packed middleware.Parameters) (params DeleteRoleAssignmentParams) {
 	{
 		key := middleware.ParameterKey{
-			Name: "grant_id",
+			Name: "role_assignment_id",
 			In:   "path",
 		}
-		params.GrantID = packed[key].(string)
+		params.RoleAssignmentID = packed[key].(string)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -1792,9 +1792,9 @@ func unpackDeleteGrantParams(packed middleware.Parameters) (params DeleteGrantPa
 	return params
 }
 
-func decodeDeleteGrantParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteGrantParams, _ error) {
+func decodeDeleteRoleAssignmentParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteRoleAssignmentParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: grant_id.
+	// Decode path: role_assignment_id.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
@@ -1806,7 +1806,7 @@ func decodeDeleteGrantParams(args [1]string, argsEscaped bool, r *http.Request) 
 		}
 		if len(param) > 0 {
 			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "grant_id",
+				Param:   "role_assignment_id",
 				Value:   param,
 				Style:   uri.PathStyleSimple,
 				Explode: false,
@@ -1823,7 +1823,7 @@ func decodeDeleteGrantParams(args [1]string, argsEscaped bool, r *http.Request) 
 					return err
 				}
 
-				params.GrantID = c
+				params.RoleAssignmentID = c
 				return nil
 			}(); err != nil {
 				return err
@@ -1834,7 +1834,7 @@ func decodeDeleteGrantParams(args [1]string, argsEscaped bool, r *http.Request) 
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "grant_id",
+			Name: "role_assignment_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -3511,228 +3511,6 @@ func decodeGetFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) 
 		return params, &ogenerrors.DecodeParamError{
 			Name: "flow_id",
 			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// GetGrantParams is parameters of getGrant operation.
-type GetGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
-	// `queryGrants` (`POST /grants/query`) lists.
-	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
-	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
-	// `user.read` and `team.read` scopes as `POST /grants/query`.
-	Expand []GrantExpand `json:",omitempty"`
-}
-
-func unpackGetGrantParams(packed middleware.Parameters) (params GetGrantParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "grant_id",
-			In:   "path",
-		}
-		params.GrantID = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "query",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "expand",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Expand = v.([]GrantExpand)
-		}
-	}
-	return params
-}
-
-func decodeGetGrantParams(args [1]string, argsEscaped bool, r *http.Request) (params GetGrantParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode path: grant_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "grant_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.GrantID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "grant_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode query: project_id.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: expand.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				params.Expand = nil
-				return d.DecodeArray(func(d uri.Decoder) error {
-					var paramsDotExpandVal GrantExpand
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToString(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotExpandVal = GrantExpand(c)
-						return nil
-					}(); err != nil {
-						return err
-					}
-					params.Expand = append(params.Expand, paramsDotExpandVal)
-					return nil
-				})
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if params.Expand == nil {
-					return nil // optional
-				}
-				if err := (validate.Array{
-					MinLength:    0,
-					MinLengthSet: false,
-					MaxLength:    0,
-					MaxLengthSet: false,
-				}).ValidateLength(len(params.Expand)); err != nil {
-					return errors.Wrap(err, "array")
-				}
-				if err := validate.UniqueItems(params.Expand); err != nil {
-					return errors.Wrap(err, "array")
-				}
-				var failures []validate.FieldError
-				for i, elem := range params.Expand {
-					if err := func() error {
-						if err := elem.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						failures = append(failures, validate.FieldError{
-							Name:  fmt.Sprintf("[%d]", i),
-							Error: err,
-						})
-					}
-				}
-				if len(failures) > 0 {
-					return &validate.Error{Fields: failures}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "expand",
-			In:   "query",
 			Err:  err,
 		}
 	}
@@ -5488,6 +5266,228 @@ func decodeGetReleaseParams(args [1]string, argsEscaped bool, r *http.Request) (
 		return params, &ogenerrors.DecodeParamError{
 			Name: "release_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetRoleAssignmentParams is parameters of getRoleAssignment operation.
+type GetRoleAssignmentParams struct {
+	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
+	// (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
+	RoleAssignmentID string
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
+	// `user.read` and `team.read` scopes as `POST /role_assignments/query`.
+	Expand []RoleAssignmentExpand `json:",omitempty"`
+}
+
+func unpackGetRoleAssignmentParams(packed middleware.Parameters) (params GetRoleAssignmentParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "role_assignment_id",
+			In:   "path",
+		}
+		params.RoleAssignmentID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expand",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Expand = v.([]RoleAssignmentExpand)
+		}
+	}
+	return params
+}
+
+func decodeGetRoleAssignmentParams(args [1]string, argsEscaped bool, r *http.Request) (params GetRoleAssignmentParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: role_assignment_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "role_assignment_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.RoleAssignmentID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "role_assignment_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: expand.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expand",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				params.Expand = nil
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotExpandVal RoleAssignmentExpand
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotExpandVal = RoleAssignmentExpand(c)
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Expand = append(params.Expand, paramsDotExpandVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.Expand == nil {
+					return nil // optional
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    0,
+					MaxLengthSet: false,
+				}).ValidateLength(len(params.Expand)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				if err := validate.UniqueItems(params.Expand); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				var failures []validate.FieldError
+				for i, elem := range params.Expand {
+					if err := func() error {
+						if err := elem.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						failures = append(failures, validate.FieldError{
+							Name:  fmt.Sprintf("[%d]", i),
+							Error: err,
+						})
+					}
+				}
+				if len(failures) > 0 {
+					return &validate.Error{Fields: failures}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expand",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -12041,7 +12041,7 @@ type ListProjectMembersParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	ProjectID ProjectID
 	// Only the people whose strongest role is at least this strong. Absent lists everyone with a role.
-	Relation OptListProjectMembersRelation `json:",omitempty,omitzero"`
+	Role OptListProjectMembersRole `json:",omitempty,omitzero"`
 }
 
 func unpackListProjectMembersParams(packed middleware.Parameters) (params ListProjectMembersParams) {
@@ -12072,11 +12072,11 @@ func unpackListProjectMembersParams(packed middleware.Parameters) (params ListPr
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "relation",
+			Name: "role",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Relation = v.(OptListProjectMembersRelation)
+			params.Role = v.(OptListProjectMembersRole)
 		}
 	}
 	return params
@@ -12260,17 +12260,17 @@ func decodeListProjectMembersParams(args [1]string, argsEscaped bool, r *http.Re
 			Err:  err,
 		}
 	}
-	// Decode query: relation.
+	// Decode query: role.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "relation",
+			Name:    "role",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRelationVal ListProjectMembersRelation
+				var paramsDotRoleVal ListProjectMembersRole
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -12282,18 +12282,18 @@ func decodeListProjectMembersParams(args [1]string, argsEscaped bool, r *http.Re
 						return err
 					}
 
-					paramsDotRelationVal = ListProjectMembersRelation(c)
+					paramsDotRoleVal = ListProjectMembersRole(c)
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Relation.SetTo(paramsDotRelationVal)
+				params.Role.SetTo(paramsDotRoleVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Relation.Get(); ok {
+				if value, ok := params.Role.Get(); ok {
 					if err := func() error {
 						if err := value.Validate(); err != nil {
 							return err
@@ -12311,7 +12311,7 @@ func decodeListProjectMembersParams(args [1]string, argsEscaped bool, r *http.Re
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "relation",
+			Name: "role",
 			In:   "query",
 			Err:  err,
 		}
@@ -14838,15 +14838,15 @@ func decodeQueryDelegationsParams(args [0]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
-// QueryGrantsParams is parameters of queryGrants operation.
-type QueryGrantsParams struct {
+// QueryIdpsParams is parameters of queryIdps operation.
+type QueryIdpsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
-func unpackQueryGrantsParams(packed middleware.Parameters) (params QueryGrantsParams) {
+func unpackQueryIdpsParams(packed middleware.Parameters) (params QueryIdpsParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "project_id",
@@ -14857,7 +14857,7 @@ func unpackQueryGrantsParams(packed middleware.Parameters) (params QueryGrantsPa
 	return params
 }
 
-func decodeQueryGrantsParams(args [0]string, argsEscaped bool, r *http.Request) (params QueryGrantsParams, _ error) {
+func decodeQueryIdpsParams(args [0]string, argsEscaped bool, r *http.Request) (params QueryIdpsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode query: project_id.
 	if err := func() error {
@@ -14913,15 +14913,15 @@ func decodeQueryGrantsParams(args [0]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
-// QueryIdpsParams is parameters of queryIdps operation.
-type QueryIdpsParams struct {
+// QueryRoleAssignmentsParams is parameters of queryRoleAssignments operation.
+type QueryRoleAssignmentsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
-func unpackQueryIdpsParams(packed middleware.Parameters) (params QueryIdpsParams) {
+func unpackQueryRoleAssignmentsParams(packed middleware.Parameters) (params QueryRoleAssignmentsParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "project_id",
@@ -14932,7 +14932,7 @@ func unpackQueryIdpsParams(packed middleware.Parameters) (params QueryIdpsParams
 	return params
 }
 
-func decodeQueryIdpsParams(args [0]string, argsEscaped bool, r *http.Request) (params QueryIdpsParams, _ error) {
+func decodeQueryRoleAssignmentsParams(args [0]string, argsEscaped bool, r *http.Request) (params QueryRoleAssignmentsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode query: project_id.
 	if err := func() error {

@@ -13,20 +13,20 @@ import (
 
 func TestPlanDefaultProjectID(t *testing.T) {
 	ctx := context.Background()
-	r := &grantResource{data: &providerData{projectID: "proj_new"}}
+	r := &roleAssignmentResource{data: &providerData{projectID: "proj_new"}}
 	var schemaResp resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
 	schema := schemaResp.Schema
 	objectType := schema.Type().TerraformType(ctx).(tftypes.Object)
 
-	// grant returns a grant's object with project_id set to projectID: a
+	// assignment returns a role assignment's object with project_id set to projectID: a
 	// string, nil for null, or tftypes.UnknownValue.
-	grant := func(projectID any) tftypes.Value {
+	assignment := func(projectID any) tftypes.Value {
 		values := map[string]tftypes.Value{}
 		for name, typ := range objectType.AttributeTypes {
 			values[name] = tftypes.NewValue(typ, nil)
 		}
-		values["relation"] = tftypes.NewValue(tftypes.String, "viewer")
+		values["role"] = tftypes.NewValue(tftypes.String, "viewer")
 		values["user_id"] = tftypes.NewValue(tftypes.String, "user_1")
 		values["project_id"] = tftypes.NewValue(tftypes.String, projectID)
 		return tftypes.NewValue(objectType, values)
@@ -34,7 +34,7 @@ func TestPlanDefaultProjectID(t *testing.T) {
 	tests := []struct {
 		name        string
 		configured  any
-		state       any // nil: the grant is being created
+		state       any // nil: the role assignment is being created
 		planned     any
 		wantProject string
 		wantError   bool
@@ -48,11 +48,11 @@ func TestPlanDefaultProjectID(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			state := tftypes.NewValue(objectType, nil)
 			if tt.state != nil {
-				state = grant(tt.state)
+				state = assignment(tt.state)
 			}
 			req := resource.ModifyPlanRequest{
-				Config: tfsdk.Config{Schema: schema, Raw: grant(tt.configured)},
-				Plan:   tfsdk.Plan{Schema: schema, Raw: grant(tt.planned)},
+				Config: tfsdk.Config{Schema: schema, Raw: assignment(tt.configured)},
+				Plan:   tfsdk.Plan{Schema: schema, Raw: assignment(tt.planned)},
 				State:  tfsdk.State{Schema: schema, Raw: state},
 			}
 			resp := &resource.ModifyPlanResponse{Plan: req.Plan}

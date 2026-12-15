@@ -23,7 +23,7 @@ func TestOracle_Session(t *testing.T) {
 
 	const platform, project, other = "proj_platform", "proj_customer", "proj_other"
 	const owningTeam = "team_owners"
-	userGrant := func(projectID, userID, relation string) *domain.AuthzAssignment {
+	userRoleAssignment := func(projectID, userID, relation string) *domain.AuthzAssignment {
 		a := &domain.AuthzAssignment{
 			ProjectID: projectID, CatalogID: domain.SystemCatalogID,
 			PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: userID,
@@ -39,15 +39,15 @@ func TestOracle_Session(t *testing.T) {
 	}
 	owning.ApplyScope(domain.NewProjectAssignmentScope())
 	past := time.Now().Add(-time.Minute)
-	lapsedAdmin := userGrant(project, "user_lapsed", domain.ProjectRoleAdmin)
+	lapsedAdmin := userRoleAssignment(project, "user_lapsed", domain.ProjectRoleAdmin)
 	lapsedAdmin.ExpiresAt = &past
 
 	g := GraphFromPersisted(out.Catalog.Persisted())
 	g.Assignments = []*domain.AuthzAssignment{
-		userGrant(project, "user_admin", domain.ProjectRoleAdmin),
-		userGrant(project, "user_editor", domain.ProjectRoleEditor),
-		userGrant(project, "user_viewer", domain.ProjectRoleViewer),
-		userGrant(other, "user_alice", domain.ProjectRoleAdmin),
+		userRoleAssignment(project, "user_admin", domain.ProjectRoleAdmin),
+		userRoleAssignment(project, "user_editor", domain.ProjectRoleEditor),
+		userRoleAssignment(project, "user_viewer", domain.ProjectRoleViewer),
+		userRoleAssignment(other, "user_alice", domain.ProjectRoleAdmin),
 		lapsedAdmin,
 		owning,
 		domain.NewPlatformOperatorAssignment(platform, "user_op"),

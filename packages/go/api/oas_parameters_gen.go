@@ -78,14 +78,6 @@ type CreateFlowParams struct {
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
-// CreateGrantParams is parameters of createGrant operation.
-type CreateGrantParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
-	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-}
-
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
@@ -103,6 +95,14 @@ type CreateProjectClaimParams struct {
 
 // CreateReleaseParams is parameters of createRelease operation.
 type CreateReleaseParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+// CreateRoleAssignmentParams is parameters of createRoleAssignment operation.
+type CreateRoleAssignmentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
@@ -169,11 +169,11 @@ type DeactivateTeamParams struct {
 	TeamID TeamID
 }
 
-// DeleteGrantParams is parameters of deleteGrant operation.
-type DeleteGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
-	// `queryGrants` (`POST /grants/query`) lists.
-	GrantID string
+// DeleteRoleAssignmentParams is parameters of deleteRoleAssignment operation.
+type DeleteRoleAssignmentParams struct {
+	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
+	// (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
+	RoleAssignmentID string
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
@@ -308,20 +308,6 @@ type GetFlowStepParams struct {
 	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
 	// response.
 	FlowID string
-}
-
-// GetGrantParams is parameters of getGrant operation.
-type GetGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
-	// `queryGrants` (`POST /grants/query`) lists.
-	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
-	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
-	ProjectID ProjectID
-	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
-	// `user.read` and `team.read` scopes as `POST /grants/query`.
-	Expand []GrantExpand `json:",omitempty"`
 }
 
 // GetIdpParams is parameters of getIdp operation.
@@ -495,6 +481,20 @@ type GetReleaseParams struct {
 	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
 	// (`GET /releases`) lists.
 	ReleaseID ReleaseID
+}
+
+// GetRoleAssignmentParams is parameters of getRoleAssignment operation.
+type GetRoleAssignmentParams struct {
+	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
+	// (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
+	RoleAssignmentID string
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
+	// `user.read` and `team.read` scopes as `POST /role_assignments/query`.
+	Expand []RoleAssignmentExpand `json:",omitempty"`
 }
 
 // GetSchemaParams is parameters of getSchema operation.
@@ -933,7 +933,7 @@ type ListProjectMembersParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	ProjectID ProjectID
 	// Only the people whose strongest role is at least this strong. Absent lists everyone with a role.
-	Relation OptListProjectMembersRelation `json:",omitempty,omitzero"`
+	Role OptListProjectMembersRole `json:",omitempty,omitzero"`
 }
 
 // ListProjectPreviewsParams is parameters of listProjectPreviews operation.
@@ -1118,16 +1118,16 @@ type QueryDelegationsParams struct {
 	ProjectID ProjectID
 }
 
-// QueryGrantsParams is parameters of queryGrants operation.
-type QueryGrantsParams struct {
+// QueryIdpsParams is parameters of queryIdps operation.
+type QueryIdpsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
-// QueryIdpsParams is parameters of queryIdps operation.
-type QueryIdpsParams struct {
+// QueryRoleAssignmentsParams is parameters of queryRoleAssignments operation.
+type QueryRoleAssignmentsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.

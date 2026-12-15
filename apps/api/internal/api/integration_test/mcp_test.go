@@ -248,7 +248,7 @@ func TestMCPEndpoint(t *testing.T) {
 			Name: "createInvitation",
 			Arguments: map[string]any{"body": map[string]any{
 				"type":           "project_member",
-				"project_member": map[string]any{"relation": "viewer"},
+				"project_member": map[string]any{"role": "viewer"},
 			}},
 		})
 		require.NoError(t, err)

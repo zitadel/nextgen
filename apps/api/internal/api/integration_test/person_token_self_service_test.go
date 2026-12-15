@@ -39,7 +39,7 @@ func TestSelfServiceThroughAPersonsToken(t *testing.T) {
 	invite := func(t *testing.T) string {
 		t.Helper()
 		resp, err := owner.CreateInvitation(t.Context(),
-			api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(projectMemberInvitation(api.InvitationProjectMemberPayloadRelationAdmin, "Jane Doe")),
+			api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(projectMemberInvitation(api.InvitationProjectMemberPayloadRoleAdmin, "Jane Doe")),
 			api.CreateInvitationParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		created, ok := resp.(*api.CreateInvitationResponse)
@@ -85,7 +85,7 @@ func TestSelfServiceThroughAPersonsToken(t *testing.T) {
 	t.Run("a person's token looks up, accepts and rejects invitations", func(t *testing.T) {
 		t.Parallel()
 		person, _ := personWithPersonalTeam(t)
-		session := connect(t, harness.AccessToken(t, person, helpers.EndpointAudience, "grant.read", "grant.create", "project.write"))
+		session := connect(t, harness.AccessToken(t, person, helpers.EndpointAudience, "role_assignment.read", "role_assignment.create", "project.write"))
 		tools := listed(t, session)
 		for _, name := range []string{"lookupInvitation", "acceptInvitation", "rejectInvitation"} {
 			assert.True(t, tools[name], name)

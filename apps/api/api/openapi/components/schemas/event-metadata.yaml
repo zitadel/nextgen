@@ -10,7 +10,7 @@ properties:
   # The authorization path is defined in ADR 053 §8; the platform operator in ADR 075.
   authorization:
     description: |
-      What authorized the request, when it was not a grant on the event's
+      What authorized the request, when it was not a role on the event's
       project. Every event of such a request carries it.
     type: object
     additionalProperties: false

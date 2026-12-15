@@ -214,7 +214,7 @@ func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
 	assert.JSONEq(t, `{"expires_at":"`+created.ExpiresAt.Format(time.RFC3339Nano)+`"}`, string(event.Payload))
 }
 
-// Complete writes authz.granted for the owning-team grant and claim.completed
+// Complete writes role_assignment.created for the owning-team grant and claim.completed
 // for the challenge, both with the claiming human as actor.
 func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	t.Parallel()
@@ -257,7 +257,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	require.Equal(t, "team_1", got.TeamID)
 
 	require.NotNil(t, granted)
-	assert.Equal(t, domain.EventTypeAuthzGranted, granted.EventType)
+	assert.Equal(t, domain.EventTypeRoleAssignmentCreated, granted.EventType)
 	assert.Equal(t, "authz_assignment", *granted.EntityType)
 	assert.Equal(t, "asgn_1", *granted.EntityID)
 

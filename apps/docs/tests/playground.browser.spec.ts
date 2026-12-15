@@ -23,7 +23,7 @@ const ada: Reader = { user_id: "usr_docs_ada", display: "Ada from the docs tests
 const grace: Reader = { user_id: "usr_docs_grace", display: "Grace from the docs tests" };
 
 /** The API's paths these tests send to; the stub answers each of them. */
-const stubbed = /^\/api\/v1\/(?:sessions\/me|teams(?:\/query)?|users\/me|grants\/[^/]+)$/;
+const stubbed = /^\/api\/v1\/(?:sessions\/me|teams(?:\/query)?|users\/me|role_assignments\/[^/]+)$/;
 
 /**
  * Answers the session reads as `reader()` says, and records every other
@@ -107,7 +107,7 @@ test("the session sends no write: a POST and a DELETE", async ({ page, context, 
   const { sent, sessionReads } = await stubSession(context, baseURL!, () => ada);
   const writes = [
     { operation: "teams/createTeam", title: "Create a team" },
-    { operation: "grants/deleteGrant", title: "Delete a grant" },
+    { operation: "role-assignments/deleteRoleAssignment", title: "Delete a role assignment" },
   ];
   for (const { operation, title } of writes) {
     const { playground, readsOnly, send } = await openPlayground(page, operation, title);

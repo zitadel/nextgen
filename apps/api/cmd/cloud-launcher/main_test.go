@@ -728,8 +728,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	}
 	for _, name := range []string{
 		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
-		"grants", "idps", "policies", "projects", "releases", "schemas", "sessions", "teams",
-		"users", "variables",
+		"idps", "policies", "projects", "releases", "role_assignments", "schemas", "sessions",
+		"teams", "users", "variables",
 	} {
 		server = append(server, "/"+name, "/"+name+"/x_1/y")
 	}

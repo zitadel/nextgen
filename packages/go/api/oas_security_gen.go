@@ -36,7 +36,7 @@ type SecuritySource interface {
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
 var oauth2ScopesOAuth2 = map[string][]string{
 	AcceptInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	AddProjectOriginOperation: []string{
 		"origin.write",
@@ -45,7 +45,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.write",
 	},
 	CancelInvitationOperation: []string{
-		"grant.delete",
+		"role_assignment.delete",
 	},
 	CompleteUserPasskeyRegistrationOperation: []string{
 		"user.write",
@@ -62,11 +62,8 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateDeploymentOperation: []string{
 		"deployment.write",
 	},
-	CreateGrantOperation: []string{
-		"grant.create",
-	},
 	CreateInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	CreateMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.create",
@@ -79,6 +76,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	CreateReleaseOperation: []string{
 		"release.write",
+	},
+	CreateRoleAssignmentOperation: []string{
+		"role_assignment.create",
 	},
 	CreateSessionOperation: []string{
 		"session.write",
@@ -98,8 +98,8 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeactivateTeamOperation: []string{
 		"team.delete",
 	},
-	DeleteGrantOperation: []string{
-		"grant.delete",
+	DeleteRoleAssignmentOperation: []string{
+		"role_assignment.delete",
 	},
 	DeleteTeamMembershipOperation: []string{
 		"team_membership.delete",
@@ -140,9 +140,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetFlowDefinitionOperation: []string{
 		"flow_definition.read",
 	},
-	GetGrantOperation: []string{
-		"grant.read",
-	},
 	GetIdpOperation: []string{
 		"idp.read",
 	},
@@ -150,7 +147,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	GetInvitationOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
@@ -178,6 +175,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetReleaseOperation: []string{
 		"release.read",
+	},
+	GetRoleAssignmentOperation: []string{
+		"role_assignment.read",
 	},
 	GetSchemaOperation: []string{
 		"schema.read",
@@ -217,7 +217,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"idp.read",
 	},
 	ListInvitationsOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	ListMyConsentsOperation: []string{
 		"user.read",
@@ -272,7 +272,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"variable.read",
 	},
 	LookupInvitationOperation: []string{
-		"grant.read",
+		"role_assignment.read",
 	},
 	PublishApplicationOperation: []string{
 		"application.write",
@@ -298,14 +298,14 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	QueryDelegationsOperation: []string{
 		"delegation.read",
 	},
-	QueryGrantsOperation: []string{
-		"grant.read",
-	},
 	QueryIdpsOperation: []string{
 		"idp.read",
 	},
 	QueryProjectsOperation: []string{
 		"project.write",
+	},
+	QueryRoleAssignmentsOperation: []string{
+		"role_assignment.read",
 	},
 	QuerySessionsOperation: []string{
 		"session.read",
@@ -317,7 +317,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"user.read",
 	},
 	RejectInvitationOperation: []string{
-		"grant.create",
+		"role_assignment.create",
 	},
 	RemoveProjectOriginOperation: []string{
 		"origin.delete",
@@ -401,13 +401,13 @@ var operationRolesSessionCookie = map[string][]string{
 	CancelInvitationOperation:            []string{},
 	CompleteProjectClaimOperation:        []string{},
 	CreateDeploymentOperation:            []string{},
-	CreateGrantOperation:                 []string{},
 	CreateInvitationOperation:            []string{},
 	CreateMyPersonalAccessTokenOperation: []string{},
+	CreateRoleAssignmentOperation:        []string{},
 	CreateTeamOperation:                  []string{},
 	CreateTeamMembershipOperation:        []string{},
 	CreateUserOperation:                  []string{},
-	DeleteGrantOperation:                 []string{},
+	DeleteRoleAssignmentOperation:        []string{},
 	DeleteTeamMembershipOperation:        []string{},
 	DeleteUserOperation:                  []string{},
 	EvaluatePolicyOperation:              []string{},
@@ -417,7 +417,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetDeploymentOperation:               []string{},
 	GetEventOperation:                    []string{},
 	GetFlowDefinitionOperation:           []string{},
-	GetGrantOperation:                    []string{},
 	GetIdpOperation:                      []string{},
 	GetIdpRevisionOperation:              []string{},
 	GetInvitationOperation:               []string{},
@@ -431,6 +430,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPolicyRevisionOperation:           []string{},
 	GetProjectOperation:                  []string{},
 	GetReleaseOperation:                  []string{},
+	GetRoleAssignmentOperation:           []string{},
 	GetSchemaOperation:                   []string{},
 	GetTeamOperation:                     []string{},
 	GetUserOperation:                     []string{},
@@ -459,8 +459,8 @@ var operationRolesSessionCookie = map[string][]string{
 	ListVariablesOperation:               []string{},
 	LookupInvitationOperation:            []string{},
 	QueryApplicationsOperation:           []string{},
-	QueryGrantsOperation:                 []string{},
 	QueryIdpsOperation:                   []string{},
+	QueryRoleAssignmentsOperation:        []string{},
 	QueryTeamsOperation:                  []string{},
 	QueryUsersOperation:                  []string{},
 	RejectInvitationOperation:            []string{},

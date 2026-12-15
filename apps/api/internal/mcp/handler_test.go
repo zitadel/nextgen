@@ -791,7 +791,7 @@ func TestDestructiveCallIsSentOnceThePersonConfirms(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (204).", textOf(t, result))
 	assert.Equal(t, []string{
-		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + ` with {"user_id":"user_1"}? Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on any project.`,
+		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + ` with {"user_id":"user_1"}? Deletes a user, removes them from every team they belong to, and revokes every role assignment they hold, on any project.`,
 	}, at.questions())
 	sent := api.requests()
 	require.Len(t, sent, 1)
@@ -1613,7 +1613,7 @@ func TestFieldsAreNoArgumentOfAnOperationWithoutAResource(t *testing.T) {
 }
 
 // An operation whose answer is a resource can still answer nothing, as
-// createGrant does with a 202 for a grant by identifier: the result says
+// createRoleAssignment does with a 202 for a grant by identifier: the result says
 // that, as it does without fields.
 func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	t.Parallel()
@@ -1621,7 +1621,7 @@ func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	session := newEndpoint(t, everyScope, api).connect(t, &person{})
 
 	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name:      "createGrant",
+		Name:      "createRoleAssignment",
 		Arguments: map[string]any{"body": map[string]any{"user": map[string]any{"identifier": "a@example.com"}}, "fields": []string{"id"}},
 	})
 

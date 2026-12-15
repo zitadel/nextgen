@@ -55,7 +55,7 @@ func ProjectMembersCursorUserID(page database.Page[domain.ProjectMemberField]) (
 // way the first limit people (0 for no limit) hold one of relations on a
 // project, in user id order (descending when desc) after afterUserID in that
 // order ("" for the first page). It selects user_id, home_project_id,
-// source_rank (0 owning team, 1 team grant, 2 user grant), grant_id, team_id,
+// source_rank (0 owning team, 1 team grant, 2 user grant), role_assignment_id, team_id,
 // relation and team_name. The owning team holds admin, so it is a source only
 // when relations includes admin. An empty relations matches nobody.
 //
@@ -125,7 +125,7 @@ role_grants AS (
 	w.WriteString(`
 ),
 member_teams AS (
-  SELECT o.principal_id AS team_id, '' AS grant_id, 0 AS source_rank, 'admin' AS relation
+  SELECT o.principal_id AS team_id, '' AS role_assignment_id, 0 AS source_rank, 'admin' AS relation
   FROM owning o
   WHERE 'admin' IN (`)
 	writeRelations()
@@ -136,7 +136,7 @@ member_teams AS (
   WHERE g.principal_type = 'team'
 ),
 team_homes AS (
-  SELECT t.team_id, t.grant_id, t.source_rank, t.relation, r.project_id AS home_project_id
+  SELECT t.team_id, t.role_assignment_id, t.source_rank, t.relation, r.project_id AS home_project_id
   FROM member_teams t
   JOIN `)
 	writeTable(w, env, "resource_scope_index")
@@ -145,7 +145,7 @@ team_homes AS (
 	w.WriteString(`
 ),
 direct_grants AS (
-  SELECT u.id AS user_id, u.project_id AS home_project_id, g.id AS grant_id, g.relation
+  SELECT u.id AS user_id, u.project_id AS home_project_id, g.id AS role_assignment_id, g.relation
   FROM role_grants g
   JOIN `)
 	writeTable(w, env, "resource_scope_index")
@@ -192,7 +192,7 @@ people AS (
 	w.WriteString(`
 ),
 sources AS (
-  SELECT p.user_id, th.home_project_id, th.source_rank, th.grant_id, th.team_id, th.relation
+  SELECT p.user_id, th.home_project_id, th.source_rank, th.role_assignment_id, th.team_id, th.relation
   FROM people p
   CROSS JOIN team_homes th
   JOIN `)
@@ -201,16 +201,16 @@ sources AS (
 	writeMembershipEdgeMatchIn(w, "th.home_project_id", "", "th.team_id", "", "p.user_id", "")
 	w.WriteString(`
   UNION ALL
-  SELECT d.user_id, d.home_project_id, 2, d.grant_id, '', d.relation
+  SELECT d.user_id, d.home_project_id, 2, d.role_assignment_id, '', d.relation
   FROM direct_grants d
   JOIN people p ON p.user_id = d.user_id
 )
-SELECT s.user_id, s.home_project_id, s.source_rank, s.grant_id, s.team_id, s.relation, tm.name
+SELECT s.user_id, s.home_project_id, s.source_rank, s.role_assignment_id, s.team_id, s.relation, tm.name
 FROM sources s
 LEFT JOIN `)
 	writeTable(w, env, "teams")
 	w.WriteString(` tm ON tm.project_id = s.home_project_id AND tm.id = s.team_id
-ORDER BY s.user_id` + direction + `, s.source_rank, s.grant_id`)
+ORDER BY s.user_id` + direction + `, s.source_rank, s.role_assignment_id`)
 }
 
 // WriteActiveOwningTeamID emits a SELECT of the principal_id of a project's
@@ -228,13 +228,13 @@ func WriteActiveOwningTeamID(w ArgWriter, env Env, projectID func(ArgWriter)) {
 
 // ProjectMemberSourceRow is one row of WriteProjectMemberSources' result.
 type ProjectMemberSourceRow struct {
-	UserID        string
-	HomeProjectID string
-	SourceRank    int64
-	GrantID       string
-	TeamID        string
-	Relation      string
-	TeamName      string
+	UserID           string
+	HomeProjectID    string
+	SourceRank       int64
+	RoleAssignmentID string
+	TeamID           string
+	Relation         string
+	TeamName         string
 }
 
 // GroupProjectMemberSourcesByUser folds the rows into one record per person,
@@ -255,10 +255,10 @@ func GroupProjectMemberSourcesByUser(rows []ProjectMemberSourceRow) []*domain.Pr
 			member.Relation, member.Sources = row.Relation, nil
 		}
 		member.Sources = append(member.Sources, domain.ProjectMemberSourceRecord{
-			OwningTeam: row.SourceRank == 0,
-			GrantID:    row.GrantID,
-			TeamID:     row.TeamID,
-			TeamName:   row.TeamName,
+			OwningTeam:       row.SourceRank == 0,
+			RoleAssignmentID: row.RoleAssignmentID,
+			TeamID:           row.TeamID,
+			TeamName:         row.TeamName,
 		})
 	}
 	return members

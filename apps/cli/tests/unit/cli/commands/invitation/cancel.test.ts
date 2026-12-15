@@ -46,7 +46,7 @@ function pending(id: string, name: string) {
     id,
     project_id: "proj_unit",
     type: "project_member",
-    project_member: { relation: "viewer" },
+    project_member: { role: "viewer" },
     metadata: { name },
     status: "pending",
     created_at: "2026-11-10T10:00:00Z",
