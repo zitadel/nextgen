@@ -7,7 +7,7 @@ export {
   ServerStopError,
 } from "./local/internal/lifecycle";
 export { LocalServerError } from "./local";
-export { ServerUrlError, type ServerUrlErrorOptions, type ServerUrlReason } from "./url-error";
+export { ServerUrlError } from "./url-error";
 export type { LocalServerErrorKind } from "./local";
 export { DestroyPermit } from "./local/destroy-permit";
 

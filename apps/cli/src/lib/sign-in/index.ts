@@ -7,7 +7,7 @@ import { SignInStore, signInsPath, STALE_LOCK_MS, type StoredSignIn } from "./st
 import { revokeRefreshToken, subjectOf, tokenRequest, type TokenResponse } from "./tokens";
 
 export { cliClientId } from "./discovery";
-export { SignInError, type SignInErrorOptions, type SignInReason } from "./errors";
+export { SignInError } from "./errors";
 export type { StoredSignIn } from "./store";
 
 /** The scope that gives a grant its refresh token. */

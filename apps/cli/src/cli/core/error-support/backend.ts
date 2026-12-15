@@ -13,7 +13,7 @@ const NETWORK_HINTS: Record<UnavailableReason, string> = {
 };
 
 /** What the CLI says of each reason the backend refuses of its own accord. */
-export const BACKEND_WORDINGS = {
+const BACKEND_WORDINGS = {
   "backend-flow-unnamed": {
     hint: "Run `flow-definition list` to see the flows this project has.",
   },

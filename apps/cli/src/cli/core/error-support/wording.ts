@@ -24,7 +24,7 @@ export type Advice = Readonly<{
  *
  * @typeParam E - The package's error class.
  */
-export type Derive<E extends Error> = {
+type Derive<E extends Error> = {
   derive(error: E, cwd: string): Advice;
 }["derive"];
 

@@ -16,13 +16,11 @@ import { SYNC_WORDINGS } from "./sync";
 import { TTL_WORDINGS } from "./ttl";
 import { ZITADEL_WORDINGS } from "./zitadel";
 
-export type { Advice, Wordings } from "./wording";
-
 /**
  * Every lib package's wordings, by reason. A reason belongs to one package, so
  * their order does not matter.
  */
-export const WORDINGS: Readonly<Record<string, Wordings<string>[string]>> = {
+const WORDINGS: Readonly<Record<string, Wordings<string>[string]>> = {
   ...ENVIRONMENT_WORDINGS,
   ...IDP_WORDINGS,
   ...PROJECT_WORDINGS,

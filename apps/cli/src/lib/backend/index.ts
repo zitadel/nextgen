@@ -19,7 +19,6 @@ export {
 } from "./client";
 export {
   BackendError,
-  type BackendReason,
   ConflictError,
   ForbiddenError,
   InvalidError,
