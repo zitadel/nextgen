@@ -4157,6 +4157,9 @@ type GetMyPasswordStateParams struct {
 	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
 	// its cookie.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// Standard browser `Origin` header. Selects the deployment whose schema says if password sign-in is
+	// on. Browsers send it on cross-origin requests.
+	Origin OptURI `json:",omitempty,omitzero"`
 }
 
 func unpackGetMyPasswordStateParams(packed middleware.Parameters) (params GetMyPasswordStateParams) {
@@ -4169,11 +4172,21 @@ func unpackGetMyPasswordStateParams(packed middleware.Parameters) (params GetMyP
 			params.ProjectID = v.(OptProjectID)
 		}
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptURI)
+		}
+	}
 	return params
 }
 
 func decodeGetMyPasswordStateParams(args [0]string, argsEscaped bool, r *http.Request) (params GetMyPasswordStateParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode query: project_id.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -4234,6 +4247,45 @@ func decodeGetMyPasswordStateParams(args [0]string, argsEscaped bool, r *http.Re
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal url.URL
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToURL(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
 			Err:  err,
 		}
 	}

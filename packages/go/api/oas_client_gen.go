@@ -929,10 +929,11 @@ type Invoker interface {
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 	// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
 	// deployment that serves the request, turns password sign-in on; a UI hides its password section when
-	// it is `false`. The request is served the deployment of the host a proxy in front of the app
-	// forwards, when the server cannot vouch for that host, and otherwise the project's newest primary
-	// deployment. A project with no deployment at all reads it as `true`. An origin with nothing deployed
-	// to it is refused with `rel.not_deployed`.
+	// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+	// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+	// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+	// refused with `rel.not_deployed`. An origin with nothing deployed to it is refused with
+	// `rel.not_deployed`.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -9479,10 +9480,11 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
 // deployment that serves the request, turns password sign-in on; a UI hides its password section when
-// it is `false`. The request is served the deployment of the host a proxy in front of the app
-// forwards, when the server cannot vouch for that host, and otherwise the project's newest primary
-// deployment. A project with no deployment at all reads it as `true`. An origin with nothing deployed
-// to it is refused with `rel.not_deployed`.
+// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+// refused with `rel.not_deployed`. An origin with nothing deployed to it is refused with
+// `rel.not_deployed`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -9564,6 +9566,23 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.URLToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
 	}
 
 	{

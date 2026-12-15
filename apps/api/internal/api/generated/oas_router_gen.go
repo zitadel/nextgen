@@ -254,7 +254,7 @@ var (
 		"GET": "Authorization",
 	}
 	rn72AllowedHeaders = map[string]string{
-		"GET": "Authorization",
+		"GET": "Authorization,Origin",
 		"PUT": "Content-Type,Origin",
 	}
 	rn25AllowedHeaders = map[string]string{

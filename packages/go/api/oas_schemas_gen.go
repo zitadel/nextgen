@@ -12489,22 +12489,24 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
-// When setting a person's password ended their personal access tokens, one event stands for all of
-// them and says so. When a refresh grant ended because someone revoked it, `reason` says who.
+// Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens,
+// unless a `reason` below applies. When setting a person's password ended their personal access
+// tokens, one event stands for all of them and says so. When a refresh grant ended because someone
+// revoked it, `reason` says who.
 //
 // A `password_set` event looks the same for a session and for a personal access token. For a session,
 // the payload carries only `reason`, and the event names the session that ended with `session_id`. For
 // personal access tokens, `type` is `personal_access_token` and `count` says how many ended.
 // Ref: #
 type AuthTokenRevokedPayload struct {
-	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
-	// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `app_disconnected`: the
-	// person disconnected one app (`revokeMyConsent`), whose `client_id` the event names. `admin_revoked`:
-	// an administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
-	// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
-	// `user_deleted`: the user was deleted, which ended their sessions, refresh grants and personal access
-	// tokens. Absent for a token that ended otherwise.
+	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens, or a
+	// person's own password change ended one of their other sessions. `apps_disconnected`: the person
+	// disconnected every app (`revokeMyConsents`). `app_disconnected`: the person disconnected one app
+	// (`revokeMyConsent`), whose `client_id` the event names. `admin_revoked`: an administrator
+	// disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the client revoked
+	// its refresh token at the revocation endpoint (RFC 7009), which ended its grant. `user_deleted`: the
+	// user was deleted, which ended their sessions, refresh grants and personal access tokens. Absent for
+	// a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -12542,13 +12544,14 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 	s.Count = val
 }
 
-// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
-// `apps_disconnected`: the person disconnected every app (`revokeMyConsents`). `app_disconnected`: the
-// person disconnected one app (`revokeMyConsent`), whose `client_id` the event names. `admin_revoked`:
-// an administrator disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the
-// client revoked its refresh token at the revocation endpoint (RFC 7009), which ended its grant.
-// `user_deleted`: the user was deleted, which ended their sessions, refresh grants and personal access
-// tokens. Absent for a token that ended otherwise.
+// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens, or a
+// person's own password change ended one of their other sessions. `apps_disconnected`: the person
+// disconnected every app (`revokeMyConsents`). `app_disconnected`: the person disconnected one app
+// (`revokeMyConsent`), whose `client_id` the event names. `admin_revoked`: an administrator
+// disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the client revoked
+// its refresh token at the revocation endpoint (RFC 7009), which ended its grant. `user_deleted`: the
+// user was deleted, which ended their sessions, refresh grants and personal access tokens. Absent for
+// a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
