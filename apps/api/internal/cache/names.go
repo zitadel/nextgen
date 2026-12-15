@@ -6,7 +6,6 @@ package cache
 // sum into one series.
 const (
 	NameCrypter                = "crypter"
-	NameEncryptionKey          = "encryption_key"
 	NameProjectEncryptionKey   = "project_encryption_key"
 	NameSigningKey             = "signing_key"
 	NamePublicSigningKey       = "public_signing_key"

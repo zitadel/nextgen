@@ -39,18 +39,6 @@ func (h *Handler) withSealedRuntime(ctx context.Context, projectID, deploymentID
 	if releaseID == "" || h.releaseService == nil {
 		return ctx, nil
 	}
-	if deploymentID != "" && h.pool != nil {
-		dep, rel, err := h.pool.Statements().GetDeploymentWithRelease(ctx, projectID, deploymentID)
-		if err == nil && rel != nil && rel.ID == releaseID {
-			if rel.Revoked() {
-				return ctx, domain.ErrReleaseRevoked()
-			}
-			return service.WithRuntimeResolution(ctx, &service.RuntimeResolution{
-				Deployment: dep,
-				Release:    rel,
-			}), nil
-		}
-	}
 	release, err := h.releaseService.Get(ctx, projectID, releaseID)
 	if err != nil {
 		return ctx, err

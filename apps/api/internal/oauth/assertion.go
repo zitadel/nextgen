@@ -75,15 +75,12 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	if err != nil {
 		return nil, err
 	}
-	deploymentID, resolution, err := s.issuerDeployment(ctx, issuer)
+	deploymentID, err := s.issuerDeployment(ctx, issuer)
 	if err != nil {
 		return nil, err
 	}
 	if deploymentID == "" {
 		return nil, oidc.ErrInvalidGrant().WithDescription("the assertion's audience serves no tokens")
-	}
-	if resolution != nil {
-		ctx = service.WithRuntimeResolution(ctx, resolution)
 	}
 
 	// The client is looked up only for an assertion a trusted issuer

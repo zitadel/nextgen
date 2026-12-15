@@ -341,11 +341,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build crypter cache: %w", err)
 	}
-	encryptionKeyCache, err := cache.NewMeteredLRU[service.CrypterCacheKey, domain.EncryptionKey](
-		cache.NameEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
-	if err != nil {
-		return fmt.Errorf("failed to build encryption key cache: %w", err)
-	}
 	projectEncryptionKeyCache, err := cache.NewMeteredLRU[service.ProjectEncryptionKeyCacheKey, domain.EncryptionKey](
 		cache.NameProjectEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
 	if err != nil {
@@ -369,7 +364,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		crypterCache,
 		signingKeyCache,
 		publicSigningKeyCache,
-		service.WithEncryptionKeyCache(encryptionKeyCache),
 		service.WithProjectEncryptionKeyCache(projectEncryptionKeyCache),
 	)
 
@@ -582,7 +576,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, consoleHosts...)
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
 	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
 		return fmt.Errorf("failed to build the client admission policy: %w", err)

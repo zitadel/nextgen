@@ -141,7 +141,6 @@ func TestWithSealedRuntime_PropagatesDeploymentLookupError(t *testing.T) {
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	lookupErr := errors.New("deployment lookup failed")
-	stmts.EXPECT().GetDeploymentWithRelease(gomock.Any(), "proj_1", "dep_1").Return(nil, nil, lookupErr)
 	stmts.EXPECT().GetDeploymentByID(gomock.Any(), "proj_1", "dep_1").Return(nil, lookupErr)
 
 	h := Handler{
@@ -157,13 +156,16 @@ func TestWithSealedRuntime_AttachesDeployment(t *testing.T) {
 
 	ctrl := gomock.NewController(t)
 	releases := servicemocks.NewMockReleaseService(ctrl)
+	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
+		ProjectID: "proj_1",
+		ID:        "rel_1",
+	}, nil)
 
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	dep := &domain.Deployment{ProjectID: "proj_1", ID: "dep_1", ReleaseID: "rel_1"}
-	rel := &domain.Release{ProjectID: "proj_1", ID: "rel_1"}
-	stmts.EXPECT().GetDeploymentWithRelease(gomock.Any(), "proj_1", "dep_1").Return(dep, rel, nil)
+	stmts.EXPECT().GetDeploymentByID(gomock.Any(), "proj_1", "dep_1").Return(dep, nil)
 
 	h := Handler{
 		releaseService: releases,
@@ -174,5 +176,4 @@ func TestWithSealedRuntime_AttachesDeployment(t *testing.T) {
 	resolution := service.RuntimeResolutionFromContext(ctx)
 	require.NotNil(t, resolution)
 	require.Equal(t, dep, resolution.Deployment)
-	require.Equal(t, rel, resolution.Release)
 }

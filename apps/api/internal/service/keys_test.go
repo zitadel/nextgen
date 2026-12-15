@@ -118,7 +118,7 @@ func TestKeyService_GetCrypter(t *testing.T) {
 			encrypted, err := kekCrypter.Encrypt(payload)
 			require.NoError(t, err)
 
-			statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil)
+			statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
 
 			// ACT
 			got, err := svc.GetCrypter(t.Context(), kek.ID, kek.Algorithm)
@@ -149,7 +149,10 @@ func TestKeyService_GetCrypter(t *testing.T) {
 			encrypted, err := tokenKeyCrypter.Encrypt(payload)
 			require.NoError(t, err)
 
-			statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), tokenKey.ID, jose.A256GCM).Return(tokenKey, []*domain.EncryptionKey{kek}, nil)
+			gomock.InOrder(
+				statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(tokenKey, nil),
+				statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil),
+			)
 
 			// ACT
 			crypter, err := svc.GetCrypter(t.Context(), tokenKey.ID, jose.A256GCM)
@@ -172,8 +175,8 @@ func TestKeyService_GetCrypter(t *testing.T) {
 			// ARRANGE
 			svc, statements, _ := newMockedKeyService(t)
 			statements.EXPECT().
-				GetEncryptionKeyWithKEKs(gomock.Any(), "enc_key_missing", jose.A256GCM).
-				Return(nil, nil, database.NewNoRowFoundError(nil))
+				GetEncryptionKey(gomock.Any(), gomock.Any()).
+				Return(nil, database.NewNoRowFoundError(nil))
 
 			// ACT
 			_, err := svc.GetEncryptionKey(t.Context(), "enc_key_missing", jose.A256GCM)
@@ -202,8 +205,8 @@ func TestKeyService_GetCrypter(t *testing.T) {
 				// ARRANGE
 				svc, statements, _ := newMockedKeyService(t)
 				statements.EXPECT().
-					GetEncryptionKeyWithKEKs(gomock.Any(), "enc_key_1", jose.A256GCM).
-					Return(nil, nil, tc.storeErr)
+					GetEncryptionKey(gomock.Any(), gomock.Any()).
+					Return(nil, tc.storeErr)
 
 				// ACT
 				_, err := svc.GetEncryptionKey(t.Context(), "enc_key_1", jose.A256GCM)
@@ -253,7 +256,10 @@ func TestKeyService_GetCrypter_spans(t *testing.T) {
 	kekCrypter, err := kek.Crypter(masterKey)
 	require.NoError(t, err)
 	tokenKey := newTokenEncryptionKey(t, "tek_child_1", "proj-1", kekCrypter)
-	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), tokenKey.ID, jose.A256GCM).Return(tokenKey, []*domain.EncryptionKey{kek}, nil)
+	gomock.InOrder(
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(tokenKey, nil),
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil),
+	)
 
 	for _, call := range []struct {
 		name string
@@ -263,6 +269,7 @@ func TestKeyService_GetCrypter_spans(t *testing.T) {
 			"KeyService.GetCrypter cache.hit=false",
 			"  KeyService.GetEncryptionKey",
 			"  KeyService.GetCrypter cache.hit=false",
+			"    KeyService.GetEncryptionKey",
 			"    KeyService.unwrapKey key.kind=master",
 			"  KeyService.unwrapKey key.kind=project",
 		}},
@@ -285,7 +292,7 @@ func TestKeyService_GetProjectCrypter_spans(t *testing.T) {
 	tokenKey, err := domain.NewEncryptionKey("proj-1", domain.EncryptionKeyPurposeToken, jose.A256GCM, masterKey)
 	require.NoError(t, err)
 	tokenKey.ID = "encryption_key_token"
-	statements.EXPECT().GetProjectEncryptionKeyWithKEKs(gomock.Any(), "proj-1", domain.EncryptionKeyPurposeToken).Return(tokenKey, nil, nil).Times(2)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(tokenKey, nil).Times(2)
 
 	for _, call := range []struct {
 		name string
@@ -326,7 +333,7 @@ func TestKeyService_GetProjectCrypter(t *testing.T) {
 		encrypted, err := kekCrypter.Encrypt(payload)
 		require.NoError(t, err)
 
-		statements.EXPECT().GetProjectEncryptionKeyWithKEKs(gomock.Any(), "proj-1", domain.EncryptionKeyPurposeToken).Return(kek, nil, nil)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
 
 		// ACT
 		gotCrypter, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeToken)
@@ -348,8 +355,8 @@ func TestKeyService_GetProjectCrypter(t *testing.T) {
 			svc, statements, _ := newMockedKeyService(t)
 
 			statements.EXPECT().
-				GetProjectEncryptionKeyWithKEKs(gomock.Any(), "proj-1", domain.EncryptionKeyPurposeToken).
-				Return(nil, nil, database.NewNoRowFoundError(nil))
+				GetEncryptionKey(gomock.Any(), gomock.Any()).
+				Return(nil, database.NewNoRowFoundError(nil))
 
 			// ACT
 			_, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeToken)
@@ -369,8 +376,8 @@ func TestKeyService_GetProjectCrypter(t *testing.T) {
 			sentinel := errors.New("connection refused")
 
 			statements.EXPECT().
-				GetProjectEncryptionKeyWithKEKs(gomock.Any(), "proj-1", domain.EncryptionKeyPurposeToken).
-				Return(nil, nil, sentinel)
+				GetEncryptionKey(gomock.Any(), gomock.Any()).
+				Return(nil, sentinel)
 
 			// ACT
 			_, err := svc.GetProjectEncryptionKey(t.Context(), "proj-1", domain.EncryptionKeyPurposeToken)
@@ -522,7 +529,7 @@ func TestKeyCaches_RecordOneLookupPerRequest(t *testing.T) {
 	kek.ID = "encryption_key_counted"
 
 	// Read once, so the row is fetched exactly once however many lookups happen.
-	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil).Times(1)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
 
 	_, err = svc.GetCrypter(t.Context(), kek.ID, kek.Algorithm)
 	require.NoError(t, err)
@@ -596,7 +603,7 @@ func TestKeyService_GetCrypter_CachesResolvedCrypter(t *testing.T) {
 	require.NoError(t, err)
 	kek.ID = "encryption_key_cached"
 
-	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil).Times(1)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
 
 	first, err := svc.GetCrypter(t.Context(), kek.ID, kek.Algorithm)
 	require.NoError(t, err)
@@ -617,13 +624,13 @@ func TestKeyService_GetCrypter_KeyedByAlgorithmToo(t *testing.T) {
 	require.NoError(t, err)
 	kek.ID = "encryption_key_alg"
 
-	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, jose.A256GCM).Return(kek, nil, nil).Times(1)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
 	_, err = svc.GetCrypter(t.Context(), kek.ID, jose.A256GCM)
 	require.NoError(t, err)
 
 	// A miss, so it reads again -- here reporting that no such row exists.
-	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, jose.A128GCM).
-		Return(nil, nil, database.NewNoRowFoundError(nil)).Times(1)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).
+		Return(nil, database.NewNoRowFoundError(nil)).Times(1)
 	_, err = svc.GetCrypter(t.Context(), kek.ID, jose.A128GCM)
 	assert.ErrorIs(t, err, domain.ErrEncryptionKeyNotFound())
 }
@@ -647,8 +654,8 @@ func TestKeyService_GetProjectCrypter_FollowsRotation(t *testing.T) {
 
 	// Both resolve through the same service; only which one is active changes.
 	gomock.InOrder(
-		statements.EXPECT().GetProjectEncryptionKeyWithKEKs(gomock.Any(), "project-1", domain.EncryptionKeyPurposeToken).Return(retired, nil, nil),
-		statements.EXPECT().GetProjectEncryptionKeyWithKEKs(gomock.Any(), "project-1", domain.EncryptionKeyPurposeToken).Return(rotated, nil, nil),
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(retired, nil),
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(rotated, nil),
 	)
 
 	before, err := svc.GetProjectCrypter(t.Context(), "project-1", domain.EncryptionKeyPurposeToken)
@@ -677,7 +684,7 @@ func BenchmarkGetCrypter(b *testing.B) {
 		kek, err := domain.NewEncryptionKey("project-1", domain.EncryptionKeyPurposeKEK, jose.A256GCM, masterKey)
 		require.NoError(b, err)
 		kek.ID = "encryption_key_bench"
-		statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil).AnyTimes()
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).AnyTimes()
 		return svc, kek
 	}
 
@@ -963,7 +970,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 			database.Equal(database.Col(domain.SigningKeyFieldPurpose), domain.SigningKeyPurposeToken),
 			database.Not(database.Equal(database.Col(domain.SigningKeyFieldState), domain.KeyStateRemoved)),
 		)).Return(keys, nil)
-		statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
 
 		public, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
 		require.NoError(t, err)
@@ -1002,7 +1009,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 			keys = append(keys, key)
 		}
 		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return(keys, nil)
-		statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
 
 		public, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
 		require.NoError(t, err)
@@ -1036,7 +1043,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 		key.ID = "sig_key_active"
 		// One read of the keys and of their KEK, for both calls.
 		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil).Times(1)
-		statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(kek, nil, nil).Times(1)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
 
 		first, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
 		require.NoError(t, err)
@@ -1066,7 +1073,7 @@ func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
 		require.NoError(t, err)
 
 		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil)
-		statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, kek.Algorithm).Return(nil, nil, database.NewNoRowFoundError(nil))
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 
 		_, err = svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
 		assert.True(t, domain.IsServerFault(err))
@@ -1103,59 +1110,11 @@ func TestKeyService_GetProjectCrypter_CachesActiveProjectKey(t *testing.T) {
 	kek.ID = "encryption_key_proj_kek"
 
 	// Only one DB lookup across two GetProjectCrypter calls.
-	statements.EXPECT().GetProjectEncryptionKeyWithKEKs(gomock.Any(), "proj-1", domain.EncryptionKeyPurposeKEK).Return(kek, nil, nil).Times(1)
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
 
 	first, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeKEK)
 	require.NoError(t, err)
 	second, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeKEK)
 	require.NoError(t, err)
 	assert.Same(t, first, second)
-}
-
-func TestKeyService_GetEncryptionKey_CachesWhenEnabled(t *testing.T) {
-	t.Parallel()
-
-	ctrl := gomock.NewController(t)
-	pool := servicemocks.NewMockPool(ctrl)
-	statements := servicemocks.NewMockAllStatements(ctrl)
-	pool.EXPECT().Statements().Return(statements).AnyTimes()
-
-	masterKey := newMasterKey(t, "master-1", true)
-	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
-	require.NoError(t, err)
-	crypters, signingKeys := newKeyCaches(t)
-	encKeys, err := cache.NewMeteredLRU[service.CrypterCacheKey, domain.EncryptionKey](
-		cache.NameEncryptionKey, testKeyCacheSize,
-	)
-	require.NoError(t, err)
-
-	svc := service.NewKeyService(
-		service.NewPool(pool),
-		*masterKeys,
-		crypters,
-		signingKeys,
-		cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{},
-		service.WithEncryptionKeyCache(encKeys),
-	)
-
-	kek := newActiveKEK(t, "proj-1", masterKeys)
-	kekCrypter, err := kek.Crypter(masterKeys)
-	require.NoError(t, err)
-	tokenKey := newTokenEncryptionKey(t, "enc_tok_1", "proj-1", kekCrypter)
-
-	// One DB read populates both tokenKey and its KEK in the metadata cache,
-	// so both a second GetEncryptionKey and a subsequent GetCrypter hit zero DB queries.
-	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), tokenKey.ID, jose.A256GCM).
-		Return(tokenKey, []*domain.EncryptionKey{kek}, nil).Times(1)
-
-	got1, err := svc.GetEncryptionKey(t.Context(), tokenKey.ID, jose.A256GCM)
-	require.NoError(t, err)
-	got2, err := svc.GetEncryptionKey(t.Context(), tokenKey.ID, jose.A256GCM)
-	require.NoError(t, err)
-	assert.Equal(t, got1.ID, got2.ID)
-	assert.NotSame(t, got1, got2, "returns a copy so callers cannot mutate cached metadata")
-
-	crypter, err := svc.GetCrypter(t.Context(), tokenKey.ID, jose.A256GCM)
-	require.NoError(t, err)
-	require.NotNil(t, crypter)
 }

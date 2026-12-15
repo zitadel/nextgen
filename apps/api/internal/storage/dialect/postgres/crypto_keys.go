@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 
-	"github.com/go-jose/go-jose/v4"
 	"github.com/jackc/pgx/v5"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -20,34 +19,6 @@ const (
 	encryptionKeyQuery = `
 	SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose
 	FROM zitadel_nextgen.encryption_keys
-`
-	encryptionKeyWithKEKsStmt = `
-	WITH target AS (
-		SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose
-		FROM zitadel_nextgen.encryption_keys
-		WHERE id = $1 AND algorithm = $2
-	)
-	SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose, TRUE AS is_target
-	FROM target
-	UNION ALL
-	SELECT k.id, k.project_id, k.key, k.algorithm, k.state, k.created_at, k.activated_at, k.retired_at, k.purpose, FALSE AS is_target
-	FROM zitadel_nextgen.encryption_keys k
-	JOIN target t ON k.project_id = t.project_id
-	WHERE k.purpose = 'kek' AND k.id <> t.id
-`
-	projectEncryptionKeyWithKEKsStmt = `
-	WITH target AS (
-		SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose
-		FROM zitadel_nextgen.encryption_keys
-		WHERE project_id = $1 AND state = 'active' AND purpose = $2
-	)
-	SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose, TRUE AS is_target
-	FROM target
-	UNION ALL
-	SELECT k.id, k.project_id, k.key, k.algorithm, k.state, k.created_at, k.activated_at, k.retired_at, k.purpose, FALSE AS is_target
-	FROM zitadel_nextgen.encryption_keys k
-	JOIN target t ON k.project_id = t.project_id
-	WHERE k.purpose = 'kek' AND k.id <> t.id
 `
 	updateEncryptionKeyStmt = `UPDATE zitadel_nextgen.encryption_keys SET key = $2 WHERE id = $1`
 
@@ -102,49 +73,6 @@ func (s cryptoKeyStatements) GetEncryptionKey(ctx context.Context, filter databa
 		return nil, wrapError(err)
 	}
 	return key, nil
-}
-
-func (s cryptoKeyStatements) GetEncryptionKeyWithKEKs(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (*domain.EncryptionKey, []*domain.EncryptionKey, error) {
-	return s.collectEncryptionKeyWithKEKs(ctx, encryptionKeyWithKEKsStmt, keyID, algorithm)
-}
-
-func (s cryptoKeyStatements) GetProjectEncryptionKeyWithKEKs(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error) {
-	return s.collectEncryptionKeyWithKEKs(ctx, projectEncryptionKeyWithKEKsStmt, projectID, purpose)
-}
-
-func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, query string, args ...any) (*domain.EncryptionKey, []*domain.EncryptionKey, error) {
-	rows, err := s.client.Query(ctx, query, args...)
-	if err != nil {
-		return nil, nil, wrapError(err)
-	}
-	defer rows.Close()
-
-	var (
-		target *domain.EncryptionKey
-		keks   []*domain.EncryptionKey
-	)
-	for rows.Next() {
-		key := new(domain.EncryptionKey)
-		var isTarget bool
-		if err := rows.Scan(&key.ID, &key.ProjectID, &key.Key, &key.Algorithm, &key.State, &key.CreatedAt, &key.ActivatedAt, &key.RetiredAt, &key.Purpose, &isTarget); err != nil {
-			return nil, nil, wrapError(err)
-		}
-		if isTarget {
-			if target != nil {
-				return nil, nil, wrapError(pgx.ErrTooManyRows)
-			}
-			target = key
-		} else {
-			keks = append(keks, key)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, wrapError(err)
-	}
-	if target == nil {
-		return nil, nil, wrapError(pgx.ErrNoRows)
-	}
-	return target, keks, nil
 }
 
 func (s cryptoKeyStatements) CreateSigningKey(ctx context.Context, key *domain.SigningKey) error {

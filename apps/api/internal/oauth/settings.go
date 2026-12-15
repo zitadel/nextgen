@@ -70,12 +70,7 @@ func (s *ReleaseSettings) settingsOf(ctx context.Context, projectID string, reso
 	if settings == nil {
 		return Settings{}, nil
 	}
-	return Settings{
-		Enabled:      settings.Enabled,
-		DeploymentID: resolution.Deployment.ID,
-		ReleaseID:    resolution.Release.ID,
-		Resolution:   resolution,
-	}, nil
+	return Settings{Enabled: settings.Enabled, DeploymentID: resolution.Deployment.ID, ReleaseID: resolution.Release.ID}, nil
 }
 
 // deployedToIssuer reports whether resolution is a primary deployment made

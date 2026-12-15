@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
-
 	"github.com/zitadel/nextgen/internal/authz/compiler"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -206,13 +204,6 @@ type FlowDefinitionStatements interface {
 type CryptoKeyStatements interface {
 	Statements
 	GetEncryptionKey(ctx context.Context, filter database.Filter[domain.EncryptionKeyField]) (*domain.EncryptionKey, error)
-	// GetEncryptionKeyWithKEKs loads the encryption key matching (keyID, algorithm)
-	// together with the project's KEK rows in one query so cold crypter unwrapping
-	// needs no second round trip.
-	GetEncryptionKeyWithKEKs(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
-	// GetProjectEncryptionKeyWithKEKs loads the project's active encryption key
-	// for purpose together with the project's KEK rows in one query.
-	GetProjectEncryptionKeyWithKEKs(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
 	ListEncryptionKeys(ctx context.Context, opts *database.ListOptions[domain.EncryptionKeyField]) (*database.ListResult[*domain.EncryptionKey], error)
 	CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error
 	UpdateKey(ctx context.Context, id string, key string) error
@@ -489,17 +480,6 @@ type DeploymentStatements interface {
 	// origins it still serves; a NoRowFoundError when it serves nothing,
 	// including after its preview expired.
 	GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error)
-	// GetLiveDeploymentWithRelease returns the deployment origin serves at now
-	// together with its release in one query.
-	GetLiveDeploymentWithRelease(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, *domain.Release, error)
-	// GetDeploymentWithRelease returns the named deployment together with its
-	// release in one query.
-	GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error)
-	// GetPrimaryRuntime returns the project, its newest primary deployment, and
-	// that deployment's release in one query. Deployment and release are nil when
-	// the project has no primary deployment; returns NoRowFoundError when the
-	// project does not exist.
-	GetPrimaryRuntime(ctx context.Context, projectID string) (*domain.Project, *domain.Deployment, *domain.Release, error)
 }
 
 type PreviewStatements interface {
