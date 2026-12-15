@@ -11,12 +11,12 @@ resource "google_sql_database_instance" "preview" {
 
   settings {
     edition = "ENTERPRISE_PLUS"
-    # N2 is the only 2-vCPU Enterprise Plus series with a data cache: C4A has
-    # none below 4 vCPU, C4 and C4D none at all.
-    tier              = "db-perf-optimized-N-2" # 2 vCPU, 16 GB
-    availability_type = "ZONAL"                 # no standby
+    # Axion (Arm) on Hyperdisk. C4A has no data cache below 4 vCPU, so the
+    # cache stays off until the instance grows.
+    tier              = "db-c4a-highmem-2" # 2 vCPU, 16 GB
+    availability_type = "ZONAL"            # no standby
 
-    disk_type       = "PD_SSD"
+    disk_type       = "HYPERDISK_BALANCED"
     disk_size       = 20
     disk_autoresize = true
 
@@ -31,7 +31,7 @@ resource "google_sql_database_instance" "preview" {
     }
 
     data_cache_config {
-      data_cache_enabled = true
+      data_cache_enabled = false
     }
 
     # Session mode for now: Cloud Run's connection always lands on the
