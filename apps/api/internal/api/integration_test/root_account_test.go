@@ -101,6 +101,12 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		rootProtected(t, status, body)
 	})
 
+	t.Run("it does not change its own password", func(t *testing.T) {
+		t.Parallel()
+		status, body := reservedCall(t, h, root, http.MethodPut, "/users/me/password", `{"new_password":"a long enough password 1!"}`)
+		rootProtected(t, status, body)
+	})
+
 	t.Run("it holds a personal access token as any platform user does", func(t *testing.T) {
 		t.Parallel()
 		status, body := reservedCall(t, h, root, http.MethodPost, personalAccessTokens, patBody("root "+helpers.RandString(6), "user.read"))
