@@ -531,8 +531,13 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withSignInMethodsRuntime(ctx, projectID)
-	if err != nil {
+	resolved, err := h.withSignInMethodsRuntime(ctx, projectID)
+	switch {
+	case err == nil:
+		ctx = resolved
+	case !errors.Is(err, domain.ErrReleaseRevoked()):
+		// A revoked release turns nothing off, so an administrator still
+		// reads when the password was set.
 		return nil, err
 	}
 	input := service.GetPasswordInput{
@@ -561,7 +566,11 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), "")
+	origin := ""
+	if o, ok := params.Origin.Get(); ok {
+		origin = o.String()
+	}
+	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), origin)
 	if err != nil {
 		return nil, err
 	}

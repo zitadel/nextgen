@@ -9529,10 +9529,11 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
 // deployment that serves the request, turns password sign-in on; a UI hides its password section when
-// it is `false`. The request is served the deployment of the host a proxy in front of the app
-// forwards, when the server cannot vouch for that host, and otherwise the project's newest primary
-// deployment. A project with no deployment at all reads it as `true`. An origin with nothing deployed
-// to it is refused with `rel.not_deployed`.
+// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
+// in front of the app forwards. A request with neither reads the project's newest primary deployment.
+// A project with no deployment at all reads it as `true`. An origin with nothing deployed to it is
+// refused with `rel.not_deployed`. An origin with nothing deployed to it is refused with
+// `rel.not_deployed`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -9700,6 +9701,10 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 					Name: "project_id",
 					In:   "query",
 				}: params.ProjectID,
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
 			},
 			Raw: r,
 		}

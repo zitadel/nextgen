@@ -8,9 +8,10 @@ get:
     returned. `enabled` says whether the user's schema, in the deployment that
     serves the request, turns password sign-in on; a UI hides its password
     section when it is `false`. The request is served the deployment of the
-    host a proxy in front of the app forwards, when the server cannot vouch for
-    that host, and otherwise the project's newest primary deployment. A
+    `Origin` it sends, or of the host a proxy in front of the app forwards. A
+    request with neither reads the project's newest primary deployment. A
     project with no deployment at all reads it as `true`. An origin with
+    nothing deployed to it is refused with `rel.not_deployed`. An origin with
     nothing deployed to it is refused with `rel.not_deployed`.
 
     With `project_id`, the state is read only when the session belongs to that
@@ -27,6 +28,16 @@ get:
     - sessionCookie: []
   parameters:
     - $ref: ../../../../components/parameters/session-project-id.yaml
+    - name: Origin
+      in: header
+      required: false
+      description: |
+        Standard browser `Origin` header. Selects the deployment whose schema
+        says if password sign-in is on. Browsers send it on cross-origin requests.
+      schema:
+        type: string
+        format: uri
+        example: https://www.acme.com
   responses:
     '200':
       description: The state of the user's password.

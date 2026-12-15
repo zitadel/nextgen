@@ -1989,6 +1989,21 @@ func TestOwnPasswordStateFollowsTheRequestsDeployment(t *testing.T) {
 		assert.True(t, helpers.MustUnmarshal[api.UserPasswordState](t, []byte(body)).Enabled)
 	})
 
+	t.Run("a cross-origin request from a preview is read from the preview's deployment", func(t *testing.T) {
+		t.Parallel()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+client.PathPrefix+"/users/me/password", nil)
+		require.NoError(t, err)
+		req.AddCookie(cookie)
+		req.Header.Set("Origin", previewOriginForTests)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+		assert.True(t, helpers.MustUnmarshal[api.UserPasswordState](t, body).Enabled)
+	})
+
 	t.Run("a direct request is read from the newest primary deployment", func(t *testing.T) {
 		t.Parallel()
 		status, body := readState(t, cookie, "")
