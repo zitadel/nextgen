@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { base, scenarios, traps, type Scenario } from "../../examples/login-outcomes/scenarios";
+import {
+  base,
+  intent,
+  scenarios,
+  traps,
+  type Scenario,
+} from "../../examples/login-outcomes/scenarios";
 import { bootLocalServer } from "../../src/lifecycle";
 import { runOutcomeChecks } from "../../src/outcomes/index";
 
@@ -22,7 +28,7 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
     await server?.stop();
   });
 
-  it.each([...scenarios, ...traps])("$id: $change", async (scenario) => {
+  it.each([...scenarios, ...traps, ...intent])("$id: $change", async (scenario) => {
     const report = await run(scenario, server.baseUrl);
     const failed = report.results.filter((result) => !result.ok).map((result) => result.title);
     expect(failed).toHaveLength(scenario.fails.length);
@@ -54,6 +60,7 @@ async function run(scenario: Scenario, baseUrl: string) {
       baselineDir: before,
       baseUrl,
       accept: scenario.accept,
+      revert: scenario.revert,
     });
   } finally {
     await rm(dir, { recursive: true, force: true });

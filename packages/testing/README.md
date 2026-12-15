@@ -293,9 +293,30 @@ npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the la
 - **The MFA floor**: with `mfa_enabled`, a sign-in that takes the skip link
   must be refused by the server, and every session must hold two factor
   types, counted as the server counts them.
-- **What the change takes away**: turning MFA off also turns off the check
-  that tested it, so it fails the run unless it is accepted by name
-  (`--accept mfa-off`).
+- **What the change takes away**: turning MFA off, or removing a
+  connection, also removes the check that tested it, so it fails the run
+  unless it is accepted by name (`--accept mfa-off`,
+  `--accept connection-off:google`).
+- **The way back** (`--revert`): people who sign up under the change must
+  still get in once the baseline is applied again, so a revert is safe
+  before it is needed.
+
+Every check has an id, printed beside it (`signup:password`,
+`signin:google`, `existing:password`, `mfa`). A change that means to fail
+one, such as dropping password sign-up, accepts it by that id with
+`--accept`; the report marks it `~` and says what failed.
+
+Derived checks prove the configuration is consistent, not that it does what
+you meant. Declare what must always hold in `.zitadel/checks.json`:
+
+```json
+{ "require": ["signup:google", "existing:password", "mfa"] }
+```
+
+A required check that fails, or no longer runs because the change removed
+it, fails the run. The list is read from the baseline and from the change,
+so a change cannot drop a promise by editing the file; it has to accept
+`require:<id>` by name. The file never reaches the server.
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
@@ -312,8 +333,43 @@ run, and `--json` for a machine-readable report. The same is available as
 
 `pnpm run demo:outcomes` in this package runs example changes against
 [`examples/login-outcomes/base`](examples/login-outcomes/base): a good and a
-broken version of three everyday edits, then changes that look harmless and
-are not. The integration lane runs the same list and expects each verdict.
+broken version of three everyday edits, changes that look harmless and are
+not, and changes that take something away on purpose. The integration lane
+runs the same list and expects each verdict.
+
+### In CI and for agents
+
+Check every pull request that touches `.zitadel/` against its base branch:
+
+```yaml
+on:
+  pull_request:
+    paths: [".zitadel/**"]
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx zitadel-check --baseline git:origin/${{ github.base_ref }} --revert
+```
+
+An agent that edits `.zitadel/` gets the same verdict to work against: run
+`npx zitadel-check --baseline git:HEAD --json` after each edit and keep
+going until `ok` is true, naming any `--accept` it needs in the pull
+request so a person sees what the change takes away.
+
+### How good are the checks?
+
+`pnpm run eval:outcomes` evaluates the checker rather than a login: it makes
+breaking and harmless edits to the example project, runs the checks on each,
+and reports how many breaking edits were caught (and whether the server's
+own apply or only the outcome checks caught them) and how many harmless ones
+raised a false alarm. Add an edit there whenever a real change slipped
+through.
 
 ## API
 

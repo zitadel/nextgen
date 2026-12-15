@@ -57,6 +57,7 @@
     "test": "vitest run --coverage",
     "test:integration": "playwright install chromium && ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} vitest run --config vitest.integration.config.ts",
     "demo:outcomes": "ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/login-outcomes/demo.ts",
+    "eval:outcomes": "ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/login-outcomes/eval.ts",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/testing --reporter symbols --reporter github-actions",
     "prepack": "publint --strict"
   },

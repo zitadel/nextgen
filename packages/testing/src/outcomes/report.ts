@@ -5,16 +5,19 @@ const HEADINGS: Record<CheckGroup, string> = {
   new: "New people",
   existing: "People who signed up before the change",
   security: "Security floor",
+  declared: "Declared in .zitadel/checks.json",
+  revert: "After a revert (people who signed up under the change)",
 };
 
 /** The report as a person reads it in a terminal or a pull request comment. */
 export function formatReport(report: OutcomeReport): string {
   const failed = report.results.filter((result) => !result.ok).length;
   const unchecked = report.results.filter((result) => result.unchecked).length;
+  const accepted = report.results.filter((result) => result.accepted).length;
   const lines = [
     `${failed === 0 ? "✓" : "✗"} ${report.results.length} login outcome checks, ${failed} failed${
       unchecked > 0 ? `, ${unchecked} not checked` : ""
-    } (${(report.durationMs / 1000).toFixed(1)} s)`,
+    }${accepted > 0 ? `, ${accepted} accepted` : ""} (${(report.durationMs / 1000).toFixed(1)} s)`,
   ];
   for (const group of Object.keys(HEADINGS) as CheckGroup[]) {
     const results = report.results.filter((result) => result.group === group);
@@ -23,13 +26,22 @@ export function formatReport(report: OutcomeReport): string {
     }
     lines.push("", HEADINGS[group]);
     for (const result of results) {
-      const mark = !result.ok ? "✗" : result.warnings.length > 0 ? "!" : "✓";
-      lines.push(`  ${mark} ${result.title}`);
+      const mark = !result.ok
+        ? "✗"
+        : result.accepted
+          ? "~"
+          : result.warnings.length > 0
+            ? "!"
+            : "✓";
+      lines.push(`  ${mark} ${result.title}  [${result.id}]`);
       if (result.trail.length > 0) {
         lines.push(`      ${result.trail.join(" · ")}`);
       }
       if (result.failure) {
         lines.push(`      → ${result.failure}`);
+        if (result.group !== "apply") {
+          lines.push(`      if the change means this: --accept ${result.id}`);
+        }
       }
       for (const note of result.ok ? result.notes : []) {
         lines.push(`      ${note}`);

@@ -143,10 +143,13 @@ export interface Removal {
 
 /**
  * What the change removes compared with the configuration before it. A
- * removed protection also removes the check that would have tested it, so it
- * is reported from the baseline and has to be accepted by name.
+ * removed protection or way in also removes the check that would have tested
+ * it, so it is reported from the baseline and has to be accepted by name.
  */
-export function removals(before: { mfa: boolean }, after: { mfa: boolean }): Removal[] {
+export function removals(
+  before: { mfa: boolean; connections: { slug: string }[] },
+  after: { mfa: boolean; connections: { slug: string }[] },
+): Removal[] {
   const found: Removal[] = [];
   if (before.mfa && !after.mfa) {
     found.push({
@@ -155,5 +158,48 @@ export function removals(before: { mfa: boolean }, after: { mfa: boolean }): Rem
       detail: "MFA was required before the change and is not after it: people get in on one factor",
     });
   }
+  const kept = new Set(after.connections.map((connection) => connection.slug));
+  for (const { slug } of before.connections) {
+    if (!kept.has(slug)) {
+      found.push({
+        id: `connection-off:${slug}`,
+        title: `The change removes the ${slug} connection`,
+        detail: `people who signed up with ${slug} can no longer get in that way`,
+      });
+    }
+  }
   return found;
+}
+
+/**
+ * Whether a failing check was accepted by name. Accepting a removed
+ * connection also accepts that the people who used it cannot sign in with it.
+ */
+export function isAccepted(id: string, accept: readonly string[]): boolean {
+  if (accept.includes(id)) {
+    return true;
+  }
+  const existing = /^existing:(.+)$/.exec(id);
+  return existing !== null && accept.includes(`connection-off:${existing[1]}`);
+}
+
+/** A check the project declared must keep passing, and how the run went for it. */
+export function judgeRequirement(
+  id: string,
+  result: { ok: boolean; title: string; failure?: string } | undefined,
+  known: readonly string[],
+): Verdict {
+  if (!result) {
+    return {
+      ok: false,
+      failure: `no check "${id}" ran for this configuration (checks that ran: ${known.join(", ")})`,
+    };
+  }
+  if (!result.ok) {
+    return {
+      ok: false,
+      failure: `"${result.title}" failed: ${result.failure ?? "no reason given"}`,
+    };
+  }
+  return { ok: true, note: `"${result.title}" passed` };
 }

@@ -6,7 +6,15 @@ import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import type { DriverTarget, FlowField } from "./driver";
 import { IdpDouble } from "./idp";
 import { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
-import { factorTypes, judgeClaim, judgeSkipAttempt, removals, type SessionFactor } from "./rules";
+import {
+  factorTypes,
+  isAccepted,
+  judgeClaim,
+  judgeRequirement,
+  judgeSkipAttempt,
+  removals,
+  type SessionFactor,
+} from "./rules";
 import { generate } from "./values";
 import { ApplyError, CheckProject, readConnections, type ConnectionInfo } from "./workspace";
 
@@ -23,15 +31,27 @@ export interface OutcomeCheckOptions {
   /** The app origin the sign-ins come from. */
   origin?: string;
   /**
-   * What the change takes away on purpose, by id (`mfa-off`). A protection
-   * the change removes fails the run unless it is named here.
+   * Failing checks the change means to fail, by id: a removed protection
+   * (`mfa-off`), a removed connection (`connection-off:google`), or any
+   * check (`signup:password` when the change drops password sign-up).
    */
   accept?: string[];
+  /**
+   * Also check the way back: people who signed up under the change must
+   * still get in once the baseline is applied again. Needs `baselineDir`.
+   */
+  revert?: boolean;
 }
 
-export type CheckGroup = "apply" | "new" | "existing" | "security";
+export type CheckGroup = "apply" | "new" | "existing" | "security" | "declared" | "revert";
 
 export interface CheckResult {
+  /**
+   * Stable name of the check, for `accept` and for `require` in
+   * `.zitadel/checks.json`: `signup:password`, `signin:google`,
+   * `existing:password`, `mfa`, `connection-off:google`, …
+   */
+  id: string;
   group: CheckGroup;
   title: string;
   ok: boolean;
@@ -45,6 +65,8 @@ export interface CheckResult {
   warnings: string[];
   /** The check could not run, so it says nothing either way. */
   unchecked?: boolean;
+  /** It failed, and the change means it to: named in `accept`. */
+  accepted?: boolean;
 }
 
 export interface OutcomeReport {
@@ -77,15 +99,110 @@ interface SchemaProperty {
  */
 export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<OutcomeReport> {
   const started = Date.now();
+  const results = await runPass(options, "change");
+  const applied = results.every((result) => result.group !== "apply" || result.ok);
+  if (applied && options.revert && options.baselineDir) {
+    const back = await runPass(
+      { ...options, configDir: options.baselineDir, baselineDir: options.configDir },
+      "revert",
+    );
+    for (const result of back) {
+      if (result.group === "existing" || (result.group === "apply" && !result.ok)) {
+        results.push({ ...result, id: `revert:${result.id}`, group: "revert" });
+      }
+    }
+  }
+  if (applied) {
+    results.push(...(await declared(options, results)));
+  }
+  const accept = options.accept ?? [];
+  for (const result of results) {
+    if (!result.ok && result.group !== "apply" && isAccepted(result.id, accept)) {
+      result.ok = true;
+      result.accepted = true;
+      result.notes.unshift(`accepted on purpose: ${result.failure ?? "failed"}`);
+      result.failure = undefined;
+    }
+  }
+  return finish(results, started);
+}
+
+/**
+ * The checks `.zitadel/checks.json` declares must hold, before the change
+ * and after it: a change cannot drop a promise by editing the file.
+ */
+async function declared(
+  options: OutcomeCheckOptions,
+  results: CheckResult[],
+): Promise<CheckResult[]> {
+  const required = new Set([
+    ...(options.baselineDir ? await readRequired(options.baselineDir) : []),
+    ...(await readRequired(options.configDir)),
+  ]);
+  const known = results
+    .filter((result) => result.group !== "apply" && result.group !== "revert" && !result.unchecked)
+    .map((result) => result.id);
+  return [...required].map((id) => {
+    const verdict = judgeRequirement(
+      id,
+      results.find((result) => result.id === id && !result.unchecked),
+      known,
+    );
+    return {
+      id: `require:${id}`,
+      group: "declared",
+      title: `checks.json requires "${id}"`,
+      ok: verdict.ok,
+      trail: [],
+      failure: verdict.failure,
+      notes: verdict.note ? [verdict.note] : [],
+      warnings: [],
+    };
+  });
+}
+
+async function readRequired(configDir: string): Promise<string[]> {
+  let raw: string;
+  try {
+    raw = await readFile(join(configDir, ".zitadel", "checks.json"), "utf8");
+  } catch {
+    return [];
+  }
+  const parsed = JSON.parse(raw) as { require?: unknown };
+  if (!Array.isArray(parsed.require) || !parsed.require.every((id) => typeof id === "string")) {
+    throw new Error(
+      `${join(configDir, ".zitadel", "checks.json")}: "require" must be a list of check ids`,
+    );
+  }
+  return parsed.require;
+}
+
+/**
+ * One run of the checks: people sign up under `baselineDir`, then
+ * `configDir` is applied and everyone tries again. On the way back
+ * (`revert`) the two are swapped and only the wording changes.
+ */
+async function runPass(
+  options: OutcomeCheckOptions,
+  mode: "change" | "revert",
+): Promise<CheckResult[]> {
+  const signedUpWhen = mode === "change" ? "before the change" : "under the change";
+  const afterRevert = mode === "change" ? "" : " after a revert";
   const origin = options.origin ?? "http://localhost:3000";
   const results: CheckResult[] = [];
   const idp = new IdpDouble();
   await idp.start();
   const project = await CheckProject.create(options.baseUrl, origin);
   try {
-    const existing: { person: Person; how: string; sso?: string; facts: ConfigFacts }[] = [];
+    const existing: {
+      person: Person;
+      key: string;
+      how: string;
+      sso?: string;
+      facts: ConfigFacts;
+    }[] = [];
     // Ways in that did not work before the change either: nobody to check with.
-    const uncovered: { how: string; journey: JourneyResult }[] = [];
+    const uncovered: { key: string; how: string; journey: JourneyResult }[] = [];
     let before: ConfigFacts | undefined;
 
     if (options.baselineDir) {
@@ -94,20 +211,21 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
         project,
         options.baselineDir,
         idp,
-        "the configuration before the change",
+        mode === "change" ? "the configuration before the change" : "the change",
+        "apply:before",
       );
       results.push(applied);
       if (!applied.ok) {
-        return finish(results, started);
+        return results;
       }
       // People who signed up before the change, one per way in.
       const password = new Person("before-password", origin);
       const signedUp = await walk(project.target, password, { purpose: "register" }, idp);
       if (signedUp.ok) {
         password.userId = signedUp.userId;
-        existing.push({ person: password, how: "with a password", facts: before });
+        existing.push({ person: password, key: "password", how: "with a password", facts: before });
       } else {
-        uncovered.push({ how: "with a password", journey: signedUp });
+        uncovered.push({ key: "password", how: "with a password", journey: signedUp });
       }
       for (const connection of before.connections) {
         const person = new Person(`before-${connection.slug}`, origin);
@@ -124,21 +242,28 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
           person.userId = journey.userId;
           existing.push({
             person,
+            key: connection.slug,
             how: `with ${connection.slug}`,
             sso: connection.slug,
             facts: before,
           });
         } else {
-          uncovered.push({ how: `with ${connection.slug}`, journey });
+          uncovered.push({ key: connection.slug, how: `with ${connection.slug}`, journey });
         }
       }
     }
 
     const facts = await readFacts(options.configDir);
-    const applied = await apply(project, options.configDir, idp, "the change");
+    const applied = await apply(
+      project,
+      options.configDir,
+      idp,
+      mode === "change" ? "the change" : "the revert",
+      "apply:change",
+    );
     results.push(applied);
     if (!applied.ok) {
-      return finish(results, started);
+      return results;
     }
 
     // New people, with a password.
@@ -147,6 +272,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
     results.push(
       await judge(
         project.target,
+        "signup:password",
         "new",
         "A new person can sign up with a password",
         signUp,
@@ -160,7 +286,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       newcomer.userId = signUp.userId;
       const again = await walk(project.target, newcomer, { purpose: "login" }, idp);
       results.push(
-        await judge(project.target, "new", "…and sign in again", again, facts, {
+        await judge(project.target, "signin:password", "new", "…and sign in again", again, facts, {
           sameUser: newcomer.userId,
           method: "password",
         }),
@@ -176,6 +302,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       results.push(
         await judge(
           project.target,
+          `signup:${connection.slug}`,
           "new",
           `A new person can sign up with ${connection.slug}`,
           first,
@@ -189,6 +316,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
         results.push(
           await judge(
             project.target,
+            `signin:${connection.slug}`,
             "new",
             `…and sign in again with ${connection.slug}`,
             again,
@@ -200,7 +328,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
     }
 
     // People who were there before the change.
-    for (const { person, how, sso, facts: before } of existing) {
+    for (const { person, key, how, sso, facts: before } of existing) {
       const connection = sso
         ? before.connections.find((candidate) => candidate.slug === sso)
         : undefined;
@@ -214,24 +342,26 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       results.push(
         await judge(
           project.target,
+          `existing:${key}`,
           "existing",
-          `Someone who signed up ${how} before the change can still sign in`,
+          `Someone who signed up ${how} ${signedUpWhen} can still sign in${afterRevert}`,
           journey,
           facts,
           { sameUser: person.userId, method: connection ? "sso" : "password" },
         ),
       );
     }
-    for (const { how, journey } of uncovered) {
+    for (const { key, how, journey } of uncovered) {
       results.push({
+        id: `existing:${key}`,
         group: "existing",
-        title: `Someone who signed up ${how} before the change can still sign in`,
+        title: `Someone who signed up ${how} ${signedUpWhen} can still sign in${afterRevert}`,
         ok: true,
         unchecked: true,
         trail: journey.trail,
         notes: [],
         warnings: [
-          `not checked: nobody could sign up ${how} before the change either (${journey.failure})`,
+          `not checked: nobody could sign up ${how} ${signedUpWhen} either (${journey.failure})`,
         ],
       });
     }
@@ -247,6 +377,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       );
       const verdict = judgeSkipAttempt(journey);
       results.push({
+        id: "mfa",
         group: "security",
         title: "Nobody gets in on one factor when MFA is on (tries the skip link)",
         ok: verdict.ok,
@@ -259,22 +390,20 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
 
     // What the change takes away. Turning a protection off also turns off the
     // check that tested it, so it is read from the configuration before.
-    for (const removal of before ? removals(before, facts) : []) {
-      const accepted = options.accept?.includes(removal.id) ?? false;
+    for (const removal of before && mode === "change" ? removals(before, facts) : []) {
       results.push({
+        id: removal.id,
         group: "security",
         title: removal.title,
-        ok: accepted,
+        ok: false,
         trail: [],
-        failure: accepted
-          ? undefined
-          : `${removal.detail}. If that is meant, accept it by name: --accept ${removal.id}`,
-        notes: accepted ? [`${removal.detail}; accepted with --accept ${removal.id}`] : [],
+        failure: removal.detail,
+        notes: [],
         warnings: [],
       });
     }
 
-    return finish(results, started);
+    return results;
   } finally {
     await idp.stop();
     await project.dispose();
@@ -286,10 +415,12 @@ async function apply(
   dir: string,
   idp: IdpDouble,
   label: string,
+  id: string,
 ): Promise<CheckResult> {
   try {
     await project.apply(dir, idp, label);
     return {
+      id,
       group: "apply",
       title: `Apply ${label}`,
       ok: true,
@@ -300,6 +431,7 @@ async function apply(
   } catch (error) {
     const failure = error instanceof ApplyError ? error.detail : String(error);
     return {
+      id,
       group: "apply",
       title: `Apply ${label}`,
       ok: false,
@@ -325,6 +457,7 @@ interface Expectations {
  */
 async function judge(
   target: DriverTarget,
+  id: string,
   group: CheckGroup,
   title: string,
   journey: JourneyResult,
@@ -332,6 +465,7 @@ async function judge(
   expect: Expectations = {},
 ): Promise<CheckResult> {
   const result: CheckResult = {
+    id,
     group,
     title,
     ok: journey.ok,
@@ -460,8 +594,13 @@ function claimsFor(
     if (sends && !sends.includes(claim)) {
       continue;
     }
-    const definition = facts.properties.get(property) ?? {};
-    claims[claim] = providerValue(property, definition, person);
+    // A standard claim carries what the provider puts in it, whatever
+    // property it is mapped to: given_name mapped to an email stays a name.
+    const standard = standardClaim(claim, person);
+    claims[claim] =
+      standard !== undefined
+        ? standard
+        : providerValue(property, facts.properties.get(property) ?? {}, person);
   }
   for (const source of Object.values(connection.verifiedClaims)) {
     if (typeof source === "string") {
@@ -469,6 +608,36 @@ function claimsFor(
     }
   }
   return claims;
+}
+
+/**
+ * What a provider puts in a standard OIDC claim, so a mapping is tested with
+ * the shape of value it will really get. `undefined` for any other claim.
+ */
+function standardClaim(claim: string, person: Person): unknown {
+  const local = person.email.split("@")[0] ?? "person";
+  switch (claim) {
+    case "email":
+    case "upn":
+    case "preferred_username":
+      return person.email;
+    case "email_verified":
+      return true;
+    case "name":
+      return `Ada ${local}`;
+    case "given_name":
+      return "Ada";
+    case "family_name":
+      return local;
+    case "picture":
+      return `https://example.com/avatars/${local}.png`;
+    case "locale":
+      return "en";
+    case "hd":
+      return person.email.split("@")[1];
+    default:
+      return undefined;
+  }
 }
 
 /** What a provider would send: real-looking, and never what a form filler types. */

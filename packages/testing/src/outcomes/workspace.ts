@@ -62,7 +62,10 @@ export class CheckProject {
     await rm(target, { recursive: true, force: true });
     await cp(join(configDir, ".zitadel"), target, {
       recursive: true,
-      filter: (source) => !source.endsWith(`${join(".zitadel", "secret")}`),
+      // The secret stays this project's; checks.json is for the checks, not the server.
+      filter: (source) =>
+        !source.endsWith(join(".zitadel", "secret")) &&
+        !source.endsWith(join(".zitadel", "checks.json")),
     });
     await writeFile(join(target, "secret"), secret, { mode: 0o600 });
     const variables = await pointConnectionsAtDouble(target, idp);
@@ -80,6 +83,9 @@ export class CheckProject {
         "--server",
         this.target.baseUrl,
         "--non-interactive",
+        // The project is throwaway and the checks judge who is locked out;
+        // deploy's own lockout question would stop them before they look.
+        "--force",
         "--json",
         "-c",
         this.dir,

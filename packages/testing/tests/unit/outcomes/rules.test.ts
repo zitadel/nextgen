@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   factorTypes,
+  isAccepted,
   judgeClaim,
+  judgeRequirement,
   judgeSkipAttempt,
   removals,
   type SessionFactor,
@@ -103,13 +105,49 @@ describe("judgeClaim", () => {
   });
 });
 
+const none = { connections: [] };
+const google = { connections: [{ slug: "google" }] };
+
 describe("removals", () => {
   it("names MFA when the change turns it off, and nothing otherwise", () => {
-    expect(removals({ mfa: true }, { mfa: false }).map((removal) => removal.id)).toEqual([
-      "mfa-off",
-    ]);
-    expect(removals({ mfa: false }, { mfa: false })).toEqual([]);
-    expect(removals({ mfa: false }, { mfa: true })).toEqual([]);
-    expect(removals({ mfa: true }, { mfa: true })).toEqual([]);
+    expect(
+      removals({ mfa: true, ...none }, { mfa: false, ...none }).map((removal) => removal.id),
+    ).toEqual(["mfa-off"]);
+    expect(removals({ mfa: false, ...none }, { mfa: false, ...none })).toEqual([]);
+    expect(removals({ mfa: false, ...none }, { mfa: true, ...none })).toEqual([]);
+    expect(removals({ mfa: true, ...none }, { mfa: true, ...none })).toEqual([]);
+  });
+
+  it("names a connection the change removes, and not one it adds", () => {
+    expect(
+      removals({ mfa: false, ...google }, { mfa: false, ...none }).map((removal) => removal.id),
+    ).toEqual(["connection-off:google"]);
+    expect(removals({ mfa: false, ...none }, { mfa: false, ...google })).toEqual([]);
+  });
+});
+
+describe("isAccepted", () => {
+  it("accepts a check named on purpose", () => {
+    expect(isAccepted("signup:password", ["signup:password"])).toBe(true);
+    expect(isAccepted("signup:password", ["signup:google"])).toBe(false);
+  });
+
+  it("lets a removed connection cover the people who used it, and nothing else", () => {
+    expect(isAccepted("existing:google", ["connection-off:google"])).toBe(true);
+    expect(isAccepted("signup:google", ["connection-off:google"])).toBe(false);
+    expect(isAccepted("existing:password", ["connection-off:google"])).toBe(false);
+  });
+});
+
+describe("judgeRequirement", () => {
+  it("fails a declared check that did not run, naming the ones that did", () => {
+    const verdict = judgeRequirement("signup:gogle", undefined, ["signup:password"]);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.failure).toContain("signup:password");
+  });
+
+  it("follows the check it names", () => {
+    expect(judgeRequirement("mfa", { ok: true, title: "MFA" }, []).ok).toBe(true);
+    expect(judgeRequirement("mfa", { ok: false, title: "MFA", failure: "x" }, []).ok).toBe(false);
   });
 });

@@ -12,13 +12,13 @@ import { join } from "node:path";
 import { bootLocalServer } from "../../src/lifecycle";
 import { runOutcomeChecks } from "../../src/outcomes/checks";
 import { formatReport } from "../../src/outcomes/report";
-import { base, scenarios, traps, type Scenario } from "./scenarios";
+import { base, intent, scenarios, traps, type Scenario } from "./scenarios";
 
 const only = process.argv.slice(2);
 const server = await bootLocalServer();
 const summary: string[] = [];
 try {
-  for (const scenario of [...scenarios, ...traps].filter(
+  for (const scenario of [...scenarios, ...traps, ...intent].filter(
     (candidate) => only.length === 0 || only.includes(candidate.id),
   )) {
     const report = await run(scenario, server.baseUrl);
@@ -46,6 +46,7 @@ async function run(scenario: Scenario, baseUrl: string) {
       baselineDir: before,
       baseUrl,
       accept: scenario.accept,
+      revert: scenario.revert,
     });
   } finally {
     await rm(dir, { recursive: true, force: true });

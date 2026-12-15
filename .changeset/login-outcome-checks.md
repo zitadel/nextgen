@@ -2,4 +2,4 @@
 "@zitadel/testing": minor
 ---
 
-`zitadel-check` and `@zitadel/testing/outcomes` (preview) check a change to your `.zitadel/` login by what people can do: sign up, sign in again, sign in with each provider (its claims stored where the mapping says), pass MFA with a passkey, and still get in if they signed up before the change (`--baseline git:HEAD`). It runs on a throwaway local instance, without a browser.
+`zitadel-check` and `@zitadel/testing/outcomes` (preview) check a change to your `.zitadel/` login by what people can do: sign up, sign in again, sign in with each provider (its claims stored where the mapping says), pass MFA with a passkey, and still get in if they signed up before the change (`--baseline git:HEAD`). It runs on a throwaway local instance, without a browser. Every check has an id: `--accept <id>` takes something away on purpose, `.zitadel/checks.json` declares checks that must always pass, and `--revert` checks that people who sign up under the change still get in after a revert.

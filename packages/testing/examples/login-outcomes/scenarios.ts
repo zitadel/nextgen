@@ -4,7 +4,7 @@
  * `zitadel auth-method sso enable --provider google` write: a password
  * sign-in with Google. Each scenario edits a copy of it.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const here = import.meta.dirname;
@@ -12,7 +12,7 @@ const here = import.meta.dirname;
 export const base = join(here, "base");
 
 // biome-ignore lint/suspicious/noExplicitAny: scenarios edit loosely typed config JSON.
-type Json = Record<string, any>;
+export type Json = Record<string, any>;
 
 export interface Scenario {
   id: string;
@@ -23,6 +23,8 @@ export interface Scenario {
   before?(dir: string): Promise<void>;
   /** Passed as the run's `accept`. */
   accept?: string[];
+  /** Passed as the run's `revert`. */
+  revert?: boolean;
   /** Titles (or parts of them) of the checks that must fail; none means a pass. */
   fails: string[];
   /** A part of the title of a check that must come back not checked. */
@@ -139,6 +141,102 @@ export const traps: Scenario[] = [
   },
 ];
 
+/**
+ * Changes that mean to take something away, a promise the project declared,
+ * and the way back.
+ */
+export const intent: Scenario[] = [
+  {
+    id: "9",
+    change: "Remove the Google connection",
+    edit: (dir) => removeGoogle(dir),
+    fails: [
+      "The change removes the google connection",
+      "Someone who signed up with google before the change",
+    ],
+  },
+  {
+    id: "9a",
+    change: "Remove the Google connection, on purpose (--accept connection-off:google)",
+    edit: (dir) => removeGoogle(dir),
+    accept: ["connection-off:google"],
+    fails: [],
+  },
+  {
+    id: "10",
+    change:
+      "Remove the Google connection on purpose, in a project whose checks.json requires Google sign-up",
+    before: (dir) => declare(dir, ["signup:google", "existing:password"]),
+    edit: async (dir) => {
+      await declare(dir, ["existing:password"]);
+      await removeGoogle(dir);
+    },
+    accept: ["connection-off:google"],
+    fails: ['checks.json requires "signup:google"'],
+  },
+  {
+    id: "11",
+    change: "Add an Entra connection, and check the way back (--revert)",
+    edit: (dir) => addEntra(dir),
+    revert: true,
+    fails: ["Someone who signed up with entra under the change can still sign in after a revert"],
+  },
+  {
+    id: "11a",
+    change: "Add a required first name, and check the way back (--revert)",
+    edit: (dir) => addFirstName(dir, "given_name"),
+    revert: true,
+    fails: [],
+  },
+];
+
+async function removeGoogle(dir: string): Promise<void> {
+  await rm(join(dir, ".zitadel", "idps", "google.json"));
+  await edit(dir, "flows/default-login.json", (flow) => {
+    for (const step of flow.steps as Json[]) {
+      delete step.sso_providers;
+    }
+  });
+  await edit(dir, "schemas/default-human-user.json", (schema) => {
+    delete schema["x-auth-methods"].sso;
+  });
+}
+
+async function addEntra(dir: string): Promise<void> {
+  const google = JSON.parse(
+    await readFile(join(dir, ".zitadel", "idps", "google.json"), "utf8"),
+  ) as Json;
+  const entra: Json = {
+    ...google,
+    slug: "entra",
+    template: "entra",
+    display_name: "Microsoft",
+    oidc: {
+      ...google.oidc,
+      client_id: "${{ ENTRA_CLIENT_ID }}",
+      client_secret: "${{ ENTRA_CLIENT_SECRET }}",
+      issuer: "https://login.microsoftonline.com/common/v2.0",
+    },
+  };
+  delete entra.verified_claims;
+  await writeFile(join(dir, ".zitadel", "idps", "entra.json"), JSON.stringify(entra, null, 2));
+  await edit(dir, "flows/default-login.json", (flow) => {
+    for (const step of flow.steps as Json[]) {
+      if (Array.isArray(step.sso_providers)) {
+        step.sso_providers.push("entra");
+      }
+    }
+  });
+  await edit(dir, "schemas/default-human-user.json", (schema) => {
+    schema["x-auth-methods"].sso.providers.push("entra");
+  });
+}
+
+/** Write the checks the project declares must always pass. */
+async function declare(dir: string, require: string[]): Promise<void> {
+  await writeFile(join(dir, ".zitadel", "checks.json"), JSON.stringify({ require }, null, 2));
+}
+
 async function addFirstName(dir: string, claim: string): Promise<void> {
   await edit(dir, "schemas/default-human-user.json", (schema) => {
     schema.properties.first_name = {
@@ -207,7 +305,8 @@ async function askOn(dir: string, field: string, steps: string[]): Promise<void>
   });
 }
 
-async function edit(dir: string, file: string, change: (json: Json) => void): Promise<void> {
+/** Edit one JSON file of the copy's `.zitadel/` in place. */
+export async function edit(dir: string, file: string, change: (json: Json) => void): Promise<void> {
   const path = join(dir, ".zitadel", file);
   const json = JSON.parse(await readFile(path, "utf8")) as Json;
   change(json);

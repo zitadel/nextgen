@@ -9,7 +9,7 @@ import { bootLocalServer } from "../lifecycle";
 import { runOutcomeChecks } from "./checks";
 import { formatReport } from "./report";
 
-const USAGE = `Usage: zitadel-check [dir] [--baseline <dir|git:REF>] [--accept <id>] [--server <url>] [--json]
+const USAGE = `Usage: zitadel-check [dir] [--baseline <dir|git:REF>] [--revert] [--accept <id>] [--server <url>] [--json]
 
 Checks a change to the login by what people can do: sign up, sign in, use
 their provider and their second factor, and whether people who signed up
@@ -20,8 +20,14 @@ before the change still get in. Boots a throwaway local instance unless
   --baseline <dir>    the configuration before the change; git:HEAD reads it
                       from the repository, so an agent checks its edit against
                       the last commit
-  --accept <id>       a protection the change removes on purpose (mfa-off);
-                      without it, removing one fails the run. Repeatable
+  --revert            also check the way back: people who signed up under the
+                      change still get in once the baseline is applied again
+  --accept <id>       a check the change means to fail, by the id the report
+                      prints: mfa-off, connection-off:google, signup:password,
+                      … Repeatable
+
+.zitadel/checks.json may list checks that must always pass, before and after
+any change: { "require": ["signup:google", "existing:password", "mfa"] }
   --server <url>      check on this instance instead of booting one
   --json              print the report as JSON
 `;
@@ -32,6 +38,7 @@ async function main(): Promise<number> {
     options: {
       baseline: { type: "string" },
       accept: { type: "string", multiple: true },
+      revert: { type: "boolean", default: false },
       server: { type: "string" },
       json: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
@@ -42,6 +49,10 @@ async function main(): Promise<number> {
     return 0;
   }
   const configDir = resolve(positionals[0] ?? ".");
+  if (values.revert && !values.baseline) {
+    process.stderr.write("--revert needs --baseline: the configuration to revert to\n");
+    return 2;
+  }
   const cleanup: (() => Promise<void> | void)[] = [];
   try {
     const baselineDir = values.baseline ? baseline(values.baseline, configDir, cleanup) : undefined;
@@ -58,6 +69,7 @@ async function main(): Promise<number> {
       baselineDir,
       baseUrl,
       accept: values.accept,
+      revert: values.revert,
     });
     process.stdout.write(
       values.json ? `${JSON.stringify(report, null, 2)}\n` : `${formatReport(report)}\n`,
