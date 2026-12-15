@@ -901,17 +901,21 @@ export function eventsQuery(
 }
 
 /**
- * The list in another view. Only the All view holds types, only the requests'
- * an operation or a status, and only the sign-ins' an outcome.
+ * The list in another view: the time and the ids the search above the table
+ * holds (an actor, a session) stay, and the filters of the view being left
+ * start over: the sidebar's, and the operation. The view the list is already
+ * in keeps them all.
  */
 export function withView(current: EventsSearch, view: EventView): EventsSearch {
+  if (view === current.view) return current;
   return servedSearch({
     ...current,
     view,
-    type: view === "all" ? current.type : undefined,
-    operation: view === "requests" ? current.operation : undefined,
-    status: view === "requests" ? current.status : undefined,
-    outcome: view === "signins" ? current.outcome : undefined,
+    category: undefined,
+    type: undefined,
+    operation: undefined,
+    status: undefined,
+    outcome: undefined,
   });
 }
 

@@ -339,8 +339,9 @@ function NavList({ view }: { view: NavView }) {
       <SidebarGroup
         role="navigation"
         aria-label={NAV_LABEL[view]}
-        // Account settings' rows start 8px under its Back to app band.
-        className={view === "settings" ? "py-2" : "py-3"}
+        // Account settings' rows start 8px under its Back to app band, and
+        // Events' filters follow its view closer than a list ends.
+        className={view === "settings" ? "py-2" : view === "events" ? "pt-3 pb-2" : "py-3"}
       >
         <SidebarMenu className="gap-0">
           {view === "project-settings" && (

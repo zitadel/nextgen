@@ -760,6 +760,25 @@ describe("events views", () => {
     expect((await filters()).queryByRole("group", { name: "Category" })).not.toBeInTheDocument();
   });
 
+  it("keeps the time in another view and starts its filters over", async () => {
+    const queries = serveEvents({ events: [event("evt_1")] });
+    const router = await renderAt("/events?category=auth&since=24h&session=sess_1");
+    await screen.findByRole("link", { name: "user.deleted" });
+
+    await chooseView("All");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({
+        view: "all",
+        since: "24h",
+        session: "sess_1",
+      }),
+    );
+    expect(router.state.resolvedLocation?.search.category).toBeUndefined();
+    expect(queries.at(-1)?.has("created_after")).toBe(true);
+    expect((await filters()).getByRole("checkbox", { name: "Auth" })).not.toBeChecked();
+  });
+
   it("says so when the project has no API requests", async () => {
     serveEvents({ events: [] });
     await renderAt("/events?view=requests");
@@ -1498,6 +1517,20 @@ describe("events with the sidebar as an icon rail", () => {
     );
   });
 
+  it("opens the view menu under its field, and beside the rail when collapsed", async () => {
+    serveEvents({ events: [] });
+    await renderAt("/events");
+
+    await userEvent.click(await viewPicker("Audit events"));
+    expect(await screen.findByRole("menu")).toHaveAttribute("data-side", "bottom");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    await userEvent.keyboard("{Control>}b{/Control}");
+    await userEvent.click(await viewPicker("Audit events"));
+    expect(await screen.findByRole("menu")).toHaveAttribute("data-side", "right");
+  });
+
   it("opens the views and filters over the page on a phone", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query) =>
@@ -1515,6 +1548,12 @@ describe("events with the sidebar as an icon rail", () => {
     const queries = serveEvents({ events: [] });
     await renderAt("/events");
 
+    // The rail stays on the page until the sheet opens over it.
+    await userEvent.click(await viewPicker("Audit events"));
+    expect(await screen.findByRole("menu")).toHaveAttribute("data-side", "right");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
     await userEvent.click(
       await screen.findByRole("button", { name: "Views and filters: Audit events" }),
     );
@@ -1523,7 +1562,8 @@ describe("events with the sidebar as an icon rail", () => {
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getByRole("group", { name: "Filters" })).toBeInTheDocument();
     await userEvent.click(sheet.getByRole("button", { name: "View: Audit events" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: /^API requests/ }));
+    expect(await screen.findByRole("menu")).toHaveAttribute("data-side", "bottom");
+    await userEvent.click(screen.getByRole("menuitem", { name: /^API requests/ }));
 
     await waitFor(() => expect(queries.at(-1)?.getAll("category")).toEqual(["request"]));
   });
