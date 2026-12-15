@@ -82,22 +82,46 @@ func TestImport_loadAndSkip(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, pw.EncodedHash)
 
-	// Membership gives nothing, so the user named on the team administers it.
-	teamAdmin := func() int {
-		rows, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
-		require.NoError(t, err)
-		n := 0
-		for _, r := range rows {
-			if r.HoldsTeamRole("team_"+suffix, domain.ProjectRoleAdmin, time.Now()) {
-				n++
-			}
-		}
-		return n
-	}
-	require.Equal(t, 1, teamAdmin(), "the bootstrap user administers its team")
+	// A customer project's team is one of its tenants and holds no team
+	// roles, so its bootstrap user is a member and nothing more.
+	require.Zero(t, teamAdmins(t, stmts, projectID, "team_"+suffix, userID),
+		"a customer project's team holds no team roles")
+}
+
+// A bootstrap user named on a team of the platform administers it:
+// membership gives nothing, and the operator set the user up for that team.
+func TestImport_platformTeamAdmin(t *testing.T) {
+	ctx := t.Context()
+	hasher := testHasher(t)
+	v2Pool := testPool(t)
+	stmts := v2Pool.Statements()
+
+	suffix := rand.Text()
+	teamID := "team_" + suffix
+	userID := "user_" + suffix
+	path := writeUserFile(t, domain.PlatformProjectID, teamID, userID)
 
 	require.NoError(t, users.Import(ctx, v2Pool, hasher, "postgres", testBuiltinBases, []string{path}))
-	require.Equal(t, 1, teamAdmin(), "a second import changes nothing")
+	require.Equal(t, 1, teamAdmins(t, stmts, domain.PlatformProjectID, teamID, userID),
+		"the bootstrap user administers its team")
+
+	require.NoError(t, users.Import(ctx, v2Pool, hasher, "postgres", testBuiltinBases, []string{path}))
+	require.Equal(t, 1, teamAdmins(t, stmts, domain.PlatformProjectID, teamID, userID),
+		"a second import changes nothing")
+}
+
+// teamAdmins counts the live admin roles userID holds on the team teamID.
+func teamAdmins(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string) int {
+	t.Helper()
+	rows, err := stmts.ListAuthzAssignments(t.Context(), projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	require.NoError(t, err)
+	n := 0
+	for _, r := range rows {
+		if r.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, time.Now()) {
+			n++
+		}
+	}
+	return n
 }
 
 // Replicas that start together all import the same document: on a serverless

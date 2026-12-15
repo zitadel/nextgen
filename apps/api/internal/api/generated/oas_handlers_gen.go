@@ -9218,7 +9218,8 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 //
 // The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 // role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
-// `admin` from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+// `admin` from a team's last active admin answers `409 team.last_admin`, and for a team that holds a
+// project `409 proj.last_owner`.
 //
 // Team roles are the platform's: a team of a customer project is one of that project's tenants and
 // holds no team roles.
@@ -45410,9 +45411,9 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 // `role_assignment.deleted` and a `role_assignment.created` event.
 //
 // A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-// `createPlatformTeamMembership` first. Taking `admin` from the last active admin of a team that holds
-// a project answers `409 proj.last_owner`, which names those projects: make another member the team's
-// admin first.
+// `createPlatformTeamMembership` first. Taking `admin` from a team's last active admin while other
+// members stay answers `409 team.last_admin`, and for a team that holds a project
+// `409 proj.last_owner`, which names those projects: make another member the team's admin first.
 //
 // Team roles are the platform's: a team of a customer project is one of that project's tenants and
 // holds no team roles.

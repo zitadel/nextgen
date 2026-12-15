@@ -169,7 +169,6 @@ func TestTeamRoleIsThePlatforms(t *testing.T) {
 	}
 }
 
-
 // Who may change a role, and for whom: only an admin of that team, for an
 // active user who is an active member of it, and concurrent changes for one
 // member leave them exactly one role.

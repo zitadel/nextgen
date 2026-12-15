@@ -156,16 +156,14 @@ describe("team member rm refused for the last admin of an owning team", () => {
     );
   });
 
-  it("suggests making another member the team's admin", async () => {
+  it("suggests no role command, since only the platform's teams hold roles", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-member-rm-next-", {
       owning: true,
     });
 
     const result = await runCliForTest(removeArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER));
 
-    // Only the platform's teams hold roles; a platform command chooses no
-    // environment, so the scope's --server is not put back on it.
-    expect(result).toSuggestOnly(`platform team role set ${TEAM_NAME} '<user>' admin --cwd ${cwd}`);
+    expect(result).toSuggestOnly();
   });
 
   it("says a user who has no identifier is the last admin by their id", async () => {
