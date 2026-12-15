@@ -2591,8 +2591,8 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // The session that made the request stays signed in, but a password it set or changed is newer than
 // its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
 //
-// A session that was revoked before the password is written is refused with `user.sign_in_required`
-// and nothing changes.
+// A session revoked while the request runs, before the password is written, is refused with
+// `user.sign_in_required` and nothing changes.
 //
 // A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 // `GET /sessions/me/csrf` returns.
