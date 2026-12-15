@@ -57,6 +57,11 @@ function fieldKey(name: string): string {
   return (name.split(/[#/.]/).at(-1) ?? name).toLowerCase();
 }
 
+/** Whether a field asks for a secret only the person holds, such as a password. */
+export function isCredentialField(field: FlowField): boolean {
+  return field.type === "password" || fieldKey(field.name) === "password";
+}
+
 /** A valid value for a field, from the rules the server sends with it. */
 export function generate(field: FlowField, persona: Pick<Persona, "email">): unknown {
   const rules = field.validation ?? {};

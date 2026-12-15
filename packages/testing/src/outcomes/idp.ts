@@ -5,9 +5,9 @@ import type { AddressInfo } from "node:net";
 /**
  * An OpenID Connect provider double. It stands in for every connection of
  * the project under test (Google, Entra, Okta …): the checks point each
- * connection's issuer at `http://127.0.0.1:<port>/<slug>` and queue the
- * claims the next sign-in returns. Its authorize endpoint approves at once,
- * so no page is rendered.
+ * connection's issuer at `http://127.0.0.1:<port>/<slug>/<its own issuer>`
+ * and queue the claims the next sign-in returns. Its authorize endpoint
+ * approves at once, so no page is rendered.
  *
  * It proves that Zitadel maps and stores what a provider sends. It does not
  * prove anything about the real provider: a wrong client secret or a claim
@@ -45,8 +45,13 @@ export class IdpDouble {
     );
   }
 
-  issuer(slug: string): string {
-    return `http://127.0.0.1:${this.port}/${slug}`;
+  /**
+   * The double's issuer for a connection. It carries the issuer the
+   * connection names, so two different issuers stay two different issuers:
+   * a change the server refuses on a live connection is refused here too.
+   */
+  issuer(slug: string, original = ""): string {
+    return `http://127.0.0.1:${this.port}/${slug}/${Buffer.from(original).toString("base64url") || "-"}`;
   }
 
   /** The claims the next sign-in through `slug` answers with. */
@@ -58,9 +63,9 @@ export class IdpDouble {
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${this.port}`);
-    const [, slug = "", ...rest] = url.pathname.split("/");
+    const [, slug = "", tag = "", ...rest] = url.pathname.split("/");
     const path = `/${rest.join("/")}`;
-    const issuer = this.issuer(slug);
+    const issuer = `http://127.0.0.1:${this.port}/${slug}/${tag}`;
     if (path === "/.well-known/openid-configuration") {
       return json(res, {
         issuer,

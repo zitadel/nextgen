@@ -11,7 +11,8 @@ import {
 } from "./driver";
 import type { IdpDouble } from "./idp";
 import { solveSignupPow } from "./pow";
-import { Persona } from "./values";
+import type { SessionFactor } from "./rules";
+import { isCredentialField, Persona } from "./values";
 
 const MAX_HOPS = 14;
 
@@ -42,9 +43,14 @@ export interface JourneyResult {
   trail: string[];
   failure?: string;
   userId?: string;
-  factors: string[];
+  /** What the session holds, as the handoff exchange reports it. */
+  factors: SessionFactor[];
   /** Fields the person had to type, by the step that asked: prefilled ones excluded. */
   asked: Map<string, string>;
+  /** The step whose skip link the person took, when `skipSecondFactor` found one. */
+  skippedAt?: string;
+  /** The step that refused to let the person on, and the server's reason. */
+  refusal?: { step: string; error: string };
 }
 
 /**
@@ -62,6 +68,7 @@ export async function walk(
   const driver = new FlowDriver(target);
   const trail: string[] = [];
   let ssoDone = false;
+  let skippedAt: string | undefined;
   const asked = new Map<string, string>();
   const fill = (step: FlowStep): Record<string, unknown> => {
     const fields: Record<string, unknown> = {};
@@ -73,25 +80,43 @@ export async function walk(
     }
     return fields;
   };
-  const fail = (failure: string): JourneyResult => ({
+  const fail = (failure: string, refusal?: JourneyResult["refusal"]): JourneyResult => ({
     ok: false,
     trail,
     failure,
     factors: [],
     asked,
+    skippedAt,
+    refusal,
   });
   try {
     let response = await driver.start(intent.purpose);
     for (let hop = 0; hop < MAX_HOPS; hop += 1) {
+      const sso = intent.sso;
       if (response.handoff_token) {
+        // Someone who came for their provider and got in another way did not
+        // get what the check is about.
+        if (sso && !ssoDone) {
+          return fail(`got in without ${sso.slug}: no step on the way offered it`);
+        }
         const exchanged = await exchange(target, response.handoff_token);
-        return { ok: true, trail, userId: exchanged.userId, factors: exchanged.factors, asked };
+        return {
+          ok: true,
+          trail,
+          userId: exchanged.userId,
+          factors: exchanged.factors,
+          asked,
+          skippedAt,
+        };
       }
       const step = response.step;
       // The walk is deterministic: a step that refused once refuses again.
       if (step.error) {
         trail.push(`${step.name} ✗`);
-        return fail(`stuck at step "${step.name}": ${step.error}`);
+        return fail(`stuck at step "${step.name}": ${step.error}`, {
+          step: step.name,
+          error: step.error,
+        });
       }
       if (step.complete && !response.handoff_token) {
         return fail(
@@ -100,7 +125,6 @@ export async function walk(
       }
 
       // A provider sign-in, when this person came for one and the step offers it.
-      const sso = intent.sso;
       if (sso && !ssoDone && step.sso_providers?.some((p) => p.id === sso.slug)) {
         if (!idp) {
           return fail(`step "${step.name}" offers ${sso.slug}, but no IdP double runs`);
@@ -109,6 +133,13 @@ export async function walk(
         response = await providerSignIn(target, driver, sso.slug, sso.claims, idp);
         ssoDone = true;
         continue;
+      }
+      // They have no password or passkey here: their provider is their way in.
+      if (sso && !ssoDone && (step.challenge || step.fields.some(isCredentialField))) {
+        trail.push(`${step.name} ✗`);
+        return fail(
+          `step "${step.name}" asks for a ${step.challenge ? "passkey" : "password"}, and no step before it offered ${sso.slug}`,
+        );
       }
 
       // A pending passkey ceremony: answer it with the software passkey.
@@ -136,13 +167,16 @@ export async function walk(
           `step "${step.name}" offers nothing this person can do (${describeActions(step)})`,
         );
       }
-      const input: SubmitInput = { action, fields: fill(step) };
-      const kind = step.actions.find((candidate) => candidate.name === action)?.kind;
+      if (action.skips) {
+        skippedAt = step.name;
+      }
+      const input: SubmitInput = { action: action.name, fields: fill(step) };
+      const kind = step.actions.find((candidate) => candidate.name === action.name)?.kind;
       if (kind === "submit") {
         Object.assign(input, await gateProofs(driver, step));
       }
       trail.push(
-        `${step.name} → ${action}${input.gate_proofs ? " (solved the sign-up challenge)" : ""}`,
+        `${step.name} → ${action.name}${input.gate_proofs ? " (solved the sign-up challenge)" : ""}`,
       );
       response = await driver.submit(input);
     }
@@ -159,34 +193,38 @@ export async function walk(
  * else skip. Links that leave the purpose (`register`, `sign_in`) are never
  * taken.
  */
-function chooseAction(step: FlowStep, person: Person, intent: JourneyIntent): string | undefined {
+function chooseAction(
+  step: FlowStep,
+  person: Person,
+  intent: JourneyIntent,
+): { name: string; skips?: boolean } | undefined {
   const byKind = (kind: string) => step.actions.find((action) => action.kind === kind);
   const skip = step.actions.find(
     (action) => action.kind === "navigate" && /skip|later/i.test(action.name),
   );
   if (intent.skipSecondFactor && skip && step.fields.length === 0) {
-    return skip.name;
+    return { name: skip.name, skips: true };
   }
   const passkey = byKind("passkey");
   const register = byKind("passkey_register");
   if (passkey && person.authenticator.hasCredential() && step.fields.length === 0) {
-    return passkey.name;
+    return { name: passkey.name };
   }
   if (register && step.fields.length === 0) {
-    return register.name;
+    return { name: register.name };
   }
   const submit =
     step.actions.find((action) => action.kind === "submit" && action.primary) ?? byKind("submit");
   if (submit) {
-    return submit.name;
+    return { name: submit.name };
   }
   if (register) {
-    return register.name;
+    return { name: register.name };
   }
   if (passkey && person.authenticator.hasCredential()) {
-    return passkey.name;
+    return { name: passkey.name };
   }
-  return skip?.name;
+  return skip ? { name: skip.name } : undefined;
 }
 
 async function gateProofs(
@@ -251,7 +289,7 @@ async function providerSignIn(
 async function exchange(
   target: DriverTarget,
   handoffToken: string,
-): Promise<{ userId?: string; factors: string[] }> {
+): Promise<{ userId?: string; factors: SessionFactor[] }> {
   const response = await fetch(
     `${apiBaseUrl(target.baseUrl)}/sessions/exchange?project_id=${encodeURIComponent(target.projectId)}`,
     {
@@ -265,14 +303,22 @@ async function exchange(
     },
   );
   const body = (await response.json().catch(() => undefined)) as
-    | { session?: { user_id?: string | null; factors?: { method: string }[] } }
+    | {
+        session?: {
+          user_id?: string | null;
+          factors?: { method: string; payload?: { user_verified?: boolean } }[];
+        };
+      }
     | undefined;
   if (!response.ok || !body?.session) {
     throw new Error(`exchanging the handoff answered ${response.status}`);
   }
   return {
     userId: body.session.user_id ?? undefined,
-    factors: (body.session.factors ?? []).map((factor) => factor.method),
+    factors: (body.session.factors ?? []).map((factor) => ({
+      method: factor.method,
+      userVerified: factor.payload?.user_verified,
+    })),
   };
 }
 

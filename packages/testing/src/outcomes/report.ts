@@ -10,10 +10,11 @@ const HEADINGS: Record<CheckGroup, string> = {
 /** The report as a person reads it in a terminal or a pull request comment. */
 export function formatReport(report: OutcomeReport): string {
   const failed = report.results.filter((result) => !result.ok).length;
+  const unchecked = report.results.filter((result) => result.unchecked).length;
   const lines = [
-    `${failed === 0 ? "✓" : "✗"} ${report.results.length} login outcome checks, ${failed} failed (${(
-      report.durationMs / 1000
-    ).toFixed(1)} s)`,
+    `${failed === 0 ? "✓" : "✗"} ${report.results.length} login outcome checks, ${failed} failed${
+      unchecked > 0 ? `, ${unchecked} not checked` : ""
+    } (${(report.durationMs / 1000).toFixed(1)} s)`,
   ];
   for (const group of Object.keys(HEADINGS) as CheckGroup[]) {
     const results = report.results.filter((result) => result.group === group);

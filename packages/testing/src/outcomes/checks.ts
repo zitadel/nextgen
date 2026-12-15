@@ -6,6 +6,7 @@ import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import type { DriverTarget, FlowField } from "./driver";
 import { IdpDouble } from "./idp";
 import { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
+import { factorTypes, judgeClaim, judgeSkipAttempt, removals, type SessionFactor } from "./rules";
 import { generate } from "./values";
 import { ApplyError, CheckProject, readConnections, type ConnectionInfo } from "./workspace";
 
@@ -21,6 +22,11 @@ export interface OutcomeCheckOptions {
   baseUrl: string;
   /** The app origin the sign-ins come from. */
   origin?: string;
+  /**
+   * What the change takes away on purpose, by id (`mfa-off`). A protection
+   * the change removes fails the run unless it is named here.
+   */
+  accept?: string[];
 }
 
 export type CheckGroup = "apply" | "new" | "existing" | "security";
@@ -37,6 +43,8 @@ export interface CheckResult {
   notes: string[];
   /** Passed, but something a person would trip over later. */
   warnings: string[];
+  /** The check could not run, so it says nothing either way. */
+  unchecked?: boolean;
 }
 
 export interface OutcomeReport {
@@ -76,9 +84,12 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
   const project = await CheckProject.create(options.baseUrl, origin);
   try {
     const existing: { person: Person; how: string; sso?: string; facts: ConfigFacts }[] = [];
+    // Ways in that did not work before the change either: nobody to check with.
+    const uncovered: { how: string; journey: JourneyResult }[] = [];
+    let before: ConfigFacts | undefined;
 
     if (options.baselineDir) {
-      const before = await readFacts(options.baselineDir);
+      before = await readFacts(options.baselineDir);
       const applied = await apply(
         project,
         options.baselineDir,
@@ -95,6 +106,8 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       if (signedUp.ok) {
         password.userId = signedUp.userId;
         existing.push({ person: password, how: "with a password", facts: before });
+      } else {
+        uncovered.push({ how: "with a password", journey: signedUp });
       }
       for (const connection of before.connections) {
         const person = new Person(`before-${connection.slug}`, origin);
@@ -115,6 +128,8 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
             sso: connection.slug,
             facts: before,
           });
+        } else {
+          uncovered.push({ how: `with ${connection.slug}`, journey });
         }
       }
     }
@@ -130,7 +145,16 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
     const newcomer = new Person("new-password", origin);
     const signUp = await walk(project.target, newcomer, { purpose: "register" }, idp);
     results.push(
-      await judge(project.target, "new", "A new person can sign up with a password", signUp, facts),
+      await judge(
+        project.target,
+        "new",
+        "A new person can sign up with a password",
+        signUp,
+        facts,
+        {
+          method: "password",
+        },
+      ),
     );
     if (signUp.ok) {
       newcomer.userId = signUp.userId;
@@ -138,6 +162,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       results.push(
         await judge(project.target, "new", "…and sign in again", again, facts, {
           sameUser: newcomer.userId,
+          method: "password",
         }),
       );
     }
@@ -155,9 +180,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
           `A new person can sign up with ${connection.slug}`,
           first,
           facts,
-          {
-            claims: { connection, sent: claims },
-          },
+          { method: "sso", claims: { connection, sent: claims } },
         ),
       );
       if (first.ok) {
@@ -170,9 +193,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
             `…and sign in again with ${connection.slug}`,
             again,
             facts,
-            {
-              sameUser: person.userId,
-            },
+            { sameUser: person.userId, method: "sso" },
           ),
         );
       }
@@ -197,9 +218,22 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
           `Someone who signed up ${how} before the change can still sign in`,
           journey,
           facts,
-          { sameUser: person.userId },
+          { sameUser: person.userId, method: connection ? "sso" : "password" },
         ),
       );
+    }
+    for (const { how, journey } of uncovered) {
+      results.push({
+        group: "existing",
+        title: `Someone who signed up ${how} before the change can still sign in`,
+        ok: true,
+        unchecked: true,
+        trail: journey.trail,
+        notes: [],
+        warnings: [
+          `not checked: nobody could sign up ${how} before the change either (${journey.failure})`,
+        ],
+      });
     }
 
     // The floor: with MFA on, nobody gets a session on one factor.
@@ -211,16 +245,31 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
         { purpose: "register", skipSecondFactor: true },
         idp,
       );
-      const single = journey.ok && secondFactors(journey.factors) < 2;
+      const verdict = judgeSkipAttempt(journey);
       results.push({
         group: "security",
         title: "Nobody gets in on one factor when MFA is on (tries the skip link)",
-        ok: !single,
+        ok: verdict.ok,
         trail: journey.trail,
-        failure: single ? `signed in with only ${journey.factors.join(", ")}` : undefined,
-        notes: journey.ok
-          ? [`signed in with ${journey.factors.join(" + ")}`]
-          : ["refused, as it should be"],
+        failure: verdict.failure,
+        notes: verdict.note ? [verdict.note] : [],
+        warnings: [],
+      });
+    }
+
+    // What the change takes away. Turning a protection off also turns off the
+    // check that tested it, so it is read from the configuration before.
+    for (const removal of before ? removals(before, facts) : []) {
+      const accepted = options.accept?.includes(removal.id) ?? false;
+      results.push({
+        group: "security",
+        title: removal.title,
+        ok: accepted,
+        trail: [],
+        failure: accepted
+          ? undefined
+          : `${removal.detail}. If that is meant, accept it by name: --accept ${removal.id}`,
+        notes: accepted ? [`${removal.detail}; accepted with --accept ${removal.id}`] : [],
         warnings: [],
       });
     }
@@ -264,6 +313,8 @@ async function apply(
 
 interface Expectations {
   sameUser?: string;
+  /** How this person meant to get in; the session must hold it. */
+  method?: "password" | "sso";
   claims?: { connection: ConnectionInfo; sent: Record<string, unknown> };
 }
 
@@ -298,8 +349,14 @@ async function judge(
       `signed in as ${journey.userId}, not as the account made at sign-up (${expect.sameUser})`,
     );
   }
-  if (facts.mfa && secondFactors(journey.factors) < 2) {
-    problems.push(`MFA is on, but the session holds only ${journey.factors.join(", ")}`);
+  const methods = methodsOf(journey.factors);
+  if (expect.method && !methods.includes(expect.method)) {
+    problems.push(
+      `meant to get in with ${expect.method === "sso" ? "their provider" : "a password"}, but the session holds ${methods.join(" + ") || "no factor"}`,
+    );
+  }
+  if (facts.mfa && factorTypes(journey.factors) < 2) {
+    problems.push(`MFA is on, but the session holds only ${methods.join(" + ")}`);
   }
   const attributes = journey.userId ? await readAttributes(target, journey.userId) : {};
   for (const name of facts.required) {
@@ -317,21 +374,15 @@ async function judge(
   if (expect.claims) {
     const { connection, sent } = expect.claims;
     for (const [property, claim] of Object.entries(connection.claimMapping)) {
-      const stored = attributes[property];
-      const expected = sent[claim];
-      if (JSON.stringify(stored) === JSON.stringify(expected)) {
-        result.notes.push(`${property} ← claim ${claim} ✓`);
-        continue;
-      }
-      const askedOn = journey.asked.get(property);
-      const source =
-        expected === undefined
-          ? `the "${claim}" claim, which ${connection.template ?? connection.slug} does not send`
-          : `the "${claim}" claim (${JSON.stringify(expected)})`;
-      problems.push(
-        `"${property}" should come from ${source}, but the user holds ${JSON.stringify(stored)}` +
-          (askedOn ? `; the person had to type it on step "${askedOn}"` : ""),
-      );
+      const verdict = judgeClaim({
+        property,
+        claim,
+        provider: connection.template ?? connection.slug,
+        sent: sent[claim],
+        stored: attributes[property],
+        askedOn: journey.asked.get(property),
+      });
+      (verdict.ok ? result.notes : problems).push(verdict.line);
     }
     for (const [property, step] of journey.asked) {
       if (!(property in connection.claimMapping) && facts.required.has(property)) {
@@ -343,15 +394,16 @@ async function judge(
     result.ok = false;
     result.failure = problems.join("; ");
   } else {
-    result.notes.unshift(
-      `signed in with ${journey.factors.filter((f) => f !== "identifier").join(" + ")}`,
-    );
+    result.notes.unshift(`signed in with ${methods.join(" + ")}`);
   }
   return result;
 }
 
-function secondFactors(factors: string[]): number {
-  return new Set(factors.filter((factor) => factor !== "identifier")).size;
+/** The ways a session was proven, without the identifier, each named once. */
+function methodsOf(factors: SessionFactor[]): string[] {
+  return [...new Set(factors.map((factor) => factor.method))].filter(
+    (method) => method !== "identifier",
+  );
 }
 
 /**

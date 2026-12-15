@@ -156,12 +156,10 @@ async function pointConnectionsAtDouble(
     const name = `OUTCOME_${parsed.slug.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
     variables[`${name}_CLIENT_ID`] = { value: IdpDouble.clientId, secret: false };
     variables[`${name}_CLIENT_SECRET`] = { value: IdpDouble.clientSecret, secret: true };
-    const { scopes, static_authorize_parameters, id_token_mapping, pkce } = parsed.oidc as Record<
-      string,
-      unknown
-    >;
+    const { issuer, scopes, static_authorize_parameters, id_token_mapping, pkce } =
+      parsed.oidc as Record<string, unknown>;
     parsed.oidc = {
-      issuer: idp.issuer(parsed.slug),
+      issuer: idp.issuer(parsed.slug, typeof issuer === "string" ? issuer : ""),
       client_id: `\${{ ${name}_CLIENT_ID }}`,
       client_secret: `\${{ ${name}_CLIENT_SECRET }}`,
       scopes,
