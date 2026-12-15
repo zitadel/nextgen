@@ -65,29 +65,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/api/go.mod
-          cache-dependency-path: apps/api/go.sum
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-
-      - name: Install the apps' dependencies
-        run: >-
-          corepack pnpm install --frozen-lockfile
-          --filter=@zitadel/source
-          --filter='@zitadel/console...'
-          --filter='@zitadel/cloud-console...'
-          --filter='@zitadel/cloud-functions...'
-          --filter='@zitadel/docs...'
-          --filter='@zitadel/website...'
-
       # Vercel's remote cache over OIDC, as in ci.yml: an app that did not
       # change restores its build instead of making it again, byte for
       # byte, so its image's content tag below matches too.
@@ -102,51 +79,12 @@ jobs:
         if: ${{ steps.remote-cache.outcome != 'success' }}
         run: echo "TURBO_CACHE=local:rw" >> "$GITHUB_ENV"
 
-      # The console at /console with the cloud's add-on, as vercel.json
-      # builds it, into the server's embed directory; the Next.js apps as
-      # standalone servers.
-      - name: Build the console and the Next.js apps
-        env:
-          CONSOLE_BASE_PATH: /console/
-          CONSOLE_ADDON: ../cloud-console
-          NEXT_OUTPUT: standalone
-          # Next.js's deploymentId (version skew), see apps/website/next.config.ts.
-          CLOUD_DEPLOYMENT_ID: ${{ env.COMMIT }}
-        run: >-
-          corepack pnpm exec turbo run build
-          --filter=@zitadel/console
-          --filter=@zitadel/cloud-functions
-          --filter=@zitadel/docs
-          --filter=@zitadel/website
-
-      # As apps/cloud/build-launcher.sh, but with the console embedded. The
-      # branch picks the preview's database. The router reads the
-      # vercel.json of the same commit.
-      - name: Build the launcher and the router
-        working-directory: apps/api
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: amd64
-        run: |
-          version="$(node -p 'require("../server/package.json").version')"
-          date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          go build -trimpath -buildvcs=false \
-            -ldflags "-s -w \
-              -X github.com/zitadel/nextgen/internal/build.version=${version}+cloud \
-              -X github.com/zitadel/nextgen/internal/build.commit=${COMMIT} \
-              -X github.com/zitadel/nextgen/internal/build.date=${date} \
-              -X main.buildRef=${BRANCH}" \
-            -o ../../deploy/cloud/image/nextgen-launcher ./cmd/cloud-launcher
-          go build -trimpath -buildvcs=false -ldflags "-s -w" \
-            -o ../../deploy/cloud/image/nextgen-router ./cmd/cloud-router
-          cp ../../vercel.json ../../deploy/cloud/image/vercel.json
-
-      - name: Lay out the Next.js images
-        run: |
-          for app in cloud-functions docs website; do
-            deploy/cloud/web/stage.sh "$app" "$RUNNER_TEMP/web-$app"
-          done
+      # The branch picks the preview's database.
+      - name: Build what the images hold
+        uses: ./.github/actions/cloud-images
+        with:
+          commit: ${{ env.COMMIT }}
+          branch: ${{ env.BRANCH }}
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:

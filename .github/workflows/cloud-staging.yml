@@ -60,104 +60,27 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      # Only main builds what staging and production run: no Turborepo
+      # cache, which pull requests' runs write too (as release-publish.yml).
+      TURBO_CACHE: "local:,remote:"
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      # The image also carries the router, which staging doesn't run: the
+      # load balancer routes instead.
+      - name: Build what the images hold
+        uses: ./.github/actions/cloud-images
+        with:
+          commit: ${{ env.COMMIT }}
+          branch: main
+
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOY_SA }}
-
-      # A re-run finds this commit's images tagged and builds nothing.
-      - name: Look for this commit's images
-        id: earlier
-        run: |
-          for c in server cloud-functions docs website; do
-            if ! gcloud artifacts docker images describe "${REGISTRY}/${c}:main-${COMMIT}" \
-              --format='value(image_summary.digest)' >/dev/null 2>&1; then
-              echo "build=true" >>"$GITHUB_OUTPUT"
-              exit 0
-            fi
-          done
-          echo "::notice::every image of ${COMMIT} is tagged already"
-          echo "build=false" >>"$GITHUB_OUTPUT"
-
-      - uses: actions/setup-go@v7
-        if: steps.earlier.outputs.build == 'true'
-        with:
-          go-version-file: apps/api/go.mod
-          cache-dependency-path: apps/api/go.sum
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.earlier.outputs.build == 'true'
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@v7
-        if: steps.earlier.outputs.build == 'true'
-        with:
-          node-version-file: .nvmrc
-
-      - name: Install the apps' dependencies
-        if: steps.earlier.outputs.build == 'true'
-        run: >-
-          corepack pnpm install --frozen-lockfile
-          --filter=@zitadel/source
-          --filter='@zitadel/console...'
-          --filter='@zitadel/cloud-console...'
-          --filter='@zitadel/cloud-functions...'
-          --filter='@zitadel/docs...'
-          --filter='@zitadel/website...'
-
-      # Only main builds what staging and production run: no Turborepo
-      # cache, which pull requests' runs write too (as release-publish.yml).
-      - name: Build the console and the Next.js apps
-        if: steps.earlier.outputs.build == 'true'
-        env:
-          TURBO_CACHE: "local:,remote:"
-          CONSOLE_BASE_PATH: /console/
-          CONSOLE_ADDON: ../cloud-console
-          NEXT_OUTPUT: standalone
-          # Next.js's deploymentId (version skew), see apps/website/next.config.ts.
-          CLOUD_DEPLOYMENT_ID: ${{ env.COMMIT }}
-        run: >-
-          corepack pnpm exec turbo run build
-          --filter=@zitadel/console
-          --filter=@zitadel/cloud-functions
-          --filter=@zitadel/docs
-          --filter=@zitadel/website
-
-      # The image also carries the router, which staging doesn't run: the
-      # load balancer routes instead.
-      - name: Build the launcher and the router
-        if: steps.earlier.outputs.build == 'true'
-        working-directory: apps/api
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: amd64
-        run: |
-          version="$(node -p 'require("../server/package.json").version')"
-          date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          go build -trimpath -buildvcs=false \
-            -ldflags "-s -w \
-              -X github.com/zitadel/nextgen/internal/build.version=${version}+cloud \
-              -X github.com/zitadel/nextgen/internal/build.commit=${COMMIT} \
-              -X github.com/zitadel/nextgen/internal/build.date=${date} \
-              -X main.buildRef=main" \
-            -o ../../deploy/cloud/image/nextgen-launcher ./cmd/cloud-launcher
-          go build -trimpath -buildvcs=false -ldflags "-s -w" \
-            -o ../../deploy/cloud/image/nextgen-router ./cmd/cloud-router
-          cp ../../vercel.json ../../deploy/cloud/image/vercel.json
-
-      - name: Lay out the Next.js images
-        if: steps.earlier.outputs.build == 'true'
-        run: |
-          for app in cloud-functions docs website; do
-            deploy/cloud/web/stage.sh "$app" "$RUNNER_TEMP/web-$app"
-          done
 
       # Before the images are tagged, and so before any environment rolls
       # the build: each load balancer serves the hashed assets from its
@@ -167,7 +90,6 @@ jobs:
       # its re-run builds and uploads again. Production's bucket joins the
       # list when production exists.
       - name: Upload the hashed assets
-        if: steps.earlier.outputs.build == 'true'
         run: |
           for bucket in zitadel-cloud-staging-assets; do
             up() { # local dir, object prefix
@@ -185,9 +107,8 @@ jobs:
       # carries its commit (the server's version, the Next.js apps'
       # deploymentId). The release registry's tags never move
       # (deploy/cloud/base/release.tf), so a run that stopped halfway keeps
-      # what it pushed.
+      # what it pushed, and a re-run pushes only what is missing.
       - name: Build, push and tag the images
-        if: steps.earlier.outputs.build == 'true'
         run: |
           gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
           push() { # name context [build args...]
