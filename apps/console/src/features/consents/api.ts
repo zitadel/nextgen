@@ -1,8 +1,8 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { TknPatOwnerNotPlatformError } from "@zitadel/api/generated/errors";
+import { HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
 import { consoleSessionProject } from "@/auth/session";
-import { errorCode } from "@/lib/api-error";
 import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
 import type { Consent, ConnectedApp, PersonalAccessToken } from "./model";
 
@@ -37,7 +37,7 @@ export async function fetchMyPersonalAccessTokens(): Promise<PersonalAccessToken
       return { items: page.personal_access_tokens, next: page.next_page_token };
     });
   } catch (cause) {
-    if (errorCode(cause) === "tkn.pat_owner_not_platform") return [];
+    if (cause instanceof TknPatOwnerNotPlatformError) return [];
     throw cause;
   }
 }
@@ -76,7 +76,7 @@ async function goneIsDone(call: Promise<void>): Promise<void> {
   try {
     await call;
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 404) return;
+    if (cause instanceof HttpNotFoundError) return;
     throw cause;
   }
 }

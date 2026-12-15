@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -24,7 +25,7 @@ type policyFixture struct {
 	events     []*domain.Event
 }
 
-func newPolicyFixture(t *testing.T) *policyFixture {
+func newPolicyFixture(t *testing.T, opts ...service.PolicyServiceOption) *policyFixture {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -38,7 +39,7 @@ func newPolicyFixture(t *testing.T) *policyFixture {
 	).AnyTimes()
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 
-	f := &policyFixture{svc: service.NewPolicyService(service.NewPool(pool), mustPolicyEngine(t)), statements: statements}
+	f := &policyFixture{svc: service.NewPolicyService(service.NewPool(pool), mustPolicyEngine(t), opts...), statements: statements}
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 		f.events = append(f.events, ev)
 		return nil
@@ -231,6 +232,34 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 		resolved, err := f.svc.ResolvePolicy(served(t), "proj_1", domain.PolicyPassword)
 		require.NoError(t, err)
 		assert.Zero(t, resolved)
+	})
+
+	t.Run("with a revision cache the pinned revision is read once", func(t *testing.T) {
+		revisions, err := cache.NewMeteredLRU[service.PolicyRevisionKey, *domain.Policy]("test_policy_revision", 8)
+		require.NoError(t, err)
+		f := newPolicyFixture(t, service.WithPolicyRevisionCache(revisions))
+		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
+			Return(&domain.Policy{ID: "pol_1", RevisionID: "polrev_1", Name: domain.PolicyPassword, Config: []byte(`{"min_length":10}`)}, nil).
+			Times(1)
+
+		for range 3 {
+			resolved, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", domain.PolicyPassword)
+			require.NoError(t, err)
+			assert.Equal(t, "polrev_1", resolved.RevisionID)
+			assert.Equal(t, json.Number("10"), resolved.Instance.Config["min_length"])
+		}
+	})
+
+	t.Run("a revision cache keeps no miss", func(t *testing.T) {
+		revisions, err := cache.NewMeteredLRU[service.PolicyRevisionKey, *domain.Policy]("test_policy_revision_miss", 8)
+		require.NoError(t, err)
+		f := newPolicyFixture(t, service.WithPolicyRevisionCache(revisions))
+		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").Return(nil, new(database.NoRowFoundError)).Times(2)
+
+		for range 2 {
+			_, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", domain.PolicyPassword)
+			assert.ErrorIs(t, err, domain.ErrInternal(nil))
+		}
 	})
 
 	t.Run("a pinned revision the project no longer holds is an internal error", func(t *testing.T) {

@@ -66,6 +66,10 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 		}
 		return nil, err
 	}
+	// Not even the root account deletes itself: configuration names it.
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
@@ -182,10 +186,11 @@ func (h *Handler) ListUserPasskeys(ctx context.Context, params api.ListUserPassk
 	}
 
 	passkeys, nextPage, err := h.userService.ListPasskeys(ctx, service.ListPasskeysInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		PageToken: string(params.PageToken.Value),
-		Limit:     int(params.Limit.Value),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -240,10 +245,11 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 	}
 
 	links, nextPage, err := h.userService.ListIdentityLinks(ctx, service.ListIdentityLinksInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		PageToken: string(params.PageToken.Value),
-		Limit:     int(params.Limit.Value),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -307,10 +313,11 @@ func (h *Handler) ListUserTeams(ctx context.Context, params api.ListUserTeamsPar
 	}
 
 	teams, err := h.userService.ListUserTeams(ctx, service.ListUserTeamsInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		PageToken: string(params.PageToken.Value),
-		Limit:     int(params.Limit.Value),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -383,6 +390,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 
 	input := service.PatchUserInput{
 		ProjectID: projectID,
@@ -421,6 +431,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
 
@@ -475,8 +488,9 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 		return nil, err
 	}
 	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		UserVerified: true,
 	})
 	if err != nil {
 		return nil, err
@@ -674,7 +688,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code:
+	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserPasswordHashingBusy().Code:
 		// Retry-After is set by OgenErrorHandler: no ResponseWriter reaches

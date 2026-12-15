@@ -41,11 +41,21 @@ type KeyService interface {
 // ---- Implementation -------------------------------------------------------------
 
 type keyService struct {
-	db                    *DB
-	masterKeys            domain.MasterKeys
-	crypterCache          cache.Cache[CrypterCacheKey, op.Crypto]
-	signingKeyCache       cache.Cache[SigningKeyCacheKey, domain.SigningKey]
-	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+	db                        *DB
+	masterKeys                domain.MasterKeys
+	crypterCache              cache.Cache[CrypterCacheKey, op.Crypto]
+	projectEncryptionKeyCache cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]
+	signingKeyCache           cache.Cache[SigningKeyCacheKey, domain.SigningKey]
+	publicSigningKeyCache     cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+}
+
+// KeyServiceOption configures a KeyService.
+type KeyServiceOption func(*keyService)
+
+// WithProjectEncryptionKeyCache caches each project's active encryption key
+// per purpose, avoiding a database lookup on every GetProjectCrypter call.
+func WithProjectEncryptionKeyCache(c cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]) KeyServiceOption {
+	return func(s *keyService) { s.projectEncryptionKeyCache = c }
 }
 
 func NewKeyService(
@@ -54,19 +64,30 @@ func NewKeyService(
 	crypterCache cache.Cache[CrypterCacheKey, op.Crypto],
 	signingKeyCache cache.Cache[SigningKeyCacheKey, domain.SigningKey],
 	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey],
+	opts ...KeyServiceOption,
 ) KeyService {
-	return &keyService{
-		db:                    db,
-		masterKeys:            masterKeys,
-		crypterCache:          crypterCache,
-		signingKeyCache:       signingKeyCache,
-		publicSigningKeyCache: publicSigningKeyCache,
+	s := &keyService{
+		db:                        db,
+		masterKeys:                masterKeys,
+		crypterCache:              crypterCache,
+		projectEncryptionKeyCache: cache.Disabled[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]{},
+		signingKeyCache:           signingKeyCache,
+		publicSigningKeyCache:     publicSigningKeyCache,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 type CrypterCacheKey struct {
 	KeyID     string
 	Algorithm jose.ContentEncryption
+}
+
+type ProjectEncryptionKeyCacheKey struct {
+	ProjectID string
+	Purpose   domain.EncryptionKeyPurpose
 }
 
 type SigningKeyCacheKey struct {
@@ -141,6 +162,13 @@ func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID stri
 	ctx, end := startSpan(ctx, "KeyService.GetProjectEncryptionKey")
 	defer end(&err)
 
+	cacheKey := ProjectEncryptionKeyCacheKey{ProjectID: projectID, Purpose: purpose}
+	cachedKey, ok := s.projectEncryptionKeyCache.Get(cacheKey)
+	setCacheHit(ctx, ok)
+	if ok {
+		return new(cachedKey), nil
+	}
+
 	key, err := s.db.Statements().GetEncryptionKey(ctx, database.And(
 		database.Equal(database.Col(domain.EncryptionKeyFieldProjectID), projectID),
 		database.Equal(database.Col(domain.EncryptionKeyFieldState), domain.KeyStateActive),
@@ -152,6 +180,8 @@ func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID stri
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
 	}
+
+	s.projectEncryptionKeyCache.Add(cacheKey, *key)
 	return key, nil
 }
 
