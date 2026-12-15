@@ -45581,49 +45581,6 @@ type GetFlowStepConflict ErrorDetails
 
 func (*GetFlowStepConflict) getFlowStepRes() {}
 
-// GetFlowStepForbidden represents sum type.
-type GetFlowStepForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               GetFlowStepForbiddenType
-	UserSignInRequired UserSignInRequired
-}
-
-// GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
-type GetFlowStepForbiddenType string
-
-// Possible values for GetFlowStepForbiddenType.
-const (
-	UserSignInRequiredGetFlowStepForbidden GetFlowStepForbiddenType = "user.sign_in_required"
-)
-
-// IsUserSignInRequired reports whether GetFlowStepForbidden is UserSignInRequired.
-func (s GetFlowStepForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredGetFlowStepForbidden
-}
-
-// SetUserSignInRequired sets GetFlowStepForbidden to UserSignInRequired.
-func (s *GetFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredGetFlowStepForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if GetFlowStepForbidden is UserSignInRequired.
-func (s GetFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredGetFlowStepForbidden returns new GetFlowStepForbidden from UserSignInRequired.
-func NewUserSignInRequiredGetFlowStepForbidden(v UserSignInRequired) GetFlowStepForbidden {
-	var s GetFlowStepForbidden
-	s.SetUserSignInRequired(v)
-	return s
-}
-
-func (*GetFlowStepForbidden) getFlowStepRes() {}
-
 type GetFlowStepGone ErrorDetails
 
 func (*GetFlowStepGone) getFlowStepRes() {}
@@ -111803,7 +111760,6 @@ type SubmitFlowStepConflict struct {
 	RelRevoked                RelRevoked
 	UserAlreadyExists         UserAlreadyExists
 	UserConflict              UserConflict
-	UserLastSignInMethod      UserLastSignInMethod
 }
 
 // SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
@@ -111823,7 +111779,6 @@ const (
 	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
 	UserAlreadyExistsSubmitFlowStepConflict         SubmitFlowStepConflictType = "user.already_exists"
 	UserConflictSubmitFlowStepConflict              SubmitFlowStepConflictType = "user.conflict"
-	UserLastSignInMethodSubmitFlowStepConflict      SubmitFlowStepConflictType = "user.last_sign_in_method"
 )
 
 // IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
@@ -111884,11 +111839,6 @@ func (s SubmitFlowStepConflict) IsUserAlreadyExists() bool {
 // IsUserConflict reports whether SubmitFlowStepConflict is UserConflict.
 func (s SubmitFlowStepConflict) IsUserConflict() bool {
 	return s.Type == UserConflictSubmitFlowStepConflict
-}
-
-// IsUserLastSignInMethod reports whether SubmitFlowStepConflict is UserLastSignInMethod.
-func (s SubmitFlowStepConflict) IsUserLastSignInMethod() bool {
-	return s.Type == UserLastSignInMethodSubmitFlowStepConflict
 }
 
 // SetAttAlreadyHandedOff sets SubmitFlowStepConflict to AttAlreadyHandedOff.
@@ -112143,27 +112093,6 @@ func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflic
 	return s
 }
 
-// SetUserLastSignInMethod sets SubmitFlowStepConflict to UserLastSignInMethod.
-func (s *SubmitFlowStepConflict) SetUserLastSignInMethod(v UserLastSignInMethod) {
-	s.Type = UserLastSignInMethodSubmitFlowStepConflict
-	s.UserLastSignInMethod = v
-}
-
-// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if SubmitFlowStepConflict is UserLastSignInMethod.
-func (s SubmitFlowStepConflict) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
-	if !s.IsUserLastSignInMethod() {
-		return v, false
-	}
-	return s.UserLastSignInMethod, true
-}
-
-// NewUserLastSignInMethodSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserLastSignInMethod.
-func NewUserLastSignInMethodSubmitFlowStepConflict(v UserLastSignInMethod) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetUserLastSignInMethod(v)
-	return s
-}
-
 func (*SubmitFlowStepConflict) submitFlowStepRes() {}
 
 // SubmitFlowStepForbidden represents sum type.
@@ -112174,7 +112103,6 @@ type SubmitFlowStepForbidden struct {
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	UserRootProtected    UserRootProtected
-	UserSignInRequired   UserSignInRequired
 }
 
 // SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
@@ -112186,7 +112114,6 @@ const (
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
-	UserSignInRequiredSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "user.sign_in_required"
 )
 
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
@@ -112207,11 +112134,6 @@ func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 // IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
 func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSubmitFlowStepForbidden
-}
-
-// IsUserSignInRequired reports whether SubmitFlowStepForbidden is UserSignInRequired.
-func (s SubmitFlowStepForbidden) IsUserSignInRequired() bool {
-	return s.Type == UserSignInRequiredSubmitFlowStepForbidden
 }
 
 // SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
@@ -112295,27 +112217,6 @@ func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok
 func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetUserRootProtected(v)
-	return s
-}
-
-// SetUserSignInRequired sets SubmitFlowStepForbidden to UserSignInRequired.
-func (s *SubmitFlowStepForbidden) SetUserSignInRequired(v UserSignInRequired) {
-	s.Type = UserSignInRequiredSubmitFlowStepForbidden
-	s.UserSignInRequired = v
-}
-
-// GetUserSignInRequired returns UserSignInRequired and true boolean if SubmitFlowStepForbidden is UserSignInRequired.
-func (s SubmitFlowStepForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
-	if !s.IsUserSignInRequired() {
-		return v, false
-	}
-	return s.UserSignInRequired, true
-}
-
-// NewUserSignInRequiredSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserSignInRequired.
-func NewUserSignInRequiredSubmitFlowStepForbidden(v UserSignInRequired) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -112647,13 +112548,12 @@ func (*SubmitFlowStepInternalServerError) submitFlowStepRes() {}
 // SubmitFlowStepNotFound represents sum type.
 type SubmitFlowStepNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                SubmitFlowStepNotFoundType
-	AttNotFound         AttNotFound
-	DepNotFound         DepNotFound
-	FlowNotFound        FlowNotFound
-	RelNotFound         RelNotFound
-	UserNotFound        UserNotFound
-	UserPasskeyNotFound UserPasskeyNotFound
+	Type         SubmitFlowStepNotFoundType
+	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
+	FlowNotFound FlowNotFound
+	RelNotFound  RelNotFound
+	UserNotFound UserNotFound
 }
 
 // SubmitFlowStepNotFoundType is oneOf type of SubmitFlowStepNotFound.
@@ -112661,12 +112561,11 @@ type SubmitFlowStepNotFoundType string
 
 // Possible values for SubmitFlowStepNotFoundType.
 const (
-	AttNotFoundSubmitFlowStepNotFound         SubmitFlowStepNotFoundType = "att.not_found"
-	DepNotFoundSubmitFlowStepNotFound         SubmitFlowStepNotFoundType = "dep.not_found"
-	FlowNotFoundSubmitFlowStepNotFound        SubmitFlowStepNotFoundType = "flow.not_found"
-	RelNotFoundSubmitFlowStepNotFound         SubmitFlowStepNotFoundType = "rel.not_found"
-	UserNotFoundSubmitFlowStepNotFound        SubmitFlowStepNotFoundType = "user.not_found"
-	UserPasskeyNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.passkey_not_found"
+	AttNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "att.not_found"
+	DepNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "dep.not_found"
+	FlowNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "flow.not_found"
+	RelNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "rel.not_found"
+	UserNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.not_found"
 )
 
 // IsAttNotFound reports whether SubmitFlowStepNotFound is AttNotFound.
@@ -112692,11 +112591,6 @@ func (s SubmitFlowStepNotFound) IsRelNotFound() bool {
 // IsUserNotFound reports whether SubmitFlowStepNotFound is UserNotFound.
 func (s SubmitFlowStepNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundSubmitFlowStepNotFound
-}
-
-// IsUserPasskeyNotFound reports whether SubmitFlowStepNotFound is UserPasskeyNotFound.
-func (s SubmitFlowStepNotFound) IsUserPasskeyNotFound() bool {
-	return s.Type == UserPasskeyNotFoundSubmitFlowStepNotFound
 }
 
 // SetAttNotFound sets SubmitFlowStepNotFound to AttNotFound.
@@ -112801,27 +112695,6 @@ func (s SubmitFlowStepNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
 func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFound {
 	var s SubmitFlowStepNotFound
 	s.SetUserNotFound(v)
-	return s
-}
-
-// SetUserPasskeyNotFound sets SubmitFlowStepNotFound to UserPasskeyNotFound.
-func (s *SubmitFlowStepNotFound) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
-	s.Type = UserPasskeyNotFoundSubmitFlowStepNotFound
-	s.UserPasskeyNotFound = v
-}
-
-// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if SubmitFlowStepNotFound is UserPasskeyNotFound.
-func (s SubmitFlowStepNotFound) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
-	if !s.IsUserPasskeyNotFound() {
-		return v, false
-	}
-	return s.UserPasskeyNotFound, true
-}
-
-// NewUserPasskeyNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from UserPasskeyNotFound.
-func NewUserPasskeyNotFoundSubmitFlowStepNotFound(v UserPasskeyNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetUserPasskeyNotFound(v)
 	return s
 }
 
@@ -120983,7 +120856,8 @@ type UserPasskey struct {
 	Name string `json:"name"`
 	// The timestamp when the passkey was created.
 	CreatedAt time.Time `json:"created_at"`
-	// The timestamp when the passkey last signed the user in. Absent when it has never been used.
+	// The timestamp when the passkey last signed the user in. Registering the passkey does not set it,
+	// only a later sign-in with it does. Absent until then.
 	LastUsedAt OptDateTime `json:"last_used_at"`
 }
 

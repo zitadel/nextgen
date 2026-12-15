@@ -59,7 +59,6 @@ get:
         - rel.revoked
         - user.already_exists
         - user.conflict
-        - user.last_sign_in_method
       x-zitadel-status-override: true
       description: |
         The flow cannot continue: the flow's authentication attempt (one
@@ -87,7 +86,6 @@ get:
         - idp.not_found
         - rel.not_found
         - user.not_found
-        - user.passkey_not_found
       x-zitadel-status-override: true
       description: The flow was not found.
       content:
@@ -128,8 +126,6 @@ get:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
-    '403':
-      $ref: errors/getFlowStep-forbidden.yaml
     default:
       description: Any other error, with the shared error body.
       content:

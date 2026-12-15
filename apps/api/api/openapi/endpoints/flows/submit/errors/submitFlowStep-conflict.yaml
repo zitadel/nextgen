@@ -16,7 +16,6 @@ content:
         - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../components/schemas/errors/user-already_exists.yaml'
         - $ref: '../../../../components/schemas/errors/user-conflict.yaml'
-        - $ref: '../../../../components/schemas/errors/user-last_sign_in_method.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -32,7 +31,6 @@ content:
           rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
           user.already_exists: '../../../../components/schemas/errors/user-already_exists.yaml'
           user.conflict: '../../../../components/schemas/errors/user-conflict.yaml'
-          user.last_sign_in_method: '../../../../components/schemas/errors/user-last_sign_in_method.yaml'
     examples:
       att.already_handed_off:
         $ref: '../../../../components/examples/errors/att-already_handed_off.yaml'
@@ -58,5 +56,3 @@ content:
         $ref: '../../../../components/examples/errors/user-already_exists.yaml'
       user.conflict:
         $ref: '../../../../components/examples/errors/user-conflict.yaml'
-      user.last_sign_in_method:
-        $ref: '../../../../components/examples/errors/user-last_sign_in_method.yaml'

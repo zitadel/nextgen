@@ -83378,97 +83378,6 @@ func (s *GetFlowStepConflict) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes GetFlowStepForbidden as json.
-func (s GetFlowStepForbidden) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetFlowStepForbidden) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case UserSignInRequiredGetFlowStepForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetFlowStepForbidden from json.
-func (s *GetFlowStepForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetFlowStepForbidden to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredGetFlowStepForbidden
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case UserSignInRequiredGetFlowStepForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetFlowStepForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetFlowStepForbidden) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes GetFlowStepGone as json.
 func (s *GetFlowStepGone) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorDetails)(s)
@@ -178083,22 +177992,6 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserLastSignInMethodSubmitFlowStepConflict:
-		e.FieldStart("code")
-		e.Str("user.last_sign_in_method")
-		{
-			s := s.UserLastSignInMethod
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -178161,9 +178054,6 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "user.conflict":
 					s.Type = UserConflictSubmitFlowStepConflict
 					found = true
-				case "user.last_sign_in_method":
-					s.Type = UserLastSignInMethodSubmitFlowStepConflict
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -178224,10 +178114,6 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		}
 	case UserConflictSubmitFlowStepConflict:
 		if err := s.UserConflict.Decode(d); err != nil {
-			return err
-		}
-	case UserLastSignInMethodSubmitFlowStepConflict:
-		if err := s.UserLastSignInMethod.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -178322,22 +178208,6 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserSignInRequiredSubmitFlowStepForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -178376,9 +178246,6 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedSubmitFlowStepForbidden
 					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredSubmitFlowStepForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -178407,10 +178274,6 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedSubmitFlowStepForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredSubmitFlowStepForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -178842,22 +178705,6 @@ func (s SubmitFlowStepNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPasskeyNotFoundSubmitFlowStepNotFound:
-		e.FieldStart("code")
-		e.Str("user.passkey_not_found")
-		{
-			s := s.UserPasskeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -178899,9 +178746,6 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 				case "user.not_found":
 					s.Type = UserNotFoundSubmitFlowStepNotFound
 					found = true
-				case "user.passkey_not_found":
-					s.Type = UserPasskeyNotFoundSubmitFlowStepNotFound
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -178934,10 +178778,6 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 		}
 	case UserNotFoundSubmitFlowStepNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserPasskeyNotFoundSubmitFlowStepNotFound:
-		if err := s.UserPasskeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:

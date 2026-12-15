@@ -1923,7 +1923,7 @@
           },
           "409": {
             "$ref": "#/components/responses/deleteMyPasskey-conflict",
-            "description": "The passkey is the only way the user can sign in.\n"
+            "description": "`user.last_sign_in_method`: the passkey is the only way the user can\nsign in. `rel.revoked`: the release of the newest primary deployment\nis revoked; deploy another release and retry.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2857,9 +2857,6 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
-          "403": {
-            "$ref": "#/components/responses/getFlowStep-forbidden"
-          },
           "404": {
             "x-zitadel-error-codes": [
               "att.not_found",
@@ -2867,8 +2864,7 @@
               "flow.not_found",
               "idp.not_found",
               "rel.not_found",
-              "user.not_found",
-              "user.passkey_not_found"
+              "user.not_found"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow was not found.",
@@ -2891,8 +2887,7 @@
               "rel.not_deployed",
               "rel.revoked",
               "user.already_exists",
-              "user.conflict",
-              "user.last_sign_in_method"
+              "user.conflict"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -16879,7 +16874,7 @@
           "last_used_at": {
             "type": "string",
             "format": "date-time",
-            "description": "The timestamp when the passkey last signed the user in. Absent when\nit has never been used.\n"
+            "description": "The timestamp when the passkey last signed the user in. Registering the\npasskey does not set it, only a later sign-in with it does. Absent until\nthen.\n"
           }
         }
       },
@@ -36672,31 +36667,6 @@
           }
         }
       },
-      "getFlowStep-forbidden": {
-        "description": "Forbidden",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/user-sign_in_required"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
-                }
-              }
-            },
-            "examples": {
-              "user.sign_in_required": {
-                "$ref": "#/components/examples/user-sign_in_required"
-              }
-            }
-          }
-        }
-      },
       "getFlowStep-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -36841,9 +36811,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
-                },
-                {
-                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -36852,8 +36819,7 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
-                  "user.root_protected": "#/components/schemas/user-root_protected",
-                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -36869,9 +36835,6 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
-              },
-              "user.sign_in_required": {
-                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -36897,9 +36860,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/user-passkey_not_found"
                 }
               ],
               "discriminator": {
@@ -36909,8 +36869,7 @@
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
-                  "user.not_found": "#/components/schemas/user-not_found",
-                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                  "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
@@ -36929,9 +36888,6 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
-              },
-              "user.passkey_not_found": {
-                "$ref": "#/components/examples/user-passkey_not_found"
               }
             }
           }
@@ -36978,9 +36934,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-conflict"
-                },
-                {
-                  "$ref": "#/components/schemas/user-last_sign_in_method"
                 }
               ],
               "discriminator": {
@@ -36997,8 +36950,7 @@
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "user.already_exists": "#/components/schemas/user-already_exists",
-                  "user.conflict": "#/components/schemas/user-conflict",
-                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
+                  "user.conflict": "#/components/schemas/user-conflict"
                 }
               }
             },
@@ -37038,9 +36990,6 @@
               },
               "user.conflict": {
                 "$ref": "#/components/examples/user-conflict"
-              },
-              "user.last_sign_in_method": {
-                "$ref": "#/components/examples/user-last_sign_in_method"
               }
             }
           }
