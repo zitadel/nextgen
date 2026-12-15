@@ -112,6 +112,11 @@ func (r *RuntimeResolver) ResolvePrimary(ctx context.Context, projectID string) 
 }
 
 func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
+	origin = strings.TrimSpace(origin)
+	if origin == "" {
+		return r.resolvePrimary(ctx, projectID, "")
+	}
+
 	var project *domain.Project
 	if served := RuntimeResolutionFromContext(ctx); served != nil && served.Project != nil && served.Project.ID == projectID {
 		project = served.Project
@@ -125,10 +130,6 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 			return nil, domain.ErrInternal(err).WithMessage("failed to read the project")
 		}
 	}
-	origin = strings.TrimSpace(origin)
-	if origin == "" {
-		return r.resolutionForDefault(ctx, project, "")
-	}
 
 	matched, err := r.gateOpening(ctx, project, origin)
 	if err != nil {
@@ -137,15 +138,15 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 	// The console's own origin, where the project lists none, is served the
 	// default; every other admitted origin its own target.
 	if matched.pattern == "" && r.isOwnOrigin(matched.origin) {
-		return r.resolutionForDefault(ctx, project, matched.origin)
+		return r.resolvePrimary(ctx, project.ID, matched.origin)
 	}
 
-	dep, err := r.deploymentOf(ctx, projectID, matched)
+	dep, rel, err := r.deploymentOf(ctx, projectID, matched)
 	if err != nil {
 		return nil, err
 	}
 	if dep != nil {
-		return r.finish(ctx, project, matched.origin, matched.pattern, "origin", dep)
+		return r.finishWithRelease(project, matched.origin, matched.pattern, "origin", dep, rel)
 	}
 	message := "nothing is deployed to " + matched.origin + "; run zitadel deploy"
 	if matched.pattern == "" {
@@ -158,22 +159,25 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 		WithMessage(message)
 }
 
-// resolutionForDefault serves the project's newest primary deployment.
-func (r *RuntimeResolver) resolutionForDefault(ctx context.Context, project *domain.Project, requestOrigin string) (*RuntimeResolution, error) {
-	dep, err := newestPrimary(ctx, r.v2Pool.Statements(), project.ID)
+// resolvePrimary reads the project, its newest primary deployment, and that
+// deployment's release in one round trip.
+func (r *RuntimeResolver) resolvePrimary(ctx context.Context, projectID, requestOrigin string) (*RuntimeResolution, error) {
+	project, dep, rel, err := r.v2Pool.Statements().GetPrimaryRuntime(ctx, projectID)
 	if err != nil {
+		if isNoRowFound(err) {
+			return nil, domain.ErrProjectNotFound()
+		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the newest primary deployment")
 	}
 	if dep == nil {
 		return nil, domain.ErrReleaseNoDefault()
 	}
-	return r.finish(ctx, project, requestOrigin, "", "default", dep)
+	return r.finishWithRelease(project, requestOrigin, "", "default", dep, rel)
 }
 
-func (r *RuntimeResolver) finish(ctx context.Context, project *domain.Project, origin, target, source string, dep *domain.Deployment) (*RuntimeResolution, error) {
-	release, err := r.releases.Get(ctx, project.ID, dep.ReleaseID)
-	if err != nil {
-		return nil, err
+func (r *RuntimeResolver) finishWithRelease(project *domain.Project, origin, target, source string, dep *domain.Deployment, release *domain.Release) (*RuntimeResolution, error) {
+	if release == nil {
+		return nil, domain.ErrReleaseNotFound()
 	}
 	if release.Revoked() {
 		return nil, domain.ErrReleaseRevoked()
@@ -188,20 +192,20 @@ func (r *RuntimeResolver) finish(ctx context.Context, project *domain.Project, o
 	}, nil
 }
 
-// deploymentOf is the deployment an admitted origin serves, nil for none, as
-// the live view picks it: a listed primary origin runs the newest primary
-// deployment when that names it, a preview URL its live preview deployment.
-// A deployment freezes its origins, so one added later waits for the next
-// deploy.
-func (r *RuntimeResolver) deploymentOf(ctx context.Context, projectID string, matched *matchedOrigin) (*domain.Deployment, error) {
-	dep, err := r.v2Pool.Statements().GetLiveDeployment(ctx, projectID, matched.origin, r.now())
+// deploymentOf is the deployment and release an admitted origin serves, nil for
+// none, as the live view picks it: a listed primary origin runs the newest
+// primary deployment when that names it, a preview URL its live preview
+// deployment. A deployment freezes its origins, so one added later waits for
+// the next deploy.
+func (r *RuntimeResolver) deploymentOf(ctx context.Context, projectID string, matched *matchedOrigin) (*domain.Deployment, *domain.Release, error) {
+	dep, rel, err := r.v2Pool.Statements().GetLiveDeploymentWithRelease(ctx, projectID, matched.origin, r.now())
 	if err != nil {
 		if isNoRowFound(err) {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, domain.ErrInternal(err).WithMessage("failed to read the origin's deployment")
+		return nil, nil, domain.ErrInternal(err).WithMessage("failed to read the origin's deployment")
 	}
-	return dep, nil
+	return dep, rel, nil
 }
 
 // matchedOrigin is an origin the gate admitted: the normalized request
@@ -308,8 +312,7 @@ func RuntimeResolutionFromContext(ctx context.Context) *RuntimeResolution {
 
 // deploymentReleaseReader reads what [withDeploymentRelease] needs.
 type deploymentReleaseReader interface {
-	GetDeploymentByID(ctx context.Context, projectID, id string) (*domain.Deployment, error)
-	GetReleaseByID(ctx context.Context, projectID, id string) (*domain.Release, error)
+	GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error)
 }
 
 // withDeploymentRelease returns a context that resolves the release
@@ -326,14 +329,10 @@ func withDeploymentRelease(ctx context.Context, stmts deploymentReleaseReader, p
 	if resolution != nil && resolution.Deployment != nil && resolution.Release != nil && resolution.Deployment.ID == deploymentID {
 		return ctx, nil
 	}
-	deployment, err := stmts.GetDeploymentByID(ctx, projectID, deploymentID)
+	deployment, release, err := stmts.GetDeploymentWithRelease(ctx, projectID, deploymentID)
 	if isNoRowFound(err) {
 		return nil, domain.ErrDeploymentNotFound()
 	}
-	if err != nil {
-		return nil, err
-	}
-	release, err := stmts.GetReleaseByID(ctx, projectID, deployment.ReleaseID)
 	if err != nil {
 		return nil, err
 	}

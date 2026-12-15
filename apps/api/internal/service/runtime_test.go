@@ -43,24 +43,20 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 
 	t.Run("absent origin with no primary deployment", func(t *testing.T) {
 		resolver, statements, _ := newMockedRuntimeResolver(t)
-		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil)
-		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
-			Return(&database.ListResult[*domain.Deployment]{}, nil)
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil, nil, nil)
 		_, err := resolver.Resolve(t.Context(), projectID, "")
 		require.Error(t, err)
 		assert.True(t, errors.Is(err, domain.ErrReleaseNoDefault()))
 	})
 
 	t.Run("absent origin is served the newest primary deployment", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
-		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil)
-		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
-			Return(&database.ListResult[*domain.Deployment]{Items: []*domain.Deployment{{
-				ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary",
-			}}}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_primary").Return(&domain.Release{
-			ID: "rel_primary", ProjectID: projectID,
-		}, nil)
+		resolver, statements, _ := newMockedRuntimeResolver(t)
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
+			&domain.Project{ID: projectID},
+			&domain.Deployment{ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary"},
+			&domain.Release{ID: "rel_primary", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, "")
 		require.NoError(t, err)
@@ -142,18 +138,18 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 
 	t.Run("a console on a loopback origin the project does not list is served the newest primary deployment", func(t *testing.T) {
 		const console = "http://localhost:8080"
-		resolver, statements, releases := newRuntimeResolverOwning(t, console)
-		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
+		resolver, statements, _ := newRuntimeResolverOwning(t, console)
+		project := &domain.Project{
 			ID:      projectID,
 			Origins: []domain.Origin{{Pattern: "http://localhost:3000", Kind: domain.OriginKindPrimary}},
-		}, nil)
-		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
-			Return(&database.ListResult[*domain.Deployment]{Items: []*domain.Deployment{{
-				ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary",
-			}}}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_primary").Return(&domain.Release{
-			ID: "rel_primary", ProjectID: projectID,
-		}, nil)
+		}
+		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(project, nil)
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
+			project,
+			&domain.Deployment{ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary"},
+			&domain.Release{ID: "rel_primary", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, console)
 		require.NoError(t, err)
@@ -163,17 +159,16 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 
 	t.Run("a console on a loopback origin the project lists as a preview serves its preview", func(t *testing.T) {
 		const console = "http://localhost:8080"
-		resolver, statements, releases := newRuntimeResolverOwning(t, console)
+		resolver, statements, _ := newRuntimeResolverOwning(t, console)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID:      projectID,
 			Origins: []domain.Origin{{Pattern: console, Kind: domain.OriginKindPreview}},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, console, gomock.Any()).Return(&domain.Deployment{
-			ID: "dep_preview", ProjectID: projectID, ReleaseID: "rel_preview",
-		}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_preview").Return(&domain.Release{
-			ID: "rel_preview", ProjectID: projectID,
-		}, nil)
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, console, gomock.Any()).Return(
+			&domain.Deployment{ID: "dep_preview", ProjectID: projectID, ReleaseID: "rel_preview"},
+			&domain.Release{ID: "rel_preview", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, console)
 		require.NoError(t, err)
@@ -190,8 +185,8 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, loopback, gomock.Any()).
-			Return(nil, &database.NoRowFoundError{})
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, loopback, gomock.Any()).
+			Return(nil, nil, &database.NoRowFoundError{})
 
 		_, err := resolver.Resolve(t.Context(), projectID, loopback)
 		require.Error(t, err)
@@ -204,20 +199,20 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin with no deployment is served the newest primary deployment", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
-		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
+		resolver, statements, _ := newMockedRuntimeResolver(t)
+		project := &domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
-		}, nil)
-		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
-			Return(&database.ListResult[*domain.Deployment]{Items: []*domain.Deployment{{
-				ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary",
-			}}}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_primary").Return(&domain.Release{
-			ID: "rel_primary", ProjectID: projectID,
-		}, nil)
+		}
+		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(project, nil)
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
+			project,
+			&domain.Deployment{ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary"},
+			&domain.Release{ID: "rel_primary", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, ownOrigin)
 		require.NoError(t, err)
@@ -236,19 +231,19 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		releases := servicemocks.NewMockReleaseService(ctrl)
 		alias := "https://console-abc123.example.com"
 		resolver := service.NewRuntimeResolver(service.NewPool(pool), releases, ownOrigin, " HTTPS://Console-ABC123.example.com ")
-		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
+		project := &domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
-		}, nil)
-		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
-			Return(&database.ListResult[*domain.Deployment]{Items: []*domain.Deployment{{
-				ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary",
-			}}}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_primary").Return(&domain.Release{
-			ID: "rel_primary", ProjectID: projectID,
-		}, nil)
+		}
+		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(project, nil)
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
+			project,
+			&domain.Deployment{ID: "dep_primary", ProjectID: projectID, ReleaseID: "rel_primary"},
+			&domain.Release{ID: "rel_primary", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, alias)
 		require.NoError(t, err)
@@ -258,14 +253,14 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 
 	t.Run("own origin with neither deployment answers no default", func(t *testing.T) {
 		resolver, statements, _ := newMockedRuntimeResolver(t)
-		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
+		project := &domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
-		}, nil)
-		statements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).
-			Return(&database.ListResult[*domain.Deployment]{}, nil)
+		}
+		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(project, nil)
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(project, nil, nil, nil)
 
 		_, err := resolver.Resolve(t.Context(), projectID, ownOrigin)
 		require.Error(t, err)
@@ -275,21 +270,21 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	// A project that lists the deployment's own origin keeps its own rules
 	// there: the exemption only opens what the project would refuse.
 	t.Run("own origin a project lists serves what is deployed there", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
+		resolver, statements, _ := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
 				{Pattern: ownOrigin, Kind: domain.OriginKindPrimary},
 			},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, ownOrigin, gomock.Any()).
-			Return(&domain.Deployment{
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, ownOrigin, gomock.Any()).Return(
+			&domain.Deployment{
 				ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1",
 				Targets: []domain.DeploymentTarget{{Origin: ownOrigin}},
-			}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_1").Return(&domain.Release{
-			ID: "rel_1", ProjectID: projectID,
-		}, nil)
+			},
+			&domain.Release{ID: "rel_1", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, ownOrigin)
 		require.NoError(t, err)
@@ -306,8 +301,8 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 				{Pattern: ownOrigin, Kind: domain.OriginKindPrimary},
 			},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, ownOrigin, gomock.Any()).
-			Return(nil, &database.NoRowFoundError{})
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, ownOrigin, gomock.Any()).
+			Return(nil, nil, &database.NoRowFoundError{})
 
 		_, err := resolver.Resolve(t.Context(), projectID, ownOrigin)
 		require.Error(t, err)
@@ -315,7 +310,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("own origin under a live preview serves the preview", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
+		resolver, statements, _ := newMockedRuntimeResolver(t)
 		pattern := "https://*.example.com"
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
@@ -327,12 +322,11 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		statements.EXPECT().GetPreview(gomock.Any(), projectID, ownOrigin).Return(&domain.Preview{
 			ProjectID: projectID, Origin: ownOrigin, ExpiresAt: time.Now().Add(time.Hour),
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, ownOrigin, gomock.Any()).Return(&domain.Deployment{
-			ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1",
-		}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_1").Return(&domain.Release{
-			ID: "rel_1", ProjectID: projectID,
-		}, nil)
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, ownOrigin, gomock.Any()).Return(
+			&domain.Deployment{ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1"},
+			&domain.Release{ID: "rel_1", ProjectID: projectID},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, ownOrigin)
 		require.NoError(t, err)
@@ -366,8 +360,8 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, origin, gomock.Any()).
-			Return(nil, &database.NoRowFoundError{})
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, origin, gomock.Any()).
+			Return(nil, nil, &database.NoRowFoundError{})
 
 		_, err := resolver.Resolve(t.Context(), projectID, origin)
 		require.Error(t, err)
@@ -378,21 +372,21 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("primary origin with deployment seals release", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
+		resolver, statements, _ := newMockedRuntimeResolver(t)
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
 			Origins: []domain.Origin{
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, origin, gomock.Any()).
-			Return(&domain.Deployment{
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, origin, gomock.Any()).Return(
+			&domain.Deployment{
 				ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1",
 				Targets: []domain.DeploymentTarget{{Origin: origin}},
-			}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_1").Return(&domain.Release{
-			ID: "rel_1", ProjectID: projectID, ContentHash: "sha256:abc",
-		}, nil)
+			},
+			&domain.Release{ID: "rel_1", ProjectID: projectID, ContentHash: "sha256:abc"},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, origin)
 		require.NoError(t, err)
@@ -406,7 +400,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("preview wildcard keeps request Origin and matched pattern Target", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
+		resolver, statements, _ := newMockedRuntimeResolver(t)
 		previewURL := "https://branch-acme.vercel.app"
 		pattern := "https://*-acme.vercel.app"
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
@@ -418,12 +412,11 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		statements.EXPECT().GetPreview(gomock.Any(), projectID, previewURL).Return(&domain.Preview{
 			ProjectID: projectID, Origin: previewURL, ExpiresAt: time.Now().Add(time.Hour),
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, previewURL, gomock.Any()).Return(&domain.Deployment{
-			ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1",
-		}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_1").Return(&domain.Release{
-			ID: "rel_1", ProjectID: projectID, ContentHash: "sha256:abc",
-		}, nil)
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, previewURL, gomock.Any()).Return(
+			&domain.Deployment{ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1"},
+			&domain.Release{ID: "rel_1", ProjectID: projectID, ContentHash: "sha256:abc"},
+			nil,
+		)
 
 		got, err := resolver.Resolve(t.Context(), projectID, previewURL)
 		require.NoError(t, err)
@@ -435,7 +428,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 	})
 
 	t.Run("revoked release refused", func(t *testing.T) {
-		resolver, statements, releases := newMockedRuntimeResolver(t)
+		resolver, statements, _ := newMockedRuntimeResolver(t)
 		revokedAt := time.Now()
 		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
 			ID: projectID,
@@ -443,14 +436,14 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 				{Pattern: origin, Kind: domain.OriginKindPrimary},
 			},
 		}, nil)
-		statements.EXPECT().GetLiveDeployment(gomock.Any(), projectID, origin, gomock.Any()).
-			Return(&domain.Deployment{
+		statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), projectID, origin, gomock.Any()).Return(
+			&domain.Deployment{
 				ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1",
 				Targets: []domain.DeploymentTarget{{Origin: origin}},
-			}, nil)
-		releases.EXPECT().Get(gomock.Any(), projectID, "rel_1").Return(&domain.Release{
-			ID: "rel_1", ProjectID: projectID, RevokedAt: &revokedAt,
-		}, nil)
+			},
+			&domain.Release{ID: "rel_1", ProjectID: projectID, RevokedAt: &revokedAt},
+			nil,
+		)
 
 		_, err := resolver.Resolve(t.Context(), projectID, origin)
 		require.Error(t, err)
@@ -480,7 +473,7 @@ func TestRuntimeResolver_Gate(t *testing.T) {
 }
 
 func TestRuntimeResolver_Resolve_ReusesProjectFromContext(t *testing.T) {
-	resolver, statements, releases := newMockedRuntimeResolver(t)
+	resolver, statements, _ := newMockedRuntimeResolver(t)
 	project := &domain.Project{
 		ID: "proj_1",
 		Origins: []domain.Origin{
@@ -490,14 +483,14 @@ func TestRuntimeResolver_Resolve_ReusesProjectFromContext(t *testing.T) {
 
 	// GetProjectByID must NOT be called when ctx already carries the matching project.
 	statements.EXPECT().GetProjectByID(gomock.Any(), gomock.Any()).Times(0)
-	statements.EXPECT().GetLiveDeployment(gomock.Any(), "proj_1", "https://app.acme.com", gomock.Any()).
-		Return(&domain.Deployment{
+	statements.EXPECT().GetLiveDeploymentWithRelease(gomock.Any(), "proj_1", "https://app.acme.com", gomock.Any()).Return(
+		&domain.Deployment{
 			ID: "dep_1", ProjectID: "proj_1", ReleaseID: "rel_1",
 			Targets: []domain.DeploymentTarget{{Origin: "https://app.acme.com"}},
-		}, nil)
-	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
-		ID: "rel_1", ProjectID: "proj_1",
-	}, nil)
+		},
+		&domain.Release{ID: "rel_1", ProjectID: "proj_1"},
+		nil,
+	)
 
 	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Project: project})
 	got, err := resolver.Resolve(ctx, "proj_1", "https://app.acme.com")

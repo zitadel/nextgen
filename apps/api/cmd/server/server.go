@@ -341,6 +341,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build crypter cache: %w", err)
 	}
+	encryptionKeyCache, err := cache.NewMeteredLRU[service.CrypterCacheKey, domain.EncryptionKey](
+		cache.NameEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build encryption key cache: %w", err)
+	}
 	projectEncryptionKeyCache, err := cache.NewMeteredLRU[service.ProjectEncryptionKeyCacheKey, domain.EncryptionKey](
 		cache.NameProjectEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
 	if err != nil {
@@ -364,6 +369,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		crypterCache,
 		signingKeyCache,
 		publicSigningKeyCache,
+		service.WithEncryptionKeyCache(encryptionKeyCache),
 		service.WithProjectEncryptionKeyCache(projectEncryptionKeyCache),
 	)
 
