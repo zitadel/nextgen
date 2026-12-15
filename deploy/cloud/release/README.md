@@ -94,7 +94,7 @@ Previews still migrate on start (`CLOUD_MIGRATE_ON_START=1`).
 ## Migrations
 
 The release job migrates while the previous server serves, so every
-Postgres migration must keep that server working and must not stall it.
+Postgres migration must keep that server working.
 `node scripts/check-migrations.mjs --base <commit>` checks a change, and CI
 runs it on every pull request and merge group.
 
@@ -109,19 +109,11 @@ runs it on every pull request and merge group.
   check refuse it until production's server contains that commit, and so
   does the deploy, against the server that really runs. Staging's deploy
   only warns: a newer push can cancel the build of the commit in between.
-- **Fail fast instead of blocking.** A migration that alters an existing
-  table starts with `SET LOCAL lock_timeout = '5s'` (`SET` in a
-  `NO TRANSACTION` migration): behind a long transaction the migration fails,
-  and the deploy stops with nothing rolled, instead of queueing every query
-  behind it. Run the deploy again later.
-- **No long locks.** Build an index on an existing table `CONCURRENTLY` in a
-  `-- +goose NO TRANSACTION` migration. Add a constraint `NOT VALID`, and
-  `VALIDATE CONSTRAINT` in a later one; add `UNIQUE` or a primary key
-  `USING INDEX` an index built concurrently; for `NOT NULL`, validate a
-  `CHECK (col IS NOT NULL)` first. No volatile defaults that rewrite a table,
-  and no backfills (`UPDATE`, `DELETE`): fill a column in batches from a
-  job. A deliberate exception, such as a table with a handful of rows, says
-  why with `-- locks: <why>`.
+
+How long a migration holds its locks is not checked: the tables are small,
+so an `ALTER TABLE` or an index build takes milliseconds. Once a table is
+big enough that a lock is felt, that migration sets a `lock_timeout`, builds
+its index `CONCURRENTLY` and adds its constraint `NOT VALID`.
 
 Seeding follows the same rule: the previous server reads what the release
 job seeded.

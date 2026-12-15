@@ -11,15 +11,11 @@
 //     emptying what the running server reads, or a NOT NULL column it does
 //     not write, breaks it. Such a "contract" step ships once production
 //     runs code that no longer needs the old shape, and names that code's
-//     commit: `-- contract: unused since <commit on main> <why>`;
-//   - a new migration does not stall the running server behind its locks:
-//     it starts with a non-zero lock_timeout when it alters an existing
-//     table, builds indexes CONCURRENTLY, adds constraints NOT VALID (or
-//     USING INDEX), rewrites no table and backfills nothing. A deliberate
-//     exception says so with a `-- locks: <why it is fine>` line.
+//     commit: `-- contract: unused since <commit on main> <why>`.
 //
 // The rules are regular expressions over the SQL, a tripwire for the usual
-// mistakes, not a proof: a review still reads every migration.
+// mistakes, not a proof: a review still reads every migration. How long a
+// migration holds its locks is not checked: the tables are small.
 //
 //   node scripts/check-migrations.mjs --base <commit>
 //       the migrations HEAD adds or edits since base (CI, pull requests)
@@ -75,34 +71,10 @@ function tableName(raw) {
   return raw.replace(/"/g, "").split(".").pop().toLowerCase();
 }
 
-// Functions whose value is fixed for the statement, so a DEFAULT built from
-// them does not rewrite the table, and type names that take modifiers.
-const stableDefaults = new Set([
-  "now",
-  "current_timestamp",
-  "current_date",
-  "current_time",
-  "localtimestamp",
-  "localtime",
-  "transaction_timestamp",
-  "varchar",
-  "character",
-  "char",
-  "numeric",
-  "decimal",
-  "timestamp",
-  "timestamptz",
-  "time",
-  "timetz",
-  "interval",
-  "bit",
-  "varbit",
-]);
-
 /**
- * The rules a new migration breaks, as { kind: "contract" | "locks",
- * message } entries; a marker of that kind lifts its kind's findings. A
- * contract marker lifts them only when it names a commit.
+ * The contract steps a new migration takes, one message each: what breaks
+ * the server that still runs beside it. A contract marker that names a
+ * commit lifts them.
  */
 export function lintMigration(sql) {
   const up = upSection(sql);
@@ -112,26 +84,11 @@ export function lintMigration(sql) {
       ...code.matchAll(/\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)/gi),
     ].map((m) => tableName(m[1])),
   );
-  const existing = (name) => !created.has(tableName(name));
-  const findings = [];
-  const add = (kind, message) => {
-    if (!findings.some((f) => f.message === message)) findings.push({ kind, message });
-  };
+  const findings = new Set();
   const statements = code
     .split(";")
     .map((raw) => raw.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-
-  // SET LOCAL lasts for goose's transaction around the migration; a
-  // NO TRANSACTION migration has none, so only a plain SET holds there.
-  // First, so nothing before it waits without one; not zero, which is none.
-  const noTransaction = /^--\s*\+goose\s+NO\s+TRANSACTION\b/im.test(sql);
-  const timeout = (
-    noTransaction
-      ? /^SET lock_timeout (?:=|TO) '?(\w+)'?$/i
-      : /^SET (?:LOCAL )?lock_timeout (?:=|TO) '?(\w+)'?$/i
-  ).exec(statements[0] ?? "");
-  const lockTimeout = timeout !== null && !/^0+(?:ms|s|min)?$/i.test(timeout[1]);
 
   // Every rule looks anywhere in the statement, not only at its start: the
   // first statement of a DO block follows its BEGIN, an IF's follows THEN.
@@ -139,117 +96,39 @@ export function lintMigration(sql) {
     const short = stmt.length > 90 ? `${stmt.slice(0, 87)}...` : stmt;
 
     const alter = /\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?([\w."]+)/i.exec(stmt);
-    if (alter && existing(alter[1])) {
+    if (alter && !created.has(tableName(alter[1]))) {
       const table = alter[1];
-      if (!lockTimeout) {
-        add(
-          "locks",
-          `ALTER TABLE on an existing table without a lock_timeout first: start the migration with SET LOCAL lock_timeout = '5s' (SET in a NO TRANSACTION one), so it fails instead of queueing every query behind it`,
-        );
-      }
-      if (/\bSET NOT NULL\b/i.test(stmt)) {
-        add(
-          "locks",
-          `SET NOT NULL scans ${table} under an exclusive lock: add CHECK (col IS NOT NULL) NOT VALID, VALIDATE it in a later migration, then SET NOT NULL`,
-        );
-      }
-      if (
-        /\bADD (?:CONSTRAINT [\w"]+ )?(?:CHECK|FOREIGN KEY)\b/i.test(stmt) &&
-        !/\bNOT VALID\b/i.test(stmt)
-      ) {
-        add(
-          "locks",
-          `a constraint on ${table} without NOT VALID checks every row under the lock: add it NOT VALID, VALIDATE CONSTRAINT in a later migration`,
-        );
-      }
-      if (
-        /\bADD (?:CONSTRAINT [\w"]+ )?(?:UNIQUE|PRIMARY KEY)\b/i.test(stmt) &&
-        !/\bUSING INDEX\b/i.test(stmt)
-      ) {
-        add(
-          "locks",
-          `a UNIQUE or PRIMARY KEY constraint on ${table} builds its index under an exclusive lock: CREATE UNIQUE INDEX CONCURRENTLY first, then ADD CONSTRAINT ... USING INDEX`,
-        );
-      }
       for (const col of stmt.split(/\bADD (?:COLUMN )?(?:IF NOT EXISTS )?(?=[\w"]+ )/i).slice(1)) {
         if (/^CONSTRAINT\b/i.test(col)) continue;
         const def = col.split(/,\s*(?:ADD|ALTER|DROP)\b/i)[0];
-        const dflt =
-          /\bDEFAULT\s+(.+?)(?:\s+(?:NOT NULL|NULL|CHECK|REFERENCES|UNIQUE|PRIMARY|CONSTRAINT|GENERATED)\b|$)/i.exec(
-            def,
-          );
-        const volatile = dflt
-          ? [...dflt[1].matchAll(/([a-z_][\w.]*)\s*\(/gi)].some(
-              (m) => !stableDefaults.has(m[1].toLowerCase()),
-            )
-          : false;
-        if (
-          volatile ||
-          /\b(?:SMALL|BIG)?SERIAL\b|\bGENERATED\b.*\b(?:STORED|IDENTITY)\b/i.test(def)
-        ) {
-          add(
-            "locks",
-            `a column whose value is computed per row rewrites ${table}: add it without the DEFAULT and fill it in a job`,
-          );
-        }
-        if (/\bNOT NULL\b/i.test(def) && !dflt && !/\bGENERATED\b/i.test(def)) {
-          add(
-            "contract",
+        if (/\bNOT NULL\b/i.test(def) && !/\b(?:DEFAULT|GENERATED)\b/i.test(def)) {
+          findings.add(
             `a NOT NULL column without a DEFAULT on ${table} fails the running server's inserts: give it a DEFAULT, or add it nullable and tighten it later`,
           );
         }
-        if (/\b(?:UNIQUE|PRIMARY KEY)\b/i.test(def)) {
-          add(
-            "locks",
-            `a UNIQUE or PRIMARY KEY column on ${table} builds its index under an exclusive lock: add the column, then CREATE UNIQUE INDEX CONCURRENTLY`,
-          );
-        }
       }
-      if (/\bDROP COLUMN\b/i.test(stmt)) add("contract", `drops a column of ${table}: ${short}`);
+      if (/\bDROP COLUMN\b/i.test(stmt)) findings.add(`drops a column of ${table}: ${short}`);
       if (/\bALTER COLUMN [\w"]+ (?:SET DATA )?TYPE\b/i.test(stmt))
-        add("contract", `retypes a column of ${table}: ${short}`);
+        findings.add(`retypes a column of ${table}: ${short}`);
     }
-    if (/\bRENAME\b/i.test(stmt)) add("contract", `renames: ${short}`);
+    if (/\bRENAME\b/i.test(stmt)) findings.add(`renames: ${short}`);
     // Also a table the migration creates again: the running server reads
     // the old one's shape.
     const drop =
       /\bDROP (TABLE|TYPE|VIEW|FUNCTION|SEQUENCE|SCHEMA)\b(?: IF EXISTS)? ([\w."]+)/i.exec(stmt);
-    if (drop) add("contract", `drops ${drop[1].toLowerCase()} ${drop[2]}`);
+    if (drop) findings.add(`drops ${drop[1].toLowerCase()} ${drop[2]}`);
     // Not a trigger's or a grant's "TRUNCATE ON <table>".
     const truncate = /\bTRUNCATE (?!ON\b)(?:TABLE )?(?:ONLY )?([\w."]+)/i.exec(stmt);
-    if (truncate) add("contract", `empties ${truncate[1]}, which the running server reads`);
-
-    const index =
-      /\bCREATE (?:UNIQUE )?INDEX (?!CONCURRENTLY\b)(?:IF NOT EXISTS )?[\w"]* ?ON (?:ONLY )?([\w."]+)/i.exec(
-        stmt,
-      );
-    if (index && existing(index[1])) {
-      add(
-        "locks",
-        `an index on ${index[1]} built without CONCURRENTLY blocks its writes: use CREATE INDEX CONCURRENTLY in a -- +goose NO TRANSACTION migration`,
-      );
-    }
-    for (const [, verb, table] of [
-      ...stmt.matchAll(/\b(UPDATE) (?:ONLY )?([\w."]+)(?: (?:AS )?\w+)? SET\b/gi),
-      ...stmt.matchAll(/\b(DELETE FROM) (?:ONLY )?([\w."]+)/gi),
-    ]) {
-      if (!existing(table)) continue;
-      add(
-        "locks",
-        `${verb.toUpperCase()} ${table} in a migration locks its rows for the whole migration: backfill in batches from a job`,
-      );
-    }
+    if (truncate) findings.add(`empties ${truncate[1]}, which the running server reads`);
   }
 
-  const lifted = { contract: contractSince(sql) !== "", locks: marker(up, "locks") !== "" };
-  const result = findings.filter((f) => !lifted[f.kind]);
-  if (marker(up, "contract") && !lifted.contract) {
-    result.push({
-      kind: "contract",
-      message: `a contract marker names the commit since which production's code no longer needs the old shape: "-- contract: unused since <commit> <why>"`,
-    });
+  if (contractSince(sql)) return [];
+  if (marker(up, "contract")) {
+    findings.add(
+      `a contract marker names the commit since which production's code no longer needs the old shape: "-- contract: unused since <commit> <why>"`,
+    );
   }
-  return result;
+  return [...findings];
 }
 
 /** A migration file's version, the number before the first underscore. */
@@ -306,12 +185,10 @@ function checkChanges(base, read = (path) => readFileSync(path, "utf8")) {
     }
     added.set(version, path);
     const sql = read(path);
-    for (const f of lintMigration(sql)) {
-      const fix =
-        f.kind === "contract"
-          ? `-- contract: unused since <commit> <why>`
-          : `-- locks: <why it is fine>`;
-      problems.push(`${path}: ${f.message} (or say why it is safe with a "${fix}" line)`);
+    for (const message of lintMigration(sql)) {
+      problems.push(
+        `${path}: ${message} (or say why it is safe with a "-- contract: unused since <commit> <why>" line)`,
+      );
     }
     const since = contractSince(sql);
     if (since && !isAncestor(since, mergeBase)) {

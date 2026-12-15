@@ -87,8 +87,8 @@ jobs:
         run: node scripts/release-automation.mjs publish --base "$BASE_SHA"
 
       # Staging and production migrate while the previous server serves, so a
-      # new Postgres migration only expands and takes no lock that stalls it,
-      # and one already on main never changes (deploy/cloud/release/README.md).
+      # new Postgres migration only expands, and one already on main never
+      # changes (deploy/cloud/release/README.md).
       # Against a pull request's or merge group's base only: a dispatch and the
       # nightly run have no change to check.
       - name: Check the migrations this change adds
