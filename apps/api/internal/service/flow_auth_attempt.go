@@ -128,7 +128,10 @@ func (a *FlowAuthAttempts) SubmitInvitation(ctx context.Context, in flowengine.S
 		ProjectID:   in.ProjectID,
 		AttemptID:   in.AttemptID,
 		ChallengeID: challengeID,
-		Proof:       InvitationProof{Token: in.Token},
+		Proof: InvitationProof{
+			Token:         in.Token,
+			UserSchemaURL: in.UserSchemaURL,
+		},
 	})
 	if err != nil {
 		return "", err

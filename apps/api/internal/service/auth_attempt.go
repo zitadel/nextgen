@@ -305,8 +305,11 @@ type PasswordProof struct {
 func (PasswordProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypePassword }
 
 // InvitationProof carries the plaintext invitation redeem token.
+// UserSchemaURL is the flow's bound schema: redeem only pins a user of
+// that schema's revision family (same rule as [UserProof]).
 type InvitationProof struct {
-	Token string
+	Token         string
+	UserSchemaURL string
 }
 
 func (InvitationProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypeInvitation }

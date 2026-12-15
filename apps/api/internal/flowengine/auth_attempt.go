@@ -84,11 +84,13 @@ type SubmitPasswordInput struct {
 }
 
 // SubmitInvitationInput carries the invitation redeem token from the
-// reserved invitation field.
+// reserved invitation field. UserSchemaURL is the flow's bound schema so
+// redeem refuses a user outside that revision family.
 type SubmitInvitationInput struct {
-	ProjectID string
-	AttemptID string
-	Token     string
+	ProjectID     string
+	AttemptID     string
+	Token         string
+	UserSchemaURL string
 }
 
 // IssueChallengeInput names the attempt a ceremony runs on and what the

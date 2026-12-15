@@ -242,9 +242,10 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 			// have banked it; drop it so later steps never see the secret.
 			delete(state.CollectedData.AuthMethods, domain.AuthMethodInvitation)
 			userID, err := r.authAttempts.SubmitInvitation(ctx, SubmitInvitationInput{
-				ProjectID: state.ProjectID,
-				AttemptID: state.AuthAttemptID,
-				Token:     value,
+				ProjectID:     state.ProjectID,
+				AttemptID:     state.AuthAttemptID,
+				Token:         value,
+				UserSchemaURL: state.UserSchemaURL,
 			})
 			// A later step resubmits the hidden token after this attempt
 			// already set a credential. The link is fine; keep the user.
@@ -256,6 +257,7 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 				errors.Is(err, domain.ErrInvitationNotPending()) ||
 				errors.Is(err, domain.ErrAuthAttemptInvalidRequest()) ||
 				errors.Is(err, domain.ErrInvitationUserAlreadyActive()) ||
+				errors.Is(err, domain.ErrInvitationUserNotActive()) ||
 				errors.Is(err, domain.ErrInvitationInviterNotAdmin()) ||
 				errors.Is(err, domain.ErrInvitationProjectUnclaimed()) {
 				clearUserBoundState(state)

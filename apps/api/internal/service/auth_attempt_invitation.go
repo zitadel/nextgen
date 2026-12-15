@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // verifyInvitationProof redeems a user_activation invitation token onto the
@@ -55,6 +56,32 @@ func (s *authAttemptService) verifyInvitationProof(
 			}
 			return nil, nil, nil, err
 		}
+	}
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), invite.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), userID),
+	), UserQueryOptions{})
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			// Missing user looks like a bad token: do not pin or reveal.
+			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationNotFound())
+		}
+		return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to load invited user")
+	}
+	if user.Metadata.Status != domain.UserStatusActive {
+		return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationUserNotActive())
+	}
+	// Bound schema comes from the stored flow. A missing revision is a
+	// server fault; a user outside the family looks like a bad token.
+	same, err := sameUserSchema(ctx, stmts, invite.ProjectID, user.SchemaURL, p.UserSchemaURL)
+	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+		return nil, nil, nil, domain.ErrInternal(err).WithMessage("user schema revision not found")
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !same {
+		return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationNotFound())
 	}
 	// Re-check at redeem: credentials set after create must refuse the link.
 	active, err := UserHasDurableSignInMethod(ctx, stmts, invite.ProjectID, userID)
@@ -125,8 +152,30 @@ func attemptEstablishedInvitePassword(attempt *domain.AuthAttempt) bool {
 	return ok
 }
 
-// refuseDurableSignIn rejects an activation whose user can already sign in.
+// refuseDurableSignIn locks the user, rechecks they are still active, then
+// rejects an activation whose user can already sign in. The lock serializes
+// this check against an outside password set or deactivation before the
+// credential write that follows in the same transaction.
 func refuseDurableSignIn(ctx context.Context, stmts AllStatements, projectID, userID string) error {
+	if err := stmts.LockUser(ctx, projectID, userID); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrInvitationUserNotActive()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to lock invited user")
+	}
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserFieldID), userID),
+	), UserQueryOptions{})
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrInvitationUserNotActive()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to load invited user")
+	}
+	if user.Metadata.Status != domain.UserStatusActive {
+		return domain.ErrInvitationUserNotActive()
+	}
 	active, err := UserHasDurableSignInMethod(ctx, stmts, projectID, userID)
 	if err != nil {
 		return err
