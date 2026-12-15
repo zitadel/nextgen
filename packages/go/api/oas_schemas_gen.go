@@ -108784,8 +108784,8 @@ func (s *SessionDeletedEventDelegationType) UnmarshalText(data []byte) error {
 // Payload for `session.deleted` events.
 // Ref: #
 type SessionDeletedPayload struct {
-	// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-	// deleted.
+	// Why the session ended. `revoked`: someone revoked it through the API, or a person's own password
+	// change ended it with their other sessions. `user_deleted`: its user was deleted.
 	Reason OptSessionDeletedPayloadReason `json:"reason"`
 }
 
@@ -108799,8 +108799,8 @@ func (s *SessionDeletedPayload) SetReason(val OptSessionDeletedPayloadReason) {
 	s.Reason = val
 }
 
-// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-// deleted.
+// Why the session ended. `revoked`: someone revoked it through the API, or a person's own password
+// change ended it with their other sessions. `user_deleted`: its user was deleted.
 type SessionDeletedPayloadReason string
 
 const (
