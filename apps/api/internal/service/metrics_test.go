@@ -99,10 +99,8 @@ func TestKeyService_GetCrypter_metrics(t *testing.T) {
 	kekCrypter, err := kek.Crypter(masterKey)
 	require.NoError(t, err)
 	tokenKey := newTokenEncryptionKey(t, "tek_child_1", "proj-1", kekCrypter)
-	gomock.InOrder(
-		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(tokenKey, nil),
-		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil),
-	)
+	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), tokenKey.ID, jose.A256GCM).
+		Return(tokenKey, []*domain.EncryptionKey{kek}, nil)
 
 	for _, call := range []struct {
 		name        string
