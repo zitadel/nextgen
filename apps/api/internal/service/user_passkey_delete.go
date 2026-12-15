@@ -82,7 +82,7 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 			projectID:    o.ProjectID,
 			userID:       o.UserID,
 			PinnedSignIn: o.methods,
-		}, removedSignInMethod{passkeyID: passkey.ID})
+		}, passkey.ID)
 		if err != nil {
 			return fail(err)
 		}

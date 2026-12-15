@@ -17,25 +17,19 @@ type signInMethods struct {
 	PinnedSignIn
 }
 
-// removedSignInMethod names the way in that is about to go. One of the two is
-// set.
-type removedSignInMethod struct {
-	linkID    string
-	passkeyID string
-}
-
-// hasAnotherWayIn reports whether the user can still sign in once removing is
-// gone: with another linked account whose provider counts, a password or
-// another passkey. It reads inside the caller's transaction, after the caller
-// took LockUserSignInMethods. The check counts a passkey whatever domain it was
-// made for. A passkey made for another domain can let someone remove their only
-// method that works here. This is accepted, because an admin can restore access.
-// A known limit: the linked accounts counted are those of the providers the
-// user schema lists, while the sign-in page offers those the flow step lists. A
-// hand-edited flow where the two differ can lock a user out until an admin
-// restores access. A release check that the two agree is future work.
-func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMethods, removing removedSignInMethod) (bool, error) {
-	linked, err := hasAnotherLinkedAccount(ctx, stmts, methods, removing)
+// hasAnotherWayIn reports whether the user can still sign in once the passkey
+// removingPasskeyID is gone: with a linked account whose provider counts, a
+// password or another passkey. It reads inside the caller's transaction, after
+// the caller took LockUserSignInMethods. The check counts a passkey whatever
+// domain it was made for. A passkey made for another domain can let someone
+// remove their only method that works here. This is accepted, because an admin
+// can restore access. A known limit: the linked accounts counted are those of
+// the providers the user schema lists, while the sign-in page offers those the
+// flow step lists. A hand-edited flow where the two differ can lock a user out
+// until an admin restores access. A release check that the two agree is future
+// work.
+func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMethods, removingPasskeyID string) (bool, error) {
+	linked, err := hasAnotherLinkedAccount(ctx, stmts, methods)
 	if err != nil || linked {
 		return linked, err
 	}
@@ -68,17 +62,17 @@ func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMet
 		return false, err
 	}
 	for _, passkey := range passkeys.Items {
-		if passkey.ID != removing.passkeyID {
+		if passkey.ID != removingPasskeyID {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-// hasAnotherLinkedAccount reports whether a linked account other than the one
-// being removed counts as a way in. Only the links of the providers the schema
-// enables are read, so the two read at most are the two that count.
-func hasAnotherLinkedAccount(ctx context.Context, stmts AllStatements, methods signInMethods, removing removedSignInMethod) (bool, error) {
+// hasAnotherLinkedAccount reports whether a linked account counts as a way in.
+// Only the links of the providers the schema enables are read, so one read at
+// most is enough to tell.
+func hasAnotherLinkedAccount(ctx context.Context, stmts AllStatements, methods signInMethods) (bool, error) {
 	filter := []database.Filter[domain.IDPIdentityLinkField]{
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), methods.projectID),
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), methods.userID),
@@ -96,16 +90,11 @@ func hasAnotherLinkedAccount(ctx context.Context, stmts AllStatements, methods s
 	links, err := stmts.ListIDPIdentityLinks(ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
 		Filter: database.And(filter...),
 		Pagination: database.Page[domain.IDPIdentityLinkField]{
-			Limit: 2,
+			Limit: 1,
 		},
 	})
 	if err != nil {
 		return false, err
 	}
-	for _, link := range links.Items {
-		if link.ID != removing.linkID {
-			return true, nil
-		}
-	}
-	return false, nil
+	return len(links.Items) > 0, nil
 }

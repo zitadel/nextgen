@@ -43,7 +43,6 @@ func (f fakeSignInMethodStatements) ListUserPasskeys(context.Context, *database.
 func TestHasAnotherWayIn(t *testing.T) {
 	t.Parallel()
 
-	const removingLink = "idl_removing"
 	const removingPasskey = "upk_removing"
 	link := func(id string) *domain.IDPIdentityLink { return &domain.IDPIdentityLink{ID: id} }
 	passkey := func(id string) *domain.UserPasskey { return &domain.UserPasskey{ID: id} }
@@ -53,64 +52,57 @@ func TestHasAnotherWayIn(t *testing.T) {
 		name     string
 		stmts    fakeSignInMethodStatements
 		methods  signInMethods
-		removing removedSignInMethod
+		removing string
 		want     bool
 		wantErr  bool
 	}{
 		{
-			name:     "another linked account is a way in",
-			stmts:    fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link(removingLink), link("idl_other")}},
+			name:     "a linked account is a way in",
+			stmts:    fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link("idl_other")}},
 			methods:  all,
-			removing: removedSignInMethod{linkID: removingLink},
+			removing: removingPasskey,
 			want:     true,
-		},
-		{
-			name:     "the link being removed is no way in on its own",
-			stmts:    fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link(removingLink)}},
-			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{SSOAll: true}},
-			removing: removedSignInMethod{linkID: removingLink},
-			want:     false,
 		},
 		{
 			name:     "a password is a way in",
 			stmts:    fakeSignInMethodStatements{password: true},
 			methods:  all,
-			removing: removedSignInMethod{linkID: removingLink},
+			removing: removingPasskey,
 			want:     true,
 		},
 		{
 			name:     "a password the schema turns off is no way in",
 			stmts:    fakeSignInMethodStatements{password: true},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
-			removing: removedSignInMethod{linkID: removingLink},
+			removing: removingPasskey,
 			want:     false,
 		},
 		{
 			name:     "another passkey is a way in",
 			stmts:    fakeSignInMethodStatements{passkeys: []*domain.UserPasskey{passkey(removingPasskey), passkey("upk_other")}},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
-			removing: removedSignInMethod{passkeyID: removingPasskey},
+			removing: removingPasskey,
 			want:     true,
 		},
 		{
 			name:     "the passkey being removed is no way in on its own",
 			stmts:    fakeSignInMethodStatements{passkeys: []*domain.UserPasskey{passkey(removingPasskey)}},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
-			removing: removedSignInMethod{passkeyID: removingPasskey},
+			removing: removingPasskey,
 			want:     false,
 		},
 		{
 			name:     "a passkey the schema turns off is no way in",
 			stmts:    fakeSignInMethodStatements{passkeys: []*domain.UserPasskey{passkey("upk_other")}},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1"},
-			removing: removedSignInMethod{passkeyID: removingPasskey},
+			removing: removingPasskey,
 			want:     false,
 		},
 		{
 			name:     "an unreadable passkey list is a fault",
 			stmts:    fakeSignInMethodStatements{passkeyErr: errors.New("connection lost")},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
-			removing: removedSignInMethod{passkeyID: removingPasskey},
+			removing: removingPasskey,
 			wantErr:  true,
 		},
 	}
@@ -131,7 +123,6 @@ func TestHasAnotherWayIn(t *testing.T) {
 func TestHasAnotherLinkedAccount(t *testing.T) {
 	t.Parallel()
 
-	const removingLink = "idl_removing"
 	link := func(id string) *domain.IDPIdentityLink { return &domain.IDPIdentityLink{ID: id} }
 
 	t.Run("with no enabled provider no linked account counts", func(t *testing.T) {
@@ -139,7 +130,7 @@ func TestHasAnotherLinkedAccount(t *testing.T) {
 		stmts := fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link("idl_other")}}
 		methods := signInMethods{projectID: "proj_1", userID: "user_1"}
 
-		got, err := hasAnotherLinkedAccount(t.Context(), stmts, methods, removedSignInMethod{linkID: removingLink})
+		got, err := hasAnotherLinkedAccount(t.Context(), stmts, methods)
 		require.NoError(t, err)
 		assert.False(t, got)
 	})
@@ -149,7 +140,7 @@ func TestHasAnotherLinkedAccount(t *testing.T) {
 		stmts := fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link("idl_other")}}
 		methods := signInMethods{projectID: "proj_1", userID: "user_1", SSOConnectionIDs: []string{"idp_google"}}
 
-		got, err := hasAnotherLinkedAccount(t.Context(), stmts, methods, removedSignInMethod{linkID: removingLink})
+		got, err := hasAnotherLinkedAccount(t.Context(), stmts, methods)
 		require.NoError(t, err)
 		assert.True(t, got)
 	})
