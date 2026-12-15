@@ -19,18 +19,11 @@ proxy path.
 
 ## When to use
 
-Reach for this skill when integrating Zitadel into an **existing or custom** Vue
-app, where you are adding the components by hand.
-
-For a **fresh** scaffold, prefer the CLI instead — it wires the proxy, env, and
-components for you:
-
-```sh
-npx @zitadel/cli@latest setup --framework vue --non-interactive --json
-```
-
-Use this skill when `setup` is not appropriate (an app with its own structure,
-a partial integration, or customizing what the CLI produced).
+Use this skill to wire Zitadel sign-in into a Vue app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Vue part.
 
 ## Install
 
@@ -52,6 +45,7 @@ import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-vue';
 
 const project = configureZitadel({
   projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
   proxyPath: '/__nextgen',
 });
 </script>
@@ -75,6 +69,75 @@ Logout and the signed-in session card take the same `:project` handle:
   your host must proxy that path to the Zitadel backend. For local development
   you can instead point `proxyPath` straight at the backend cross-origin, e.g.
   `proxyPath: 'http://localhost:8080'` (the `zitadel start` local runtime port).
+- For your own UI (navigation, account menus), read who is signed in with the
+  `useSession()` composable (it takes no arguments). A route guard or loader is
+  not a component: there, await `sessionStore().settled()` in the browser. It
+  returns `status`, `session`, `error` and `isRefreshing` as refs, plus
+  `refresh()`. It reads in the browser only: on a server and during hydration it
+  is `loading`, which is unknown, not signed out, and its `error` status means
+  no answer yet, so never redirect to sign-in on `error` and keep no auth state
+  of your own. A sign-out in place updates every component by itself: the stock
+  session and logout components fire their sign-out event after the server
+  cleared the session, and the hook reads again on it. It does not read again on
+  the flow-complete event, which fires before the sign-in is exchanged for the
+  session cookie; an app that completes a sign-in in place and exchanges the
+  handoff itself calls `refresh` once its exchange is done. It reads the project
+  that `configureZitadel()` set up in this browser page. A mounted hook also
+  reads again when `configureZitadel()` stores a configuration for the first
+  time. The README has the result fields and the statuses.
+- For an app's own UI that needs only who is signed in, read the user with the
+  `useUser()` composable (it takes no arguments). It is the user view of the
+  session: it shares the read of `useSession`, loads the same way and never
+  carries a token. The README has the result fields and the statuses.
+
+### Local development
+
+The widgets call `/__nextgen` on the app's own origin, so the Vite dev server
+forwards that path to Zitadel. Merge this into the app's `vite.config.*`,
+beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
+// Only `vite dev` forwards to it, so a build or test run without the env files
+// (CI, a fresh clone, a host) falls back to the local server's address.
+const zitadelUrl = new URL(
+  loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8080",
+).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project
+  admits (`--origin` of `project create`); a server that moves to another port
+  is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and
+  `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with
+  `--public-prefix VITE_`. The publishable key is safe in a browser bundle;
+  `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Widget props and events
 
@@ -137,9 +200,8 @@ evolve.
 
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
-  must come from your hosting platform, and the CLI cannot scaffold those host
-  configs yet (see ADR 036 and zitadel/nextgen#560). The CLI dev proxy covers
-  local development only.
+  must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).
+  The dev proxy under Integrate covers local development only.
 - **Same-origin by default.** Unless you override `proxyPath`, the widgets
   expect `/__nextgen` to be proxied to the backend on the same origin — a bare
   SPA with no proxy will fail its auth calls.

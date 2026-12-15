@@ -1,5 +1,6 @@
 post:
   operationId: submitFlowStep
+  x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
   summary: Submit a flow step
   description: |
@@ -9,9 +10,11 @@ post:
     The flow endpoints are the runtime calls the login component
     (`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 
-    The response sets an updated encrypted `HttpOnly` cookie (`_zflow`)
-    with the new flow state. The server is stateless: all orchestration
-    state is carried in this cookie between requests.
+    The browser sends the flow's encrypted `HttpOnly` cookie,
+    `_zflow_{flow_id}`, and the response sets it again with the new flow
+    state. The server is stateless: all orchestration state is carried in
+    this cookie between requests. A request without it answers `401` with
+    `flow.cookie_invalid`.
 
     Sign-up additionally requires a single-use `gate_proofs.signup_pow`
     solution for `step.gates.signup_pow`: a password sign-up (`create_user`)
@@ -25,7 +28,9 @@ post:
     **Important:** The `id` in the response may differ from the `id` used in
     the request. This happens when a flow pivots (pushes a new flow onto the
     stack) or when a stacked flow completes (auto-pops to the parent flow).
-    Always use the `id` from the latest response for the next request.
+    Always use the `id` from the latest response for the next request: the
+    cookie moves with it, to `_zflow_{id}`, and the response deletes the
+    one under the old `id`.
 
     ## Flow completion
 
@@ -48,7 +53,7 @@ post:
     `sso_providers` returns the server-emitted `sso-redirect` step, whose
     `redirect_url` the frontend navigates to.
 
-    - The flow state does not change, but `_zflow` is re-sealed like on
+    - The flow state does not change, but its cookie is re-sealed like on
       every response, so its ten-minute window restarts at this submission;
       the external sign-in and the return must complete within it.
     - A second `Set-Cookie` line carries the browser-binding cookie the
@@ -64,15 +69,14 @@ post:
     reference with no variable behind it, re-renders the step with
     `error.sso_unavailable`.
 
-    Reuses the deployment sealed into `_zflow` at `createFlow`; it does not
-    re-resolve from `Origin`. If that release was revoked since the attempt
+    Reuses the deployment sealed into the flow's cookie at `createFlow`; it
+    does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
   tags:
     - Flows
   security: []
   parameters:
     - $ref: ../../../components/parameters/flow-id.yaml
-    - $ref: ../../../components/parameters/flow-cookie.yaml
     - name: Origin
       in: header
       required: false
@@ -108,6 +112,18 @@ post:
           schema:
             $ref: ../../../components/flows/flow-response.yaml
     '400':
+      x-zitadel-error-codes:
+        - att.invalid_request
+        - evt.invalid
+        - flow.auth_request_invalid
+        - flow.consent_scopes_invalid
+        - flow.invalid_action
+        - flow.unsupported
+        - req.invalid
+        - user.invalid
+        - user.password_empty
+        - user.password_policy_violation
+        - user.password_too_long
       description: |
         The submission was refused, in one of two shapes:
 
@@ -137,6 +153,7 @@ post:
               - $ref: ../../../components/flows/flow-response.yaml
               - $ref: ../../../components/error-details.yaml
     '409':
+      $ref: errors/submitFlowStep-conflict.yaml
       description: |
         Conflict. The flow session moved on under another request
         (`flow.session_conflict`), the flow's authentication attempt expired or
@@ -146,27 +163,36 @@ post:
         fix, or the sealed release was revoked (`rel.revoked`). A submission
         racing the request that hands the attempt off can still fail with
         `att.already_handed_off`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-          examples:
-            revoked:
-              summary: The sealed release was revoked
-              value:
-                code: rel.revoked
-                message: 'the release this attempt runs on was revoked'
     '429':
       description: |
         The server is hashing or checking as many passwords as it allows right
-        now and could not take on another within its wait. Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
+        now and could not take on another within its wait, or the flow spent its
+        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed.
+        For `user.password_hashing_busy`, retry after the number of seconds in
+        the `Retry-After` header. `flow.rate_limited` sends no header: retry
+        after a minute.
       headers:
         Retry-After:
           $ref: ../../../components/headers/retry-after.yaml
       content:
         application/json:
           schema:
-            $ref: ../../../components/schemas/too-many-requests.yaml
+            $ref: ../flow-too-many-requests.yaml
+    '401':
+      $ref: errors/submitFlowStep-unauthorized.yaml
+    '403':
+      $ref: errors/submitFlowStep-forbidden.yaml
+    '404':
+      $ref: errors/submitFlowStep-not-found.yaml
+    '500':
+      $ref: errors/submitFlowStep-internal-server-error.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: submitFlowStep-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

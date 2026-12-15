@@ -28,6 +28,7 @@ properties:
       - a schema: its `title`, else its `objectType`, else its `id`
       - a flow definition: its name
       - an identity provider connection: its `display_name`, else its `slug`
+      - an application: its `name`, else its `slug`
     example: Ann Lee
   subtitle:
     type: string
@@ -39,4 +40,5 @@ properties:
       - a flow definition: the purposes it handles
       - an identity provider connection shown by its `display_name`: its
         `slug`
+      - an application shown by its `name`: its `slug`
     example: ann@example.com

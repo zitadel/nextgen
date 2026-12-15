@@ -23,16 +23,27 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   needs; a root script finds the server's module through `SERVER_MODULE_DIR`
   (`scripts/server-build.mjs`). `@zitadel/cloud` (`apps/cloud`) holds the
   hosted cloud's launcher and schemas; its `dev` is `pnpm run cloud`.
+- A root shape gives every package the task's edges, script or not, so a
+  task only some packages have is defined in their `turbo.json`. Each SDK's
+  `docs:api` (TypeDoc; never cached, so every run prints its output; the
+  `ci` script names it) depends on its `build`. As a root shape, that edge
+  reached the Go modules too and ran their built-in `go build ./...`, the
+  server's beside the console build it embeds.
+  `scripts/task-graph.test.mjs` holds the tasks to the packages with the
+  script.
 - The Go modules in `go.work` are packages too
   (`experimentalGoWorkspaces`), named after the last element of their module
   path, a major-version suffix keeping the element before it: `nextgen`
   (`apps/api`), `zitadel/v5` (`packages/go`), `bench` (`tools/bench`),
-  `oidc-mock` (`tools/oidc-mock`), `defaults` and `design-tokens`. A module
+  `oidc-mock` (`tools/oidc-mock`), `terraform-provider` (`apps/terraform-provider`),
+  `defaults` and `design-tokens`. A module
   has no scripts: its `turbo.json` gives each task its command as a `command`
   array (`experimentalTaskCommand`, no shell, run in the module). Turbo adds
   `build`, `test`, `lint` (go vet), `format` (go fmt, which rewrites) and
   `dev` to every module; a module replaces the ones it uses and drops the
-  rest with `"extends": false`. `defaults` and
+  rest with `"extends": false`. A dropped built-in is gone only from what a
+  run names: a `dependsOn` that reaches it (`build`, `^build`) runs turbo's
+  own command again, with no edges. `defaults` and
   `design-tokens` have no `turbo.json` of their own (the design tokens share
   `@zitadel/design-tokens`'s, and `packages/config/defaults` ships to npm), so
   they keep the cheap built-ins and the root replaces their `format` by name.
@@ -53,9 +64,8 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   `check-adrs`, `check-go-work` and `check-typecheck`);
   a `test` runs the tests that need no service (the server's runs
   `test:unit` and `test:sqlite`), and Go tests wait for no check. The
-  server's `test:postgres` (Docker), `test:spanner` (the emulator) and
-  `test:pow` (the proof-of-work race run) stay apart; the gate names the
-  first and the last.
+  server's `test:postgres` (Docker) and `test:pow` (the proof-of-work race
+  run) stay apart; the gate names both.
 - The e2e lanes are `@zitadel/e2e`'s
   `console-smoke`, `console-real`, `console-embedded`, `console-platform`,
   `console-deployment`, `demo-next-mock`, `demo-next-real`, `demo-nuxt-mock`,
@@ -69,7 +79,16 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
 
 - A task writes only its own output, which git ignores, and may empty it
   first (`orval --clean`, Vite's `emptyOutDir`, `build-binary`'s `bin/`). A
-  task that reads that output depends on its task.
+  task that reads that output depends on its task. A cache hit writes too:
+  turbo restores each file as `.turbo-restore-<pid>-<n>` and renames it, so
+  a reader without the edge fails beside a restore as beside a build (`go
+  build` lists the temporary file for `//go:embed all:dist`, then cannot
+  open it). The server's binaries wait for the console's build; vet, the
+  analysis and the Go tests compile with `-tags noconsole`, which leaves the
+  embed out, so they start without it. `scripts/task-graph.test.mjs` holds
+  both. Only the binaries compile the default configuration, so no vet or
+  analysis covers the files it alone builds; keep the `!noconsole` side to
+  the `//go:embed` line (`internal/staticui/console/embed.go`).
 - No task writes a committed file during a run. Committed generated files
   (the server's Go and OpenAPI output, the design tokens) are source to every
   task, which lists them as `inputs`. Their `generate` is the tool a person
@@ -114,11 +133,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   `dependsOn`, so the script's own build can reuse cached package builds and
   the graph shows what the task needs: `//#server`,
   `@zitadel/console#dev:real`, `@zitadel/cloud#dev`.
-- A task that opens Chromium depends on its package's `install-browsers`
-  (`playwright install chromium`, never cached), so a run installs it only
-  when such a task runs: the browser test suites, the e2e lanes,
-  `@zitadel/testing#test:integration`. The conformance fixtures share the
-  suite's (`@zitadel/conformance#install-browsers`).
+- A browser test suite, and `@zitadel/testing#test:integration`, runs
+  `playwright install chromium` first in its own script, so a replay from the
+  cache installs nothing. The e2e lanes depend on their package's
+  `install-browsers` (never cached), one install for every lane; the
+  conformance fixtures share the suite's
+  (`@zitadel/conformance#install-browsers`).
 - A package imports only its own files and the workspace packages its
   `package.json` declares, each through its exports, never a relative path
   into its folder; `turbo boundaries` checks it in CI. Shared config
@@ -198,10 +218,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   console/dist/**`). Framework caches are excluded (`!.next/cache/**`).
 - `cache: false` for anything that is not a pure function of its inputs: the
   journey run by hand (`journey`), the
-  deployment lanes, the database lanes, `install-browsers`, `pack`, the
-  server binaries (the local one stamps Git HEAD and branch, the platform
-  ones the release version and the commit), generation, `//#check-go-work`
-  (its answer depends on every module's imports), and dev servers. Their
+  deployment lanes, the postgres lane (the SQLite lane is cached:
+  [`apps/server/turbo.json`](../../../apps/server/turbo.json) says why),
+  `install-browsers`, `pack`, the server binaries (the local one stamps Git
+  HEAD and branch, the platform ones the release version and the commit),
+  generation, `//#check-go-work` (its answer depends on every module's
+  imports), and dev servers. Their
   inputs still decide when they count as affected, which gates the CI lanes.
 - The console and demo lanes, the CI journeys (`journey:<id>`) and
   `@zitadel/testing#test:integration` are cached: they boot servers and
@@ -294,6 +316,46 @@ runs the task (turbo sets `TURBO_HASH` for every task); run by hand it runs the
 command once, unchanged. The one name in use is `demo-next-app`: the two
 demo-next e2e lanes both run `next dev` in the demo's folder on :3002.
 
+## Metrics
+
+Turbo's experimental observability (`experimentalObservability` in the root
+`turbo.json`) sends each run's duration, attempted, cached and failed task
+counts and each task's duration and cache result over OTLP to Axiom's
+`ci-turbo-metrics` dataset. It is off in `turbo.json`, so a checkout sends
+nothing. CI's `ci` script step turns it on through environment variables,
+which win over `turbo.json`:
+
+| Variable | Value |
+| --- | --- |
+| `TURBO_EXPERIMENTAL_OTEL_ENABLED` | `1` when the `AXIOM_CI_TOKEN` secret is set |
+| `TURBO_EXPERIMENTAL_OTEL_HEADERS` | `Authorization=Bearer <AXIOM_CI_TOKEN>,X-Axiom-Metrics-Dataset=ci-turbo-metrics` |
+| `TURBO_EXPERIMENTAL_OTEL_RESOURCE` | `build.host=github-actions,github.workflow=…,github.event_name=…` |
+
+Never set a `TURBO_EXPERIMENTAL_OTEL_*` variable where a checkout without
+`futureFlags.experimentalObservability` runs turbo, such as a Vercel project
+variable: turbo then refuses to start (exit 1) on every such branch. Set them
+in the same commit as the flag, as `ci.yml` does.
+
+A malformed value stops turbo too: the headers must be comma-separated
+`key=value` pairs, so a token with a comma in it fails every CI run. Strict
+mode passes every `TURBO_*` variable to every task, so each task (and each
+package script it installs) can read the token: `AXIOM_CI_TOKEN` must be an
+ingest-only token limited to `ci-turbo-metrics` and `ci-github-traces`.
+
+Each variable replaces its whole field in `turbo.json`, so the headers carry
+the dataset as well as the token, and `turbo.json` sets no headers or
+resource. Turbo names the service `turborepo`. A failed export is logged and
+never fails the run. The whole GitHub Actions run, job by job and step by step,
+is a trace in `ci-github-traces` (`.github/workflows/ci-traces.yml`).
+
+The runner's own load goes to `ci-turbo-metrics` too, as gauges named
+`ci.host.*` (service `ci-host-metrics`): CPU busy share, I/O wait and steal,
+memory used, load, and the Linux pressure (PSI) share of time a task waited for
+CPU, memory or I/O. `scripts/ci-host-metrics.mjs` samples `/proc` every 5 s
+from before the install to the end of the `ci` script and sends every 30 s,
+under the same token. Each series carries `github.run_id`, so a run's load
+lines up with its trace. These numbers decide the runner's size.
+
 ## Check the graph
 
 Run these after changing a `turbo.json`, a script a task runs or a workspace
@@ -347,7 +409,9 @@ lanes, so a lane starts once its own dependencies are done) on GitHub's
 32-core arm64 runner, with `--concurrency=100%` (a task per core; the script
 keeps turbo's default of 10, which a laptop can take), measured from the pull request's or the merge group's base; a
 dispatch and the nightly run on `main` measure from the repository's first
-commit, so they run every task, and the nightly reads no cache. Pull requests and merge groups restore the Go
+commit, so they run every task, and the nightly reads no cache. A pull request compiles only the runner's own
+server platform binary and gives the other four a placeholder (`RELEASE_HOST_BINARY_ONLY`, scripts/release.mjs);
+the merge queue, the nightly run and every release build all five. Pull requests and merge groups restore the Go
 caches the nightly saves, no run caches the pnpm store (ci.yml says why), and turbo reads and writes Vercel's
 remote cache over OIDC; a fork's pull request
 gets no token and runs with the local cache only. A Changesets version PR
@@ -380,10 +444,9 @@ On Vercel, every service of the hosted cloud builds through turbo (repo-root
 persists in Vercel's branch build cache. See [apps/cloud/turbo.json](../../../apps/cloud/turbo.json)
 for the cache boundary and deployment ordering, and the
 [cloud runbook](../../runbooks/cloud.md#operating) for cache diagnostics.
-The server's service installs the cloud services and their dependencies
-(`installCommand`) and puts Go on PATH (`apps/cloud/install-go.sh`) before
-its build command runs Turbo: it is a Node.js function, and Vercel's Node.js
-build image has no Go. `migrate` and `seed` pass the whole environment through
+The server's build command installs the cloud
+services and their dependencies before running Turbo: Vercel's Go builder runs
+no `installCommand`, and Turbo comes with the install. `migrate` and `seed` pass the whole environment through
 (`passThroughEnv: ["*"]`): the launcher checks every variable the function
 needs and seeds with the function's configuration, and strict mode would hide
 one nobody listed. Two project variables, `TURBO_TELEMETRY_DISABLED`

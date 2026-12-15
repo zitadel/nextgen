@@ -2,7 +2,7 @@ import { playwright } from "@vitest/browser-playwright";
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vitest/config";
 
-import { renderServerLogin } from "./src/__tests__/server-markup.node";
+import { renderBindHarness, renderServerLogin } from "./src/__tests__/server-markup.node";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
@@ -32,6 +32,10 @@ export default defineConfig({
         plugins: [solid()],
         test: {
           name: "browser",
+          testTimeout: 60_000,
+          // A widget loads its template engine and locale on its first render, which on a cold
+          // run has taken seconds, so every wait allows 30 s, inside the 60 s per-test budget.
+          expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],
@@ -65,6 +69,9 @@ export default defineConfig({
         test: {
           name: "hydrate",
           testTimeout: 60_000,
+          // A widget loads its template engine and locale on its first render, which on a cold
+          // run has taken seconds, so every wait allows 30 s, inside the 60 s per-test budget.
+          expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/__tests__/**/*.hydrate.test.tsx"],
@@ -73,7 +80,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { renderServerLogin: (_context, props) => renderServerLogin(props) },
+            commands: {
+              renderServerLogin: (_context, props) => renderServerLogin(props),
+              renderBindHarness: () => renderBindHarness(),
+            },
           },
         },
       },

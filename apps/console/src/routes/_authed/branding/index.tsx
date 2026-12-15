@@ -31,7 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BrandingRevision } from "@/features/branding/branding-palette";
 import { fetchLatestBranding } from "@/features/branding/api";
 import { flowDisplayName } from "@/features/flow-definitions/model";
-import { api } from "@/api/zitadel";
+import { fetchAllFlows } from "@/features/flow-definitions/api";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { Page } from "@/components/layout";
 import {
@@ -49,6 +49,7 @@ export const Route = createFileRoute("/_authed/branding/")({
   // Order 7: right after Login flows, whose screens it styles, as the design's
   // single-level sidebar places it.
   staticData: {
+    view: "none",
     scope: "project",
     nav: { label: "Branding", order: 7, icon: Paintbrush },
   },
@@ -59,10 +60,10 @@ export const Route = createFileRoute("/_authed/branding/")({
     const projectId = requireProjectScope(deps.project);
     const [revision, flows] = await Promise.all([
       fetchLatestBranding(projectId),
-      // One row per flow rather than per revision (#1246), as the Login
-      // flows directory asks for it. The preview starts a flow by name, so a
-      // second revision of one is an ambiguous row rather than another choice.
-      api.listFlowDefinitions({ project_id: projectId, revisions: "latest" }),
+      // Every page, one row per flow rather than per revision (#1246), as the
+      // Login flows directory asks for it. The preview starts a flow by name,
+      // so a second revision of one is an ambiguous row rather than another choice.
+      fetchAllFlows(projectId),
     ]);
     // The preview runs one of the project's own flows, so the selector lists
     // what it can actually render rather than a fixed set.
@@ -70,7 +71,7 @@ export const Route = createFileRoute("/_authed/branding/")({
     // Each entry carries the purposes it serves. A definition can serve one
     // without the other, and starting a flow for a purpose it does not serve
     // answers `flowdef.purpose_mismatch` rather than a preview.
-    const previewFlows: PreviewFlow[] = flows.flow_definitions.map((entry) => ({
+    const previewFlows: PreviewFlow[] = flows.map((entry) => ({
       name: entry.flow_definition.name,
       label: flowDisplayName(entry.flow_definition),
       purposes: Object.keys(entry.flow_definition.purposes ?? {}),
@@ -130,15 +131,26 @@ function BrandingScreen() {
     <Page fill>
       <ResourceTitle>Branding</ResourceTitle>
 
-      {/* Three rows on a phone, one on a desktop: the flow selector, then the
-          tabs with the environment buttons edge-aligned, then the state
-          selector, which is too wide to share the tabs' row at that width.
-          The separators only exist inline. */}
-      <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-2.5 lg:px-2">
-        {flows.length > 0 && (
-          <div className="flex items-center justify-between gap-2.5">
+      {/* One card holds the controls and what they change. Its stroke is an
+          outline over the content, so 1px of padding keeps the toolbar's
+          rule and the panel's divider inside it. It never goes below the
+          toolbar and the preview's minimum, so a short window scrolls the
+          page instead of clipping them. */}
+      <Card className="mt-3 gap-0 overflow-hidden p-px shadow-xs lg:min-h-[calc(32rem+3.5rem+2px)] lg:flex-1">
+        {/* Three rows on a phone, one on a desktop: the flow selector, then the
+            tabs with the environment buttons edge-aligned, then the state
+            selector, which is too wide to share the tabs' row at that width.
+            The separator only exists inline. */}
+        <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 lg:h-14 lg:shrink-0 lg:flex-row lg:items-center lg:gap-1 lg:py-0">
+          {flows.length > 0 && (
             <Select value={activeFlowName} onValueChange={setFlowName}>
-              <SelectTrigger aria-label="Previewed flow" variant="ghost">
+              {/* A flow's name is the project's own and can outgrow a phone:
+                  the trigger stops at the card and cuts the name instead. */}
+              <SelectTrigger
+                aria-label="Previewed flow"
+                variant="secondary"
+                className="max-w-full *:data-[slot=select-value]:block! *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+              >
                 <Workflow />
                 <SelectValue />
               </SelectTrigger>
@@ -153,141 +165,144 @@ function BrandingScreen() {
                 ))}
               </SelectContent>
             </Select>
-            {/* The vertical variant sets h-full, which wins over a plain h-5 and
-                collapses to nothing in a centred row, so the height is forced. */}
-            <Separator orientation="vertical" className="hidden h-5! lg:block" />
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 lg:flex-1">
-          <Tabs
-            value={activeJourney}
-            onValueChange={(value) => setJourney(value as PreviewJourney)}
-          >
-            <TabsList>
-              {journeys.map((entry) => (
-                <TabsTrigger key={entry.id} value={entry.id}>
-                  {entry.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          {/* After the tabs, as the design orders the row: flow, screen, state.
-              No icon on this one; the flow selector alone carries its glyph. */}
-          <div className="order-last flex basis-full items-center gap-2.5 sm:order-none sm:basis-auto">
-            <Separator orientation="vertical" className="hidden h-5! lg:block" />
-            <Select value={activeState} onValueChange={(value) => setState(value as PreviewState)}>
-              <SelectTrigger aria-label="Previewed state" variant="ghost">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper" sideOffset={4}>
-                {Object.entries(STATE_LABELS).map(([id, label]) => (
-                  <SelectItem
-                    key={id}
-                    value={id}
-                    disabled={states !== null && !states.includes(id as PreviewState)}
-                  >
-                    State: {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="ml-auto flex items-center gap-2">
-            {/* One name in both states: `aria-pressed` says which is on. */}
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Phone width"
-              title="Phone width"
-              aria-pressed={narrow}
-              onClick={() => setNarrow((value) => !value)}
+          )}
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-2 lg:flex-1">
+            <Tabs
+              value={activeJourney}
+              onValueChange={(value) => setJourney(value as PreviewJourney)}
             >
-              {narrow ? <Smartphone /> : <Monitor />}
-            </Button>
-            {/* A menu rather than a cycling button: three sides behind one
-                glyph left the operator guessing which one was on screen. */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={`Previewed theme: ${THEMES[activeTheme].label}`}
-                  title={`Theme: ${THEMES[activeTheme].label}`}
-                >
-                  <ActiveThemeIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Previewed theme</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={activeTheme}
-                  onValueChange={(value) => setTheme(value as PreviewTheme)}
-                >
-                  {Object.entries(THEMES).map(([id, entry]) => (
-                    <DropdownMenuRadioItem key={id} value={id} disabled={id === unpublished}>
-                      <entry.icon aria-hidden />
-                      {entry.label}
-                      {/* What a visitor gets, and why a side is not offered. Muted
-                          text fails contrast on the highlighted row's accent, so
-                          the hint takes the row's colour there. */}
-                      {(id === "revision" || id === unpublished) && (
-                        <span className="ml-auto pl-4 text-xs text-muted-foreground in-data-highlighted:text-accent-foreground">
-                          {id === "revision" ? revisionSide(revision) : "Not published"}
-                        </span>
-                      )}
-                    </DropdownMenuRadioItem>
+              <TabsList>
+                {journeys.map((entry) => (
+                  <TabsTrigger key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            {/* After the tabs, as the design orders the row: flow, screen, state.
+                No icon on this one; the flow selector alone carries its glyph. */}
+            <div className="order-last flex basis-full items-center gap-1 sm:order-none sm:basis-auto">
+              {/* The vertical variant sets h-full, which wins over a plain h-5 and
+                  collapses to nothing in a centred row, so the height is forced. */}
+              <Separator orientation="vertical" className="hidden h-5! lg:block" />
+              <Select
+                value={activeState}
+                onValueChange={(value) => setState(value as PreviewState)}
+              >
+                <SelectTrigger aria-label="Previewed state" variant="ghost">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" sideOffset={4}>
+                  {Object.entries(STATE_LABELS).map(([id, label]) => (
+                    <SelectItem
+                      key={id}
+                      value={id}
+                      disabled={states !== null && !states.includes(id as PreviewState)}
+                    >
+                      State: {label}
+                    </SelectItem>
                   ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="ml-auto flex items-center gap-1">
+              {/* One name in both states: `aria-pressed` says which is on. */}
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Phone width"
+                title="Phone width"
+                aria-pressed={narrow}
+                onClick={() => setNarrow((value) => !value)}
+              >
+                {narrow ? <Smartphone /> : <Monitor />}
+              </Button>
+              {/* A menu rather than a cycling button: three sides behind one
+                  glyph left the operator guessing which one was on screen. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label={`Previewed theme: ${THEMES[activeTheme].label}`}
+                    title={`Theme: ${THEMES[activeTheme].label}`}
+                  >
+                    <ActiveThemeIcon />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Previewed theme</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={activeTheme}
+                    onValueChange={(value) => setTheme(value as PreviewTheme)}
+                  >
+                    {Object.entries(THEMES).map(([id, entry]) => (
+                      <DropdownMenuRadioItem key={id} value={id} disabled={id === unpublished}>
+                        <entry.icon aria-hidden />
+                        {entry.label}
+                        {/* What a visitor gets, and why a side is not offered. Muted
+                            text fails contrast on the highlighted row's accent, so
+                            the hint takes the row's colour there. */}
+                        {(id === "revision" || id === unpublished) && (
+                          <span className="ml-auto pl-4 text-xs text-muted-foreground in-data-highlighted:text-accent-foreground">
+                            {id === "revision" ? revisionSide(revision) : "Not published"}
+                          </span>
+                        )}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* The panel is long and the preview is content-sized, so the row takes
-          what the page leaves under the toolbar (`Page fill`, `flex-1`) and
-          the panel scrolls inside it — otherwise the grid stretches the
-          preview to the panel's full length, and a fixed `100vh` offset
-          overflows whenever the chrome above changes.
-          302px is the design's 300 plus the 1px card border each side, so the
-          content the rows align to is the 276 the design lays them out in. */}
-      <div className="mt-3 grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_302px] lg:px-2">
-        <PreviewStage className="flex min-h-[29rem] overflow-auto rounded-md border border-foreground/10 bg-card p-6 shadow-xs transition-colors duration-300 lg:min-h-[32rem]">
-          {(onGround) => (
-            // The widget is content-sized, so the preview constrains the width
-            // rather than the element: that is what an embedding page does.
-            // Centred by auto margins, not the stage's alignment: a step
-            // taller than the stage (an error banner) then starts at its top
-            // and scrolls, instead of spilling above where it cannot.
-            // Phone width is the card on a 375px screen, less the login page's
-            // padding either side (`--zl-spacing-6` below 48rem). The card
-            // stops at its own 384px maximum, so a phone frame must be
-            // narrower than that to show any change.
-            <div
-              className={
-                narrow
-                  ? "m-auto w-[calc(375px-2*var(--zl-spacing-6))] max-w-full"
-                  : "m-auto w-full max-w-lg"
-              }
-            >
-              <LoginPreview
-                journey={activeJourney}
-                flowName={activeFlowName}
-                theme={activeTheme}
-                state={activeState}
-                successStep={selected?.successStep}
-                onStates={(next) => setServed({ preview, states: next })}
-                onGround={onGround}
-              />
-            </div>
-          )}
-        </PreviewStage>
+        {/* The panel is long and the preview is content-sized, so the row takes
+            what the card leaves under the toolbar (`Page fill`, `flex-1`) and
+            the panel scrolls inside it. Otherwise the grid stretches the
+            preview to the panel's full length, and a fixed `100vh` offset
+            overflows whenever the chrome above changes.
+            301px is the divider and the 300 the panel's rows are laid out in.
+            Stacked, the one column is the card's width and no wider, so a
+            preview that needs more scrolls inside its stage. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_301px]">
+          <PreviewStage className="flex min-h-[29rem] overflow-auto bg-card p-6 transition-colors duration-300 lg:min-h-[32rem]">
+            {(onGround) => (
+              // The widget is content-sized, so the preview constrains the width
+              // rather than the element: that is what an embedding page does.
+              // Centred by auto margins, not the stage's alignment: a step
+              // taller than the stage (an error banner) then starts at its top
+              // and scrolls, instead of spilling above where it cannot.
+              // Phone width is the card on a 375px screen, less the login page's
+              // padding either side (`--zl-spacing-6` below 48rem). The card
+              // stops at its own 384px maximum, so a phone frame must be
+              // narrower than that to show any change.
+              <div
+                className={
+                  narrow
+                    ? "m-auto w-[calc(375px-2*var(--zl-spacing-6))] max-w-full"
+                    : "m-auto w-full max-w-lg"
+                }
+              >
+                <LoginPreview
+                  journey={activeJourney}
+                  flowName={activeFlowName}
+                  theme={activeTheme}
+                  state={activeState}
+                  successStep={selected?.successStep}
+                  onStates={(next) => setServed({ preview, states: next })}
+                  onGround={onGround}
+                />
+              </div>
+            )}
+          </PreviewStage>
 
-        <Card className="min-h-0 overflow-hidden p-0 shadow-xs outline-foreground/10">
-          <SettingsPanel revision={revision} />
-        </Card>
-      </div>
+          <div className="min-h-0 border-t border-border lg:border-t-0 lg:border-l">
+            <SettingsPanel revision={revision} />
+          </div>
+        </div>
+      </Card>
     </Page>
   );
 }

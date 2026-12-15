@@ -129,7 +129,7 @@ func ValidateBrandingFontFamily(value string) error {
 		return ErrBrandingInvalid(
 			"typography.font_family is blank; omit the key to keep the maintained default", nil)
 	}
-	for _, family := range strings.Split(value, ",") {
+	for family := range strings.SplitSeq(value, ",") {
 		// Spaces around a comma are how the stack is normally written; other
 		// whitespace is not, and the contract pattern does not admit it.
 		if err := validateBrandingFontName(strings.Trim(family, " ")); err != nil {

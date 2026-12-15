@@ -18,6 +18,7 @@ import { exchangeLinkHandoff, isLoopbackConsole } from "@/features/sign-in/link-
  * the page URL itself, so this route only has to keep it there.
  */
 export const Route = createFileRoute("/login")({
+  staticData: { view: "none" },
   validateSearch: (
     search: Record<string, unknown>,
   ): { next?: string; handoff?: string; auth_request?: string } => ({

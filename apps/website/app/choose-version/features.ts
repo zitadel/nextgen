@@ -388,11 +388,6 @@ export const AREAS: Area[] = [
         v4: { status: "unavailable" },
       },
       {
-        name: "Google Cloud Spanner",
-        preview: { status: "available" },
-        v4: { status: "unavailable" },
-      },
-      {
         name: "Ready for production",
         preview: { status: "partial", note: "Depends on your use case", href: "#starting-now" },
         v4: { status: "available" },

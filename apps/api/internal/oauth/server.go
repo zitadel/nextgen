@@ -9,6 +9,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
 
@@ -44,6 +45,12 @@ type Config struct {
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
+	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
+	// assertions (ID-JAG) of the issuers the platform project's id_jag
+	// connections trust,
+	// for PlatformAPI.Asserted. Nil, it is not served.
+	Assertions AssertionGrants
+	IssuerKeys IssuerKeys
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -51,6 +58,9 @@ type Config struct {
 type Handlers struct {
 	Metadata *op.MetadataHandler
 	OP       http.Handler
+	// CLIClient serves the CLI's client document on the platform issuer.
+	// Nil, the server has no platform project.
+	CLIClient http.Handler
 }
 
 // server holds what the issuer middleware shares between the handlers.
@@ -73,6 +83,8 @@ type opServer struct {
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
 	platformLogin   string
+	assertions      AssertionGrants
+	issuerKeys      IssuerKeys
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -96,13 +108,19 @@ func New(cfg Config) *Handlers {
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
 		platformLogin:   cfg.PlatformLoginPath,
+		assertions:      cfg.Assertions,
+		issuerKeys:      cfg.IssuerKeys,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
-	return &Handlers{Metadata: metadata, OP: opHandler}
+	handlers := &Handlers{Metadata: metadata, OP: opHandler}
+	if cfg.PlatformEnabled && cfg.PublicBase != nil {
+		handlers.CLIClient = cliClientDocument(CLIClientID(cfg.PublicBase))
+	}
+	return handlers
 }
 
 // Mount registers the handlers on mux, each through wrap. Every pattern is
@@ -115,7 +133,21 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	mux.Handle("/.well-known/", metadata)
 	mux.Handle(Prefix+"/{tenant}"+oidc.DiscoveryEndpoint, metadata)
 	mux.Handle(Prefix+oidc.DiscoveryEndpoint, metadata)
-	mux.Handle(Prefix+"/", wrap(h.OP))
+	if h.CLIClient != nil {
+		mux.Handle(http.MethodGet+" "+Prefix+domain.CLIClientDocumentPath, wrap(h.CLIClient))
+	}
+	// Every endpoint has a pattern of its own, under a project's issuer and
+	// under the platform project's, so a request's server span and log line
+	// name the endpoint (http.route "/oauth/{tenant}/token") instead of the
+	// catch-all, which would put every token, authorize and JWKS request
+	// under one route. The OP handler still receives the full path; the
+	// catch-all keeps what no endpoint names.
+	endpoints := wrap(h.OP)
+	for _, path := range opEndpointPaths() {
+		mux.Handle(Prefix+"/{tenant}"+path, endpoints)
+		mux.Handle(Prefix+path, endpoints)
+	}
+	mux.Handle(Prefix+"/", endpoints)
 }
 
 // corsOptions let a browser on any origin read the metadata and call the

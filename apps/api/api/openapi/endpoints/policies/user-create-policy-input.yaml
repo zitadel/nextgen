@@ -2,13 +2,11 @@ title: UserCreatePolicyInput
 type: object
 description: A publish of the sign-up policy, checked before a sign-up creates a user.
 required:
-  - operation
+  - policy
   - config
 properties:
-  operation:
-    type: string
-    enum:
-      - user.create
-    description: The operation the policy guards.
+  policy:
+    description: The name of the policy.
+    $ref: ../../components/schemas/sign-up-policy-name.yaml
   config:
     $ref: user-create-config.yaml

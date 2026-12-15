@@ -1,4 +1,4 @@
-import type { CanvasPoint } from "./spline";
+import type { CanvasPoint } from "./orthogonal";
 
 /**
  * Zoom and scroll arithmetic for the canvas viewport: pure functions of the
@@ -82,6 +82,14 @@ export function fitZoom(viewport: Size, canvas: Size): number {
   }
   const fit = Math.min(1, viewport.width / canvas.width, viewport.height / canvas.height);
   return Math.max(MIN_ZOOM, Math.floor(fit * 100) / 100);
+}
+
+/** The smallest zoom full screen opens at: a phone pans from here instead of fitting. */
+export const OPEN_MIN_ZOOM = 0.6;
+
+/** The zoom full screen opens at: fitted, but never too small to read. */
+export function openZoom(viewport: Size, canvas: Size): number {
+  return Math.max(fitZoom(viewport, canvas), OPEN_MIN_ZOOM);
 }
 
 /** Whether the canvas at `zoom` overflows the viewport, so there is something to pan. */

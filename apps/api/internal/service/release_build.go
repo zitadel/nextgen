@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -32,12 +34,12 @@ type BuildApplication struct {
 	Document []byte
 }
 
-// BuildPolicy is one policies[] entry: the operation and the config its
+// BuildPolicy is one policies[] entry: the policy name and the config its
 // template validates.
 type BuildPolicy struct {
-	Index     int
-	Operation string
-	Config    map[string]any
+	Index  int
+	Name   string
+	Config map[string]any
 }
 
 // BuildFlowDefinition is one flow_definitions[] entry with its bundle index.
@@ -74,8 +76,8 @@ type preparedApplication struct {
 }
 
 type preparedPolicy struct {
-	operation string
-	config    []byte
+	name   string
+	config []byte
 }
 
 type preparedSchema struct {
@@ -214,7 +216,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			content.Applications = append(content.Applications, application)
 		}
 		for _, prepared := range preparedPolicies {
-			revision, err := s.policies.resolveOrPublish(ctx, stmts, input.ProjectID, prepared.operation, prepared.config)
+			revision, err := s.policies.resolveOrPublish(ctx, stmts, input.ProjectID, prepared.name, prepared.config)
 			if err != nil {
 				return err
 			}
@@ -300,7 +302,7 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 	}
 	policies := make([]domain.BundleShapePolicy, len(input.Policies))
 	for i, policy := range input.Policies {
-		policies[i] = domain.BundleShapePolicy{Index: policy.Index, Operation: policy.Operation}
+		policies[i] = domain.BundleShapePolicy{Index: policy.Index, Name: policy.Name}
 	}
 	return domain.BundleShapeInput{
 		Schemas:      schemas,
@@ -562,7 +564,7 @@ func (s *releaseService) checkBundleApplications(
 }
 
 // prepareBundlePolicies validates each bundled policy against its
-// operation's template before the transaction opens, the check
+// policy's template before the transaction opens, the check
 // `POST /policies` runs, so every refused config lands in the failures bag at
 // once.
 //
@@ -575,15 +577,15 @@ func (s *releaseService) prepareBundlePolicies(ctx context.Context, input BuildR
 		if shapeFailed(failures, domain.ReleasePointerKindPolicy, policy.Index) {
 			continue
 		}
-		config, err := s.policies.canonicalConfig(ctx, policy.Operation, policy.Config)
+		config, err := s.policies.canonicalConfig(ctx, policy.Name, policy.Config)
 		if errors.Is(err, domain.ErrPolicyInvalid(nil, nil)) {
-			failures.add(domain.ReleasePointerKindPolicy, policy.Index, policy.Operation, err)
+			failures.add(domain.ReleasePointerKindPolicy, policy.Index, policy.Name, err)
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		prepared = append(prepared, preparedPolicy{operation: policy.Operation, config: config})
+		prepared = append(prepared, preparedPolicy{name: policy.Name, config: config})
 	}
 	return prepared, nil
 }
@@ -665,7 +667,8 @@ func (s *releaseService) autoPinReferences(
 		}
 	}
 
-	for handle := range needSchema {
+	// Sorted: ValidateRelease reports the first failing schema.
+	for _, handle := range slices.Sorted(maps.Keys(needSchema)) {
 		latest, err := LatestSchemaByObjectType(ctx, stmts, projectID, handle)
 		if err != nil {
 			return err

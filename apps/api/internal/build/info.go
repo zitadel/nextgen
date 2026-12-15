@@ -43,3 +43,14 @@ func Commit() string {
 func Date() time.Time {
 	return dateTime
 }
+
+// Stamped reports whether commit names a commit: a build script stamps the
+// commit it built, or "unknown" where it could not tell, and a build without
+// the script keeps the default "none".
+func Stamped(commit string) bool {
+	switch commit {
+	case "", "none", "unknown":
+		return false
+	}
+	return true
+}

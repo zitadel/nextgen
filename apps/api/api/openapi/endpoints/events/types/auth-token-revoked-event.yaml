@@ -13,4 +13,4 @@ allOf:
         type: string
         const: auth.token.revoked
       payload:
-        $ref: ../payloads/empty-event-payload.yaml
+        $ref: ../payloads/auth-token-revoked-payload.yaml

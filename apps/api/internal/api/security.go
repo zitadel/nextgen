@@ -35,6 +35,15 @@ type SecurityHandler struct {
 	// a client holding one cannot call an operation the endpoint offers no
 	// tool for.
 	audience, endpointAudience string
+	// personalAccessTokens verifies a personal access token (ADR 095). Nil
+	// refuses every one.
+	personalAccessTokens PersonalAccessTokenVerifier
+}
+
+// PersonalAccessTokenVerifier verifies a personal access token: the
+// [service.PersonalAccessTokenService] method the API needs.
+type PersonalAccessTokenVerifier interface {
+	Verify(ctx context.Context, bearer string) (*domain.Token, error)
 }
 
 func NewSecurityHandler(
@@ -63,17 +72,42 @@ func (s *SecurityHandler) WithAccessTokens(verifier service.AccessTokenVerifier,
 	return s
 }
 
+// WithPersonalAccessTokens lets the API take a personal access token
+// (ADR 095), which verifier checks. Only the platform project's people hold
+// one, so it takes none without a platform project.
+func (s *SecurityHandler) WithPersonalAccessTokens(verifier PersonalAccessTokenVerifier) *SecurityHandler {
+	s.personalAccessTokens = verifier
+	return s
+}
+
 func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	if t.Token == "" {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
+	if strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) {
+		return s.handlePersonalAccessToken(ctx, operationName, t)
+	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
+	// A secret is no person, so it is not the credential of a person's own
+	// read or of their personal access tokens: the request is answered as
+	// one that sent no bearer, which is how it was answered before such a
+	// read took one. A session cookie beside it may still be.
+	if takesNoSecret(operationName) {
+		return nil, ogenerrors.ErrSkipServerSecurity
+	}
 
-	payload, err := s.tokenService.IntrospectToken(ctx, t.Token)
-	if err != nil {
-		return nil, introspectionFailure(err)
+	var payload *domain.Token
+	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.secret != nil {
+		payload = verified.secret
+	} else {
+		var err error
+		payload, err = s.tokenService.IntrospectToken(ctx, t.Token)
+		if err != nil {
+			return nil, introspectionFailure(err)
+		}
+		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, secret: payload})
 	}
 	if !payload.Type.IsProjectSecret() {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -112,22 +146,22 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if s.accessTokens == nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	token, err := s.accessTokens.Verify(ctx, t.Token)
-	if err != nil {
-		return nil, introspectionFailure(err)
+	var token *service.AccessToken
+	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.accessToken != nil {
+		token = verified.accessToken
+	} else {
+		var err error
+		token, err = s.accessTokens.Verify(ctx, t.Token)
+		if err != nil {
+			return nil, introspectionFailure(err)
+		}
+		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, accessToken: token})
 	}
 	if !s.issuedFor(ctx, token.Audience) {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	if operationName != "" {
-		if !userBoundSessionOperations[operationName] {
-			return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-		for _, scope := range t.Scopes {
-			if !personScopeCovers(token.Scopes, operationName, scope) {
-				return nil, domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which this operation needs.")
-			}
-		}
+	if err := admitPersonToken(operationName, t.Scopes, token.Scopes); err != nil {
+		return nil, err
 	}
 
 	session := token.SessionToken()
@@ -152,6 +186,73 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 		scope.PlatformProjectID = s.platformProjectID
 	}
 	return WithScopeContext(ctx, scope), nil
+}
+
+// handlePersonalAccessToken takes a personal access token (ADR 095). Its
+// owner is the principal, as for an access token issued for them, and its
+// scopes are a ceiling on the owner's grants by the same rule
+// ([admitPersonToken]). Unlike that token it names no session: its record,
+// the hash of its secret and its owner's status are checked on every call.
+func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
+	if s.personalAccessTokens == nil || s.platformProjectID == "" {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	var token *domain.Token
+	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.pat != nil {
+		token = verified.pat
+	} else {
+		var err error
+		token, err = s.personalAccessTokens.Verify(ctx, t.Token)
+		if err != nil {
+			return nil, introspectionFailure(err)
+		}
+		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, pat: token})
+	}
+	if token.ProjectID != s.platformProjectID {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	// A PAT never creates one: a leaked PAT cannot outlive its own expiry
+	// (ADR 095 §5). It never holds the scope either; this does not rely on it.
+	if operationName == api.CreateMyPersonalAccessTokenOperation {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if err := admitPersonToken(operationName, t.Scopes, token.Scope); err != nil {
+		return nil, err
+	}
+	// The owner's own operations (/users/me) read who calls from here, as
+	// for an access token issued for them.
+	ctx = context.WithValue(ctx, sessionTokenKey{}, token)
+	ctx = withActorFromToken(ctx, token)
+	return WithScopeContext(ctx, ScopeContext{
+		ProjectID:     token.ProjectID,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   token.UserID,
+		// Scope stays empty, as for a session: a person's scopes grant nothing.
+		Ceiling:           token.Scope,
+		Limited:           true,
+		PlatformProjectID: s.platformProjectID,
+	}), nil
+}
+
+// admitPersonToken decides whether a token held for a person, an access token
+// issued for them or one of their personal access tokens, may be used on
+// operationName: only where a Console session may call, and only with every
+// scope the operation names (needed) among those it was issued with
+// (granted). A refusal for a scope names it. With operationName empty, which
+// names no operation ([SecurityHandler.CredentialOfBearer]), it admits.
+func admitPersonToken(operationName api.OperationName, needed, granted []string) error {
+	if operationName == "" {
+		return nil
+	}
+	if !userBoundSessionOperations[operationName] {
+		return ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	for _, scope := range needed {
+		if !personScopeCovers(granted, operationName, scope) {
+			return domain.ErrAuthScopeInsufficient().WithMessage("The token was not issued with the scope " + scope + ", which this operation needs.")
+		}
+	}
+	return nil
 }
 
 // projectReads are the operations that only read and name project.write. They
@@ -228,7 +329,16 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	if _, ok := GetScopeContext(ctx); ok {
 		return ctx, nil
 	}
-	token, err := s.tokenService.IntrospectToken(ctx, t.APIKey)
+	var (
+		token         *domain.Token
+		sessionStatus *service.SessionTokenStatus
+		err           error
+	)
+	if introspector, ok := s.tokenService.(service.SessionTokenIntrospector); ok {
+		token, sessionStatus, err = introspector.IntrospectSessionToken(ctx, t.APIKey)
+	} else {
+		token, err = s.tokenService.IntrospectToken(ctx, t.APIKey)
+	}
 	if err != nil {
 		return nil, introspectionFailure(err)
 	}
@@ -237,6 +347,9 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
 	ctx = context.WithValue(ctx, sessionTokenKey{}, token)
+	if sessionStatus != nil {
+		ctx = context.WithValue(ctx, sessionTokenStatusKey{}, *sessionStatus)
+	}
 	if token.UserID == "" && userBoundSessionOperations[operationName] {
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
@@ -265,6 +378,28 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	return ctx, nil
 }
 
+type verifiedBearerKey struct{}
+
+// verifiedBearer holds the verified credential produced during an in-process
+// pre-check (such as MCP's CredentialOfBearer) so the immediate inner API
+// HandleOAuth2 call can skip repeating DB/crypto verification while still
+// running every operation-specific check.
+type verifiedBearer struct {
+	raw         string
+	secret      *domain.Token
+	accessToken *service.AccessToken
+	pat         *domain.Token
+}
+
+func withVerifiedBearer(ctx context.Context, v *verifiedBearer) context.Context {
+	return context.WithValue(ctx, verifiedBearerKey{}, v)
+}
+
+func verifiedBearerFromContext(ctx context.Context) *verifiedBearer {
+	v, _ := ctx.Value(verifiedBearerKey{}).(*verifiedBearer)
+	return v
+}
+
 // BearerCredential is a bearer HandleOAuth2 accepts, for a surface outside the
 // generated server that takes the same credential: the MCP endpoint, which
 // then sends it on with each operation's own request.
@@ -275,6 +410,22 @@ type BearerCredential struct {
 	// person says the credential is a token issued for a person: held to its
 	// scopes one by one, and to the operations a Console session may call.
 	person bool
+	// personalAccessToken says it is one of a person's PATs, which never
+	// creates another (ADR 095 §5).
+	personalAccessToken bool
+	// verified carries the already-verified credential payload so an in-process
+	// sub-request (MCP tool call) skips repeating token verification.
+	verified *verifiedBearer
+}
+
+// AttachContext attaches the pre-verified bearer payload to ctx so an
+// in-process API call carrying the same bearer skips redundant verification
+// while still enforcing every operation-specific scope and audience check.
+func (c BearerCredential) AttachContext(ctx context.Context) context.Context {
+	if c.verified == nil {
+		return ctx
+	}
+	return withVerifiedBearer(ctx, c.verified)
 }
 
 // Covers reports whether the credential may be used on an operation that
@@ -283,23 +434,71 @@ type BearerCredential struct {
 // operationID is the operation's ID as the spec spells it.
 func (c BearerCredential) Covers(operationID string, scopes []string) bool {
 	if !c.person {
+		// A secret is never the credential of a person's own operation
+		// (HandleOAuth2), so it would be shown a tool that only refuses.
+		if takesNoSecret(operationName(operationID)) {
+			return false
+		}
 		return !slices.ContainsFunc(scopes, func(scope string) bool { return !scopeGranted(c.granted, scope) })
 	}
 	operation, ok := personOperation(operationID)
-	if !ok {
+	if !ok || (c.personalAccessToken && operation == api.CreateMyPersonalAccessTokenOperation) {
 		return false
 	}
 	return !slices.ContainsFunc(scopes, func(scope string) bool { return !personScopeCovers(c.granted, operation, scope) })
 }
 
+// personalAccessTokenOperations are a person's own personal access tokens:
+// no project secret is anyone's person, so a secret, whose scopes would
+// cover them, is shown none of them as a tool and refused on each.
+var personalAccessTokenOperations = map[api.OperationName]bool{
+	api.CreateMyPersonalAccessTokenOperation: true,
+	api.ListMyPersonalAccessTokensOperation:  true,
+	api.RevokeMyPersonalAccessTokenOperation: true,
+}
+
+// personOrNobodyOperations take a person's token or no credential at all,
+// and treat a secret as no credential: createProject, which makes the
+// project its creator's when a person asks (ADR 094 §5). A secret names no
+// person whose team could own it, so a secret is shown no such tool.
+var personOrNobodyOperations = map[api.OperationName]bool{
+	api.CreateProjectOperation: true,
+}
+
+// invitationAnswerOperations answer an invitation for the person the link
+// was sent to (invitationRedeemer): their session or a token of theirs, never
+// a secret, which names no person to grant the role to. The spec marks them
+// x-zitadel-self, so the CLI and the docs class them a person's.
+var invitationAnswerOperations = map[api.OperationName]bool{
+	api.LookupInvitationOperation: true,
+	api.AcceptInvitationOperation: true,
+	api.RejectInvitationOperation: true,
+}
+
+// takesNoSecret reports whether operation is a person's own, which the spec
+// marks x-zitadel-self where a bearer may call it: a person's own reads and
+// update, their personal access tokens and the answer to an invitation
+// (invitationAnswerOperations). No project secret is anyone's person. So is
+// an operation that takes a person's token or nothing
+// (personOrNobodyOperations).
+func takesNoSecret(operation api.OperationName) bool {
+	return personOwnOperations[operation] || personalAccessTokenOperations[operation] ||
+		personOrNobodyOperations[operation] || invitationAnswerOperations[operation]
+}
+
+// operationName is the generated server's name of the operation with
+// operationID: the ID, capitalized.
+func operationName(operationID string) api.OperationName {
+	if operationID == "" {
+		return ""
+	}
+	return api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+}
+
 // personOperation is the operation with operationID when the API takes a
 // person's token on it: one a Console session may call.
 func personOperation(operationID string) (api.OperationName, bool) {
-	if operationID == "" {
-		return "", false
-	}
-	// The generated server names an operation after its ID, capitalized.
-	operation := api.OperationName(strings.ToUpper(operationID[:1]) + operationID[1:])
+	operation := operationName(operationID)
 	return operation, userBoundSessionOperations[operation]
 }
 
@@ -318,10 +517,18 @@ func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) 
 	if !found {
 		return BearerCredential{}, false, nil
 	}
+	verified := verifiedBearerFromContext(authenticated)
 	if scope.Limited {
-		return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Ceiling, person: true}, true, nil
+		presented, _ := sessionTokenFromContext(authenticated)
+		return BearerCredential{
+			ProjectID:           scope.ProjectID,
+			granted:             scope.Ceiling,
+			person:              true,
+			personalAccessToken: presented != nil && presented.Type == domain.TokenTypePersonalAccessToken,
+			verified:            verified,
+		}, true, nil
 	}
-	return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Scope}, true, nil
+	return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Scope, verified: verified}, true, nil
 }
 
 var _ api.SecurityHandler = (*SecurityHandler)(nil)
@@ -347,7 +554,8 @@ func isRejectedToken(err error) bool {
 // handler takes a security error without a domain server fault for a refused
 // credential. Collapsing a failure into a 401 would tell every client its
 // session is dead during an outage, and SDKs clear their session cookie on a
-// 401.
+// 401. A caller that refuses a rejected credential its own way asks
+// [isRejectedToken] first, and this for every other failure.
 func introspectionFailure(err error) error {
 	if isRejectedToken(err) {
 		return ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -358,8 +566,29 @@ func introspectionFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
+// personOwnOperations read or update the person the request is made for
+// (requireSelf): a session cookie or a token issued for a person reaches
+// them, each held to the project it belongs to, and no secret does (ADR 094
+// §5 and §6). The browser's own session, and the consents, stay with the
+// cookie.
+var personOwnOperations = map[api.OperationName]bool{
+	api.GetMyUserOperation:           true,
+	api.UpdateMyUserOperation:        true,
+	api.ListMyProjectsOperation:      true,
+	api.ListMyTeamsOperation:         true,
+	api.GetMyUserSchemaOperation:     true,
+	api.ListMyPasskeysOperation:      true,
+	api.ListMyIdentityLinksOperation: true,
+	api.GetMyPasswordStateOperation:  true,
+	api.ListMySessionsOperation:      true,
+	api.ListMyConsentsOperation:      true,
+}
+
 // sessionCookieOperations is the session-only 401 rewrite allowlist.
-// Dual-scheme ops stay off it so a bad Bearer is not a missing-session message.
+// Dual-scheme ops stay off it so a bad Bearer is not a missing-session message,
+// except a person's own reads (personOwnOperations): a refused bearer there
+// answers as a refused or missing cookie does, byte for byte, so no answer
+// tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
@@ -373,6 +602,10 @@ var sessionCookieOperations = map[api.OperationName]bool{
 	api.ListMyPasskeysOperation:        true,
 	api.ListMyIdentityLinksOperation:   true,
 	api.GetMyPasswordStateOperation:    true,
+	api.ListMySessionsOperation:        true,
+	api.ListMyConsentsOperation:        true,
+	api.RevokeMyConsentOperation:       true,
+	api.RevokeMyConsentsOperation:      true,
 	api.LookupInvitationOperation:      true,
 	api.AcceptInvitationOperation:      true,
 	api.RejectInvitationOperation:      true,
@@ -391,12 +624,18 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryTeamsOperation:          true,
 	api.SearchOperation:              true,
 	api.GetTeamOperation:             true,
+	api.GetMyUserOperation:           true,
+	api.UpdateMyUserOperation:        true,
 	api.ListMyProjectsOperation:      true,
 	api.GetMyUserSchemaOperation:     true,
 	api.ListMyTeamsOperation:         true,
 	api.ListMyPasskeysOperation:      true,
 	api.ListMyIdentityLinksOperation: true,
 	api.GetMyPasswordStateOperation:  true,
+	api.ListMySessionsOperation:      true,
+	api.ListMyConsentsOperation:      true,
+	api.RevokeMyConsentOperation:     true,
+	api.RevokeMyConsentsOperation:    true,
 	api.GetProjectOperation:          true,
 	api.UpdateProjectOperation:       true,
 	api.ListProjectMembersOperation:  true,
@@ -428,8 +667,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.GetIdpOperation:                true,
 	api.GetIdpRevisionOperation:        true,
 	// The application detail page reads one application; the list is for the
-	// console's application list, not built yet. Registering one stays with the
-	// project secret.
+	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
 	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,
@@ -442,14 +680,13 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RollbackDeploymentOperation: true,
 	api.RevokeReleaseOperation:      true,
 	// The Project settings page adds and removes origins and reads variables
-	// (#2320). Variable writes stay with the project secret.
+	// (#2320).
 	api.AddProjectOriginOperation:    true,
 	api.RemoveProjectOriginOperation: true,
 	api.ListVariablesOperation:       true,
 	api.GetVariableOperation:         true,
 	// The Project settings page shows the password policy and the release
-	// detail a pinned policy revision. Publishing stays with the project
-	// secret.
+	// detail a pinned policy revision.
 	api.ListPoliciesOperation:        true,
 	api.GetPolicyOperation:           true,
 	api.ListPolicyRevisionsOperation: true,
@@ -467,6 +704,48 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.CancelInvitationOperation:       true,
 	api.GetApplicationRevisionOperation: true,
 	api.EvaluatePolicyOperation:         true,
+	// A person creates, lists and revokes their own personal access tokens
+	// with any credential of theirs, a PAT included, except that a PAT never
+	// creates one (ADR 095 §5, handlePersonalAccessToken).
+	api.CreateMyPersonalAccessTokenOperation: true,
+	api.ListMyPersonalAccessTokensOperation:  true,
+	api.RevokeMyPersonalAccessTokenOperation: true,
+	// A person creates a project their personal team owns (ADR 094 §5). No
+	// session cookie is taken on it yet: the Console does not create one.
+	api.CreateProjectOperation: true,
+	// What else ADR 094 §5 opens to a person, each at the gate its handler
+	// asks: the project's sessions (§3); its previews and a deployment's
+	// resolved variables; its variables; its sign-in configuration, which on
+	// the platform project only operators write (resourceAccess.signsIn); a
+	// user's password, at admin and the cover check (§4); and a team's
+	// deactivation (§7). A claim stays with the secret that starts it, and
+	// queryProjects with the secret: listMyProjects is a person's list.
+	api.QuerySessionsOperation:                 true,
+	api.GetSessionOperation:                    true,
+	api.RevokeSessionOperation:                 true,
+	api.ListProjectPreviewsOperation:           true,
+	api.RemoveProjectPreviewOperation:          true,
+	api.ListDeploymentVariablesOperation:       true,
+	api.SetVariablesOperation:                  true,
+	api.DeleteVariableOperation:                true,
+	api.PublishSchemaOperation:                 true,
+	api.PublishFlowDefinitionOperation:         true,
+	api.PublishBrandingOperation:               true,
+	api.PublishPolicyOperation:                 true,
+	api.PublishIdpOperation:                    true,
+	api.ListIdpRevisionsOperation:              true,
+	api.PublishApplicationOperation:            true,
+	api.RotateApplicationClientSecretOperation: true,
+	api.CreateReleaseOperation:                 true,
+	api.BuildReleaseOperation:                  true,
+	api.SetUserPasswordOperation:               true,
+	api.DeactivateTeamOperation:                true,
+	// A project admin reads and revokes the project's delegations, which
+	// client acts for which user, through the agent they signed in to the
+	// MCP endpoint.
+	api.QueryDelegationsOperation: true,
+	api.GetDelegationOperation:    true,
+	api.RevokeDelegationOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the
@@ -483,6 +762,16 @@ var secretHashOperations = map[api.OperationName]bool{
 }
 
 type sessionTokenKey struct{}
+
+// sessionTokenStatusKey carries the live session header joined onto the token
+// lookup during HandleSessionCookie, so CSRF and logout endpoints skip a second
+// multi-table GetSessionByID query.
+type sessionTokenStatusKey struct{}
+
+func sessionTokenStatusFromContext(ctx context.Context) (service.SessionTokenStatus, bool) {
+	v, ok := ctx.Value(sessionTokenStatusKey{}).(service.SessionTokenStatus)
+	return v, ok
+}
 
 // sessionCookieKey carries the raw session cookie value of a request the
 // cookie authenticated, so GET /sessions/me/csrf can derive its CSRF token.
@@ -526,24 +815,37 @@ type contextKey struct{}
 // do not send the Origin header, so the handler falls back to this value.
 type requestHostKey struct{}
 
+// requestHost is what WithRequestHostMiddleware read: the origin the client's
+// request claims to have arrived at, whether the server believes it on its
+// own.
+type requestHost struct {
+	claimed string
+	vouched bool
+}
+
 // WithRequestHostMiddleware injects the effective request proto+host into the
 // context so handlers can derive a WebAuthn RPID even when the browser omits
 // the Origin header (same-origin fetches). The origin is the one the client's
-// request arrived at, read as httputil.ForwardedOrigin does.
+// request arrived at, read as httputil.RequestOrigin does: a forwarded host
+// the server cannot vouch for stays a claim (see claimedOriginFromContext).
 func WithRequestHostMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if origin := httputil.ForwardedOrigin(r); origin != "" {
-			ctx := context.WithValue(r.Context(), requestHostKey{}, origin)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		claimed, vouched := httputil.RequestOrigin(r)
+		if claimed == "" {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+		host := requestHost{claimed: claimed, vouched: vouched}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestHostKey{}, host)))
 	})
 }
 
-func requestOriginFromContext(ctx context.Context) (string, bool) {
-	v, ok := ctx.Value(requestHostKey{}).(string)
-	return v, ok && v != ""
+// claimedOriginFromContext is the origin the request claims to have arrived
+// at (X-Forwarded-Host before Host) and whether the server vouches for it. An
+// unvouched one counts only once a project admits it as one of its origins.
+func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok bool) {
+	host, ok := ctx.Value(requestHostKey{}).(requestHost)
+	return host.claimed, host.vouched, ok
 }
 
 // cookieSecureFromContext reports whether Set-Cookie should include Secure.
@@ -558,8 +860,14 @@ func requestOriginFromContext(ctx context.Context) (string, bool) {
 // When the request host was never injected (callers that skip
 // WithRequestHostMiddleware), or the origin cannot be parsed, default to
 // Secure=true so production-shaped paths stay locked down.
+//
+// It reads the claimed origin, vouched for or not: a scaffolded app on
+// http://localhost proxies to a hosted server, and Safari keeps the cookie
+// only without Secure. A false claim weakens only the cookie handed back to
+// the caller that made it; a browser cannot send another site's request with
+// a forwarded host of the page's choosing (it is not a CORS-safelisted header).
 func cookieSecureFromContext(ctx context.Context) bool {
-	origin, ok := requestOriginFromContext(ctx)
+	origin, _, ok := claimedOriginFromContext(ctx)
 	if !ok {
 		return true
 	}
@@ -666,6 +974,10 @@ func listProjectID(ctx context.Context, projectID api.OptProjectID) string {
 	return string(projectID.Or(api.ProjectID(scopeCtx.ProjectID)))
 }
 
+// delegationPATShared is the events' delegation_type of a call a personal
+// access token made (ADR 048 §5, ADR 095 §6).
+const delegationPATShared = "pat_shared"
+
 func withActorFromToken(ctx context.Context, token *domain.Token) context.Context {
 	if token == nil {
 		return ctx
@@ -680,9 +992,11 @@ func withActorFromToken(ctx context.Context, token *domain.Token) context.Contex
 	if token.UserID != "" {
 		uid := token.UserID
 		ac.ActorID = &uid
+		// A personal access token's actor is its owner, a person, and its
+		// events say a PAT acted for them (ADR 095 §6).
 		actorType := domain.EventActorTypeHuman
 		if token.Type == domain.TokenTypePersonalAccessToken {
-			actorType = domain.EventActorTypeService
+			ac.DelegationType = delegationPATShared
 		}
 		ac.ActorType = &actorType
 	} else {

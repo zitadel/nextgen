@@ -34,6 +34,9 @@ const (
 type CreateUserInput struct {
 	ProjectID string
 	TeamID    *string
+	// LifecycleOwnerTeamID makes that team the owner of the user's lifecycle
+	// and the user a member of it (ADR 024); nil creates a self-owned user.
+	LifecycleOwnerTeamID *string
 	// SchemaURL names the schema Attributes is validated against.
 	SchemaURL string
 	// Attributes is the schema-defined content only, without envelope fields.
@@ -80,6 +83,11 @@ type PatchUserInput struct {
 	Attributes map[string]any
 	// DryRun answers what the patch would answer now and writes nothing.
 	DryRun bool
+	// IdentifierChange, when set, is asked before a patch that changes what
+	// a sign-in identifies the user by (domain.IdentifierChanged), a dry run
+	// included; its error refuses the patch (ADR 094 §4). It runs outside
+	// the write's transaction, with the state the patch was computed from.
+	IdentifierChange func(ctx context.Context) error
 }
 
 type PatchMyUserInput struct {
@@ -108,25 +116,32 @@ type ListPasskeysInput struct {
 	UserID    string
 	PageToken string
 	Limit     int
+	// UserVerified indicates the caller already verified the user exists in
+	// ProjectID (e.g. via resource_scope_index), so an empty page skips the
+	// fallback UserExists check.
+	UserVerified bool
 }
 
 type GetPasswordInput struct {
-	ProjectID string
-	UserID    string
+	ProjectID    string
+	UserID       string
+	UserVerified bool
 }
 
 type ListIdentityLinksInput struct {
-	ProjectID string
-	UserID    string
-	PageToken string
-	Limit     int
+	ProjectID    string
+	UserID       string
+	PageToken    string
+	Limit        int
+	UserVerified bool
 }
 
 type ListUserTeamsInput struct {
-	ProjectID string
-	UserID    string
-	PageToken string
-	Limit     int
+	ProjectID    string
+	UserID       string
+	PageToken    string
+	Limit        int
+	UserVerified bool
 }
 
 type GetMyUserInput struct {
@@ -218,6 +233,21 @@ type userService struct {
 	// builtinBases lets a filter on a built-in schema's `$id` match the users
 	// stored under any of its bases, the way schemaStore resolves one.
 	builtinBases domain.BuiltinSchemaBases
+	// tokenProjectID is the project whose people hold personal access
+	// tokens (ADR 095 §1). A password set there ends them; empty ends none.
+	tokenProjectID string
+}
+
+// UserServiceOption configures what NewUserService builds.
+type UserServiceOption func(*userService)
+
+// WithPersonalAccessTokenProject names the project whose people hold
+// personal access tokens, the platform project (ADR 095 §1): setting a
+// password there ends the person's tokens (§3). Without it no password set
+// ends any, and none costs the delete: on Spanner that delete has no named
+// index on a token's user to hold it to that person's rows.
+func WithPersonalAccessTokenProject(projectID string) UserServiceOption {
+	return func(s *userService) { s.tokenProjectID = projectID }
 }
 
 // NewUserService returns the interface rather than *userService, deliberately
@@ -233,8 +263,9 @@ func NewUserService(
 	passwords PasswordGate,
 	refs UserRefResolver,
 	builtinBases domain.BuiltinSchemaBases,
+	opts ...UserServiceOption,
 ) UserService {
-	return &userService{
+	s := &userService{
 		v2Pool:       v2Pool,
 		schemaStore:  schemaStore,
 		hashers:      hashers,
@@ -242,6 +273,10 @@ func NewUserService(
 		refs:         refs,
 		builtinBases: builtinBases,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (err error) {
@@ -249,6 +284,14 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 	defer end(&err)
 
 	for _, action := range actions {
+		// Every password set runs through here, whoever built its action, so
+		// this is where it learns whose tokens a new password ends.
+		if setPassword, ok := action.(*SetPasswordUserAction); ok {
+			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
+		if deleteUser, ok := action.(*DeleteUserAction); ok {
+			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -273,13 +316,15 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 }
 
 func emitUserCreateFailedBestEffort(ctx context.Context, stmts AllStatements, projectID string, unique *database.UniqueError) {
-	_ = audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreateFailed,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  projectID,
 		EntityType: "user",
 		Payload:    domain.UserCreateFailedPayload{KeyName: unique.Constraint()},
-	})
+	}); err != nil {
+		slog.WarnContext(ctx, "failed to emit user.create.failed", slog.String("project_id", projectID), slog.Any("error", err))
+	}
 }
 
 func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ *domain.User, err error) {
@@ -907,7 +952,7 @@ func (s *userService) ListPasskeys(ctx context.Context, input ListPasskeysInput)
 		return nil, "", mapListError(err, "failed to list user passkeys from database")
 	}
 
-	if len(dbpasskeys.Items) == 0 {
+	if len(dbpasskeys.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, "", err
 		}
@@ -945,7 +990,7 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 	if err != nil {
 		return nil, "", mapListError(err, "failed to list user identity links from database")
 	}
-	if len(result.Items) == 0 {
+	if len(result.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, "", err
 		}
@@ -991,7 +1036,7 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 		return nil, mapListError(err, "failed to list user teams from database")
 	}
 
-	if len(teams.Items) == 0 {
+	if len(teams.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, err
 		}
@@ -1122,7 +1167,9 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	defer end(&err)
 
 	action := NewSetUserPasswordAction(input, s.hashers, s.passwords)
-	return s.ApplyActions(ctx, action)
+	// A password set for the person by someone else is how they get back an
+	// account they lost: every client connected before ends with it.
+	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
@@ -1134,6 +1181,9 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
 	))
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		if input.UserVerified {
+			return nil, nil
+		}
 		// No password is an answer only for a user that exists.
 		return nil, s.requireUser(ctx, input.ProjectID, input.UserID)
 	}
@@ -1228,9 +1278,10 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 
 	o.schemaJSON = schemaEntity.Schema
 	o.CreateUser, err = domain.NewCreateUser(domain.CreateUserParams{
-		ProjectID: o.ProjectID,
-		TeamID:    o.TeamID,
-		ID:        o.ID,
+		ProjectID:            o.ProjectID,
+		TeamID:               o.TeamID,
+		LifecycleOwnerTeamID: o.LifecycleOwnerTeamID,
+		ID:                   o.ID,
 		// The row that was found, which can sit under another built-in base
 		// than the one the caller named (domain.BuiltinSchemaBases).
 		SchemaURL:  schemaEntity.URL,
@@ -1245,11 +1296,34 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 }
 
 func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	// A deactivated team has already deactivated the users it owned and
+	// removed its members (ADR 024), so it takes on no new one. The lock keeps
+	// the team active until this user is committed: a deactivation that
+	// overlaps either waits and then reaches this user too, or is waited for
+	// and refuses the create. The owning team is always the membership team
+	// ([domain.NewCreateUser]), so one lock covers both.
+	ownerTeamID := ""
+	if owner := o.CreateUser.LifecycleOwnerTeamID; owner != nil {
+		ownerTeamID = *owner
+	}
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		if err := stmts.LockActiveTeam(ctx, o.CreateUser.ProjectID, *team); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+				return err
+			}
+			if ownerTeamID != "" {
+				return domain.ErrUserInvalid().
+					WithMessage("lifecycle_owner_team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+			}
+			return domain.ErrUserInvalid().
+				WithMessage("team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+		}
+	}
 	if err := applyCreateUser(ctx, stmts, o.CreateUser); err != nil {
 		return err
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  o.CreateUser.ProjectID,
@@ -1257,11 +1331,20 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		EntityID:   o.CreateUser.ID,
 		UserID:     o.CreateUser.ID,
 		Payload: domain.UserCreatedPayload{
-			SchemaID:      o.CreateUser.SchemaURL,
-			AttributeKeys: attrKeys,
-			Attributes:    attrValues,
+			SchemaID:             o.CreateUser.SchemaURL,
+			AttributeKeys:        attrKeys,
+			Attributes:           attrValues,
+			LifecycleOwnerTeamID: ownerTeamID,
 		},
-	})
+	}); err != nil {
+		return err
+	}
+	// The create inserted the user's membership of the team it names, which
+	// is recorded as adding them to it would be.
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		return emitMembershipUpdated(ctx, stmts, o.CreateUser.ProjectID, *team, o.CreateUser.ID, domain.MembershipStatusActive)
+	}
+	return nil
 }
 
 func applyCreateUser(ctx context.Context, stmts UserStatements, user *domain.CreateUser) error {
@@ -1379,8 +1462,9 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 
 	// Compare rows, not spellings: the store resolves a built-in schema named
 	// under another base to the row the user may already be stored under.
+	currentSchema := targetSchema
 	if targetSchema.URL != user.SchemaURL {
-		currentSchema, err := o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
+		currentSchema, err = o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to get the user's current schema from database")
 		}
@@ -1398,7 +1482,14 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 		AttributesPatch:        o.Attributes,
 		StoredUniqueTeamScopes: storedScopes,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if o.IdentifierChange != nil &&
+		domain.IdentifierChanged(currentSchema.Schema, targetSchema.Schema, user.Attributes, o.patch.Attributes.Attributes()) {
+		return o.IdentifierChange(ctx)
+	}
+	return nil
 }
 
 func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error {
@@ -1418,6 +1509,10 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		return domain.ErrInternal(err).WithMessage("failed to patch user in the database")
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
+	var movedTo string
+	if o.patch.SchemaURL != o.current.SchemaURL {
+		movedTo = o.patch.SchemaURL
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserUpdated,
 		Category:   domain.EventCategoryEntity,
@@ -1426,6 +1521,7 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		EntityID:   o.UserID,
 		UserID:     o.UserID,
 		Payload: domain.UserUpdatedPayload{
+			SchemaID:      movedTo,
 			AttributeKeys: attrKeys,
 			Attributes:    attrValues,
 		},
@@ -1442,6 +1538,16 @@ type SetPasswordUserAction struct {
 
 	hash  string
 	check PasswordCheck
+	// tokenProjectID is the project whose people hold personal access
+	// tokens; [userService.ApplyActions] sets it.
+	tokenProjectID string
+}
+
+// EndPersonalAccessTokensIn names the project whose people hold personal
+// access tokens: a password set for a user of that project, other than their
+// creation, ends their tokens in its transaction (ADR 095 §3).
+func (o *SetPasswordUserAction) EndPersonalAccessTokensIn(projectID string) {
+	o.tokenProjectID = projectID
 }
 
 func NewSetUserPasswordAction(input SetPasswordInput, hashers ProjectHasherResolver, gate PasswordGate) *SetPasswordUserAction {
@@ -1493,6 +1599,16 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	if err := o.checkReplacedPassword(ctx, stmts); err != nil {
 		return err
 	}
+	// A new password is what a person, or an administrator for them, sets
+	// when they fear someone else got in. A personal access token created in
+	// the meantime must not outlive that (ADR 095 §3). A user being created
+	// holds none, and neither does anyone outside the project whose people
+	// hold them.
+	if !o.NewUser && o.tokenProjectID != "" && o.ProjectID == o.tokenProjectID {
+		if err := endPersonalAccessTokens(ctx, stmts, o.ProjectID, o.UserID, domain.AuthTokenRevokedReasonPasswordSet, time.Now().UTC()); err != nil {
+			return err
+		}
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasswordSet,
 		Category:   domain.EventCategoryAuth,
@@ -1532,69 +1648,6 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 		return domain.ErrUserConflict()
 	}
 	return nil
-}
-
-// ---- Delete ACTION -------------------------------------------------------------
-
-type DeleteUserAction struct {
-	DeleteUserInput
-}
-
-func NewDeleteUserAction(input DeleteUserInput) *DeleteUserAction {
-	return &DeleteUserAction{
-		DeleteUserInput: input,
-	}
-}
-
-func (o *DeleteUserAction) Prepare(_ context.Context) error {
-	return nil
-}
-
-func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error {
-	exists, err := stmts.UserExists(ctx, o.ProjectID, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to delete user")
-	}
-	// A missing user stays the idempotent success below, and deletes nothing,
-	// so there is no owner to keep. The check runs first: DeleteUserByID
-	// drops the membership edges it reads.
-	if exists {
-		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
-			return err
-		}
-	}
-	err = stmts.DeleteUserByID(ctx, o.ProjectID, o.UserID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil
-		}
-		return domain.ErrInternal(err).WithMessage("failed to delete user")
-	}
-	// Only after the delete matched: the user is known to live in the
-	// caller's project, so the revoke cannot reach another project's user.
-	// Deleting a user removes their access (ADR 024), and an id is never
-	// minted twice, so a grant left behind could never apply again.
-	revoked, err := stmts.RevokeAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to revoke the user's grants")
-	}
-	for _, asgn := range revoked {
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
-			PrincipalType: asgn.PrincipalType.String(),
-			PrincipalID:   asgn.PrincipalID,
-			Relation:      asgn.Relation,
-		}); err != nil {
-			return err
-		}
-	}
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeUserDeleted,
-		Category:   domain.EventCategoryEntity,
-		ProjectID:  o.ProjectID,
-		EntityType: "user",
-		EntityID:   o.UserID,
-		UserID:     o.UserID,
-	})
 }
 
 // UserStatementsLookup adapts [UserStatements] to [UserLookup] for AuthAttemptService.

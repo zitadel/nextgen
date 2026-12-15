@@ -151,6 +151,26 @@ func (s *Session) State() SessionState {
 	return SessionStateActive
 }
 
+// AuthenticatedAt is when the session's person last proved a credential in
+// it: the newest verification among its password, passkey and SSO factors
+// ([AuthCheckType.IsCredential]). A sign-in sets it, and so does a step-up
+// that verifies a credential again; a step-up that only inherits the
+// session's factors does not, because an inherited factor keeps its time.
+// The session's own age and its token's say nothing: an exchange renews both
+// without a proof. Zero for a session with no verified credential.
+func (s *Session) AuthenticatedAt() time.Time {
+	var newest time.Time
+	for _, factor := range s.Factors {
+		if factor == nil || !factor.Type().IsCredential() {
+			continue
+		}
+		if at := factor.GetLastVerifiedAt(); at.After(newest) {
+			newest = at
+		}
+	}
+	return newest
+}
+
 func (s *Session) Token(encrypter op.Encrypter) (string, error) {
 	// Scope stays unset: session authority is the user principal, not
 	// credential scopes. Management APIs skip the project.write ceiling for

@@ -2,6 +2,7 @@ package errreport_test
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -42,8 +43,8 @@ func TestCapture_inheritsDeepestParentMetadata(t *testing.T) {
 	deepStack := []byte("deepest-stack")
 
 	parent := stubChained{
-		stubReportLocation: stubReportLocation{loc: deepLoc},
-		stubStackTrace:     stubStackTrace{trace: deepStack},
+		loc:   deepLoc,
+		trace: deepStack,
 	}
 
 	errreport.EnableLocation(false)
@@ -119,3 +120,71 @@ func (c locationChain) Error() string { return "chain" }
 func (c locationChain) Unwrap() error { return c.cause }
 
 func (c locationChain) ReportLocation() *sloggcp.ReportLocation { return c.loc }
+
+// originError embeds an Origin the way domain and storage errors do.
+type originError struct {
+	errreport.Origin
+	parent error
+}
+
+func (e originError) Error() string { return "origin" }
+func (e originError) Unwrap() error { return e.parent }
+
+func raise(parent error) originError {
+	return originError{Origin: errreport.Capture(parent, 1), parent: parent}
+}
+
+// A captured stack reads like a Go traceback that starts at the code that
+// raised the error, so error trackers group it and link its frames.
+func TestCapture_stackIsATraceback(t *testing.T) {
+	errreport.EnableStack(true)
+
+	trace, ok := raise(nil).StackTrace()
+
+	require.True(t, ok)
+	text := string(trace)
+	assert.Regexp(t, `^goroutine \d+ \[running\]:\n`, text)
+	assert.Contains(t, text, "errreport_test.raise(...)\n\t")
+	assert.Regexp(t, `\n\t\S+/errreport_test\.go:\d+`, text)
+	assert.NotContains(t, text, "runtime.Callers", "the capture's own frames are skipped")
+}
+
+// Wrapping an error keeps the stack of where the cause was raised, and asks
+// for no text until a line is written.
+func TestCapture_wrapperKeepsCauseStack(t *testing.T) {
+	errreport.EnableStack(true)
+	cause := raise(nil)
+
+	wrapped := raise(cause)
+
+	causeTrace, _ := cause.StackTrace()
+	wrappedTrace, ok := wrapped.StackTrace()
+	require.True(t, ok)
+	assert.Equal(t, causeTrace, wrappedTrace)
+}
+
+// An error carrying an Origin stays incomparable, so errors.Is calls its Is
+// method instead of comparing with ==, which panics when another field, such
+// as a domain error's Details, holds a map.
+func TestOrigin_isIncomparable(t *testing.T) {
+	assert.False(t, reflect.TypeFor[errreport.Origin]().Comparable())
+}
+
+func BenchmarkCapture(b *testing.B) {
+	errreport.EnableStack(true)
+	b.ReportAllocs()
+	for b.Loop() {
+		_ = raise(nil)
+	}
+}
+
+// A cause that reports an empty stack gives the error none, rather than a
+// traceback without frames.
+func TestCapture_emptyParentStackIsNone(t *testing.T) {
+	errreport.EnableStack(false)
+	t.Cleanup(func() { errreport.EnableStack(true) })
+
+	_, ok := errreport.Capture(stubStackTrace{}, 0).StackTrace()
+
+	assert.False(t, ok)
+}

@@ -3,6 +3,7 @@ import type { Command } from "@oclif/core";
 import { Autocomplete, Commands, Help, Version, Which } from "./cli/commands/built-in";
 import Api from "./cli/commands/api/index";
 import ApiLs from "./cli/commands/api/ls";
+import ApplicationCreate from "./cli/commands/application/create";
 import AuthMethodPasskeyDisable from "./cli/commands/auth-method/passkey/disable";
 import AuthMethodPasskeyEnable from "./cli/commands/auth-method/passkey/enable";
 import AuthMethodPasswordDisable from "./cli/commands/auth-method/password/disable";
@@ -19,19 +20,23 @@ import DeploymentGet from "./cli/commands/deployment/get";
 import DeploymentList from "./cli/commands/deployment/list";
 import DeploymentRollback from "./cli/commands/deployment/rollback";
 import Doctor from "./cli/commands/doctor/index";
-import Eject from "./cli/commands/eject";
 import Env from "./cli/commands/env/index";
-import EnvAdd from "./cli/commands/env/add";
 import EnvList from "./cli/commands/env/list";
 import InvitationCancel from "./cli/commands/invitation/cancel";
 import InvitationCreate from "./cli/commands/invitation/create";
 import InvitationGet from "./cli/commands/invitation/get";
 import InvitationList from "./cli/commands/invitation/list";
+import Login from "./cli/commands/login";
+import Logout from "./cli/commands/logout";
 import Logs from "./cli/commands/server/logs";
 import OriginAdd from "./cli/commands/origin/add";
 import OriginList from "./cli/commands/origin/list";
 import OriginRm from "./cli/commands/origin/rm";
+import PatCreate from "./cli/commands/personal-access-token/create";
+import PatList from "./cli/commands/personal-access-token/list";
+import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
+import ProjectCreate from "./cli/commands/project/create";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
 import Pull from "./cli/commands/pull";
@@ -41,12 +46,11 @@ import Reset from "./cli/commands/server/reset";
 import { RESOURCE_COMMANDS, type ResourceTable } from "./cli/commands/resources";
 import ResourcesList from "./cli/commands/resources-list";
 import SettingsOauthEnable from "./cli/commands/settings/oauth/enable";
-import Setup from "./cli/commands/setup/index";
-import SkillsAdd from "./cli/commands/skills/add";
 import Start from "./cli/commands/server/start";
 import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
-import TestsAdd from "./cli/commands/tests/add";
+import TeamMemberAdd from "./cli/commands/team/member/add";
+import TeamMemberRm from "./cli/commands/team/member/rm";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
 import VariableList from "./cli/commands/variable/list";
@@ -74,14 +78,14 @@ export const WORKFLOW_COMMANDS = {
   console: Console,
   deploy: Deploy,
   doctor: Doctor,
-  eject: Eject,
   env: Env,
+  login: Login,
+  logout: Logout,
   logs: Logs,
   preview: Preview,
   pull: Pull,
   reset: Reset,
   resources: ResourcesList,
-  setup: Setup,
   start: Start,
   status: Status,
   stop: Stop,
@@ -93,12 +97,12 @@ export const WORKFLOW_COMMANDS = {
   "auth-method:sso:enable": AuthMethodSsoEnable,
   "auth-method:sso:disable": AuthMethodSsoDisable,
   "api:ls": ApiLs,
+  "application:create": ApplicationCreate,
   "branding:eject": BrandingEject,
   "deployment:create": DeploymentCreate,
   "deployment:get": DeploymentGet,
   "deployment:list": DeploymentList,
   "deployment:rollback": DeploymentRollback,
-  "env:add": EnvAdd,
   "env:list": EnvList,
   "invitation:cancel": InvitationCancel,
   "invitation:create": InvitationCreate,
@@ -107,14 +111,18 @@ export const WORKFLOW_COMMANDS = {
   "origin:add": OriginAdd,
   "origin:list": OriginList,
   "origin:rm": OriginRm,
+  "personal-access-token:create": PatCreate,
+  "personal-access-token:list": PatList,
+  "personal-access-token:revoke": PatRevoke,
   "policy:test": PolicyTest,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
+  "project:create": ProjectCreate,
   "release:create": ReleaseCreate,
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
-  "skills:add": SkillsAdd,
-  "tests:add": TestsAdd,
+  "team:member:add": TeamMemberAdd,
+  "team:member:rm": TeamMemberRm,
   "variable:set": VariableSet,
   "variable:get": VariableGet,
   "variable:list": VariableList,
@@ -130,8 +138,6 @@ export const NO_PLURAL: Readonly<Record<string, string>> = {
   api: "names the API, which is one thing, and calls an operation of it",
   branding: "a mass noun: a project has branding, not brandings",
   settings: "named in the plural already",
-  skills: "named in the plural already",
-  tests: "named in the plural already",
 };
 
 /**

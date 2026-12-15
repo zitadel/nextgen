@@ -2,9 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { Braces } from "lucide-react";
 
 import { AttributeFields } from "./attribute-fields";
+import { SECONDARY_LINK } from "@/components/typography";
 import { DocumentViewer } from "@/components/document-viewer";
 import {
   RESOURCE_CELL,
+  RESOURCE_CLAMP,
+  RESOURCE_ROW_LINK,
   RESOURCE_STICKY_BODY,
   RESOURCE_STICKY_START,
   ResourceIdCell,
@@ -25,9 +28,6 @@ import { formatDate } from "@/lib/date";
 import type { UserSchema } from "@/features/schemas/model";
 import type { AttributeSummary, UserRow } from "@/features/users/list";
 import { cn } from "@/lib/utils";
-
-/** The User and schema-driven cells clamp at 280px and truncate. */
-export const USER_CLAMP = "max-w-70";
 
 /**
  * The User cell of a user table: the server-resolved identity (display →
@@ -53,7 +53,7 @@ export function UserIdentityCell({
     <Link
       to="/users/$userId"
       params={{ userId: user.id }}
-      className="text-foreground block min-w-0 truncate font-medium underline-offset-2 hover:underline"
+      className={cn(RESOURCE_ROW_LINK, "block min-w-0")}
     >
       {user.name}
     </Link>
@@ -62,7 +62,7 @@ export function UserIdentityCell({
     <TableCell
       className={cn(
         RESOURCE_CELL,
-        USER_CLAMP,
+        RESOURCE_CLAMP,
         "text-sm",
         sticky && [RESOURCE_STICKY_START, RESOURCE_STICKY_BODY],
       )}
@@ -119,12 +119,12 @@ function UserIdentityCard({ user, context }: { user: UserRow; context: IdentityC
             <Link
               to="/schemas/$schemaId"
               params={{ schemaId: user.schemaId }}
-              className="hover:text-foreground truncate underline-offset-2 hover:underline"
+              className={cn(SECONDARY_LINK, "truncate")}
             >
               {context.schemaTitle}
             </Link>
           ) : (
-            <span className="truncate">No schema</span>
+            <span className="truncate">No user schema</span>
           )}
         </p>
       </div>
@@ -207,7 +207,9 @@ export function UserAttributesCell({
 }) {
   const empty = summary.entries.length === 0 && summary.more === 0;
   return (
-    <TableCell className={cn(RESOURCE_CELL, "w-70 max-w-70 text-muted-foreground text-sm")}>
+    <TableCell
+      className={cn(RESOURCE_CELL, "w-70", RESOURCE_CLAMP, "text-muted-foreground text-sm")}
+    >
       {empty ? (
         "—"
       ) : (

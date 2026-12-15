@@ -57,6 +57,8 @@ describe("DockerLauncher", () => {
       "--detach",
       "--name",
       "zitadel-server-test",
+      "--label",
+      "com.zitadel.data-dir=/tmp/app/.zitadel/local/nextgen-data",
       "--publish",
       "127.0.0.1:8090:8080",
       "--volume",
@@ -66,7 +68,7 @@ describe("DockerLauncher", () => {
       "--env",
       `NEXTGEN_SERVER_DATA_DIR=${CONTAINER_DATA_DIR}`,
       "--env",
-      "NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:8090",
+      "NEXTGEN_SERVER_PUBLIC_BASE=http://127.0.0.1:8090",
       "--volume",
       "/tmp/app/.zitadel/local/container-passwd:/etc/passwd:ro",
       "--volume",
@@ -126,7 +128,7 @@ describe("DockerLauncher", () => {
       "GITHUB_CLIENT_SECRET",
       "NEXTGEN_SERVER_ADDRESS=:8080",
       `NEXTGEN_SERVER_DATA_DIR=${CONTAINER_DATA_DIR}`,
-      "NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:8090",
+      "NEXTGEN_SERVER_PUBLIC_BASE=http://127.0.0.1:8090",
     ]);
   });
 
@@ -261,6 +263,44 @@ describe("DockerLauncher", () => {
       ]);
     });
 
+    it("lists the data folders of the local server containers that run", async () => {
+      fakeDocker({ running: ["/tmp/app/.zitadel/local/nextgen-data"] });
+
+      await expect(DockerLauncher.running()).resolves.toEqual([
+        "/tmp/app/.zitadel/local/nextgen-data",
+      ]);
+    });
+
+    it("lists the containers by the data folder label their run gave them", async () => {
+      const calls = fakeDocker({ running: [] });
+
+      await DockerLauncher.running();
+
+      expect(calls.map((call) => call.args)).toEqual([
+        [
+          "ps",
+          "--filter",
+          "label=com.zitadel.data-dir",
+          "--format",
+          '{{.Label "com.zitadel.data-dir"}}',
+        ],
+      ]);
+    });
+
+    it("stops waiting for a Docker that does not answer when it lists containers", async () => {
+      const calls = fakeDocker({ running: ["/tmp/app/.zitadel/local/nextgen-data"] });
+
+      await DockerLauncher.running();
+
+      expect(calls.map((call) => call.timeout)).toEqual([2_000]);
+    });
+
+    it("lists no containers where Docker is not installed", async () => {
+      dockerIsNotInstalled();
+
+      await expect(DockerLauncher.running()).resolves.toEqual([]);
+    });
+
     it("reports a container that is already gone as stale", async () => {
       const calls = fakeDocker({});
 
@@ -360,21 +400,38 @@ function dockerIsNotInstalled(): void {
   } as never);
 }
 
-type DockerCall = { command: string; args: string[]; env: NodeJS.ProcessEnv };
+type DockerCall = {
+  command: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
+  timeout?: number;
+};
 
 /** Answers each `docker` the code runs from a script, and records what it was asked. */
 function fakeDocker(options: {
   existing?: { running: boolean };
   runFails?: boolean;
+  running?: string[];
 }): DockerCall[] {
   const calls: DockerCall[] = [];
   vi.mocked(execa).mockImplementation(((
     command: string,
     args: string[],
-    execaOptions: { env: NodeJS.ProcessEnv },
+    execaOptions: { env: NodeJS.ProcessEnv; timeout?: number },
   ) => {
-    calls.push({ command, args, env: execaOptions.env });
+    calls.push({ command, args, env: execaOptions.env, timeout: execaOptions.timeout });
     const verb = args[0];
+    if (verb === "ps") {
+      return Promise.resolve(
+        dockerResult(
+          (options.running ?? [])
+            .map((dataDir) => {
+              return `${dataDir}\n`;
+            })
+            .join(""),
+        ),
+      );
+    }
     if (verb === "inspect" && args[1] !== undefined && args[1] !== "--format") {
       return Promise.resolve(dockerResult("", 1));
     }

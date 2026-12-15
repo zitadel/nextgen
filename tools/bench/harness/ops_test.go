@@ -50,7 +50,7 @@ func TestLoginClassifiesErrorDetails(t *testing.T) {
 func TestLoginClassifiesStepError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		http.SetCookie(w, &http.Cookie{Name: "_zflow", Value: "sealed", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_zflow_flow_1", Value: "sealed", Path: "/"})
 		if r.URL.Path == "/api/v1/flows" {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"id":"flow_1","session_id":"sess_1","step":{"name":"identifier","type":"form","fields":[],"actions":[],"gates":{}}}`))
@@ -95,10 +95,10 @@ func TestClassifyTransport(t *testing.T) {
 	}
 }
 
-// TestClassifiesDefaultErrorResponse: a status the spec documents only
-// through the default error response — 403 on GET /users/{id}, 500 on POST
-// /flows — keeps the server's code instead of collapsing to
-// unexpected_response.
+// TestClassifiesDefaultErrorResponse: an error response keeps the server's
+// code instead of collapsing to unexpected_response, whether the spec lists
+// its status (403 on GET /users/{id}, 500 on POST /flows) or not (429, which
+// the client returns as its error).
 func TestClassifiesDefaultErrorResponse(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -115,6 +115,10 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 			_, err := Login(t.Context(), c, Target{ProjectID: "p"})
 			return err
 		}, OpCreateFlow},
+		{"get_user 429, a status the spec does not list", 429, "req.rate_limited", func(c *api.Client) error {
+			_, err := GetUser(t.Context(), c, Target{UserID: "user_1"})
+			return err
+		}, OpGetUser},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -128,5 +132,24 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 				t.Errorf("classified as %+v", oe)
 			}
 		})
+	}
+}
+
+// TestFlowCookieSkipsTheCookiesStartingAFlowDeletes: the k6 module rebuilds
+// Set-Cookie from a map, so a deletion of an older flow's cookie can come
+// first. The live cookie is the one with a value.
+func TestFlowCookieSkipsTheCookiesStartingAFlowDeletes(t *testing.T) {
+	got, err := flowCookie([]string{
+		"_zflow_flow_old=; Path=/; Max-Age=0",
+		"_zflow_flow_new=sealed; Path=/; HttpOnly",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "_zflow_flow_new" || got.Value != "sealed" {
+		t.Fatalf("flow cookie = %s=%s, want _zflow_flow_new=sealed", got.Name, got.Value)
+	}
+	if _, err := flowCookie([]string{"_zflow_flow_old=; Path=/; Max-Age=0"}); err == nil {
+		t.Fatal("a response that only deletes flow cookies carried a flow cookie")
 	}
 }

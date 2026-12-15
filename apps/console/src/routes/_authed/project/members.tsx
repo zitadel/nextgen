@@ -39,6 +39,7 @@ type MembersTab = "members" | "invitations";
  */
 export const Route = createFileRoute("/_authed/project/members")({
   staticData: {
+    view: "list",
     scope: "project",
     nav: { label: "Members", view: "project-settings", order: 2, icon: Users },
   },

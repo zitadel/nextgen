@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -17,7 +17,7 @@ import (
 )
 
 // systemCatalogModel is what the migrations seed into cat_sys_1, ADR 075's
-// platform operator included.
+// platform operator and ADR 094's session included.
 const systemCatalogModel = `model
   schema 1.1
 
@@ -38,6 +38,13 @@ type project
     define admin: [user, team#member] or member from team or operator from platform
     define editor: [user, team#member] or admin
     define viewer: [user, team#member] or editor
+
+type session
+  relations
+    define project: [project]
+    define user: [user]
+    define reader: user or admin from project
+    define revoker: user or admin from project
 `
 
 // TestAuthzSystemCatalogSeedMatchesModel pins the hand-written seed to the
@@ -150,12 +157,28 @@ func TestAuthzPlatformOperator(t *testing.T) {
 			assert.False(t, ask(expired, "project", "viewer"))
 		})
 
-		t.Run("CheckAuthz answers from grants only", func(t *testing.T) {
+		t.Run("CheckAuthz answers grants and platform operator in one round trip", func(t *testing.T) {
 			params := listParams(operator).AuthzCheckParams
-			allowed, foothold, err := d.stmts.CheckAuthz(ctx, params)
+			allowed, foothold, isOp, err := d.stmts.CheckAuthz(ctx, params)
+			require.NoError(t, err)
+			assert.False(t, allowed, "allowed reflects project grants only")
+			assert.False(t, foothold, "foothold reflects project grants only")
+			assert.True(t, isOp, "platform operator arm allows in the same statement")
+
+			bystanderParams := listParams(bystander).AuthzCheckParams
+			allowed, foothold, isOp, err = d.stmts.CheckAuthz(ctx, bystanderParams)
 			require.NoError(t, err)
 			assert.False(t, allowed)
 			assert.False(t, foothold)
+			assert.False(t, isOp)
+
+			noPlatform := params
+			noPlatform.PlatformProjectID = ""
+			allowed, foothold, isOp, err = d.stmts.CheckAuthz(ctx, noPlatform)
+			require.NoError(t, err)
+			assert.False(t, allowed)
+			assert.False(t, foothold)
+			assert.False(t, isOp, "without a platform project there is no operator arm")
 		})
 
 		t.Run("a materialized list agrees with the operator path", func(t *testing.T) {

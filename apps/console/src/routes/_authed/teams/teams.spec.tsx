@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -71,6 +72,10 @@ describe("teams screen", () => {
     expect(table.getByRole("link", { name: "Acme Web" })).toBeInTheDocument();
     expect(table.getByText("Active")).toBeInTheDocument();
     expect(table.getByText(expectedDate("2026-07-08T09:00:00Z"))).toBeInTheDocument();
+    expectPinnedMenu(
+      table.getByRole("columnheader", { name: "Actions" }),
+      table.getByRole("button", { name: "Actions for Acme Web" }),
+    );
   });
 
   it("calls a deactivated team inactive", async () => {
@@ -88,11 +93,28 @@ describe("teams screen", () => {
     expect(table.queryByText("Deactivated")).not.toBeInTheDocument();
   });
 
-  it("says so when there are no teams", async () => {
+  it("explains how to create the first team, beside the button that adds one", async () => {
     server.use(http.post(TEAMS_URL, () => HttpResponse.json({ teams: [] })));
     await renderTeams();
 
-    expect(await screen.findByText("No active teams yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No teams yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(
+      screen.getByText('npx @zitadel/cli@latest team create --name "My team"'),
+    ).toBeInTheDocument();
+    const docs = screen.getByRole("link", { name: "Read documentation" });
+    expect(docs).toHaveAttribute("href", "https://preview.zitadel.com/docs/reference/api/teams");
+    expect(docs).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("button", { name: "Add team" })).toBeEnabled();
+  });
+
+  it("keeps the table, with one line, when no team is inactive", async () => {
+    server.use(http.post(TEAMS_URL, () => HttpResponse.json({ teams: [] })));
+    await renderTeams("/teams?status=deactivated");
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("No inactive teams.")).toBeInTheDocument();
+    expect(screen.queryByText("No teams yet")).not.toBeInTheDocument();
   });
 
   it("opens the team when the row is clicked", async () => {
@@ -148,6 +170,8 @@ describe("teams screen", () => {
     // The drawer closes once the team is created and the list has been read again.
     await waitFor(() => expect(screen.queryByLabelText("Team name")).not.toBeInTheDocument());
     expect(created).toEqual([{ name: "Acme Web" }]);
+    // Names the team, as the toasts for a removed member or a cancelled invitation do.
+    expect(await screen.findByText("Acme Web added")).toBeInTheDocument();
   });
 
   it("appends the next page and drops the button when the list is complete", async () => {

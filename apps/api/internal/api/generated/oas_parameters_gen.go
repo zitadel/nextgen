@@ -18,8 +18,8 @@ import (
 
 // AddProjectOriginParams is parameters of addProjectOrigin operation.
 type AddProjectOriginParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -100,8 +100,8 @@ func decodeAddProjectOriginParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // BuildReleaseParams is parameters of buildRelease operation.
 type BuildReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -178,8 +178,8 @@ type CancelInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
 	// or `listInvitations` (`GET /invitations`) lists.
 	InvitationID InvitationID
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -320,8 +320,8 @@ func decodeCancelInvitationParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
 type CompleteProjectClaimParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -754,8 +754,8 @@ func decodeCreateAuthAttemptHandoffParams(args [1]string, argsEscaped bool, r *h
 
 // CreateDeploymentParams is parameters of createDeployment operation.
 type CreateDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -895,8 +895,8 @@ func decodeCreateFlowParams(args [0]string, argsEscaped bool, r *http.Request) (
 
 // CreateGrantParams is parameters of createGrant operation.
 type CreateGrantParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -970,8 +970,8 @@ func decodeCreateGrantParams(args [0]string, argsEscaped bool, r *http.Request) 
 
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -1045,8 +1045,8 @@ func decodeCreateInvitationParams(args [0]string, argsEscaped bool, r *http.Requ
 
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
 type CreateProjectClaimParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1127,8 +1127,8 @@ func decodeCreateProjectClaimParams(args [1]string, argsEscaped bool, r *http.Re
 
 // CreateReleaseParams is parameters of createRelease operation.
 type CreateReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -1202,8 +1202,8 @@ func decodeCreateReleaseParams(args [0]string, argsEscaped bool, r *http.Request
 
 // CreateTeamParams is parameters of createTeam operation.
 type CreateTeamParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -1359,21 +1359,33 @@ func decodeCreateTeamMembershipParams(args [1]string, argsEscaped bool, r *http.
 
 // CreateUserParams is parameters of createUser operation.
 type CreateUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
 	// to create a user with no memberships. Use the `id` that `createTeam` (`POST /teams`) returns or
-	// `queryTeams` (`POST /teams/query`) lists.
+	// `queryTeams` (`POST /teams/query`) lists. The team must be active, or the request answers `400`.
 	//
 	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
-	// and the created user stays self-owned either way. The owning team is reported on reads as
-	// `metadata.lifecycle_owner_team_id` and cannot be set through this API.
+	// and the created user stays self-owned unless `lifecycle_owner_team_id` names a team. The owning team
+	// is reported on reads as `metadata.lifecycle_owner_team_id`.
 	//
 	// The team also scopes team-unique attributes for this create: an attribute the schema marks unique
 	// per team is checked against this team's members.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+	// Makes this team the owner of the new user's lifecycle, and the user an active member of it. Omit it
+	// to create a self-owned user. Use the `id` that `createTeam` (`POST /teams`) returns or `queryTeams`
+	// (`POST /teams/query`) lists.
+	//
+	// A team that owns a user's lifecycle decides when the account ends: deactivating the team deactivates
+	// the user and ends their memberships in every team. A self-owned user survives the teams they belong
+	// to.
+	//
+	// The team must be active. With `team_id` as well, both name the same team, or the request answers
+	// `400`: a user is created into one team. The owner is set here only and no operation changes it
+	// afterwards.
+	LifecycleOwnerTeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 func unpackCreateUserParams(packed middleware.Parameters) (params CreateUserParams) {
@@ -1391,6 +1403,15 @@ func unpackCreateUserParams(packed middleware.Parameters) (params CreateUserPara
 		}
 		if v, ok := packed[key]; ok {
 			params.TeamID = v.(OptTeamID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "lifecycle_owner_team_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.LifecycleOwnerTeamID = v.(OptTeamID)
 		}
 	}
 	return params
@@ -1508,6 +1529,69 @@ func decodeCreateUserParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "team_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: lifecycle_owner_team_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "lifecycle_owner_team_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLifecycleOwnerTeamIDVal TeamID
+				if err := func() error {
+					var paramsDotLifecycleOwnerTeamIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotLifecycleOwnerTeamIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotLifecycleOwnerTeamIDVal = TeamID(paramsDotLifecycleOwnerTeamIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.LifecycleOwnerTeamID.SetTo(paramsDotLifecycleOwnerTeamIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.LifecycleOwnerTeamID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "lifecycle_owner_team_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -1684,8 +1768,8 @@ type DeleteGrantParams struct {
 	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
 	// `queryGrants` (`POST /grants/query`) lists.
 	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -2045,8 +2129,8 @@ func decodeDeleteUserParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // DeleteVariableParams is parameters of deleteVariable operation.
 type DeleteVariableParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The name of the variable.
@@ -2256,8 +2340,8 @@ func decodeDeleteVariableParams(args [1]string, argsEscaped bool, r *http.Reques
 
 // EvaluatePolicyParams is parameters of evaluatePolicy operation.
 type EvaluatePolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -2331,8 +2415,8 @@ func decodeEvaluatePolicyParams(args [0]string, argsEscaped bool, r *http.Reques
 
 // ExchangeHandoffParams is parameters of exchangeHandoff operation.
 type ExchangeHandoffParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
@@ -2459,8 +2543,8 @@ func decodeExchangeHandoffParams(args [0]string, argsEscaped bool, r *http.Reque
 
 // GetApplicationParams is parameters of getApplication operation.
 type GetApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
@@ -2588,8 +2672,8 @@ func decodeGetApplicationParams(args [1]string, argsEscaped bool, r *http.Reques
 
 // GetApplicationRevisionParams is parameters of getApplicationRevision operation.
 type GetApplicationRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The revision ID: the `revision_id` that `publishApplication` (`POST /applications`) or
@@ -2879,10 +2963,155 @@ func decodeGetBrandingParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
+// GetDelegationParams is parameters of getDelegation operation.
+type GetDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackGetDelegationParams(packed middleware.Parameters) (params GetDelegationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "delegation_id",
+			In:   "path",
+		}
+		params.DelegationID = packed[key].(DelegationID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeGetDelegationParams(args [1]string, argsEscaped bool, r *http.Request) (params GetDelegationParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: delegation_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "delegation_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDelegationIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDelegationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DelegationID = DelegationID(paramsDotDelegationIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DelegationID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "delegation_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
@@ -3028,8 +3257,8 @@ func decodeGetDeploymentParams(args [1]string, argsEscaped bool, r *http.Request
 type GetEventParams struct {
 	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /events`) returns.
 	EventID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -3221,17 +3450,11 @@ func decodeGetFlowDefinitionParams(args [1]string, argsEscaped bool, r *http.Req
 
 // GetFlowStepParams is parameters of getFlowStep operation.
 type GetFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 }
 
 func unpackGetFlowStepParams(packed middleware.Parameters) (params GetFlowStepParams) {
@@ -3242,18 +3465,10 @@ func unpackGetFlowStepParams(packed middleware.Parameters) (params GetFlowStepPa
 		}
 		params.FlowID = packed[key].(string)
 	}
-	{
-		key := middleware.ParameterKey{
-			Name: "_zflow",
-			In:   "cookie",
-		}
-		params.Zflow = packed[key].(string)
-	}
 	return params
 }
 
 func decodeGetFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) (params GetFlowStepParams, _ error) {
-	c := uri.NewCookieDecoder(r)
 	// Decode path: flow_id.
 	if err := func() error {
 		param := args[0]
@@ -3299,40 +3514,6 @@ func decodeGetFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) 
 			Err:  err,
 		}
 	}
-	// Decode cookie: _zflow.
-	if err := func() error {
-		cfg := uri.CookieParameterDecodingConfig{
-			Name:    "_zflow",
-			Explode: true,
-		}
-		if err := c.HasParam(cfg); err == nil {
-			if err := c.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Zflow = c
-				return nil
-			}); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "_zflow",
-			In:   "cookie",
-			Err:  err,
-		}
-	}
 	return params, nil
 }
 
@@ -3341,8 +3522,8 @@ type GetGrantParams struct {
 	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
 	// `queryGrants` (`POST /grants/query`) lists.
 	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
@@ -3560,8 +3741,8 @@ func decodeGetGrantParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 
 // GetIdpParams is parameters of getIdp operation.
 type GetIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
@@ -3690,8 +3871,8 @@ func decodeGetIdpParams(args [1]string, argsEscaped bool, r *http.Request) (para
 
 // GetIdpRevisionParams is parameters of getIdpRevision operation.
 type GetIdpRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that
@@ -3823,8 +4004,8 @@ type GetInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
 	// or `listInvitations` (`GET /invitations`) lists.
 	InvitationID InvitationID
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -4512,8 +4693,8 @@ func decodeGetOAuthSettingsParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // GetPolicyParams is parameters of getPolicy operation.
 type GetPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The identifier of the policy, shared by all of its revisions.
@@ -4656,8 +4837,8 @@ func decodeGetPolicyParams(args [1]string, argsEscaped bool, r *http.Request) (p
 
 // GetPolicyRevisionParams is parameters of getPolicyRevision operation.
 type GetPolicyRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The identifier of the policy revision.
@@ -4800,8 +4981,8 @@ func decodeGetPolicyRevisionParams(args [1]string, argsEscaped bool, r *http.Req
 
 // GetProjectParams is parameters of getProject operation.
 type GetProjectParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -4882,8 +5063,8 @@ func decodeGetProjectParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // GetProjectClaimStatusParams is parameters of getProjectClaimStatus operation.
 type GetProjectClaimStatusParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns for
 	// this claim. The claim URL carries it.
@@ -5026,8 +5207,8 @@ func decodeGetProjectClaimStatusParams(args [1]string, argsEscaped bool, r *http
 
 // GetProjectClaimWindowParams is parameters of getProjectClaimWindow operation.
 type GetProjectClaimWindowParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns for
 	// this claim. The claim URL carries it.
@@ -5170,8 +5351,8 @@ func decodeGetProjectClaimWindowParams(args [1]string, argsEscaped bool, r *http
 
 // GetReleaseParams is parameters of getRelease operation.
 type GetReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
@@ -5948,8 +6129,8 @@ func decodeGetUserPasswordStateParams(args [1]string, argsEscaped bool, r *http.
 
 // GetVariableParams is parameters of getVariable operation.
 type GetVariableParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The name of the variable.
@@ -6159,8 +6340,8 @@ func decodeGetVariableParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // ListBrandingParams is parameters of listBranding operation.
 type ListBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
@@ -6374,8 +6555,8 @@ func decodeListBrandingParams(args [0]string, argsEscaped bool, r *http.Request)
 
 // ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
 type ListDeploymentVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
@@ -6519,8 +6700,8 @@ func decodeListDeploymentVariablesParams(args [1]string, argsEscaped bool, r *ht
 
 // ListDeploymentsParams is parameters of listDeployments operation.
 type ListDeploymentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
@@ -7034,8 +7215,8 @@ func decodeListDeploymentsParams(args [0]string, argsEscaped bool, r *http.Reque
 
 // ListEventsParams is parameters of listEvents operation.
 type ListEventsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Only events of this category. Repeat the parameter to match any of several categories.
@@ -8295,8 +8476,8 @@ type ListFlowDefinitionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Only flow definitions with this purpose, for example `login`.
@@ -8806,8 +8987,8 @@ func decodeListFlowDefinitionsParams(args [0]string, argsEscaped bool, r *http.R
 
 // ListIdpRevisionsParams is parameters of listIdpRevisions operation.
 type ListIdpRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
@@ -9076,8 +9257,8 @@ func decodeListIdpRevisionsParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // ListInvitationsParams is parameters of listInvitations operation.
 type ListInvitationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
@@ -9531,6 +9712,242 @@ func decodeListInvitationsParams(args [0]string, argsEscaped bool, r *http.Reque
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "expand",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListMyConsentsParams is parameters of listMyConsents operation.
+type ListMyConsentsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+func unpackListMyConsentsParams(packed middleware.Parameters) (params ListMyConsentsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptLimit)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "page_token",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageToken = v.(OptPageToken)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ProjectID = v.(OptProjectID)
+		}
+	}
+	return params
+}
+
+func decodeListMyConsentsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListMyConsentsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: limit.
+	{
+		val := int(20)
+		params.Limit.SetTo(Limit(val))
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal Limit
+				if err := func() error {
+					var paramsDotLimitValVal int
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToInt(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotLimitValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotLimitVal = Limit(paramsDotLimitValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: page_token.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageTokenVal PageToken
+				if err := func() error {
+					var paramsDotPageTokenValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotPageTokenValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotPageTokenVal = PageToken(paramsDotPageTokenValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageToken.SetTo(paramsDotPageTokenVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_token",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal ProjectID
+				if err := func() error {
+					var paramsDotProjectIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotProjectIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotProjectIDVal = ProjectID(paramsDotProjectIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID.SetTo(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ProjectID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -10010,6 +10427,159 @@ func decodeListMyPasskeysParams(args [0]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// ListMyPersonalAccessTokensParams is parameters of listMyPersonalAccessTokens operation.
+type ListMyPersonalAccessTokensParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+func unpackListMyPersonalAccessTokensParams(packed middleware.Parameters) (params ListMyPersonalAccessTokensParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptLimit)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "page_token",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageToken = v.(OptPageToken)
+		}
+	}
+	return params
+}
+
+func decodeListMyPersonalAccessTokensParams(args [0]string, argsEscaped bool, r *http.Request) (params ListMyPersonalAccessTokensParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: limit.
+	{
+		val := int(20)
+		params.Limit.SetTo(Limit(val))
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal Limit
+				if err := func() error {
+					var paramsDotLimitValVal int
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToInt(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotLimitValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotLimitVal = Limit(paramsDotLimitValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: page_token.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageTokenVal PageToken
+				if err := func() error {
+					var paramsDotPageTokenValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotPageTokenValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotPageTokenVal = PageToken(paramsDotPageTokenValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageToken.SetTo(paramsDotPageTokenVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_token",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListMyProjectsParams is parameters of listMyProjects operation.
 type ListMyProjectsParams struct {
 	// Maximum number of items to return.
@@ -10423,6 +10993,242 @@ func decodeListMyProjectsParams(args [0]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// ListMySessionsParams is parameters of listMySessions operation.
+type ListMySessionsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+func unpackListMySessionsParams(packed middleware.Parameters) (params ListMySessionsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptLimit)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "page_token",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PageToken = v.(OptPageToken)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ProjectID = v.(OptProjectID)
+		}
+	}
+	return params
+}
+
+func decodeListMySessionsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListMySessionsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: limit.
+	{
+		val := int(20)
+		params.Limit.SetTo(Limit(val))
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal Limit
+				if err := func() error {
+					var paramsDotLimitValVal int
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToInt(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotLimitValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotLimitVal = Limit(paramsDotLimitValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: page_token.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPageTokenVal PageToken
+				if err := func() error {
+					var paramsDotPageTokenValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotPageTokenValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotPageTokenVal = PageToken(paramsDotPageTokenValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PageToken.SetTo(paramsDotPageTokenVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "page_token",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal ProjectID
+				if err := func() error {
+					var paramsDotProjectIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotProjectIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotProjectIDVal = ProjectID(paramsDotProjectIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID.SetTo(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ProjectID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListMyTeamsParams is parameters of listMyTeams operation.
 type ListMyTeamsParams struct {
 	// Maximum number of items to return.
@@ -10661,8 +11467,8 @@ func decodeListMyTeamsParams(args [0]string, argsEscaped bool, r *http.Request) 
 
 // ListPoliciesParams is parameters of listPolicies operation.
 type ListPoliciesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
@@ -10671,8 +11477,8 @@ type ListPoliciesParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the policy of this operation.
-	Operation OptPolicyOperation `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
 }
 
 func unpackListPoliciesParams(packed middleware.Parameters) (params ListPoliciesParams) {
@@ -10703,11 +11509,11 @@ func unpackListPoliciesParams(packed middleware.Parameters) (params ListPolicies
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Operation = v.(OptPolicyOperation)
+			params.Policy = v.(OptPolicyName)
 		}
 	}
 	return params
@@ -10882,17 +11688,17 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 			Err:  err,
 		}
 	}
-	// Decode query: operation.
+	// Decode query: policy.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "operation",
+			Name:    "policy",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOperationVal PolicyOperation
+				var paramsDotPolicyVal PolicyName
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -10904,18 +11710,18 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 						return err
 					}
 
-					paramsDotOperationVal = PolicyOperation(c)
+					paramsDotPolicyVal = PolicyName(c)
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Operation.SetTo(paramsDotOperationVal)
+				params.Policy.SetTo(paramsDotPolicyVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Operation.Get(); ok {
+				if value, ok := params.Policy.Get(); ok {
 					if err := func() error {
 						if err := value.Validate(); err != nil {
 							return err
@@ -10933,7 +11739,7 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 			Err:  err,
 		}
@@ -10943,8 +11749,8 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 
 // ListPolicyRevisionsParams is parameters of listPolicyRevisions operation.
 type ListPolicyRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The identifier of the policy, shared by all of its revisions.
@@ -11515,8 +12321,8 @@ func decodeListProjectMembersParams(args [1]string, argsEscaped bool, r *http.Re
 
 // ListProjectPreviewsParams is parameters of listProjectPreviews operation.
 type ListProjectPreviewsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -11738,8 +12544,8 @@ func decodeListProjectPreviewsParams(args [1]string, argsEscaped bool, r *http.R
 
 // ListReleasesParams is parameters of listReleases operation.
 type ListReleasesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
@@ -12032,8 +12838,8 @@ func decodeListReleasesParams(args [0]string, argsEscaped bool, r *http.Request)
 
 // ListSchemasParams is parameters of listSchemas operation.
 type ListSchemasParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
@@ -13239,8 +14045,8 @@ func decodeListUserTeamsParams(args [1]string, argsEscaped bool, r *http.Request
 
 // ListVariablesParams is parameters of listVariables operation.
 type ListVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
@@ -13381,8 +14187,8 @@ func decodeListVariablesParams(args [0]string, argsEscaped bool, r *http.Request
 
 // PublishApplicationParams is parameters of publishApplication operation.
 type PublishApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
@@ -13509,8 +14315,8 @@ func decodePublishApplicationParams(args [0]string, argsEscaped bool, r *http.Re
 
 // PublishBrandingParams is parameters of publishBranding operation.
 type PublishBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -13584,8 +14390,8 @@ func decodePublishBrandingParams(args [0]string, argsEscaped bool, r *http.Reque
 
 // PublishIdpParams is parameters of publishIdp operation.
 type PublishIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -13659,8 +14465,8 @@ func decodePublishIdpParams(args [0]string, argsEscaped bool, r *http.Request) (
 
 // PublishPolicyParams is parameters of publishPolicy operation.
 type PublishPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -13734,8 +14540,8 @@ func decodePublishPolicyParams(args [0]string, argsEscaped bool, r *http.Request
 
 // PublishSchemaParams is parameters of publishSchema operation.
 type PublishSchemaParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
@@ -13884,8 +14690,8 @@ func decodePublishSchemaParams(args [0]string, argsEscaped bool, r *http.Request
 
 // QueryApplicationsParams is parameters of queryApplications operation.
 type QueryApplicationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -13957,10 +14763,85 @@ func decodeQueryApplicationsParams(args [0]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// QueryDelegationsParams is parameters of queryDelegations operation.
+type QueryDelegationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackQueryDelegationsParams(packed middleware.Parameters) (params QueryDelegationsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeQueryDelegationsParams(args [0]string, argsEscaped bool, r *http.Request) (params QueryDelegationsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -14034,8 +14915,8 @@ func decodeQueryGrantsParams(args [0]string, argsEscaped bool, r *http.Request) 
 
 // QueryIdpsParams is parameters of queryIdps operation.
 type QueryIdpsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -14109,8 +14990,8 @@ func decodeQueryIdpsParams(args [0]string, argsEscaped bool, r *http.Request) (p
 
 // QuerySessionsParams is parameters of querySessions operation.
 type QuerySessionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -14360,8 +15241,8 @@ func decodeQueryUsersParams(args [0]string, argsEscaped bool, r *http.Request) (
 
 // RemoveProjectOriginParams is parameters of removeProjectOrigin operation.
 type RemoveProjectOriginParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -14442,8 +15323,8 @@ func decodeRemoveProjectOriginParams(args [1]string, argsEscaped bool, r *http.R
 
 // RemoveProjectPreviewParams is parameters of removeProjectPreview operation.
 type RemoveProjectPreviewParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -14515,6 +15396,495 @@ func decodeRemoveProjectPreviewParams(args [1]string, argsEscaped bool, r *http.
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RevokeDelegationParams is parameters of revokeDelegation operation.
+type RevokeDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+func unpackRevokeDelegationParams(packed middleware.Parameters) (params RevokeDelegationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "delegation_id",
+			In:   "path",
+		}
+		params.DelegationID = packed[key].(DelegationID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeRevokeDelegationParams(args [1]string, argsEscaped bool, r *http.Request) (params RevokeDelegationParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: delegation_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "delegation_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDelegationIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDelegationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DelegationID = DelegationID(paramsDotDelegationIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DelegationID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "delegation_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RevokeMyConsentParams is parameters of revokeMyConsent operation.
+type RevokeMyConsentParams struct {
+	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents` (`GET /users/me/consents`)
+	// lists.
+	ConsentID ConsentID
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+func unpackRevokeMyConsentParams(packed middleware.Parameters) (params RevokeMyConsentParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "consent_id",
+			In:   "path",
+		}
+		params.ConsentID = packed[key].(ConsentID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ProjectID = v.(OptProjectID)
+		}
+	}
+	return params
+}
+
+func decodeRevokeMyConsentParams(args [1]string, argsEscaped bool, r *http.Request) (params RevokeMyConsentParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: consent_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "consent_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotConsentIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotConsentIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ConsentID = ConsentID(paramsDotConsentIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ConsentID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "consent_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal ProjectID
+				if err := func() error {
+					var paramsDotProjectIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotProjectIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotProjectIDVal = ProjectID(paramsDotProjectIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID.SetTo(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ProjectID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RevokeMyConsentsParams is parameters of revokeMyConsents operation.
+type RevokeMyConsentsParams struct {
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+func unpackRevokeMyConsentsParams(packed middleware.Parameters) (params RevokeMyConsentsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ProjectID = v.(OptProjectID)
+		}
+	}
+	return params
+}
+
+func decodeRevokeMyConsentsParams(args [0]string, argsEscaped bool, r *http.Request) (params RevokeMyConsentsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal ProjectID
+				if err := func() error {
+					var paramsDotProjectIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotProjectIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotProjectIDVal = ProjectID(paramsDotProjectIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID.SetTo(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ProjectID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RevokeMyPersonalAccessTokenParams is parameters of revokeMyPersonalAccessToken operation.
+type RevokeMyPersonalAccessTokenParams struct {
+	// The personal access token's ID (`tkn_<opaque>`): the `id` that `createMyPersonalAccessToken`
+	// (`POST /users/me/personal_access_tokens`) returns or `listMyPersonalAccessTokens` lists.
+	PersonalAccessTokenID PersonalAccessTokenID
+}
+
+func unpackRevokeMyPersonalAccessTokenParams(packed middleware.Parameters) (params RevokeMyPersonalAccessTokenParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "personal_access_token_id",
+			In:   "path",
+		}
+		params.PersonalAccessTokenID = packed[key].(PersonalAccessTokenID)
+	}
+	return params
+}
+
+func decodeRevokeMyPersonalAccessTokenParams(args [1]string, argsEscaped bool, r *http.Request) (params RevokeMyPersonalAccessTokenParams, _ error) {
+	// Decode path: personal_access_token_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "personal_access_token_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPersonalAccessTokenIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPersonalAccessTokenIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PersonalAccessTokenID = PersonalAccessTokenID(paramsDotPersonalAccessTokenIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PersonalAccessTokenID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "personal_access_token_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -14620,8 +15990,8 @@ func decodeRevokeMySessionParams(args [0]string, argsEscaped bool, r *http.Reque
 
 // RevokeReleaseParams is parameters of revokeRelease operation.
 type RevokeReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
@@ -14845,10 +16215,92 @@ func decodeRevokeSessionParams(args [1]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// RevokeUserConsentsParams is parameters of revokeUserConsents operation.
+type RevokeUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+}
+
+func unpackRevokeUserConsentsParams(packed middleware.Parameters) (params RevokeUserConsentsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(UserID)
+	}
+	return params
+}
+
+func decodeRevokeUserConsentsParams(args [1]string, argsEscaped bool, r *http.Request) (params RevokeUserConsentsParams, _ error) {
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotUserIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUserIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserID = UserID(paramsDotUserIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.UserID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
 type RollbackDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
@@ -14983,6 +16435,135 @@ func decodeRollbackDeploymentParams(args [1]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "deployment_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.
+type RotateApplicationClientSecretParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	ApplicationID string
+}
+
+func unpackRotateApplicationClientSecretParams(packed middleware.Parameters) (params RotateApplicationClientSecretParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "query",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "application_id",
+			In:   "path",
+		}
+		params.ApplicationID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeRotateApplicationClientSecretParams(args [1]string, argsEscaped bool, r *http.Request) (params RotateApplicationClientSecretParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: project_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode path: application_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "application_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ApplicationID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "application_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -15215,8 +16796,8 @@ func decodeSetUserPasswordParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // SetVariablesParams is parameters of setVariables operation.
 type SetVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create`
+	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
@@ -15357,17 +16938,11 @@ func decodeSetVariablesParams(args [0]string, argsEscaped bool, r *http.Request)
 
 // SubmitFlowStepParams is parameters of submitFlowStep operation.
 type SubmitFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Used to look up the
-	// correct flow state from the encrypted cookie, which can hold multiple concurrent flows. May change
-	// between responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
 	FlowID string
-	// Encrypted flow state cookie set by `POST /flows` or the previous `POST /flows/{flow_id}/submit`. The
-	// cookie holds the sealed state of one flow; the `{flow_id}` path parameter must name that flow, any
-	// other id is refused.
-	//
-	// Browsers send this automatically; non-browser clients must capture the `Set-Cookie` header and
-	// resend it.
-	Zflow string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
 	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
 	// as well: `return_target` must be on this origin, and the callback route is built under it (see
@@ -15386,13 +16961,6 @@ func unpackSubmitFlowStepParams(packed middleware.Parameters) (params SubmitFlow
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "_zflow",
-			In:   "cookie",
-		}
-		params.Zflow = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
 			Name: "Origin",
 			In:   "header",
 		}
@@ -15405,7 +16973,6 @@ func unpackSubmitFlowStepParams(packed middleware.Parameters) (params SubmitFlow
 
 func decodeSubmitFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) (params SubmitFlowStepParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
-	c := uri.NewCookieDecoder(r)
 	// Decode path: flow_id.
 	if err := func() error {
 		param := args[0]
@@ -15448,40 +17015,6 @@ func decodeSubmitFlowStepParams(args [1]string, argsEscaped bool, r *http.Reques
 		return params, &ogenerrors.DecodeParamError{
 			Name: "flow_id",
 			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode cookie: _zflow.
-	if err := func() error {
-		cfg := uri.CookieParameterDecodingConfig{
-			Name:    "_zflow",
-			Explode: true,
-		}
-		if err := c.HasParam(cfg); err == nil {
-			if err := c.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Zflow = c
-				return nil
-			}); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "_zflow",
-			In:   "cookie",
 			Err:  err,
 		}
 	}
@@ -15625,8 +17158,8 @@ func decodeUpdateMyUserParams(args [0]string, argsEscaped bool, r *http.Request)
 
 // UpdateProjectParams is parameters of updateProject operation.
 type UpdateProjectParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
-	// prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 

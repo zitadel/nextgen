@@ -153,3 +153,13 @@ func TestIsServerFault(t *testing.T) {
 	assert.True(t, domain.IsServerFault(fmt.Errorf("read: %w", domain.ErrFailedToDecryptVariable(nil))), "a wrapped server fault")
 	assert.False(t, domain.IsServerFault(domain.ErrAuthAttemptNotFound()), "a client error")
 }
+
+// errors.Is on a domain error whose details hold a map calls its Is method
+// rather than comparing with ==, which would panic.
+func TestError_isWithMapDetails(t *testing.T) {
+	err := domain.ErrRequestInvalid().WithDetails(map[string][]string{"a": {"b"}})
+
+	assert.NotPanics(t, func() {
+		assert.ErrorIs(t, err, domain.ErrRequestInvalid())
+	})
+}

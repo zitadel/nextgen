@@ -65,24 +65,55 @@ function clearOverlays(): void {
 }
 
 /**
+ * The worker of the running test file, and how many test APIs hold it.
+ *
+ * Vitest gives every API made with `test.extend` its own copy of a file fixture, so a file that
+ * mixes `it` with an extended `it` would start a second worker. Both intercept requests, and the
+ * one that answers keeps the handlers of whichever test last reset it, so a test's own setup, such
+ * as a refused session read, would never reach its request. A module is loaded once per test file,
+ * so every copy of the fixture shares this worker instead.
+ */
+const file: { worker: Promise<SetupWorker> | undefined; holders: number } = {
+  worker: undefined,
+  holders: 0,
+};
+
+/**
+ * Starts a worker that lets Vite's own module requests through and rejects every other request the
+ * mock does not serve.
+ *
+ * @returns The started `msw/browser` worker.
+ */
+async function startWorker(): Promise<SetupWorker> {
+  const worker = setupWorker();
+  await worker.start({
+    onUnhandledRequest: (request, print) => {
+      if (DEV_SERVER_MODULES.test(new URL(request.url).pathname)) {
+        return;
+      }
+      print.error();
+    },
+    quiet: true,
+  });
+  return worker;
+}
+
+/**
  * `test` extended with the `worker` (per file) and `mock` (per test) fixtures.
  */
 export const test = base.extend<MockFixtures & MockFileFixtures>({
   worker: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
-      const worker = setupWorker();
-      await worker.start({
-        onUnhandledRequest: (request, print) => {
-          if (DEV_SERVER_MODULES.test(new URL(request.url).pathname)) {
-            return;
-          }
-          print.error();
-        },
-        quiet: true,
-      });
+      file.worker ??= startWorker();
+      file.holders += 1;
+      const worker = await file.worker;
       await use(worker);
-      worker.stop();
+      file.holders -= 1;
+      if (file.holders === 0) {
+        worker.stop();
+        file.worker = undefined;
+      }
     },
     { auto: true, scope: "file" },
   ],

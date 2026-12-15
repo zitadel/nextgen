@@ -1,0 +1,18 @@
+{
+  "title": "Hooks",
+  "pages": [
+    "inject-session",
+    "inject-user",
+    "inject-my-profile",
+    "inject-my-user-schema",
+    "inject-my-session-details",
+    "inject-my-sessions",
+    "inject-my-passkeys",
+    "inject-my-identity-links",
+    "inject-my-consents",
+    "inject-my-password-state",
+    "inject-my-access-tokens",
+    "inject-my-teams",
+    "inject-my-projects"
+  ]
+}

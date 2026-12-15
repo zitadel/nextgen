@@ -9,3 +9,12 @@ properties:
   client_id:
     type: string
     description: The client the token was issued to, for a token an authorization code or a refresh token was exchanged for. No other token has it.
+  type:
+    type: string
+    enum:
+      - personal_access_token
+    description: The kind of token, for a personal access token. No other token has it.
+  expires_at:
+    type: string
+    format: date-time
+    description: When a personal access token stops working. No other token has it.

@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -39,11 +41,21 @@ type KeyService interface {
 // ---- Implementation -------------------------------------------------------------
 
 type keyService struct {
-	db                    *DB
-	masterKeys            domain.MasterKeys
-	crypterCache          cache.Cache[CrypterCacheKey, op.Crypto]
-	signingKeyCache       cache.Cache[SigningKeyCacheKey, domain.SigningKey]
-	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+	db                        *DB
+	masterKeys                domain.MasterKeys
+	crypterCache              cache.Cache[CrypterCacheKey, op.Crypto]
+	projectEncryptionKeyCache cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]
+	signingKeyCache           cache.Cache[SigningKeyCacheKey, domain.SigningKey]
+	publicSigningKeyCache     cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+}
+
+// KeyServiceOption configures a KeyService.
+type KeyServiceOption func(*keyService)
+
+// WithProjectEncryptionKeyCache caches each project's active encryption key
+// per purpose, avoiding a database lookup on every GetProjectCrypter call.
+func WithProjectEncryptionKeyCache(c cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]) KeyServiceOption {
+	return func(s *keyService) { s.projectEncryptionKeyCache = c }
 }
 
 func NewKeyService(
@@ -52,19 +64,30 @@ func NewKeyService(
 	crypterCache cache.Cache[CrypterCacheKey, op.Crypto],
 	signingKeyCache cache.Cache[SigningKeyCacheKey, domain.SigningKey],
 	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey],
+	opts ...KeyServiceOption,
 ) KeyService {
-	return &keyService{
-		db:                    db,
-		masterKeys:            masterKeys,
-		crypterCache:          crypterCache,
-		signingKeyCache:       signingKeyCache,
-		publicSigningKeyCache: publicSigningKeyCache,
+	s := &keyService{
+		db:                        db,
+		masterKeys:                masterKeys,
+		crypterCache:              crypterCache,
+		projectEncryptionKeyCache: cache.Disabled[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]{},
+		signingKeyCache:           signingKeyCache,
+		publicSigningKeyCache:     publicSigningKeyCache,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 type CrypterCacheKey struct {
 	KeyID     string
 	Algorithm jose.ContentEncryption
+}
+
+type ProjectEncryptionKeyCacheKey struct {
+	ProjectID string
+	Purpose   domain.EncryptionKeyPurpose
 }
 
 type SigningKeyCacheKey struct {
@@ -139,6 +162,13 @@ func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID stri
 	ctx, end := startSpan(ctx, "KeyService.GetProjectEncryptionKey")
 	defer end(&err)
 
+	cacheKey := ProjectEncryptionKeyCacheKey{ProjectID: projectID, Purpose: purpose}
+	cachedKey, ok := s.projectEncryptionKeyCache.Get(cacheKey)
+	setCacheHit(ctx, ok)
+	if ok {
+		return new(cachedKey), nil
+	}
+
 	key, err := s.db.Statements().GetEncryptionKey(ctx, database.And(
 		database.Equal(database.Col(domain.EncryptionKeyFieldProjectID), projectID),
 		database.Equal(database.Col(domain.EncryptionKeyFieldState), domain.KeyStateActive),
@@ -150,6 +180,8 @@ func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID stri
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
 	}
+
+	s.projectEncryptionKeyCache.Add(cacheKey, *key)
 	return key, nil
 }
 
@@ -398,6 +430,7 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 	}
 
 	var errs []error
+	rewrapped := 0
 
 	for key, err := range keys.Iterate(func(cursor []byte) (*database.ListResult[*domain.EncryptionKey], error) {
 		opts.Pagination.Cursor = cursor
@@ -418,8 +451,18 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 
 		masterKey := s.masterKeys.GetByKeyID(jweHeader.KeyID)
 		if masterKey == nil {
-			// the key is wrapped by a project KEK rather than a master key, so
-			// master key rotation does not touch it
+			if key.Purpose != domain.EncryptionKeyPurposeKEK || key.IsRemoved() {
+				// the key is wrapped by a project KEK rather than a master key,
+				// so master key rotation does not touch it
+				continue
+			}
+			// A project KEK is always wrapped by a master key. One that none
+			// of the configured master keys wrapped is left behind by this
+			// scan, so it must not end in the "done" line an operator waits
+			// for before removing the key being rotated out.
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("project KEK %s is wrapped by master key %q, which is not configured", key.ID, jweHeader.KeyID)).
+				WithMessage("failed to migrate key").
+				WithDetails(map[string]any{"keyID": key.ID, "masterKeyID": jweHeader.KeyID}))
 			continue
 		}
 
@@ -439,11 +482,14 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 			errs = append(errs, domain.ErrInternal(err).WithMessage("failed to save migrated key to the database"))
 			continue
 		}
+		rewrapped++
 	}
 
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	logger.Debug("master key migration done")
+	// Info, not Debug: an operator waits for this line before removing the
+	// master key being rotated out.
+	logger.Info("master key migration done", slog.Int("rewrapped", rewrapped))
 	return nil
 }

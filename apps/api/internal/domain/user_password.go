@@ -45,7 +45,7 @@ func ErrUserPasswordHashingBusy() Error {
 func ErrUserPasswordPolicyViolation(violations map[string]any) Error {
 	var details any
 	if violations != nil {
-		details = PolicyDenialDetails{Operation: string(EventTypeAuthFactorPasswordSet), Violations: violations}
+		details = PolicyDenialDetails{Policy: PolicyPassword, Operation: OperationPasswordSet, Violations: violations}
 	}
 	return newError("user.password_policy_violation", "The password does not meet the password policy.", details, nil)
 }

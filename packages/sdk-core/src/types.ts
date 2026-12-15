@@ -316,6 +316,34 @@ export interface ZitadelFlowErrorDetail {
 }
 
 /**
+ * Payload of the `zitadel-session-error` event: loading the identity
+ * (`phase: "load"`) or signing out (`phase: "signout"`) failed with something
+ * other than the backend's no-session answer, such as a 5xx, a network error,
+ * a gateway's page or a body that is not a session. The session may well be
+ * fine, so the widget keeps its surface and shows `message`. `status` is set
+ * when a response came back, and `code` when it carried the backend's error
+ * code.
+ */
+export interface ZitadelSessionErrorDetail {
+  /**
+   * The HTTP status of the response, when one came back.
+   */
+  readonly status?: number;
+  /**
+   * The backend's error code, when the response carried one.
+   */
+  readonly code?: string;
+  /**
+   * The message the widget shows for the failure.
+   */
+  readonly message: string;
+  /**
+   * Whether loading the session (`"load"`) or signing out (`"signout"`) failed.
+   */
+  readonly phase: "load" | "signout";
+}
+
+/**
  * The payload of the `zitadel-signout` event.
  *
  * The `<zitadel-logout>` and `<zitadel-session>` widgets fire the event once the session has been
@@ -373,6 +401,7 @@ export interface ZitadelLoginEventMap {
  */
 export interface ZitadelLogoutEventMap {
   "zitadel-signout": ZitadelSignoutDetail;
+  "zitadel-session-error": ZitadelSessionErrorDetail;
 }
 
 /**
@@ -385,6 +414,7 @@ export interface ZitadelLogoutEventMap {
  */
 export interface ZitadelSessionEventMap {
   "zitadel-signout": ZitadelSignoutDetail;
+  "zitadel-session-error": ZitadelSessionErrorDetail;
 }
 
 /**
@@ -411,6 +441,7 @@ export const ZITADEL_LOGIN_EVENT_HANDLERS = {
  */
 export const ZITADEL_LOGOUT_EVENT_HANDLERS = {
   "zitadel-signout": "onSignout",
+  "zitadel-session-error": "onSessionError",
 } as const satisfies Record<keyof ZitadelLogoutEventMap, `on${string}`>;
 
 /**
@@ -420,6 +451,7 @@ export const ZITADEL_LOGOUT_EVENT_HANDLERS = {
  */
 export const ZITADEL_SESSION_EVENT_HANDLERS = {
   "zitadel-signout": "onSignout",
+  "zitadel-session-error": "onSessionError",
 } as const satisfies Record<keyof ZitadelSessionEventMap, `on${string}`>;
 
 /**

@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -373,8 +373,26 @@ func TestTeamStatements_Deactivate_CascadesMembershipsAndOwnedUsers(t *testing.T
 			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), membership))
 		}
 
-		_, err := d.stmts.DeactivateTeam(t.Context(), projectID, ownerTeamID)
+		deactivation, err := d.stmts.DeactivateTeamCascade(t.Context(), projectID, ownerTeamID)
 		require.NoError(t, err)
+		require.NotNil(t, deactivation)
+		// What it reports is what it changed, each row once.
+		type member struct{ team, user string }
+		var removed []member
+		for _, m := range deactivation.RemovedMemberships {
+			removed = append(removed, member{m.TeamID, m.UserID})
+		}
+		assert.ElementsMatch(t, []member{
+			{ownerTeamID, selfOwned.ID},
+			{ownerTeamID, teamOwned.ID},
+			{otherTeamID, teamOwned.ID},
+		}, removed)
+		assert.Equal(t, []string{teamOwned.ID}, deactivation.DeactivatedUserIDs)
+
+		// A second deactivation changes nothing and reports nothing.
+		again, err := d.stmts.DeactivateTeamCascade(t.Context(), projectID, ownerTeamID)
+		require.NoError(t, err)
+		assert.Nil(t, again)
 
 		userStatus := func(userID string) domain.UserStatus {
 			user, err := d.stmts.GetUser(t.Context(),
@@ -396,6 +414,29 @@ func TestTeamStatements_Deactivate_CascadesMembershipsAndOwnedUsers(t *testing.T
 			assert.Equal(t, domain.MembershipStatusRemoved, stored.Status,
 				"membership team=%s user=%s", membership.TeamID, membership.UserID)
 		}
+	})
+}
+
+// LockUserAccess reads the sessions a user's delete removes with them and the
+// memberships that are not removed already.
+func TestUserStatements_LockUserAccess(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		teamID, leftTeamID := uniqueTeamID(t), uniqueTeamID(t)
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, leftTeamID)))
+		user := newTestUser(t, projectID, schemaURL, "usr-lock-"+teamID, "lock@example.com", "Lock")
+		require.NoError(t, d.stmts.CreateUser(t.Context(), user))
+		require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{ProjectID: projectID, TeamID: teamID, UserID: user.ID, Status: domain.MembershipStatusActive}))
+		require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{ProjectID: projectID, TeamID: leftTeamID, UserID: user.ID, Status: domain.MembershipStatusRemoved}))
+
+		session := createUserBoundSession(t, d.stmts, projectID, user.ID)
+		createAnonymousSession(t, d.stmts, projectID) // another's, not read
+
+		access, err := d.stmts.LockUserAccess(t.Context(), projectID, user.ID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{session.ID}, access.SessionIDs)
+		assert.Equal(t, []string{teamID}, access.TeamIDs)
 	})
 }
 

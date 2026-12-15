@@ -1,16 +1,20 @@
 title: PublishPolicyRequest
 description: |
-  One publish of the project's policy for an operation. `operation` selects
-  the operation's template, and `config` sets that template's settings. A
+  One publish of a policy of the project. `policy` selects
+  the template, and `config` sets that template's settings. A
   setting left out is off, and `{}` switches every rule off. The policy catalog
-  lists the settings each operation accepts.
+  lists the settings each policy accepts.
 oneOf:
+  - $ref: authentication-policy-input.yaml
   - $ref: client-admit-policy-input.yaml
+  - $ref: factor-enrollment-policy-input.yaml
   - $ref: password-set-policy-input.yaml
   - $ref: user-create-policy-input.yaml
 discriminator:
-  propertyName: operation
+  propertyName: policy
   mapping:
-    auth.client.admit: client-admit-policy-input.yaml
-    auth.factor.password.set: password-set-policy-input.yaml
-    user.create: user-create-policy-input.yaml
+    authentication: authentication-policy-input.yaml
+    client_admission: client-admit-policy-input.yaml
+    factor_enrollment: factor-enrollment-policy-input.yaml
+    password: password-set-policy-input.yaml
+    sign_up: user-create-policy-input.yaml

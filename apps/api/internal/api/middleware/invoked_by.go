@@ -1,6 +1,10 @@
 package middleware
 
-import "context"
+import (
+	"context"
+
+	"github.com/zitadel/nextgen/internal/domain"
+)
 
 // InvokedByMCP names the MCP endpoint as what invoked a request: a tool call
 // it replays in-process as the operation's own request, for its caller
@@ -22,4 +26,19 @@ func WithInvokedBy(ctx context.Context, invoker string) context.Context {
 func InvokedByFromContext(ctx context.Context) string {
 	invoker, _ := ctx.Value(invokedByKey{}).(string)
 	return invoker
+}
+
+type mcpCallKey struct{}
+
+// WithMCPCall records on ctx the MCP client behind a tool call the endpoint
+// makes, for the request's event. Like the invoker, it is a context value
+// that no header sets.
+func WithMCPCall(ctx context.Context, call domain.EventMCPMetadata) context.Context {
+	return context.WithValue(ctx, mcpCallKey{}, call)
+}
+
+// MCPCallFromContext is the client WithMCPCall recorded on ctx, if any.
+func MCPCallFromContext(ctx context.Context) (domain.EventMCPMetadata, bool) {
+	call, ok := ctx.Value(mcpCallKey{}).(domain.EventMCPMetadata)
+	return call, ok
 }

@@ -20,6 +20,9 @@ export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Accedi",
   "identifier.description": "Inserisci la tua e-mail per continuare",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "Continua su {client}",
   "identifier.description.custom_identifier": "Inserisci i tuoi dati per continuare",
   "identifier.field.email": "E-mail",
   "identifier.field.email.placeholder": "tu@esempio.com",
@@ -43,6 +46,7 @@ export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Crea il tuo account",
   "choose-register.description": "Scegli come registrarti",
+  "choose-register.description.client": "Continua su {client}",
   "choose-register.action.register-with-password": "Registrati con password",
   "choose-register.action.register-with-passkey": "Registrati con passkey",
 
@@ -120,16 +124,11 @@ export const it: Locale = {
   "consent.resource": "Chiede l'accesso a",
   "consent.scopes": "Autorizzazioni",
   "consent.no_scopes": "Nient'altro che farti accedere.",
-  "consent.presets": "Scelta rapida",
-  "consent.preset.read_only": "Solo lettura",
-  "consent.preset.everything": "Tutto ciò che è richiesto",
-  "consent.change": "Modifica",
-  "consent.granted": "{granted} di {requested} autorizzazioni",
-  "consent.granted.none": "Nessuna autorizzazione",
-  "consent.granted.stay_connected": "Restare connesso",
-  "consent.granted.view": "Visualizzare: {groups}",
-  "consent.granted.edit": "Modificare: {groups}",
-  "consent.granted.delete": "Eliminare: {groups}",
+  "consent.access.read": "Vedere",
+  "consent.access.change": "Creare e modificare",
+  "consent.access.delete": "Eliminare",
+  "consent.count": "{granted} di {requested}",
+  "consent.details": "Mostra dettagli",
   "consent.required": "Seleziona almeno un permesso per consentire, oppure rifiuta.",
   "consent.offline_hint": "Togli la spunta per accedere di nuovo ogni volta che l'accesso scade.",
   "consent.scope.offline_access": "Restare connesso fino al termine della sessione",
@@ -158,6 +157,7 @@ export const it: Locale = {
   "register.title": "Crea il tuo account",
   // Vuoto per design — la scheda di registrazione non ha sottotitolo.
   "register.description": "Inserisci i tuoi dati per iniziare",
+  "register.description.client": "Continua su {client}",
   "register.field.email": "E-mail",
   "register.field.email.placeholder": "tu@esempio.com",
   "register.field.password": "Password",
@@ -189,6 +189,20 @@ export const it: Locale = {
   "passkey-first.description": "Usa la tua passkey per continuare",
   "passkey-first.action.passkey": "Continua con passkey",
   "passkey-first.action.email_fallback": "Accedi in un altro modo",
+
+  // --- Step: passkey (dopo la password nel preset password-passkey) ---
+  "passkey.title": "Continua con una passkey",
+  "passkey.description": "Usa la tua passkey o creane una per questo account",
+  "passkey.action.passkey": "Usa una passkey",
+  "passkey.action.passkey_register": "Crea una passkey",
+  "passkey.action.skip": "Salta per ora",
+
+  // --- Step: register-passkey (dopo la password alla registrazione) ---
+  "register-passkey.title": "Configura una passkey",
+  "register-passkey.description":
+    "Accedi più velocemente la prossima volta con una passkey su questo dispositivo",
+  "register-passkey.action.passkey_register": "Crea una passkey",
+  "register-passkey.action.skip": "Salta per ora",
 
   // --- Recupero password ---
   "recover.title": "Controlla la tua e-mail",
@@ -226,7 +240,7 @@ export const it: Locale = {
   "passkey.pending.status": "In attesa della tua passkey…",
 
   // --- Errori passkey ---
-  "error.passkey_cancelled": "La richiesta della passkey è stata chiusa prima del completamento.",
+  "error.passkey_cancelled": "Autenticazione con passkey non riuscita.",
   "error.passkey_timeout": "La richiesta della passkey è scaduta. Riprova.",
   "error.passkey_not_registered": "Questa passkey non è registrata. Accedi in un altro modo.",
   "error.passkey_setup_failed": "La registrazione della passkey non è stata completata. Riprova.",
@@ -236,6 +250,8 @@ export const it: Locale = {
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",
+  "error.flow_cookie_missing":
+    "Non è stato possibile proseguire l'accesso perché questo browser non ha inviato il cookie di accesso. Ricarica la pagina oppure apri la pagina di accesso in una scheda a parte. Se continua a succedere, consenti i cookie per questo sito.",
   "error.passkey_registration_invalid":
     "Non è stato possibile verificare la nuova passkey. Riprova a registrarla.",
   "error.sso_user_schema_mismatch":
@@ -281,11 +297,14 @@ export const it: Locale = {
   "error.field_min_length": "{0} è troppo corto.",
   "error.field_max_length": "{0} è troppo lungo.",
   "error.field_min_length_value": "{0} deve contenere almeno {1} caratteri.",
+  "error.field_min_length_value.one": "{0} deve contenere almeno {1} carattere.",
   "error.field_max_length_value": "{0} può contenere al massimo {1} caratteri.",
+  "error.field_max_length_value.one": "{0} può contenere al massimo {1} carattere.",
   "error.field_invalid": "Controlla {0}.",
 
   // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) ---
   "hint.field_min_length": "Almeno {0} caratteri.",
+  "hint.field_min_length.one": "Almeno {0} carattere.",
 
   // --- Alert a livello di modulo ---
   "error.sign_in_server.title": "Non è stato possibile completare l'accesso.",

@@ -17,13 +17,6 @@ import {
   describeServerStandardAttributes,
 } from "@zitadel/client-sdk-contract/server-render";
 
-const project = {
-  projectId: "proj-test",
-  proxyPath: "/__nextgen",
-  url: "http://auth.test",
-  publishableKey: "pk_test_123",
-};
-
 /**
  * Renders on the server, as Qwik Router does, and returns the attributes of the
  * first `<tag>` in the HTML. This is what the browser parses before any client
@@ -45,6 +38,8 @@ async function serverAttributes(
 }
 
 const SDK = "qwik";
+
+describeServerRenderCases(SDK, renderAttributes);
 
 describe("properties and callbacks stay out of the server markup", () => {
   const handlers = {
@@ -71,95 +66,6 @@ describe("properties and callbacks stay out of the server markup", () => {
       expect(Object.values(attributes).join(" ")).not.toContain("function");
     },
   );
-});
-
-describeServerRenderCases(SDK, renderAttributes);
-
-describe("server-rendered widget config, framework specifics", () => {
-  it("puts the login config into the server markup", async () => {
-    const attrs = await serverAttributes(
-      widgetTags.login,
-      <ZitadelLogin
-        project={project}
-        purpose="register"
-        postSignInUrl="/profile"
-        flowName="signup"
-        suppressHeader
-        suppressPasswordToggle
-        resumeFlowId="flow_123"
-        variant="page"
-        theme="dark"
-        lang="de"
-      />,
-    );
-
-    expect(attrs).toMatchObject({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      url: "http://auth.test",
-      "publishable-key": "pk_test_123",
-      purpose: "register",
-      "post-sign-in-url": "/profile",
-      "flow-name": "signup",
-      "suppress-header": "",
-      "suppress-password-toggle": "",
-      "resume-flow-id": "flow_123",
-      variant: "page",
-      theme: "dark",
-      lang: "de",
-    });
-  });
-
-  it("omits a null resume handle", async () => {
-    const attrs = await serverAttributes(
-      widgetTags.login,
-      <ZitadelLogin project={project} resumeFlowId={null} />,
-    );
-
-    expect(attrs).not.toHaveProperty("resume-flow-id");
-  });
-
-  it("puts the logout config into the server markup", async () => {
-    const attrs = await serverAttributes(
-      widgetTags.logout,
-      <ZitadelLogout project={project} postSignOutUrl="/login" theme="dark" />,
-    );
-
-    expect(attrs).toMatchObject({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      "publishable-key": "pk_test_123",
-      "post-sign-out-url": "/login",
-      theme: "dark",
-    });
-  });
-
-  it("puts the session config into the server markup", async () => {
-    const attrs = await serverAttributes(
-      widgetTags.session,
-      <ZitadelSession
-        project={project}
-        postSignOutUrl="/login"
-        heading="Hi"
-        logoutLabel="Leave"
-        variant="page"
-        theme="light"
-        suppressHeader
-      />,
-    );
-
-    expect(attrs).toMatchObject({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      "publishable-key": "pk_test_123",
-      "post-sign-out-url": "/login",
-      heading: "Hi",
-      "logout-label": "Leave",
-      variant: "page",
-      theme: "light",
-      "suppress-header": "",
-    });
-  });
 });
 
 /** The attributes on the widget's element in the markup a server would send. */

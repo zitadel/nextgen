@@ -72,7 +72,9 @@ describe("zitadel api ls", () => {
     ]);
 
     const rows = res.stdout.trim().split("\n");
-    expect(rows[0]?.split("\t")[0]).toBe("createSession");
+    // The first operation the filter matches, in the spec's order: a person's
+    // own sessions, under /users/me, come before /sessions.
+    expect(rows[0]?.split("\t")[0]).toBe("listMySessions");
     expect(res.stdout).not.toContain("operations");
   });
 });

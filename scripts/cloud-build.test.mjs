@@ -37,7 +37,6 @@ function fixture() {
     "vercel.json",
     "apps/cloud/build-launcher.sh",
     "apps/cloud/deploy.sh",
-    "apps/cloud/install-go.sh",
     "apps/api/internal/build/info.go",
   ]) {
     write(root, file, readFileSync(join(repo, file)));
@@ -94,12 +93,13 @@ func main() {
   cloud.scripts.deploy = "echo deploy >> ../../calls && sh deploy.sh";
   write(root, "apps/cloud/package.json", JSON.stringify(cloud));
   write(root, ".gitignore", "node_modules\n.vercel\n.turbo\ndist\ncalls\n");
-  // Skip installation in the fixture; use real pnpm, Turbo and Go for the build.
+  // Skip installation in the fixture, the build command's `run install:cloud`
+  // included; use real pnpm, Turbo and Go for the build.
   write(
     root,
     "bin/pnpm",
     `#!${process.execPath}
-if (process.argv[2] === 'install') process.exit(0);
+if (process.argv[2] === 'install' || process.argv.includes('install:cloud')) process.exit(0);
 const [command, ...prefix] = ${JSON.stringify(realPnpm ? [realPnpm] : ["corepack", "pnpm"])};
 const result = require('node:child_process').spawnSync(command, [...prefix, ...process.argv.slice(2)], {env: process.env, stdio: 'inherit'});
 process.exit(result.status ?? 1);
@@ -127,7 +127,7 @@ function run(root, overrides = {}) {
   const [goos, goarch] = target.trim().split("\n");
   const command = JSON.parse(readFileSync(join(root, "vercel.json"))).services.server.buildCommand;
   return execFileSync("sh", ["-c", command], {
-    cwd: join(root, "apps/cloud"),
+    cwd: join(root, "apps/api"),
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
     env: {
@@ -140,6 +140,7 @@ function run(root, overrides = {}) {
       VERCEL: "1",
       VERCEL_GIT_COMMIT_REF: "feature",
       VERCEL_GIT_COMMIT_SHA: "first",
+      VERCEL_OUTPUT_FILE: join(root, "function"),
       GOOS: goos,
       GOARCH: goarch,
       GOFLAGS: "-x",
@@ -152,9 +153,7 @@ function run(root, overrides = {}) {
   });
 }
 function metadata(root) {
-  return execFileSync(join(root, "apps/cloud/dist/nextgen-launcher"), [], { encoding: "utf8" })
-    .trim()
-    .split("\n");
+  return execFileSync(join(root, "function"), [], { encoding: "utf8" }).trim().split("\n");
 }
 
 test("restored Go caches skip compilation, refresh metadata, still migrate, seed, deploy", async () => {

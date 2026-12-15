@@ -1,14 +1,21 @@
 get:
   operationId: listMyTeams
+  x-zitadel-self: true
   summary: List the teams I belong to
   description: |
     Lists the teams the signed-in user belongs to, ordered by team name.
 
     With `project_id`, the teams are listed only when the session belongs to
     that project.
+
+    A token issued for the person reads the teams too, when it carries
+    `team.read`. A project secret is no person: it is answered `401`, as
+    a request without a credential.
   tags:
     - Users
   security:
+    - oauth2:
+        - team.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../../components/parameters/limit.yaml
@@ -25,11 +32,8 @@ get:
           schema:
             $ref: ../../by_id/teams/list-user-teams-response.yaml
     '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
       description: The page token or limit was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
       description: Missing or invalid session token.
       content:
@@ -37,10 +41,24 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
-      description: The session belongs to a different project than `project_id`.
+      $ref: errors/listMyTeams-forbidden.yaml
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `team.read`.
+        Ask the person for it.
+    '404':
+      $ref: errors/listMyTeams-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
-            $ref: ../../../../components/schemas/errors/sess-project_mismatch.yaml
-    default:
-      $ref: listMyTeams-error-response.yaml
+            $ref: ../../../../components/error-details.yaml

@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
  * table, however it is run.
  *
  * A phase is `{ phase, ms, ok }`. prepare-app, a child process of the runner,
- * writes the phases of its CLI steps to `timings.json` in the lane's work dir;
+ * writes the phases of its steps to `timings.json` in the lane's work dir;
  * the runner adds them to the lane's own.
  */
 
@@ -18,24 +18,23 @@ import { readFile } from "node:fs/promises";
  *
  * - oidc-mock: starting the mock OIDC provider before prepare-app (framework
  *   lanes, when its binary is built).
- * - doctor, start, setup: prepare-app's CLI steps. doctor is the lane's first
- *   `npx`, so it includes installing the CLI into the lane's npm cache.
- * - drift: the managed-file drift probe (the fresh-app Next lane only).
- * - stop, install: the testkit lane stopping setup's instance, then installing
- *   the kit and Playwright into the app.
- * - app: the generated app's dev server, until it answers.
+ * - copy, install: prepare-app copying the framework's conformance app and
+ *   installing it from the journey registry.
+ * - doctor, start, project-create, deploy: prepare-app's CLI steps. doctor is
+ *   the lane's first `npx`, so it includes installing the CLI into the lane's
+ *   npm cache.
+ * - app: the app's dev server, until it answers.
  * - playwright: the lane's Playwright run.
  * - teardown: stopping the app and resetting the local runtime.
  */
 export const PHASES = [
   "oidc-mock",
+  "copy",
+  "install",
   "doctor",
   "start",
-  "setup",
-  "drift",
-  "stop",
-  "install",
-  "tests-add",
+  "project-create",
+  "deploy",
   "app",
   "playwright",
   "teardown",

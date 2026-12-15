@@ -28,7 +28,7 @@ func NewPolicyDecisionRecorder(cfg PolicyEventsConfig, pool Statementer[AllState
 // transaction: the caller gets the decision whether or not the event is
 // written. Without an instance there was no decision, and a selection that
 // was not validated records nothing.
-func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID string, subject decisionSubject, resolved ResolvedPolicy, decision policy.Decision) {
+func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID, operation string, subject decisionSubject, resolved ResolvedPolicy, decision policy.Decision) {
 	if r == nil || resolved.Instance == nil {
 		return
 	}
@@ -53,7 +53,7 @@ func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID s
 		EntityID:   resolved.PolicyID,
 		UserID:     r.existingUser(ctx, projectID, subject),
 		Payload: domain.PolicyDecisionPayload{
-			Operation:  resolved.Instance.Operation,
+			Operation:  operation,
 			RevisionID: resolved.RevisionID,
 			Violations: decision.Violations,
 		},
@@ -61,7 +61,7 @@ func (r *PolicyDecisionRecorder) recordDecision(ctx context.Context, projectID s
 	if err != nil {
 		slog.WarnContext(ctx, "policy decision event not written",
 			slog.String("project_id", projectID),
-			slog.String("operation", resolved.Instance.Operation),
+			slog.String("operation", operation),
 			slog.Any("error", err),
 		)
 	}

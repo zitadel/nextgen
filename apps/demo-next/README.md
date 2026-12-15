@@ -138,7 +138,7 @@ The demo imports the package from `dist/`, not source.
 
 **Login page** renders the `<zitadel-login>` web component, loaded through `@zitadel/sdk-next/client`, inside a client-only dynamic import to avoid SSR.
 
-**Admin page** calls `auth()` on the server to read the verified session and display the signed-in user's email, with the `<zitadel-logout>` component in the header.
+**Admin page** calls `getAuth()` on the server to read the verified session and display the signed-in user's email, with the `<zitadel-logout>` component in the header.
 
 **Login widget** (`src/app/login/widget.tsx`) dynamically imports `@zitadel/sdk-next/client` with `ssr: false` so custom elements register only in the browser. The app depends on `@zitadel/sdk-next` alone; the SDK owns the widget, API and design-token packages.
 

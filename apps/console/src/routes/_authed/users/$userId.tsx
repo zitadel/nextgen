@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/date";
 import { fetchUserDetail } from "@/features/users/api";
 import { UserAuthentication } from "@/features/users/components/user-authentication";
+import { UserPasskeys } from "@/features/users/components/user-passkeys";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { field } from "@/lib/record";
 import {
@@ -43,7 +44,7 @@ import { UserProfileCard } from "@/features/users/components/user-profile-card";
  * team and access relate).
  */
 export const Route = createFileRoute("/_authed/users/$userId")({
-  staticData: { scope: "project", resource: "user" },
+  staticData: { view: "details", scope: "project", resource: "user" },
   loaderDeps: projectScopeDeps,
   loader: ({ params, deps }) => fetchUserDetail(params.userId, requireProjectScope(deps.project)),
   component: UserDetail,
@@ -142,7 +143,7 @@ function UserDetail() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="authentication">
+        <TabsContent value="authentication" className={DETAIL_STACK}>
           <DetailSection
             title="Authentication"
             description={
@@ -152,11 +153,11 @@ function UserDetail() {
           >
             <UserAuthentication
               passwordSetAt={passwordSetAt}
-              passkeys={passkeys}
               identityLinks={identityLinks}
               idps={idps}
             />
           </DetailSection>
+          <UserPasskeys passkeys={passkeys} />
         </TabsContent>
       </Tabs>
     </Page>

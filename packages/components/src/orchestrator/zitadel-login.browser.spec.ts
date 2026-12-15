@@ -1073,7 +1073,7 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     const root = element.shadowRoot!;
 
     const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
-    expect(alert.textContent).toContain("The passkey prompt was closed before completing.");
+    expect(alert.textContent).toContain("Passkey authentication failed.");
     expect(root.querySelector("zl-passkey")).toBeNull();
     expect(
       stub.calls.filter((call) => call.init?.method === "POST" && call.url.includes("/submit")),
@@ -1096,7 +1096,7 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     (inner as HTMLButtonElement).click();
 
     const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
-    expect(alert.textContent).toContain("The passkey prompt was closed before completing.");
+    expect(alert.textContent).toContain("Passkey authentication failed.");
     expect(root.querySelector("zl-passkey")).toBeNull();
     expect(
       stub.calls.filter((call) => call.init?.method === "POST" && call.url.includes("/submit")),

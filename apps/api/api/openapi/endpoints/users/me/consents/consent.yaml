@@ -1,0 +1,55 @@
+type: object
+description: |
+  What the signed-in user consented to a client doing with an API: their
+  answer for each scope the client was offered, granted or declined.
+required:
+  - id
+  - client_id
+  - scopes
+  - declined_scopes
+  - created_at
+  - updated_at
+  - expires_at
+properties:
+  id:
+    $ref: ../../../../components/schemas/consent-id.yaml
+  client_id:
+    type: string
+    description: |
+      The client the user consented to: a client ID of an application, or the
+      URL of the client's metadata document.
+    example: https://agent.example.com/oauth/client-metadata.json
+  resource:
+    type: string
+    description: |
+      The API the consent is for, by the identifier the client's request named
+      as its `resource`. Absent when the request named none.
+    example: https://zitadel.example.com/api/v1
+  scopes:
+    type: array
+    description: The scopes the user granted.
+    items:
+      type: string
+    example: [user.read, offline_access]
+  declined_scopes:
+    type: array
+    description: |
+      The scopes the user was offered and left unticked. A client that asks
+      for no other scopes is answered without the consent step.
+    items:
+      type: string
+    example: [user.write]
+  created_at:
+    type: string
+    format: date-time
+    description: When the user first answered the client's consent step.
+  updated_at:
+    type: string
+    format: date-time
+    description: When the user last answered the client's consent step.
+  expires_at:
+    type: string
+    format: date-time
+    description: |
+      When the consent stops counting, 90 days after the user last answered
+      the step. The client is then asked again.

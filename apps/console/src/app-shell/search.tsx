@@ -16,7 +16,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { SIDEBAR_FIELD, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import type { ProjectRef } from "@/features/projects/model";
@@ -39,11 +39,11 @@ import {
 import { recentHits, rememberHit } from "@/features/search/recents";
 import { AddTeamSheet } from "@/features/teams/components/add-team-sheet";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
-import { cn } from "@/lib/utils";
 import { useRootSearch } from "@/features/platform/access";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
 import type { NavIcon } from "@/nav";
+import { cn } from "@/lib/utils";
 import {
   type NavItem,
   PROJECT_SETTINGS_PATH,
@@ -86,13 +86,10 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        variant="outline"
         tooltip="Search"
         onClick={onOpen}
         aria-keyshortcuts="Meta+K Control+K"
-        // A field, not a row: the card's fill and muted text, which hovering
-        // keeps, where a row would take the accent.
-        className="bg-card pr-1.5 text-muted-foreground hover:bg-card hover:text-muted-foreground"
+        className={SEARCH_FIELD}
       >
         <Search aria-hidden />
         <span className="truncate">Search…</span>
@@ -104,6 +101,9 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
     </SidebarMenuItem>
   );
 }
+
+/** The sidebar's field, in muted text that hovering keeps outside the rail. */
+const SEARCH_FIELD = `${SIDEBAR_FIELD} text-muted-foreground hover:text-muted-foreground group-data-[collapsible=icon]:hover:text-sidebar-accent-foreground`;
 
 /** The palette's open state plus the global ⌘K / Ctrl K toggle. */
 export function useSearchShortcut(): [boolean, (open: boolean) => void] {
@@ -175,6 +175,7 @@ const KIND = {
 const HIT_KIND: Record<SearchResultType, number> = {
   user: KIND.user,
   team: KIND.team,
+  application: KIND.configuration,
   schema: KIND.configuration,
   flow_definition: KIND.configuration,
   idp: KIND.configuration,
@@ -440,6 +441,12 @@ function SearchPalette({
           return navigate({ to: "/users/$userId", params: { userId: hit.id }, search });
         case "team":
           return navigate({ to: "/teams/$teamId", params: { teamId: hit.id }, search });
+        case "application":
+          return navigate({
+            to: "/applications/$applicationId",
+            params: { applicationId: hit.id },
+            search,
+          });
         case "schema":
           return navigate({ to: "/schemas/$schemaId", params: { schemaId: hit.id }, search });
         case "flow_definition":
@@ -570,6 +577,7 @@ function SearchPalette({
       ...actions,
       ...userResults,
       ...hitResults(others, "team"),
+      ...hitResults(others, "application"),
       ...hitResults(others, "schema"),
       ...hitResults(others, "flow_definition"),
       ...hitResults(others, "idp"),
@@ -744,6 +752,7 @@ const PROFILE = "Profile";
 const ROOT_PAGE: Record<SearchResultType, string> = {
   user: "Users",
   team: "Teams",
+  application: "Applications",
   schema: "User schemas",
   flow_definition: "Login flows",
   idp: "Authentication",
@@ -753,6 +762,7 @@ const ROOT_PAGE: Record<SearchResultType, string> = {
 const LIST_PATH: Record<SearchResultType, string> = {
   user: "/users",
   team: "/teams",
+  application: "/applications",
   schema: "/schemas",
   flow_definition: "/flow-definitions",
   idp: "/authentication",
@@ -806,7 +816,7 @@ const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(naviga
 
 /** 560px, 70px from the top rather than centred, so results grow downward. */
 const PALETTE =
-  "top-[70px] translate-y-0 gap-0 overflow-hidden rounded-lg border-border bg-popover p-0 sm:max-w-[560px]";
+  "top-[70px] translate-y-0 gap-0 overflow-hidden rounded-md border-border bg-popover p-0 sm:max-w-[560px]";
 
 /** Group captions: 11px uppercase, as the proposal draws them. */
 const GROUP =

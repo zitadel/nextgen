@@ -3,7 +3,27 @@
     ".": {
       "source": "src/index.tsx",
       "kind": "ui",
-      "extras": []
+      "session": {
+        "name": "useSession",
+        "why": "Qwik hooks are named use*, and useSession keeps the snapshot in a Qwik store that a browser-only visible task subscribes to."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "Qwik hooks are named use*, and useUser keeps the signed-in user in a Qwik store that a browser-only visible task subscribes to."
+      },
+      "extras": [
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
+      ]
     }
   }
 }

@@ -1,8 +1,9 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,11 +14,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
 )
+
+// ssoHumanUserSchemaURL is the id of the human-user revision enableSSO
+// publishes.
+const ssoHumanUserSchemaURL = helpers.BuiltinSchemaBaseURL + "/sso-human-user.json"
 
 // idpFixture is a project and a client holding that project's secret.
 type idpFixture struct {
@@ -38,6 +44,21 @@ func newIdpFixture(t *testing.T) idpFixture {
 		nil,
 		[]service.VariableToSet{{Name: "GOOGLE_CLIENT_SECRET", Value: "client-secret", IsSecret: true}}))
 	return idpFixture{project: project, client: client}
+}
+
+// enableSSO republishes the project's human-user schema with sso enabled: a
+// step may offer sso_providers only on such a schema.
+func (f idpFixture) enableSSO(t *testing.T) {
+	t.Helper()
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
+	authMethods, ok := doc["x-auth-methods"].(map[string]any)
+	require.True(t, ok, "the default human-user schema has no x-auth-methods object")
+	authMethods["sso"] = map[string]any{"enabled": true, "providers": []string{"google"}}
+	doc["$id"] = ssoHumanUserSchemaURL
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+	harness.CreateUserSchema(t, f.project, string(raw))
 }
 
 func (f idpFixture) projectID() api.ProjectID { return api.ProjectID(f.project.ID) }
@@ -181,8 +202,8 @@ func TestCreateIdp(t *testing.T) {
 		changed.SubjectClaim = api.NewOptString("oid")
 
 		resp := f.put(t, changed)
-		require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.PublishIdpBadRequest)
+		require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.ErrorDetails)
 		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionFieldImmutable(nil).Code), body.Code)
 		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
 
@@ -270,8 +291,8 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	for name, slug := range map[string]string{"create": "fresh", "revise": existing.Slug} {
 		t.Run(name, func(t *testing.T) {
 			resp := f.put(t, partial(slug))
-			require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.PublishIdpBadRequest)
+			require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+			body := resp.(*api.ErrorDetails)
 			assert.Equal(t, api.ErrorCode(domain.ErrIDPEndpointsPartial(nil).Code), body.Code)
 			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(body.Details.Value["details"]))
 		})
@@ -456,7 +477,7 @@ func TestIdpAccess(t *testing.T) {
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
 		require.IsType(t, &api.PublishIdpForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), denied.(*api.PublishIdpForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishIdpForbidden).Type))
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {

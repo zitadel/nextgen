@@ -272,6 +272,10 @@ conditions
 a required expiry, the token's owner as the event's actor, revocation, and
 never a client's identity. Where this document gives a client PATs, those
 conditions win.
+[ADR 095](../../adrs/095-personal-access-tokens.md) records them: a PAT
+belongs to a person homed in the platform project and acts as them, so the
+"belong to a principal" paragraph above and `sk_proj` and `sk_team` becoming
+PATs are not what was built.
 
 - A PAT acts with its owner's rights and ends with its owner.
 - Whoever may manage the owner manages its PATs: creates, lists, rotates and

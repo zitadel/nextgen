@@ -1,8 +1,10 @@
-import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
-import { appendFile, writeFile } from "node:fs/promises";
+import { execFileSync, spawn } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { once } from "node:events";
+import { appendFile, link, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { execa } from "execa";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { AppendedLog, BinaryLauncher } from "@/lib/server/local/internal/binary-launcher";
@@ -11,6 +13,7 @@ import { ManualClock } from "@tests/fixtures/clock";
 import type { Daemons } from "@tests/fixtures/daemon";
 import { it } from "@tests/fixtures";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const resolver = vi.hoisted(() => ({ missing: false }));
 
@@ -61,9 +64,22 @@ describe("local server binary helpers", () => {
     expect(command).toBe("/tmp/fake-nextgen-server");
     expect(args).toEqual(["--migrate"]);
     expect(runtime.command).toBe("/tmp/fake-nextgen-server --migrate");
-    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe(":8091");
+    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
     expect(options.env.NEXTGEN_SERVER_PUBLIC_BASE).toBe("http://localhost:8091");
     expect(runtime.env).toEqual({ injected: [] });
+  });
+
+  it("binds the server to loopback only, so no other machine can reach it", async ({ dir }) => {
+    vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+
+    await new BinaryLauncher({
+      cliVersion: "0.0.0-test",
+      dataDir: join(dir, "data"),
+      logPath: join(dir, "logs", "server.log"),
+    }).launch({ port: 8092, serverUrl: "http://localhost:8092" });
+
+    const [, , options] = vi.mocked(spawn).mock.calls[0] ?? [];
+    expect(options?.env?.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8092");
   });
 
   it("passes resolved project variables through the child environment, never argv", async ({
@@ -129,6 +145,84 @@ describe("local server binary helpers", () => {
     expect(args).toEqual(["--migrate"]);
   });
 
+  it("refuses a server log that is a link, so the server's output never lands in another file", async ({
+    dir,
+    other,
+  }) => {
+    vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+    await mkdir(join(dir, "logs"));
+    await writeFile(join(other, "id_rsa"), "outside");
+    await symlink(join(other, "id_rsa"), join(dir, "logs", "server.log"));
+
+    const error = await rejectionOf(() => {
+      return new BinaryLauncher({
+        cliVersion: "0.0.0-test",
+        dataDir: join(dir, "data"),
+        logPath: join(dir, "logs", "server.log"),
+      }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+    });
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ code: "ELINK" });
+    expect(readFileSync(join(other, "id_rsa"), "utf8")).toBe("outside");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a server log that is a named pipe instead of waiting for a reader",
+    async ({ dir }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+      await mkdir(join(dir, "logs"));
+      await execa("mkfifo", [join(dir, "logs", "server.log")]);
+
+      const error = await rejectionOf(() => {
+        return new BinaryLauncher({
+          cliVersion: "0.0.0-test",
+          dataDir: join(dir, "data"),
+          logPath: join(dir, "logs", "server.log"),
+        }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+      });
+
+      expect(error).toMatchObject({ code: "ENOTFILE" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a server log that has another name, so the server's output never lands in another file",
+    async ({ dir, other }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+      await mkdir(join(dir, "logs"));
+      await writeFile(join(other, "id_rsa"), "outside");
+      await link(join(other, "id_rsa"), join(dir, "logs", "server.log"));
+
+      const error = await rejectionOf(() => {
+        return new BinaryLauncher({
+          cliVersion: "0.0.0-test",
+          dataDir: join(dir, "data"),
+          logPath: join(dir, "logs", "server.log"),
+        }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+      });
+
+      expect(error).toMatchObject({ code: "ENOTFILE" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "makes an existing server log readable by its owner only",
+    async ({ dir }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+      await mkdir(join(dir, "logs"));
+      await writeFile(join(dir, "logs", "server.log"), "", { mode: 0o644 });
+
+      await new BinaryLauncher({
+        cliVersion: "0.0.0-test",
+        dataDir: join(dir, "data"),
+        logPath: join(dir, "logs", "server.log"),
+      }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+
+      expect((await stat(join(dir, "logs", "server.log"))).mode & 0o777).toBe(0o600);
+    },
+  );
+
   it("reports a server binary that cannot be run instead of crashing", async ({ dir }) => {
     const { EventEmitter } = await import("node:events");
     vi.mocked(spawn).mockImplementationOnce((() => {
@@ -153,18 +247,19 @@ describe("local server binary helpers", () => {
   it("recognises its server when the process list cuts long commands short", async ({ daemon }) => {
     vi.stubEnv("COLUMNS", "40");
     const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+    const record = aBinaryRecord();
     const child = real.spawn(
       process.execPath,
       ["-e", "setTimeout(() => undefined, 30000)", `${"x".repeat(120)}/nextgen`],
-      { stdio: "ignore" },
+      { stdio: "ignore", env: { ...process.env, NEXTGEN_SERVER_DATA_DIR: record.data_dir } },
     );
     daemon.adopt(child.pid ?? 0);
-    const record = aBinaryRecord({ pid: child.pid ?? 0 });
 
     await expect(
-      new BinaryLauncher({ cliVersion: "0.0.0-test", dataDir: "/d", logPath: "/l" }).isAlive(
-        record,
-      ),
+      new BinaryLauncher({ cliVersion: "0.0.0-test", dataDir: "/d", logPath: "/l" }).isAlive({
+        ...record,
+        pid: child.pid ?? 0,
+      }),
     ).resolves.toBe(true);
   });
 
@@ -232,6 +327,107 @@ describe("local server binary helpers", () => {
       await expect(
         launcher.isAlive(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
       ).resolves.toBe(false);
+    });
+
+    /**
+     * A process that is no server: it names no data directory in its environment.
+     *
+     * @param daemon - The fixture that owns the process.
+     * @returns The running process.
+     */
+    async function anUnrelatedProcess(daemon: Daemons) {
+      const child = (await real()).spawn(
+        process.execPath,
+        ["-e", "setTimeout(() => undefined, 30000)"],
+        { stdio: "ignore" },
+      );
+      daemon.adopt(child.pid ?? 0);
+      return child;
+    }
+
+    it("stops nothing for a record with no command, whatever process its pid names", async ({
+      daemon,
+    }) => {
+      const child = await anUnrelatedProcess(daemon);
+      const record = aBinaryRecord({ pid: child.pid ?? 0, command: "" });
+
+      await expect(BinaryLauncher.stopRecord(record)).resolves.toEqual({
+        pid: record.pid,
+        status: "stale",
+        target: "process",
+      });
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
+    });
+
+    it("stops nothing whose environment does not name the record's data directory", async ({
+      daemon,
+    }) => {
+      const child = await anUnrelatedProcess(daemon);
+      const record = aBinaryRecord({ pid: child.pid ?? 0, command: process.execPath });
+
+      await expect(BinaryLauncher.stopRecord(record)).resolves.toEqual({
+        pid: record.pid,
+        status: "stale",
+        target: "process",
+      });
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
+    });
+
+    it.skipIf(process.platform === "linux")(
+      "refuses to stop a live process when the machine's processes cannot be listed",
+      async ({ daemon, dir }) => {
+        const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+        vi.stubEnv("PATH", dir);
+
+        const error = await rejectionOf(() => {
+          return BinaryLauncher.stopRecord(
+            recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data"),
+          );
+        });
+
+        expect(error).toMatchObject({ kind: "processes-unlistable" });
+        expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
+      },
+    );
+
+    it.skipIf(process.platform === "linux")(
+      "counts a live process as running when the machine's processes cannot be listed",
+      async ({ daemon, dir }) => {
+        const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+        vi.stubEnv("PATH", dir);
+
+        await expect(
+          launcher.isAlive(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
+        ).resolves.toBe(true);
+      },
+    );
+
+    it("does not count a live process as known to be ours when the machine's processes cannot be listed", async ({
+      daemon,
+      dir,
+    }) => {
+      const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+      vi.stubEnv("PATH", dir);
+
+      await expect(
+        BinaryLauncher.isRecordOurs(
+          recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data"),
+        ),
+      ).resolves.toBe(false);
+    });
+
+    it("stops a process it just launched when the machine's processes cannot be listed", async ({
+      daemon,
+      dir,
+    }) => {
+      const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+      vi.stubEnv("PATH", dir);
+
+      await launcher.terminateLaunched(
+        launched(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
+      );
+
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(false);
     });
 
     it("does not take a data directory that only starts like the record's for the same one", async ({
@@ -315,6 +511,130 @@ describe("local server binary helpers", () => {
   });
 });
 
+/**
+ * The real `spawn`: this file mocks `node:child_process`, and the mock reaches the `daemon`
+ * fixture's import of it too, so these tests start their processes with this and hand them over
+ * with `daemon.adopt`.
+ */
+async function realSpawn(): Promise<typeof spawn> {
+  const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+  return real.spawn;
+}
+
+/** The process group `/proc/<pid>/stat` puts a process in. */
+function processGroupOf(pid: number): number {
+  const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]);
+}
+
+describe.skipIf(process.platform !== "linux")(
+  "when a server has exited and nothing collects it",
+  () => {
+    /**
+     * Starts a process that leads a process group of its own, as the server does, and exits at
+     * once under a parent that never collects it, as an orphaned server does where PID 1 collects
+     * nothing (a container started without an init).
+     *
+     * @returns Its pid, once it is a zombie that leads its group alone.
+     */
+    async function aZombieGroupLeader(daemon: Daemons): Promise<number> {
+      const spawnReal = await realSpawn();
+      // `setsid` gives `sleep 0` a group of its own, and `exec` leaves it a parent that never
+      // collects it.
+      const parent = spawnReal("sh", ["-c", "setsid sleep 0 & echo $!; exec sleep 30"], {
+        detached: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      daemon.adopt(parent.pid ?? 0);
+      const [line] = await once(parent.stdout, "data");
+      const exited = Number(String(line).trim());
+      await vi.waitFor(() => {
+        // Where `setsid` forked, `$!` is a process that leads no group, and the group scan would go
+        // untested.
+        const stat = readFileSync(`/proc/${exited}/stat`, "utf8");
+        if (!stat.includes(") Z ") || processGroupOf(exited) !== exited) {
+          throw new Error(
+            `${String(exited)} is not yet a zombie that leads its own group: ${stat}`,
+          );
+        }
+      });
+      return exited;
+    }
+
+    it("counts the server as gone", async ({ daemon }) => {
+      const exited = await aZombieGroupLeader(daemon);
+
+      const running = BinaryLauncher.isPidRunning(exited);
+
+      expect(running).toBe(false);
+    });
+
+    it("counts its process group as gone", async ({ daemon }) => {
+      const exited = await aZombieGroupLeader(daemon);
+
+      const running = BinaryLauncher.isRunning(exited);
+
+      expect(running).toBe(false);
+    });
+  },
+);
+
+describe.skipIf(process.platform !== "linux")(
+  "when a server has exited and left a process in its group",
+  () => {
+    /**
+     * Starts a process group whose leader has exited and been collected while another member runs
+     * on, as a server's group is when the server exits before a helper it started.
+     *
+     * @returns The group's id, which is the pid of the leader that is gone.
+     */
+    async function aGroupWithoutItsLeader(daemon: Daemons): Promise<number> {
+      const spawnReal = await realSpawn();
+      // With job control, bash starts the pipeline in a group of its own, led by `sleep 0`. bash
+      // is no member of that group and collects both, so `sleep 30` is left in it alone, under a
+      // parent that collects it once the test ends it.
+      const shell = spawnReal("bash", ["-c", "set -m; sleep 0 | sleep 30 & echo $!; wait"], {
+        detached: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      const [line] = await once(shell.stdout, "data");
+      const group = processGroupOf(Number(String(line).trim()));
+      daemon.adopt(group);
+      await vi.waitFor(() => {
+        // Where bash runs without job control, the group is the shell's, and its leader stays.
+        if (existsSync(`/proc/${String(group)}`)) {
+          throw new Error(`the leader of group ${String(group)} has not yet been collected`);
+        }
+      });
+      return group;
+    }
+
+    it("counts its process group as running", async ({ daemon }) => {
+      const group = await aGroupWithoutItsLeader(daemon);
+
+      const running = BinaryLauncher.isRunning(group);
+
+      expect(running).toBe(true);
+    });
+
+    it("counts its process group as running where /proc shows none of its members", () => {
+      // Above the largest pid Linux hands out, so /proc never holds it, as a /proc of another pid
+      // namespace does not.
+      const unseen = 2 ** 22 + 1;
+      vi.spyOn(process, "kill").mockImplementation((pid: number) => {
+        if (pid > 0) {
+          throw errno("ESRCH");
+        }
+        return true;
+      });
+
+      const running = BinaryLauncher.isRunning(unseen);
+
+      expect(running).toBe(true);
+    });
+  },
+);
+
 describe("reading a server's log file", () => {
   /** Where a server's log goes in `dir`, holding `content` if any is given. */
   async function aLogFile(dir: string, content?: string | Buffer): Promise<string> {
@@ -362,6 +682,51 @@ describe("reading a server's log file", () => {
 
     await expect(log.next()).resolves.toBe("level=INFO msg=b\n");
   });
+
+  it("reads a log made again after it was deleted from the top, even when it is longer", async ({
+    dir,
+  }) => {
+    const path = await aLogFile(dir, "level=INFO msg=a\n");
+    const log = new AppendedLog(path);
+    await log.next();
+    await rm(path);
+    await log.next();
+
+    await writeFile(path, "level=INFO msg=a much longer line\n");
+
+    await expect(log.next()).resolves.toBe("level=INFO msg=a much longer line\n");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to read a log that is a link to another file",
+    async ({ dir, other }) => {
+      await writeFile(join(other, "id_ed25519"), "secret");
+      const path = await aLogFile(dir);
+      await symlink(join(other, "id_ed25519"), path);
+
+      const error = await rejectionOf(() => {
+        return new AppendedLog(path).next();
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "ELINK" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to read a log that is a named pipe",
+    async ({ dir }) => {
+      const path = await aLogFile(dir);
+      execFileSync("mkfifo", [path]);
+
+      const error = await rejectionOf(() => {
+        return new AppendedLog(path).next();
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "ENOTFILE" });
+    },
+  );
 
   it("follows the file until it is stopped, handing over what was there apart from what came after", async ({
     dir,

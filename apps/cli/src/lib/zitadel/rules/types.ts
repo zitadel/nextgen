@@ -62,7 +62,6 @@ const RULE_IDS = [
   "sso/shared-variable",
   "sso/duplicate-provider",
   "sso/connection-resolves",
-  "sso/flow-enables-sso",
   "sso/provider-id",
   "sso/outcome-routing",
   "sso/collection-conflict-routing",

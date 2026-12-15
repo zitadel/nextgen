@@ -470,11 +470,17 @@ describe("Operation.uncallable", () => {
   });
 
   it("refuses what only an end user's session authenticates", () => {
-    expect(operationById("getMyUser").uncallable).toMatch(/session cookie/);
+    expect(operationById("getMySession").uncallable).toMatch(/session cookie/);
+  });
+
+  it("lets the CLI call what reads the person who calls it, as the person signed in", () => {
+    expect(operationById("getMyUser").auth).toBe("person");
+    expect(operationById("getMyUser").uncallable).toBeUndefined();
+    expect(operationById("listMyProjects").uncallable).toBeUndefined();
   });
 
   it("refuses what reads a cookie only a browser carries", () => {
-    expect(operationById("getFlowStep").uncallable).toMatch(/_zflow cookie/);
+    expect(operationById("getFlowStep").uncallable).toMatch(/_zflow_\{flow_id\} cookie/);
   });
 });
 

@@ -30,8 +30,8 @@ The kit drives the `zitadel` CLI, which resolves the published
 One instance per suite, seeded per test. `withZitadel()` generates the
 `webServer` entries that boot the instance and run your app against it — no
 wrapper scripts. Name the config `.mts`: it uses `import.meta.dirname`, which
-a `.ts` config does not load in a package without `"type": "module"` (what
-`zitadel setup` scaffolds for Next.js):
+a `.ts` config does not load in a package without `"type": "module"` (as a
+new Next.js app is):
 
 ```ts
 // playwright.config.mts
@@ -68,8 +68,8 @@ test("user signs in with password", async ({ page, seed }) => {
 
 `app.env` is an `AppEnvTemplate`: a serializable mapping from your app's env
 var names to `InstanceHandle` fields. `nextAppEnv` covers `@zitadel/sdk-next`
-apps, and `viteAppEnv` the React, Vue, Solid, Svelte and Qwik apps `zitadel setup`
-wires through a Vite dev proxy; the console maps the same fields to
+apps, and `viteAppEnv` the React, Vue, Solid, Svelte and Qwik apps wired through
+the Vite dev proxy their SDK docs show; the console maps the same fields to
 `VITE_*`/`CONSOLE_*` names instead.
 The fixtures find the instance through `ZITADEL_TESTING_HANDSHAKE`, which
 `withZitadel()` points at its handshake file.
@@ -99,8 +99,7 @@ drives the real login flow headlessly (the same Flow API the login UI renders),
 and injects the resulting session cookie into a dedicated browser context. It
 injects it under both names a session cookie can have on an app's origin, so it
 works for any app. Behind a server SDK (Next.js, Nuxt, SvelteKit, SolidStart,
-TanStack Start, Qwik Router), and behind the dev proxy `zitadel setup` writes for
-an SPA, the session is in `sessionCookieName(projectId, url)`,
+TanStack Start, Qwik Router), and behind the dev proxy an SPA's SDK docs show, the session is in `sessionCookieName(projectId, url)`,
 `__Host-zitadel_session_<projectId>`, so that the apps and the Console on one
 host each keep their own. Behind a proxy that passes the server's cookie
 through, it is the server's, `browserSessionCookieName(url)`:
@@ -121,7 +120,9 @@ APIs without any browser — backend tests call the instance directly with the
 cookie header (`cookie: __Host-zitadel_session=<sessionToken>`, the SDK
 middleware's own headless pattern; `SESSION_COOKIE_NAME` holds the name, the
 server's canonical one, which it reads over any transport).
-Scope: password flows (the shipped `password-first` presets). A flow step
+Scope: password flows (the shipped `password-first` presets); the
+`password-passkey` preset is unsupported, because its `passkey` step has no
+`submit` action for `seed.session()`. A flow step
 demanding anything beyond the user's email and password — a challenge,
 another factor — fails with the step name; log in through the UI for those.
 `seed.identity()` complements registration specs: an unused email+password
@@ -322,7 +323,7 @@ a loopback http dev server.
 - **Lifecycle** shells out to `zitadel start/stop --json` (the CLI owns port
   preflight, the health wait, and process-group stop). Swapping this for direct
   library calls later will not change the public API.
-- **Bootstrap** is the server-side half of `zitadel setup`, no files:
+- **Bootstrap** is the server-side half of `zitadel project create`, no files:
   `POST /projects` (unauthenticated; returns the `project_secret` used as
   bearer for everything else) → `POST /schemas` (server assigns the schema id)
   → `POST /flow_definitions` (default login flow pinned to that schema id).

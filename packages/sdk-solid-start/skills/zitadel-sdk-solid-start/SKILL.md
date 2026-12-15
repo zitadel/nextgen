@@ -3,8 +3,7 @@ name: zitadel-sdk-solid-start
 description: >-
   Integrate Zitadel authentication into an existing or custom SolidStart app
   with @zitadel/sdk-solid-start. Use when the user wants login, logout, session
-  handling, or protected routes in a SolidStart 2 app and is wiring the SDK by
-  hand rather than letting the CLI scaffold a fresh project — registering the
+  handling, or protected routes in a SolidStart 2 app — registering the
   middleware, reading auth state in a server function, or rendering the
   `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -20,20 +19,28 @@ package is enough.
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework solid-start`) scaffolds the
-middleware, its `vite.config.ts` registration, login/register/profile routes,
-and `.env.local` into a fresh or detected SolidStart project — prefer it for
-greenfield work. It refuses a SolidStart 1 app. Reach for **this skill** when you
-are adding auth to an **existing or custom** SolidStart app by hand, or
-adjusting a scaffolded wiring.
+Use this skill to wire Zitadel sign-in into a SolidStart app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the SolidStart part.
+
+It needs SolidStart 2: a SolidStart 1 app must upgrade first.
 
 ## Install
 
 ```bash
-pnpm add @zitadel/sdk-solid-start@latest
+pnpm add @zitadel/sdk-solid-start@latest @zitadel/sdk-solid@latest
 ```
 
-Peer deps: `@solidjs/start ^2.0.0`, `solid-js ^1.8.0`.
+The widgets come from `@zitadel/sdk-solid`, which `@zitadel/sdk-solid-start/components`
+re-exports; it must be in the app's own `package.json` too, or the Solid Vite
+plugin does not compile it. Peer deps: `@solidjs/start ^2.0.0`, `solid-js ^1.8.0`.
+
+The project admits the app by its origin, so run the dev server on that port
+and keep it there: add `--strictPort` to the `dev` script (`vite dev --port 5173
+--strictPort`), or a server that finds the port taken moves to another one,
+whose origin sign-in refuses.
 
 ## Integrate
 
@@ -145,3 +152,28 @@ names and defaults against the installed version rather than assuming.
   elements on import, so never import it at module scope in a server-rendered file.
 - **Client-side navigation skips the middleware.** Without a preloaded server
   query, only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-solid-start/components` (it takes no arguments). It needs the
+  project from `configureZitadel()`, which the widget routes never call: call
+  `configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID ?? "",
+  proxyPath: "/__nextgen" })` from `@zitadel/sdk-solid-start/client` at the top
+  of `src/entry-client.tsx`, and load the component that calls the hook with
+  `clientOnly`, like the widgets. It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. A mounted hook also reads
+  again when `configureZitadel()` stores a configuration for the first time. The
+  README has the result fields and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-solid-start/components` (it takes no arguments). It is the user
+  view of the session: it shares the read of `useSession`, loads the same way
+  and never carries a token. The README has the result fields and the statuses.

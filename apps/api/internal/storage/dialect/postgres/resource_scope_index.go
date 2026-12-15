@@ -46,9 +46,7 @@ type resourceScopeStatements struct{ statement }
 
 func newResourceScopeStatements(client queryExecutor) resourceScopeStatements {
 	return resourceScopeStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 
@@ -96,6 +94,34 @@ func (s resourceScopeStatements) GetResourceScopeByIDInProject(ctx context.Conte
 		return nil, wrapError(err)
 	}
 	return scope, nil
+}
+
+// LookupResourceScopeInProject implements [service.ResourceScopeStatements].
+func (s resourceScopeStatements) LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	rows, err := s.client.Query(ctx, getResourceScopeByIDInProjectStmt, projectID, resourceID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	scopes, err := pgx.CollectRows(rows, scanResourceScope)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return selectResourceScope(scopes, preferredKind)
+}
+
+func selectResourceScope(scopes []*domain.ResourceScope, preferredKind domain.ResourceKind) (*domain.ResourceScope, error) {
+	if len(scopes) == 0 {
+		return nil, wrapError(pgx.ErrNoRows)
+	}
+	for _, scope := range scopes {
+		if scope.ResourceKind == preferredKind {
+			return scope, nil
+		}
+	}
+	if len(scopes) == 1 {
+		return scopes[0], nil
+	}
+	return nil, wrapError(pgx.ErrTooManyRows)
 }
 
 // ExistsResourceScopeElsewhere implements [service.ResourceScopeStatements].

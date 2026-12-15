@@ -15,18 +15,18 @@ import (
 )
 
 // Instance is the developer-authored half of a policy: the settings a
-// project sets for one operation. A setting it omits is off.
+// project sets for one policy. A setting it omits is off.
 type Instance struct {
-	Kind      string         `json:"kind"`
-	Operation string         `json:"operation"`
-	Config    map[string]any `json:"config"`
+	Kind   string         `json:"kind"`
+	Name   string         `json:"policy"`
+	Config map[string]any `json:"config"`
 }
 
 // KindPolicy is the `kind` every instance carries.
 const KindPolicy = "policy"
 
 // instanceKeys are the top-level keys an instance document may have.
-var instanceKeys = []string{"$schema", "kind", "operation", "config"}
+var instanceKeys = []string{"$schema", "kind", "policy", "config"}
 
 // ParseInstance decodes an instance document. Config values are checked
 // against the template by [Engine.ValidateInstance].
@@ -63,8 +63,8 @@ func ParseInstance(data []byte) (*Instance, error) {
 	if inst.Kind != KindPolicy {
 		return nil, fmt.Errorf("%w: kind must be %q, got %q", ErrInvalidInstance, KindPolicy, inst.Kind)
 	}
-	if inst.Operation == "" {
-		return nil, fmt.Errorf("%w: operation is required", ErrInvalidInstance)
+	if inst.Name == "" {
+		return nil, fmt.Errorf("%w: policy is required", ErrInvalidInstance)
 	}
 	return &inst, nil
 }
@@ -78,7 +78,7 @@ func settingValues(t *Template, config map[string]any) (map[string]any, []Violat
 	for _, name := range slices.Sorted(maps.Keys(config)) {
 		setting, ok := t.Config[name]
 		if !ok {
-			problems = append(problems, Violation{Setting: name, Reason: fmt.Sprintf("setting %q is not defined for operation %q", name, t.Operation)})
+			problems = append(problems, Violation{Setting: name, Reason: fmt.Sprintf("setting %q is not defined for policy %q", name, t.Name)})
 			continue
 		}
 		value, err := coerceSetting(name, setting, config[name])

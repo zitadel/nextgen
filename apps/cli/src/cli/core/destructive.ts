@@ -51,7 +51,7 @@ export type DestructiveChange<Ready = undefined> = Omit<Gate, "message"> & {
  * consent without asking, is this mixin's flag: a command that is not
  * destructive never takes it. A command whose `--force` also means more than
  * consent says so in `forces`, which is what the flag's help reads
- * (`setup` overwriting files).
+ * (`project create` overwriting files).
  *
  * @param Base - The command class to extend.
  * @param forces - What `--force` does for this command, where the default sentence is not all of it.

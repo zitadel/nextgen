@@ -29,7 +29,8 @@ func (r *Runtime) resolveInputs(pc *processCtx) (domain.FlowResolvedFields, erro
 // provider's claims first, so the collected data fills only what the provider
 // left out. Without a parked identity that step renders empty: its submit
 // cannot succeed. A field showing a verified unique claim is read-only, since
-// the submit refuses a changed value.
+// the submit refuses a changed value. The flow's login hint fills an
+// identifier field last, so what the user typed wins over it.
 func (r *Runtime) prefillStep(ctx context.Context, state *State, step *domain.FlowDefinitionStep, resolved *domain.FlowResolvedFields) error {
 	if step.OnSuccessSpec().ProviderIdentity {
 		collected, err := r.ssoIdentities.LoadCollected(ctx, SSOLoadInput{
@@ -60,6 +61,13 @@ func (r *Runtime) prefillStep(ctx context.Context, state *State, step *domain.Fl
 		}
 	}
 	prefillFromCollected(resolved, state.CollectedData.UserData)
+	if state.LoginHint != "" {
+		for i := range resolved.Fields {
+			if resolved.Fields[i].Challenge == domain.FlowFieldChallengeIdentifier && resolved.Fields[i].Value == nil {
+				resolved.Fields[i].Value = new(state.LoginHint)
+			}
+		}
+	}
 	return nil
 }
 

@@ -14,18 +14,18 @@ Zitadel uses envelope encryption. Three layers of keys:
 
 ```mermaid
 graph TD
-    MasterKey["Master key<br>RSA private key<br>from config / file"]
+    MasterKey["Master key<br>AES-256 key (JWK)<br>from config / file"]
     KEK["Project KEK<br>32 random bytes, AES-256-GCM<br>row in encryption_keys"]
     PurposeKeys["Purpose-scoped keys — per project<br>token / secret / cookie encryption,<br>token signing"]
     Data["Encrypted data<br>tokens, third-party secrets, cookies, …"]
-    MasterKey -- " wraps (JWE, RSA-OAEP-256 + A256GCM) " --> KEK
+    MasterKey -- " wraps (JWE, A256KW + A256GCM) " --> KEK
     KEK -- " wraps (JWE, A256GCM) " --> PurposeKeys
     PurposeKeys -- " encrypt (AES-256-GCM) " --> Data
 ```
 
 |            | Master key                                                  | Project KEK                                          | Purpose-scoped keys                             |
 |------------|-------------------------------------------------------------|------------------------------------------------------|-------------------------------------------------|
-| Type       | RSA private key (asymmetric)                                | 32 random bytes (AES-256)                            | 32 random bytes (AES-256), or EdDSA for signing |
+| Type       | 32 random bytes (AES-256) as a JWK; legacy: RSA private key | 32 random bytes (AES-256)                            | 32 random bytes (AES-256), or EdDSA for signing |
 | Scope      | Global, one per deployment (plus decrypt-only predecessors) | One active key per project                           | One active key per purpose, per project         |
 | Lives in   | Config file or a file on disk                               | `encryption_keys` table, wrapped                     | `encryption_keys` / `signing_keys`, wrapped     |
 | Created by | The operator (or auto-generated for local dev)              | The server, at project creation                      | The server, at project creation                 |
@@ -41,7 +41,7 @@ ever leaves the database in plaintext; each exists in plaintext only in memory, 
 A wrapped key is a JWE compact serialization whose protected header carries the wrapping key's ID as `kid`:
 
 ```
-eyJhbGciOiJSU0EtT0FFUC0yNTYiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoibWFzdGVyLWtleSJ9...
+eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoibWFzdGVyLWtleSJ9...
 ```
 
 On decrypt the server reads `kid` from the header and looks up exactly that key (`domain.MasterKeys.GetByKeyID`) instead
@@ -53,20 +53,39 @@ of trying every configured key. Two consequences that matter operationally:
 - **A master key may only be removed from config once no project KEK references it.** See
   [Rotation](#rotating-the-master-key).
 
-The algorithms are fixed: `RSA-OAEP-256` for key wrapping and `A256GCM` for content encryption
-(`internal/domain/encryption_key.go`). Only RSA keys are accepted; EC/Ed25519 keys are rejected at startup.
+The algorithms follow the key (`internal/domain/encryption_key.go`): an AES-256 master key wraps with `A256KW`, a
+legacy RSA master key with `RSA-OAEP-256`, and both seal with `A256GCM`. EC/Ed25519 keys, and AES keys other than 256
+bits, are rejected at startup.
+
+### Why AES and not RSA
+
+Everything below the master key is already AES-256, which a quantum computer does not break in any practical sense
+(Grover's algorithm at best halves the effective key length, leaving 128 bits). RSA is the one asymmetric primitive in
+the envelope, and a large enough quantum computer running Shor's algorithm would recover an RSA private key from its
+public key. The master key never needed to be asymmetric: the server that wraps a project KEK is the server that unwraps
+it, and the public half is never published. An attacker who stores a database backup today could decrypt every project
+KEK in it once RSA falls ("harvest now, decrypt later"); with `A256KW` they cannot. So generated keys are AES-256, and a
+server whose encryption key is still RSA logs at startup:
+
+```
+WARN the master key that wraps project keys is an RSA key, which a quantum computer could break; rotate to an
+  AES-256 master key (docs/operations/encryption-keys.md, "Rotating from an RSA master key") master_key_id=...
+```
+
+RSA keys keep working for decryption, so a deployment moves with an ordinary
+[rotation](#rotating-from-an-rsa-master-key).
 
 ## Generating a master key
 
 ### Automatic (local development only)
 
-If `server.master_keys` is unset **and** the master key directory is empty, the server generates a 4096-bit RSA key on
-first start, writes it to
-`<server.data_dir>/master-keys/master-key.pem` with mode `0600`, and logs a warning:
+If `server.master_keys` is unset **and** the master key directory is empty, the server generates an AES-256 key on
+first start, writes it as a JWK to
+`<server.data_dir>/master-keys/master-key.jwk` with mode `0600`, and logs a warning:
 
 ```
 WARN created server master key file (generated for local/dev only; configure server.master_keys for production)
-  path=.../master-keys/master-key.pem disable_with=--disable-master-key-generation
+  path=.../master-keys/master-key.jwk disable_with=--disable-master-key-generation
 ```
 
 Set `server.generate_master_key: false` (or pass `--disable-master-key-generation`, which outranks the config file and
@@ -88,22 +107,25 @@ it — is unrecoverable.
 
 ### Manual (any shared or production deployment)
 
-Generate an RSA private key with your own tooling and hand it to the server through managed secrets:
+Generate 32 random bytes as a symmetric JSON Web Key with your own tooling and hand it to the server through managed
+secrets:
 
 ```sh
-# PKCS#1 PEM
-openssl genrsa -out master-key-2026-07.pem 4096
-
-# or PKCS#8 PEM
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out master-key-2026-07.pem
+# Creates the file owner-only (0600) in the same call, also where the directory
+# carries a default ACL, and refuses to overwrite an existing file ("wx").
+node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({kty: "oct", alg: "A256KW",
+  use: "enc", k: require("node:crypto").randomBytes(32).toString("base64url")}) + "\n",
+  {flag: "wx", mode: 0o600})' master-key-2026-12.jwk
 ```
 
-Accepted input formats (`internal/crypto.ParseRSAKey`):
+Accepted input formats (`internal/crypto.ParseMasterKey`):
 
-- PEM — PKCS#1 (`RSA PRIVATE KEY`), PKCS#8 (`PRIVATE KEY`), or OpenSSH (`OPENSSH PRIVATE KEY`)
-- JWK — a private RSA JSON Web Key
+- JWK — a symmetric key (`"kty":"oct"`) of exactly 32 bytes. This is the default and the recommended form.
+- Legacy, RSA: PEM — PKCS#1 (`RSA PRIVATE KEY`), PKCS#8 (`PRIVATE KEY`), or OpenSSH (`OPENSSH PRIVATE KEY`) — or a
+  private RSA JWK. Accepted so existing deployments keep decrypting; see
+  [Rotating from an RSA master key](#rotating-from-an-rsa-master-key).
 
-The key must be unencrypted (no passphrase); the server does not prompt for one.
+An RSA key must be unencrypted (no passphrase); the server does not prompt for one.
 
 ## Configuration
 
@@ -112,11 +134,12 @@ server:
   data_dir: /var/lib/nextgen
   master_keys:
     # The map key IS the key ID written into every JWE header. Keep it stable.
-    master-key-2026-07:
+    master-key-2026-12:
       use_for_encryption: true
-      file: /etc/nextgen/keys/master-key-2026-07.pem
-    master-key-2026-01:
-      # decrypt-only: still unwraps project KEKs it wrapped earlier
+      file: /etc/nextgen/keys/master-key-2026-12.jwk
+    master-key-2026-07:
+      # decrypt-only: a legacy RSA key that still unwraps project KEKs it
+      # wrapped earlier, until the re-wrap has run
       private_key: |
         -----BEGIN PRIVATE KEY-----
         ...
@@ -125,8 +148,8 @@ server:
 
 | Field                | Required                      | Description                                                                    |
 |----------------------|-------------------------------|--------------------------------------------------------------------------------|
-| `file`               | one of `file` / `private_key` | Path to the RSA private key file (PEM or JWK)                                  |
-| `private_key`        | one of `file` / `private_key` | The RSA private key inline. **Takes precedence over `file`** when both are set |
+| `file`               | one of `file` / `private_key` | Path to the key file: an AES-256 JWK, or a legacy RSA key (PEM or JWK)         |
+| `private_key`        | one of `file` / `private_key` | The key inline, same formats. **Takes precedence over `file`** when both are set |
 | `use_for_encryption` | see below                     | Marks the key used to wrap new and re-wrapped project KEKs                     |
 
 Rules enforced at startup (`buildMasterKey` → `domain.NewMasterKeys`):
@@ -157,7 +180,7 @@ missing) and merges every file it finds into
 |-----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Config has keys                         | Directory files are added as **decrypt-only** entries (they never get `use_for_encryption`). A directory file whose name equals a config entry's ID **overwrites** that entry |
 | Config has no keys, directory has files | All files are loaded; the one with the newest mtime is marked for encryption                                                                                                  |
-| Neither                                 | A 4096-bit key is generated at `master-keys/master-key.pem` and marked for encryption, unless `server.generate_master_key` is `false`, which fails the start instead          |
+| Neither                                 | An AES-256 key is generated at `master-keys/master-key.jwk` and marked for encryption, unless `server.generate_master_key` is `false`, which fails the start instead          |
 
 > **⚠ The merge is not skipped when `server.master_keys` is set.** Directory
 > scanning happens on every start, even for a fully explicit configuration, and
@@ -167,9 +190,9 @@ missing) and merges every file it finds into
 >
 > Two failure modes follow, and neither is reported as a configuration error:
 >
-> - **Wrong key material, silently.** A config entry named e.g. `master-key.pem`
->   with an inline `private_key` is replaced by the RSA key in
->   `<data_dir>/master-keys/master-key.pem`. The key ID is unchanged, so `kid`
+> - **Wrong key material, silently.** A config entry named e.g. `master-key.jwk`
+>   with an inline `private_key` is replaced by the key in
+>   `<data_dir>/master-keys/master-key.jwk`. The key ID is unchanged, so `kid`
 >   lookups still resolve — they just resolve to a different key, and every
 >   unwrap fails at use with `enc_key.decrypt_failed`.
 > - **Lost encryption marker.** If the overwritten entry was the one marked
@@ -182,8 +205,9 @@ missing) and merges every file it finds into
 >    empty (and has never held a generated key) for any deployment that
 >    configures `server.master_keys` explicitly.
 > 2. Never name a config entry after a file that exists — or could later be
->    created — in the master key directory. In particular, avoid the ID
->    `master-key.pem`, which is the name the dev-mode generator uses.
+>    created — in the master key directory. In particular, avoid the IDs
+>    `master-key.jwk`, which is the name the dev-mode generator uses, and
+>    `master-key.pem`, which it used before master keys became AES.
 > 3. Prefer IDs that cannot collide with a file name at all (e.g.
 >    `master-key-2026-07`, no extension).
 >
@@ -247,12 +271,14 @@ Rotation is driven entirely by configuration; there is no API call or CLI comman
    start does not look): it pages through every row in `encryption_keys` (100 at a time, ordered by ID), and for each row
    whose `kid` points at a configured master key that is *not* the current encryption key, it unwraps with the old key,
    re-wraps with the new one, and updates the row. Rows already wrapped by the current key, and rows wrapped by a
-   project KEK rather than a master key, are skipped.
+   project KEK rather than a master key, are skipped. A project KEK whose `kid` names no configured master key (say,
+   a second rotation replaced the previous key before the first one finished) cannot be re-wrapped: it is reported
+   as an error naming the KEK and the missing key, and the scan does not log `master key migration done`.
 4. **Confirm** completion in the logs:
 
    ```
    INFO  migrate keys to latest master key
-   DEBUG master key migration done
+   INFO  master key migration done rewrapped=<n>
    ```
 
    Failures are logged as `error during master key migration` with per-key details and are **not fatal** — the server
@@ -261,6 +287,47 @@ Rotation is driven entirely by configuration; there is no API call or CLI comman
 
 The plaintext key material is unchanged by rotation, so nothing encrypted *by* a project KEK or a purpose-scoped key has
 to be re-encrypted. Only the small wrapped-key column is rewritten, which is why routine rotation is cheap.
+
+### Rotating from an RSA master key
+
+Deployments set up before master keys became AES-256 have an RSA master key. Moving to AES is an ordinary rotation with
+an AES key as the new one; nothing else changes, and no data is re-encrypted.
+
+Before you start: a server version older than AES master keys cannot load an AES key or unwrap a project KEK wrapped
+with `A256KW`. Once the first KEK is re-wrapped, rolling back to such a version loses access to the database, even with
+both keys configured. Rotate only when every version you might roll back to, and every server still serving the same
+database, reads AES master keys.
+
+1. Generate an AES-256 JWK ([Manual](#manual-any-shared-or-production-deployment)) under a new ID, e.g.
+   `master-key-2026-12`.
+2. Add it with `use_for_encryption: true`, keep the RSA key as decrypt-only, and restart. The startup warning about an
+   RSA encryption key goes away.
+3. The background re-wrap moves every project KEK from `RSA-OAEP-256` to `A256KW` (step 3 above). It runs once when a
+   server starts, does not stop the server when it fails, and its `master key migration done` line covers only the
+   server that logged it: a server still encrypting with RSA can create an RSA-wrapped KEK after that scan. So wait
+   until every server of the deployment runs with the AES key for encryption, start one of them once more, and go on
+   only when that start logs `master key migration done rewrapped=0` with no `error during master key migration`.
+   With no RSA writer left, nothing can be wrapped with RSA after that scan.
+4. Remove the RSA key from the server's configuration.
+5. Keep the RSA key itself, offline, until every database backup taken before the re-wrap finished (step 3) has expired:
+   a backup taken during the re-wrap can hold both RSA- and AES-wrapped keys, restoring it needs the RSA key, and without
+   it the backup cannot be decrypted. Then destroy it and every copy (password manager, CI secrets,
+   files).
+
+The rotation removes RSA from every envelope from now on; it does not replace the project KEKs, which keep their key
+material under the new wrapping. A copy of an RSA-wrapped KEK taken before the re-wrap finished (a backup, a database
+dump) therefore stays exposed to "harvest now, decrypt later", and so does what that KEK encrypts later, for as long as
+the copy exists. Expiring a backup does not revoke a copy someone already took. Replacing project KEKs is a separate
+rotation the server does not do yet.
+
+On a local data directory that the generator filled before this change, `master-keys/master-key.pem` keeps working as
+it is: the server adopts every file in the directory and only generates a key when it is empty. Configure an AES key as
+above to rotate it, or start the local database over. Because the server adopts every file there, step 4 means moving
+`master-key.pem` out of `master-keys/` (to the offline storage of step 5) and restarting, not just editing the
+configuration.
+
+For the hosted cloud, `apps/cloud/setup-secrets.sh --force <environment>` mints an AES key and sets the RSA key as the
+previous one (runbook, "Rotating the master key").
 
 ### Cautions
 
@@ -295,13 +362,13 @@ Startup errors from key configuration are plain `server: …` errors and abort t
 | Concern                                                                      | Location                                                                              |
 |------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | `MasterKey` / `MasterKeys`, `EncryptionKey`, wrap/unwrap, rotation primitive | `internal/domain/encryption_key.go`                                                   |
-| RSA key parsing (PEM / OpenSSH / JWK)                                        | `internal/crypto/key_parser.go`                                                       |
+| Master key parsing (AES JWK; legacy RSA PEM / OpenSSH / JWK)                 | `internal/crypto/key_parser.go` (`ParseMasterKey`)                                    |
 | Config shape                                                                 | `cmd/server/config.go` (`MasterKeyConfig`)                                            |
 | Master key directory handling and dev key generation                         | `cmd/server/runtime.go` (`ensureServerMasterKey`)                                     |
 | Startup wiring and validation                                                | `cmd/server/server.go` (`buildMasterKey`)                                             |
 | Key lookup by purpose, crypter construction, rotation job                    | `internal/service/keys.go`                                                            |
 | Project key set creation                                                     | `internal/domain/project.go` (`GenerateNewKeySet`), `internal/service/project.go`     |
-| Schema                                                                       | `internal/storage/dialect/{postgres,spanner}/migration/sql/000012_crypto_keys.sql` |
+| Schema                                                                       | `internal/storage/dialect/postgres/migration/sql/000012_crypto_keys.sql`              |
 
 ## See also
 

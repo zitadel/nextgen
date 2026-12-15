@@ -5,13 +5,16 @@ description: |
   (RFC 6265). Browsers never expose the header to script, so this shape
   concerns server-side and generated non-browser clients only.
 
-  The first element is always `_zflow`, the encrypted flow state: HttpOnly,
-  Secure, SameSite=Strict, Path=/. Starting a flow and every submit
-  response that returns a step rotate it, including validation failures; a
-  submission refused with an error sets no cookie. `GET /flows/{flow_id}`
-  sets it only when the render resolved a parked SSO identity. The
-  `sso-redirect` response appends the browser-binding cookie the callback
-  checks.
+  The first element is always the flow's cookie, `_zflow_{id}` for the
+  response's `id`, holding the encrypted flow state: HttpOnly, Secure,
+  SameSite=Strict, Path=/. Starting a flow and every submit response that
+  returns a step rotate it, including validation failures; a submission
+  refused with an error sets no cookie. `GET /flows/{flow_id}` sets it only
+  when the render resolved a parked SSO identity. A response whose `id`
+  differs from the request's deletes the cookie under the old one. Starting
+  a flow deletes the oldest flow cookies the request carried, so a browser
+  holds at most three. The `sso-redirect` response appends the
+  browser-binding cookie the callback checks.
 schema:
   type: array
   items:
@@ -20,9 +23,9 @@ examples:
   step:
     summary: Any step response
     value:
-      - _zflow=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600
+      - _zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600
   sso-redirect:
     summary: The sso-redirect step adds the binding cookie
     value:
-      - _zflow=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600
+      - _zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600
       - __Host-_zsso=<nonce>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900

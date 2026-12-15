@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -12,6 +12,8 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -30,11 +32,11 @@ func TestLastProjectOwner(t *testing.T) {
 		team := createLastOwnerTeam(t, f.platform.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, f.customer.ID)
 
 		got, err := f.platformClient.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
@@ -43,7 +45,7 @@ func TestLastProjectOwner(t *testing.T) {
 		other := harness.CreateUserWithTeam(t, f.platform.ID)
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().UpsertAuthzMembershipEdge(
 			t.Context(), domain.NewUserTeamMembershipEdge(f.platform.ID, team.ID, other)))
-		resp, err = f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err = f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -56,11 +58,11 @@ func TestLastProjectOwner(t *testing.T) {
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(harness.CreateUserWithTeam(t, f.platform.ID), api.CreateGrantRequestRelationAdmin))
 
-		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, f.customer.ID)
 	})
 
 	t.Run("the last admin grant stays revocable", func(t *testing.T) {
@@ -87,7 +89,7 @@ func TestLastProjectOwner(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(userID, api.CreateGrantRequestRelationAdmin))
 
-		resp, err := f.platformClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -101,11 +103,11 @@ func TestLastProjectOwner(t *testing.T) {
 		addTeamMember(t, f.platformClient, team.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, f.customer.ID)
 
 		membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, userID)
 		require.NoError(t, err)
@@ -127,7 +129,7 @@ func TestLastProjectOwner(t *testing.T) {
 		responses := make([]api.DeleteTeamMembershipRes, len(members))
 		for i, userID := range members {
 			wg.Go(func() {
-				resp, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 				assert.NoError(t, err)
 				responses[i] = resp
 			})
@@ -155,6 +157,51 @@ func TestLastProjectOwner(t *testing.T) {
 		assert.Equal(t, 1, active)
 	})
 
+	t.Run("identical removals at once write one event", func(t *testing.T) {
+		t.Parallel()
+		f := newLastOwnerFixture(t)
+		team := createLastOwnerTeam(t, f.platform.ID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		userID := platformMember(t, f.platform.ID)
+		for _, member := range []string{userID, platformMember(t, f.platform.ID)} {
+			addTeamMember(t, f.platformClient, team.ID, member)
+		}
+		// Each removal locks the owned project after reading the membership, so the requests overlap there.
+		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
+
+		var wg sync.WaitGroup
+		responses := make([]api.DeleteTeamMembershipRes, 8)
+		for i := range responses {
+			wg.Go(func() {
+				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				assert.NoError(t, err)
+				responses[i] = resp
+			})
+		}
+		wg.Wait()
+		for _, resp := range responses {
+			assert.IsType(t, &api.DeleteTeamMembershipNoContent{}, resp, helpers.MustMarshal(t, resp))
+		}
+
+		opts := events.ListOptions(f.platform.ID, 100)
+		opts.Filter = database.And(opts.Filter,
+			database.Equal(database.Col(domain.EventFieldEventType), string(domain.EventTypeTeamMembershipUpdated)),
+			database.Equal(database.Col(domain.EventFieldEntityID), team.ID),
+			database.Equal(database.Col(domain.EventFieldUserID), userID),
+		)
+		page, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+		require.NoError(t, err)
+		var removedEvents int
+		for _, ev := range page.Items {
+			var payload domain.TeamMembershipUpdatedPayload
+			require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+			if payload.Status == domain.MembershipStatusRemoved.String() {
+				removedEvents++
+			}
+		}
+		assert.Equal(t, 1, removedEvents)
+	})
+
 	t.Run("deleting an owning team stays team.owns_project", func(t *testing.T) {
 		t.Parallel()
 		f := newLastOwnerFixture(t)
@@ -166,7 +213,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeactivateTeamConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.owns_project"), conflict.Code)
+		assert.Equal(t, api.ErrorCode("team.owns_project"), api.ErrorCode(conflict.Type))
 	})
 }
 
@@ -175,6 +222,11 @@ type lastOwnerFixture struct {
 	customer       *domain.Project
 	platformClient *helpers.ApiClient
 	customerClient *helpers.ApiClient
+	// operatorClient is a platform operator's Console session: the one who
+	// deletes a customer's account or adds to a customer's owning team, since
+	// the platform project's own admins do not cover what those accounts hold
+	// (ADR 094 §4, §7).
+	operatorClient *helpers.ApiClient
 }
 
 func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
@@ -194,7 +246,20 @@ func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
 		customer:       customer,
 		platformClient: platformClient,
 		customerClient: customerClient,
+		operatorClient: operatorSessionClient(t),
 	}
+}
+
+// operatorSessionClient is a client with the Console session of a new
+// platform operator, whose grant ends with the test.
+func operatorSessionClient(t *testing.T) *helpers.ApiClient {
+	t.Helper()
+	operatorID := platformUser(t)
+	grantPlatformOperator(t, operatorID)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	client.SetSessionToken(platformSessionCookie(t, operatorID).Value)
+	return client
 }
 
 func createLastOwnerTeam(t *testing.T, projectID string, members ...string) *domain.Team {
@@ -220,7 +285,7 @@ func createLastOwnerGrant(t *testing.T, client *helpers.ApiClient, projectID str
 	return grant.ID
 }
 
-func assertLastOwner(t *testing.T, code api.ErrorCode, message string, details api.OptErrorDetailsDetails, projectIDs ...string) {
+func assertLastOwner(t *testing.T, code api.ErrorCode, message string, details api.OptProjLastOwnerDetails, projectIDs ...string) {
 	t.Helper()
 	assert.Equal(t, api.ErrorCode("proj.last_owner"), code)
 	assert.Contains(t, message, "Add another member to that team")

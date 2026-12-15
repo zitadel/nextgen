@@ -2,7 +2,6 @@ package resolver_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -29,16 +28,14 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("allow", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
 			ProjectID:              base.ProjectID,
 			PrincipalHomeProjectID: base.ProjectID,
 			PrincipalType:          base.PrincipalType,
 			PrincipalID:            base.PrincipalID,
 			ObjectType:             base.ObjectType,
 			Relation:               base.Relation,
-		}).Return(true, true, nil)
+		}).Return(true, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
@@ -48,16 +45,14 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("distinct home is forwarded to storage", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
 			ProjectID:              "proj_customer",
 			PrincipalHomeProjectID: "proj_platform",
 			PrincipalType:          domain.AuthzPrincipalTypeUser,
 			PrincipalID:            "user_alice",
 			ObjectType:             "project",
 			Relation:               "viewer",
-		}).Return(false, true, nil)
+		}).Return(false, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, resolver.Request{
 			PrincipalType: domain.AuthzPrincipalTypeUser,
@@ -74,8 +69,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("forbidden with foothold", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, true, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
@@ -85,8 +79,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("not found without foothold", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, base)
 		require.NoError(t, err)
@@ -112,9 +105,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("sk_team allowed permission reaches storage", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 		stmts.EXPECT().CheckAuthz(gomock.Any(), domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
 			ProjectID:              "proj_1",
 			PrincipalHomeProjectID: "proj_1",
 			PrincipalType:          domain.AuthzPrincipalTypeSKTeam,
@@ -123,7 +114,7 @@ func TestCheck_Orchestration(t *testing.T) {
 			Relation:               "read",
 			ConstraintTeamID:       "team_1",
 			ResourceID:             "usr_in",
-		}).Return(true, true, nil)
+		}).Return(true, true, false, nil)
 
 		d, err := resolver.New().Check(context.Background(), stmts, resolver.Request{
 			PrincipalType: domain.AuthzPrincipalTypeSKTeam,
@@ -178,8 +169,7 @@ func TestCheck_Orchestration(t *testing.T) {
 	t.Run("memoizes decision", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil).Times(1)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, nil).Times(1)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil).Times(1)
 
 		r := resolver.New()
 		d1, err := r.Check(context.Background(), stmts, base)
@@ -190,42 +180,41 @@ func TestCheck_Orchestration(t *testing.T) {
 		assert.Equal(t, resolver.DecisionAllow, d2)
 	})
 
-	t.Run("catalog lookup error", func(t *testing.T) {
+	t.Run("leaves the catalog to the check statement", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return("", errors.New("boom"))
-		_, err := resolver.New().Check(context.Background(), stmts, base)
-		require.Error(t, err)
+		// No ActiveSystemCatalogID expectation: the strict mock fails the test
+		// if the resolver reads the catalog in a round trip of its own.
+		stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Cond(func(p domain.AuthzCheckParams) bool {
+			return p.CatalogID == ""
+		})).Return(true, true, false, nil)
+		d, err := resolver.New().Check(context.Background(), stmts, base)
+		require.NoError(t, err)
+		assert.Equal(t, resolver.DecisionAllow, d)
 	})
 }
 
 func TestListObjects_Orchestration(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 	stmts.EXPECT().ListAuthzObjectIDs(gomock.Any(), domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
-			ProjectID:              "proj_1",
-			PrincipalHomeProjectID: "proj_1",
-			PrincipalType:          domain.AuthzPrincipalTypeUser,
-			PrincipalID:            "user_a",
-			ObjectType:             "project",
-			Relation:               "viewer",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		ProjectID:              "proj_1",
+		PrincipalHomeProjectID: "proj_1",
+		PrincipalType:          domain.AuthzPrincipalTypeUser,
+		PrincipalID:            "user_a",
+		ObjectType:             "project",
+		Relation:               "viewer",
+		ResourceKind:           domain.ResourceKindUser,
 	}).Return([]string{"u1", "u2"}, nil)
 
 	ids, err := resolver.New().ListObjects(context.Background(), stmts, resolver.ListRequest{
-		Request: resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeUser,
-			PrincipalID:   "user_a",
-			ProjectID:     "proj_1",
-			HomeProjectID: "proj_1",
-			ObjectType:    "project",
-			Relation:      "viewer",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   "user_a",
+		ProjectID:     "proj_1",
+		HomeProjectID: "proj_1",
+		ObjectType:    "project",
+		Relation:      "viewer",
+		ResourceKind:  domain.ResourceKindUser,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"u1", "u2"}, ids)
@@ -235,26 +224,20 @@ func TestListObjects_SKTeamDeny(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
 	ids, err := resolver.New().ListObjects(context.Background(), stmts, resolver.ListRequest{
-		Request: resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeSKTeam,
-			PrincipalID:   "sk",
-			ProjectID:     "proj_1",
-			ObjectType:    "project",
-			Relation:      "viewer",
-			TeamID:        "team_1",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		PrincipalType: domain.AuthzPrincipalTypeSKTeam,
+		PrincipalID:   "sk",
+		ProjectID:     "proj_1",
+		ObjectType:    "project",
+		Relation:      "viewer",
+		TeamID:        "team_1",
+		ResourceKind:  domain.ResourceKindUser,
 	})
 	require.NoError(t, err)
 	assert.Empty(t, ids)
 }
 
 func TestCheckParams_SKTeamConstraint(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-
-	params, err := resolver.New().CheckParams(context.Background(), stmts, resolver.Request{
+	params := resolver.New().CheckParams(resolver.Request{
 		PrincipalType: domain.AuthzPrincipalTypeSKTeam,
 		PrincipalID:   "sk_team_1",
 		ProjectID:     "proj_1",
@@ -263,26 +246,20 @@ func TestCheckParams_SKTeamConstraint(t *testing.T) {
 		Relation:      "viewer",
 		TeamID:        "team_eng",
 	})
-	require.NoError(t, err)
 	assert.Equal(t, "team_eng", params.ConstraintTeamID)
-	assert.Equal(t, domain.SystemCatalogID, params.CatalogID)
+	assert.Empty(t, params.CatalogID, "the statement reads the active catalog itself")
 	assert.Equal(t, "proj_home", params.PrincipalHomeProjectID)
 	assert.Equal(t, "proj_1", params.ProjectID)
 }
 
 func TestCheckParams_DoesNotDefaultHomeToTarget(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-
-	params, err := resolver.New().CheckParams(context.Background(), stmts, resolver.Request{
+	params := resolver.New().CheckParams(resolver.Request{
 		PrincipalType: domain.AuthzPrincipalTypeUser,
 		PrincipalID:   "user_alice",
 		ProjectID:     "proj_target",
 		ObjectType:    "project",
 		Relation:      "viewer",
 	})
-	require.NoError(t, err)
 	assert.Empty(t, params.PrincipalHomeProjectID)
 	assert.Equal(t, "proj_target", params.ProjectID)
 }
@@ -290,32 +267,26 @@ func TestCheckParams_DoesNotDefaultHomeToTarget(t *testing.T) {
 func TestListObjects_SKTeamTeamBoundDoesNotRequireResourceID(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	stmts := mocks.NewMockAuthzResolverStatements(ctrl)
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 	stmts.EXPECT().ListAuthzObjectIDs(gomock.Any(), domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
-			ProjectID:              "proj_1",
-			PrincipalHomeProjectID: "proj_1",
-			PrincipalType:          domain.AuthzPrincipalTypeSKTeam,
-			PrincipalID:            "sk",
-			ObjectType:             "user",
-			Relation:               "read",
-			ConstraintTeamID:       "team_1",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		ProjectID:              "proj_1",
+		PrincipalHomeProjectID: "proj_1",
+		PrincipalType:          domain.AuthzPrincipalTypeSKTeam,
+		PrincipalID:            "sk",
+		ObjectType:             "user",
+		Relation:               "read",
+		ConstraintTeamID:       "team_1",
+		ResourceKind:           domain.ResourceKindUser,
 	}).Return([]string{"usr_in"}, nil)
 
 	ids, err := resolver.New().ListObjects(context.Background(), stmts, resolver.ListRequest{
-		Request: resolver.Request{
-			PrincipalType: domain.AuthzPrincipalTypeSKTeam,
-			PrincipalID:   "sk",
-			ProjectID:     "proj_1",
-			HomeProjectID: "proj_1",
-			ObjectType:    "user",
-			Relation:      "read",
-			TeamID:        "team_1",
-		},
-		ResourceKind: domain.ResourceKindUser,
+		PrincipalType: domain.AuthzPrincipalTypeSKTeam,
+		PrincipalID:   "sk",
+		ProjectID:     "proj_1",
+		HomeProjectID: "proj_1",
+		ObjectType:    "user",
+		Relation:      "read",
+		TeamID:        "team_1",
+		ResourceKind:  domain.ResourceKindUser,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"usr_in"}, ids)

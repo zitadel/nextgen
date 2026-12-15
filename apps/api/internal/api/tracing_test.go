@@ -89,6 +89,37 @@ func TestOgenTracerProvider_usesTheRequestsServerSpan(t *testing.T) {
 
 // Only a Server span is the request's: what ogen starts with another kind is
 // a span of its own, below it.
+// An operation the MCP endpoint calls in-process runs inside the endpoint's
+// request: it gets an internal span of its own under the endpoint's server
+// span, which keeps its name and route.
+func TestOgenTracerProvider_operationCalledThroughTheEndpoint(t *testing.T) {
+	exporter := tracetest.NewInMemoryExporter()
+	sdk := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	ogen := NewOgenTracerProvider(sdk).Tracer("ogen")
+
+	handler := middleware.WithServerSpan(sdk)(ThroughEndpoint(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		server, _ := middleware.ServerSpan(r.Context())
+		server.SetName("POST /api/v1/mcp")
+		server.SetAttributes(attribute.String("http.route", "/api/v1/mcp"))
+		_, span := ogen.Start(r.Context(), "GetMyUser",
+			trace.WithSpanKind(trace.SpanKindServer),
+			trace.WithAttributes(attribute.String("http.route", "/users/me")),
+		)
+		assert.NotEqual(t, server.SpanContext(), span.SpanContext())
+		span.End()
+	})))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/mcp", nil))
+
+	spans := exporter.GetSpans()
+	require.Len(t, spans, 2)
+	operation, server := spans[0], spans[1]
+	assert.Equal(t, "GetMyUser", operation.Name)
+	assert.Equal(t, trace.SpanKindInternal, operation.SpanKind)
+	assert.Equal(t, server.SpanContext, operation.Parent)
+	assert.Equal(t, "POST /api/v1/mcp", server.Name)
+	assert.Contains(t, server.Attributes, attribute.String("http.route", "/api/v1/mcp"))
+}
+
 func TestOgenTracerProvider_startsASpanOfAnotherKind(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	sdk := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))

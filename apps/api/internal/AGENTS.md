@@ -4,8 +4,8 @@
 
 A Go integration test package (`internal/api/integration_test`,
 `internal/storage/stmttest`) runs every test in one database, so rows a test
-leaves behind slow every test after it. On the Spanner emulator the authz list
-predicate's cost grows with the rows in its tables.
+leaves behind slow every test after it: the authz list predicate's cost grows
+with the rows in its tables.
 
 - Clean up what a test creates. Create fixtures under the test's own project:
   `helpers.Harness.EnsureProjectService` registers the delete, and the authz
@@ -35,6 +35,9 @@ through any wrapping.
   `errors.Is(err, domain.ErrAuthAttemptNotFound())`. Use `errors.As` only to
   read a field, and switch on codes only where they map to statuses, as
   `errorResponse` (`internal/api/error_handler.go`) does.
+- Write a mapping as `switch x.Code` or `if x.Code ==` with an `http.Status*`
+  constant: the spec's [error responses](../api/openapi/AGENTS.md) are read from it.
+- Run `turbo run generate --filter=@zitadel/server` after changing a mapping.
 - An error nobody classified is a server fault and ends as a 5xx; keep that
   in every layer that turns a service error into something else.
 - A layer that turns errors into refusals (401, 403) refuses only the errors
@@ -73,11 +76,14 @@ through any wrapping.
 - Never start a Server-kind span in a handler: every request already has one
   (`middleware.WithServerSpan`). Name it through `middleware.ServerSpan`.
 
-## Format before push
+## Format and fix before push
 
 Run `turbo run format --filter=@zitadel/server` before pushing Go changes. It
 only checks (`gofmt -l` on tracked `*.go`); on failure run `gofmt -w` on the
 listed paths and re-run it. `ci / full-pr` runs it under the server's `lint`.
+
+`turbo run fix --filter=@zitadel/server` runs `go fix -diff`, also in `lint`;
+on failure run `go fix -tags noconsole ./...` in `apps/api` until it is clean.
 
 ## Redirect targets
 

@@ -13,7 +13,7 @@
     // checks the mock against the server's own fixture, and the conformance
     // spec checks every answer against the bundled OpenAPI document.
     "test": {
-      "dependsOn": ["install-browsers", "@zitadel/config#build"],
+      "dependsOn": ["@zitadel/config#build"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/scripts/task-guard.mjs",

@@ -20,6 +20,13 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(entry.businessLocales).toBe(ui.businessLocales);
   });
 
+  it("re-exports the session helpers the UI SDK ships", () => {
+    expect(entry.useSession).toBe(ui.useSession);
+    expect(entry.sessionStore).toBe(ui.sessionStore);
+    expect(entry.useUser).toBe(ui.useUser);
+    expect(entry.userStore).toBe(ui.userStore);
+  });
+
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelLogin",
@@ -27,6 +34,21 @@ describe("@zitadel/sdk-nuxt/components", () => {
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
+      "sessionStore",
+      "useMyAccessTokens",
+      "useMyConsents",
+      "useMyIdentityLinks",
+      "useMyPasskeys",
+      "useMyPasswordState",
+      "useMyProfile",
+      "useMyProjects",
+      "useMySessionDetails",
+      "useMySessions",
+      "useMyTeams",
+      "useMyUserSchema",
+      "useSession",
+      "useUser",
+      "userStore",
     ]);
   });
 });
@@ -53,5 +75,18 @@ describe("the widgets @zitadel/sdk-nuxt/components re-exports", () => {
 
     await vi.waitFor(() => expect(titleOf(container)).toBe("Create your account"));
     unmount();
+  });
+  it("re-exports the self hooks from the UI SDK, not a copy", () => {
+    expect(entry.useMyProfile).toBe(ui.useMyProfile);
+    expect(entry.useMyUserSchema).toBe(ui.useMyUserSchema);
+    expect(entry.useMySessionDetails).toBe(ui.useMySessionDetails);
+    expect(entry.useMySessions).toBe(ui.useMySessions);
+    expect(entry.useMyPasskeys).toBe(ui.useMyPasskeys);
+    expect(entry.useMyIdentityLinks).toBe(ui.useMyIdentityLinks);
+    expect(entry.useMyConsents).toBe(ui.useMyConsents);
+    expect(entry.useMyPasswordState).toBe(ui.useMyPasswordState);
+    expect(entry.useMyAccessTokens).toBe(ui.useMyAccessTokens);
+    expect(entry.useMyTeams).toBe(ui.useMyTeams);
+    expect(entry.useMyProjects).toBe(ui.useMyProjects);
   });
 });

@@ -9,18 +9,25 @@
   // Through `go-sources`, every task here is keyed on the Go toolchain and
   // target (`go version` and the effective `go env`), so the checks and the
   // service-free tests are cached. `build` is not: the binary stamps the Git
-  // HEAD and branch. Nor are the database lanes or generation (below).
+  // HEAD and branch. Nor are the postgres lane or generation (below).
   "tasks": {
+    // No Go task reads the npm launcher (bin/) or its knip config: they are
+    // lint:js's inputs, and this task and the Go checks and tests that keep
+    // the package's default inputs leave them out, so a launcher change
+    // re-runs lint:js alone.
     "go-sources": {
       "dependsOn": ["nextgen#go-sources"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
-    // The drift tests also read the events catalog and the configuration
-    // guide's metrics table, and the proof-of-work tests its vectors.
+    // The drift tests also read the events catalog, the configuration
+    // guide's metrics table and the SDKs' skills, and the proof-of-work tests
+    // its vectors.
     "go-tests": {
       "inputs": [
         "$TURBO_ROOT$/apps/api/**/*_test.go",
         "$TURBO_ROOT$/apps/api/**/testdata/**",
+        "$TURBO_ROOT$/packages/sdk-*/skills/**",
         "$TURBO_ROOT$/docs/design/api/events-catalog.md",
         "$TURBO_ROOT$/docs/quick-start/configuration.md",
         "$TURBO_ROOT$/docs/design/flowengine/testdata/pow-v1-vectors.json",
@@ -42,8 +49,7 @@
         "$TURBO_ROOT$/apps/cloud/go-import/**",
         "$TURBO_ROOT$/apps/console/index.html",
         "$TURBO_ROOT$/packages/api/scripts/docs-links.ts",
-        "$TURBO_ROOT$/apps/console/src/lib/docs.ts",
-        "$TURBO_ROOT$/apps/cli/src/lib/orca/patchers/rule/guidance.ts"
+        "$TURBO_ROOT$/apps/console/src/lib/docs.ts"
       ]
     },
     "openapi": {
@@ -82,23 +88,56 @@
         "$TURBO_ROOT$/redocly.yaml"
       ]
     },
-    // go vet compiles //go:embed all:dist, so the console build goes first (a
-    // concurrent build can emptyOutDir the placeholder).
+    // vet, the analysis (in lint) and the tests compile with -tags noconsole
+    // (their scripts), so none of them embeds the console's dist or waits for
+    // its build: only the binaries do. The mux's tests serve the console's
+    // source page in its place.
     "vet": {
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+      "dependsOn": ["go-sources", "go-tests"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
-    // The custom go/analysis checks and the Biome lint of the JavaScript
-    // launcher in bin/: scripts/go-lint.mjs. It also stands for the package's
-    // other static checks (vet, format, openapi, check-generate,
-    // check-pow-vectors), so `turbo run lint` runs them all.
+    // `go fix -diff`: fails when one of go fix's modernizers would rewrite a
+    // file; run `go fix -tags noconsole ./...` in apps/api to apply them.
+    // omitzero only offers behavior changes, which go fix never applies.
+    "fix": {
+      "dependsOn": ["go-sources", "go-tests"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
+    },
+    // The package's static checks. It has no script of its own, so each
+    // check keeps its own cache key: a change to the launcher re-runs lint:js
+    // alone, not the Go analyzers.
     "lint": {
-      "dependsOn": ["go-sources", "go-tests", "check-generate", "check-pow-vectors", "@zitadel/console#build", "vet", "format", "openapi"],
+      "dependsOn": [
+        "analyze",
+        "lint:js",
+        "check-generate",
+        "check-pow-vectors",
+        "vet",
+        "fix",
+        "format",
+        "openapi"
+      ]
+    },
+    // The custom go/analysis checks: scripts/go-lint.mjs. It follows vet, so
+    // the two compiles of the whole module do not run at once.
+    "analyze": {
+      "dependsOn": ["go-sources", "go-tests", "vet"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": [
         "$TURBO_ROOT$/scripts/go-lint.mjs",
         "$TURBO_ROOT$/scripts/server-build.mjs",
         "$TURBO_ROOT$/scripts/dev-process.mjs",
+        "package.json"
+      ]
+    },
+    // knip and the Biome lint of the JavaScript launcher in bin/, which wait
+    // for none of the Go checks. The root's //#lint Biome-checks bin/ too, as
+    // it does every package's files; like the other packages' lint, this
+    // checks the package's own files again.
+    "lint:js": {
+      "inputs": [
         "$TURBO_ROOT$/biome.json",
         "$TURBO_ROOT$/biome-plugins/*.grit",
         "$TURBO_ROOT$/knip.config.js",
@@ -132,47 +171,55 @@
         "$TURBO_ROOT$/apps/api/go.sum"
       ]
     },
-    // The test binary embeds the console's dist. The checks (format, vet,
+    // The checks (format, vet,
     // lint, openapi, check-generate, check-pow-vectors) read nothing test
     // writes and gate nothing: they run beside it. Go's result cache stays off
     // (-count=1 in the script): the drift tests read files outside the module,
     // which turbo's key holds (`go-tests`). A hit prints its hash, not the
-    // replayed -v log.
+    // replayed -v log. The script's coverage profile is the output, so a hit
+    // restores it and CI uploads it. Only its own: the database lanes write
+    // theirs beside it.
     "test:unit": {
       "outputLogs": "new-only",
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+      "outputs": ["test-output/go/unit.out"],
+      "dependsOn": ["go-sources", "go-tests"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
-    // The database lanes talk to a database whose state no hash sees, so
-    // neither turbo's cache nor Go's (-count=1 in the scripts) may replay
-    // them. They see the Docker and test-database variables. Their inputs
-    // still matter: they decide when a change marks the lane affected, which
-    // selects it in CI (`--affected`).
+    // The postgres lane talks to a database whose state no hash sees, so
+    // neither turbo's cache nor Go's (-count=1 in the scripts) may replay it.
+    // It sees the Docker and test-database variables. Its inputs still
+    // matter: they decide when a change marks the lane affected, which
+    // selects it in CI (`--affected`). The SQLite lane is cached: each test
+    // process creates its database in a fresh temporary directory, so it
+    // reads no state outside what the hash sees.
+    // The postgres and SQLite lanes write a coverage profile of the code they
+    // reach (-coverpkg: the module's packages but the generated ogen API,
+    // which codecov.yml ignores and which would be 80% of the profile and of
+    // the instrumented compile). The list is `../api/...`: the module path
+    // would match go.work's other modules too, and lanes_test.go reads a
+    // `./` field as a tested package. Each passing run of this lane writes it
+    // anew.
     "test:postgres": {
       "cache": false,
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
       "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*"]
     },
-    // Its packages get 45 minutes each (the script's -timeout; spanner.yml's
-    // job allows 60): the migration round trip applies every migration's Up
-    // once per walk, about 20 minutes for 53 migrations on Omni, and grows
-    // with each one.
-    "test:spanner": {
-      "cache": false,
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
-      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH", "ZITADEL_TEST_SPANNER_INSTANCE"],
-      "passThroughEnv": ["ZITADEL_TEST_*", "DOCKER_*", "TESTCONTAINERS_*", "GOOGLE_*", "CLOUDSDK_*", "SPANNER_EMULATOR_HOST"]
-    },
     // The tests `turbo run test` runs: the unit tests and the SQLite lane,
-    // which needs no Docker, side by side. Postgres and Spanner stay apart.
+    // which needs no Docker, side by side. Postgres stays apart.
     "test": {
       "dependsOn": ["test:unit", "test:sqlite"]
     },
+    // A hit restores the lane's coverage profile (test:postgres says what it
+    // holds).
     "test:sqlite": {
       "outputLogs": "new-only",
-      "dependsOn": ["go-sources", "go-tests", "@zitadel/console#build"],
+      "outputs": ["test-output/go/sqlite.out"],
+      "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],
       "passThroughEnv": ["ZITADEL_TEST_*"]
     },
     // The binary embeds the console's dist, which the console#build edge

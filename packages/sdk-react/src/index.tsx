@@ -48,23 +48,40 @@ export type {
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
 
-export { getSession, sessionStore } from "@zitadel/sdk-core/session";
+export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
-  ZitadelClientAuthResult,
-  ZitadelClientAuthState,
   ZitadelClientSession,
-  ZitadelGetSessionOptions,
   ZitadelSessionError,
   ZitadelSessionErrorCode,
   ZitadelSessionSnapshot,
   ZitadelSessionStatus,
   ZitadelSessionStore,
-  ZitadelSessionStoreOptions,
 } from "@zitadel/sdk-core/session";
-export { useSession } from "./session.js";
-export type { ZitadelUseSessionResult } from "./session.js";
+export { useSession } from "./hooks/session.js";
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "./hooks/me.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
+export { useUser } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
 
 /*
  * Re-exported so scaffolded apps can wire the business copy overlay without a
@@ -271,6 +288,7 @@ const ZitadelLogoutElementReact = createComponent({
   elementClass: asAttributes(widgetTags.logout, "url", "theme"),
   events: {
     onZitadelSignout: eventName("zitadel-signout"),
+    onZitadelSessionError: eventName("zitadel-session-error"),
   },
 });
 
@@ -280,6 +298,7 @@ const ZitadelSessionElementReact = createComponent({
   elementClass: asAttributes(widgetTags.session, "url", "heading", "variant", "theme"),
   events: {
     onZitadelSignout: eventName("zitadel-signout"),
+    onZitadelSessionError: eventName("zitadel-session-error"),
   },
 });
 
@@ -351,8 +370,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * The publishable key of a project handle is browser-safe, so it is written as the
  * `publishable-key` attribute and the element's first request carries it.
  *
- * Only this SDK exports session helpers (`useSession`, `getSession` and `sessionStore`). Other
- * SDKs read the session through the helpers of `@zitadel/sdk-core/session`.
+ * Every UI SDK exports the same session helpers (`useSession` and `sessionStore`);
+ * the shared read lives in `@zitadel/sdk-core/session`.
  *
  *
  * A forwarded `ref` resolves to the underlying `<zitadel-login>` element, so the upgraded web
@@ -361,6 +380,11 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * In a client-side app, build the handle with {@link configureZitadel} and pass it as `project`.
  * The app renders after configuration, so the prop is present when the element upgrades.
+ *
+ * A callback may return a promise. The component registers it on the `waitUntil` of the event
+ * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
+ * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
+ * events carry no `waitUntil`, so nothing waits for them.
  *
  * @example
  * ```tsx
@@ -403,8 +427,8 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         {...attributes}
         ref={ref}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         locales={props.locales}
         previewState={props.previewState}
         previewSuccessStep={props.previewSuccessStep}
@@ -447,7 +471,8 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  *
  * The component binds the project handle as a DOM property, or the discrete `projectId` and
  * `proxyPath` props as attributes, and forwards the widget's `zitadel-signout` event as the
- * optional `onSignout` callback. Use it in an account menu or a profile page. A callback may
+ * optional `onSignout` callback and its `zitadel-session-error` event as the optional `onSessionError`
+ * callback. Use it in an account menu or a profile page. A callback may
  * return a promise: the component registers it on the `waitUntil` of the event detail, so the
  * widget waits for it, for at most two seconds, before it navigates.
  *
@@ -467,20 +492,21 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  * @see {@link ZitadelLogoutProps}
  */
 export const ZitadelLogout = React.forwardRef<ZitadelLogoutElement, ZitadelLogoutProps>(
-  function ZitadelLogout({ onSignout, ...props }, ref) {
+  function ZitadelLogout({ onSignout, onSessionError, ...props }, ref) {
     // The standard HTML attributes are the only extra props the element takes.
     const attributes = standardAttributes(props);
     return (
       <ZitadelLogoutElementReact
         {...attributes}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         theme={props.theme}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}
         onZitadelSignout={onSignout && ((event) => withDetail(event, onSignout))}
+        onZitadelSessionError={onSessionError && ((event) => withDetail(event, onSessionError))}
       />
     );
   },
@@ -526,15 +552,15 @@ export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttri
  * @see {@link ZitadelSessionProps}
  */
 export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSessionProps>(
-  function ZitadelSession({ onSignout, ...props }, ref) {
+  function ZitadelSession({ onSignout, onSessionError, ...props }, ref) {
     // The standard HTML attributes are the only extra props the element takes.
     const attributes = standardAttributes(props);
     return (
       <ZitadelSessionElementReact
         {...attributes}
         project={props.project}
-        projectId={props.projectId}
-        proxyPath={proxyPathAttr(props.proxyPath)}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         heading={props.heading}
         logout-label={props.logoutLabel}
         variant={props.variant}
@@ -544,6 +570,7 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}
         onZitadelSignout={onSignout && ((event) => withDetail(event, onSignout))}
+        onZitadelSessionError={onSessionError && ((event) => withDetail(event, onSessionError))}
       />
     );
   },

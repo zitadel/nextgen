@@ -21,7 +21,7 @@ A user is an identity inside a project. Users can be self-owned or team-owned de
 
 A project is created first and claimed later. Claiming attaches it to your team. A claimed project is one that carries an active owning-team grant. On a server with a platform project, claim is required before you invite collaborators or create grants for foreign principals ([Access and memberships](/docs/concepts/access-and-memberships)). Claim is shipped end to end: the `zitadel claim` command, the OpenAPI endpoints, the server handlers, and the console claim page. The console claim page is the browser leg, where you sign in on the platform project and complete the claim.
 
-A local project skips the browser leg by default. `zitadel start` creates a local admin, `admin@zitadel.localhost`, with a team of its own, and `zitadel setup --server local` attaches the new project to that team, so a local project is owned by the local admin from the moment setup finishes. `zitadel claim` then reports it as already owned; it is the fallback for when that step failed.
+A local project skips the browser leg by default. `zitadel start` creates a local admin, `admin@zitadel.localhost`, with a team of its own, and `zitadel project create --server local` attaches the new project to that team, so a local project is owned by the local admin from the moment setup finishes. `zitadel claim` then reports it as already owned; it is the fallback for when that step failed.
 
 ## Console
 

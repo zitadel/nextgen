@@ -1,3 +1,5 @@
+# @zitadel/sdk-vue
+
 `@zitadel/sdk-vue` is the Vue 3 package for adding Zitadel sign-in to a client-side app (a Vite SPA, for example). It wraps the Zitadel web components in Vue components, so you place a login, logout or session card in a template and pass it props and event handlers the Vue way.
 
 ## Main components
@@ -5,6 +7,7 @@
 - {@link ZitadelLogin} renders the sign-in flow. Use it on your login route or inside a dialog.
 - {@link ZitadelLogout} renders the sign-out control. Use it inside your app's own chrome.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with its sign-out action. Use it after sign-in.
+- {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
 - {@link configureZitadel} creates the project handle you pass as `project`; {@link getZitadelConfig} and {@link getApi} read the configuration back.
 - {@link businessLocales} is a copy overlay you can pass as `locales` to the login widget.
 
@@ -20,9 +23,9 @@ Besides their own props, the components accept the standard HTML attributes (`cl
 
 ## Edge runtimes
 
-The entry loads without a DOM. On Cloudflare Workers and Vercel Edge the components package resolves to a build with no element definitions, so importing this package does not throw. A server render produces the widget tag with its `project-id` and `proxy-path` attributes and nothing inside: the flow itself renders only in the browser, after hydration. Edge specs run this entry in Vercel's edge runtime.
+The entry loads without a DOM. On Cloudflare Workers and Vercel Edge the components package resolves to a build with no element definitions, so importing this package does not throw. A server render produces the widget tag with its `project-id` and `proxy-path` attributes and nothing inside: the flow itself renders only in the browser, after hydration. Edge specs run this entry in Vercel's edge runtime. {@link useSession} reads nothing on a server and returns the `loading` status.
 
 ## Where to go next
 
 - The package [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-vue#readme) has installation, the props and events tables, and the deployment notes.
-- Start with {@link ZitadelLogin}, then {@link configureZitadel}.
+- Start with {@link ZitadelLogin}, then {@link configureZitadel}, then {@link useSession} for your own UI.

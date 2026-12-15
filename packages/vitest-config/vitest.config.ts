@@ -8,5 +8,7 @@ export default defineConfig({
     ...baseTest,
     name: "@zitadel/vitest-config",
     environment: "node",
+    // This package's sources are the .mjs files, which the shared include leaves out.
+    coverage: { ...baseTest.coverage, include: ["src/**/*.mjs"] },
   },
 });

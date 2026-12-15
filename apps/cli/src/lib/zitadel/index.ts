@@ -57,27 +57,26 @@ export {
   schemaReference,
   stepName,
 } from "@/lib/zitadel/names";
-export { OAuthSettings } from "@/lib/zitadel/resources/oauth";
+export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
 export {
-  CLIENT_ADMIT_POLICY_OPERATION,
-  PASSWORD_POLICY_OPERATION,
+  AUTHENTICATION_POLICY_NAME,
+  CLIENT_ADMISSION_POLICY_NAME,
+  PASSWORD_POLICY_NAME,
   PasswordPolicy,
   Policy,
   POLICY_FILE_SUFFIX,
   POLICY_TEST_SUFFIX,
   PolicyTest,
   SignupPolicy,
-  USER_CREATE_POLICY_OPERATION,
-  type PasswordMinLength,
+  SIGN_UP_POLICY_NAME,
   type PolicyCase,
   type PolicyCaseResult,
   type PolicyConfig,
   type PolicyExpectation,
-  type PolicyOperation,
+  type PolicyName,
 } from "@/lib/zitadel/resources/policies";
 export {
   Schemas,
-  TOGGLEABLE_METHODS,
   UserSchema,
   type EnabledMethods,
   type ForceOptions,
@@ -103,8 +102,6 @@ export {
   type JsonObject,
   type JsonValue,
   type Scaffold,
-  type ScaffoldedConnection,
-  type ScaffoldedProvider,
   type ScaffoldOptions,
   type StoredFile,
   RELEASE_POLICY_GLOBS,

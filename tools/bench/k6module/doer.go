@@ -46,8 +46,11 @@ func (d *doer) Do(r *http.Request) (*http.Response, error) {
 	}
 	// MakeRequest stores response cookies in the jar and consults it on
 	// redirects, but leaves the first request as given; k6/http merges the
-	// jar in before calling it, and so does this. A cookie the generated
-	// client set explicitly (the flow's _zflow parameter) wins over the jar.
+	// jar in before calling it, and so does this. The flow cookie the journey
+	// attached wins over the jar.
+	if cookie, ok := harness.FlowCookieFromRequest(r); ok {
+		r.AddCookie(cookie)
+	}
 	addJarCookies(r, d.st.CookieJar)
 	// Tag cardinality is bounded here, by construction: the name tag is set
 	// to the operation id, and with a manually set name httpext sets the url

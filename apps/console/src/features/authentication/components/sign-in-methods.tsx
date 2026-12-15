@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
+import { IdText } from "@/components/id-text";
+import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
+import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/date";
 import type { IdpConnection, UserIdentityLink } from "@/features/authentication/model";
 import type { Passkey } from "@/features/authentication/model";
@@ -40,12 +43,17 @@ export function IdentityLinks({
         const idp = byId.get(link.connection_id);
         // The connection list may be refused (`idp.read`); the id is still the
         // honest name for it.
+        const linked = idp && linkIdps;
         const name = idp ? (
-          <span className="text-foreground truncate text-sm font-medium">
+          <span className={cn("truncate text-sm font-medium", !linked && "text-foreground")}>
             {idp.definition.display_name}
           </span>
         ) : (
-          <span className="text-foreground truncate font-mono text-sm">{link.connection_id}</span>
+          <IdText
+            id={link.connection_id}
+            title={link.connection_id}
+            className={`${MONO_VALUE} text-foreground`}
+          />
         );
         return (
           <li key={link.id} className={METHOD_ROW}>
@@ -53,7 +61,7 @@ export function IdentityLinks({
               <Link
                 to="/authentication/idps/$idpId"
                 params={{ idpId: idp.id }}
-                className="min-w-0 hover:underline"
+                className={`${SECONDARY_LINK} min-w-0`}
               >
                 {name}
               </Link>

@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/sdk-angular",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Angular components for the Zitadel auth UI (client-side SPA).",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme",
   "bugs": {
@@ -31,8 +31,7 @@
   "scripts": {
     "build": "vite build && ngc -p tsconfig.lib.json && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-    "test": "vitest run",
-    "install-browsers": "playwright install chromium",
+    "test": "playwright install chromium && vitest run --coverage",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-angular --reporter symbols --reporter github-actions",
     "prepack": "publint --strict",
     "docs:api": "typedoc"

@@ -47,9 +47,7 @@ type claimStatements struct{ statement }
 
 func newClaimStatements(client queryExecutor) claimStatements {
 	return claimStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

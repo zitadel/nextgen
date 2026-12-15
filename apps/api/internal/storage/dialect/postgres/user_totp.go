@@ -26,9 +26,7 @@ type userTOTPStatements struct{ statement }
 
 func newUserTOTPStatements(client queryExecutor) userTOTPStatements {
 	return userTOTPStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 

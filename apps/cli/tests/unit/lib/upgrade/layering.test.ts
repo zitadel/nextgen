@@ -12,7 +12,7 @@ const LIBRARY = join(import.meta.dirname, "../../../../src/lib/upgrade");
  * CLI. This checks direct imports only.
  */
 const ALLOWED =
-  /^(\.\/|node:|semver$|execa$|@\/lib\/(ci|fs|json|pm|telemetry\/identity|ui\/output)$)/;
+  /^(\.\/|node:|semver$|execa$|@\/lib\/(ci|folder|fs|json|pm|telemetry\/identity|ui\/output)$)/;
 
 /** Every module a source imports: `from "x"`, `import "x"` and `import("x")`. */
 function importsIn(source: string): string[] {
@@ -40,8 +40,8 @@ describe("lib/upgrade", () => {
  * the CLI.
  */
 const TRANSITIVE: Readonly<Record<string, readonly string[]>> = {
-  "pm/manifest.ts": ["@/lib/fs", "@/lib/json"],
-  "pm/pm.ts": ["@/lib/fs", "@/lib/ui/output", "./manifest", "./package-command"],
+  "pm/manifest.ts": ["@/lib/folder", "@/lib/json"],
+  "pm/pm.ts": ["@/lib/folder", "@/lib/ui/output", "./manifest", "./package-command"],
   "pm/package-command.ts": ["@/lib/cmd", "@/lib/ui/output", "./pm"],
 };
 

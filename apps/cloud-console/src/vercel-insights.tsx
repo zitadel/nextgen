@@ -3,12 +3,11 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import type { AddonPage } from "@zitadel/console/addon";
 
+import { INVITATION_PAGE } from "./invitation-page";
+
 // Unset reports every page load; the console's vite.config.ts rejects a value
 // outside 0–1.
 const speedInsightsSampleRate = Number(import.meta.env.CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE || 1);
-
-/** The invitation page, whose link carries a token (root ADR 086 §3, §10). */
-const INVITATION_PAGE = /\/invitations\/accept\/?(?:[?#]|$)/;
 
 /**
  * Keeps the invitation page out of the page views. The console drops the

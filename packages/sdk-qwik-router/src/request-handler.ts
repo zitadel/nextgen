@@ -3,6 +3,7 @@ import type {
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
+  ZitadelServerConnection,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -411,6 +412,13 @@ async function proxyResponse(
 const SHARED_MAP_KEY = "zitadelAuth";
 
 /**
+ * The key under which the backend and the project the handler judged the session by are stored on
+ * {@link ZitadelQwikRequestEvent.sharedMap}, beside the auth result, so `getMe` reads the signed-in
+ * user's data from the same backend for the same project.
+ */
+export const CONNECTION_SHARED_MAP_KEY = "zitadelConnection";
+
+/**
  * The route policy, plus what the shared session resolution judges the session by.
  */
 interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
@@ -425,7 +433,8 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 }
 
 /**
- * Judges the session and writes the auth result to {@link ZitadelQwikRequestEvent.sharedMap}.
+ * Judges the session and writes the auth result, and the backend and project it judged it by, to
+ * {@link ZitadelQwikRequestEvent.sharedMap}.
  *
  * It sets the session cookies the judgement asks for. On a protected route with nobody signed in
  * it throws the redirect to the login page, with the requested path in `?next=`. When the
@@ -473,6 +482,10 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
   );
 
   ev.sharedMap.set(SHARED_MAP_KEY, auth);
+  ev.sharedMap.set(CONNECTION_SHARED_MAP_KEY, {
+    url: verification.url,
+    projectId: verification.projectId,
+  } satisfies ZitadelServerConnection);
 
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to
@@ -682,7 +695,7 @@ export function createZitadelOnRequest(
  * import { routeLoader$ } from "@qwik.dev/router";
  * import { getAuth } from "@zitadel/sdk-qwik-router/server";
  *
- * export const useUser = routeLoader$((ev) => {
+ * export const useAuthLoader = routeLoader$((ev) => {
  *   const auth = getAuth(ev);
  *   if (!auth.isAuthenticated) {
  *     throw ev.redirect(302, "/login");

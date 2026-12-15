@@ -18,4 +18,8 @@ export const OUT_OF_SPEC_ROUTES: Readonly<Record<string, string>> = {
     "the identity provider's return (internal/api/idp_callback.go), a browser redirect outside api/openapi",
   "GET /idp/callback":
     "the same return, at the path an SDK proxy forwards after stripping its prefix",
+  "GET /.well-known/oauth-protected-resource/api/v1/mcp":
+    "the MCP endpoint's protected-resource metadata (internal/mcp), which names the platform issuer `zitadel login` signs in at",
+  "GET /.well-known/oauth-authorization-server/oauth":
+    "the platform issuer's metadata (internal/oauth), outside api/openapi; `zitadel login` reads its endpoints",
 };

@@ -23,9 +23,9 @@ var Schema = database.NewSchema(map[domain.PolicyField]database.FieldBinding[dom
 		Accessor: func(p *domain.Policy) any { return p.ID },
 		Coerce:   database.CoerceString,
 	},
-	domain.PolicyFieldOperation: {
-		SQLName:  "p.operation",
-		Accessor: func(p *domain.Policy) any { return p.Operation },
+	domain.PolicyFieldName: {
+		SQLName:  "p.name",
+		Accessor: func(p *domain.Policy) any { return p.Name },
 		Coerce:   database.CoerceString,
 	},
 	domain.PolicyFieldRevisionID: {
@@ -45,11 +45,11 @@ var Schema = database.NewSchema(map[domain.PolicyField]database.FieldBinding[dom
 	},
 })
 
-// ByOperation filters the policy of one operation in one project.
-func ByOperation(projectID, operation string) database.Filter[domain.PolicyField] {
+// ByName filters the policy of one name in one project.
+func ByName(projectID, name string) database.Filter[domain.PolicyField] {
 	return database.And(
 		database.Equal(database.Col(domain.PolicyFieldProjectID), projectID),
-		database.Equal(database.Col(domain.PolicyFieldOperation), operation),
+		database.Equal(database.Col(domain.PolicyFieldName), name),
 	)
 }
 
@@ -95,11 +95,11 @@ func NewestRevisionFirst() database.OrderBy[domain.PolicyField] {
 }
 
 // ListOptions lists a project's policies, capped at limit, first published
-// first. A non-empty operation narrows the list to that operation's policy.
-func ListOptions(projectID, operation string, limit uint32) *database.ListOptions[domain.PolicyField] {
+// first. A non-empty name narrows the list to the policy of that name.
+func ListOptions(projectID, name string, limit uint32) *database.ListOptions[domain.PolicyField] {
 	var filter database.Filter[domain.PolicyField] = database.Equal(database.Col(domain.PolicyFieldProjectID), projectID)
-	if operation != "" {
-		filter = ByOperation(projectID, operation)
+	if name != "" {
+		filter = ByName(projectID, name)
 	}
 	return &database.ListOptions[domain.PolicyField]{
 		Filter: filter,

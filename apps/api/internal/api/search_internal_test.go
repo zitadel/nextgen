@@ -142,8 +142,7 @@ func TestSearch_Teams(t *testing.T) {
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
 			// One gate for the project, whatever the search reads behind it.
-			stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, nil)
+			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil)
 			var previous *gomock.Call
 			for _, r := range tt.reads {
 				var call *gomock.Call
@@ -204,6 +203,7 @@ func TestSearch_Teams(t *testing.T) {
 			assert.Equal(t, tt.wantIDs, ids)
 			assert.ElementsMatch(t, tt.wantIncomplete, got.IncompleteTypes)
 			assert.False(t, got.MoreProjects)
+			assert.Equal(t, []api.ProjectID{"proj_home"}, got.SearchedProjectIds, "a project secret searches its own project")
 		})
 	}
 }
@@ -215,8 +215,7 @@ func TestSearch_ProjectOutOfReach(t *testing.T) {
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, nil)
+	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, false, nil)
 	db := service.NewPool(pool)
 	h := Handler{pool: db, teamService: service.NewTeamService(db)}
 
@@ -289,6 +288,7 @@ func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
 		domain.SearchResultTypeSchema:         "ListSchemas",
 		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
 		domain.SearchResultTypeIDP:            "QueryIdps",
+		domain.SearchResultTypeApplication:    "QueryApplications",
 	}
 	spec := bundledOperations(t)
 	for _, resultType := range api.SearchResultTypeUser.AllValues() {

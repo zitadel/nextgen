@@ -46,7 +46,6 @@ import { DUPLICATE_SLUG } from "@/lib/zitadel/rules/sso/duplicate-slug";
 import { SHARED_VARIABLE } from "@/lib/zitadel/rules/sso/shared-variable";
 import { DUPLICATE_PROVIDER } from "@/lib/zitadel/rules/sso/duplicate-provider";
 import { CONNECTION_RESOLVES } from "@/lib/zitadel/rules/sso/connection-resolves";
-import { FLOW_ENABLES_SSO } from "@/lib/zitadel/rules/sso/flow-enables-sso";
 import { PROVIDER_ID } from "@/lib/zitadel/rules/sso/provider-id";
 import { OUTCOME_ROUTING } from "@/lib/zitadel/rules/sso/outcome-routing";
 import { COLLECTION_CONFLICT_ROUTING } from "@/lib/zitadel/rules/sso/collection-conflict-routing";
@@ -76,7 +75,6 @@ export const SSO_RULES: readonly Rule[] = [
   SHARED_VARIABLE,
   ...DUPLICATE_PROVIDER,
   ...CONNECTION_RESOLVES,
-  FLOW_ENABLES_SSO,
   PROVIDER_ID,
   OUTCOME_ROUTING,
   COLLECTION_CONFLICT_ROUTING,

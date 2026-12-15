@@ -25,6 +25,67 @@ const (
 	AuthzTuplesetPlatform = "platform"
 )
 
+// The session object (ADR 094 §2), the catalog's first type below a project.
+// Its project and its user are read from the session's own row; reader and
+// revoker close from its user and from admin on its project.
+const (
+	AuthzObjectTypeSession = "session"
+	// AuthzTuplesetProject hangs a session off the project it lives in.
+	AuthzTuplesetProject = "project"
+	// AuthzRelationSessionUser is the session's own user.
+	AuthzRelationSessionUser = "user"
+	// AuthzRelationSessionReader reads a session.
+	AuthzRelationSessionReader = "reader"
+	// AuthzRelationSessionRevoker ends a session.
+	AuthzRelationSessionRevoker = "revoker"
+)
+
+// AuthzTypedRelation names one relation of one object type.
+type AuthzTypedRelation struct {
+	ObjectType string
+	Relation   string
+}
+
+// AuthzImpliedTuplesets are the relations no assignment holds (ADR 094 §2).
+// Each is a fact about its object, read from where the object is stored:
+// every project hangs off the deployment's one platform, and a session off
+// its project and its user. The resolver answers each; the compiler refuses
+// an implied tupleset outside this set, so a new one is a decision, and
+// ValidateAssignment refuses an assignment that would name one.
+var AuthzImpliedTuplesets = []AuthzTypedRelation{
+	{ObjectType: "project", Relation: AuthzTuplesetPlatform},
+	{ObjectType: AuthzObjectTypeSession, Relation: AuthzTuplesetProject},
+	{ObjectType: AuthzObjectTypeSession, Relation: AuthzRelationSessionUser},
+}
+
+// AuthzImpliedTupleset reports whether objectType.relation is one of
+// [AuthzImpliedTuplesets].
+func AuthzImpliedTupleset(objectType, relation string) bool {
+	return slices.Contains(AuthzImpliedTuplesets, AuthzTypedRelation{ObjectType: objectType, Relation: relation})
+}
+
+// AuthzRefusalDetails says why a write to a user or a team was refused after
+// its gate allowed (ADR 094 §4, §7), so an agent can say why. It never names
+// the project or the role the caller lacks. The wire nests it under
+// details.details.
+type AuthzRefusalDetails struct {
+	Reason string `json:"reason"`
+}
+
+// The reasons of [AuthzRefusalDetails].
+const (
+	// AuthzRefusalTargetHoldsMore: the target holds a role, or
+	// platform#operator, the caller does not.
+	AuthzRefusalTargetHoldsMore = "target_holds_more"
+	// AuthzRefusalOperatorsOnly: another user of the platform project is a
+	// customer account, whose credentials, identifiers and deletion are
+	// operators' only.
+	AuthzRefusalOperatorsOnly = "operators_only"
+	// AuthzRefusalOwningTeamMembersOnly: the team owns a project, so only its
+	// active members and operators add a member to it or deactivate it.
+	AuthzRefusalOwningTeamMembersOnly = "owning_team_members_only"
+)
+
 // AuthzGrantorTypeConfig marks an assignment the server's configuration
 // grants and revokes (platform.operators, ADR 075 §4).
 const AuthzGrantorTypeConfig = "config"
@@ -572,6 +633,24 @@ type AuthzPlatformCheckParams struct {
 	UserID            string
 	ObjectType        string
 	Relation          string
+}
+
+// AuthzSessionUserParams is the storage input for a session's implied user
+// tuple (ADR 094 §2): is UserID, active in ProjectID, the user of session
+// SessionID there? A session's user is always homed in the session's project,
+// so the question names one project.
+type AuthzSessionUserParams struct {
+	ProjectID string
+	SessionID string
+	UserID    string
+}
+
+// SessionAdminParams is the admin half of a session Check (ADR 094 §2): the
+// same principal and target, asking admin on the session's project.
+func (p AuthzCheckParams) SessionAdminParams() AuthzCheckParams {
+	p.ObjectType = "project"
+	p.Relation = ProjectRoleAdmin
+	return p
 }
 
 // AuthzHomeProjectID returns home when set, otherwise projectID.

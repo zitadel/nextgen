@@ -17,7 +17,7 @@ import { authentication, operationParameters, pathParameterNames } from "./sdk-s
 export const cli = "npx @zitadel/cli@latest";
 
 /** What the CLI needs before it runs a resource command. */
-const context = "# Run where `zitadel setup` wrote .zitadel/secret.";
+const context = "# Run where `zitadel project create` wrote .zitadel/secret.";
 
 /** The command the spec names for an operation, without the binary: `user create`. */
 export function namedCliCommand(operation: OperationObject): string | undefined {

@@ -12,6 +12,8 @@ Vercel Web Analytics and Speed Insights continue to provide traffic and performa
 
 The CLI sends its events to Mixpanel, production runs to the production project, development runs to a development project and CI runs nowhere, and the lifecycle events of production runs also to Vercel Web Analytics ([the catalog](product-analytics-events.yaml) says which event goes where).
 
+The Console sends its page views to Mixpanel from every build, the one a self-hosted server embeds included, unless the server's operator turns that off with `console.analytics.enabled` ([Console ADR 0008](../apps/console/docs/adrs/0008-console-product-analytics.md)). A released build sends to the production project and the rest to the development project.
+
 This document defines shared patterns. [`product-analytics-events.yaml`](product-analytics-events.yaml) defines the header every event carries, and lists every event and property per interface: what each one sends today and what its tracking ticket plans.
 
 ## Event names
@@ -86,7 +88,9 @@ For example: `action_completed` with `{ action: "enable", resource_type: "authen
 
 Our goal is to understand developer and administrator journeys across interfaces, where the applicable consent and identification rules allow it.
 
-The CLI currently uses an anonymous installation ID that is not linked to an account. These guidelines do not change that behaviour. Linking CLI activity to a developer requires an explicit implementation decision, appropriate consent, and updates to the CLI’s telemetry rules and user notice.
+The CLI uses an anonymous installation ID, sent as `$device_id`. A run that holds a sign-in is keyed by a hash of its user ID instead (ADR 096), so its events link to the person. Linking CLI activity to a developer requires an explicit implementation decision, appropriate consent, and updates to the CLI’s telemetry rules and user notice.
+
+Decided (ADR 096): a run that holds a sign-in sends the SHA-256 of the signed-in user's id as `user_hash`, and Mixpanel receives it as `$user_id` with the install id as `$device_id`, so its simplified ID merge joins the two. The same value is computed on the console for the same user. Nothing else about the person is sent, and the telemetry opt-out decides whether any event is sent.
 
 For interfaces where identification is permitted:
 

@@ -17,7 +17,7 @@ export function addonScreenRoutes(screens: readonly AddonScreen[]): AnyRoute[] {
     const route = createRoute({
       getParentRoute: () => authedRoute,
       path,
-      staticData: { nav },
+      staticData: { view: "none", nav },
       loader: load && (() => load()),
       component: function AddonScreenRoute() {
         const router = useRouter();

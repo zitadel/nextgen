@@ -48,7 +48,7 @@ ORDER BY created_at, team_id LIMIT 1`
 type claimStatements struct{ statement }
 
 func newClaimStatements(client queryExecutor) claimStatements {
-	return claimStatements{statement: statement{client: client}}
+	return claimStatements{client: client}
 }
 
 // CreateChallenge implements [service.ClaimStatements].

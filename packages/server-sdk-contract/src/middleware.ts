@@ -236,7 +236,7 @@ export interface ServerSdkAdapter {
   expectHandlerType(): void;
   /**
    * Whether the handler asks the backend about an opaque session cookie on a
-   * public route too. Next's middleware leaves that to the page's `auth()` and
+   * public route too. Next's middleware leaves that to the page's `getAuth()` and
    * asks only on a protected route; every other SDK asks on every route.
    */
   readonly checksSessionsOnPublicRoutes: boolean;
@@ -260,7 +260,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
   /**
    * Answers the opaque-session lookup (`GET /sessions/me`) with `response`. A
    * handler that leaves the session to the page (`checksSessionsOnPublicRoutes`
-   * false, Next's `auth()`) may see the page ask too, so each lookup gets a
+   * false, Next's `getAuth()`) may see the page ask too, so each lookup gets a
    * copy; every other handler reads the answer once, and a second lookup in one
    * request fails.
    */

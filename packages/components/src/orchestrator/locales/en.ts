@@ -20,6 +20,9 @@ export const en: Record<string, string> = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Sign in",
   "identifier.description": "Enter your email to continue",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "to continue to {client}",
   // When the schema's identifier is not an email (`x-identifier: employee_number`),
   // so the sentence cannot name it: the field's own label does.
   "identifier.description.custom_identifier": "Enter your details to continue",
@@ -45,6 +48,7 @@ export const en: Record<string, string> = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Create your account",
   "choose-register.description": "Choose how you'd like to sign up",
+  "choose-register.description.client": "to continue to {client}",
   "choose-register.action.register-with-password": "Sign up with password",
   "choose-register.action.register-with-passkey": "Sign up with passkey",
 
@@ -125,16 +129,11 @@ export const en: Record<string, string> = {
   "consent.resource": "Asks for access to",
   "consent.scopes": "Permissions",
   "consent.no_scopes": "Nothing beyond signing you in.",
-  "consent.presets": "Quick choice",
-  "consent.preset.read_only": "Read only",
-  "consent.preset.everything": "Everything requested",
-  "consent.change": "Change",
-  "consent.granted": "{granted} of {requested} permissions",
-  "consent.granted.none": "No permissions",
-  "consent.granted.stay_connected": "Stay connected",
-  "consent.granted.view": "View: {groups}",
-  "consent.granted.edit": "Edit: {groups}",
-  "consent.granted.delete": "Delete: {groups}",
+  "consent.access.read": "View",
+  "consent.access.change": "Create and change",
+  "consent.access.delete": "Delete",
+  "consent.count": "{granted} of {requested}",
+  "consent.details": "Show details",
   "consent.required": "Tick at least one permission to allow, or deny.",
   "consent.offline_hint": "Untick it to sign in again each time access runs out.",
   "consent.scope.offline_access": "Stay connected until your session ends",
@@ -162,6 +161,7 @@ export const en: Record<string, string> = {
 
   "register.title": "Create your account",
   "register.description": "Enter your details to get started",
+  "register.description.client": "to continue to {client}",
   "register.field.email": "Email",
   "register.field.email.placeholder": "you@example.com",
   "register.field.password": "Password",
@@ -195,6 +195,19 @@ export const en: Record<string, string> = {
   // Leads to the identifier step. Neutral: this step collects no identifier,
   // so nothing here says whether it is an email.
   "passkey-first.action.email_fallback": "Sign in another way",
+
+  // --- Step: passkey (after the password in the password-passkey preset) ---
+  "passkey.title": "Continue with a passkey",
+  "passkey.description": "Use your passkey, or create one for this account",
+  "passkey.action.passkey": "Use a passkey",
+  "passkey.action.passkey_register": "Create a passkey",
+  "passkey.action.skip": "Skip for now",
+
+  // --- Step: register-passkey (after the password at sign-up) ---
+  "register-passkey.title": "Set up a passkey",
+  "register-passkey.description": "Sign in faster next time with a passkey on this device",
+  "register-passkey.action.passkey_register": "Create a passkey",
+  "register-passkey.action.skip": "Skip for now",
 
   // --- Password recovery ---
   "recover.title": "Check your email",
@@ -247,7 +260,7 @@ export const en: Record<string, string> = {
   // --- Passkey errors ---
   // Covers both user dismissal and any close the browser reports as
   // NotAllowedError — it fires for login and registration ceremonies alike.
-  "error.passkey_cancelled": "The passkey prompt was closed before completing.",
+  "error.passkey_cancelled": "Passkey authentication failed.",
   "error.passkey_timeout": "The passkey request timed out. Please try again.",
   // Neutral: the identifier may not be an email, and the account may have no
   // password.
@@ -259,6 +272,8 @@ export const en: Record<string, string> = {
   "error.sso_creation_disabled":
     "There is no account for this sign-in, and new accounts cannot be created with this provider.",
   "error.flow_restart_required": "Your sign-in could not be continued. Please start again.",
+  "error.flow_cookie_missing":
+    "Your sign-in could not continue because this browser did not send its sign-in cookie. Reload the page, or open the sign-in page in its own tab. If this keeps happening, allow cookies for this site.",
   "error.passkey_registration_invalid":
     "The new passkey could not be verified. Please try registering it again.",
   "error.sso_user_schema_mismatch":
@@ -317,13 +332,16 @@ export const en: Record<string, string> = {
   "error.field_min_length": "{0} is too short.",
   "error.field_max_length": "{0} is too long.",
   "error.field_min_length_value": "{0} must be at least {1} characters.",
+  "error.field_min_length_value.one": "{0} must be at least {1} character.",
   "error.field_max_length_value": "{0} must be at most {1} characters.",
+  "error.field_max_length_value.one": "{0} must be at most {1} character.",
   "error.field_invalid": "Please check {0}.",
 
   // --- Field hints from validation rules ({0} = the rule's bound) ---
   // Shown under a field before anything is typed, by `fieldRuleHint`
   // (liquid.ts), when the field has no `.help` text of its own.
   "hint.field_min_length": "At least {0} characters.",
+  "hint.field_min_length.one": "At least {0} character.",
 
   // --- Sign-in form-level alert ---
   "error.sign_in_server.title": "We couldn't complete your sign in.",

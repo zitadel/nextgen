@@ -76,9 +76,12 @@ export abstract class GetOperation<Ctx> extends ResourceCommand {
       status: "ok",
       data: view.data,
       pretty: painted(
-        [...(heading === undefined ? [] : [escapeControlCharacters(heading), ""]), rendered].join(
-          "\n",
-        ),
+        [
+          ...(heading === undefined
+            ? []
+            : [escapeControlCharacters(heading, { keepLayout: false }), ""]),
+          rendered,
+        ].join("\n"),
       ),
       summary: {
         title,

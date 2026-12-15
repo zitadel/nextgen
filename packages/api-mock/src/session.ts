@@ -35,6 +35,8 @@ const BASELINE = {
 
 let current: GetMySession200 | null = null;
 
+let sessionsSeeded = 0;
+
 /**
  * Puts the mock in the signed-in state a finished sign-in leaves, so `GET /sessions/me` answers
  * with the given session.
@@ -52,7 +54,13 @@ export function applySession(session: MockSession | null | undefined): void {
   const given: Partial<GetMySession200> = Object.fromEntries(
     Object.entries(session).filter(([, value]) => value !== undefined),
   );
-  current = { ...BASELINE, ...given, project_id: session.project_id };
+  sessionsSeeded += 1;
+  current = {
+    ...BASELINE,
+    session_id: `${BASELINE.session_id}_${sessionsSeeded}`,
+    ...given,
+    project_id: session.project_id,
+  };
 }
 
 /**

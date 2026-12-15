@@ -57,7 +57,7 @@ func TestRequestBuffer_FlushOnBatchSize(t *testing.T) {
 	})
 	defer buf.Close()
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		buf.Enqueue(&domain.Event{
 			ProjectID: "proj_1",
 			EventType: domain.EventTypeRequestAPI,
@@ -101,7 +101,7 @@ func TestRequestBuffer_BatchSizeTakesPrefix(t *testing.T) {
 	})
 	defer buf.Close()
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		buf.Enqueue(&domain.Event{ProjectID: "proj_1", EventType: domain.EventTypeRequestAPI, Category: domain.EventCategoryRequest})
 	}
 	require.Eventually(t, func() bool { return buf.Flushed() >= 3 }, time.Second, 10*time.Millisecond)
@@ -119,7 +119,7 @@ func TestRequestBuffer_BatchSizeDrainsFullPrefixes(t *testing.T) {
 	})
 	defer buf.Close()
 
-	for i := 0; i < 7; i++ {
+	for range 7 {
 		buf.Enqueue(&domain.Event{ProjectID: "proj_1", EventType: domain.EventTypeRequestAPI, Category: domain.EventCategoryRequest})
 	}
 	require.Eventually(t, func() bool { return buf.Flushed() >= 6 && buf.Len() == 1 }, time.Second, 10*time.Millisecond)

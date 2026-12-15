@@ -35,106 +35,6 @@ function serverAttributes(
   );
 }
 
-describe("server-rendered widget config, framework specifics", () => {
-  const handle = {
-    projectId: "proj-test",
-    proxyPath: "/__nextgen",
-    url: "http://auth.test",
-  };
-
-  it("puts the login flow config into the server markup", () => {
-    expect(
-      serverAttributes(widgetTags.login, ZitadelLogin, {
-        project: handle,
-        purpose: "register",
-        flowName: "signup",
-      }),
-    ).toMatchObject({
-      purpose: "register",
-      "flow-name": "signup",
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      url: "http://auth.test",
-    });
-  });
-
-  it("puts the session config into the server markup", () => {
-    expect(
-      serverAttributes(widgetTags.session, ZitadelSession, {
-        project: handle,
-        postSignOutUrl: "/bye",
-      }),
-    ).toMatchObject({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      url: "http://auth.test",
-      "post-sign-out-url": "/bye",
-    });
-  });
-
-  it("puts the logout config into the server markup", () => {
-    expect(
-      serverAttributes(widgetTags.logout, ZitadelLogout, {
-        project: handle,
-        postSignOutUrl: "/bye",
-      }),
-    ).toMatchObject({
-      "project-id": "proj-test",
-      "proxy-path": "/__nextgen",
-      url: "http://auth.test",
-      "post-sign-out-url": "/bye",
-    });
-  });
-
-  it.each([
-    [widgetTags.login, ZitadelLogin],
-    [widgetTags.session, ZitadelSession],
-    [widgetTags.logout, ZitadelLogout],
-  ])("lets the project handle win over discrete props in %s", (tag, component) => {
-    expect(
-      serverAttributes(tag, component, {
-        project: handle,
-        projectId: "other",
-        proxyPath: "/other",
-      }),
-    ).toMatchObject({ "project-id": "proj-test", "proxy-path": "/__nextgen" });
-  });
-
-  it.each([
-    [widgetTags.login, ZitadelLogin],
-    [widgetTags.session, ZitadelSession],
-    [widgetTags.logout, ZitadelLogout],
-  ])("writes an empty proxy path as / in %s", (tag, component) => {
-    expect(
-      serverAttributes(tag, component, { project: { projectId: "p", proxyPath: "" } }),
-    ).toMatchObject({ "proxy-path": "/" });
-  });
-
-  it.each([
-    [widgetTags.login, ZitadelLogin],
-    [widgetTags.session, ZitadelSession],
-    [widgetTags.logout, ZitadelLogout],
-  ])("does not stringify the project handle into %s", (tag, component) => {
-    expect(serverAttributes(tag, component, { project: handle })).not.toHaveProperty("project");
-  });
-
-  it("puts the resume flow id and post-sign-in URL into the login markup", () => {
-    expect(
-      serverAttributes(widgetTags.login, ZitadelLogin, {
-        projectId: "proj-test",
-        resumeFlowId: "flow_123",
-        postSignInUrl: "/home",
-      }),
-    ).toMatchObject({ "resume-flow-id": "flow_123", "post-sign-in-url": "/home" });
-  });
-
-  it("leaves unset props out of the session markup", () => {
-    expect(
-      serverAttributes(widgetTags.session, ZitadelSession, { projectId: "proj-test" }),
-    ).not.toHaveProperty("heading");
-  });
-});
-
 /** The attributes on the widget's element in the markup a server would send. */
 async function renderAttributes(
   widget: ZitadelWidgetName,
@@ -150,6 +50,8 @@ async function renderAttributes(
     { ...props },
   );
 }
+
+describeServerRenderCases("svelte", renderAttributes);
 
 describe("properties and callbacks stay out of the server markup", () => {
   const handlers = {
@@ -178,5 +80,4 @@ describe("properties and callbacks stay out of the server markup", () => {
   );
 });
 
-describeServerRenderCases("svelte", renderAttributes);
 describeServerStandardAttributes(renderAttributes);

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -24,7 +25,7 @@ type policyFixture struct {
 	events     []*domain.Event
 }
 
-func newPolicyFixture(t *testing.T) *policyFixture {
+func newPolicyFixture(t *testing.T, opts ...service.PolicyServiceOption) *policyFixture {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -38,7 +39,7 @@ func newPolicyFixture(t *testing.T) *policyFixture {
 	).AnyTimes()
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 
-	f := &policyFixture{svc: service.NewPolicyService(service.NewPool(pool), mustPolicyEngine(t)), statements: statements}
+	f := &policyFixture{svc: service.NewPolicyService(service.NewPool(pool), mustPolicyEngine(t), opts...), statements: statements}
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 		f.events = append(f.events, ev)
 		return nil
@@ -49,14 +50,14 @@ func newPolicyFixture(t *testing.T) *policyFixture {
 func (f *policyFixture) publish(config map[string]any) (*domain.Policy, error) {
 	return f.svc.Publish(context.Background(), service.PublishPolicyInput{
 		ProjectID: "proj_1",
-		Operation: service.OperationPasswordSet,
+		Name:      domain.PolicyPassword,
 		Config:    config,
 	})
 }
 
 func TestPolicyService_FirstPublishCreates(t *testing.T) {
 	f := newPolicyFixture(t)
-	f.statements.EXPECT().GetPolicy(gomock.Any(), policystore.ByOperation("proj_1", service.OperationPasswordSet)).Return(nil, new(database.NoRowFoundError))
+	f.statements.EXPECT().GetPolicy(gomock.Any(), policystore.ByName("proj_1", domain.PolicyPassword)).Return(nil, new(database.NoRowFoundError))
 	f.statements.EXPECT().CreatePolicy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p *domain.Policy) error {
 		assert.JSONEq(t, `{"min_length":12}`, string(p.Config))
 		p.ID, p.RevisionID = "pol_1", "polrev_1"
@@ -71,7 +72,7 @@ func TestPolicyService_FirstPublishCreates(t *testing.T) {
 	assert.Equal(t, domain.EventTypePolicyCreated, f.events[0].EventType)
 	var payload domain.PolicyPayload
 	require.NoError(t, json.Unmarshal(f.events[0].Payload, &payload))
-	assert.Equal(t, service.OperationPasswordSet, payload.Operation)
+	assert.Equal(t, domain.PolicyPassword, payload.Name)
 	assert.Equal(t, "polrev_1", payload.RevisionID)
 	assert.JSONEq(t, `{"min_length":12}`, string(payload.Config))
 }
@@ -80,7 +81,7 @@ func TestPolicyService_LaterPublishRevisesUnderTheLock(t *testing.T) {
 	f := newPolicyFixture(t)
 	created := time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)
 	gomock.InOrder(
-		f.statements.EXPECT().GetPolicy(gomock.Any(), policystore.ByOperation("proj_1", service.OperationPasswordSet)).
+		f.statements.EXPECT().GetPolicy(gomock.Any(), policystore.ByName("proj_1", domain.PolicyPassword)).
 			Return(&domain.Policy{ProjectID: "proj_1", ID: "pol_1", CreatedAt: created}, nil),
 		f.statements.EXPECT().LockPolicy(gomock.Any(), "proj_1", "pol_1").Return(nil),
 		f.statements.EXPECT().RevisePolicy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p *domain.Policy) error {
@@ -112,7 +113,7 @@ func TestPolicyService_InvalidConfigIsRefusedBeforeStorage(t *testing.T) {
 		})
 	}
 
-	_, err := f.svc.Publish(t.Context(), service.PublishPolicyInput{ProjectID: "proj_1", Operation: "no.such.operation", Config: map[string]any{}})
+	_, err := f.svc.Publish(t.Context(), service.PublishPolicyInput{ProjectID: "proj_1", Name: "no_such_policy", Config: map[string]any{}})
 	assert.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
 }
 
@@ -129,7 +130,7 @@ func TestPolicyService_InvalidConfigListsViolations(t *testing.T) {
 		{ConfigRule: "min_length_not_above_max_length", Settings: []string{"max_length", "min_length"}},
 	}}, de.Details)
 
-	_, err = f.svc.Publish(t.Context(), service.PublishPolicyInput{ProjectID: "proj_1", Operation: "no.such.operation", Config: map[string]any{}})
+	_, err = f.svc.Publish(t.Context(), service.PublishPolicyInput{ProjectID: "proj_1", Name: "no_such_policy", Config: map[string]any{}})
 	require.ErrorAs(t, err, &de)
 	assert.Nil(t, de.Details, "an unknown operation names no setting or rule")
 }
@@ -151,14 +152,14 @@ func TestPolicyService_List(t *testing.T) {
 	f := newPolicyFixture(t)
 	f.statements.EXPECT().ListPolicies(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, opts *database.ListOptions[domain.PolicyField]) (*database.ListResult[*domain.Policy], error) {
-			assert.Equal(t, policystore.ListOptions("proj_1", service.OperationPasswordSet, 2).Filter, opts.Filter)
+			assert.Equal(t, policystore.ListOptions("proj_1", domain.PolicyPassword, 2).Filter, opts.Filter)
 			assert.Equal(t, policystore.FirstPublishedFirst(), opts.Pagination.OrderBy)
 			assert.Equal(t, uint32(2), opts.Pagination.Limit)
 			assert.Equal(t, []byte("cursor"), opts.Pagination.Cursor)
 			return &database.ListResult[*domain.Policy]{Items: []*domain.Policy{{ID: "pol_1"}}, NextCursor: []byte("next")}, nil
 		})
 
-	got, err := f.svc.List(t.Context(), service.ListPoliciesInput{ProjectID: "proj_1", Operation: service.OperationPasswordSet, Limit: 2, PageToken: "cursor"})
+	got, err := f.svc.List(t.Context(), service.ListPoliciesInput{ProjectID: "proj_1", Name: domain.PolicyPassword, Limit: 2, PageToken: "cursor"})
 	require.NoError(t, err)
 	assert.Len(t, got.Items, 1)
 	assert.Equal(t, "next", got.NextPageToken)
@@ -201,12 +202,12 @@ func TestPolicyService_ConcurrentFirstPublishIsAConflict(t *testing.T) {
 func TestPolicyService_ResolvePolicy(t *testing.T) {
 	f := newPolicyFixture(t)
 
-	_, err := f.svc.ResolvePolicy(t.Context(), "proj_1", service.OperationPasswordSet)
+	_, err := f.svc.ResolvePolicy(t.Context(), "proj_1", domain.PolicyPassword)
 	assert.ErrorIs(t, err, domain.ErrReleaseNotDeployed(nil))
 }
 
 func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
-	pinned := domain.ReleasePointer{Kind: domain.ReleasePointerKindPolicy, Handle: service.OperationPasswordSet, RevisionID: "polrev_1"}
+	pinned := domain.ReleasePointer{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyPassword, RevisionID: "polrev_1"}
 	served := func(t *testing.T, pointers ...domain.ReleasePointer) context.Context {
 		t.Helper()
 		return service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: pointers}})
@@ -215,9 +216,9 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 	t.Run("a release that pins a flow serves the policy revision it pins", func(t *testing.T) {
 		f := newPolicyFixture(t)
 		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
-			Return(&domain.Policy{ID: "pol_1", RevisionID: "polrev_1", Operation: service.OperationPasswordSet, Config: []byte(`{"min_length":10}`)}, nil)
+			Return(&domain.Policy{ID: "pol_1", RevisionID: "polrev_1", Name: domain.PolicyPassword, Config: []byte(`{"min_length":10}`)}, nil)
 
-		resolved, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", service.OperationPasswordSet)
+		resolved, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", domain.PolicyPassword)
 		require.NoError(t, err)
 		require.NotNil(t, resolved.Instance)
 		assert.Equal(t, json.Number("10"), resolved.Instance.Config["min_length"])
@@ -228,16 +229,44 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 	t.Run("a release that pins a flow and no policy means no policy, not the newest", func(t *testing.T) {
 		f := newPolicyFixture(t)
 
-		resolved, err := f.svc.ResolvePolicy(served(t), "proj_1", service.OperationPasswordSet)
+		resolved, err := f.svc.ResolvePolicy(served(t), "proj_1", domain.PolicyPassword)
 		require.NoError(t, err)
 		assert.Zero(t, resolved)
+	})
+
+	t.Run("with a revision cache the pinned revision is read once", func(t *testing.T) {
+		revisions, err := cache.NewMeteredLRU[service.PolicyRevisionKey, *domain.Policy]("test_policy_revision", 8)
+		require.NoError(t, err)
+		f := newPolicyFixture(t, service.WithPolicyRevisionCache(revisions))
+		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
+			Return(&domain.Policy{ID: "pol_1", RevisionID: "polrev_1", Name: domain.PolicyPassword, Config: []byte(`{"min_length":10}`)}, nil).
+			Times(1)
+
+		for range 3 {
+			resolved, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", domain.PolicyPassword)
+			require.NoError(t, err)
+			assert.Equal(t, "polrev_1", resolved.RevisionID)
+			assert.Equal(t, json.Number("10"), resolved.Instance.Config["min_length"])
+		}
+	})
+
+	t.Run("a revision cache keeps no miss", func(t *testing.T) {
+		revisions, err := cache.NewMeteredLRU[service.PolicyRevisionKey, *domain.Policy]("test_policy_revision_miss", 8)
+		require.NoError(t, err)
+		f := newPolicyFixture(t, service.WithPolicyRevisionCache(revisions))
+		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").Return(nil, new(database.NoRowFoundError)).Times(2)
+
+		for range 2 {
+			_, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", domain.PolicyPassword)
+			assert.ErrorIs(t, err, domain.ErrInternal(nil))
+		}
 	})
 
 	t.Run("a pinned revision the project no longer holds is an internal error", func(t *testing.T) {
 		f := newPolicyFixture(t)
 		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").Return(nil, new(database.NoRowFoundError))
 
-		_, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", service.OperationPasswordSet)
+		_, err := f.svc.ResolvePolicy(served(t, pinned), "proj_1", domain.PolicyPassword)
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
 	})
 
@@ -265,9 +294,9 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 
 	t.Run("unchanged, without taking the lock", func(t *testing.T) {
 		f := newPolicyFixture(t)
-		f.statements.EXPECT().GetPolicy(gomock.Any(), policystore.ByOperation("proj_1", service.OperationPasswordSet)).Return(current, nil)
+		f.statements.EXPECT().GetPolicy(gomock.Any(), policystore.ByName("proj_1", domain.PolicyPassword)).Return(current, nil)
 
-		got, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", service.OperationPasswordSet, []byte(`{"min_length":12}`))
+		got, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", domain.PolicyPassword, []byte(`{"min_length":12}`))
 		require.NoError(t, err)
 		assert.Equal(t, "polrev_1", got.RevisionID)
 		assert.Empty(t, f.events)
@@ -283,7 +312,7 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 			f.statements.EXPECT().GetPolicy(gomock.Any(), gomock.Any()).Return(winner, nil),
 		)
 
-		got, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", service.OperationPasswordSet, []byte(`{"min_length":12}`))
+		got, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", domain.PolicyPassword, []byte(`{"min_length":12}`))
 		require.NoError(t, err)
 		assert.Equal(t, "polrev_2", got.RevisionID, "the winner's revision, not a second identical one")
 		assert.Empty(t, f.events)
@@ -291,8 +320,8 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 
 	t.Run("a config the lock still finds different is revised on top of the locked read", func(t *testing.T) {
 		f := newPolicyFixture(t)
-		older := &domain.Policy{ProjectID: "proj_1", ID: "pol_1", RevisionID: "polrev_1", Operation: service.OperationPasswordSet, Config: []byte(`{"min_length": 10}`)}
-		other := &domain.Policy{ProjectID: "proj_1", ID: "pol_1", RevisionID: "polrev_2", Operation: service.OperationPasswordSet, Config: []byte(`{"min_length": 11}`)}
+		older := &domain.Policy{ProjectID: "proj_1", ID: "pol_1", RevisionID: "polrev_1", Name: domain.PolicyPassword, Config: []byte(`{"min_length": 10}`)}
+		other := &domain.Policy{ProjectID: "proj_1", ID: "pol_1", RevisionID: "polrev_2", Name: domain.PolicyPassword, Config: []byte(`{"min_length": 11}`)}
 		gomock.InOrder(
 			f.statements.EXPECT().GetPolicy(gomock.Any(), gomock.Any()).Return(older, nil),
 			f.statements.EXPECT().LockPolicy(gomock.Any(), "proj_1", "pol_1").Return(nil),
@@ -305,7 +334,7 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 			}),
 		)
 
-		got, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", service.OperationPasswordSet, []byte(`{"min_length":12}`))
+		got, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", domain.PolicyPassword, []byte(`{"min_length":12}`))
 		require.NoError(t, err)
 		assert.Equal(t, "polrev_3", got.RevisionID, "a revision after the concurrent build's, not a reuse of it")
 		require.Len(t, f.events, 1)
@@ -314,7 +343,7 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 
 	t.Run("a lost unique index is a conflict, any other write failure goes back to the build as is", func(t *testing.T) {
 		changed := []byte(`{"min_length":12}`)
-		older := &domain.Policy{ProjectID: "proj_1", ID: "pol_1", Operation: service.OperationPasswordSet, Config: []byte(`{"min_length": 10}`)}
+		older := &domain.Policy{ProjectID: "proj_1", ID: "pol_1", Name: domain.PolicyPassword, Config: []byte(`{"min_length": 10}`)}
 		down := errors.New("down")
 		for name, tc := range map[string]struct {
 			expect func(*servicemocks.MockAllStatements)
@@ -367,7 +396,7 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 				f := newPolicyFixture(t)
 				tc.expect(f.statements)
 
-				_, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", service.OperationPasswordSet, changed)
+				_, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", domain.PolicyPassword, changed)
 				require.Error(t, err)
 				tc.check(t, err)
 				assert.Empty(t, f.events)
@@ -393,7 +422,7 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 				f := newPolicyFixture(t)
 				expect(f.statements)
 
-				_, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", service.OperationPasswordSet, []byte(`{"min_length":12}`))
+				_, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", domain.PolicyPassword, []byte(`{"min_length":12}`))
 				assert.ErrorIs(t, err, domain.ErrInternal(nil))
 				assert.Empty(t, f.events)
 			})
@@ -405,7 +434,7 @@ func TestPolicyService_BuildReusesTheNewestRevisionOnlyWhenItHoldsTheConfig(t *t
 		f.statements.EXPECT().GetPolicy(gomock.Any(), gomock.Any()).
 			Return(&domain.Policy{ProjectID: "proj_1", ID: "pol_1", Config: []byte(`{not json`)}, nil)
 
-		_, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", service.OperationPasswordSet, []byte(`{}`))
+		_, err := service.ResolveOrPublishPolicy(f.svc, ctx, f.statements, "proj_1", domain.PolicyPassword, []byte(`{}`))
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
 		assert.Empty(t, f.events)
 	})

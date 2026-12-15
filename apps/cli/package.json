@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/cli",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Agent-friendly Zitadel CLI",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/apps/cli#readme",
   "bugs": {
@@ -61,8 +61,14 @@
       "team": {
         "description": "Create and manage teams."
       },
+      "team:member": {
+        "description": "Add and remove team members."
+      },
       "session": {
         "description": "View and revoke sessions."
+      },
+      "delegation": {
+        "description": "View and revoke what agents may do for users."
       },
       "event": {
         "description": "View events."
@@ -71,7 +77,7 @@
         "description": "Manage access grants."
       },
       "project": {
-        "description": "View and update projects."
+        "description": "Create, view and update projects."
       },
       "schema": {
         "description": "View user schemas."
@@ -103,6 +109,9 @@
       "invitation": {
         "description": "Invite people into the project with a link."
       },
+      "personal-access-token": {
+        "description": "Create, list and revoke your personal access tokens."
+      },
       "release": {
         "description": "Build and manage releases."
       },
@@ -125,19 +134,13 @@
         "description": "View and test policies."
       },
       "application": {
-        "description": "View applications."
+        "description": "Create and view applications."
       },
       "env": {
         "description": "Show and bind environments."
       },
       "api": {
         "description": "Call any operation of the Zitadel API."
-      },
-      "skills": {
-        "description": "Give coding agents the Zitadel skills."
-      },
-      "tests": {
-        "description": "Add end-to-end tests of the sign-in."
       }
     }
   },
@@ -145,8 +148,7 @@
   "scripts": {
     "build": "tsdown && oclif manifest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
-    "test": "vitest run",
-    "check-advisories": "vitest run --config vitest.advisories.config.ts",
+    "test": "vitest run --coverage",
     "readme": "oclif readme",
     "prepack": "publint --strict",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/cli --reporter symbols --reporter github-actions"

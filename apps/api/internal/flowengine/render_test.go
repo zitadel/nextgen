@@ -206,6 +206,44 @@ func TestFlowStateMachine_RenderAfterReload_StillPairsTheIdentifier(t *testing.T
 	assert.Zero(t, w.passwords.calls, "a sign-in step does not read the password policy")
 }
 
+// A flow started with a login hint shows it in the identifier field and
+// submits nothing for the user (ADR 081 §8.5): a URL anyone can craft starts
+// no identifier lookup. An identifier the user typed wins over the hint.
+func TestFlowStateMachine_LoginHint_PrefillsTheIdentifier(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("att_01TEST", nil)
+	w.authAttemptService.EXPECT().SubmitIdentifier(gomock.Any(), gomock.Any()).Times(0)
+
+	def := twoStepLoginDefinition()
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+		LoginHint:     "alice@example.com",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "identifier", start.Step.Name)
+	require.Len(t, start.Step.Fields, 1)
+	require.NotNil(t, start.Step.Fields[0].Value)
+	assert.Equal(t, "alice@example.com", *start.Step.Fields[0].Value)
+	assert.False(t, start.Step.Fields[0].ReadOnly, "the user may sign in as someone else")
+
+	start.State.CollectedData.UserData = map[string]any{"email": "bob@example.com"}
+	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
+	typed, err := w.sm.Render(t.Context(), served(def), start.State)
+	require.NoError(t, err)
+	require.Len(t, typed.Step.Fields, 1)
+	require.NotNil(t, typed.Step.Fields[0].Value)
+	assert.Equal(t, "bob@example.com", *typed.Step.Fields[0].Value)
+}
+
 func TestFlowStateMachine_MultiStepRegister_PasswordStepIsANewPassword(t *testing.T) {
 	t.Parallel()
 	w := newFlowTestWorld(t)

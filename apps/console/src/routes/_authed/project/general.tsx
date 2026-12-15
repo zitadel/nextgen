@@ -23,6 +23,7 @@ import { describeError } from "@/lib/api-error";
  */
 export const Route = createFileRoute("/_authed/project/general")({
   staticData: {
+    view: "none",
     scope: "project",
     nav: { label: "General", view: "project-settings", order: 1, icon: SlidersHorizontal },
   },

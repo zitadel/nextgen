@@ -35,7 +35,7 @@ describe("PolicyTest.read", () => {
 
   it("takes a test file the policy test contract refuses as a broken file", () => {
     const reading = PolicyTest.read(
-      aFile("policies", PASSWORD_POLICY_TEST_FILE, { operation: PASSWORD_POLICY }),
+      aFile("policies", PASSWORD_POLICY_TEST_FILE, { policy: PASSWORD_POLICY }),
     );
 
     expect(reading).toBeInstanceOf(BrokenFile);
@@ -43,7 +43,7 @@ describe("PolicyTest.read", () => {
 
   it("reports what the test contract refuses, under contract/policy", () => {
     const reading = PolicyTest.read(
-      aFile("policies", PASSWORD_POLICY_TEST_FILE, { operation: PASSWORD_POLICY }),
+      aFile("policies", PASSWORD_POLICY_TEST_FILE, { policy: PASSWORD_POLICY }),
     );
 
     expect(reading).toMatchObject({ issues: [{ rule: "contract/policy" }] });
@@ -58,7 +58,7 @@ describe("PolicyTest.of", () => {
   });
 
   it("refuses a body the policy test contract refuses", () => {
-    const file = aFile("policies", PASSWORD_POLICY_TEST_FILE, { operation: PASSWORD_POLICY });
+    const file = aFile("policies", PASSWORD_POLICY_TEST_FILE, { policy: PASSWORD_POLICY });
 
     const error = thrownBy(() => {
       return PolicyTest.of(file);
@@ -137,11 +137,11 @@ describe("PolicyTest.resultOf", () => {
   });
 });
 
-describe("PolicyTest.operation", () => {
+describe("PolicyTest.name", () => {
   it("reads the operation the cases test", () => {
     const test = PolicyTest.of(aFile("policies", PASSWORD_POLICY_TEST_FILE, aPolicyTest()));
 
-    const operation = test.operation;
+    const operation = test.name;
 
     expect(operation).toBe(PASSWORD_POLICY);
   });
@@ -169,7 +169,7 @@ describe("PolicyTest.check", () => {
   });
 
   it("names the file a test file must have when it has another", () => {
-    const test = PolicyTest.of(aFile("policies", "password.test.json", aPolicyTest()));
+    const test = PolicyTest.of(aFile("policies", "passwords.test.json", aPolicyTest()));
 
     const problems = test.check({});
 

@@ -20,6 +20,14 @@
 > **Amendment (2026-10-24):** shipped in #2246 (migration
 > `000036_platform_operator.sql`, `platform.operators` in the server config),
 > with console search across every project an operator can act on (#2248).
+>
+> **Amendment (2026-12-11, proposed):** [ADR 098](098-root-account-and-platform-admins.md)
+> renames operators platform admins and grants them through the API instead
+> of `platform.operators` (§4), adds
+> the root account as configuration's only grant, and drops the launcher's
+> default operator.
+
+> **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): `platform.operator` is `platform.admin`, with `platform.editor` and `platform.viewer` beside it; each holds on every team and project (§1).
 
 ## Context
 
@@ -106,9 +114,10 @@ ends their access on their next request, even though their session survives
 
 Project secrets, team principals and users homed in any other project never
 reach the operator path. The platform project is configuration: the
-bootstrapped one (`platform.bootstrap_project`), or the `platform.project_id`
-pin that ADR 053 §2 lets stand in as the platform home for a standalone
-deployment. A deployment with neither has no operators.
+bootstrapped one (`platform.bootstrap_project`), or the same built-in project
+named by `platform.project_id` (since 2026-12-04 it names no other: Console
+ADR 0004, amendment of that date). A deployment with neither has no
+operators.
 
 An operator's `Check` on a project is a project-wide `Allow`, so management
 lists skip the list predicate. The predicate's constant arms include the same

@@ -23,8 +23,13 @@ import type {
 } from "@zitadel/api/generated/model";
 import type { FlowError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
-import { CUSTOM_IDENTIFIER_SUFFIX } from "./locales/index.js";
+import {
+  CUSTOM_IDENTIFIER_SUFFIX,
+  REQUESTING_CLIENT_SUFFIX,
+  type Translations,
+} from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
+import { upperFirst, usableLanguage } from "../internal/text-case.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
@@ -39,6 +44,11 @@ export type CreateLiquidOptions = {
    * loads LiquidJS while the dictionary is still loading.
    */
   locale: Locale | Promise<Locale>;
+  /**
+   * The language tag the page renders in, for plural forms and case mapping.
+   * The host's default when absent or malformed.
+   */
+  language?: string;
   /**
    * Additional in-memory templates merged on top of the bundled defaults.
    * Useful for tests and for tenant-supplied `branding.liquid_template`
@@ -76,6 +86,7 @@ const fieldErrorKeys: Record<string, string> = {
  */
 export async function createLiquidEngine(options: CreateLiquidOptions): Promise<Liquid> {
   const [{ Liquid }, locale] = await Promise.all([import("liquidjs"), options.locale]);
+  const language = usableLanguage(options.language);
 
   const templates: Record<string, string> = {
     [TEMPLATE_NAMES.default]: defaultTemplate,
@@ -112,18 +123,15 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     "t",
     function tFilter(this: { context?: RenderScope }, key: unknown, ...args: unknown[]) {
       const requested = stringify(key);
-      // A step with providers asks for `<step>.description.sso`; when neither it
-      // nor the plain description exists, the plain key is the one to add.
-      const lookupKey =
-        requested.endsWith(SSO_DESCRIPTION_SUFFIX) &&
-        locale[requested] === undefined &&
-        locale[requested.slice(0, -".sso".length)] === undefined
-          ? requested.slice(0, -".sso".length)
-          : requested;
+      // A step that offers providers asks for `<step>.description.sso` (see
+      // `buildStep`). Only the steps whose plain text would mislead have one:
+      // every other step, and any locale written before the key existed, shows
+      // the plain description, which is also the key to add when both miss.
+      const lookupKey = locale[requested] === undefined ? plainDescription(requested) : requested;
       let template =
         locale[lookupKey] ??
         injectedKeyFallback(locale, lookupKey) ??
-        fieldLabelFallback(lookupKey) ??
+        fieldLabelFallback(lookupKey, language) ??
         consentScopeFallback(lookupKey);
       if (template === undefined) {
         template = lookupKey;
@@ -189,7 +197,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     const { type, validation } = (field ?? {}) as Partial<CreateFlow201StepFieldsItem>;
     const minLength = validation?.min_length;
     if (type !== "password" || minLength === undefined || minLength <= 0) return "";
-    const template = locale["hint.field_min_length"];
+    const template = pluralTemplate(locale, "hint.field_min_length", minLength, language);
     return template === undefined ? "" : interpolate(template, [String(minLength)]);
   });
 
@@ -279,46 +287,57 @@ const INJECTED_KEY_FALLBACKS: ReadonlyArray<{ suffix: string; fallback: string }
   { suffix: ".action.back", fallback: "action.back" },
 ];
 
-const SSO_DESCRIPTION_SUFFIX = ".description.sso";
-
 function injectedKeyFallback(locale: Locale, key: string): string | undefined {
   for (const { suffix, fallback } of INJECTED_KEY_FALLBACKS) {
     if (key.endsWith(suffix)) return locale[fallback];
   }
-  // A step that offers providers asks for `<step>.description.sso` (see
-  // `buildStep`). Only the steps whose plain text would mislead need their own;
-  // every other step, and any locale written before the key existed, shows the
-  // plain description.
-  if (key.endsWith(SSO_DESCRIPTION_SUFFIX)) {
-    return locale[key.slice(0, -".sso".length)];
-  }
   return undefined;
+}
+
+/** A description's key without the `.sso` a step that offers providers asks for. */
+function plainDescription(key: string): string {
+  return key.endsWith(".description.sso") ? key.slice(0, -".sso".length) : key;
 }
 
 type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
 
 /**
- * A step's texts as the template renders them. A step that collects an
- * identifier other than an email address (a schema whose `x-identifier` is
- * `employee_number`, say) describes itself with the
- * `<step>.description.custom_identifier` variant where the locale has one,
- * since the plain sentence may name the email: "Enter your email to continue"
- * above an "Employee number" field. The variant replaces the `.sso` one too:
- * a provider sentence may name the email as well, and leaving the providers
- * out of the subtitle is the smaller loss, as they show on the step anyway.
+ * A step's texts as the template renders them: its description is replaced by
+ * the first of these variants that applies and that the texts have.
+ *
+ * 1. `<step>.description.client`, in a flow that answers an OAuth client's
+ *    authorization request (`forClient`): which application the visitor signs
+ *    in to. The texts decide which steps say it, so a step a provider's
+ *    sign-in lands on keeps its own description. An app that sets the variant
+ *    to `""` opts out of it, in every language (`Translations.isHidden`).
+ * 2. `<step>.description.custom_identifier`, on a step that collects an
+ *    identifier other than an email address (a schema whose `x-identifier` is
+ *    `employee_number`, say): the plain sentence may name the email, as in
+ *    "Enter your email to continue" above an "Employee number" field.
+ *
+ * Either one replaces the `.sso` description too. A provider sentence may name
+ * the email as well, and leaving the providers out of the subtitle is the
+ * smaller loss, as they show on the step anyway.
  */
 export function stepTexts(
   texts: StepTexts,
   fields: readonly CreateFlow201StepFieldsItem[],
-  locale: Locale,
+  translations: Pick<Translations, "texts" | "isHidden">,
+  forClient = false,
 ): StepTexts {
-  const key = texts.description_key;
-  if (!key || !collectsCustomIdentifier(fields)) return texts;
-  const plain = key.endsWith(SSO_DESCRIPTION_SUFFIX) ? key.slice(0, -".sso".length) : key;
-  const variant = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
-  return plain.endsWith(".description") && locale[variant] !== undefined
-    ? { ...texts, description_key: variant }
-    : texts;
+  const plain = plainDescription(texts.description_key ?? "");
+  if (!plain.endsWith(".description")) return texts;
+  const locale = translations.texts;
+
+  const forApplication = `${plain}${REQUESTING_CLIENT_SUFFIX}`;
+  if (forClient && locale[forApplication] && !translations.isHidden(forApplication)) {
+    return { ...texts, description_key: forApplication };
+  }
+  const forCustomIdentifier = `${plain}${CUSTOM_IDENTIFIER_SUFFIX}`;
+  if (collectsCustomIdentifier(fields) && locale[forCustomIdentifier] !== undefined) {
+    return { ...texts, description_key: forCustomIdentifier };
+  }
+  return texts;
 }
 
 /**
@@ -362,7 +381,7 @@ function collectsCustomIdentifier(fields: readonly CreateFlow201StepFieldsItem[]
  * form. Sub-keys like `.placeholder`/`.help` are excluded — they resolve
  * through their own filters, which stay empty on a miss.
  */
-function fieldLabelFallback(key: string): string | undefined {
+function fieldLabelFallback(key: string, language?: string): string | undefined {
   const marker = ".field.";
   // Last occurrence: step names are tenant-chosen and may themselves
   // contain ".field."; the property name always follows the final marker.
@@ -370,26 +389,51 @@ function fieldLabelFallback(key: string): string | undefined {
   if (index === -1) return undefined;
   const field = key.slice(index + marker.length);
   if (field === "" || field.includes(".")) return undefined;
-  return capitaliseFirst(humaniseFieldName(field));
+  return upperFirst(humaniseFieldName(field, language), language);
+}
+
+/**
+ * The template a count selects: its `.one` variant when the language's plural
+ * rules call the count singular and the dictionary has one, else the key
+ * itself. A dictionary without the variant keeps the plural wording.
+ *
+ * @param locale - The dictionary.
+ * @param key - The text key.
+ * @param count - The number the text names.
+ * @param language - The language tag, or `undefined` for the host's default.
+ * @returns The template, or `undefined` when the dictionary has no entry.
+ */
+function pluralTemplate(
+  locale: Locale,
+  key: string,
+  count: number,
+  language: string | undefined,
+): string | undefined {
+  const category = new Intl.PluralRules(language).select(count);
+  return (category === "one" ? locale[`${key}.one`] : undefined) ?? locale[key];
 }
 
 /** What a render's scope lets a filter read. */
 type RenderScope = { getSync?: (path: string[]) => unknown };
 
-/** Where a text names the client of the consent step. */
+/** Where a text names the OAuth client the flow answers. */
 const CLIENT_PLACEHOLDER = "{client}";
 
 /**
- * Puts the consent step's client in a text that names it (`{client}`, as
- * `consent.title` does). The name comes from the step and not from an
- * argument of the template's, so a template written before the consent step
- * existed, which passes the visitor's name to every title, still shows who
- * asks. On any other step the placeholder stays as it is.
+ * Fills `{client}` in a text with the name of the client the flow answers:
+ * the consent step's, else the flow's own. In a flow that answers no client
+ * the placeholder stays as it is.
+ *
+ * The name is read from the render's context and not from an argument of the
+ * template's, so a template that passes the visitor's name to every title
+ * still shows who asks.
  */
 function nameClient(text: string, scope: RenderScope | undefined): string {
   if (!text.includes(CLIENT_PLACEHOLDER)) return text;
-  const name = scope?.getSync?.(["consent", "client", "name"]);
-  return typeof name === "string" ? text.replaceAll(CLIENT_PLACEHOLDER, name) : text;
+  const read = (path: string[]) => scope?.getSync?.(path);
+  const name = read(["consent", "client", "name"]) ?? read(["client", "name"]);
+  // A function, so a `$` in the name is not read as a replacement pattern.
+  return typeof name === "string" ? text.replaceAll(CLIENT_PLACEHOLDER, () => name) : text;
 }
 
 /** The prefix of a consent line's key: `consent.scope.<scope>`. */
@@ -410,6 +454,8 @@ export type FlowErrorKeyContext = {
   locale: Locale;
   /** Step name, for `<step>.field.<name>` label lookups. */
   stepName: string;
+  /** The language tag, for plural forms and case mapping. */
+  language?: string;
   /**
    * Names of the fields the step renders. When provided, an inline-routed
    * key (see `fieldErrorKeys`) whose field is absent is downgraded to a
@@ -485,7 +531,9 @@ const FLOW_ERROR_CATCH_ALL_KEY = "error.field_invalid";
 export function localiseFlowErrorKeys(raw: string, ctx: FlowErrorKeyContext): FlowError[] | null {
   const segments = raw.split("; ");
   if (!segments.every((segment) => segment.startsWith("error."))) return null;
-  return segments.map((key) => localiseFlowErrorKey(key, ctx));
+  // A malformed tag makes `Intl` throw, so the tag is checked once here.
+  const scope = { ...ctx, language: usableLanguage(ctx.language) };
+  return segments.map((key) => localiseFlowErrorKey(key, scope));
 }
 
 function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError {
@@ -512,14 +560,18 @@ function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError 
     // sentence.
     const validation = ctx.validations?.[field];
     const bound = withBound && validation ? withBound.bound(validation) : undefined;
-    const boundTemplate = withBound ? ctx.locale[withBound.key] : undefined;
-    const message = capitaliseFirst(
-      typeof bound === "number" && bound > 0 && boundTemplate !== undefined
+    const boundTemplate =
+      withBound && typeof bound === "number" && bound > 0
+        ? pluralTemplate(ctx.locale, withBound.key, bound, ctx.language)
+        : undefined;
+    const message = upperFirst(
+      boundTemplate !== undefined && bound !== undefined
         ? interpolate(boundTemplate, [label, String(bound)])
         : interpolate(
             ctx.locale[generic] ?? ctx.locale[FLOW_ERROR_CATCH_ALL_KEY] ?? "Please check {0}.",
             [label],
           ),
+      ctx.language,
     );
     // Route inline when the step renders this field (the inline outlet exists);
     // otherwise keep it a banner message so it can never silently vanish. A
@@ -552,25 +604,20 @@ function renderedField(
 /** `<step>.field.<name>` from the locale, else a humanised field name. */
 function fieldLabel(ctx: FlowErrorKeyContext, field: string): string {
   const fromStep = ctx.locale[`${ctx.stepName}.field.${field}`];
-  return fromStep ?? humaniseFieldName(field);
+  return fromStep ?? humaniseFieldName(field, ctx.language);
 }
 
 /**
  * `x-auth-methods#password` → "password", `givenName` → "given name",
  * `date_of_birth` → "date of birth".
  */
-function humaniseFieldName(field: string): string {
+function humaniseFieldName(field: string, language?: string): string {
   const afterHash = field.includes("#") ? (field.split("#").pop() as string) : field;
   return afterHash
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_.-]+/g, " ")
     .trim()
-    .toLowerCase();
-}
-
-/** Messages may open with a lowercase field label; sentence-case them. */
-function capitaliseFirst(text: string): string {
-  return text.length > 0 ? text[0]?.toUpperCase() + text.slice(1) : text;
+    .toLocaleLowerCase(language);
 }
 
 function stringify(value: unknown): string {

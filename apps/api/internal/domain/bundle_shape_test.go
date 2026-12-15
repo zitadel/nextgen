@@ -54,19 +54,19 @@ func TestValidateBundleShape(t *testing.T) {
 		assert.Equal(t, 1, failures[2].Index)
 	})
 
-	t.Run("two policies for one operation are both refused", func(t *testing.T) {
+	t.Run("two policies of one name are both refused", func(t *testing.T) {
 		t.Parallel()
 		input := domain.BundleShapeInput{
 			Policies: []domain.BundleShapePolicy{
-				{Index: 0, Operation: "auth.factor.password.set"},
-				{Index: 1, Operation: "auth.factor.password.set"},
+				{Index: 0, Name: "password"},
+				{Index: 1, Name: "password"},
 			},
 		}
 		failures := domain.ValidateBundleShape(input)
 		require.Len(t, failures, 2)
 		for i, failure := range failures {
 			assert.Equal(t, domain.ReleasePointerKindPolicy, failure.Kind)
-			assert.Equal(t, "auth.factor.password.set", failure.Handle)
+			assert.Equal(t, "password", failure.Handle)
 			assert.Equal(t, i, failure.Index)
 			assert.Contains(t, failure.Err.Details, "appears twice")
 		}

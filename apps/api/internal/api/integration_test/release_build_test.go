@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -315,7 +315,7 @@ func TestBuildRelease(t *testing.T) {
 		v1 := api.Release(*first.(*api.BuildReleaseCreated))
 		pointer := v1.Pointers[indexOfKind(v1.Pointers, api.ReleasePointerKindPolicy)]
 		assert.Equal(t, api.ReleasePointerKindPolicy, pointer.Kind)
-		assert.Equal(t, passwordSetOperation, pointer.Handle)
+		assert.Equal(t, passwordPolicyName, pointer.Handle)
 		assert.True(t, domain.PrefixPolicyRevision.Matches(pointer.RevisionID), pointer.RevisionID)
 		assert.Equal(t, 12, applied(t))
 
@@ -339,6 +339,51 @@ func TestBuildRelease(t *testing.T) {
 		assert.Equal(t, 12, applied(t))
 	})
 
+	t.Run("refuses mfa_enabled for a schema without passkeys", func(t *testing.T) {
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, ownClient, own)
+
+		var userSchema api.UserSchema
+		require.NoError(t, userSchema.UnmarshalJSON(fmt.Appendf(nil, `{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"kind": "user-schema",
+			"metaSchema": "%s/user-schema.json",
+			"objectType": "password-user",
+			"x-auth-methods": {"password": {"enabled": true}},
+			"x-identifier": "email",
+			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
+		}`, helpers.BuiltinSchemaBaseURL)))
+		resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+			Bundle: api.ConfigurationBundle{
+				Schemas: []api.ConfigurationBundleSchemasItem{{
+					Type:       api.UserSchemaConfigurationBundleSchemasItem,
+					UserSchema: userSchema,
+				}},
+				Policies: []api.PublishPolicyRequest{
+					api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+						Policy: api.AuthenticationPolicyNameAuthentication,
+						Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+					}),
+					api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+						Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+						Config: api.FactorEnrollmentConfig{
+							FirstEnrollment: api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+						},
+					}),
+				},
+			},
+		}, api.BuildReleaseParams{ProjectID: api.ProjectID(own.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.BuildReleaseBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.BuildReleaseBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrReleaseInvalid(nil, nil).Code), body.Code)
+		assert.Equal(t, "schema password-user: invalid", body.Message)
+		assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "passkey")
+	})
+
 	t.Run("refuses a policy its template refuses, and two for one operation", func(t *testing.T) {
 		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 			Bundle: api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{
@@ -351,7 +396,7 @@ func TestBuildRelease(t *testing.T) {
 		require.Len(t, resources, 1)
 		assert.Equal(t, api.ReleasePointerKindPolicy, resources[0].Kind)
 		assert.Equal(t, api.ErrorCode(domain.ErrPolicyInvalid(nil, nil).Code), resources[0].Code)
-		assert.Equal(t, passwordSetOperation, resources[0].Handle.Value)
+		assert.Equal(t, passwordPolicyName, resources[0].Handle.Value)
 
 		twice := passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(12)})
 		resp, err = client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
@@ -371,8 +416,8 @@ func TestBuildRelease(t *testing.T) {
 // passwordPolicyRequest is a bundled password policy with config.
 func passwordPolicyRequest(config api.PasswordSetConfig) api.PublishPolicyRequest {
 	return api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	})
 }
 

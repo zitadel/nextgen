@@ -54,6 +54,7 @@ func TestPGXTracer_query(t *testing.T) {
 			sql:  query,
 			wantAttrs: []attribute.KeyValue{
 				attribute.String("db.system.name", "postgresql"),
+				attribute.String("db.namespace", "zitadel"),
 				attribute.String("db.operation.name", "SELECT"),
 			},
 		},
@@ -64,6 +65,7 @@ func TestPGXTracer_query(t *testing.T) {
 			wantStatus: sdktrace.Status{Code: codes.Error},
 			wantAttrs: []attribute.KeyValue{
 				attribute.String("db.system.name", "postgresql"),
+				attribute.String("db.namespace", "zitadel"),
 				attribute.String("db.operation.name", "SELECT"),
 				attribute.String("error.type", "*pgconn.PgError"),
 			},
@@ -74,19 +76,20 @@ func TestPGXTracer_query(t *testing.T) {
 			sql:  "begin",
 			wantAttrs: []attribute.KeyValue{
 				attribute.String("db.system.name", "postgresql"),
+				attribute.String("db.namespace", "zitadel"),
 				attribute.String("db.operation.name", "BEGIN"),
 			},
 		},
 		{
 			name:      "no command",
 			sql:       "x@y",
-			wantAttrs: []attribute.KeyValue{attribute.String("db.system.name", "postgresql")},
+			wantAttrs: []attribute.KeyValue{attribute.String("db.system.name", "postgresql"), attribute.String("db.namespace", "zitadel")},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			spanExporter.Reset()
-			var tr pgxTracer
+			tr := newPGXTracer("zitadel", "", 0)
 
 			ctx := tr.TraceQueryStart(sampledContext(t), nil, pgx.TraceQueryStartData{SQL: tt.sql, Args: []any{"x@y"}})
 			tr.TraceQueryEnd(ctx, nil, pgx.TraceQueryEndData{Err: tt.err})
@@ -214,4 +217,41 @@ func TestPGXTracer_parentNotSampled(t *testing.T) {
 	assert.Equal(t, ctx, got, "no span may be started")
 
 	assert.Empty(t, spanExporter.GetSpans())
+}
+
+func TestPGXTracer_queryWithoutDatabase(t *testing.T) {
+	spanExporter.Reset()
+	tr := newPGXTracer("", "", 0)
+
+	ctx := tr.TraceQueryStart(sampledContext(t), nil, pgx.TraceQueryStartData{SQL: "SELECT 1"})
+	tr.TraceQueryEnd(ctx, nil, pgx.TraceQueryEndData{})
+
+	spans := spanExporter.GetSpans()
+	require.Len(t, spans, 1)
+	assert.Equal(t, []attribute.KeyValue{
+		attribute.String("db.system.name", "postgresql"),
+		attribute.String("db.operation.name", "SELECT"),
+	}, spans[0].Attributes)
+}
+
+func TestPGXTracer_queryNamesTheServer(t *testing.T) {
+	spanExporter.Reset()
+	tr := newPGXTracer("preview_x", "cluster-a.example.com", 5432)
+
+	ctx := tr.TraceQueryStart(sampledContext(t), nil, pgx.TraceQueryStartData{SQL: "SELECT 1"})
+	tr.TraceQueryEnd(ctx, nil, pgx.TraceQueryEndData{})
+
+	spans := spanExporter.GetSpans()
+	require.Len(t, spans, 1)
+	assert.Equal(t, []attribute.KeyValue{
+		attribute.String("db.system.name", "postgresql"),
+		attribute.String("db.namespace", "preview_x"),
+		attribute.String("server.address", "cluster-a.example.com"),
+		attribute.Int("server.port", 5432),
+		attribute.String("db.operation.name", "SELECT"),
+	}, spans[0].Attributes)
+}
+
+func TestNewPGXTracer_socketHasNoServer(t *testing.T) {
+	assert.Empty(t, newPGXTracer("zitadel", "/var/run/postgresql", 5432).server)
 }

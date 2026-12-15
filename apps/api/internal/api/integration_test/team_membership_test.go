@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -37,20 +37,23 @@ func TestTeamMembership(t *testing.T) {
 	}
 	require.False(t, readsProject(t), "not a member yet")
 
-	added := addTeamMember(t, f.platformClient, team.ID, userID)
+	// The team owns the customer's project now, so a member is added by one
+	// of its members or an operator, not by the platform project's admins
+	// (ADR 094 §7).
+	added := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, team.ID, added.TeamID)
 	assert.Equal(t, userID, added.UserID)
 	assert.Equal(t, api.TeamMembershipStatusActive, added.Status)
 	assert.True(t, readsProject(t), "a member of the owning team reads the project")
 
-	again := addTeamMember(t, f.platformClient, team.ID, userID)
+	again := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, added, again, "adding an active member changes nothing")
 
-	removeTeamMember(t, f.platformClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.False(t, readsProject(t), "a removed member no longer reads the project")
-	removeTeamMember(t, f.platformClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, team.ID, userID)
 
-	readded := addTeamMember(t, f.platformClient, team.ID, userID)
+	readded := addTeamMember(t, f.operatorClient, team.ID, userID)
 	assert.Equal(t, added.CreatedAt, readded.CreatedAt, "adding the user again keeps created_at")
 	assert.True(t, readsProject(t))
 }
@@ -75,7 +78,7 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		require.NoError(t, err)
 		notFound, ok := resp.(*api.CreateTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+		assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 
 		removeTeamMember(t, f.platformClient, team.ID, userID)
 	})
@@ -93,13 +96,13 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		require.NoError(t, err)
 		addNotFound, ok := added.(*api.CreateTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, added))
-		assert.Equal(t, api.ErrorCode("user.not_found"), addNotFound.Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(addNotFound.Type))
 
 		removed, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		removeNotFound, ok := removed.(*api.DeleteTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, removed))
-		assert.Equal(t, api.ErrorCode("user.not_found"), removeNotFound.Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(removeNotFound.Type))
 	})
 
 	t.Run("a user who is not active is refused", func(t *testing.T) {
@@ -116,7 +119,7 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.CreateTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.user_not_active"), conflict.Code)
+		assert.Equal(t, api.ErrorCode("team.user_not_active"), api.ErrorCode(conflict.Type))
 	})
 }
 

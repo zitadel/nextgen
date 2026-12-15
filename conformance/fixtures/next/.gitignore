@@ -39,5 +39,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-.zitadel/secret
+.zitadel/secret*
 !.env.example

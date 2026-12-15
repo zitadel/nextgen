@@ -19,6 +19,17 @@ type Graph struct {
 	// operator path in the platform project (ADR 075 §3). A user missing from
 	// it holds nothing.
 	ActiveUsers map[UserKey]bool
+	// Sessions are the session rows the implied session tuplesets are read
+	// from (ADR 094 §2): each lives in a project and may belong to a user.
+	Sessions []OracleSession
+}
+
+// OracleSession is one session row: its project, its id and, once a user has
+// signed in to it, that user.
+type OracleSession struct {
+	ProjectID string
+	SessionID string
+	UserID    string
 }
 
 // UserKey names a user in its home project.
@@ -169,6 +180,30 @@ func (g *Graph) OraclePlatformOperator(p domain.AuthzPlatformCheckParams) bool {
 		}
 	}
 	return false
+}
+
+// OracleSessionCheck mirrors the resolver's Check of a session relation
+// (ADR 094 §2) for p.ResourceID in p.ProjectID: the session's own user, a
+// user active in the session's project, holds reader, revoker and user; anyone
+// holding admin on the session's project, by a grant or as a platform
+// operator, holds reader and revoker.
+func (g *Graph) OracleSessionCheck(p domain.AuthzCheckParams) bool {
+	if p.PrincipalType == domain.AuthzPrincipalTypeUser && p.HomeProjectID() == p.ProjectID &&
+		g.ActiveUsers[UserKey{ProjectID: p.ProjectID, UserID: p.PrincipalID}] {
+		for _, s := range g.Sessions {
+			if s.ProjectID == p.ProjectID && s.SessionID == p.ResourceID && s.UserID != "" && s.UserID == p.PrincipalID {
+				return true
+			}
+		}
+	}
+	if p.Relation == domain.AuthzRelationSessionUser {
+		return false
+	}
+	admin := p.SessionAdminParams()
+	if g.OracleCheckParams(admin) {
+		return true
+	}
+	return admin.PlatformOperatorEligible() && g.OraclePlatformOperator(admin.PlatformCheckParams())
 }
 
 // resourceIDs lists every resource of kind in the project, once each.

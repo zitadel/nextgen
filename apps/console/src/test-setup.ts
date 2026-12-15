@@ -3,9 +3,9 @@ import { format } from "node:util";
 import { cleanup, configure } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
-import { _resetConfigForTesting } from "@zitadel/api/config";
 import "@testing-library/jest-dom/vitest";
 
+import { SIDEBAR_EXTENDED_QUERY } from "./hooks/use-mobile";
 import { clearSessionCaches } from "./lib/session-cache";
 import { _resetRuntimeForTesting } from "./runtime/runtime";
 import { server } from "./test/msw";
@@ -22,11 +22,8 @@ configure({ asyncUtilTimeout: 5_000 });
 // this file's top-level body is not guaranteed to re-run for every spec in
 // a worker. A file that bound another base then leaked it into later files:
 // CI fetched `http://localhost:3000/api` while MSW waited on
-// `http://localhost/api`. Reset before and after each test so the next
-// file's module init sees an empty slot even when setupFiles are cached.
-_resetConfigForTesting();
-beforeEach(_resetConfigForTesting);
-afterEach(_resetConfigForTesting);
+// `http://localhost/api`. Each test file therefore configures one base, and
+// no spec may bind another.
 
 // Reads cached for the signed-in person (`GET /users/me/projects`) would
 // otherwise carry one test's mocked answer into the next.
@@ -119,13 +116,14 @@ vi.mock("./router", async (importOriginal) => {
   };
 });
 
-// jsdom has no matchMedia; the theme hook (src/theme.ts) reads it. Default to
-// dark (no light-scheme match) and provide the add/removeEventListener surface.
+// jsdom has no matchMedia; the theme hook (src/theme.ts) and the shell read
+// it. Default to dark (no light-scheme match) on a desktop wide enough that the
+// sidebar starts extended, and provide the add/removeEventListener surface.
 if (typeof window !== "undefined" && !window.matchMedia) {
   const noop = (): undefined => undefined;
   window.matchMedia = (query: string) =>
     ({
-      matches: false,
+      matches: query === SIDEBAR_EXTENDED_QUERY,
       media: query,
       onchange: null,
       addEventListener: noop,

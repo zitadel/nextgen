@@ -10,6 +10,9 @@ get:
     as factor freshness windows expire, without the session itself expiring.
     To restore a dropped level, use step-up authentication: create an
     authentication attempt with the same `session_id`.
+
+    A session is read by its own user, by an admin of its project and by the
+    deployment's operators. A viewer or an editor of the project is refused.
   tags:
     - Sessions
   parameters:
@@ -25,25 +28,28 @@ get:
           schema:
             $ref: ../session-response.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/getSession-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/getSession-not-found.yaml
       description: Session not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getSession-error-response.yaml
 
 delete:
   operationId: revokeSession
@@ -53,9 +59,10 @@ delete:
     Revokes a session by deleting it, immediately and for good. A later
     `getSession` (`GET /sessions/{session_id}`) for it answers `404`.
 
-    This is the operator revoke path. It requires the `session.delete` scope on a
-    project-bound credential. End-user sign-out with the session cookie is
-    `DELETE /sessions/me` (`sessionCookie` scheme).
+    It requires the `session.delete` scope, and is allowed to the session's own
+    user, to an admin of its project and to the deployment's operators.
+    End-user sign-out with the session cookie is `DELETE /sessions/me`
+    (`sessionCookie` scheme).
 
     Idempotent: revoking a session that does not exist, or was already revoked,
     still returns `204`. After revocation, any tokens derived from the session are
@@ -71,16 +78,24 @@ delete:
     '204':
       description: The session was revoked. Also returned when the session was already absent.
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/revokeSession-forbidden.yaml
       description: Insufficient permissions.
+    '400':
+      $ref: errors/revokeSession-bad-request.yaml
+    '404':
+      $ref: errors/revokeSession-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: revokeSession-error-response.yaml

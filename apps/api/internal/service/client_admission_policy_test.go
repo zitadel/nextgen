@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// deploymentPolicy is the auth.client.admit policy of one deployment's
+// deploymentPolicy is the client_admission policy of one deployment's
 // release: its config, nil when the release pins none, or the error reading
 // it ends in.
 type deploymentPolicy struct {
@@ -24,7 +24,7 @@ type deploymentPolicy struct {
 }
 
 func (d deploymentPolicy) ResolveDeploymentPolicy(_ context.Context, projectID, deploymentID, operation string) (*policy.Instance, error) {
-	if projectID != "proj_1" || deploymentID != d.deploymentID || operation != service.OperationClientAdmit {
+	if projectID != "proj_1" || deploymentID != d.deploymentID || operation != domain.PolicyClientAdmission {
 		return nil, errors.New("resolved another project's, deployment's or operation's policy")
 	}
 	if d.err != nil {
@@ -33,7 +33,7 @@ func (d deploymentPolicy) ResolveDeploymentPolicy(_ context.Context, projectID, 
 	if d.config == nil {
 		return nil, nil
 	}
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: d.config}, nil
+	return &policy.Instance{Kind: policy.KindPolicy, Name: operation, Config: d.config}, nil
 }
 
 func newClientAdmission(t testing.TB, resolver service.DeploymentPolicyResolver) *service.ClientAdmissionPolicy {
@@ -48,6 +48,19 @@ func TestNewClientAdmissionPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	require.NoError(t, err)
 	_, err = service.NewClientAdmissionPolicy(empty, deploymentPolicy{}, nil)
 	require.Error(t, err)
+
+	otherOperation, err := policy.ParseTemplate([]byte(`{
+  "policy": "client_admission",
+  "operations": { "auth.client.register": ["document_hosts"] },
+  "config": { "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 } },
+  "context": { "document_host": "string" },
+  "rules": [ { "name": "document_hosts", "expression": "document_host in config.document_hosts" } ]
+}`))
+	require.NoError(t, err)
+	engine, err := policy.New(policy.WithTemplates(otherOperation))
+	require.NoError(t, err)
+	_, err = service.NewClientAdmissionPolicy(engine, deploymentPolicy{}, nil)
+	require.ErrorContains(t, err, `does not list operation "auth.client.admit"`)
 }
 
 func TestClientAdmissionPolicy_Check(t *testing.T) {
@@ -156,7 +169,7 @@ func (r resolvedPolicy) ResolveDeploymentPolicy(ctx context.Context, _, deployme
 	if !ok {
 		return nil, nil
 	}
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: config}, nil
+	return &policy.Instance{Kind: policy.KindPolicy, Name: operation, Config: config}, nil
 }
 
 // A caller that names no deployment cannot choose a policy: the client is
@@ -196,7 +209,7 @@ func TestClientAdmissionConfig(t *testing.T) {
 	assert.Equal(t, map[string]any{"document_hosts": []string{"claude.ai", "chatgpt.com"}}, config)
 
 	engine := mustPolicyEngine(t)
-	require.NoError(t, engine.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Operation: service.OperationClientAdmit, Config: config}))
+	require.NoError(t, engine.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Name: domain.PolicyClientAdmission, Config: config}))
 	// The caller's list stays its own.
 	config["document_hosts"].([]string)[0] = "example.com"
 	assert.Equal(t, "claude.ai", hosts[0])

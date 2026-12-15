@@ -151,7 +151,8 @@ job in `deployment-checks.yml` and a status in `production-checks.yml`'s
 | `schemas` | As today. |
 | `website` | New: `/` and `/changelog` render, with the releases GitHub's API returns, and log no errors; `/llms.txt`; `/favicon.ico` and `/favicons/*`, which the other services link. |
 
-- `/telemetry/mixpanel/*` belongs to no service; its check stays in the
+- `/telemetry/mixpanel/*` is the `cloud-functions` relay to Mixpanel
+  (`apps/cloud-functions/src/telemetry.ts`); its check stays in the
   console's suite.
 - Against production a suite stays signed out and goes no further into a
   sign-in than its first step, as the console's does today. What signs in

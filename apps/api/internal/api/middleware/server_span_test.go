@@ -201,3 +201,69 @@ func TestWithServerSpan_flushes(t *testing.T) {
 
 	assert.True(t, rec.Flushed)
 }
+
+// The mux pattern that matches a request names its server span, method and
+// host left out, before the handler runs: a handler of the mount can still
+// name it more precisely. A catch-all named unnamed names nothing.
+func TestWithMuxRoute(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		method    string
+		path      string
+		wantName  string
+		wantRoute string
+	}{
+		{name: "an exact path", method: http.MethodPost, path: "/api/v1/mcp", wantName: "POST /api/v1/mcp", wantRoute: "/api/v1/mcp"},
+		{name: "a wildcard", method: http.MethodGet, path: "/idp/acme/callback", wantName: "GET /idp/{slug}/callback", wantRoute: "/idp/{slug}/callback"},
+		{name: "a pattern with a method", method: http.MethodGet, path: "/oauth/cli", wantName: "GET /oauth/cli", wantRoute: "/oauth/cli"},
+		{name: "a subtree", method: http.MethodPost, path: "/oauth/token", wantName: "POST /oauth/", wantRoute: "/oauth/"},
+		{name: "a handler names it further", method: http.MethodGet, path: "/api/v1/users/me", wantName: "GetMyUser", wantRoute: "/users/me"},
+		{name: "a catch-all", method: http.MethodGet, path: "/no-such-page", wantName: "GET"},
+		{name: "a subtree no handler names", method: http.MethodGet, path: "/api/v1/no-such-page", wantName: "GET"},
+		{name: "a method of the caller's own", method: "ALICE", path: "/api/v1/mcp", wantName: "HTTP /api/v1/mcp", wantRoute: "/api/v1/mcp"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			provider, exporter := spanProvider(sdktrace.AlwaysSample())
+			mux := http.NewServeMux()
+			ok := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+			mux.Handle("/api/v1/mcp", ok)
+			mux.Handle("/idp/{slug}/callback", ok)
+			mux.Handle("GET /oauth/cli", ok)
+			mux.Handle("/oauth/", ok)
+			mux.Handle("/", ok)
+			mux.HandleFunc("/api/v1/", func(_ http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/users/me" {
+					return
+				}
+				span, _ := middleware.ServerSpan(r.Context())
+				span.SetName("GetMyUser")
+				span.SetAttributes(attribute.String("http.route", "/users/me"))
+			})
+			handler := middleware.WithServerSpan(provider)(middleware.WithMuxRoute(mux, "/", "/api/v1/"))
+
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tt.method, tt.path, nil))
+
+			spans := exporter.GetSpans()
+			require.Len(t, spans, 1)
+			assert.Equal(t, tt.wantName, spans[0].Name)
+			var route string
+			for _, kv := range spans[0].Attributes {
+				if kv.Key == "http.route" {
+					route = kv.Value.AsString()
+				}
+			}
+			assert.Equal(t, tt.wantRoute, route)
+		})
+	}
+}
+
+// Without a server span in front, the mux serves as it would on its own.
+func TestWithMuxRoute_withoutServerSpan(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/x", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	rec := httptest.NewRecorder()
+
+	middleware.WithMuxRoute(mux).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/x", nil))
+
+	assert.Equal(t, http.StatusTeapot, rec.Code)
+}

@@ -8,6 +8,7 @@ import { Page } from "@/components/layout";
 import { PageHeader } from "@/components/resource-page";
 
 export const Route = createFileRoute("/_authed/system/")({
+  staticData: { view: "none" },
   loader: async () => {
     // `getReady` resolves once the server and its database answer, and throws
     // ApiError otherwise; the error boundary renders the unhealthy state.

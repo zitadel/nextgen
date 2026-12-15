@@ -120,7 +120,17 @@ type claimStatements interface {
 // team. (The same fallback covers an active membership on a deactivated team,
 // which DeactivateTeam's cascade to removed should already prevent.)
 func (s *claimService) noPersonalTeamErr(ctx context.Context, stmts claimStatements, userID string) error {
-	membership, err := stmts.GetEarliestTeamMembership(ctx, s.platformProjectID, userID)
+	return personalTeamRefusal(ctx, stmts, s.platformProjectID, userID)
+}
+
+// personalTeamRefusal is the refusal for a person GetPersonalTeamForUser
+// found no personal team for in platformProjectID, told apart as
+// noPersonalTeamErr says. Creating a project for a person refuses the same
+// way a claim does, since it attaches the project to the same team.
+func personalTeamRefusal(ctx context.Context, stmts interface {
+	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+}, platformProjectID, userID string) error {
+	membership, err := stmts.GetEarliestTeamMembership(ctx, platformProjectID, userID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrClaimNoPersonalTeam()
@@ -172,8 +182,27 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 	if challenge.CorrelationID, err = audit.EnsureCorrelation(ctx); err != nil {
 		return nil, err
 	}
-	if err := stmts.CreateChallenge(ctx, challenge); err != nil {
-		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to create claim challenge")
+	// The challenge and its event commit together, so an audit trail never
+	// shows a claim that has no challenge, nor the reverse.
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().CreateChallenge(ctx, challenge); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeClaimChallengeCreated,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  projectID,
+			EntityType: "claim_challenge",
+			EntityID:   challenge.ID,
+			Payload:    domain.ClaimChallengeCreatedPayload{ExpiresAt: challenge.ExpiresAt},
+		})
+	})
+	if err != nil {
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to create claim challenge")
 	}
 	return &ClaimInitResult{
 		ClaimURL: s.consoleBaseURL +
@@ -322,6 +351,21 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		}); err != nil {
 			return err
 		}
+		teamID := team.ID
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeClaimCompleted,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  projectID,
+			EntityType: "claim_challenge",
+			EntityID:   challengeIDHash,
+			TeamID:     &teamID,
+			UserID:     userID,
+			ActorID:    &userID,
+			ActorType:  &actorType,
+			Payload:    domain.ClaimCompletedPayload{TeamID: teamID},
+		}); err != nil {
+			return err
+		}
 		result = &ClaimCompleteResult{ProjectID: projectID, TeamID: team.ID, ClaimedAt: asgn.CreatedAt}
 		return nil
 	})
@@ -367,6 +411,9 @@ func (s *claimService) Window(ctx context.Context, projectID, challengeID string
 		}
 		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to load claim challenge")
 	}
+	// Bind only after the challenge resolves so a made-up project ID writes
+	// no request.api, and join its chain before the response is observed.
+	audit.BindPublicRequest(ctx, projectID, "", "")
 	audit.JoinCorrelation(ctx, challenge.CorrelationID)
 	project, err := stmts.GetProjectByID(ctx, projectID)
 	if err != nil {

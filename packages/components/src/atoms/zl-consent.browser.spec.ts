@@ -7,7 +7,7 @@ import type { ConsentChoice, ZlConsent } from "./zl-consent.js";
 /**
  * Real-browser checks for the consent choice as a form-associated atom: the
  * grant it submits (`setFormValue`), the keyboard on its native checkboxes and
- * presets, `form.reset()` and `<fieldset disabled>`, which jsdom implements
+ * sections, `form.reset()` and `<fieldset disabled>`, which jsdom implements
  * only in part. Markup and ARIA are in `zl-consent.spec.ts`.
  */
 describe("<zl-consent> choice (chromium)", () => {
@@ -62,9 +62,9 @@ describe("<zl-consent> choice (chromium)", () => {
     return consent.shadowRoot!.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!;
   }
 
-  /** Opens the choice from the keyboard, as a visitor does. */
-  async function open(consent: ZlConsent): Promise<void> {
-    control(consent, "zitadel-consent-change").focus();
+  /** Opens a section from the keyboard, as a visitor does. */
+  async function open(consent: ZlConsent, access = "change"): Promise<void> {
+    control(consent, `zitadel-consent-toggle-${access}`).focus();
     await userEvent.keyboard("{Enter}");
     await consent.updateComplete;
   }
@@ -77,7 +77,9 @@ describe("<zl-consent> choice (chromium)", () => {
 
     await open(consent);
 
-    expect(control(consent, "zitadel-consent-change").getAttribute("aria-expanded")).toBe("true");
+    expect(control(consent, "zitadel-consent-toggle-change").getAttribute("aria-expanded")).toBe(
+      "true",
+    );
     box.focus();
     expect(consent.shadowRoot!.activeElement).toBe(box);
   });
@@ -103,19 +105,18 @@ describe("<zl-consent> choice (chromium)", () => {
     expect(changes).toEqual(["user.read user.write offline_access"]);
   });
 
-  it("sets the API's scopes with a preset pressed from the keyboard", async () => {
+  it("grants and withdraws a section from the keyboard, without opening it", async () => {
     const { form, consent } = await mount();
-    await open(consent);
 
-    control(consent, "zitadel-consent-preset-all").focus();
-    await userEvent.keyboard("{Enter}");
+    control(consent, "zitadel-consent-access-change").focus();
+    await userEvent.keyboard(" ");
     await consent.updateComplete;
     expect(new FormData(form).get("scopes")).toBe("user.read user.write offline_access");
 
-    control(consent, "zitadel-consent-preset-read").focus();
-    await userEvent.keyboard("{Enter}");
+    control(consent, "zitadel-consent-access-read").focus();
+    await userEvent.keyboard(" ");
     await consent.updateComplete;
-    expect(new FormData(form).get("scopes")).toBe("user.read offline_access");
+    expect(new FormData(form).get("scopes")).toBe("user.write offline_access");
   });
 
   it("goes back to the preselected grant when the form is reset", async () => {
@@ -137,9 +138,10 @@ describe("<zl-consent> choice (chromium)", () => {
     await consent.updateComplete;
 
     const boxes = consent.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
-    expect(boxes.length).toBe(CHOICES.length);
+    // A checkbox per scope and one per section.
+    expect(boxes.length).toBe(CHOICES.length + 2);
     for (const box of boxes) expect(box.disabled).toBe(true);
-    expect((control(consent, "zitadel-consent-preset-all") as HTMLButtonElement).disabled).toBe(
+    expect((control(consent, "zitadel-consent-toggle-read") as HTMLButtonElement).disabled).toBe(
       true,
     );
   });

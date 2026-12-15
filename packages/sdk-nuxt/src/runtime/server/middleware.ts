@@ -3,6 +3,7 @@ import type {
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
+  ZitadelServerConnection,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 import type { EventHandler, H3Event } from "h3";
@@ -59,6 +60,14 @@ declare module "h3" {
      * through {@link getAuth}, which answers signed out in that case.
      */
     zitadelAuth?: ZitadelAuthResult;
+    /**
+     * The backend and the project the middleware judged the session of the request by.
+     *
+     * The middleware sets it beside `zitadelAuth`, so `getMe` reads the signed-in user's data from
+     * the same backend for the same project. It is absent where `zitadelAuth` is, and `getMe` then
+     * answers `null`.
+     */
+    zitadelConnection?: ZitadelServerConnection;
   }
 }
 
@@ -396,9 +405,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 /**
  * Judges the session, stores the result on the event and applies the route policy.
  *
- * It writes the auth result to `event.context`, sets the session cookies the judgement asks for,
- * and redirects to the login page on a protected route when nobody is signed in. When the backend
- * cannot say whether the session is live, a protected route answers `503` instead.
+ * It writes the auth result, and the backend and project it judged it by, to `event.context`, sets
+ * the session cookies the judgement asks for, and redirects to the login page on a protected route
+ * when nobody is signed in. When the backend cannot say whether the session is live, a protected
+ * route answers `503` instead.
  *
  * @param event - The current H3 event.
  * @param opts - The auth handler options.
@@ -422,6 +432,7 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   );
 
   event.context.zitadelAuth = auth;
+  event.context.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to

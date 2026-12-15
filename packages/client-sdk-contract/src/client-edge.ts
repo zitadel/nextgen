@@ -9,13 +9,25 @@ import { describe, expect, it } from "vitest";
  * `edge-runtime` VM (the `edge` project in `vitest.config.ts`), which has no
  * `HTMLElement`, `document` or `customElements`, with dependencies resolved the
  * way a bundler resolves them for the edge.
+ *
+ * The DOM is read when the spec file has loaded the entry, before any test runs:
+ * a framework's server renderer, such as Angular's, installs DOM globals of its
+ * own once it renders, so a read inside a test would depend on whether a render
+ * ran first.
  */
 export function describeEdgeEntry(businessLocales: object): void {
+  const loaded = {
+    HTMLElement: typeof HTMLElement,
+    document: typeof document,
+    customElements: typeof customElements,
+  };
   describe("the SDK entry in the edge runtime", () => {
     it("runs without a DOM", () => {
-      expect(typeof HTMLElement).toBe("undefined");
-      expect(typeof document).toBe("undefined");
-      expect(typeof customElements).toBe("undefined");
+      expect(loaded).toEqual({
+        HTMLElement: "undefined",
+        document: "undefined",
+        customElements: "undefined",
+      });
     });
 
     it("keeps the locale data it re-exports", () => {

@@ -176,6 +176,47 @@ func TestEventToAPI_EmptyPayload(t *testing.T) {
 	assert.Equal(t, "evt_del", v.ID)
 }
 
+func TestEventToAPI_PolicyEventStoredWithOperation(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		eventType domain.EventType
+		payload   string
+		want      string
+	}{
+		{"operation that had a policy", domain.EventTypePolicyCreated, `{"operation":"auth.factor.password.set","revision_id":"rev_1","config":{"min_length":12}}`, "password"},
+		{"operation without a known policy", domain.EventTypePolicyUpdated, `{"operation":"some.operation","revision_id":"rev_1","config":{}}`, "some.operation"},
+		{"payload with policy", domain.EventTypePolicyUpdated, `{"policy":"sign_up","revision_id":"rev_1","config":{}}`, "sign_up"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			now := time.Now().UTC()
+			stored := &domain.Event{
+				ID:         "evt_pol",
+				ProjectID:  "proj_1",
+				EventType:  tt.eventType,
+				Category:   domain.EventCategoryEntity,
+				OccurredAt: now,
+				CreatedAt:  now,
+				ClientID:   "app_1",
+				Payload:    json.RawMessage(tt.payload),
+			}
+			got, err := eventToAPI(stored)
+			require.NoError(t, err)
+			raw, err := got.MarshalJSON()
+			require.NoError(t, err)
+			var wire struct {
+				Payload map[string]any `json:"payload"`
+			}
+			require.NoError(t, json.Unmarshal(raw, &wire))
+			assert.Equal(t, tt.want, wire.Payload["policy"])
+			assert.NotContains(t, wire.Payload, "operation")
+			assert.JSONEq(t, tt.payload, string(stored.Payload), "the stored event is not changed")
+		})
+	}
+}
+
 func TestEventToAPI_RequestAPI(t *testing.T) {
 	t.Parallel()
 	payload, err := json.Marshal(domain.RequestAPIPayload{
@@ -360,4 +401,25 @@ func TestEventToAPI_RequestAPIInvokedByKeepsAnUnknownValue(t *testing.T) {
 	invokedBy, ok := md.InvokedBy.Get()
 	require.True(t, ok)
 	assert.Equal(t, "a2a", invokedBy)
+}
+
+// The MCP client behind a tool call maps to the event's metadata.mcp.
+func TestEventToAPI_RequestAPIMCPClient(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: middleware.InvokedByMCP, MCP: &domain.EventMCPMetadata{
+		ClientName: "claude-code", ClientVersion: "2.1.0", ProtocolVersion: "2026-07-28", Confirmed: true,
+	}})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	mcp, ok := md.Mcp.Get()
+	require.True(t, ok)
+	assert.Equal(t, "claude-code", mcp.ClientName.Or(""))
+	assert.Equal(t, "2.1.0", mcp.ClientVersion.Or(""))
+	assert.Equal(t, "2026-07-28", mcp.ProtocolVersion.Or(""))
+	assert.True(t, mcp.Confirmed.Or(false))
 }

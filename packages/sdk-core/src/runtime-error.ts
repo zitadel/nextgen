@@ -13,6 +13,7 @@
  *   available.
  * - `E_ZITADEL_SESSION_READ_FAILED`: the proxy answered something other than a session or a
  *   signed-out answer.
+ * - `E_ZITADEL_HOOK_OUTSIDE_COMPONENT`: a hook ran where its framework cannot clean up after it.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

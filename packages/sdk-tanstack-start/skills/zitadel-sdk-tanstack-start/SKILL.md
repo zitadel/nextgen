@@ -3,8 +3,7 @@ name: zitadel-sdk-tanstack-start
 description: >-
   Integrate Zitadel authentication into an existing or custom TanStack Start app
   with @zitadel/sdk-tanstack-start. Use when the user wants login, logout,
-  session handling, or protected routes in a TanStack Start (React) app and is
-  wiring the SDK by hand rather than letting the CLI scaffold a fresh project —
+  session handling, or protected routes in a TanStack Start (React) app —
   registering the request middleware in `src/start.ts`, guarding a route with a
   server function, or rendering the `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -20,11 +19,11 @@ package is enough.
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework tanstack-start`) scaffolds
-`src/start.ts`, login/register/profile routes, and `.env.local` into a fresh or
-detected TanStack Start project — prefer it for greenfield work. Reach for
-**this skill** when you are adding auth to an **existing or custom** TanStack
-Start app by hand, or adjusting a scaffolded wiring.
+Use this skill to wire Zitadel sign-in into a TanStack Start app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the TanStack Start part.
 
 ## Install
 
@@ -38,7 +37,10 @@ Peer deps: `@tanstack/react-start >=1.168.10`, `react >=18`, `react-dom >=18`.
 
 **1. Request middleware.** Register it in `src/start.ts`, the file TanStack Start
 auto-loads, via `requestMiddleware`. Having this file turns off the automatic
-CSRF protection for server functions, so list `createCsrfMiddleware` before auth:
+CSRF protection for server functions, so list `createCsrfMiddleware` before auth.
+When the app already has a `src/start.ts`, keep what it registers: add the two
+middlewares to its `requestMiddleware` list (CSRF first, then auth, before the
+app's own) rather than replacing the file:
 
 ```ts
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
@@ -66,6 +68,12 @@ Sessions count only in the app's own project: `projectId`, else
 `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID`. With none set, nobody is
 signed in.
 
+**Pin the dev port.** The project admits the origin the app is served from, so
+run Vite with `--port 3000 --strictPort` (the port of the origin it was created
+with) in the `dev` script. Without `--strictPort` Vite moves to the next free
+port when that one is taken, and sign-in is refused there because that origin
+is not admitted.
+
 The same proxy/verify/protect decision is exported as the framework-agnostic
 `handleZitadelRequest(request, options)` for a custom server entry.
 
@@ -89,9 +97,9 @@ const fetchAuth = createServerFn().handler(({ context }) => {
 });
 
 export const Route = createFileRoute('/admin')({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const auth = await fetchAuth();
-    if (!auth.isAuthenticated) throw redirect({ to: '/login' });
+    if (!auth.isAuthenticated) throw redirect({ to: '/login', search: { next: location.publicHref } });
     return { userId: auth.userId };
   },
 });
@@ -148,3 +156,24 @@ than assuming.
 - **`protectedRoutes` only guards full document requests.** Client-side `<Link>`
   navigation needs the `beforeLoad` server-function guard; without it only the
   `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-tanstack-start/components` (it takes no arguments). It reads in
+  the browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. A mounted hook also reads
+  again when `configureZitadel()` stores a configuration for the first time. The
+  README has the result fields and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-tanstack-start/components` (it takes no arguments). It is the
+  user view of the session: it shares the read of `useSession`, loads the same
+  way and never carries a token. The README has the result fields and the
+  statuses.

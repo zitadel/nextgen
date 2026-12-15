@@ -12,7 +12,8 @@
 #
 # The CLI sends to Mixpanel, production runs to the production project and the rest to a
 # development project (apps/cli/src/lib/telemetry/config.ts);
-# the service ping has no default token, so it does not.
+# the service ping has no default token, so it does not. The Console sends
+# its page views the same way (apps/console/src/analytics/send.ts).
 
 # What every event carries, whichever component sends it. `<surface>` stands
 # for the component, as in `cli_version`: the release version of a build that
@@ -44,8 +45,9 @@ properties:
   console_version:
     type: string
     description: >-
-      The release version of the server that embeds the Console; in the cloud,
-      the git commit it was deployed from.
+      The git commit the cloud's Console was deployed from, on the events its
+      add-on sends. `viewed_page` carries none: the Console is not told the
+      server's version (Console ADR 0008).
   website_version:
     type: string
     description: The git commit the website was deployed from.
@@ -61,16 +63,29 @@ properties:
       server itself. `none` is a CLI command that talks to no server;
       `unknown` is an address that is not a URL.
 
+  user_hash:
+    type: string
+    description: >-
+      The SHA-256 of the signed-in user's id as lowercase hex, never the id
+      itself: sent by a CLI run that holds a sign-in for its server, and by
+      the Console while someone is signed in, so the two can be joined on one
+      person. Mixpanel receives it as `$user_id` and `distinct_id`, with the
+      install's or the browser's id as `$device_id`, not under this name.
+
   # Interface and location
   page:
     type: string
     description: >-
       A stable page category, never a URL; on the docs, the page's path, such
-      as `/docs/reference/cli`.
+      as `/docs/reference/cli`; in the Console, the route's pattern, such as
+      `/users/$userId`, or `not_found`.
   view:
     type: string
     values: [list, details]
-    description: The kind of page; on a modal, the page it was opened from.
+    description: >-
+      The kind of page; on a modal, the page it was opened from. On the
+      Console's page views, what the route declares, and absent for a page
+      that is neither.
   tab:
     type: string
     values: [sign_in_methods, identity_providers, overview, authentication, active, deactivated]
@@ -107,35 +122,22 @@ properties:
   # Calls to action
   snippet:
     type: string
-    values: [all, start, setup, dev, dry_run, deploy, skills]
+    values: [all, start, project_create, dry_run, deploy, skills]
     description: >-
       What a copy button copied, never its text: the CLI command it runs
-      (`start`, `setup`, `dry_run` for `deploy --dry-run`, `deploy`), `dev` for
-      the app's dev server,
+      (`start`, `project_create`, `dry_run` for `deploy --dry-run`, `deploy`),
       `skills` for the coding agents' skills, or `all` for the website's whole
       block of commands.
 
   # Journeys and actions
   flow:
     type: string
-    values: [onboarding, oidc_provider_setup]
+    values: [oidc_provider_setup]
     description: The journey an event belongs to.
   step:
     type: string
-    values:
-      - initial_checks
-      - framework_selection
-      - server_selection
-      - dev_port_selection
-      - use_case_selection
-      - preset_selection
-      - provider_selection
-      - application_setup
+    values: [provider_selection]
     description: A journey's step, on the events of a flow.
-  setup_stage:
-    type: string
-    values: [framework_resolved, project_created, files_patched, dependencies_installed]
-    description: The furthest stage `setup` reached, on its completed and failed events.
   action:
     type: string
     values: [create, update, delete, deactivate, enable, disable, test, deploy, redeploy, rollback]
@@ -160,8 +162,10 @@ properties:
       What the action acted on, a name from this list and never one a person gave it.
   entry_point:
     type: string
-    values: [onboarding, standalone]
-    description: Whether an authentication change ran inside onboarding or on its own.
+    values: [standalone]
+    description: >-
+      Where an authentication change ran: `standalone`, its own command. Kept for
+      the reports that split by it.
   method:
     type: string
     values: [password, passkey, sso]
@@ -172,13 +176,6 @@ properties:
   provider_type:
     type: string
     description: The kind of identity provider, never its name, issuer URL or client id.
-  provider_types:
-    type: list
-    description: The kinds of identity providers chosen during onboarding; empty when none.
-  server_type:
-    type: string
-    values: [local, remote]
-    description: The server chosen during onboarding.
   test_mode:
     type: string
     values: [static, live]
@@ -260,7 +257,7 @@ properties:
   # Server
   dialect:
     type: string
-    values: [sqlite, postgres, spanner, unknown]
+    values: [sqlite, postgres, unknown]
     description: The server's storage dialect; `unknown` when its database configuration is invalid.
 
   # Mixpanel
@@ -313,7 +310,10 @@ properties:
     description: >-
       Whether the run counts as customer traffic. A run in CI, in the CLI's
       development mode (`ZITADEL_CLI_DEV`) or from a checkout of its source is
-      `development`, unless `ZITADEL_TELEMETRY_ENV` says otherwise.
+      `development`, unless `ZITADEL_TELEMETRY_ENV` says otherwise. From the
+      Console, `production` for a released server and the cloud's production
+      deployment, and `development` for the dev server, a server built
+      outside a release and a preview deployment of the cloud.
   install_source:
     type: string
     values: [package, source]
@@ -347,49 +347,36 @@ properties:
     description: A random id that ties one run's events together.
   distinct_id:
     type: string
-    description: The CLI's install id, a random UUID tied to no account or machine.
+    description: >-
+      The CLI's install id, a random UUID tied to no account or machine; from
+      the Console, the browser's random id, kept in its local storage, until
+      someone signs in: then it is `user_hash`.
+  $screen_width:
+    type: number
+    description: The width of the browser's screen in pixels.
+  $screen_height:
+    type: number
+    description: The height of the browser's screen in pixels.
   $name:
     type: string
     description: A readable label for the install profile, built from the host agent or platform and the install id.
 
   # CLI command dimensions
-  framework:
-    type: string
-    description: The framework `setup` set up.
-  renderer:
-    type: string
-    description: The UI renderer `setup` used.
-  scaffolded_skeleton:
-    type: boolean
-    description: Whether `setup` created the app's skeleton.
-  skip_install:
-    type: boolean
-    description: Whether `setup` skipped installing dependencies.
-  dev_port_explicit:
-    type: boolean
-    description: Whether `setup` was given a dev port.
   preset:
     type: string
-    description: The authentication preset chosen.
-  use_case:
-    type: string
-    description: The use case chosen.
+    description: >-
+      A fixed choice the command settled: `application create`'s client kind
+      (`web`, `spa` or `native`).
+  is_oauth_enabled_now:
+    type: boolean
+    description: >-
+      Whether `application create` turned the local OAuth authorization server
+      on in project config on this run (takes effect on deploy).
   sso:
     type: string
     description: >-
       An `IDP_PROVIDERS` slug, `custom` for a developer-described connection
       (never its slug), `none` or `multiple`.
-  password_policy:
-    type: string
-    description: >-
-      `set` when `setup` put a minimum length into the password policy, else
-      `empty`. Never the value.
-  files_written_count:
-    type: number
-    description: How many files `setup` wrote.
-  package_manager:
-    type: string
-    description: The package manager `setup` installed dependencies with.
   design:
     type: string
     description: The `BRANDING_DESIGNS` value `branding eject` ejected.
@@ -426,7 +413,7 @@ properties:
     description: The failed checks' names, comma-separated, never their messages.
   credential:
     type: string
-    description: Which credential a command connected with, `project` or `preview`; never a token.
+    description: Which credential a command connected with, `project`, `preview` or `person` (the sign-in from `zitadel login`); never a token.
   has_env_file:
     type: boolean
     description: Whether `--env-file` was given; never the file's path.
@@ -516,7 +503,6 @@ components:
       properties: [surface, cli_version, server_kind, command, status, reason, host_agent, <dimension>, non_interactive]
       # Each answers one question the hosted intake's copy can.
       dimensions:
-        setup: framework # Which frameworks do people set up, and which fail?
         claim: claim_outcome # Do claims complete in the browser, or expire or time out?
         doctor: failed_checks # Which checks fail? Doctor fails whenever one does.
         api: operation # Which operations do people call without a command of their own?
@@ -530,12 +516,12 @@ components:
         status: emitted
         trigger: A command finished.
         destinations: [mixpanel, vercel]
-        properties: [status, duration_ms]
+        properties: [status, duration_ms, user_hash]
       cli_command_failed:
         status: emitted
         trigger: A command failed.
         destinations: [mixpanel, vercel]
-        properties: [status, reason, exit_code, duration_ms]
+        properties: [status, reason, exit_code, duration_ms, user_hash]
       invitation_created:
         status: emitted
         trigger: >-
@@ -554,29 +540,29 @@ components:
         properties: [role, invitation_journey_id]
       flow_started:
         status: emitted
-        trigger: Onboarding begins, before its initial checks; or identity provider setup begins.
+        trigger: Identity provider setup (`auth-method sso enable`) begins.
         destinations: [mixpanel]
         properties: [flow, entry_point, provider_type]
       viewed_step:
         status: emitted
-        trigger: A setup prompt is shown.
+        trigger: A prompt of identity provider setup is shown.
         destinations: [mixpanel]
         properties: [flow, step]
       step_completed:
         status: emitted
-        trigger: A setup choice is confirmed, or resolved from the options given.
+        trigger: An identity provider setup choice is confirmed, or resolved from the options given.
         destinations: [mixpanel]
-        properties: [flow, step, framework, server_type, use_case, preset, provider_types]
+        properties: [flow, step, provider_type]
       flow_completed:
         status: emitted
-        trigger: A new application's setup succeeds; or an identity provider and its credentials are saved.
+        trigger: An identity provider and its credentials are saved.
         destinations: [mixpanel]
-        properties: [flow, duration_ms, framework, server_type, use_case, preset, provider_types, entry_point, provider_type]
+        properties: [flow, duration_ms, entry_point, provider_type]
       flow_failed:
         status: emitted
-        trigger: Setup fails; or identity provider setup fails.
+        trigger: Identity provider setup fails.
         destinations: [mixpanel]
-        properties: [flow, step, duration_ms, reason, framework, server_type, use_case, preset, provider_types, entry_point, provider_type]
+        properties: [flow, step, duration_ms, reason, entry_point, provider_type]
       action_completed:
         status: planned
         plan: "#2200"
@@ -604,19 +590,6 @@ components:
     # them. Keyed by command id; a command may also re-record a header or
     # context property.
     dimensions:
-      setup:
-        - framework
-        - renderer
-        - scaffolded_skeleton
-        - skip_install
-        - dev_port_explicit
-        - preset
-        - use_case
-        - sso
-        - password_policy
-        - setup_stage
-        - files_written_count
-        - package_manager
       branding:eject: [design]
       auth-method:sso:enable: [provider_type]
       auth-method:sso:disable: [provider_type]
@@ -630,6 +603,7 @@ components:
       variable:resolve: [variable_count]
       api: [operation, is_paginated]
       claim: [claim_outcome, poll_count, browser_opened]
+      application:create: [preset, is_oauth_enabled_now]
     profile:
       trigger: >-
         An install's first run, then whenever what the profile says changes (a new
@@ -644,11 +618,13 @@ components:
     source: apps/console
     automatic:
       - Vercel Web Analytics page views and Speed Insights, in the cloud build only (its add-on, `apps/cloud-console`).
+    # `viewed_page` is the Console's own (`apps/console/src/analytics`); every
+    # other emitted event goes through the cloud build's add-on.
     events:
       copied_command:
         status: emitted
         trigger: >-
-          The setup command on the Projects page is on the clipboard; only the
+          The `project create` command on the Projects page is on the clipboard; only the
           cloud build sends it, like the page views.
         destinations: [vercel]
         properties: [page, snippet]
@@ -700,11 +676,14 @@ components:
         destinations: [vercel, mixpanel]
         properties: [role, invitation_journey_id]
       viewed_page:
-        status: planned
+        status: emitted
         plan: "#2233"
-        trigger: A page is shown, including on a tab switch.
+        trigger: >-
+          A navigation that changed the path has resolved; a change of the
+          search alone sends nothing. Who sends it, and what Mixpanel stores
+          beside these properties, is Console ADR 0008's.
         destinations: [mixpanel]
-        properties: [page, resource_type, view, tab]
+        properties: [page, view, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
       clicked_project_selector:
         status: planned
         plan: "#2233"

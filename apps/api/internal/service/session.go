@@ -125,7 +125,8 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 	var session *domain.Session
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		var err error
-		session, err = tx.Statements().ExchangeSession(ctx, input.ProjectID, input.HandoffToken, input.IdempotencyKey, ttl)
+		var revokedTokenID string
+		session, revokedTokenID, err = tx.Statements().ExchangeSession(ctx, input.ProjectID, input.HandoffToken, input.IdempotencyKey, ttl)
 		if err != nil {
 			return err
 		}
@@ -135,6 +136,21 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		// them alike.
 		audit.BindFlow(ctx, session.FlowID)
 		audit.JoinCorrelation(ctx, session.CorrelationID)
+		if revokedTokenID != "" {
+			sid := session.ID
+			if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+				Type:       domain.EventTypeAuthTokenRevoked,
+				Category:   domain.EventCategoryAuth,
+				ProjectID:  session.ProjectID,
+				EntityType: "token",
+				EntityID:   revokedTokenID,
+				UserID:     stringValue(session.UserID),
+				SessionID:  &sid,
+				Payload:    domain.AuthTokenRevokedPayload{},
+			}); err != nil {
+				return err
+			}
+		}
 		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
 			return err
 		}
@@ -384,10 +400,9 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 		if err := tx.Statements().DeleteTokensBySessionID(ctx, input.ProjectID, input.SessionID); err != nil {
 			return domain.ErrInternal(err).WithMessage("Failed to revoke session tokens.")
 		}
-		// A grant ends with the session it was given in (ADR 082 §9).
-		if err := tx.Statements().DeleteRefreshGrantsBySessionID(ctx, input.ProjectID, input.SessionID); err != nil {
-			return domain.ErrInternal(err).WithMessage("Failed to revoke the session's refresh tokens.")
-		}
+		// The refresh grants given in the session outlive it: signing out
+		// does not stop an agent the person connected (ADR 082, amendment
+		// of 2026-12-03).
 		if sessionMissing {
 			return nil
 		}
@@ -414,7 +429,7 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 			EntityID:   input.SessionID,
 			UserID:     userID,
 			SessionID:  &sid,
-			Payload:    domain.SessionDeletedPayload{Reason: "revoked"},
+			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonRevoked},
 		})
 	})
 }

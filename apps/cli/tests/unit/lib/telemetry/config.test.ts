@@ -111,8 +111,10 @@ describe("resolveTelemetryEndpoint", () => {
     ).toEqual(CLOUD_PROXY);
   });
 
-  // Released CLIs send to this path, so the cloud has to keep forwarding it.
-  it("matches the cloud's rewrite to Mixpanel's EU host, ahead of the catch-all", async () => {
+  // Released CLIs send to this path, so the cloud has to keep forwarding it:
+  // its relay in apps/cloud-functions (src/telemetry.ts) passes each request
+  // on to Mixpanel's EU host.
+  it("matches the cloud's rewrite to its Mixpanel relay, ahead of the catch-all", async () => {
     const vercelJson = join(import.meta.dirname, "../../../../../../vercel.json");
     const { rewrites } = JSON.parse(await readFile(vercelJson, "utf8")) as {
       rewrites: {
@@ -123,8 +125,8 @@ describe("resolveTelemetryEndpoint", () => {
     };
     const proxy = rewrites.findIndex(
       ({ source, destination }) =>
-        source === `${resolveTelemetryEndpoint({}).path}/:path(.*)` &&
-        destination === "https://api-eu.mixpanel.com/:path",
+        source === `${resolveTelemetryEndpoint({}).path}/(.*)` &&
+        (destination as { service?: string } | undefined)?.service === "cloud-functions",
     );
     expect(proxy, "vercel.json has no rewrite for the CLI's Mixpanel path").toBeGreaterThanOrEqual(
       0,

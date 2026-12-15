@@ -1,5 +1,6 @@
 import type { UsageRecord, UsageWindow } from "../ports";
 import { currentSystems } from "../systems";
+import { withOutcome } from "./outcome";
 
 /**
  * How many complete hours a run reports. The cron fires hourly and Stripe
@@ -16,10 +17,12 @@ export const HOURS_PER_RUN = 3;
  */
 export async function reportUsage(until: string): Promise<void> {
   "use workflow";
-  for (const hour of lastHours(until, HOURS_PER_RUN)) {
-    const records = await readUsage(hour);
-    if (records.length > 0) await sendUsage(records);
-  }
+  await withOutcome("report-usage", async () => {
+    for (const hour of lastHours(until, HOURS_PER_RUN)) {
+      const records = await readUsage(hour);
+      if (records.length > 0) await sendUsage(records);
+    }
+  });
 }
 
 /** The `count` complete UTC hours before `until`, oldest first. */

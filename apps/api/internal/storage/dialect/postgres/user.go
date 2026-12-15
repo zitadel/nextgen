@@ -103,7 +103,22 @@ FROM unnest(
 ) AS d(key, value, value_hash, unique_team_id, search_text)
 `
 
-	userQuery = `SELECT project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at FROM zitadel_nextgen.users`
+	userColumns = `project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at`
+
+	userQuery = `SELECT ` + userColumns + ` FROM zitadel_nextgen.users`
+
+	// userAttributesColumn selects a single user's attributes in the same
+	// statement as its header row so GetUser takes one round trip.
+	userAttributesColumn = `COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
+		` WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id), '[]'::json)`
+
+	// userWithAttributesQuery reads users with every attribute inline.
+	// userWithKeyedAttributesSelect and userWithKeyedAttributesFrom frame the
+	// same read limited to some attribute keys: the key array goes between them.
+	userWithAttributesQuery       = `SELECT ` + userColumns + `, ` + userAttributesColumn + ` FROM zitadel_nextgen.users`
+	userWithKeyedAttributesSelect = `SELECT ` + userColumns + `, COALESCE((SELECT json_agg(json_build_array(ua.key, ua.value)) FROM ` + userAttributesTable + ` ua` +
+		` WHERE ua.project_id = zitadel_nextgen.users.project_id AND ua.user_id = zitadel_nextgen.users.id AND ua.key = ANY(`
+	userWithKeyedAttributesFrom = `::text[])), '[]'::json) FROM zitadel_nextgen.users`
 
 	// userSearchIndexArm opens one range of a user search across projects,
 	// which carries the project and property its rows answer for.
@@ -176,6 +191,24 @@ DELETE FROM zitadel_nextgen.team_memberships
 WHERE project_id = $1 AND user_id = $2
 `
 
+	// FOR SHARE conflicts with the row lock an UPDATE or DELETE of the user
+	// takes, and with the stronger locking reads (LockUserForDelete, the
+	// password writes). It does not conflict with a plain read or with
+	// another FOR SHARE, so two adds of the same user do not wait for each
+	// other. A plain SELECT would not wait at READ COMMITTED. After a wait the row is read
+	// again, so a user deleted meanwhile matches no row.
+	lockUserStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR SHARE`
+	// FOR UPDATE also conflicts with the lock a foreign key check takes, so
+	// no session or membership naming the user is written until the delete
+	// commits.
+	lockUserForDeleteStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
+	lockUserSessionsStmt  = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
+	// Lock every membership row, including already-removed ones: a concurrent
+	// AddMember can reactivate a removed membership, and that status-only
+	// update must wait for this lock so DeleteUserByID either records the
+	// removal or sees the membership already gone.
+	lockUserTeamsStmt = `SELECT team_id, status FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND user_id = $2 ORDER BY team_id FOR UPDATE`
+
 	deleteUserStmt = `
 DELETE FROM zitadel_nextgen.users
 WHERE project_id = $1 AND id = $2
@@ -187,15 +220,20 @@ SELECT EXISTS (
     WHERE project_id = $1 AND id = $2
 )
 `
+
+	userActiveStmt = `
+SELECT EXISTS (
+    SELECT 1 FROM zitadel_nextgen.users
+    WHERE project_id = $1 AND id = $2 AND status = 'active'
+)
+`
 )
 
 type userStatements struct{ statement }
 
 func newUserStatements(client queryExecutor) userStatements {
 	return userStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 
@@ -368,22 +406,124 @@ func (us userStatements) GetTakenUniqueAttributeKeys(ctx context.Context, projec
 }
 
 // GetUser implements [service.UserStatements].
-// By-id lookup is compileRead-shaped (#839): WithAuthzListUnrestricted skips
-// the #838 tripwire and ignores an inherited list filter. HTTP ListUsers is
-// the management path that must fail closed.
+// By-id lookup is compileRead-shaped (#839): it skips the #838 list tripwire
+// and reads the user's attributes inline in the same statement so a single-user
+// read takes one round trip when teams and owner team are not requested.
 func (us userStatements) GetUser(ctx context.Context, filter database.Filter[domain.UserField], opts service.UserQueryOptions) (*domain.User, error) {
-	result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
-	if err != nil {
+	if opts.Search != nil {
+		result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
+		if err != nil {
+			return nil, err
+		}
+		switch len(result.Items) {
+		case 0:
+			return nil, wrapError(pgx.ErrNoRows)
+		case 1:
+			return result.Items[0], nil
+		default:
+			return nil, wrapError(pgx.ErrTooManyRows)
+		}
+	}
+
+	var compiler statementCompiler
+	if len(opts.AttributeKeys) == 0 {
+		compiler.WriteString(userWithAttributesQuery)
+	} else {
+		compiler.WriteString(userWithKeyedAttributesSelect)
+		compiler.WriteArg(opts.AttributeKeys)
+		compiler.WriteString(userWithKeyedAttributesFrom)
+	}
+	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
 	}
-	switch len(result.Items) {
+	compileLimit(&compiler, 2)
+
+	rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	users, err := pgx.CollectRows(rows, scanUserWithAttributes)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	switch len(users) {
 	case 0:
 		return nil, wrapError(pgx.ErrNoRows)
 	case 1:
-		return result.Items[0], nil
+		user := users[0]
+		if opts.IncludeTeams || opts.IncludeLifecycleOwnerTeam {
+			groups := []v2user.ProjectGroup{{
+				ProjectID: user.ProjectID,
+				IDs:       []string{user.ID},
+				ByID:      map[string]*domain.User{user.ID: user},
+			}}
+			if opts.IncludeTeams {
+				if err := us.hydrateUserTeams(ctx, groups, opts); err != nil {
+					return nil, err
+				}
+			}
+			if opts.IncludeLifecycleOwnerTeam {
+				if err := us.hydrateUserOwnerTeams(ctx, groups); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return user, nil
 	default:
 		return nil, wrapError(pgx.ErrTooManyRows)
 	}
+}
+
+func writeUserQueryBody(compiler *statementCompiler, readFilter database.Filter[domain.UserField], opts service.UserQueryOptions) (bool, error) {
+	if opts.UniqueAttributesOnly {
+		for i, a := range opts.Attributes {
+			hash, err := domain.UniqueValueHash(a.Value)
+			if err != nil {
+				return false, fmt.Errorf("hash attribute %q: %w", a.Key, err)
+			}
+			// A join, not IN: Postgres 16 and older run a correlated IN once
+			// per users row. The subquery renames its columns so the
+			// unqualified users filter stays unambiguous; the planner pushes
+			// the outer project_id equality into it. A user holds one row per
+			// key, so the join keeps one row per user and LIMIT counts users.
+			alias := fmt.Sprintf("ua%d", i)
+			compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM ")
+			compiler.WriteString(userAttributesTable)
+			compiler.WriteString(" WHERE key = ")
+			compiler.WriteArg(a.Key)
+			compiler.WriteString(" AND value_hash = ")
+			compiler.WriteArg(hash[:])
+			if opts.UniqueTeamID != nil {
+				compiler.WriteString(" AND unique_team_id = ")
+				compiler.WriteArg(*opts.UniqueTeamID)
+			}
+			compiler.WriteString(") " + alias + " ON " + alias + ".ua_project_id = zitadel_nextgen.users.project_id AND " + alias + ".ua_user_id = zitadel_nextgen.users.id")
+		}
+	}
+
+	hasWhere := false
+	if readFilter != nil {
+		writeConjunct(compiler, &hasWhere)
+		compileFilter(compiler, readFilter, userSchema)
+	}
+	if !opts.UniqueAttributesOnly {
+		for _, a := range opts.Attributes {
+			writeConjunct(compiler, &hasWhere)
+			raw, err := json.Marshal(a.Value)
+			if err != nil {
+				return false, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
+			}
+			compiler.WriteString("EXISTS (SELECT 1 FROM ")
+			compiler.WriteString(userAttributesTable)
+			compiler.WriteString(" a WHERE a.project_id = zitadel_nextgen.users.project_id AND a.user_id = zitadel_nextgen.users.id AND a.key = ")
+			compiler.WriteArg(a.Key)
+			compiler.WriteString(" AND a.value = ")
+			compiler.WriteArg(string(raw))
+			compiler.WriteString("::jsonb AND jsonb_typeof(a.value) IN ('string', 'number', 'boolean'))")
+		}
+	}
+	writeMembershipConjunct(compiler, &hasWhere, opts.MembershipTeamID)
+	return hasWhere, nil
 }
 
 // ListUsers implements [service.UserStatements].
@@ -407,54 +547,10 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 		}
 		var compiler statementCompiler
 		compiler.WriteString(userQuery)
-		if opts.UniqueAttributesOnly {
-			for i, a := range opts.Attributes {
-				hash, err := domain.UniqueValueHash(a.Value)
-				if err != nil {
-					return nil, fmt.Errorf("hash attribute %q: %w", a.Key, err)
-				}
-				// A join, not IN: Postgres 16 and older run a correlated IN once
-				// per users row. The subquery renames its columns so the
-				// unqualified users filter stays unambiguous; the planner pushes
-				// the outer project_id equality into it. A user holds one row per
-				// key, so the join keeps one row per user and LIMIT counts users.
-				alias := fmt.Sprintf("ua%d", i)
-				compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM ")
-				compiler.WriteString(userAttributesTable)
-				compiler.WriteString(" WHERE key = ")
-				compiler.WriteArg(a.Key)
-				compiler.WriteString(" AND value_hash = ")
-				compiler.WriteArg(hash[:])
-				if opts.UniqueTeamID != nil {
-					compiler.WriteString(" AND unique_team_id = ")
-					compiler.WriteArg(*opts.UniqueTeamID)
-				}
-				compiler.WriteString(") " + alias + " ON " + alias + ".ua_project_id = zitadel_nextgen.users.project_id AND " + alias + ".ua_user_id = zitadel_nextgen.users.id")
-			}
+		hasWhere, err := writeUserQueryBody(&compiler, readFilter, opts)
+		if err != nil {
+			return nil, err
 		}
-
-		hasWhere := false
-		if readFilter != nil {
-			writeConjunct(&compiler, &hasWhere)
-			compileFilter(&compiler, readFilter, userSchema)
-		}
-		if !opts.UniqueAttributesOnly {
-			for _, a := range opts.Attributes {
-				writeConjunct(&compiler, &hasWhere)
-				raw, err := json.Marshal(a.Value)
-				if err != nil {
-					return nil, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
-				}
-				compiler.WriteString("EXISTS (SELECT 1 FROM ")
-				compiler.WriteString(userAttributesTable)
-				compiler.WriteString(" a WHERE a.project_id = zitadel_nextgen.users.project_id AND a.user_id = zitadel_nextgen.users.id AND a.key = ")
-				compiler.WriteArg(a.Key)
-				compiler.WriteString(" AND a.value = ")
-				compiler.WriteArg(string(raw))
-				compiler.WriteString("::jsonb AND jsonb_typeof(a.value) IN ('string', 'number', 'boolean'))")
-			}
-		}
-		writeMembershipConjunct(&compiler, &hasWhere, opts.MembershipTeamID)
 		maybeWriteAuthzListPredicate(ctx, &compiler, &hasWhere, "zitadel_nextgen.users", "id")
 
 		compileOrderBy(&compiler, filter.Pagination.OrderBy, userSchema)
@@ -657,6 +753,50 @@ func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID s
 	})
 }
 
+// LockUser implements [service.UserStatements].
+func (us userStatements) LockUser(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserStmt, projectID, userID).Scan(&locked))
+}
+
+// LockUserForDelete implements [service.UserStatements].
+func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserForDeleteStmt, projectID, userID).Scan(&locked))
+}
+
+// LockUserAccess implements [service.UserStatements]. The caller holds the
+// user row through LockUserForDelete.
+func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
+	access := &domain.UserAccess{}
+	rows, err := us.client.Query(ctx, lockUserSessionsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	if access.SessionIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return nil, wrapError(err)
+	}
+	rows, err = us.client.Query(ctx, lockUserTeamsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var teamID, status string
+		if err := rows.Scan(&teamID, &status); err != nil {
+			return nil, wrapError(err)
+		}
+		if status == domain.MembershipStatusRemoved.String() {
+			continue
+		}
+		access.TeamIDs = append(access.TeamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return access, nil
+}
+
 func (us userStatements) UserExists(ctx context.Context, projectID, userID string) (bool, error) {
 	rows, err := us.client.Query(ctx, userExistsStmt, projectID, userID)
 	if err != nil {
@@ -667,6 +807,18 @@ func (us userStatements) UserExists(ctx context.Context, projectID, userID strin
 		return false, wrapError(err)
 	}
 	return exists, nil
+}
+
+func (us userStatements) UserActive(ctx context.Context, projectID, userID string) (bool, error) {
+	rows, err := us.client.Query(ctx, userActiveStmt, projectID, userID)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	active, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[bool])
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return active, nil
 }
 
 func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User, opts service.UserQueryOptions) error {
@@ -800,6 +952,20 @@ func (us userStatements) hydrateUserOwnerTeams(ctx context.Context, groups []v2u
 func scanUserHeader(row pgx.CollectableRow) (*domain.User, error) {
 	u := new(domain.User)
 	return u, scanUserColumns(row, u)
+}
+
+func scanUserWithAttributes(row pgx.CollectableRow) (*domain.User, error) {
+	u := new(domain.User)
+	var rawAttrs []byte
+	if err := scanUserColumns(row, u, &rawAttrs); err != nil {
+		return nil, err
+	}
+	attrs, err := v2user.DecodeAttributes(rawAttrs)
+	if err != nil {
+		return nil, err
+	}
+	u.Attributes = attrs
+	return u, nil
 }
 
 // scanUserSearchHeader scans a search read's row: the user header, then the

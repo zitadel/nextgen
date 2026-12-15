@@ -1,12 +1,13 @@
+import { RelInUseError } from "@zitadel/api/generated/errors";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CONFIRM_TITLE } from "@/components/confirm-dialog";
 import { FormError } from "@/components/form-error";
 import {
   DIALOG_CONTENT,
   DIALOG_FOOTER,
   DIALOG_HEADER,
-  DIALOG_TITLE,
   NoticeDialog,
 } from "@/components/notice-dialog";
 import {
@@ -20,9 +21,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useSubmit } from "@/hooks/use-submit";
-import { errorCode } from "@/lib/api-error";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
-import { RELEASE_IN_USE, revokeRelease } from "@/features/deployments/release";
+import { revokeRelease } from "@/features/deployments/release";
 
 /** What a revoked release says. */
 export const REVOKED_MESSAGE = "Release revoked";
@@ -115,7 +115,7 @@ function RevokeForm({
       await revokeRelease(projectId, releaseId);
     } catch (cause) {
       // The screen was stale: an origin took the release since it loaded.
-      if (errorCode(cause) === RELEASE_IN_USE) {
+      if (cause instanceof RelInUseError) {
         onRefused();
         return;
       }
@@ -135,7 +135,7 @@ function RevokeForm({
   return (
     <form onSubmit={submit}>
       <AlertDialogHeader className={DIALOG_HEADER}>
-        <AlertDialogTitle className={DIALOG_TITLE}>Revoke</AlertDialogTitle>
+        <AlertDialogTitle className={CONFIRM_TITLE}>Revoke release?</AlertDialogTitle>
         <AlertDialogDescription>
           This release will no longer be available for use after revocation.
         </AlertDialogDescription>
