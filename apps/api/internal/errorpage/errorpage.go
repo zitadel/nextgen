@@ -56,7 +56,7 @@ func Wants(r *http.Request) bool {
 		return false
 	}
 	for _, value := range r.Header.Values("Accept") {
-		for _, part := range strings.Split(value, ",") {
+		for part := range strings.SplitSeq(value, ",") {
 			mediaType, params, err := mime.ParseMediaType(strings.TrimSpace(part))
 			if err != nil || mediaType != "text/html" {
 				continue

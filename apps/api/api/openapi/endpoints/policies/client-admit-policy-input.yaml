@@ -1,0 +1,14 @@
+title: ClientAdmitPolicyInput
+type: object
+description: |
+  A publish of the client admission policy, checked before a client that
+  presents a client ID metadata document is served.
+required:
+  - policy
+  - config
+properties:
+  policy:
+    description: The name of the policy.
+    $ref: ../../components/schemas/client-admission-policy-name.yaml
+  config:
+    $ref: client-admit-config.yaml

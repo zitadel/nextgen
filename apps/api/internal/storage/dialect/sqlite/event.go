@@ -27,7 +27,7 @@ INSERT INTO events (
     team_id, actor_id, actor_type,
     entity_type, entity_id, user_id,
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id,
+    request_id, session_id, flow_id, correlation_id,
     operation_status, status_class,
     payload, metadata
 ) VALUES (
@@ -36,7 +36,7 @@ INSERT INTO events (
     ?, ?, ?,
     ?, ?, ?,
     ?, ?, ?, ?, ?, ?,
-    ?, ?, ?,
+    ?, ?, ?, ?,
     ?, ?,
     ?, ?
 ) RETURNING occurred_at, created_at`
@@ -47,7 +47,7 @@ INSERT INTO events (
     team_id, actor_id, actor_type,
     entity_type, entity_id, user_id,
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id,
+    request_id, session_id, flow_id, correlation_id,
     operation_status, status_class,
     payload, metadata
 FROM events`
@@ -90,7 +90,7 @@ ON CONFLICT(sink_id, project_id) DO UPDATE SET
 type eventStatements struct{ statement }
 
 func newEventStatements(client queryExecutor) eventStatements {
-	return eventStatements{statement: statement{client: client}}
+	return eventStatements{client: client}
 }
 
 // InsertEvent implements [service.EventStatements].
@@ -107,10 +107,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	payload := events.NormalizeJSON(event.Payload)
 	metadata := events.NormalizeJSON(event.Metadata)
 	createdNano := nowUnixNano()
-	waitNs := event.OccurredAtWait.Nanoseconds()
-	if waitNs < 0 {
-		waitNs = 0
-	}
+	waitNs := max(event.OccurredAtWait.Nanoseconds(), 0)
 	occurredNano := createdNano - waitNs
 
 	var occurredOut, createdOut int64
@@ -120,7 +117,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		nullString(event.TeamID), nullString(event.ActorID), nullActorType(event.ActorType),
 		nullString(event.EntityType), nullString(event.EntityID), nullString(event.UserID),
 		event.ClientID, event.TokenID, event.DelegationType, event.DelegationID, event.Grantor, event.Fingerprint,
-		nullString(event.RequestID), nullString(event.SessionID), nullString(event.FlowID),
+		nullString(event.RequestID), nullString(event.SessionID), nullString(event.FlowID), nullString(event.CorrelationID),
 		nullString(events.OperationStatusOf(event)), nullStatusClass(event.StatusClass),
 		string(payload), string(metadata),
 	).Scan(&occurredOut, &createdOut)
@@ -339,7 +336,7 @@ func scanEvent(row *sql.Rows) (*domain.Event, error) {
 		eventType, category                              string
 		teamID, actorID, actorType, entityType, entityID sql.NullString
 		userID                                           sql.NullString
-		requestID, sessionID, flowID                     sql.NullString
+		requestID, sessionID, flowID, correlationID      sql.NullString
 		operationStatus, statusClass                     sql.NullString
 		occurredNano, createdNano                        int64
 		payload, metadata                                string
@@ -350,7 +347,7 @@ func scanEvent(row *sql.Rows) (*domain.Event, error) {
 		&teamID, &actorID, &actorType,
 		&entityType, &entityID, &userID,
 		&ev.ClientID, &ev.TokenID, &ev.DelegationType, &ev.DelegationID, &ev.Grantor, &ev.Fingerprint,
-		&requestID, &sessionID, &flowID,
+		&requestID, &sessionID, &flowID, &correlationID,
 		&operationStatus, &statusClass,
 		&payload, &metadata,
 	); err != nil {
@@ -372,6 +369,7 @@ func scanEvent(row *sql.Rows) (*domain.Event, error) {
 	ev.RequestID = nullStringPtr(requestID)
 	ev.SessionID = nullStringPtr(sessionID)
 	ev.FlowID = nullStringPtr(flowID)
+	ev.CorrelationID = nullStringPtr(correlationID)
 	if statusClass.Valid {
 		c := domain.HTTPStatusClass(statusClass.String)
 		ev.StatusClass = &c

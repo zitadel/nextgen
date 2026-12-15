@@ -21,10 +21,22 @@ import (
 
 type stubProjectService struct {
 	created *domain.Project
+	// owned records what CreateOwned was asked for: the platform project and
+	// the person. Nil, CreateOwned is not expected.
+	owned *[2]string
 }
 
 func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
 	return s.created, nil
+}
+func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID string) (*domain.Project, error) {
+	if s.owned == nil {
+		return nil, domain.ErrInternal(nil).WithMessage("CreateOwned was not expected")
+	}
+	*s.owned = [2]string{platformProjectID, userID}
+	owned := *s.created
+	owned.OwningTeamID = "team_personal"
+	return &owned, nil
 }
 func (s stubProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
 	return s.created, nil
@@ -113,6 +125,42 @@ func TestCreateProject_StampsActorSlot(t *testing.T) {
 	require.NotNil(t, slot.RequestID)
 	assert.Equal(t, "req_create", *slot.RequestID)
 	assert.False(t, slot.Authenticated)
+	assert.False(t, got.TeamID.IsSet(), "a project created without a credential has no owning team")
+}
+
+// A person's token creates the project under their personal team in the
+// platform project (ADR 094 §5): the handler asks for an owned project for
+// the token's principal and answers the team that owns it.
+func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	tokens := servicemocks.NewMockTokenService(ctrl)
+	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_proj", nil)
+	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_prev", nil)
+
+	var owned [2]string
+	h := Handler{
+		projectService: stubProjectService{
+			created: &domain.Project{ID: "proj_new", Name: "Acme", CreatedAt: time.Now().UTC()},
+			owned:   &owned,
+		},
+		tokenService:      tokens,
+		platformProjectID: "proj_platform",
+	}
+	ctx := WithScopeContext(audit.WithActorSlot(t.Context()), ScopeContext{
+		ProjectID:     "proj_platform",
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   "user_dev",
+		Ceiling:       []string{"project.write"},
+		Limited:       true,
+	})
+
+	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme"})
+	require.NoError(t, err)
+	got, ok := res.(*api.CreateProjectResponse)
+	require.True(t, ok)
+	assert.Equal(t, [2]string{"proj_platform", "user_dev"}, owned)
+	assert.Equal(t, api.NewOptTeamID("team_personal"), got.TeamID)
+	assert.Equal(t, "jwe_proj", got.ProjectSecret)
 }
 
 // TestProjectDetailResponseCarriesProjectResponse keeps the two project bodies

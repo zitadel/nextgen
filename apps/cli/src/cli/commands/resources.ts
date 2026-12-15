@@ -4,6 +4,7 @@ import { isVariableReference } from "@zitadel/config/idp";
 import {
   BrandingService,
   FlowService,
+  type OperationName,
   PolicyService,
   pagedFunctions,
   SchemaService,
@@ -16,6 +17,7 @@ import {
   ListFlowDefinitionsRevisions,
   ListSchemasRevisions,
   QueryGrantsBodyFilterItemOperation,
+  QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
@@ -30,6 +32,7 @@ import {
   GetBrandingResponse,
   GetFlowDefinitionResponse,
   GetGrantResponse,
+  GetApplicationResponse,
   GetIdpResponse,
   GetPolicyResponse,
   GetProjectResponse,
@@ -38,6 +41,7 @@ import {
   GetSchemaResponse,
   GetSessionParams,
   GetSessionResponse,
+  GetDelegationResponse,
   GetTeamResponse,
   GetUserParams,
   GetUserResponse,
@@ -50,8 +54,12 @@ import {
   UpdateProjectBody,
   UpdateUserBody,
   PublishPolicyBody,
+  QueryDelegationsBody,
+  QueryDelegationsResponse,
   QueryGrantsBody,
   QueryGrantsResponse,
+  QueryApplicationsBody,
+  QueryApplicationsResponse,
   QueryIdpsBody,
   QueryIdpsResponse,
   QueryProjectsBody,
@@ -83,6 +91,8 @@ import {
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Tabulate } from "@/cli/core/tabulatable";
+import { OnAProject } from "@/cli/commands/on-a-project";
+import type { EnvironmentCommand } from "@/cli/core";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
@@ -286,7 +296,7 @@ type GetList<B, T> = Readonly<{
 }>;
 
 /** What a `GET` list's call takes: the client function's query, less what the platform fills. */
-type Query<K extends keyof ZitadelClient> = Omit<
+type Query<K extends OperationName> = Omit<
   NonNullable<Parameters<ZitadelClient[K]>[0]>,
   "project_id"
 >;
@@ -386,6 +396,7 @@ const TEAM_OPERATIONS = general(QueryTeamsBodyFilterItemOperation);
 const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
 const GRANT_OPERATIONS = general(QueryGrantsBodyFilterItemOperation);
 const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
+const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
 const PROJECT_OPERATIONS = general(QueryProjectsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
@@ -395,6 +406,7 @@ type Operation =
   | QuerySessionsBodyFilterItemOperation
   | QueryGrantsBodyFilterItemOperation
   | QueryIdpsBodyFilterItemOperation
+  | QueryApplicationsBodyFilterItemOperation
   | QueryProjectsBodyFilterItemOperation;
 
 /** Every filter operation the API knows, so `--filter` tells one from a value. */
@@ -405,6 +417,7 @@ const OPERATIONS: readonly Operation[] = [
     ...Object.values(QuerySessionsBodyFilterItemOperation),
     ...Object.values(QueryGrantsBodyFilterItemOperation),
     ...Object.values(QueryIdpsBodyFilterItemOperation),
+    ...Object.values(QueryApplicationsBodyFilterItemOperation),
     ...Object.values(QueryProjectsBodyFilterItemOperation),
   ]),
 ];
@@ -423,10 +436,8 @@ export const releasePointers = async (
   return ["resources", ...table].join("\n");
 };
 
-/** The operations a policy can guard, as the generated publish body names them. */
-const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
-  (branch) => branch.shape.operation.options,
-);
+/** The policy names, as the generated publish body names them. */
+const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options);
 
 /**
  * The runtime resources the CLI manages imperatively — one entry per topic.
@@ -474,9 +485,13 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * it cannot say that the protocol requires it, so the create example spells it
  * out.
  *
+ * Applications are only read here. A declared application is a file,
+ * `.zitadel/applications/<slug>.json`, that `deploy` ships (ADR 082 §3), so
+ * this entry declares no create.
+ *
  * A schema, a flow definition and a policy are addressed by a name as well as
- * by an id (object type, flow name, operation), so their argument is named for
- * the thing rather than for one of its spellings: the operation is what a
+ * by an id (object type, flow name, policy name), so their argument is named for
+ * the thing rather than for one of its spellings: the policy name is what a
  * policy's file is named after and what a developer knows it by. Editing a
  * schema mints a new revision rather than changing the old one, and publishing
  * a flow under an existing name mints a new row, so their unfiltered lists are
@@ -486,10 +501,10 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  *
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
- * project has one policy per operation, and the list shows each at its newest
+ * project has one policy per name, and the list shows each at its newest
  * revision; the revision routes are not modelled, for the reason `idp` gives.
- * A policy id names the policy; a catalogued operation resolves through the
- * list's filter, which answers with the operation's policy or nothing. Anything
+ * A policy id names the policy; a catalogued policy name resolves through the
+ * list's filter, which answers with the policy of that name or nothing. Anything
  * else names no policy: sending it as the filter would be refused as a
  * malformed query rather than reported as not found.
  */
@@ -580,8 +595,8 @@ export const RESOURCES = {
       },
     ),
     delete: {
-      call: ({ client }, id, consent) => {
-        return consent.unlock(client).deleteUser(id);
+      call: ({ client }, id) => {
+        return client.deleteUser(id);
       },
     },
   }),
@@ -633,8 +648,8 @@ export const RESOURCES = {
     }),
     delete: {
       verb: "deactivate",
-      call: ({ client }, id, consent) => {
-        return consent.unlock(client).deactivateTeam(id);
+      call: ({ client }, id) => {
+        return client.deactivateTeam(id);
       },
     },
   }),
@@ -684,8 +699,59 @@ export const RESOURCES = {
     }),
     delete: {
       verb: "revoke",
-      call: ({ client }, id, consent) => {
-        return consent.unlock(client).revokeSession(id);
+      call: ({ client }, id) => {
+        return client.revokeSession(id);
+      },
+    },
+  }),
+
+  delegation: resource({
+    group: CommandGroups.usersAndAccess,
+    groupOrder: 5,
+    singular: "delegation",
+    idField: "id",
+    columns: ["id", "user_id", "client_id", "active", "expires_at"],
+    heading: "id",
+    detail: [
+      "project_id",
+      "type",
+      "user_id",
+      "client_id",
+      "grantor",
+      "idp_id",
+      "issuer",
+      "scopes",
+      "created_at",
+      "expires_at",
+      "revoked_at",
+      "revoked_reason",
+    ],
+    list: list({
+      body: QueryDelegationsBody,
+      item: QueryDelegationsResponse.shape.delegations.element,
+      filters: [
+        { field: "user_id", operations: ["equals"] },
+        { field: "client_id", operations: ["equals"] },
+        { field: "idp_id", operations: ["equals"] },
+        { field: "issuer", operations: ["equals"] },
+        { field: "active", operations: ["equals"] },
+      ],
+      call: ({ client, projectId }, body) => {
+        return client.queryDelegations(body, { project_id: projectId });
+      },
+      items: pagedFunctions.queryDelegations.items,
+      next: pagedFunctions.queryDelegations.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getDelegation(id, { project_id: projectId });
+      },
+      response: GetDelegationResponse,
+    }),
+    delete: {
+      verb: "revoke",
+      call: async ({ client, projectId }, id) => {
+        await client.revokeDelegation(id, { project_id: projectId });
       },
     },
   }),
@@ -736,6 +802,10 @@ export const RESOURCES = {
         },
         {
           field: "flow_id",
+          operations: ["equals"],
+        },
+        {
+          field: "correlation_id",
           operations: ["equals"],
         },
         {
@@ -853,8 +923,8 @@ export const RESOURCES = {
       },
     ),
     delete: {
-      call: ({ client, projectId }, id, consent) => {
-        return consent.unlock(client).deleteGrant(id, { project_id: projectId });
+      call: ({ client, projectId }, id) => {
+        return client.deleteGrant(id, { project_id: projectId });
       },
     },
   }),
@@ -905,6 +975,42 @@ export const RESOURCES = {
           "--slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email",
       },
     ),
+  }),
+
+  application: resource({
+    group: CommandGroups.signIn,
+    groupOrder: 7,
+    singular: "application",
+    idField: "id",
+    columns: ["id", "slug", "definition.name", "declared", "created_at"],
+    heading: "slug",
+    detail: ["id", "revision_id", "slug", "declared", "created_at", "updated_at"],
+    list: list({
+      body: QueryApplicationsBody,
+      item: QueryApplicationsResponse.shape.applications.element,
+      filters: [
+        {
+          field: "slug",
+          operations: APPLICATION_OPERATIONS,
+        },
+        {
+          field: "created_at",
+          operations: APPLICATION_OPERATIONS,
+        },
+      ],
+      sorts: ["slug", "created_at"],
+      call: ({ client, projectId }, body) => {
+        return client.queryApplications(body, { project_id: projectId });
+      },
+      items: pagedFunctions.queryApplications.items,
+      next: pagedFunctions.queryApplications.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getApplication(id, { project_id: projectId });
+      },
+      response: GetApplicationResponse,
+    }),
   }),
 
   project: resource({
@@ -1116,15 +1222,15 @@ export const RESOURCES = {
     singular: "policy",
     idField: "id",
     idArg: "policy",
-    idDescription: "policy id or operation",
-    columns: ["id", "operation", "revision_id", "updated_at"],
-    heading: "operation",
-    detail: ["id", "operation", "config", "revision_id", "project_id", "created_at", "updated_at"],
+    idDescription: "policy id or name",
+    columns: ["id", "policy", "revision_id", "updated_at"],
+    heading: "policy",
+    detail: ["id", "policy", "config", "revision_id", "project_id", "created_at", "updated_at"],
     list: list({
       item: ListPoliciesResponse.shape.policies.element,
       filters: [
         {
-          field: "operation",
+          field: "policy",
           operations: ["equals"],
         },
       ],
@@ -1148,16 +1254,16 @@ export const RESOURCES = {
         }
         const notFound = () => {
           return new ZitadelError("E_NOT_FOUND", `No policy for "${ref}"`, {
-            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its operation (${POLICY_OPERATIONS.join(", ")}).`,
+            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its name (${POLICY_NAMES.join(", ")}).`,
           });
         };
-        const operation = POLICY_OPERATIONS.find((known) => {
+        const name = POLICY_NAMES.find((known) => {
           return known === ref;
         });
-        if (operation === undefined) {
+        if (name === undefined) {
           throw notFound();
         }
-        const current = await policyService.ofOperation(operation);
+        const current = await policyService.ofName(name);
         if (!current) {
           throw notFound();
         }
@@ -1191,9 +1297,11 @@ export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
       };
     },
   },
-  // Every generated command connects to a server and reports on its own run.
+  // Every generated command connects to a server, acts on the project
+  // `--project` names or the folder's, and reports on its own run.
   (Base) => {
-    return Telemetered(ServerCommand(Base));
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(OnAProject(ServerCommand(Base as typeof Base & typeof EnvironmentCommand)));
   },
 );
 

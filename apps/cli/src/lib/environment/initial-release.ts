@@ -1,13 +1,13 @@
 import { Publisher } from "@/lib/publish";
-import { warnings } from "@/lib/ui/warnings";
+import { warnings } from "@/lib/ui";
 
 import type { InitialDeployment, InitialReleaseInput } from "./types";
 
 /**
  * The first release of a project nothing has been deployed to.
  *
- * Temporary: `setup` and `env add` offer this deploy until a project is
- * created with its first release, and both go with it.
+ * Temporary: `project create` offers this deploy until a project is
+ * created with its first release, and it goes with it.
  */
 export class InitialRelease {
   /** What to publish, to whom, and how the run reports. */
@@ -47,7 +47,6 @@ export class InitialRelease {
       dryRun: false,
       compare: false,
       json: input.json,
-      color: input.color,
     });
     for (const warning of prepared.warnings) {
       warnings.report(warning);

@@ -6,11 +6,12 @@ import { describe, expect } from "vitest";
 
 import { Cache } from "@/lib/upgrade/cache";
 import { ReleaseChannel } from "@/lib/upgrade/channel";
-import { InstallError, ReleaseLookupError } from "@/lib/upgrade/errors";
-import { PackageInstaller } from "@/lib/upgrade/installer";
-import { Upgrader } from "@/lib/upgrade/upgrader";
+import { InstallError, ReleaseLookupError } from "@/lib/upgrade";
+import { PackageInstaller } from "@/lib/upgrade";
+import { Upgrader } from "@/lib/upgrade";
 import { test } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 const REGISTRY = "https://registry.npmjs.org/-/package/@zitadel%2fcli/dist-tags";
 
@@ -21,7 +22,7 @@ const it = test.extend<{ upgrader: (dryRun: boolean) => Upgrader }>({
     return use((dryRun) => {
       return new Upgrader({
         cliVersion: "1.0.0",
-        cwd: dir,
+        folder: Folder.of(dir),
         scope: "@zitadel/",
         dryRun,
         channel: new ReleaseChannel({

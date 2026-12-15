@@ -38,7 +38,7 @@ for the form-association / accessibility decisions baked into every input atom.
 corepack pnpm add @zitadel/components@latest
 ```
 
-`lit`, `liquidjs`, `dompurify`, and `lucide` are runtime dependencies and are intentionally
+`lit`, `@lit/task`, `liquidjs`, `dompurify`, and `lucide` are runtime dependencies and are intentionally
 externalised so npm consumers dedupe with their own copies.
 
 ## Quickstart — drop on a page
@@ -79,9 +79,10 @@ What `<zitadel-login>` handles for you:
   `branding.theme.mode`, else the variant default (`page` dark, `widget`
   follows `prefers-color-scheme`).
 - Mandatory gates (terms, captcha) enforced before submit.
-- Output sanitised with DOMPurify against a per-atom allowlist before injection.
-- Stateless server: the `_zflow` HttpOnly cookie is the source of truth
-  between requests; every call runs with `credentials: "include"`.
+- Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes their manifests declare.
+- Stateless server: each flow's HttpOnly `_zflow_{flow_id}` cookie is the
+  source of truth between requests; every call runs with
+  `credentials: "include"`.
 
 ### React / Astro / Next
 
@@ -268,7 +269,7 @@ renders the bundled `default.liquid`. Tracked as a follow-up.
 
 ## Server rendering and late configuration
 
-A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project and fetch the identity once, with whatever resolved first.
+A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project, then fetch the identity with the configuration current at that moment. They fetch it again, with the configuration current then, when they are attached again, when the Back button restores the page and when another tab signs in or out.
 
 So the configuration has to be there when the element starts. Give a raw element `project-id` and `proxy-path` as attributes in the server markup, configure globally with `configureZitadel()` before the bundle loads, or mount the widget on the client only, after hydration. Which of these a framework wrapper supports differs, so follow the page for your SDK.
 
@@ -276,7 +277,7 @@ Do not build on server-rendered markup that carries an object-valued prop. React
 
 ### Edge runtimes
 
-Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `businessLocales` and the other locales, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
+Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `en` and `businessLocales`, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
 
 ## Element APIs
 
@@ -290,7 +291,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | `flowName` / `flow-name` | `string` | Run the flow definition with this `name` instead of the project default |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |
-| `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for |
+| `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for. The widget loads the built-in translation for the page's language itself; import one from `@zitadel/components/locales` only to extend it |
 | `postSignInUrl` / `post-sign-in-url` | `string` | After `complete: "show"`, exchange the `handoff_token` for a session cookie and navigate here, or back to the path in the page's `next` query parameter when that is a path on the page's origin: every server SDK's middleware sends a signed-out visit to a protected route to the login page with `?next=<path>`. A `next` that is a URL, starts with `//`, or holds a `\` or a control character is ignored |
 | `forcePostSignInUrl` / `force-post-sign-in-url` | `boolean` | Navigate to `post-sign-in-url` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own |
 | `resumeFlowId` / `resume-flow-id` | `string` | Resume an existing flow handle instead of starting fresh. Unset, `null` or `""` fall back to the `flow` query parameter. Every SDK's login wrapper takes it as `resumeFlowId` |
@@ -321,6 +322,53 @@ the promises its listeners pass, up to two seconds, before it navigates.
 that follows them. The framework wrappers surface it as `onFlowRedirect`, except
 Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
 `onFlowRedirect$`.
+A login page the OAuth authorization endpoint sends a browser to carries the
+request's handle in its `auth_request` query parameter. The element reads it
+there and sends it with the flow it starts, so the page needs no code for it.
+Such a flow ends in a redirect to the OAuth client: the element exchanges the
+`handoff_token` first, so the visitor is signed in on the login's origin too,
+and then follows `redirect_uri`. For a client that is not the project's own,
+the server puts a `consent` step before that. A template renders it like any
+step, with `<zl-consent>` for what is asked: the client's name, the host its
+answer goes to, the API it asks for and the scopes, above the step's
+`accept` and `deny`. The visitor chooses which scopes to grant: they are
+checkboxes in a section per access (what the client may view, what it may
+create and change, what it may delete), with staying connected
+(`offline_access`) as a choice of its own. Reading and staying connected
+start ticked, and every change and delete takes a deliberate tick. A section
+starts closed, as one line: a checkbox that grants or withdraws all of it,
+how many of its scopes are granted, such as "2 of 2", and a button that opens
+its scopes, so the visitor sees and decides what a client may change or
+delete without opening anything. `accept` submits the ticked scopes as `fields.scopes`, and stays
+disabled until one of the API's scopes is ticked: to grant nothing, the
+visitor denies. Meanwhile the choice says why (`consent.required`), and
+Enter opens the first section at its first scope. A grant the server refuses
+(`flow.consent_scopes_invalid`) keeps the step, with the reason as its
+error. A template that leaves the summary out, such as one written
+before the step existed, gets it back before its first button. The scopes
+offered and the ones ticked to start are always the server's: the element
+puts the step's choices into every summary a template renders, and a
+template only words and lays them out. Each API defines its own scopes, so the words for them come from your
+app, like every other text: a scope's line is `consent.scope.<scope>` in
+`locales`. Without it the scope shows itself. The sections' headings are the
+element's own texts (`consent.access.read`, `.change`, `.delete`). The step's title names the client through
+`{client}` in `consent.title`, whatever the template passes to its title. For
+a client nobody registered, which is known by the metadata document it
+publishes, the summary also shows the host that serves that document, and a
+warning when the answer goes to a program on the visitor's own device.
+
+Every step of such a flow knows the client that asks, as `client` in the
+template context (`client.name`, `client.redirect_host`, `client.first_party`;
+`null` in any other flow), and a text names it through `{client}`. The first
+step says which application the visitor signs in to: where `locales` has a
+`<step>.description.client` text, it replaces the step's description, as
+"to continue to Acme Reports" does on `identifier`, `register` and
+`choose-register`. A `<step>.description` you wrote yourself stays as it is
+until you write its `.client` text too, and a `.client` text set to `""`
+keeps the built-in description, under `en` for every language. The name is
+the client's own text; only the consent step shows the host that proves who
+asks.
+
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 
@@ -331,14 +379,29 @@ identity from `getMySession` (`GET /sessions/me`) — the same source as
 `<zitadel-session>` — calls `revokeMySession` (`DELETE /sessions/me`) through
 the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
-Console's on `localhost`, shows no identity and stays signed in. A session that
-already ended, in another tab or by expiring, signs out without an error. Uses
-the same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+Console's on `localhost`, is left signed in. A session that already ended, in
+another tab or by expiring, signs out without an error. It renders only once
+the read names a user: while it loads, when there is no session, or when the
+first read fails, and once signed out without a `post-sign-out-url`, it renders
+nothing. It reads the session when a project first resolves, and again when
+another tab of the site signs in or out with the components, when it is attached again, and when
+the Back button restores the page. It updates in place: a sign-in elsewhere
+shows the user, and a sign-out elsewhere hides the menu. The page itself stays
+where it is; see [Following other tabs](#following-other-tabs) to send it to
+your sign-in page. A read that fails keeps the user shown.
+An app that signs out in place moves focus in its `zitadel-signout` listener,
+since the menu that held it is gone. Uses the same token adoption as
+`<zitadel-login>` (`applyBaseTokens`).
+
+When loading the session or signing out fails with anything other than the
+backend's no-session answer, it fires `zitadel-session-error` with `{ status?,
+code?, message, phase }`, where `phase` is `"load"` or `"signout"`. The session
+card keeps its surface and shows the error; the avatar menu stays hidden.
 
 | Property | Type | Notes |
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |
-| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out |
+| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out; unset, the menu stops rendering in place |
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
@@ -410,6 +473,41 @@ chrome from design tokens.
 
 See [`src/atoms/`](src/atoms) for full TypeScript types and JSDoc.
 
+## Following other tabs
+
+When the components sign someone in or out in one tab, every other open tab
+of the site fires `zitadel-session-changed` on `document`. Its
+`detail.change` is `"signed-in"` or `"signed-out"`, and `detail` is `null`
+when the Back button restored the page. The session elements and the SDK
+session hooks (such as `useSession`) read the session again on it. `useAuth()`
+in Next.js and Nuxt does not: it keeps what the server rendered. To send a tab
+to your sign-in page once another tab signs out, listen for the event:
+
+```js
+document.addEventListener("zitadel-session-changed", (event) => {
+  if (event.detail?.change === "signed-out") {
+    window.location.assign("/login");
+  }
+});
+```
+
+In TypeScript, `event.detail` is typed once the package is imported; the
+detail type is `SessionChangeDetail` from `@zitadel/components/events`.
+
+A `null` detail means the tab was in the Back button's cache and may have
+missed a sign-out, so the example above does not redirect on it. To catch that
+case, check the session again before you decide, for example with your SDK's
+session hook.
+
+With an SDK, watch its session hook instead, which reads again on the same
+event. A sign-in is announced when `<zitadel-login>` exchanges the
+handoff itself, either for `post-sign-in-url` or before it returns an
+authorization request to the client; an app that takes the handoff from
+`zitadel-flow-complete` does not announce one. Only tabs of the same origin (scheme, host and port)
+hear each other, so `example.com` and `www.example.com` do not. A browser
+without `BroadcastChannel`, or one that blocks the site's storage, does not hear
+other tabs.
+
 ## Project layout
 
 ```
@@ -420,14 +518,14 @@ packages/components/
 │   │                       zl-sso-providers, zl-passkey + tests
 │   ├── orchestrator/      <zitadel-login>, <zitadel-logout>, <zitadel-session>,
 │   │                       api-client, liquid, branding
-│   │   ├── locales/       bundled locales (en, de, it) + business copy
+│   │   ├── locales/       bundled en, on-demand de and it, business copy
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens
 │   ├── styles/            shared host styles, focus ring, t() css-var bridge
 │   ├── manifests.ts       per-atom attribute / part / event manifests
 │   ├── server.ts          Lit-free subset the root resolves to on edge
 │   └── index.ts           barrel
-├── tsdown.config.ts       library build (externalises lit/liquidjs/dompurify)
+├── tsdown.config.ts       library build (externalises its runtime deps)
 └── vitest.config.ts       jsdom (unit) + chromium (browser) projects
 ```
 

@@ -11,7 +11,7 @@ const FILE_REFERENCE_KEY = "$file";
 /**
  * The keys and list indexes from a document's root down to one value.
  */
-export type JsonLocation = readonly (string | number)[];
+type JsonLocation = readonly (string | number)[];
 
 /**
  * A reference found in a document: the keys and indexes leading to it, and
@@ -171,6 +171,46 @@ export function outsideProject(ref: string): ConfigError {
     hint:
       "Keep referenced files inside the project, next to the file that references them; " +
       "a symlink on the way must resolve inside the project too.",
+  });
+}
+
+/**
+ * The files a `$file` reference must not name, since a deploy would upload a
+ * secret: an `.env*` file other than `.env.example`, `.zitadel/secret` and its
+ * temporary copies, and anything under `.zitadel/local/`.
+ */
+export const SECRET_FILE =
+  /(^|\/)(\.env(?!\.example$)[^/]*|\.zitadel\/(secret[^/]*|local(\/.*)?))$/i;
+
+/**
+ * A name Windows can open another file under: a trailing dot or space, a `:` stream, or a short
+ * name such as `ENV~1.LOC`, which {@link SECRET_FILE} would not recognise. The same rule as
+ * `Folder.isWindowsAlias`, written again because this library imports nothing outside itself.
+ */
+export const WINDOWS_ALIAS = /[. ]$|:|^(?=[^.]{1,8}(\.|$))[^.~]{1,6}~\d{1,6}(\.[^.]{0,3})?$/;
+
+/**
+ * The failure for a `$file` reference with a name Windows can read as another file.
+ *
+ * @param ref - The reference as written.
+ * @returns The error to throw.
+ */
+export function aliasReference(ref: string): ConfigError {
+  return new ConfigError(
+    `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
+    { hint: "Use the file's full name, with no trailing dot or space and no `:`." },
+  );
+}
+
+/**
+ * The failure for a `$file` reference that names a secret file.
+ *
+ * @param ref - The reference as written.
+ * @returns The error to throw.
+ */
+export function secretReference(ref: string): ConfigError {
+  return new ConfigError(`$file ${JSON.stringify(ref)} points at a secret file`, {
+    hint: "Reference a file that holds no secret, because a deploy uploads what it names.",
   });
 }
 

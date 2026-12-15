@@ -2,7 +2,7 @@
 export function FieldOptionalIndicator() {
   return (
     <span data-slot="field-optional-indicator" className="shrink-0 text-xs text-muted-foreground">
-      Optional
+      (optional)
     </span>
   );
 }

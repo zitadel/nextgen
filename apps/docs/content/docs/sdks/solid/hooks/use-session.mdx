@@ -1,0 +1,36 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from Solid components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```tsx
+import { useSession } from "@zitadel/sdk-solid";
+import { Show } from "solid-js";
+
+export default function AccountMenu() {
+  const session = useSession();
+  return (
+    <Show when={session.status !== "loading"}>
+      <Show when={session.status !== "error"} fallback={<span role="alert">Session unavailable</span>}>
+        <Show when={session.status === "authenticated"} fallback={<a href="/login">Sign in</a>}>
+          <a href="/profile">{session.session?.display ?? session.session?.identifier ?? "Account"}</a>
+        </Show>
+      </Show>
+    </Show>
+  );
+}
+```
+
+Read the result by property access, as in `session.status`, so that it stays reactive in JSX. Do not destructure it, because that reads the value once.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/solid#wire-the-sdk-into-your-app).
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.

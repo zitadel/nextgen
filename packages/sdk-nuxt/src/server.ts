@@ -1,9 +1,11 @@
-export { createNextgenMiddleware, getAuth } from "./runtime/server/middleware";
+export { createZitadelMiddleware, getAuth } from "./runtime/server/middleware.ts";
+export { getMe } from "./runtime/server/me.ts";
+export type { ZitadelMe } from "@zitadel/sdk-core/me";
 export type {
-  NextgenMiddlewareOptions,
-  AuthResult,
-  NextgenSession,
-  AuthState,
-  UnauthState,
-  ClientAuthResult,
+  ZitadelMiddlewareOptions,
+  ZitadelAuthResult,
+  ZitadelAuthSession,
+  ZitadelAuthState,
+  ZitadelUnauthState,
+  ZitadelClientAuthResult,
 } from "./runtime/types.js";

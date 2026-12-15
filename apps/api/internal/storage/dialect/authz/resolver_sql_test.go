@@ -311,15 +311,13 @@ func TestListPredicateLiftsConstantArms(t *testing.T) {
 	var w recordingWriter
 	authz.WriteListAuthzExistsPredicate(&w, testEnv(&w), "zitadel_nextgen.teams.id",
 		domain.AuthzListObjectsParams{
-			AuthzCheckParams: domain.AuthzCheckParams{
-				CatalogID:     "cat_sys_1",
-				ProjectID:     "proj_1",
-				PrincipalType: domain.AuthzPrincipalTypeUser,
-				PrincipalID:   "user_a",
-				ObjectType:    "project",
-				Relation:      "viewer",
-			},
-			ResourceKind: domain.ResourceKindTeam,
+			CatalogID:     "cat_sys_1",
+			ProjectID:     "proj_1",
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_a",
+			ObjectType:    "project",
+			Relation:      "viewer",
+			ResourceKind:  domain.ResourceKindTeam,
 		})
 	sql := w.b.String()
 
@@ -363,16 +361,14 @@ func TestListPredicateConstraintTeamInBothHalves(t *testing.T) {
 	var w recordingWriter
 	authz.WriteListAuthzExistsPredicate(&w, testEnv(&w), "zitadel_nextgen.teams.id",
 		domain.AuthzListObjectsParams{
-			AuthzCheckParams: domain.AuthzCheckParams{
-				CatalogID:        "cat_sys_1",
-				ProjectID:        "proj_1",
-				PrincipalType:    domain.AuthzPrincipalTypeSKTeam,
-				PrincipalID:      "sk_team_1",
-				ObjectType:       "project",
-				Relation:         "viewer",
-				ConstraintTeamID: "team_1",
-			},
-			ResourceKind: domain.ResourceKindTeam,
+			CatalogID:        "cat_sys_1",
+			ProjectID:        "proj_1",
+			PrincipalType:    domain.AuthzPrincipalTypeSKTeam,
+			PrincipalID:      "sk_team_1",
+			ObjectType:       "project",
+			Relation:         "viewer",
+			ConstraintTeamID: "team_1",
+			ResourceKind:     domain.ResourceKindTeam,
 		})
 	sql := w.b.String()
 
@@ -465,15 +461,13 @@ func TestListPredicateLiftsUserStatus(t *testing.T) {
 	t.Parallel()
 	var w recordingWriter
 	authz.WriteListAuthzExistsPredicate(&w, testEnv(&w), "zitadel_nextgen.teams.id", domain.AuthzListObjectsParams{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID:     "cat_sys_1",
-			ProjectID:     "proj_1",
-			PrincipalType: domain.AuthzPrincipalTypeUser,
-			PrincipalID:   "user_a",
-			ObjectType:    "project",
-			Relation:      "viewer",
-		},
-		ResourceKind: domain.ResourceKindTeam,
+		CatalogID:     "cat_sys_1",
+		ProjectID:     "proj_1",
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   "user_a",
+		ObjectType:    "project",
+		Relation:      "viewer",
+		ResourceKind:  domain.ResourceKindTeam,
 	})
 	sql := w.b.String()
 	firstRSI := strings.Index(sql, "resource_scope_index r")
@@ -482,4 +476,32 @@ func TestListPredicateLiftsUserStatus(t *testing.T) {
 	assert.Less(t, strings.Index(sql, "zitadel_nextgen.users u"), firstRSI)
 	assert.True(t, strings.HasPrefix(sql, "(EXISTS (\n        SELECT 1\n        FROM zitadel_nextgen.users u"),
 		"the status read must AND the whole predicate, so neither half can skip it")
+}
+
+func TestWriteCheckAuthz_PlatformOperatorArm(t *testing.T) {
+	t.Parallel()
+	base := domain.AuthzCheckParams{
+		CatalogID:              "cat_sys_1",
+		ProjectID:              "proj_customer",
+		PrincipalHomeProjectID: "proj_platform",
+		PlatformProjectID:      "proj_platform",
+		PrincipalType:          domain.AuthzPrincipalTypeUser,
+		PrincipalID:            "user_op",
+		ObjectType:             "project",
+		Relation:               "viewer",
+	}
+
+	var withOp recordingWriter
+	authz.WriteCheckAuthz(&withOp, testEnv(&withOp), base)
+	sql := withOp.b.String()
+	assert.Contains(t, sql, "WITH _check AS MATERIALIZED (")
+	assert.Contains(t, sql, "CASE WHEN allowed THEN FALSE ELSE EXISTS (")
+	assert.Contains(t, sql, "edge.tupleset_relation = ?")
+
+	withoutOp := base
+	withoutOp.PlatformProjectID = ""
+	var plain recordingWriter
+	authz.WriteCheckAuthz(&plain, testEnv(&plain), withoutOp)
+	assert.NotContains(t, plain.b.String(), "WITH _check")
+	assert.True(t, strings.HasSuffix(plain.b.String(), ", FALSE"))
 }

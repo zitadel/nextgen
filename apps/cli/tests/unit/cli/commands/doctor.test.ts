@@ -1,6 +1,8 @@
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { http, HttpResponse } from "msw";
+import type { SetupServer } from "msw/node";
 import { describe, expect } from "vitest";
 
 import { type Serve, test } from "@tests/fixtures";
@@ -21,7 +23,6 @@ import {
 import { asTerminal } from "@tests/fixtures/terminal";
 import { stripAnsi } from "@tests/helpers/run-cli";
 import { Spelling } from "@/lib/suggestion";
-import { ManagedFile } from "@/lib/orca/managed-file";
 
 type Check = { name: string; status: "pass" | "warn" | "fail"; message: string; path?: string };
 
@@ -98,8 +99,7 @@ async function recordStartedServer(serve: Serve, dir: string): Promise<number> {
 /**
  * Builds a well-formed managed project that should pass every doctor check
  * runnable without the platform: config/secret parse + match, 0600 secret,
- * gitignore + env.example coverage, a Next.js framework signature, a valid
- * user schema, a Zitadel SDK dependency, the editor meta-schemas this CLI
+ * gitignore coverage, a valid user schema, the editor meta-schemas this CLI
  * writes, and an owning team recorded by `zitadel claim` (without it the
  * claim check warns, which is its own test below).
  *
@@ -155,23 +155,6 @@ async function makeHealthyProject(cwd: string): Promise<string> {
     ["ZITADEL_PROJECT_ID=", "ZITADEL_ENVIRONMENT=", "ZITADEL_ISSUER="].join("\n"),
   );
   await writeFile(join(cwd, ".zitadel/schemas/user.json"), JSON.stringify(VALID_USER_SCHEMA));
-  await writeFile(
-    join(cwd, "app/login/page.tsx"),
-    `${ManagedFile.MARKER}\nexport default function L() {}\n`,
-  );
-  await writeFile(
-    join(cwd, "app/register/page.tsx"),
-    `${ManagedFile.MARKER}\nexport default function R() {}\n`,
-  );
-  await writeFile(
-    join(cwd, "app/profile/page.tsx"),
-    `${ManagedFile.MARKER}\nexport default function P() {}\n`,
-  );
-  await writeFile(
-    join(cwd, "middleware.ts"),
-    `${ManagedFile.MARKER}\nexport function middleware() {}\n`,
-  );
-  await writeFile(join(cwd, "custom-elements.d.ts"), `${ManagedFile.MARKER}\nexport {};\n`);
   return cwd;
 }
 
@@ -258,6 +241,21 @@ const it = test.extend<{
   },
 });
 
+/**
+ * Answers the claim read a cloud project's unclaimed record makes, as unclaimed.
+ * Only the tests that make it start the mock: it would also catch the requests
+ * other tests send to a server they start on this machine.
+ *
+ * @param server - The test's mock.
+ */
+function answersUnclaimed(server: SetupServer): void {
+  server.use(
+    http.get("*/projects/:project_id", () => {
+      return HttpResponse.json({ owning_team_id: null });
+    }),
+  );
+}
+
 describe("doctor command", () => {
   it("passes every check for a well-formed managed project", async ({ dir, doctor }) => {
     const cwd = await makeHealthyProject(dir);
@@ -275,21 +273,21 @@ describe("doctor command", () => {
     const names = json.data.checks.map((check) => check.name);
     expect(names).toContain("config");
     expect(names).toContain("secret");
-    expect(names).toContain("dependency");
     expect(names).toContain("project-match");
     expect(names).toContain("claim");
-    expect(names).not.toContain("managed-login");
-    expect(names).not.toContain("managed-register");
-    expect(names).not.toContain("managed-middleware");
+    expect(names).not.toContain("managed-files");
+    expect(names).not.toContain("framework");
   });
 
   // The nudge has to stay advisory: doctor throws E_VALIDATION on any `fail`,
   // so failing here would break every scripted `zitadel doctor` run against a
   // project nobody has attached to a team yet.
   it("warns (but passes) when the project is not attached to a team, and points at claim", async ({
+    server,
     dir,
     doctor,
   }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
 
@@ -313,10 +311,12 @@ describe("doctor command", () => {
   });
 
   it("suggests the claim on the project's own server, not the one doctor was pointed at", async ({
+    server,
     port,
     dir,
     docker,
   }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
 
@@ -341,9 +341,11 @@ describe("doctor command", () => {
   });
 
   it("does not pin the claim to a file that names the project but not its secret", async ({
+    server,
     dir,
     doctor,
   }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
     await writeFile(join(cwd, ".env.development.local"), "ZITADEL_PROJECT_ID=proj-001\n");
@@ -372,9 +374,11 @@ describe("doctor command", () => {
   });
 
   it("suggests no claim when .env.development.local names another project", async ({
+    server,
     dir,
     doctor,
   }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
     await writeFile(join(cwd, ".env.development.local"), "ZITADEL_PROJECT_ID=someone-else\n");
@@ -385,7 +389,12 @@ describe("doctor command", () => {
     expect((data.next_commands ?? []).some((command) => command.includes(" claim"))).toBe(false);
   });
 
-  it("pins the claim it suggests to setup's file when there is one", async ({ dir, doctor }) => {
+  it("pins the claim it suggests to setup's file when there is one", async ({
+    server,
+    dir,
+    doctor,
+  }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
     await writeFile(
@@ -408,7 +417,12 @@ describe("doctor command", () => {
   // the warning explains both outcomes, and the claim command stays
   // suggested because the local record can be stale (claimed from another
   // machine reads detached) and running claim answers authoritatively.
-  it("switches to reconciliation wording once the window has closed", async ({ dir, doctor }) => {
+  it("switches to reconciliation wording once the window has closed", async ({
+    server,
+    dir,
+    doctor,
+  }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd, "2026-01-01T00:00:00.000Z");
 
@@ -429,10 +443,12 @@ describe("doctor command", () => {
   });
 
   it("says each next step once when its output is read by a pipe", async ({
+    server,
     dir,
     docker,
     port,
   }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd, "2026-01-01T00:00:00.000Z");
 
@@ -473,9 +489,14 @@ describe("doctor command", () => {
     expect(stripAnsi(res.stdout).split(stop)).toHaveLength(2);
   });
 
-  // Claiming needs a human in a browser, so --fix has nothing safe to do. The
-  // warning has to survive it rather than being silently "repaired".
-  it("leaves the claim warning (and the secret) alone under --fix", async ({ dir, doctor }) => {
+  // Claiming needs a human in a browser, so --fix leaves an unclaimed project
+  // alone. The warning has to survive it rather than being silently "repaired".
+  it("leaves the claim warning (and the secret) alone under --fix", async ({
+    server,
+    dir,
+    doctor,
+  }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
     const before = await readFile(join(cwd, ".zitadel/secret"), "utf8");
@@ -490,7 +511,7 @@ describe("doctor command", () => {
 
   // A local project's claim depends on server state this offline check
   // cannot see (platform.bootstrap_project), so the nudge must not follow
-  // `zitadel setup --server local` around; setup probes the server instead.
+  // `zitadel project create --server local` around; it probes the server instead.
   it("passes the claim check without a nudge for a local project", async ({ dir, doctor }) => {
     const cwd = await makeHealthyProject(dir);
     await writeDetachedSecret(cwd);
@@ -565,27 +586,6 @@ describe("doctor command", () => {
     const schemaCheck = json.data.checks.find((check) => check.name === "schema");
     expect(schemaCheck?.status).toBe("warn");
     expect(schemaCheck?.message).toContain("No schema files found");
-  });
-
-  it("fails the dependency check when no @zitadel package is present", async ({ dir, doctor }) => {
-    const cwd = await makeHealthyProject(dir);
-    await writeFile(
-      join(cwd, "package.json"),
-      JSON.stringify({ name: "demo", dependencies: { next: "^15" } }),
-    );
-
-    const res = await doctor(cwd);
-
-    expect(res.exitCode).toBe(3);
-    const json = parseJson(res.stdout) as {
-      status: string;
-      code: string;
-      details: { checks: Check[] };
-    };
-    expect(json.status).toBe("error");
-    expect(json.code).toBe("E_VALIDATION");
-    const dependency = json.details.checks.find((check) => check.name === "dependency");
-    expect(dependency?.status).toBe("fail");
   });
 
   it("reports actionable recovery commands when the local runtime port is occupied", async ({
@@ -794,7 +794,12 @@ console.log(["p4242", "cnode", "n127.0.0.1:" + process.env.LSOF_FIXTURE_PORT].jo
     expect(res.stdout).not.toContain("logs --follow");
   });
 
-  it("fails the project-match check when secret and config disagree", async ({ dir, doctor }) => {
+  it("fails the project-match check when secret and config disagree", async ({
+    server,
+    dir,
+    doctor,
+  }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     await writeFile(
       join(cwd, ".zitadel/secret"),
@@ -834,9 +839,11 @@ console.log(["p4242", "cnode", "n127.0.0.1:" + process.env.LSOF_FIXTURE_PORT].jo
   });
 
   it("reports E_VALIDATION (not a crash) when --fix cannot repair a broken project", async ({
+    server,
     dir,
     doctor,
   }) => {
+    answersUnclaimed(server);
     const cwd = await makeHealthyProject(dir);
     // project-match has no auto-repair: a secret/config project_id mismatch
     // stays failed through --fix, so doctor must report E_VALIDATION rather
@@ -866,88 +873,6 @@ console.log(["p4242", "cnode", "n127.0.0.1:" + process.env.LSOF_FIXTURE_PORT].jo
     expect(json.details.checks.find((check) => check.name === "project-match")?.status).toBe(
       "fail",
     );
-  });
-
-  it("fails when a scaffolded infrastructure file is missing and --fix restores it", async ({
-    dir,
-    doctor,
-  }) => {
-    const cwd = await makeHealthyProject(dir);
-    await rm(join(cwd, "middleware.ts"));
-
-    const broken = await doctor(cwd);
-    expect(broken.exitCode).toBe(3);
-    const brokenJson = parseJson(broken.stdout) as {
-      status: string;
-      code: string;
-      details: { checks: Check[] };
-    };
-    expect(brokenJson.status).toBe("error");
-    expect(brokenJson.code).toBe("E_VALIDATION");
-    const drift = brokenJson.details.checks.find((check) => check.name === "managed-files");
-    expect(drift?.status).toBe("fail");
-    expect(drift?.message).toContain("middleware.ts");
-
-    const fixed = await doctor(cwd, ["--fix"]);
-    expect(fixed.exitCode).toBe(0);
-    const fixedJson = parseJson(fixed.stdout) as {
-      status: string;
-      data: { ok: boolean; checks: Check[] };
-    };
-    expect(fixedJson.status).toBe("ok");
-    expect(fixedJson.data.ok).toBe(true);
-    expect(fixedJson.data.checks.find((check) => check.name === "managed-files")?.status).toBe(
-      "pass",
-    );
-    expect(await readFile(join(cwd, "middleware.ts"), "utf8")).toContain(ManagedFile.MARKER);
-  });
-
-  it("warns on a missing scaffolded page and --fix restores it", async ({ dir, doctor }) => {
-    const cwd = await makeHealthyProject(dir);
-    await rm(join(cwd, "app/login/page.tsx"));
-
-    const warned = await doctor(cwd);
-    expect(warned.exitCode).toBe(0);
-    const warnedJson = parseJson(warned.stdout) as {
-      status: string;
-      data: { ok: boolean; checks: Check[] };
-    };
-    expect(warnedJson.data.ok).toBe(true);
-    expect(warnedJson.data.checks.find((check) => check.name === "managed-files")?.status).toBe(
-      "warn",
-    );
-
-    const fixed = await doctor(cwd, ["--fix"]);
-    expect(fixed.exitCode).toBe(0);
-    const fixedJson = parseJson(fixed.stdout) as { data: { checks: Check[] } };
-    expect(fixedJson.data.checks.find((check) => check.name === "managed-files")?.status).toBe(
-      "pass",
-    );
-    expect(await readFile(join(cwd, "app/login/page.tsx"), "utf8")).toContain(ManagedFile.MARKER);
-  });
-
-  it("re-applies a missing Zitadel dependency via --fix and then passes", async ({
-    dir,
-    doctor,
-  }) => {
-    const cwd = await makeHealthyProject(dir);
-    // Drop the SDK dependency; repair re-adds it via its `add-dep` op.
-    await writeFile(
-      join(cwd, "package.json"),
-      JSON.stringify({ name: "demo", dependencies: { next: "^15" } }),
-    );
-
-    const res = await doctor(cwd, ["--fix"]);
-
-    expect(res.exitCode).toBe(0);
-    const json = parseJson(res.stdout) as {
-      status: string;
-      data: { ok: boolean; checks: Check[] };
-    };
-    expect(json.status).toBe("ok");
-    expect(json.data.ok).toBe(true);
-    const dependency = json.data.checks.find((check) => check.name === "dependency");
-    expect(dependency?.status).toBe("pass");
   });
 
   // It never opens a connection, so nothing else records where it ran; the
@@ -1161,6 +1086,24 @@ describe("advisoryForWarnings", () => {
     );
 
     expect(advice?.nextCommands).toEqual([expectedPublicCliCommand("claim")]);
+  });
+
+  it("suggests doctor --fix, not claim, for a team the record does not name", () => {
+    const unrecorded = {
+      name: "claim",
+      status: "warn" as const,
+      message: "not recorded",
+      details: { recorded: false },
+    };
+
+    const advice = advisoryForWarnings(
+      [unrecorded],
+      aSuggest({ cwd: "apps/web" }, cliVersion.version),
+      aSuggest({ cwd: "apps/web" }, cliVersion.version),
+      againIn(aSuggest({ cwd: "apps/web" }, cliVersion.version)),
+    );
+
+    expect(advice?.nextCommands).toEqual([expectedPublicCliCommand("doctor --fix --cwd apps/web")]);
   });
 
   it("suggests doctor --fix for outdated editor schemas in the directory doctor checked", () => {

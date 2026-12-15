@@ -35,7 +35,7 @@ import {
 } from "@/features/schemas/model";
 
 export const Route = createFileRoute("/_authed/schemas/$schemaId")({
-  staticData: { scope: "project", resource: "user schema" },
+  staticData: { view: "details", scope: "project", resource: "user schema" },
   loaderDeps: projectScopeDeps,
   // Schema ids are unique per project only (the seeded default carries the same
   // `$id` everywhere), and an ambiguous id resolves in the caller's own project

@@ -3,6 +3,8 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -23,10 +25,10 @@ type serverSpanKey struct{}
 //
 // The span starts with the method for a name and no http.route: at the edge
 // nothing knows what the path matches, and a raw path is the caller's text,
-// of any cardinality. What answers the request names it: an API operation
-// through the ogen tracer, a handler of its own through [ServerSpan]. A
-// request nothing names, a path the API lacks or a method its path does not
-// take, keeps the method.
+// of any cardinality. What answers the request names it: the mux pattern
+// that matches it through [WithMuxRoute], an API operation through the ogen
+// tracer, a handler of its own through [ServerSpan]. A request nothing names,
+// a path the API lacks or a method its path does not take, keeps the method.
 //
 // The status code goes on the span when the handler returns. A 5xx, and a
 // handler that panicked, set the status to Error; a 4xx leaves it unset, as
@@ -86,4 +88,40 @@ func requestMethod(method string) (attribute.KeyValue, string) {
 		return semconv.HTTPRequestMethodKey.String(method), method
 	}
 	return semconv.HTTPRequestMethodOther, "HTTP"
+}
+
+// WithMuxRoute names the server span of every request mux serves after the
+// pattern that matches it, before the handler runs: http.route is the
+// pattern's path, a template the server registered and never the caller's
+// path, and the span is named after the method and that route, as the HTTP
+// conventions name a server span. The handler can name the span more
+// precisely: the ogen tracer puts an operation's own route over the API
+// prefix. A pattern in unnamed names nothing: a catch-all, which takes every
+// path the server has no other pattern for, so its requests keep the method
+// until an operation names them. It goes right in front of mux, behind
+// [WithServerSpan].
+func WithMuxRoute(mux *http.ServeMux, unnamed ...string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if span, ok := ServerSpan(r.Context()); ok && span.IsRecording() {
+			if _, pattern := mux.Handler(r); pattern != "" && !slices.Contains(unnamed, pattern) {
+				route := patternRoute(pattern)
+				_, method := requestMethod(r.Method)
+				span.SetName(method + " " + route)
+				span.SetAttributes(semconv.HTTPRoute(route))
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// patternRoute returns the path of a ServeMux pattern, "[METHOD ][HOST]/PATH":
+// the method and the host are not part of the route.
+func patternRoute(pattern string) string {
+	if _, rest, ok := strings.Cut(pattern, " "); ok {
+		pattern = strings.TrimLeft(rest, " \t")
+	}
+	if i := strings.IndexByte(pattern, '/'); i >= 0 {
+		return pattern[i:]
+	}
+	return pattern
 }

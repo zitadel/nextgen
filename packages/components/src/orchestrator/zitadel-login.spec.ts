@@ -31,11 +31,13 @@ import {
   beforeEach,
   describe,
   expect,
-  it,
+  it as base,
   onTestFinished,
   vi,
+  type MockInstance,
 } from "vitest";
 
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -45,6 +47,14 @@ import { de } from "./locales/de.js";
 import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
+
+/**
+ * The Vitest `it`, extended with the other tab that hears what this one
+ * announces.
+ */
+const it = base.extend<OtherTabFixtures>({
+  otherTab,
+});
 
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
@@ -415,6 +425,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 
   it("explains a flow-name that matches no active flow definition", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     // The server envelope only says "not found" — the orchestrator owns
     // knowing the name came from its `flow-name` attribute.
     server.use(
@@ -440,9 +451,12 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const text = element.shadowRoot?.querySelector("zl-alert")?.textContent ?? "";
     expect(text).toContain('flow-name="no-such-flow"');
     expect(text).toContain("zitadel deploy");
+    expect(logged).toHaveBeenCalledWith("[zitadel-login]", expect.any(Error));
+    logged.mockRestore();
   });
 
   it("explains a flow-name that does not serve the requested purpose", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     server.use(
       http.post(
         "*/flows",
@@ -466,9 +480,21 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const text = element.shadowRoot?.querySelector("zl-alert")?.textContent ?? "";
     expect(text).toContain('flow-name="register-only"');
     expect(text).toContain('purpose "login"');
+    expect(logged).toHaveBeenCalledWith("[zitadel-login]", expect.any(Error));
+    logged.mockRestore();
   });
 
   describe("explains a misconfigured element from the server's envelope", () => {
+    let logged: MockInstance<typeof console.error>;
+
+    beforeEach(() => {
+      logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      logged.mockRestore();
+    });
+
     /** Mounts an element whose flow start the server answers with `body` and `status`. */
     const startRefused = async (
       body: Record<string, unknown>,
@@ -481,6 +507,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
       host.appendChild(element);
       await waitFor(() => element.shadowRoot?.querySelector("zl-alert"));
+      expect(logged).toHaveBeenCalledWith("[zitadel-login]", expect.any(Error));
       return element.shadowRoot?.querySelector("zl-alert")?.textContent ?? "";
     };
     const invalid = (...fields: string[]) => ({
@@ -544,11 +571,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
 
     it("keeps the server's error as the cause it logs", async () => {
-      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       await startRefused({ code: "proj.not_found", message: "project not found" }, 404);
       const [, error] = logged.mock.calls.find(([tag]) => tag === "[zitadel-login]") ?? [];
       expect((error as Error).cause).toBeInstanceOf(ApiError);
-      logged.mockRestore();
     });
 
     it("passes a req.invalid about any other field through", async () => {
@@ -670,6 +695,133 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
+  it("does not navigate or complete a sign-in that answers after the widget was removed", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      const completed = vi.fn();
+      element.addEventListener("zitadel-flow-complete", completed);
+      const finished = new Promise((resolve) => {
+        element.addEventListener("zitadel-flow-step", (event) => {
+          if (event instanceof CustomEvent && event.detail.step.complete) {
+            resolve(event);
+          }
+        });
+      });
+
+      await advanceMockLoginFlow(element);
+      element.remove();
+      await finished;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(assign).not.toHaveBeenCalled();
+      expect(completed).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it("still navigates after a sign-in that answers while the widget is moved", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+      await advanceMockLoginFlow(element);
+      host.append(element);
+
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it("still navigates when a zitadel-flow-complete listener removes the widget", async () => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "/admin";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      element.addEventListener("zitadel-flow-complete", () => {
+        element.remove();
+      });
+
+      await advanceMockLoginFlow(element);
+
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/admin"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
+  it.each([
+    ["javascript:alert(1)", false],
+    ["data:text/html,x", false],
+    ["//evil.example/home", true],
+    ["/home", true],
+    ["https://app.example.invalid/home", true],
+  ])("checks the scheme of post-sign-in-url %s before navigating", async (url, allowed) => {
+    const assign = vi.fn();
+    const { location } = window;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...location, assign },
+    });
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = url;
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      const errors: string[] = [];
+      element.addEventListener("zitadel-flow-error", (e) =>
+        errors.push((e as CustomEvent).detail.message),
+      );
+
+      await advanceMockLoginFlow(element);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(assign.mock.calls.map((call) => call[0])).toEqual(allowed ? [url] : []);
+      expect(errors).toEqual(
+        allowed ? [] : ["Refused to navigate: the target URL must use http or https."],
+      );
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: location });
+    }
+  });
+
   it("still shows the terminal step when the host handles the handoff itself", async () => {
     // No post-sign-in-url: nothing navigates, so the terminal screen is the
     // flow's last word and must render.
@@ -679,7 +831,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(element.shadowRoot?.querySelector("zl-card")).not.toBeNull();
   });
 
-  it("exchanges the handoff token and navigates when post-sign-in-url is set", async () => {
+  it("exchanges the handoff token and navigates when post-sign-in-url is set", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -708,6 +862,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(exchanges).toHaveLength(1);
       expect(exchanges[0]?.body.handoff_token).toBeTruthy();
       expect(exchanges[0]?.projectId).toBe("demo-project");
+      await waitFor(() => (otherTab.heard.length > 0 ? otherTab.heard : null));
+      expect(otherTab.heard).toEqual([{ change: "signed-in" }]);
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,
@@ -716,7 +872,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async () => {
+  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -746,6 +904,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       );
       expect(element.shadowRoot?.textContent).not.toContain("You're signed in");
       expect(element.getAttribute("aria-busy")).toBe("false");
+      await otherTab.caughtUp();
+      expect(otherTab.heard).toEqual([]);
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,
@@ -882,6 +1042,133 @@ describe("<zitadel-login> against the typed Flow API", () => {
       kind: "createFlow",
       body: { purpose: "login", project_id: "demo-project" },
     });
+  });
+
+  it("settles updateComplete but does not render while detached", async () => {
+    const element = await mount(host);
+    element.remove();
+    element.lang = "de";
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector(".zl-card-title")?.textContent).toBe(
+      en["identifier.title"],
+    );
+  });
+
+  it("moves focus into a step that arrived while detached", async () => {
+    const element = await mount(host);
+    const stepped = new Promise((resolve) => {
+      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+    });
+    type(element, "email", "alice@acme.com");
+    submit(element);
+    element.remove();
+    await stepped;
+    host.appendChild(element);
+    await element.updateComplete;
+
+    await waitFor(() =>
+      element.shadowRoot?.activeElement?.matches(`zl-field[name="${PASSWORD_FIELD}"]`),
+    );
+  });
+
+  it("applies what changed while detached when attached again", async () => {
+    const element = await mount(host);
+    element.remove();
+    element.lang = "de";
+    host.appendChild(element);
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector(".zl-card-title")?.textContent).toBe(
+      de["identifier.title"],
+    );
+  });
+
+  it("shows a language that finished loading while detached when attached again", async () => {
+    const element = await mount(host);
+    element.lang = "de";
+    await Promise.resolve();
+    await Promise.resolve();
+    element.remove();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    host.appendChild(element);
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector(".zl-card-title")?.textContent).toBe(
+      de["identifier.title"],
+    );
+  });
+
+  it("shows the startup error when what it loads on demand fails", async () => {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    let reads = 0;
+    element.locales = new Proxy(
+      {},
+      {
+        get() {
+          reads += 1;
+          if (reads === 1) {
+            throw new Error("Translations unavailable");
+          }
+          return undefined;
+        },
+      },
+    );
+    const errors: string[] = [];
+    element.addEventListener("zitadel-flow-error", (event) => {
+      errors.push((event as CustomEvent<{ message: string }>).detail.message);
+    });
+    host.appendChild(element);
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector("zl-alert")?.textContent).toBe(
+      "Translations unavailable",
+    );
+    expect(errors).toEqual(["Translations unavailable"]);
+  });
+
+  it("clears a failed load's error once a later load succeeds", async () => {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    let reads = 0;
+    element.locales = new Proxy(
+      {},
+      {
+        get() {
+          reads += 1;
+          if (reads === 1) {
+            throw new Error("Translations unavailable");
+          }
+          return undefined;
+        },
+      },
+    );
+    host.appendChild(element);
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector("zl-alert")).not.toBeNull();
+    element.locales = {};
+    await element.updateComplete;
+
+    const title = await waitFor(() => element.shadowRoot!.querySelector(".zl-card-title"));
+
+    expect(title.textContent).toBe(en["identifier.title"]);
+  });
+
+  it("renders a tenant template in the new language after lang changes", async () => {
+    applyBranding({
+      liquid_template: '<p data-testid="tenant-title">{{ "identifier.title" | t }}</p>',
+    });
+    const element = attachLogin(host);
+    await waitFor(() => element.shadowRoot?.querySelector('[data-testid="tenant-title"]'));
+    element.lang = "de";
+    await element.updateComplete;
+
+    expect(element.shadowRoot!.querySelector('[data-testid="tenant-title"]')?.textContent).toBe(
+      de["identifier.title"],
+    );
   });
 
   it("renders the bundled default template when the server sends no liquid_template", async () => {
@@ -1288,7 +1575,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       // (and its pending UI) unmounts and the ceremony is not restarted.
       await waitFor(() => {
         const alert = element.shadowRoot?.querySelector("zl-alert");
-        return alert?.textContent?.includes("closed before completing") ? alert : null;
+        return alert?.textContent?.includes("Passkey authentication failed.") ? alert : null;
       });
       expect(element.shadowRoot?.querySelector("zl-passkey")).toBeNull();
       expect(create).toHaveBeenCalledTimes(1);
@@ -1937,7 +2224,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       element.shadowRoot?.querySelector<ZlField>(`zl-field[name="${PASSWORD_FIELD}"]`)?.formValue;
 
     it.each([
-      ["flow.cookie_expired", 401, false, "test signup failure"],
+      ["flow.cookie_expired", 401, false, en["error.flow_restart_required"]!],
       ["flow.not_found", 404, false, "test signup failure"],
       ["internal", 500, true, en["error.signup_check_failed"]!],
       ["flow.rate_limited", 429, true, en["error.signup_rate_limited"]!],
@@ -2753,7 +3040,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   required: false,
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -2843,7 +3130,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   required: true,
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -2926,7 +3213,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                     value: prefilled,
                   },
                 ],
-                actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+                actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
                 gates: {},
               },
               branding: {},
@@ -2999,7 +3286,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   required: false,
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -3083,7 +3370,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
                   },
                 },
               ],
-              actions: [{ name: "submit", text_key: "submit.register", primary: true }],
+              actions: [{ name: "submit", text_key: "register.action.submit", primary: true }],
               gates: {},
             },
             branding: {},
@@ -3138,6 +3425,23 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 });
 
+/**
+ * The heading of the server-failure banner. The default template looks the already localized
+ * heading and body up again, so the fixture maps each to itself and the lookup finds it.
+ */
+const SERVER_FAILURE_HEADING = "We couldn't complete your sign in.";
+
+/** The body of the server-failure banner, which the template looks up the same way. */
+const SERVER_FAILURE_BODY = String(en["error.sign_in_server.body"]);
+
+/** The locale that lets the server-failure banner's heading and body resolve to themselves. */
+const SERVER_FAILURE_LOCALES = {
+  en: {
+    [SERVER_FAILURE_HEADING]: SERVER_FAILURE_HEADING,
+    [SERVER_FAILURE_BODY]: SERVER_FAILURE_BODY,
+  },
+};
+
 describe("<zitadel-login preview-state>", () => {
   let host: HTMLDivElement;
 
@@ -3155,6 +3459,7 @@ describe("<zitadel-login preview-state>", () => {
     element.purpose = "login";
     element.project = testProject;
     element.previewState = state;
+    element.locales = SERVER_FAILURE_LOCALES;
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-card"));
     return element;
@@ -3191,7 +3496,7 @@ describe("<zitadel-login preview-state>", () => {
     const alert = await waitFor(() =>
       element.shadowRoot?.querySelector<ZlAlert>("zl-alert[data-zl-step-error]"),
     );
-    expect(alert.getAttribute("heading")).toBe("We couldn't complete your sign in.");
+    expect(alert.getAttribute("heading")).toBe(SERVER_FAILURE_HEADING);
     expect(alert.textContent).toContain("Please try again in a few minutes");
     expect(element.shadowRoot?.querySelector("zl-field[invalid]")).toBeNull();
   });
@@ -3306,7 +3611,9 @@ describe("<zitadel-login preview-state>", () => {
     element.project = testProject;
     element.previewState = "success";
     element.previewSuccessStep = "welcome";
-    element.locales = { en: { "welcome.title": "Welcome aboard" } };
+    element.locales = {
+      en: { "welcome.title": "Welcome aboard", "welcome.description": "You are all set" },
+    };
     host.appendChild(element);
 
     await waitFor(() =>
@@ -3460,8 +3767,23 @@ describe("<zitadel-login preview-state>", () => {
         ]),
       ),
     ).toContain("validation_error");
-    // An optional field, a must-accept checkbox, or no fields at all: an empty
-    // submit flags nothing, so the state would look like `default`.
+    // A checkbox the user must tick is flagged when left unticked.
+    expect(
+      loginPreviewStatesFor(
+        step([
+          {
+            name: "terms",
+            type: "checkbox",
+            text_key: "profile.field.terms",
+            required: true,
+            validation: { const: true },
+          },
+        ]),
+      ),
+    ).toContain("validation_error");
+    // An optional field, a required checkbox without `const: true`, or no
+    // fields at all: an empty submit flags nothing, so the state would look
+    // like `default`.
     expect(
       loginPreviewStatesFor(
         step([
@@ -3521,6 +3843,7 @@ describe("<zitadel-login preview-state> repaint", () => {
     element.purpose = "login";
     element.project = testProject;
     element.previewState = "default";
+    element.locales = SERVER_FAILURE_LOCALES;
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector('zl-field[name="email"]'));
     type(element, "email", "alice@acme.com");

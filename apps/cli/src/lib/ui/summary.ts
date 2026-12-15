@@ -54,11 +54,17 @@ export type Summary = {
   readonly lines?: readonly string[];
   /** What the command adds after its rendering, such as `Resolved now: …`. */
   readonly extras?: readonly string[];
+  /**
+   * Open a normal command's ending on a blank line, apart from a block of text
+   * the run drew above it, such as the diff a deploy is about to make, so what
+   * it ends on does not read as the block's last line.
+   */
+  readonly apart?: boolean;
   /** What to do next, each step a sentence and the commands it asks for. */
   readonly next?: readonly BoxAction[];
   /**
    * A block under the next steps of a normal command, such as where to find
-   * every command. `status` ends with it, as `setup` and every help page do.
+   * every command. `status` ends with it, as `project create` and every help page do.
    */
   readonly overview?: string;
   /**

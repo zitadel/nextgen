@@ -2,27 +2,27 @@
 name: zitadel-sdk-nuxt
 description: >-
   Integrate Zitadel authentication into an existing or custom Nuxt app with
-  @zitadel/sdk-nuxt. Use when the user wants login, logout, session handling,
-  or protected routes in a Nuxt 4 app and is wiring the SDK by hand rather than
-  letting the CLI scaffold a fresh project — registering the Nuxt module,
-  reading auth state, or rendering the `<zitadel-login>` / `<zitadel-logout>`
-  components.
+  @zitadel/sdk-nuxt. Use when the user wants login, logout, session handling, or
+  protected routes in a Nuxt 4 app — registering the Nuxt module, reading auth
+  state, or rendering the `<zitadel-login>` / `<zitadel-logout>` components.
 ---
 
 # @zitadel/sdk-nuxt
 
-A Nuxt module, Nitro middleware, and composables that add Zitadel (Nextgen)
+A Nuxt module, Nitro middleware, and composables that add Zitadel
 auth to a Nuxt 4 app. The module proxies auth traffic same-origin under
 `/__nextgen`, verifies the session JWT via JWKS on the server, seeds auth state
 into SSR and hydrates it on the client, and gates protected routes.
 
 ## When to use
 
-The `zitadel` CLI (`npx @zitadel/cli@latest setup --framework nuxt`) scaffolds the module,
-plugin, login page, and `.env.local` into a fresh or detected Nuxt project —
-prefer it for greenfield work. Reach for **this skill** when you are adding auth
-to an **existing or custom** Nuxt app by hand, adjusting a scaffolded wiring, or
-wiring the middleware without the module.
+Use this skill to wire Zitadel sign-in into a Nuxt app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Nuxt part.
+
+It also covers wiring the middleware without the module.
 
 ## Install
 
@@ -34,13 +34,13 @@ Peer dependencies: `nuxt >=4`, `h3 ^1.15.0`.
 
 ## Integrate
 
-The recommended path is the Nuxt module. Register it under the `nextgen` key:
+The recommended path is the Nuxt module. Register it under the `zitadel` key:
 
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
   modules: ['@zitadel/sdk-nuxt/module'],
-  nextgen: {
+  zitadel: {
     protectedRoutes: ['/admin', '/dashboard*'], // trailing * matches sub-paths
     loginPath: '/login',
   },
@@ -52,18 +52,39 @@ composables — no manual `server/middleware/auth.ts`. It reads `ZITADEL_URL`,
 `NUXT_PUBLIC_ZITADEL_PROJECT_ID`, and the server-only `ZITADEL_PROJECT_SECRET`
 from the environment, or in `nuxt dev` from `.env.local` when the environment
 has none (Nuxt itself loads only `.env`). `url` and the project secret default to `ZITADEL_URL` and
-`ZITADEL_PROJECT_SECRET`; pass `nextgen.url` only to override. A built server
-reads `ZITADEL_URL` and `ZITADEL_PROJECT_SECRET` from its own runtime environment (`NUXT_NEXTGEN_URL`
-and `NUXT_NEXTGEN_PROJECT_SECRET` take precedence) and never has them baked
-into `.output/`. A `nextgen.url` or `runtimeConfig.public.zitadelProjectId` in
+`ZITADEL_PROJECT_SECRET`; pass `zitadel.url` only to override. A built server
+reads `ZITADEL_URL` and `ZITADEL_PROJECT_SECRET` from its own runtime environment (`NUXT_ZITADEL_URL`
+and `NUXT_ZITADEL_PROJECT_SECRET` take precedence) and never has them baked
+into `.output/`. A `zitadel.url` or `runtimeConfig.public.zitadelProjectId` in
 `nuxt.config.ts` wins over the variables. Sessions count only in the app's own
-project, the public project id unless `nextgen.projectId` names one: with none,
+project, the public project id unless `zitadel.projectId` names one: with none,
 nobody is signed in.
+
+Two more changes in `nuxt.config.ts` and `app.vue` that a new app needs:
+
+```ts
+// nuxt.config.ts, beside `modules` and `zitadel`: the raw <zitadel-*> tags are web
+// components, not Vue ones; without this Vue logs "Failed to resolve component" on every render.
+export default defineNuxtConfig({
+  vue: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('zitadel-') } },
+});
+```
+
+A new Nuxt app's `app.vue` renders `<NuxtWelcome />` and no `<NuxtPage />`, so
+no page under `pages/` ever renders, `/login` included. Replace it:
+
+```vue
+<!-- app.vue -->
+<template>
+  <NuxtPage />
+</template>
+```
 
 The module also loads the web components in the browser through a client-only
 plugin and provides the business copy overlay as
 `useNuxtApp().$zitadelBusinessLocales`. Do not install or import
 `@zitadel/components` in the app.
+The typed Vue wrappers come from `@zitadel/sdk-nuxt/components`, so one package is enough.
 
 Login and logout pages bind the project handle from `useZitadelProject()` inside
 `<ClientOnly>`; navigation after each flow is driven by the URL props (there is
@@ -98,10 +119,22 @@ export default defineEventHandler((event) => {
 ```
 
 The other middleware options (`ignoredRoutes`, `audience`,
-`allowedAlgorithms`, `clockSkewMs`, the timeouts) go under `nextgen` too, and a
-built server takes each one from `NUXT_NEXTGEN_<OPTION>` (a list as JSON). Only
+`allowedAlgorithms`, `clockSkewMs`, the timeouts) go under `zitadel` too, and a
+built server takes each one from `NUXT_ZITADEL_<OPTION>` (a list as JSON). Only
 an app without the module hand-rolls `server/middleware/auth.ts` with
-`createNextgenMiddleware(...)` from `@zitadel/sdk-nuxt/server`.
+`createZitadelMiddleware(...)` from `@zitadel/sdk-nuxt/server`.
+
+**Dev port.** The project admits the origin the app is served from, so pin it
+in the `dev` script: `nuxt dev --port 3000` (the port of the origin it was
+created with). Without it Nuxt moves to another port when 3000 is taken, and
+sign-in is refused there because that origin is not admitted.
+
+**Running the build.** A built server reads its variables from the process
+environment only; `nuxt preview` and `node .output/server/index.mjs` do not
+read `.env.local`, so sign-in fails with a 401 on the session exchange. Locally,
+run `node --env-file=.env.local .output/server/index.mjs`. On a host, set
+`ZITADEL_URL`, `ZITADEL_PROJECT_SECRET` and `NUXT_PUBLIC_ZITADEL_PROJECT_ID` in
+its environment.
 
 ## Widget props and events
 
@@ -147,3 +180,23 @@ component attributes against the installed version rather than assuming.
   prefix.
 - **`useAuth()` never carries the JWT.** It is omitted so the token is not
   serialized into the SSR payload; use `getAuth(event)` server-side for it.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-nuxt/components` (it takes no arguments). It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. A mounted hook also reads
+  again when `configureZitadel()` stores a configuration for the first time. The
+  README has the result fields and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-nuxt/components` (it takes no arguments). It is the user view of
+  the session: it shares the read of `useSession`, loads the same way and never
+  carries a token. The README has the result fields and the statuses.

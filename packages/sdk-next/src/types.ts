@@ -1,18 +1,22 @@
 /**
- * Re-exports shared SDK types from `@zitadel/sdk-core`.
+ * Shared auth and middleware types of `@zitadel/sdk-next`, re-exported from `@zitadel/sdk-core`.
  *
- * These types are defined once in sdk-core and shared by both sdk-next
- * and sdk-nuxt.
+ * The types are defined once in `@zitadel/sdk-core` and shared with the other server SDKs, so the
+ * shape that {@link server!getAuth | getAuth} returns here matches the one the Nuxt, SvelteKit and
+ * other SDKs return. They are documented in core, and this file adds nothing of its own.
+ *
+ * The token-bearing shapes ({@link ZitadelAuthSession}, {@link ZitadelAuthResult}) are for server code. The
+ * client-safe shapes ({@link ZitadelClientSession}, {@link ZitadelClientAuthResult}) carry no token and are what
+ * client components, {@link server!ZitadelProvider | ZitadelProvider} and
+ * `useSession` deal in.
  */
 export type {
-  NextgenSession,
-  AuthState,
-  UnauthState,
-  AuthResult,
-  NextgenMiddlewareOptions,
-  // Client-safe auth shapes returned by getSession() — same shape as
-  // sdk-nuxt's useAuth(), token intentionally absent.
-  ClientSession,
-  ClientAuthState,
-  ClientAuthResult,
+  ZitadelAuthSession,
+  ZitadelAuthState,
+  ZitadelUnauthState,
+  ZitadelAuthResult,
+  ZitadelMiddlewareOptions,
+  ZitadelClientSession,
+  ZitadelClientAuthState,
+  ZitadelClientAuthResult,
 } from "@zitadel/sdk-core/middleware";

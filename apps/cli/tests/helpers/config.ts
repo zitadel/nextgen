@@ -10,7 +10,7 @@ import {
   isJsonObject,
   isJsonValue,
   type JsonObject,
-  type PolicyOperation,
+  type PolicyName,
   ZitadelConfig,
 } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
@@ -68,6 +68,8 @@ export function configFiles(documents: ConfigDocuments = {}): {
     connections: filesOf(documents, "connections"),
     policies: filesOf(documents, "policies"),
     branding: filesOf(documents, "branding"),
+    applications: filesOf(documents, "applications"),
+    oauth: filesOf(documents, "oauth"),
   };
 }
 
@@ -250,6 +252,16 @@ export function aBranding(overrides: JsonObject = {}): JsonObject {
 }
 
 /**
+ * OAuth settings the server accepts: the switch on.
+ *
+ * @param overrides - Keys to set in place of the defaults.
+ * @returns The settings document.
+ */
+export function anOAuthSettings(overrides: JsonObject = {}): JsonObject {
+  return { enabled: true, ...overrides };
+}
+
+/**
  * What a test changes of the default login flow.
  */
 export type LoginFlowOptions = Readonly<{
@@ -292,7 +304,7 @@ export function aLoginFlow(options: LoginFlowOptions = {}): JsonObject {
 /**
  * The operation the policy builders are for.
  */
-export const PASSWORD_POLICY: PolicyOperation = "auth.factor.password.set";
+export const PASSWORD_POLICY: PolicyName = "password";
 
 /**
  * A password policy the server accepts, requiring twelve characters.
@@ -301,5 +313,30 @@ export const PASSWORD_POLICY: PolicyOperation = "auth.factor.password.set";
  * @returns The policy document.
  */
 export function aPasswordPolicy(config: JsonObject = { min_length: 12 }): JsonObject {
-  return { operation: PASSWORD_POLICY, config };
+  return { policy: PASSWORD_POLICY, config };
+}
+
+/**
+ * An application a release declares, whose one web client sets its
+ * `client_id` and names its secret as a variable.
+ *
+ * @param client - Keys of the client to set in place of the defaults.
+ * @returns The application document.
+ */
+export function anApplication(client: JsonObject = {}): JsonObject {
+  return {
+    slug: "shop",
+    name: "Shop",
+    clients: [
+      {
+        slug: "web",
+        client_id: "shop-web",
+        type: "confidential",
+        grant_types: ["authorization_code"],
+        redirect_uris: ["https://shop.example.com/callback"],
+        secret: "${{ SHOP_WEB_CLIENT_SECRET }}",
+        ...client,
+      },
+    ],
+  };
 }

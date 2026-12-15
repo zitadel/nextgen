@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
@@ -53,20 +54,19 @@ func newMockedKeyServiceWithCrypterCache(t testing.TB, crypters cache.Cache[serv
 	pool := servicemocks.NewMockPool(ctrl)
 	statements = servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(statements).AnyTimes()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
+	require.NoError(t, err)
+	masterKey, err := domain.NewAESMasterKey("master-key", material, true)
 	require.NoError(t, err)
 
-	pmasterKeys, err := domain.NewMasterKeys([]domain.MasterKey{
-		domain.NewMasterKey(
-			"master-key",
-			*key,
-			true,
-		),
-	})
+	pmasterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
 	require.NoError(t, err)
 
 	_, signingKeys := newKeyCaches(t)
-	svc = service.NewKeyService(service.NewPool(pool), *pmasterKeys, crypters, signingKeys)
+	publicSigningKeys, err := cache.NewMeteredExpirableLRU[service.SigningKeyCacheKey, []jose.JSONWebKey](cache.NamePublicSigningKey, testKeyCacheSize, time.Minute)
+	require.NoError(t, err)
+	svc = service.NewKeyService(service.NewPool(pool), *pmasterKeys, crypters, signingKeys, publicSigningKeys)
 	return svc, statements, *pmasterKeys
 }
 
@@ -285,7 +285,8 @@ func TestKeyService_GetCrypter_spans(t *testing.T) {
 	}
 }
 
-// The active key is read on every call; only its unwrap is cached.
+// With no project-encryption-key cache configured, the active key is read on
+// every call and only its unwrap is cached.
 func TestKeyService_GetProjectCrypter_spans(t *testing.T) {
 	svc, statements, masterKey := newMockedKeyService(t)
 	tokenKey, err := domain.NewEncryptionKey("proj-1", domain.EncryptionKeyPurposeToken, jose.A256GCM, masterKey)
@@ -299,12 +300,12 @@ func TestKeyService_GetProjectCrypter_spans(t *testing.T) {
 	}{
 		{name: "cold", want: []string{
 			"KeyService.GetProjectCrypter cache.hit=false",
-			"  KeyService.GetProjectEncryptionKey",
+			"  KeyService.GetProjectEncryptionKey cache.hit=false",
 			"  KeyService.unwrapKey key.kind=master",
 		}},
 		{name: "warm", want: []string{
 			"KeyService.GetProjectCrypter cache.hit=true",
-			"  KeyService.GetProjectEncryptionKey",
+			"  KeyService.GetProjectEncryptionKey cache.hit=false",
 		}},
 	} {
 		ctx := sampledRequest(t)
@@ -390,9 +391,22 @@ func TestKeyService_GetProjectCrypter(t *testing.T) {
 	})
 }
 
-// newMasterKey builds a master key backed by a fresh RSA key. A 2048-bit key keeps
-// the test fast while remaining large enough to wrap a 256-bit content key.
+// newMasterKey builds an AES-256 master key, the default since master keys
+// went post-quantum.
 func newMasterKey(t *testing.T, id string, useForEncryption bool) domain.MasterKey {
+	t.Helper()
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
+	require.NoError(t, err)
+	key, err := domain.NewAESMasterKey(id, material, useForEncryption)
+	require.NoError(t, err)
+	return key
+}
+
+// newRSAMasterKey builds a legacy RSA master key, which deployments rotate
+// away from. A 2048-bit key keeps the test fast while remaining large enough
+// to wrap a 256-bit content key.
+func newRSAMasterKey(t *testing.T, id string, useForEncryption bool) domain.MasterKey {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
@@ -423,7 +437,7 @@ func newMigrationKeyService(t *testing.T, masterKeys ...domain.MasterKey) (servi
 	require.NoError(t, err)
 
 	crypters, signingKeys := newKeyCaches(t)
-	return service.NewKeyService(service.NewPool(pool), *allMasterKeys, crypters, signingKeys), statements
+	return service.NewKeyService(service.NewPool(pool), *allMasterKeys, crypters, signingKeys, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{}), statements
 }
 
 // lookupsByCache sums the lookup counter per cache name, which is the only
@@ -742,6 +756,42 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		assert.Equal(t, raw, decrypted)
 	})
 
+	t.Run("re-wraps a key from a legacy RSA master key to an AES one", func(t *testing.T) {
+		t.Parallel()
+
+		// ARRANGE
+		rsaMasterKey := newRSAMasterKey(t, "rsa-master-key", false)
+		aesMasterKey := newMasterKey(t, "aes-master-key", true)
+		svc, statements := newMigrationKeyService(t, rsaMasterKey, aesMasterKey)
+
+		kek, raw := newWrappedKEK(t, "project-kek-1", &rsaMasterKey)
+
+		statements.EXPECT().
+			ListEncryptionKeys(gomock.Any(), gomock.Any()).
+			Return(listResult(kek), nil)
+
+		var migratedKey string
+		statements.EXPECT().
+			UpdateKey(gomock.Any(), "project-kek-1", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ string, key string) error {
+				migratedKey = key
+				return nil
+			})
+
+		// ACT
+		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
+
+		// ASSERT: wrapped with AES key wrap under the new key, same material.
+		header, err := domain.DecodeJWEHeader(migratedKey)
+		require.NoError(t, err)
+		assert.Equal(t, "aes-master-key", header.KeyID)
+		assert.Equal(t, jose.A256KW, header.KeyAlgorithm)
+
+		decrypted, err := aesMasterKey.Decrypt(migratedKey)
+		require.NoError(t, err)
+		assert.Equal(t, raw, decrypted)
+	})
+
 	t.Run("skips a key already wrapped by the latest master key", func(t *testing.T) {
 		t.Parallel()
 
@@ -772,6 +822,7 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		// Wrapped by a project KEK crypter, so its kid is not a master key.
 		kekCrypter := op.NewAES256GCMCrypto([32]byte([]byte("MasterkeyNeedsToHave32Characters")), "some-kek-id")
 		key, _ := newWrappedKEK(t, "tek-1", kekCrypter)
+		key.Purpose = domain.EncryptionKeyPurposeToken
 
 		statements.EXPECT().
 			ListEncryptionKeys(gomock.Any(), gomock.Any()).
@@ -779,6 +830,39 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 
 		// ACT + ASSERT: no UpdateKey call expected.
 		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
+	})
+
+	// A project KEK under a master key that is no longer configured (say, a
+	// second rotation replaced the previous key before the first finished)
+	// is left behind, so the scan must fail rather than report it is done.
+	t.Run("fails on a project kek wrapped by an unconfigured master key", func(t *testing.T) {
+		t.Parallel()
+
+		// ARRANGE
+		oldMasterKey := newMasterKey(t, "old-master-key", false)
+		goneMasterKey := newMasterKey(t, "gone-master-key", false)
+		svc, statements := newMigrationKeyService(t, oldMasterKey, newMasterKey(t, "new-master-key", true))
+
+		stranded, _ := newWrappedKEK(t, "kek-stranded", &goneMasterKey)
+		migratable, _ := newWrappedKEK(t, "kek-old", &oldMasterKey)
+
+		statements.EXPECT().
+			ListEncryptionKeys(gomock.Any(), gomock.Any()).
+			Return(listResult(stranded, migratable), nil)
+		// The rest of the scan still runs.
+		statements.EXPECT().
+			UpdateKey(gomock.Any(), "kek-old", gomock.Any()).
+			Return(nil)
+
+		// ACT
+		err := svc.MigrateToLatestMasterKey(t.Context())
+
+		// ASSERT
+		require.Error(t, err)
+		var de domain.Error
+		require.ErrorAs(t, err, &de)
+		assert.ErrorContains(t, de.Parent, "kek-stranded")
+		assert.ErrorContains(t, de.Parent, `"gone-master-key"`)
 	})
 
 	// A key wrapped by a master key that is not configured cannot be
@@ -861,4 +945,176 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		require.ErrorAs(t, err, &de)
 		assert.ErrorIs(t, de.Parent, sentinel)
 	})
+}
+
+func TestKeyService_GetProjectPublicSigningKeys(t *testing.T) {
+	t.Parallel()
+
+	t.Run("publishes the public half of every listed key", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, masterKey := newMockedKeyService(t)
+		kek := newActiveKEK(t, "proj-1", masterKey)
+		kekCrypter, err := kek.Crypter(masterKey)
+		require.NoError(t, err)
+
+		var keys []*domain.SigningKey
+		for _, id := range []string{"sig_key_active", "sig_key_queued"} {
+			key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+			require.NoError(t, err)
+			key.ID = id
+			keys = append(keys, key)
+		}
+		// The project's keys of the purpose, every one but the removed.
+		statements.EXPECT().ListSigningKeys(gomock.Any(), database.And(
+			database.Equal(database.Col(domain.SigningKeyFieldProjectID), "proj-1"),
+			database.Equal(database.Col(domain.SigningKeyFieldPurpose), domain.SigningKeyPurposeToken),
+			database.Not(database.Equal(database.Col(domain.SigningKeyFieldState), domain.KeyStateRemoved)),
+		)).Return(keys, nil)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
+
+		public, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		require.NoError(t, err)
+		require.Len(t, public, 2)
+
+		// Each published key verifies what its signer signs.
+		for i, key := range keys {
+			assert.Equal(t, key.ID, public[i].KeyID)
+			assert.True(t, public[i].IsPublic())
+			signer, err := key.Signer(kekCrypter, nil)
+			require.NoError(t, err)
+			jws, err := signer.Sign([]byte("payload"))
+			require.NoError(t, err)
+			_, err = jws.Verify(public[i])
+			assert.NoError(t, err)
+		}
+	})
+
+	t.Run("lists the keys oldest first, whatever order storage returns", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, masterKey := newMockedKeyService(t)
+		kek := newActiveKEK(t, "proj-1", masterKey)
+		kekCrypter, err := kek.Crypter(masterKey)
+		require.NoError(t, err)
+
+		created := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		var keys []*domain.SigningKey
+		for _, k := range []struct {
+			id  string
+			age time.Duration
+		}{{"sig_key_b", 0}, {"sig_key_new", -time.Hour}, {"sig_key_a", 0}} {
+			key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+			require.NoError(t, err)
+			key.ID = k.id
+			key.CreatedAt = created.Add(-k.age)
+			keys = append(keys, key)
+		}
+		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return(keys, nil)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil)
+
+		public, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		require.NoError(t, err)
+		var ids []string
+		for _, key := range public {
+			ids = append(ids, key.KeyID)
+		}
+		assert.Equal(t, []string{"sig_key_a", "sig_key_b", "sig_key_new"}, ids)
+	})
+
+	t.Run("no keys is an empty list, and is not cached", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, _ := newMockedKeyService(t)
+		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return(nil, nil).Times(2)
+
+		for range 2 {
+			public, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+			require.NoError(t, err)
+			assert.Empty(t, public)
+		}
+	})
+
+	t.Run("serves a project's set from the cache, decrypting no seed", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, masterKey := newMockedKeyService(t)
+		kek := newActiveKEK(t, "proj-1", masterKey)
+		kekCrypter, err := kek.Crypter(masterKey)
+		require.NoError(t, err)
+		key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+		require.NoError(t, err)
+		key.ID = "sig_key_active"
+		// One read of the keys and of their KEK, for both calls.
+		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil).Times(1)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
+
+		first, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		require.NoError(t, err)
+		first[0].KeyID = "changed by the caller"
+		second, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		require.NoError(t, err)
+		require.Len(t, second, 1)
+		assert.Equal(t, "sig_key_active", second[0].KeyID, "a caller cannot change the cached set")
+	})
+
+	t.Run("a storage failure is a fault", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, _ := newMockedKeyService(t)
+		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return(nil, errors.New("connection refused"))
+
+		_, err := svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		assert.True(t, domain.IsServerFault(err))
+	})
+
+	t.Run("a key the server cannot read is a fault", func(t *testing.T) {
+		t.Parallel()
+		svc, statements, masterKey := newMockedKeyService(t)
+		kek := newActiveKEK(t, "proj-1", masterKey)
+		kekCrypter, err := kek.Crypter(masterKey)
+		require.NoError(t, err)
+		key, err := domain.NewSigningKey("proj-1", domain.SigningKeyPurposeToken, jose.EdDSA, kekCrypter)
+		require.NoError(t, err)
+
+		statements.EXPECT().ListSigningKeys(gomock.Any(), gomock.Any()).Return([]*domain.SigningKey{key}, nil)
+		statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+
+		_, err = svc.GetProjectPublicSigningKeys(t.Context(), "proj-1", domain.SigningKeyPurposeToken)
+		assert.True(t, domain.IsServerFault(err))
+	})
+}
+
+func TestKeyService_GetProjectCrypter_CachesActiveProjectKey(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	statements := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(statements).AnyTimes()
+
+	masterKey := newMasterKey(t, "master-1", true)
+	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
+	require.NoError(t, err)
+	crypters, signingKeys := newKeyCaches(t)
+	projKeys, err := cache.NewMeteredLRU[service.ProjectEncryptionKeyCacheKey, domain.EncryptionKey](
+		cache.NameProjectEncryptionKey, testKeyCacheSize,
+	)
+	require.NoError(t, err)
+
+	svc := service.NewKeyService(
+		service.NewPool(pool),
+		*masterKeys,
+		crypters,
+		signingKeys,
+		cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{},
+		service.WithProjectEncryptionKeyCache(projKeys),
+	)
+
+	kek := newActiveKEK(t, "proj-1", masterKeys)
+	kek.ID = "encryption_key_proj_kek"
+
+	// Only one DB lookup across two GetProjectCrypter calls.
+	statements.EXPECT().GetEncryptionKey(gomock.Any(), gomock.Any()).Return(kek, nil).Times(1)
+
+	first, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeKEK)
+	require.NoError(t, err)
+	second, err := svc.GetProjectCrypter(t.Context(), "proj-1", domain.EncryptionKeyPurposeKEK)
+	require.NoError(t, err)
+	assert.Same(t, first, second)
 }

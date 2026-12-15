@@ -23,7 +23,7 @@ const EVENTS_URL = "http://localhost/api/v1/events";
 const OCCURRED_AT = "2026-11-10T08:15:43Z";
 const REQUEST_ID = "req_01TESTREQUEST";
 /** Every category but the requests', which the audit view asks for. */
-const AUDIT = ["auth", "session", "admin", "entity", "signal"];
+const AUDIT = ["auth", "authz", "session", "admin", "entity", "policy", "signal"];
 /** The filter of the API the list has no field for: it never sends it. */
 const UNOFFERED = ["team_id"];
 /** As many events as the list asks for at once (`LIST_PAGE_SIZE`). */
@@ -786,12 +786,14 @@ describe("events filters", () => {
     // The API's own values, all in sight, none ticked: every category.
     const group = within((await filters()).getByRole("group", { name: "Category" }));
     const boxes = group.getAllByRole("checkbox");
-    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(4).fill("false"));
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(Array(6).fill("false"));
     expect(group.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Auth",
+      "Authz",
       "Session",
       "Admin",
       "Entity",
+      "Policy",
     ]);
 
     await tick("Auth");
@@ -963,8 +965,10 @@ describe("events filters", () => {
     await waitFor(() =>
       expect(queries.at(-1)?.getAll("event_type")).toEqual([
         "auth.check.failed",
+        "auth.request.exchange.failed",
         "auth.sso.authorization.failed",
         "auth.sso.exchange.failed",
+        "policy.evaluate.denied",
         "user.create.failed",
       ]),
     );
@@ -1051,6 +1055,23 @@ describe("events filters", () => {
         "Events recorded before the server had the operation filter are not matched.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("clears every filter from the empty table, keeping the view", async () => {
+    serveEvents({ events: [] });
+    const router = await renderAt("/events?view=requests&operation=createUser&since=7d");
+
+    const message = await screen.findByText("No events match these filters.");
+    // The sidebar has a control of the same name; this one is the table's.
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("No events match these filters.")).toBe(message);
+    await userEvent.click(table.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ view: "requests" }),
+    );
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("operation");
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("since");
   });
 
   it("narrows by an ID pasted into the search, and removes it from its chip", async () => {
@@ -1315,7 +1336,7 @@ describe("events search", () => {
     await userEvent.click(await find());
 
     expect(await screen.findByText(/name the filter:/)).toHaveTextContent(
-      "actor:, user:, resource:, resource_type:, app:, device:",
+      "actor:, user:, resource:, resource_type:, app:, device:, chain:",
     );
   });
 
@@ -1326,15 +1347,17 @@ describe("events search", () => {
 
     for (const [term, param, key] of [
       ["req_1", "request_id", "request"],
+      ["corr_0af7651916cd43dd8448eb211c80319c", "correlation_id", "chain"],
       ["sess_1", "session_id", "session"],
       ["flow_1", "flow_id", "flow"],
-      // A request ID as a trace ID.
-      ["0af7651916cd43dd8448eb211c80319c", "request_id", "request"],
+      // A chain whose ID has no shape of its own, named by its filter.
+      ["chain:q7Z0bX2rT1aM4cV8nL5wYg", "correlation_id", "chain"],
     ] as const) {
+      const value = term.replace(/^chain:/, "");
       await searchFor(term);
 
-      await waitFor(() => expect(queries.at(-1)?.get(param)).toBe(term));
-      expect(router.state.resolvedLocation?.search).toMatchObject({ view: "all", [key]: term });
+      await waitFor(() => expect(queries.at(-1)?.get(param)).toBe(value));
+      expect(router.state.resolvedLocation?.search).toMatchObject({ view: "all", [key]: value });
       // The term became a filter: the field is ready for the next one.
       expect(await find()).toHaveValue("");
     }
@@ -1544,7 +1567,7 @@ describe("event drawer", () => {
     expect(
       panel.getByRole("button", { name: "Copy the event document as JSON" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/deploy your changes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/deploy via CLI/)).not.toBeInTheDocument();
   });
 
   it("leads on to the events that share one of its values, in every view", async () => {

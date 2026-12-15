@@ -56,9 +56,16 @@ type Token struct {
 	OIDCSessionID *string
 	// SAMLSessionID is set for [TokenTypeSAMLAssertion] only.
 	SAMLSessionID *string
-	Scope         []string
-	CreatedAt     time.Time
-	ExpiresAt     *time.Time
+	// Name, SecretHash and ClientID are a [TokenTypePersonalAccessToken]'s:
+	// what its owner called it, the hash of its secret (ADR 095 §4), and the
+	// client of the token that created it. They are stored with the record
+	// and never sealed into a token.
+	Name       string `json:"-"`
+	SecretHash string `json:"-"`
+	ClientID   string `json:"-"`
+	Scope      []string
+	CreatedAt  time.Time
+	ExpiresAt  *time.Time
 }
 
 // IsRevocable reports whether this token's authority is resolved against a
@@ -101,6 +108,10 @@ func (t *Token) ValidatePersisted() error {
 		}
 	case TokenTypePersonalAccessToken:
 		if t.SessionID != nil || t.OIDCSessionID != nil || t.SAMLSessionID != nil {
+			return ErrInvalidTokenIdentifiers()
+		}
+		// A PAT is its owner's, and is found only by the hash of its secret.
+		if t.UserID == "" || t.SecretHash == "" {
 			return ErrInvalidTokenIdentifiers()
 		}
 	case TokenTypeProjectToken, TokenTypeProjectPreview:
@@ -241,4 +252,9 @@ const (
 	TokenFieldScope
 	TokenFieldExpiresAt
 	TokenFieldCreatedAt
+	// TokenFieldName, TokenFieldSecretHash and TokenFieldClientID are a
+	// personal access token's.
+	TokenFieldName
+	TokenFieldSecretHash
+	TokenFieldClientID
 )

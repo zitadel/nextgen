@@ -32,6 +32,7 @@ const (
 	grantTypeRefreshToken      = "refresh_token"
 
 	clientTypeConfidential = "confidential"
+	clientTypePublic       = "public"
 )
 
 type ApplicationField uint8
@@ -65,7 +66,9 @@ type ApplicationDocument struct {
 }
 
 type ApplicationClientDocument struct {
-	Slug         string   `json:"slug"`
+	Slug string `json:"slug"`
+	// Name is shown to the user in place of the application's name.
+	Name         string   `json:"name"`
 	ClientID     *string  `json:"client_id"`
 	Type         string   `json:"type"`
 	GrantTypes   []string `json:"grant_types"`
@@ -78,6 +81,12 @@ type ApplicationClientDocument struct {
 
 func (c ApplicationClientDocument) IsConfidential() bool {
 	return c.Type == clientTypeConfidential
+}
+
+// IsPublic reports whether the client holds no secret and proves itself
+// with PKCE alone.
+func (c ApplicationClientDocument) IsPublic() bool {
+	return c.Type == clientTypePublic
 }
 
 func (c ApplicationClientDocument) SecretVariable() (string, bool) {
@@ -118,6 +127,28 @@ type ApplicationClient struct {
 	CreatedAt     time.Time
 }
 
+// ApplicationIdempotencyKeyTTL is how long a key of POST /applications is
+// kept, from the first request. A retry does not extend it.
+const ApplicationIdempotencyKeyTTL = 24 * time.Hour
+
+// ApplicationIdempotencyKey records a keyed POST /applications, so a retry
+// with the same key and body rotates the secrets of the clients the first
+// request created. KeyHash and RequestHash are [HashSecret] of the key and of
+// the document: no plaintext is stored.
+type ApplicationIdempotencyKey struct {
+	ProjectID     string
+	KeyHash       string
+	RequestHash   string
+	ApplicationID string
+	// Created is true when the first request answered 201.
+	Created bool
+	// ClientIDs are the row ids ([ApplicationClient.ID]) of the clients the
+	// first request created, in document order.
+	ClientIDs []string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 type ApplicationSecretVariable struct {
 	ProjectID           string
 	Name                string
@@ -135,6 +166,37 @@ type ApplicationClientSecret struct {
 	ApplicationClientID string
 	SecretHash          string
 	CreatedAt           time.Time
+}
+
+// ApplicationClientSecretOverlap is how long the secrets a client held keep
+// working after a rotation that keeps them: long enough to deploy the new
+// secret everywhere the client runs, so the rotation signs nobody out.
+const ApplicationClientSecretOverlap = 24 * time.Hour
+
+// LiveApplicationClientSecrets returns the secrets of one client that still
+// authenticate it at now. secrets must be ordered by CreatedAt, oldest first,
+// as storage lists them.
+//
+// A secret stops working [ApplicationClientSecretOverlap] after a newer one
+// was issued: a rotation that keeps the previous secrets leaves them beside
+// the new one, and the time decides, so no job has to remove them. A rotation
+// that revokes them deletes them instead.
+//
+// now is the authenticating server's clock; CreatedAt is the one storage set:
+// the database's on PostgreSQL and Spanner, the server's on SQLite. A skew
+// between the two moves the end of a kept secret by the skew: a database
+// clock behind the servers ends it early, one ahead ends it late.
+func LiveApplicationClientSecrets(secrets []*ApplicationClientSecret, now time.Time) []*ApplicationClientSecret {
+	cutoff := now.Add(-ApplicationClientSecretOverlap)
+	first := 0
+	for i, secret := range secrets {
+		// The newest secret issued before the cutoff is the oldest that
+		// works: every secret older than it was replaced long enough ago.
+		if !secret.CreatedAt.After(cutoff) {
+			first = i
+		}
+	}
+	return secrets[first:]
 }
 
 func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs []byte, secretGen secrets.Generator) (app *Application, clients []*ApplicationClient, plainSecrets []string, err error) {
@@ -167,15 +229,24 @@ func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs [
 }
 
 func NewApplicationClient(projectID string, clientID *string, slug string, secretGen secrets.Generator) (client *ApplicationClient, plainSecret string, err error) {
-	secret, err := secretGen.New(string(PrefixApplicationClient))
+	secret, err := NewApplicationClientSecret(secretGen)
 	if err != nil {
-		return nil, "", ErrInternal(err).WithMessage("failed to generate client secret")
+		return nil, "", err
 	}
 	return &ApplicationClient{
 		ProjectID: projectID,
 		Slug:      slug,
 		ClientID:  gu.Value(clientID),
 	}, secret, nil
+}
+
+// NewApplicationClientSecret generates a registered client's secret, sk_client_….
+func NewApplicationClientSecret(secretGen secrets.Generator) (string, error) {
+	secret, err := secretGen.New(string(PrefixApplicationClient))
+	if err != nil {
+		return "", ErrInternal(err).WithMessage("failed to generate client secret")
+	}
+	return secret, nil
 }
 
 func ReviseRegisteredApplication(oldApp *Application, newDoc ApplicationDocument, docBs []byte, secretGen secrets.Generator) (revisedApp *Application, clientsToAdd []*ApplicationClient, plainSecrets []string, err error) {
@@ -348,6 +419,12 @@ func ErrApplicationClientSecretInvalid() Error {
 // client of the project holds.
 func ErrApplicationClientIDTaken() Error {
 	return newError(PrefixApplication.ErrorCodePrefix("client_id_taken"), "application: another client of the project holds this client_id", nil, nil)
+}
+
+// ErrApplicationIdempotencyKeyReused refuses a request whose Idempotency-Key
+// an earlier request of the project sent with another body.
+func ErrApplicationIdempotencyKeyReused() Error {
+	return newError(PrefixApplication.ErrorCodePrefix("idempotency_key_reused"), "application: the Idempotency-Key was sent before with another body", nil, nil)
 }
 
 // ErrApplicationPermissionDenied rejects a caller whose project role does not

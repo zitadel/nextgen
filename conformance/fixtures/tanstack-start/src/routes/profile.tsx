@@ -1,7 +1,7 @@
 // zitadel-cli: managed-file v1
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { ZitadelSession } from "@zitadel/sdk-tanstack-start/react";
+import { ZitadelSession } from "@zitadel/sdk-tanstack-start/components";
 import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
 import { getAuth } from "@zitadel/sdk-tanstack-start/server";
 
@@ -18,10 +18,10 @@ const fetchAuth = createServerFn().handler(({ context }) => {
 });
 
 export const Route = createFileRoute("/profile")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const auth = await fetchAuth();
     if (!auth.isAuthenticated) {
-      throw redirect({ to: "/login" });
+      throw redirect({ to: "/login", search: { next: location.publicHref } });
     }
   },
   component: ProfilePage,

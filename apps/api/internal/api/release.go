@@ -87,25 +87,56 @@ func (h *Handler) BuildRelease(ctx context.Context, req *api.BuildReleaseRequest
 	return &reused, nil
 }
 
+// buildKindAllowed reports whether the credential may build a release with
+// the kind that scope writes. A person's session carries no scopes, and the
+// role gate decides for it; a person's token carries its scopes in its
+// ceiling, never in Scope; a project secret carries the scope or is the full
+// secret.
+func buildKindAllowed(ctx context.Context, scope string) bool {
+	if sc, ok := GetScopeContext(ctx); ok && sc.PrincipalType == domain.AuthzPrincipalTypeUser {
+		return withinCeiling(ctx, scope)
+	}
+	return hasGranularOrOperator(ctx, scope)
+}
+
+// Each kind a release bundle can hold is built with the scope that writes it.
+// buildRelease checks these in its handler rather than in its document, so
+// [PersonScopes] adds them for a person's token too.
+const (
+	buildScopeSchemas         = "schema.write"
+	buildScopeFlowDefinitions = "flow_definition.write"
+	buildScopeIdps            = "idp.write"
+	buildScopeApplications    = "application.write"
+	buildScopePolicies        = "policy.write"
+	buildScopeBranding        = "branding.write"
+	buildScopeOAuth           = "oauth_settings.write"
+)
+
+// buildKindScopes are the scopes [requireBuildKindScopes] can ask for.
+var buildKindScopes = []string{
+	buildScopeSchemas, buildScopeFlowDefinitions, buildScopeIdps, buildScopeApplications,
+	buildScopePolicies, buildScopeBranding, buildScopeOAuth,
+}
+
 func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle) error {
 	checks := []struct {
 		needed bool
 		scope  string
 		kind   string
 	}{
-		{len(bundle.Schemas) > 0, "schema.write", "schemas"},
-		{len(bundle.FlowDefinitions) > 0, "flow_definition.write", "flow_definitions"},
-		{len(bundle.Idps) > 0, "idp.write", "idps"},
-		{len(bundle.Applications) > 0, "application.write", "applications"},
-		{len(bundle.Policies) > 0, "policy.write", "policies"},
-		{bundle.Branding.IsSet(), "branding.write", "branding"},
-		{bundle.OAuth.IsSet(), "oauth_settings.write", "oauth"},
+		{len(bundle.Schemas) > 0, buildScopeSchemas, "schemas"},
+		{len(bundle.FlowDefinitions) > 0, buildScopeFlowDefinitions, "flow_definitions"},
+		{len(bundle.Idps) > 0, buildScopeIdps, "idps"},
+		{len(bundle.Applications) > 0, buildScopeApplications, "applications"},
+		{len(bundle.Policies) > 0, buildScopePolicies, "policies"},
+		{bundle.Branding.IsSet(), buildScopeBranding, "branding"},
+		{bundle.OAuth.IsSet(), buildScopeOAuth, "oauth"},
 	}
 	for _, check := range checks {
 		if !check.needed {
 			continue
 		}
-		if hasGranularOrOperator(ctx, check.scope) {
+		if buildKindAllowed(ctx, check.scope) {
 			continue
 		}
 		return domain.ErrReleasePermissionDenied().WithMessage(
@@ -175,11 +206,11 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 	}
 
 	for i, item := range req.Bundle.Policies {
-		operation, config, err := fromAPIPublishPolicy(item)
+		name, config, err := fromAPIPublishPolicy(item)
 		if err != nil {
 			return input, err
 		}
-		input.Policies = append(input.Policies, service.BuildPolicy{Index: i, Operation: operation, Config: config})
+		input.Policies = append(input.Policies, service.BuildPolicy{Index: i, Name: name, Config: config})
 	}
 
 	if branding, ok := req.Bundle.Branding.Get(); ok {

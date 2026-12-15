@@ -25,6 +25,9 @@ func (c Compiler) Compile(model authz.Model) (Output, error) {
 	if err := c.Validator.Validate(model); err != nil {
 		return Output{}, err
 	}
+	if diagnostics := impliedTuplesetDiagnostics(model); len(diagnostics) > 0 {
+		return Output{}, diagnostics
+	}
 
 	output := Output{
 		Catalog: CatalogMutations{

@@ -188,7 +188,7 @@ type FlagValues<Class> = {
 export type FlagsOf<Class> = FlagValues<Class> & Exclusions<Class> & Dependencies<Class>;
 
 /** The flags a suggestion of `Id` may carry, by the names code reads them. */
-export type SuggestFlags<Id> = FlagsOf<Target<Id>>;
+type SuggestFlags<Id> = FlagsOf<Target<Id>>;
 
 type ArgValues<Class> = Class extends { args: infer Args }
   ? Args extends Interfaces.ArgInput
@@ -250,7 +250,7 @@ export type NextOf<Id extends SuggestionId> = Readonly<{ id: Id }> & SuggestInpu
  * own `id`, and resolved against the command table only once a call asks for
  * it, so naming a suggestion in a signature costs the command classes nothing.
  */
-export type Checked<Id extends string> = Id extends SuggestionId
+type Checked<Id extends string> = Id extends SuggestionId
   ? NextOf<Id>
   : Readonly<{ id: `${Id} is not a command` }>;
 
@@ -272,7 +272,7 @@ export type Next = { [Id in SuggestionId]: NextOf<Id> }[SuggestionId];
 export type FlagNameOf<Class> = Named<FlagKey<Class>>;
 
 /** The flags of `Id` by the names code reads them, for a rerun's `without`. */
-export type SuggestFlagName<Id> = FlagNameOf<Target<Id>>;
+type SuggestFlagName<Id> = FlagNameOf<Target<Id>>;
 
 /** A suggestion's input once its id is no longer known to the compiler. */
 export type LooseInput = Readonly<{
@@ -544,7 +544,7 @@ export function readingFrom(command: SuggestedCommand, file: string): SuggestedC
 
 /**
  * `command` with ` ...` after it, for a retry that stands for the run again
- * with everything else it was given: `setup --sso-client-id '<id>' ...`.
+ * with everything else it was given: `project create --origin '<url>' ...`.
  *
  * @param command - The command.
  * @returns The command, followed by the ellipsis.
@@ -638,7 +638,7 @@ function wordsOf(value: unknown): string[] {
  * The scope a target is given. A command that resolves an environment
  * (it declares `--env-file`) takes all of it; any other command takes only the
  * directory, since it chooses no environment and its `--server`, where it
- * takes one, means something of its own (`setup --server local`). A scope flag
+ * takes one, means something of its own (`project create --server local`). A scope flag
  * the suggestion sets itself is left as the suggestion set it, and setting
  * either half of the environment selection replaces both.
  */

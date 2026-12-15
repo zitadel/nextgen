@@ -1,9 +1,9 @@
 import type { GetPolicyRevision200 } from "@zitadel/api/generated/model";
 
 /**
- * Display helpers for operation policies (ADR 066).
+ * Display helpers for policies (ADR 066).
  *
- * A policy is typed by the operation it guards. The release detail shows a
+ * A policy is typed by its name. The release detail shows a
  * pinned policy revision as a short summary of its settings above its
  * document, so the helpers here turn the typed config into those rows and
  * that document.
@@ -13,13 +13,16 @@ import type { GetPolicyRevision200 } from "@zitadel/api/generated/model";
 type PolicyRevision = GetPolicyRevision200;
 
 /** The settings of the password policy; every one optional, and off when left out. */
-type PasswordPolicyConfig = Extract<
-  PolicyRevision,
-  { operation: "auth.factor.password.set" }
->["config"];
+type PasswordPolicyConfig = Extract<PolicyRevision, { policy: "password" }>["config"];
 
 /** The settings of the sign-up policy; left out, the server's own challenge applies. */
-type UserCreatePolicyConfig = Extract<PolicyRevision, { operation: "user.create" }>["config"];
+type UserCreatePolicyConfig = Extract<PolicyRevision, { policy: "sign_up" }>["config"];
+
+/**
+ * The settings of the client admission policy; left out, a client's metadata
+ * document is admitted from any host.
+ */
+type ClientAdmitPolicyConfig = Extract<PolicyRevision, { policy: "client_admission" }>["config"];
 
 /** One row of a policy's settings summary. */
 export interface PolicySetting {
@@ -28,31 +31,50 @@ export interface PolicySetting {
 }
 
 /**
- * Each operation's policy name. An operation the console does not know yet,
- * from a server whose catalog has grown, is named by the operation as
+ * What each policy is called. A policy the console does not know yet,
+ * from a server whose catalog has grown, is called by its name as
  * written, which is the file name the operator edits, and shows its document
  * alone.
  */
 const POLICY_NAMES: Partial<Record<string, string>> = {
-  "auth.factor.password.set": "Password policy",
-  "user.create": "Sign-up policy",
+  client_admission: "Client admission policy",
+  password: "Password policy",
+  sign_up: "Sign-up policy",
 };
 
-/** The policy's name, by the operation it guards. */
-export function policyDisplayName(operation: string): string {
-  return POLICY_NAMES[operation] ?? operation;
+/** What the policy is called, by its name. */
+export function policyDisplayName(name: string): string {
+  return POLICY_NAMES[name] ?? name;
 }
 
-/** The settings rows for a revision, by its operation. */
+/** The settings rows for a revision, by its policy name. */
 export function policySettings(revision: PolicyRevision): PolicySetting[] {
-  switch (revision.operation) {
-    case "auth.factor.password.set":
+  switch (revision.policy) {
+    case "client_admission":
+      return clientAdmitPolicySettings(revision.config);
+    case "password":
       return passwordPolicySettings(revision.config);
-    case "user.create":
+    case "sign_up":
       return userCreatePolicySettings(revision.config);
     default:
       return [];
   }
+}
+
+/**
+ * The client admission policy's settings as rows: the hosts whose client
+ * documents it admits. A list left out gets no row, as any rule left out: a
+ * document from any host is admitted then. An empty list is a rule, and
+ * admits none.
+ */
+export function clientAdmitPolicySettings(config: ClientAdmitPolicyConfig): PolicySetting[] {
+  if (config.document_hosts === undefined) return [];
+  return [
+    {
+      label: "Admitted hosts",
+      value: config.document_hosts.length === 0 ? "None" : config.document_hosts.join(", "),
+    },
+  ];
 }
 
 /** What each challenge a sign-up policy can name is called. */
@@ -96,13 +118,13 @@ function lengthRule({ min_length, max_length }: PasswordPolicyConfig): string | 
 }
 
 /**
- * The document the operator owns: the operation and its config, which is the
- * body `POST /policies` takes and what `.zitadel/policies/<operation>.json`
+ * The document the operator owns: the policy name and its config, which is the
+ * body `POST /policies` takes and what `.zitadel/policies/<policy>.json`
  * holds beside its editor `$schema`. The ids and timestamps the read carries
  * are the revision's, not the policy's.
  */
 export function policyDocument(
   revision: PolicyRevision,
-): Pick<PolicyRevision, "operation" | "config"> {
-  return { operation: revision.operation, config: revision.config };
+): Pick<PolicyRevision, "policy" | "config"> {
+  return { policy: revision.policy, config: revision.config };
 }

@@ -29,7 +29,7 @@ describe("logs", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           code: "E_VALIDATION",
           message: "Local Zitadel runtime has not been started",
           hint: "Start the local server first.",
@@ -49,7 +49,7 @@ describe("logs", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           code: "E_VALIDATION",
           message: "Local Zitadel runtime has not been started",
           hint: "Start the local server first.",
@@ -69,7 +69,7 @@ describe("logs", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           code: "E_VALIDATION",
           message: "Local Zitadel runtime has not been started",
           hint: "Start the local server first.",
@@ -98,7 +98,7 @@ describe("logs", () => {
           status: "error",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: "http://localhost:8080",
+          source: "http://127.0.0.1:8080",
           code: "E_VALIDATION",
           message: "Local Zitadel runtime has not been started",
           hint: "Start the local server first.",
@@ -115,7 +115,7 @@ describe("logs", () => {
         expect(app.envelopeOf(result)).toMatchObject({
           status: "error",
           code: "E_VALIDATION",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
         });
       });
 
@@ -129,7 +129,7 @@ describe("logs", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server logs",
             runtime: {
@@ -153,7 +153,7 @@ describe("logs", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server logs",
             runtime: {
@@ -177,7 +177,7 @@ describe("logs", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: `http://localhost:${app.localPortOf(started)}`,
+          source: `http://127.0.0.1:${app.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server logs",
             runtime: {
@@ -202,7 +202,7 @@ describe("logs", () => {
           status: "ok",
           cli_version: CLI_VERSION,
           command: "logs",
-          source: `http://localhost:${parent.localPortOf(started)}`,
+          source: `http://127.0.0.1:${parent.localPortOf(started)}`,
           data: {
             title: "Local Zitadel server logs",
             runtime: {

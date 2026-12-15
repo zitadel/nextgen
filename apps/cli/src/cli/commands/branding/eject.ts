@@ -1,6 +1,5 @@
 import { dryRunResult } from "@/cli/core/crud/shared";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Flags } from "@oclif/core";
 import {
   BRANDING_DESIGNS,
@@ -15,11 +14,11 @@ import { BRANDING_FILE_SCHEMA_REF, META_SCHEMA_DIR } from "@zitadel/config/meta-
 
 import { ZitadelError } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
-import { pathExists } from "@/lib/fs";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { filled, reads } from "@/cli/core/flags";
+import { refuseOutsideProject } from "@/cli/core/not-a-project";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Spelling, WHAT_CHANGED } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
@@ -33,7 +32,6 @@ import {
   RETIRED_BRANDING_DESIGNS,
   ZitadelConfig,
 } from "@/lib/zitadel";
-import { Project } from "@/lib/project";
 import { Promptable } from "@/cli/core/promptable";
 import { Previewable } from "@/cli/core/previewable";
 import { BaseCommand } from "@/cli/core";
@@ -41,13 +39,6 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** The shipped designs, as a list for a hint to offer. */
 const DESIGN_CATALOG = BRANDING_DESIGNS.join(", ");
-
-/** How a directory that `setup` has not made a project is refused. */
-const NOT_A_PROJECT_REFUSAL = {
-  message: "This directory is not a Zitadel project",
-  hint: "Run setup first; branding files live under .zitadel/.",
-  next: [{ id: "setup" }],
-} as const satisfies Refusal;
 
 /**
  * How a retired `--design` is refused, by name, with a pointer to where page
@@ -89,8 +80,7 @@ function isBrandingDesign(value: string): value is BrandingDesign {
  * outdated (set up before the dialect existed or changed).
  * Purely local — nothing is uploaded; the first `zitadel deploy` publishes
  * revision 1. Ejecting the template is the last rung of the branding
- * override ladder (docs/design/branding/override-ladder.md); unrelated to
- * `zitadel eject`, which removes the Zitadel integration.
+ * override ladder (docs/design/branding/override-ladder.md).
  */
 export default class BrandingEject extends Telemetered(Promptable(Previewable(BaseCommand))) {
   static override description =
@@ -241,9 +231,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     if (flags.design !== undefined && !isBrandingDesign(flags.design)) {
       throw refusalError(RETIRED_DESIGN_REFUSAL, { design: flags.design });
     }
-    if (!(await Project.at(this.cwd).hasConfig())) {
-      throw refusalError(NOT_A_PROJECT_REFUSAL, {});
-    }
+    await refuseOutsideProject(this.folder, "branding files live under .zitadel/.");
     const design =
       flags.design ??
       (this.nonInteractive
@@ -266,18 +254,26 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     });
     const { branding, template } = getDefaultBrandingConfig(design);
 
+    const folder = this.folder;
     const filesWritten: string[] = [];
+    /**
+     * Writes one file of the design, or notes that it would be written on a dry run.
+     *
+     * @param relPath - The file, relative to the project.
+     * @param content - What to write.
+     * @param overwrite - Whether a file already there is replaced.
+     * @returns Once the file is written, or noted.
+     * @throws {ZitadelError} E_CONFLICT when the file exists and may not be replaced.
+     */
     const write = async (relPath: string, content: string, overwrite: boolean): Promise<void> => {
-      const dest = join(this.cwd, relPath);
       if (dryRun) {
-        if (overwrite || !(await pathExists(dest))) {
+        if (overwrite || (await folder.stat(relPath)) === undefined) {
           filesWritten.push(relPath);
         }
         return;
       }
-      await mkdir(dirname(dest), { recursive: true });
       try {
-        await writeFile(dest, content, overwrite ? undefined : { flag: "wx" });
+        await folder.writeText(relPath, content, { exclusive: !overwrite });
         filesWritten.push(relPath);
       } catch (error) {
         if (isErrno(error, "EEXIST")) {
@@ -332,7 +328,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     const brandingMeta = MetaSchemas.of(this.cliVersion).only((file) => {
       return file.path === `${META_SCHEMA_DIR}/branding.json`;
     });
-    const metaWrites = await brandingMeta.write(this.cwd, { dryRun: dryRun });
+    const metaWrites = await brandingMeta.write(this.folder, { dryRun: dryRun });
     for (const artifact of metaWrites.written) {
       if (artifact.kind === "file") {
         filesWritten.push(artifact.path);

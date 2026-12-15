@@ -1,5 +1,7 @@
 get:
   operationId: getFlowStep
+  x-zitadel-cookie: _zflow_{flow_id}
+  x-zitadel-returns-secret: true
   summary: Get the current step of a flow
   description: |
     Returns the current step of a flow without advancing it. Use it to render
@@ -16,15 +18,18 @@ get:
     new one. If this render resolves parked SSO state, it first returns the
     updated cookie; fetch the step again to obtain its puzzle.
 
-    Reuses the deployment sealed into `_zflow` at `createFlow`; it does not
-    re-resolve from `Origin`. If that release was revoked since the attempt
+    The browser sends the flow's cookie, `_zflow_{flow_id}`, which
+    `createFlow` or the last submit set. A request without it, or whose
+    cookie holds another flow, answers `404` with `flow.not_found`.
+
+    Reuses the deployment sealed into the flow's cookie at `createFlow`; it
+    does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
   tags:
     - Flows
   security: []
   parameters:
     - $ref: ../../../components/parameters/flow-id.yaml
-    - $ref: ../../../components/parameters/flow-cookie.yaml
   responses:
     '200':
       description: |
@@ -43,6 +48,18 @@ get:
           schema:
             $ref: ../../../components/flows/flow-response.yaml
     '409':
+      x-zitadel-error-codes:
+        - att.already_handed_off
+        - att.invalid_state
+        - att.not_completed
+        - flow.restart_required
+        - flow.sso_user_schema_mismatch
+        - proj.last_owner
+        - rel.not_deployed
+        - rel.revoked
+        - user.already_exists
+        - user.conflict
+      x-zitadel-status-override: true
       description: |
         The flow cannot continue: the flow's authentication attempt (one
         sign-in journey) expired or was already handed off
@@ -62,12 +79,23 @@ get:
                 code: rel.revoked
                 message: 'the release this attempt runs on was revoked'
     '404':
+      x-zitadel-error-codes:
+        - att.not_found
+        - dep.not_found
+        - flow.not_found
+        - idp.not_found
+        - rel.not_found
+        - user.not_found
+      x-zitadel-status-override: true
       description: The flow was not found.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
     '410':
+      x-zitadel-error-codes:
+        - flow.completed
+      x-zitadel-status-override: true
       description: The flow has already completed.
       content:
         application/json:
@@ -76,14 +104,31 @@ get:
     '429':
       description: |
         The server is hashing or checking as many passwords as it allows right
-        now and could not take on another within its wait. Nothing was changed;
-        retry after the number of seconds in the `Retry-After` header.
+        now and could not take on another within its wait, or the flow spent its
+        sign-up budget for the minute (`flow.rate_limited`). Nothing was changed.
+        For `user.password_hashing_busy`, retry after the number of seconds in
+        the `Retry-After` header. `flow.rate_limited` sends no header: retry
+        after a minute.
       headers:
         Retry-After:
           $ref: ../../../components/headers/retry-after.yaml
       content:
         application/json:
           schema:
-            $ref: ../../../components/schemas/too-many-requests.yaml
+            $ref: ../flow-too-many-requests.yaml
+    '400':
+      $ref: errors/getFlowStep-bad-request.yaml
+    '401':
+      $ref: errors/getFlowStep-unauthorized.yaml
+    '500':
+      $ref: errors/getFlowStep-internal-server-error.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getFlowStep-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
-import type { Run } from "@/lib/server/local/ports";
+import type { Run } from "@/lib/server/local";
 import { discoverManagedRuntimeProcesses } from "@/lib/server/local/processes";
 import { it } from "@tests/fixtures";
 
@@ -192,6 +192,36 @@ describe("discoverManagedRuntimeProcesses", () => {
       const discovery = await discoverManagedRuntimeProcesses({ run });
 
       expect(discovery.processes).toMatchObject([{ kind: "server-wrapper", pid: 923 }]);
+    });
+
+    it("finds the server binary whose data folder is under it", async () => {
+      const { run } = whenPs((args) => {
+        return args[0] === "axww"
+          ? " 945 1 /usr/local/bin/nextgen\n"
+          : "NEXTGEN_SERVER_DATA_DIR=/tmp/Jane Doe/app/.zitadel/local/nextgen-data /usr/local/bin/nextgen";
+      });
+
+      const discovery = await discoverManagedRuntimeProcesses({ run });
+
+      expect(discovery.processes).toMatchObject([
+        {
+          kind: "server-binary",
+          pid: 945,
+          data_dir: "/tmp/Jane Doe/app/.zitadel/local/nextgen-data",
+        },
+      ]);
+    });
+
+    it("leaves out a server whose data folder is not the CLI's, whatever the next variable holds", async () => {
+      const { run } = whenPs((args) => {
+        return args[0] === "axww"
+          ? " 956 1 /usr/local/bin/nextgen\n"
+          : "NEXTGEN_SERVER_DATA_DIR=/srv/custom-data PWD=/tmp/app/.zitadel/local/nextgen-data /usr/local/bin/nextgen";
+      });
+
+      const discovery = await discoverManagedRuntimeProcesses({ run });
+
+      expect(discovery.processes).toEqual([]);
     });
 
     it("leaves out a tool node runs on a wrapper under it", async ({ dir }) => {

@@ -161,6 +161,18 @@ describe("authentication guard", () => {
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/schemas"));
   });
 
+  it("shows the sign-in to a signed-in visitor an OAuth client sent, and keeps the request's handle", async () => {
+    fetchSession.mockResolvedValue(makeTestSession());
+    const router = await renderAt("/login?auth_request=authreq_1");
+
+    expect(await screen.findByTestId("zitadel-login")).toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/login");
+    // The widget reads the handle from the page URL.
+    expect(router.state.resolvedLocation?.search).toEqual({ auth_request: "authreq_1" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in to Zitadel");
+    expect(screen.getByText(/An app is asking to act for you in Zitadel/)).toBeInTheDocument();
+  });
+
   it("keeps the requested path's query when it redirects a signed-in visitor", async () => {
     fetchSession.mockResolvedValue(makeTestSession());
     // Not the visitor's only project, which the guard would select by itself:

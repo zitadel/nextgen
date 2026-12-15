@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -7,17 +7,27 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"testing"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
 )
+
+// RootAccount is the root account RootUserID names, in the platform project;
+// none without it.
+func (h *Harness) RootAccount(t testing.TB) domain.RootAccount {
+	t.Helper()
+	if h.RootUserID == "" {
+		return domain.RootAccount{}
+	}
+	return domain.RootAccount{ProjectID: h.platformProjectID(t), UserID: h.RootUserID}
+}
 
 type Harness struct {
 	signingKey dependency[*rsa.PrivateKey]
@@ -47,6 +57,30 @@ type Harness struct {
 
 	platformProject dependency[*domain.Project]
 
+	// NoPlatformProject makes the harness a deployment without a platform
+	// project: platform.project_id and platform.bootstrap_project unset, as a
+	// standalone server runs by default. Every service is built without one.
+	NoPlatformProject bool
+	// ReservedPlatformProject makes the platform project the reserved
+	// domain.PlatformProjectID, as platform.bootstrap_project creates it,
+	// instead of a project with a minted id.
+	ReservedPlatformProject bool
+	// NoOperatorsNamed makes the harness a deployment whose platform.operators
+	// is empty, as `zitadel start` makes one. By default the harness names
+	// operators, as the hosted cloud does; tests grant them.
+	NoOperatorsNamed bool
+	// RootUserID makes the harness a deployment whose platform.root_user_id
+	// names this user of the platform project (ADR 098 §2). Set it before
+	// the first request: the services read it when they are built.
+	RootUserID string
+
+	clientDocumentHost dependency[*ClientDocumentHost]
+	assertionIssuer    dependency[*AssertionIssuer]
+	clientDirectory    dependency[*service.ClientDirectory]
+	// clientDocumentProjects are the projects a test opted in to client
+	// documents (AdmitClientDocuments).
+	clientDocumentProjects sync.Map
+
 	schemaService         dependency[*service.SchemaService]
 	sessionService        dependency[service.SessionService]
 	flowService           dependency[service.FlowService]
@@ -54,7 +88,6 @@ type Harness struct {
 	projectService        dependency[service.ProjectService]
 	flowDefinitionService dependency[service.FlowDefinitionService]
 	userService           dependency[service.UserService]
-	flowStateMachine      dependency[*flowengine.FlowStateMachineRuntime]
 	teamService           dependency[*service.TeamService]
 	brandingService       dependency[*service.BrandingService]
 	oauthSettingsService  dependency[*service.OAuthSettingsService]

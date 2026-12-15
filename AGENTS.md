@@ -19,6 +19,7 @@ conflict.
 | `apps/` | deployable apps | [apps](apps/AGENTS.md) |
 | `apps/server/`, `apps/server-*/` | `@zitadel/server`'s Go tasks, run against `apps/api`; the `@zitadel/server` npm binaries | — |
 | `apps/cli/` | the `zitadel` CLI | [cli](apps/cli/AGENTS.md), [tests](apps/cli/tests/AGENTS.md), [server package](apps/cli/src/lib/server/AGENTS.md), [local server](apps/cli/src/lib/server/local/AGENTS.md) |
+| `apps/terraform-provider/` | the Terraform provider, Go module `github.com/zitadel/nextgen/apps/terraform-provider` | [terraform-provider](apps/terraform-provider/AGENTS.md) |
 | `apps/console/` | the SPA the server embeds | [console](apps/console/AGENTS.md) |
 | `apps/cloud-console/` | the hosted cloud's add-on to the console | [cloud-console](apps/cloud-console/AGENTS.md) |
 | `apps/cloud-functions/` | the hosted cloud's backend: RPC, bot check, webhooks, workflows | [cloud-functions](apps/cloud-functions/AGENTS.md) |
@@ -84,6 +85,12 @@ consumer-agent contract is the CLI's
   (the root's `check-go-work`).
 - **Resource IDs**: never write ULID/UUID helpers; mint them as
   [storage](apps/api/internal/storage/AGENTS.md) says ([ADR 047](docs/adrs/047-dialect-id-generation.md)).
+- **SDK widget re-exports**: every meta-framework SDK re-exports its UI SDK's
+  widgets and types from `./components`; never remove or "deduplicate" them
+  ([why](docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk),
+  [rule](packages/AGENTS.md)).
+- **SDK reviews**: check every finding on every SDK, with one shared test
+  ([checklist](packages/AGENTS.md#reviewing-a-change-to-an-sdk)).
 - **Wire casing**: fields, enum values and parameters are `snake_case`;
   the server's `lint` lints the spec ([openapi](apps/api/api/openapi/AGENTS.md)).
 - **CLI contract**: keep `--json` output one parseable envelope on stdout;
@@ -121,6 +128,7 @@ consumer-agent contract is the CLI's
   [tests](CONTRIBUTING.md#running-integration-and-end-to-end-tests),
   [troubleshooting](CONTRIBUTING.md#troubleshooting).
 - Runbooks: [cloud](docs/runbooks/cloud.md),
+  [accounts](docs/runbooks/accounts.md),
   [manual release](docs/runbooks/manual-release.md).
 - E2E lanes: [testing](packages/testing/AGENTS.md);
   a demo on the mock API: [demo-next](apps/demo-next/README.md).

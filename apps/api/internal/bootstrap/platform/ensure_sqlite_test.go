@@ -4,9 +4,9 @@ package platform
 
 import (
 	"crypto/rand"
-	"crypto/rsa"
 	"testing"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/cache"
@@ -27,11 +27,12 @@ const testSchemaBase = "https://example.com/api/schemas"
 func newTestProjects(t *testing.T, pool *service.DB) (service.ProjectService, service.KeyService) {
 	t.Helper()
 
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
 	require.NoError(t, err)
-	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{
-		domain.NewMasterKey("master-key", *key, true),
-	})
+	masterKey, err := domain.NewAESMasterKey("master-key", material, true)
+	require.NoError(t, err)
+	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
 	require.NoError(t, err)
 
 	schemaValidator, err := domain.NewSchemaValidator(testSchemaBase)
@@ -57,7 +58,7 @@ func newTestProjects(t *testing.T, pool *service.DB) (service.ProjectService, se
 	signingKeys, err := cache.NewMeteredLRU[service.SigningKeyCacheKey, domain.SigningKey](cache.NameSigningKey, 64)
 	require.NoError(t, err)
 
-	keys := service.NewKeyService(pool, *masterKeys, crypters, signingKeys)
+	keys := service.NewKeyService(pool, *masterKeys, crypters, signingKeys, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
 	return service.NewProjectService(pool, testSchemaBase, schemaValidator, keys, hashers, domain.DefaultSharedHosts), keys
 }
 

@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -28,7 +28,7 @@ func (h *Harness) EnsureIDPConnectionService(t testing.TB) service.IDPConnection
 func OIDCConnection(slug string) api.IdpConnection {
 	return api.IdpConnection{
 		Slug:        slug,
-		Protocol:    api.IdpProtocolOidc,
+		Protocol:    api.NewOptIdpProtocol(api.IdpProtocolOidc),
 		DisplayName: "Google",
 		Oidc: api.NewOptIdpConnectionOidc(api.IdpConnectionOidc{
 			Issuer:       "https://accounts.google.com",

@@ -1,5 +1,5 @@
 // Package policy evaluates operation policies (ADR 066). A Zitadel-defined
-// template per operation declares the settings a developer may configure,
+// template per policy declares the settings a developer may configure,
 // the context the rules receive and a list of named CEL rules; a
 // developer-authored instance sets some of those settings for a project.
 //
@@ -26,9 +26,13 @@ import (
 //go:embed templates/*.json
 var templateFS embed.FS
 
-// Template is the Zitadel-defined half of a policy for one operation.
+// Template is the Zitadel-defined half of a policy.
 type Template struct {
-	Operation string `json:"operation"`
+	Name string `json:"policy"`
+	// Operations lists, per operation that evaluates the policy, the rules
+	// the operation evaluates. service.PolicyGates.Gate refuses an operation
+	// that is not listed, so a gate always runs a known list of rules.
+	Operations map[string][]string `json:"operations"`
 	// Config lists the settings an instance may set. A setting the instance
 	// omits switches off the rule that reads it.
 	Config map[string]Setting `json:"config"`
@@ -49,8 +53,9 @@ type Template struct {
 }
 
 // Setting describes one value an instance may set: its type and, for an
-// integer, the bounds the server can technically support, or for a string,
-// the values it may take. There is no default: an omitted setting is off.
+// integer, the bounds the server can technically support, for a string, the
+// values it may take, or for an array, how much it may hold. There is no
+// default: an omitted setting is off.
 type Setting struct {
 	Type    SettingType `json:"type"`
 	Minimum *int64      `json:"minimum,omitempty"`
@@ -59,6 +64,13 @@ type Setting struct {
 	// must have one: the longest value bounds what the cost estimator assumes
 	// a string costs, which a free-form string could exceed.
 	Enum []string `json:"enum,omitempty"`
+	// MaxItems and MaxLength bound an array setting, which must have both:
+	// how many strings it may hold, and how many bytes each may have. An
+	// array is where an instance names things the server cannot list in
+	// advance, such as hosts, so its strings are free-form and these bounds
+	// are what keeps a rule over them within its cost estimate.
+	MaxItems  *int64 `json:"max_items,omitempty"`
+	MaxLength *int64 `json:"max_length,omitempty"`
 }
 
 // SettingType is the JSON type of a setting.
@@ -68,13 +80,17 @@ const (
 	SettingTypeInteger SettingType = "integer"
 	SettingTypeBoolean SettingType = "boolean"
 	SettingTypeString  SettingType = "string"
+	// SettingTypeArray is a list of distinct strings, bounded by the
+	// setting's MaxItems and MaxLength. An empty list is a value: a rule
+	// that asks whether something is in it then holds for nothing.
+	SettingTypeArray SettingType = "array"
 )
 
 // Rule is one named boolean CEL expression.
 //
-// A rule in [Template.Rules] reads exactly one setting and carries that
-// setting's name, so the name is at once the rule, the setting, the key of a
-// violation and the key of a constraint. [New] enforces it.
+// A rule in [Template.Rules] reads exactly one setting, whose value a
+// violation and a constraint hold under the rule's name. The rule's name
+// need not be the setting's name (ADR 066). [New] enforces the one setting.
 type Rule struct {
 	Name       string `json:"name"`
 	Expression string `json:"expression"`
@@ -170,14 +186,14 @@ func ParseTemplate(data []byte) (*Template, error) {
 		return nil, fmt.Errorf("policy template: %w", err)
 	}
 	if err := t.validate(); err != nil {
-		return nil, fmt.Errorf("policy template %q: %w", t.Operation, err)
+		return nil, fmt.Errorf("policy template %q: %w", t.Name, err)
 	}
 	return &t, nil
 }
 
 func (t *Template) validate() error {
-	if !operationName.MatchString(t.Operation) {
-		return fmt.Errorf("operation %q: must be dotted snake_case segments, area.resource.verb", t.Operation)
+	if !policyName.MatchString(t.Name) {
+		return fmt.Errorf("policy %q: must be a snake_case name without dots", t.Name)
 	}
 	for name, setting := range t.Config {
 		if !publicName.MatchString(name) {
@@ -187,6 +203,18 @@ func (t *Template) validate() error {
 		case SettingTypeInteger, SettingTypeBoolean:
 			if len(setting.Enum) > 0 {
 				return fmt.Errorf("setting %q: enum only applies to strings", name)
+			}
+		case SettingTypeArray:
+			if len(setting.Enum) > 0 {
+				return fmt.Errorf("setting %q: enum only applies to strings", name)
+			}
+			// Without both bounds the list, or a string in it, could be
+			// larger than the cost estimate of the rule that reads it.
+			if setting.MaxItems == nil || setting.MaxLength == nil {
+				return fmt.Errorf("setting %q: an array setting needs max_items and max_length", name)
+			}
+			if *setting.MaxItems < 1 || *setting.MaxLength < 1 {
+				return fmt.Errorf("setting %q: max_items and max_length must be at least 1", name)
 			}
 		case SettingTypeString:
 			// A free-form string has no size the cost estimator could bound a
@@ -209,6 +237,9 @@ func (t *Template) validate() error {
 		}
 		if setting.Type != SettingTypeInteger && (setting.Minimum != nil || setting.Maximum != nil) {
 			return fmt.Errorf("setting %q: bounds only apply to integers", name)
+		}
+		if setting.Type != SettingTypeArray && (setting.MaxItems != nil || setting.MaxLength != nil) {
+			return fmt.Errorf("setting %q: max_items and max_length only apply to arrays", name)
 		}
 		if setting.Minimum != nil && setting.Maximum != nil && *setting.Minimum > *setting.Maximum {
 			return fmt.Errorf("setting %q: minimum %d is above maximum %d", name, *setting.Minimum, *setting.Maximum)
@@ -235,6 +266,30 @@ func (t *Template) validate() error {
 			}
 		}
 	}
+	// A rule no operation lists would never run, and its setting would be
+	// one an instance sets to no effect.
+	listed := make(map[string]struct{}, len(t.Rules))
+	for operation, names := range t.Operations {
+		if !operationName.MatchString(operation) {
+			return fmt.Errorf("operation %q: must be dot-separated snake_case", operation)
+		}
+		// Once an operation evaluates only its list, an empty one would
+		// allow every request.
+		if len(names) == 0 {
+			return fmt.Errorf("operation %q: must list at least one rule", operation)
+		}
+		for _, name := range names {
+			if !slices.ContainsFunc(t.Rules, func(r Rule) bool { return r.Name == name }) {
+				return fmt.Errorf("operation %q: %q is not a rule", operation, name)
+			}
+			listed[name] = struct{}{}
+		}
+	}
+	for _, rule := range t.Rules {
+		if _, ok := listed[rule.Name]; !ok {
+			return fmt.Errorf("rule %q: no operation lists it", rule.Name)
+		}
+	}
 	leaves, err := t.Context.leaves()
 	if err != nil {
 		return err
@@ -248,10 +303,13 @@ func (t *Template) validate() error {
 }
 
 // operationName is the shape of an operation: dot-separated snake_case
-// segments named after the event it precedes (`auth.check`,
-// `auth.factor.password.set`). It is the instance file name and the wire
-// discriminator.
+// (ADR 066, Naming an operation).
 var operationName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
+
+// policyName is the shape of a policy name: snake_case without dots, so it
+// cannot be read as an operation name (ADR 066). It is the instance file name
+// and the wire discriminator.
+var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // publicName is the shape of a setting or rule name. Both reach clients as
 // keys of violations and constraints and as the suffix of login text keys,
@@ -280,9 +338,9 @@ func embeddedTemplates() ([]*Template, error) {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
 		// The catalog index and the instance file name both rely on the
-		// file being named after its operation.
-		if want := t.Operation + ".json"; entry.Name() != want {
-			return nil, fmt.Errorf("%s: declares operation %q, so the file must be named %s", entry.Name(), t.Operation, want)
+		// file being named after its policy.
+		if want := t.Name + ".json"; entry.Name() != want {
+			return nil, fmt.Errorf("%s: declares policy %q, so the file must be named %s", entry.Name(), t.Name, want)
 		}
 		out = append(out, t)
 	}
@@ -302,7 +360,17 @@ func (t *Template) clone() *Template {
 			setting.Maximum = new(*setting.Maximum)
 		}
 		setting.Enum = slices.Clone(setting.Enum)
+		if setting.MaxItems != nil {
+			setting.MaxItems = new(*setting.MaxItems)
+		}
+		if setting.MaxLength != nil {
+			setting.MaxLength = new(*setting.MaxLength)
+		}
 		out.Config[name] = setting
+	}
+	out.Operations = make(map[string][]string, len(t.Operations))
+	for operation, names := range t.Operations {
+		out.Operations[operation] = slices.Clone(names)
 	}
 	out.ConfigRules = slices.Clone(t.ConfigRules)
 	out.Rules = slices.Clone(t.Rules)
@@ -322,14 +390,14 @@ func (c ContextSchema) clone() ContextSchema {
 
 // checkTemplateKeys requires the struct-backed keys of a template to be
 // spelled exactly. encoding/json matches field names without case, so
-// DisallowUnknownFields alone accepts "Operation" or "Maximum". The context
+// DisallowUnknownFields alone accepts "Policy" or "Maximum". The context
 // schema is a plain map and needs no check.
 func checkTemplateKeys(data []byte) error {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	if err := exactKeys("template", doc, "operation", "config", "config_rules", "context", "rules"); err != nil {
+	if err := exactKeys("template", doc, "policy", "operations", "config", "config_rules", "context", "rules"); err != nil {
 		return err
 	}
 	if raw, ok := doc["config"]; ok {
@@ -338,7 +406,7 @@ func checkTemplateKeys(data []byte) error {
 			return fmt.Errorf("config: %w", err)
 		}
 		for name, setting := range settings {
-			if err := exactKeys(fmt.Sprintf("setting %q", name), setting, "type", "minimum", "maximum", "enum"); err != nil {
+			if err := exactKeys(fmt.Sprintf("setting %q", name), setting, "type", "minimum", "maximum", "enum", "max_items", "max_length"); err != nil {
 				return err
 			}
 		}

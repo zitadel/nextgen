@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -47,7 +48,7 @@ func newFixture(tb testing.TB) fixture {
 	require.NoError(tb, err)
 	signingKeys, err := cache.NewMeteredLRU[service.SigningKeyCacheKey, domain.SigningKey](cache.NameSigningKey, 8)
 	require.NoError(tb, err)
-	keys := service.NewKeyService(harness.EnsureServiceDB(tb), *harness.EnsureMasterKey(tb), crypters, signingKeys)
+	keys := service.NewKeyService(harness.EnsureServiceDB(tb), *harness.EnsureMasterKey(tb), crypters, signingKeys, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
 	secret, err := service.NewTokenService(keys, harness.EnsureServiceDB(tb)).GenerateJWE(ctx, project.Token())
 	require.NoError(tb, err)
 
@@ -84,6 +85,13 @@ func child(t *testing.T, spans tracetest.SpanStubs, parent tracetest.SpanStub, n
 // ones ogen sets on the server span. A new key needs a decision first.
 var allowedAttributes = map[attribute.Key]bool{
 	"db.system.name": true,
+	// The database name, from which tracing backends infer the database.
+	"db.namespace": true,
+	// The Postgres host and port, which tell the clusters of databases with
+	// the same name apart (Datadog: peer.hostname). Infrastructure names,
+	// never user values.
+	"server.address": true,
+	"server.port":    true,
 	// The verb of a pgx query, the one piece of a statement a span carries.
 	"db.operation.name": true,
 	"error.type":        true,
@@ -193,7 +201,7 @@ func TestAuthenticatedRequestTrace(t *testing.T) {
 	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{UserID: "user_does-not-exist"})
 	require.NoError(t, err)
 	require.IsType(t, &api.UpdateUserNotFound{}, resp)
-	notFound := resp.(*api.UpdateUserNotFound)
+	notFound := resp.(*api.UpdateUserNotFound).UserNotFound
 	require.NotEmpty(t, notFound.Message)
 	spans = spanExporter.GetSpans()
 	server = child(t, spans, tracetest.SpanStub{}, "UpdateUser")

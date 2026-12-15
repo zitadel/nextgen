@@ -1,6 +1,8 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { configureZitadel } from "@zitadel/api/config";
+import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { applySession } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
@@ -8,110 +10,82 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
 /**
  * Real-browser checks for `<zitadel-logout>`. Outside-click + Escape close
  * behaviour and focus restoration depend on a real platform; the unit spec
- * covers identity fetching, template-slot mode, and aria attributes.
+ * covers identity fetching, template-slot mode, the sign-out requests and aria
+ * attributes.
  *
- * Network calls go through the typed `revokeMySession` operation in
- * `@zitadel/api` (`DELETE /sessions/me`). We swap `globalThis.fetch` for a
- * lightweight stub (rather than running `msw/browser`) because vitest's
- * browser provider does not register a service worker out of the box. The
- * one-shot `GET /sessions/me` identity fetch runs against the unreachable
- * `API_BASE` and fails silently, which is fine — these tests don't assert
- * identity.
+ * The api-mock answers `GET /sessions/me` through `msw/browser` with a seeded
+ * signed-in session, since the element renders only for a signed-in visitor.
  */
-const API_BASE = "https://logout.test.invalid";
+/**
+ * The project the element is configured with and the seeded session belongs to.
+ */
+const PROJECT_ID = "proj_demo";
 
-beforeAll(() => {
-  configureZitadel({ proxyPath: API_BASE, projectId: "test" });
+beforeEach(() => {
+  _resetConfigForTesting();
+  applySession({
+    project_id: PROJECT_ID,
+    user_id: "user_test",
+  });
+  const logout = document.createElement("zitadel-logout");
+  logout.project = configureZitadel({
+    proxyPath: "/__nextgen",
+    projectId: PROJECT_ID,
+  });
+  document.body.appendChild(logout);
 });
 
-function shadowQuery<T extends Element>(host: Element, selector: string): T {
-  const root = host.shadowRoot;
-  if (!root) {
-    throw new Error(`shadowQuery: ${host.tagName} has no shadow root`);
-  }
-  const found = root.querySelector<T>(selector);
-  if (!found) {
-    throw new Error(`shadowQuery: no element matched ${selector}`);
-  }
-  return found;
-}
+afterEach(() => {
+  document.querySelector("zitadel-logout")?.remove();
+});
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 1500): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
+/**
+ * The element under test.
+ *
+ * @returns The mounted `<zitadel-logout>`.
+ */
+const logout = (): ZitadelLogout => document.querySelector("zitadel-logout") as ZitadelLogout;
+
+/**
+ * The avatar trigger, found by its accessible name, which reads "Open" or
+ * "Close user menu" with the menu state.
+ *
+ * @returns A locator for the trigger button.
+ */
+const trigger = () => page.getByRole("button", { name: /user menu/i });
+
+/**
+ * The menu the trigger opens, found by its accessible name.
+ *
+ * @returns A locator for the menu dialog.
+ */
+const menu = () => page.getByRole("dialog", { name: "User menu" });
+
+/**
+ * The menu's Sign out button, found by its accessible name.
+ *
+ * @returns A locator for the Sign out button.
+ */
+const signOut = () => page.getByRole("button", { name: "Sign out" });
 
 describe("<zitadel-logout> open/close (chromium)", () => {
-  let host: HTMLDivElement;
-  let originalFetch: typeof fetch;
-
-  beforeEach(() => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    originalFetch = globalThis.fetch;
-  });
-
-  afterEach(() => {
-    host.remove();
-    globalThis.fetch = originalFetch;
-  });
-
-  async function mount(): Promise<ZitadelLogout> {
-    host.innerHTML = `<zitadel-logout></zitadel-logout>`;
-    const element = host.querySelector("zitadel-logout") as ZitadelLogout;
-    await waitFor(() => element.shadowRoot?.querySelector(".trigger"));
-    return element;
-  }
-
   it("closes when a click lands outside the element", async () => {
-    const element = await mount();
-    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
-    trigger.click();
-    await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".dropdown")).toBeTruthy();
+    await expect.element(trigger()).toBeVisible();
+    await trigger().click();
+    await expect.element(menu()).toBeVisible();
 
     document.body.click();
-    await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".dropdown")).toBeNull();
+    await expect.element(menu()).not.toBeInTheDocument();
   });
 
   it("closes on Escape and returns focus to the trigger", async () => {
-    const element = await mount();
-    const trigger = shadowQuery<HTMLButtonElement>(element, ".trigger");
-    trigger.click();
-    await element.updateComplete;
+    await expect.element(trigger()).toBeVisible();
+    await trigger().click();
+    await userEvent.tab();
+    expect(logout().shadowRoot?.activeElement).toBe(signOut().element());
 
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".dropdown")).toBeNull();
-    expect(element.shadowRoot?.activeElement).toBe(trigger);
-  });
-
-  it("calls DELETE /sessions/me with credentials and the session's CSRF token", async () => {
-    const element = await mount();
-    const fetchMock = vi.fn(async (url: string) =>
-      String(url).includes("/sessions/me/csrf")
-        ? Response.json({ csrf_token: "csrf_test" })
-        : new Response(null, { status: 204 }),
-    );
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-    element.postSignOutUrl = "";
-
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await waitFor(() => (fetchMock.mock.calls.length > 1 ? fetchMock : null));
-    const [tokenUrl] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(String(tokenUrl).startsWith(`${API_BASE}/api/v1/sessions/me/csrf`)).toBe(true);
-    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
-    expect(String(url).startsWith(`${API_BASE}/api/v1/sessions/me`)).toBe(true);
-    expect(init.method).toBe("DELETE");
-    expect(init.credentials).toBe("include");
-    expect(new Headers(init.headers).get("X-Zitadel-CSRF")).toBe("csrf_test");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(menu()).not.toBeInTheDocument();
+    expect(logout().shadowRoot?.activeElement).toBe(trigger().element());
   });
 });

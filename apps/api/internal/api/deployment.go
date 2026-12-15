@@ -153,7 +153,9 @@ func (h *Handler) ListDeployments(ctx context.Context, params api.ListDeployment
 	// for its expands): a session that reads the project reads its releases.
 	scopeCtx, _ := GetScopeContext(ctx)
 	sessionReads := projectWide && scopeCtx.PrincipalType == domain.AuthzPrincipalTypeUser
-	if includeReleases && !sessionReads {
+	// A token issued for the person still needs the scope: its ceiling is
+	// not lifted by what they may read.
+	if includeReleases && (!sessionReads || !withinCeiling(ctx, "release.read")) {
 		if err := requireReleaseRead(ctx); err != nil {
 			return nil, err
 		}

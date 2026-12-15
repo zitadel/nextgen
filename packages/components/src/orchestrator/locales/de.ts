@@ -20,6 +20,9 @@ export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Anmelden",
   "identifier.description": "Gib deine E-Mail-Adresse ein, um fortzufahren",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "Weiter zu {client}",
   "identifier.description.custom_identifier": "Gib deine Daten ein, um fortzufahren",
   "identifier.field.email": "E-Mail",
   "identifier.field.email.placeholder": "du@beispiel.de",
@@ -43,6 +46,7 @@ export const de: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Konto erstellen",
   "choose-register.description": "Wähle, wie du dich registrieren möchtest",
+  "choose-register.description.client": "Weiter zu {client}",
   "choose-register.action.register-with-password": "Mit Passwort registrieren",
   "choose-register.action.register-with-passkey": "Mit Passkey registrieren",
 
@@ -101,6 +105,46 @@ export const de: Locale = {
   "done.title": "Du bist angemeldet",
   "done.description": "",
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Step: consent (inserted by the server before it answers an OAuth client
+  // that is not the project's own). `{client}` is the client's name, which the
+  // page fills in whatever a template passes to the title. A scope's line
+  // is `consent.scope.<scope>`, and its group's name `consent.group.<group>`;
+  // without one the scope or the group itself is shown. Each API defines its
+  // own scopes, so their lines come from the app that asks for consent to it
+  // (its `locales`), not from here.
+  // ═══════════════════════════════════════════════════════════════════════════
+  "consent.title": "{client} autorisieren",
+  "consent.description":
+    "Diese App möchte in deinem Namen handeln. Prüfe, wer anfragt, bevor du zustimmst.",
+  "consent.client": "App",
+  "consent.document": "Name veröffentlicht von",
+  "consent.redirect": "Leitet dich zurück zu",
+  "consent.loopback_warning":
+    "Das geht an ein Programm auf deinem Gerät. Jedes Programm darauf kann den Namen dieser App verwenden. Erlaube es nur, wenn du diese Anmeldung selbst gestartet hast.",
+  "consent.resource": "Fragt Zugriff an auf",
+  "consent.scopes": "Berechtigungen",
+  "consent.no_scopes": "Nichts außer dich anzumelden.",
+  "consent.access.read": "Ansehen",
+  "consent.access.change": "Erstellen und ändern",
+  "consent.access.delete": "Löschen",
+  "consent.count": "{granted} von {requested}",
+  "consent.details": "Details anzeigen",
+  "consent.required": "Wähle mindestens eine Berechtigung, um zu erlauben, oder lehne ab.",
+  "consent.offline_hint":
+    "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",
+  "consent.scope.offline_access": "Verbunden bleiben, bis deine Sitzung endet",
+  "consent.action.accept": "Zulassen",
+  "consent.action.deny": "Ablehnen",
+  // Shown when the sign-in page was opened for an OAuth request that has
+  // ended or belongs to another browser (`flow.auth_request_invalid`).
+  // The server refused an allow that grants none of the API's scopes
+  // (`flow.consent_scopes_invalid`); the consent step stays.
+  "error.consent_scopes_invalid":
+    "Die App braucht mindestens eine der Berechtigungen, um die sie bittet. Wähle eine aus oder lehne ab.",
+  "error.auth_request_invalid":
+    "Diese Anmeldeanfrage ist abgelaufen oder wurde in einem anderen Browser geöffnet. Geh zurück zur App und starte erneut.",
+
   // --- Step-Name-Aliase für den Standard-Login-Flow ---
   "password.title": "Anmelden",
   "password.description": "Gib dein Passwort ein",
@@ -115,6 +159,7 @@ export const de: Locale = {
   "register.title": "Konto erstellen",
   // Leer per Design — die Registrierungskarte hat keine Unterzeile.
   "register.description": "Gib deine Daten ein, um loszulegen",
+  "register.description.client": "Weiter zu {client}",
   "register.field.email": "E-Mail",
   "register.field.email.placeholder": "du@beispiel.de",
   "register.field.password": "Passwort",
@@ -146,6 +191,20 @@ export const de: Locale = {
   "passkey-first.description": "Verwende deinen Passkey, um fortzufahren",
   "passkey-first.action.passkey": "Weiter mit Passkey",
   "passkey-first.action.email_fallback": "Auf andere Weise anmelden",
+
+  // --- Step: passkey (nach dem Passwort im Preset password-passkey) ---
+  "passkey.title": "Weiter mit Passkey",
+  "passkey.description": "Verwende deinen Passkey oder erstelle einen für dieses Konto",
+  "passkey.action.passkey": "Passkey verwenden",
+  "passkey.action.passkey_register": "Passkey erstellen",
+  "passkey.action.skip": "Jetzt überspringen",
+
+  // --- Step: register-passkey (nach dem Passwort bei der Registrierung) ---
+  "register-passkey.title": "Passkey einrichten",
+  "register-passkey.description":
+    "Melde dich nächstes Mal schneller mit einem Passkey auf diesem Gerät an",
+  "register-passkey.action.passkey_register": "Passkey erstellen",
+  "register-passkey.action.skip": "Jetzt überspringen",
 
   // --- Passwort-Wiederherstellung ---
   "recover.title": "E-Mail prüfen",
@@ -183,7 +242,7 @@ export const de: Locale = {
   "passkey.pending.status": "Warten auf deinen Passkey…",
 
   // --- Passkey-Fehler ---
-  "error.passkey_cancelled": "Die Passkey-Abfrage wurde vorzeitig geschlossen.",
+  "error.passkey_cancelled": "Passkey-Authentifizierung fehlgeschlagen.",
   "error.passkey_timeout": "Die Passkey-Anfrage hat zu lange gedauert. Bitte versuche es erneut.",
   "error.passkey_not_registered":
     "Dieser Passkey ist nicht registriert. Bitte melde dich auf andere Weise an.",
@@ -197,6 +256,8 @@ export const de: Locale = {
     "Für diese Anmeldung gibt es kein Konto, und mit diesem Anbieter können keine neuen Konten erstellt werden.",
   "error.flow_restart_required":
     "Ihre Anmeldung konnte nicht fortgesetzt werden. Bitte beginnen Sie erneut.",
+  "error.flow_cookie_missing":
+    "Ihre Anmeldung konnte nicht fortgesetzt werden, weil dieser Browser das Anmelde-Cookie nicht gesendet hat. Laden Sie die Seite neu oder öffnen Sie die Anmeldeseite in einem eigenen Tab. Wenn das weiterhin passiert, erlauben Sie Cookies für diese Website.",
   "error.passkey_registration_invalid":
     "Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.",
   "error.sso_user_schema_mismatch":
@@ -246,11 +307,14 @@ export const de: Locale = {
   "error.field_min_length": "{0} ist zu kurz.",
   "error.field_max_length": "{0} ist zu lang.",
   "error.field_min_length_value": "{0} muss mindestens {1} Zeichen lang sein.",
+  "error.field_min_length_value.one": "{0} muss mindestens {1} Zeichen lang sein.",
   "error.field_max_length_value": "{0} darf höchstens {1} Zeichen lang sein.",
+  "error.field_max_length_value.one": "{0} darf höchstens {1} Zeichen lang sein.",
   "error.field_invalid": "Bitte überprüfe {0}.",
 
   // --- Feldhinweise aus Validierungsregeln ({0} = Grenzwert der Regel) ---
   "hint.field_min_length": "Mindestens {0} Zeichen.",
+  "hint.field_min_length.one": "Mindestens {0} Zeichen.",
 
   // --- Formular-Alerts ---
   "error.sign_in_server.title": "Anmeldung konnte nicht abgeschlossen werden.",

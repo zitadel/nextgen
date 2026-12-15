@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -52,7 +52,7 @@ func TestAuthzResolver_Home(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		check := func(t *testing.T, params domain.AuthzCheckParams) (bool, bool) {
 			t.Helper()
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), params)
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), params)
 			require.NoError(t, err)
 			return allowed, foothold
 		}

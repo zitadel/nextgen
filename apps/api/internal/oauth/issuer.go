@@ -8,6 +8,7 @@ import (
 
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
@@ -37,6 +38,12 @@ type Admission interface {
 	Admit(ctx context.Context, projectID, origin string) error
 }
 
+// contextAdmission is an optional extension of Admission that also returns a
+// context carrying the admitted project for reuse by downstream resolution.
+type contextAdmission interface {
+	AdmitContext(ctx context.Context, projectID, origin string) (context.Context, error)
+}
+
 // Settings are the OAuth settings of an issuer's project, with the
 // deployment and release they were read from, so a flow the issuer opens
 // keeps reading that release.
@@ -49,6 +56,15 @@ type Settings struct {
 // SettingsSource reads the OAuth settings that apply to an issuer.
 type SettingsSource interface {
 	Get(ctx context.Context, issuer Issuer) (Settings, error)
+}
+
+// PrimarySettings is what a SettingsSource may also answer: the OAuth
+// settings of a project's newest primary deployment. The back channel is
+// under the server's own base, which is no customer project's issuer, so a
+// revocation whose token names no deployment authenticates a declared client
+// through this one.
+type PrimarySettings interface {
+	Primary(ctx context.Context, projectID string) (Settings, error)
 }
 
 // issuerKey is the context key of the issuerState withIssuer records.
@@ -93,10 +109,18 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 		var state issuerState
 		state.issuer, state.err = s.deriveIssuer(r, op.TenantFromContext(ctx))
 		if state.err == nil {
-			state.err = s.admission.Admit(ctx, state.issuer.ProjectID, state.issuer.Origin())
+			if ca, ok := s.admission.(contextAdmission); ok {
+				ctx, state.err = ca.AdmitContext(ctx, state.issuer.ProjectID, state.issuer.Origin())
+			} else {
+				state.err = s.admission.Admit(ctx, state.issuer.ProjectID, state.issuer.Origin())
+			}
 		}
 		if state.err == nil {
 			ctx = op.ContextWithIssuer(ctx, state.issuer.URL.String())
+			// The project admitted the request, so its request.api names it
+			// (ADR 048 §5). An issuer the project does not admit records none:
+			// anyone can make up a project ID.
+			audit.BindPublicRequest(ctx, state.issuer.ProjectID, "", "")
 		} else {
 			state.issuer = Issuer{}
 		}
@@ -104,24 +128,16 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 	})
 }
 
-// deriveIssuer builds the issuer of a request to tenant. The empty tenant
-// is the platform project's issuer, only when a platform project is
-// configured; any other tenant must be a project ID. A project's URL is the
-// one the client fetched: the forwarded origin, normalized, the forwarded
-// prefix and Prefix, then the project ID. The platform project's own ID is
-// no tenant, because its issuer is Prefix itself.
+// deriveIssuer builds the issuer of a request to tenant, for the project
+// tenantProject finds. A project's URL is the one the client fetched: the
+// forwarded origin, normalized, the forwarded prefix and Prefix, then the
+// project ID.
 func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
-	issuer := Issuer{ProjectID: tenant}
-	switch {
-	case tenant == "":
-		if !s.platformEnabled {
-			return Issuer{}, domain.ErrProjectNotFound()
-		}
-		issuer.ProjectID = domain.PlatformProjectID
-		issuer.Platform = true
-	case tenant == domain.PlatformProjectID, !domain.PrefixProject.Matches(tenant):
-		return Issuer{}, domain.ErrProjectNotFound()
+	projectID, platform, err := tenantProject(tenant, s.platformEnabled)
+	if err != nil {
+		return Issuer{}, err
 	}
+	issuer := Issuer{ProjectID: projectID, Platform: platform}
 	origin, err := domain.NormalizeOrigin(httputil.ForwardedOrigin(r))
 	if err != nil {
 		return Issuer{}, err
@@ -146,6 +162,24 @@ func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
 	return issuer, nil
 }
 
+// tenantProject is the project a request to tenant is for. The empty tenant
+// is the platform project, only when a platform project is configured; any
+// other tenant must be a project ID that every dialect can store, so a
+// malformed one is refused before it reaches the database. The platform
+// project's own ID is no tenant, because its issuer is Prefix itself.
+func tenantProject(tenant string, platformEnabled bool) (projectID string, platform bool, err error) {
+	switch {
+	case tenant == "":
+		if !platformEnabled {
+			return "", false, domain.ErrProjectNotFound()
+		}
+		return domain.PlatformProjectID, true, nil
+	case tenant == domain.PlatformProjectID, !domain.PrefixProject.Matches(tenant), !storable(tenant):
+		return "", false, domain.ErrProjectNotFound()
+	}
+	return tenant, false, nil
+}
+
 // platformIssuer is the platform project's issuer: Prefix under the
 // server's public base, path included, whatever path the request took
 // after a proxy stripped that path. It is reached only directly at the
@@ -163,6 +197,14 @@ func (s *server) platformIssuer(r *http.Request, issuer Issuer, origin string) (
 	}
 	issuer.URL = &url.URL{Scheme: s.publicBase.Scheme, Host: s.publicBase.Host, Path: base + Prefix}
 	return issuer, nil
+}
+
+// PlatformIssuer is the platform project's issuer for a server whose public
+// base is publicBase, with its origin spelled as a browser does: the `iss`
+// of every token that issuer signs, which is what a verifier compares.
+func PlatformIssuer(publicBase *url.URL) string {
+	issuer := url.URL{Scheme: publicBase.Scheme, Host: publicBase.Host, Path: strings.TrimRight(publicBase.Path, "/") + Prefix}
+	return issuer.String()
 }
 
 // forwardedPrefix is the path prefix the client's request carried before a

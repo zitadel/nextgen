@@ -5,11 +5,11 @@ description: Change what the login asks for, in which order, and which flow an a
 
 The login flow is a file in your repository. It lists the screens the login component (`<zitadel-login>`) shows, the fields each one collects, and where each button leads. A user schema, another file, says what a user is. Edit the two, preview the change, then deploy it.
 
-You need an app set up with `zitadel setup`, and the local runtime or a project to deploy to.
+You need an app linked to a project with `project create`, and the local runtime or a project to deploy to.
 
 ## Find the files
 
-`zitadel setup` writes them into `.zitadel/`:
+`project create` writes them into `.zitadel/`:
 
 | File | What it holds |
 | --- | --- |
@@ -47,6 +47,8 @@ To make the field required, also add it to the schema's `required` list:
 A required property must be collected by some step of every flow that uses the schema. Otherwise the dry run stops with `required fields [company] in user schema are missing in the flow definition steps`: add the field to a step, or take it out of `required`.
 
 The field's label is its name made readable ("Company") until you give it one; see [Label a step you add](/docs/guides/customize-copy#label-a-step-you-add).
+
+A property's keywords pick the input the login shows: a `boolean` is a checkbox, an `enum` a dropdown, a `format` such as `email` or `date` its own input. The table under "How a property shows in the login" in `.zitadel/schemas/README.md` lists every one, and the types the login can't collect yet.
 
 ## Change the order of fields
 

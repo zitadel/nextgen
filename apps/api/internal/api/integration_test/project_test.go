@@ -1,11 +1,10 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
 import (
 	"cmp"
 	"context"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -41,16 +40,20 @@ func (stubFlowService) Resolve(_ context.Context, _ service.ResolveFlowRequest) 
 	return nil, nil
 }
 
-func (stubFlowService) Start(_ context.Context, _ service.StartFlowRequest) (flowengine.FlowStepResult, error) {
-	return flowengine.FlowStepResult{}, nil
+func (stubFlowService) AdmitAuthRequest(_ context.Context, _ service.AdmitAuthRequestInput) (*service.AdmittedAuthRequest, error) {
+	return nil, nil
 }
 
-func (stubFlowService) Submit(_ context.Context, _ service.SubmitFlowRequest) (flowengine.FlowStepResult, error) {
-	return flowengine.FlowStepResult{}, nil
+func (stubFlowService) Start(_ context.Context, _ service.StartFlowRequest) (flowengine.StepResult, error) {
+	return flowengine.StepResult{}, nil
 }
 
-func (stubFlowService) GetStep(_ context.Context, _ service.GetFlowStepRequest) (flowengine.FlowStepResult, error) {
-	return flowengine.FlowStepResult{}, nil
+func (stubFlowService) Submit(_ context.Context, _ service.SubmitFlowRequest) (flowengine.StepResult, error) {
+	return flowengine.StepResult{}, nil
+}
+
+func (stubFlowService) GetStep(_ context.Context, _ service.GetFlowStepRequest) (flowengine.StepResult, error) {
+	return flowengine.StepResult{}, nil
 }
 
 // stubAuthAttemptService satisfies [service.AuthAttemptService] while doing nothing.
@@ -193,17 +196,17 @@ func TestCreateProjectProvisionsDefaultLoginFlow(t *testing.T) {
 	// The shipped default offers no passkey: the preset does.
 	identifierStep, ok := flowDef.FindStep("identifier")
 	require.True(t, ok)
-	assert.NotContains(t, actionNames(identifierStep.Actions), flowengine.FlowActionPasskey)
+	assert.NotContains(t, actionNames(identifierStep.Actions), flowengine.ActionPasskey)
 
 	passwordStep, ok := flowDef.FindStep("password")
 	require.True(t, ok)
 	assert.Equal(t, []domain.Field{"x-auth-methods#password"}, passwordStep.Fields)
-	assert.NotContains(t, actionNames(passwordStep.Actions), flowengine.FlowActionPasskey)
+	assert.NotContains(t, actionNames(passwordStep.Actions), flowengine.ActionPasskey)
 
 	registerStep, ok := flowDef.FindStep("register")
 	require.True(t, ok)
 	assert.Equal(t, []domain.Field{"email"}, registerStep.Fields)
-	assert.NotContains(t, actionNames(registerStep.Actions), flowengine.FlowActionPasskeyRegister)
+	assert.NotContains(t, actionNames(registerStep.Actions), flowengine.ActionPasskeyRegister)
 
 	registerPasswordStep, ok := flowDef.FindStep("register-password")
 	require.True(t, ok)
@@ -212,7 +215,7 @@ func TestCreateProjectProvisionsDefaultLoginFlow(t *testing.T) {
 	assert.Equal(t, domain.FlowOnSuccessCreateUser, *registerPasswordStep.OnSuccess)
 	// Registration completes directly — no passkey upsell step; passkey
 	// registration is offered up front on the register step instead.
-	assert.Equal(t, "done", registerPasswordStep.Transitions[flowengine.FlowActionSubmit].Target)
+	assert.Equal(t, "done", registerPasswordStep.Transitions[flowengine.ActionSubmit].Target)
 
 	_, ok = flowDef.FindStep("passkey-upsell")
 	assert.False(t, ok)
@@ -290,7 +293,7 @@ func TestGetProject(t *testing.T) {
 		{
 			name:      "not found",
 			projectID: "does_not_exist",
-			want:      &api.GetProjectNotFound{Code: api.ErrorCode(notFound.Code), Message: notFound.Message},
+			want:      &api.GetProjectNotFound{Type: api.ProjNotFoundGetProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
 		},
 	}
 
@@ -359,10 +362,9 @@ func TestProjectSessionCaller(t *testing.T) {
 
 		patchResp, err := viewer.UpdateProject(t.Context(), &api.PatchProjectRequest{Name: api.NewOptNilString("viewer rename")}, api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.UpdateProjectErrorResponseStatusCode{}, patchResp, helpers.MustMarshal(t, patchResp))
-		denied := patchResp.(*api.UpdateProjectErrorResponseStatusCode)
-		assert.Equal(t, http.StatusForbidden, denied.StatusCode)
-		assert.Equal(t, api.UpdateProjectErrorResponseType(domain.ErrProjectPermissionDenied().Code), denied.Response.Type)
+		require.IsType(t, &api.UpdateProjectForbidden{}, patchResp, helpers.MustMarshal(t, patchResp))
+		denied := patchResp.(*api.UpdateProjectForbidden)
+		assert.Equal(t, api.UpdateProjectForbiddenType(domain.ErrProjectPermissionDenied().Code), denied.Type)
 	})
 
 	t.Run("no foothold is not found", func(t *testing.T) {
@@ -374,7 +376,7 @@ func TestProjectSessionCaller(t *testing.T) {
 		notFound := domain.ErrProjectNotFound()
 		resp, err := stranger.GetProject(t.Context(), params)
 		require.NoError(t, err)
-		assertProjectResponse(t, &api.GetProjectNotFound{Code: api.ErrorCode(notFound.Code), Message: notFound.Message}, resp)
+		assertProjectResponse(t, &api.GetProjectNotFound{Type: api.ProjNotFoundGetProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}}, resp)
 
 		patchResp, err := stranger.UpdateProject(t.Context(), &api.PatchProjectRequest{Name: api.NewOptNilString("taken")}, api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
@@ -424,29 +426,29 @@ func TestPatchProject(t *testing.T) {
 		{
 			name: "absent name",
 			req:  &api.PatchProjectRequest{},
-			want: &api.UpdateProjectBadRequest{Code: api.ErrorCode(nameInvalid.Code), Message: nameInvalid.Message},
+			want: &api.UpdateProjectBadRequest{Type: api.ProjNameInvalidUpdateProjectBadRequest, ProjNameInvalid: api.ProjNameInvalid{Code: nameInvalid.Code, Message: nameInvalid.Message}},
 		},
 		{
 			name: "null name",
 			req:  &api.PatchProjectRequest{Name: api.OptNilString{Set: true, Null: true}},
-			want: &api.UpdateProjectBadRequest{Code: api.ErrorCode(nameInvalid.Code), Message: nameInvalid.Message},
+			want: &api.UpdateProjectBadRequest{Type: api.ProjNameInvalidUpdateProjectBadRequest, ProjNameInvalid: api.ProjNameInvalid{Code: nameInvalid.Code, Message: nameInvalid.Message}},
 		},
 		{
 			name: "empty name",
 			req:  &api.PatchProjectRequest{Name: api.NewOptNilString("")},
-			want: &api.UpdateProjectBadRequest{Code: api.ErrorCode(nameInvalid.Code), Message: nameInvalid.Message},
+			want: &api.UpdateProjectBadRequest{Type: api.ProjNameInvalidUpdateProjectBadRequest, ProjNameInvalid: api.ProjNameInvalid{Code: nameInvalid.Code, Message: nameInvalid.Message}},
 		},
 		{
 			name:      "nonexistent project",
 			projectID: "does_not_exist",
 			req:       validRenameTo,
-			want:      &api.UpdateProjectNotFound{Code: api.ErrorCode(notFound.Code), Message: notFound.Message},
+			want:      &api.UpdateProjectNotFound{Type: api.ProjNotFoundUpdateProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
 		},
 		{
 			name:      "foreign project",
 			projectID: api.ProjectID(foreign.ID),
 			req:       validRenameTo,
-			want:      &api.UpdateProjectNotFound{Code: api.ErrorCode(notFound.Code), Message: notFound.Message},
+			want:      &api.UpdateProjectNotFound{Type: api.ProjNotFoundUpdateProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
 		},
 	}
 
@@ -568,7 +570,7 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 				require.NoError(t, err)
 				bad, ok := got.(*api.UpdateProjectBadRequest)
 				require.True(t, ok, helpers.MustMarshal(t, got))
-				assert.Equal(t, api.ErrorCode(invalid.Code), bad.Code)
+				assert.Equal(t, invalid.Code, string(bad.Type))
 			})
 		}
 	})
@@ -715,11 +717,14 @@ func TestQueryProjects(t *testing.T) {
 
 	badRequest := func(details string) *api.QueryProjectsBadRequest {
 		return &api.QueryProjectsBadRequest{
-			Code:    api.ErrorCode(requestInvalid.Code),
-			Message: requestInvalid.Message,
-			Details: api.NewOptErrorDetailsDetails(api.ErrorDetailsDetails{
-				"details": jx.Raw(helpers.MustMarshal(t, details)),
-			}),
+			Type: api.ReqInvalidQueryProjectsBadRequest,
+			ReqInvalid: api.ReqInvalid{
+				Code:    requestInvalid.Code,
+				Message: requestInvalid.Message,
+				Details: api.NewOptReqInvalidDetails(api.ReqInvalidDetails{
+					"details": jx.Raw(helpers.MustMarshal(t, details)),
+				}),
+			},
 		}
 	}
 
@@ -835,27 +840,22 @@ func assertProjectResponse(t *testing.T, want, got any) {
 		require.IsType(t, &api.QueryProjectsBadRequest{}, got, helpers.MustMarshal(t, got))
 		actual := got.(*api.QueryProjectsBadRequest)
 
-		assert.Equal(t, expected.Code, actual.Code)
-		assert.Equal(t, expected.Message, actual.Message)
-		assert.Equal(t, expected.Details, actual.Details)
+		assert.Equal(t, expected, actual)
 	case *api.GetProjectNotFound:
 		require.IsType(t, &api.GetProjectNotFound{}, got, helpers.MustMarshal(t, got))
 		actual := got.(*api.GetProjectNotFound)
 
-		assert.Equal(t, expected.Code, actual.Code)
-		assert.Equal(t, expected.Message, actual.Message)
+		assert.Equal(t, expected, actual)
 	case *api.UpdateProjectBadRequest:
 		require.IsType(t, &api.UpdateProjectBadRequest{}, got, helpers.MustMarshal(t, got))
 		actual := got.(*api.UpdateProjectBadRequest)
 
-		assert.Equal(t, expected.Code, actual.Code)
-		assert.Equal(t, expected.Message, actual.Message)
+		assert.Equal(t, expected, actual)
 	case *api.UpdateProjectNotFound:
 		require.IsType(t, &api.UpdateProjectNotFound{}, got, helpers.MustMarshal(t, got))
 		actual := got.(*api.UpdateProjectNotFound)
 
-		assert.Equal(t, expected.Code, actual.Code)
-		assert.Equal(t, expected.Message, actual.Message)
+		assert.Equal(t, expected, actual)
 	default:
 		assert.Fail(t, "unexpected response type", helpers.MustMarshal(t, got))
 	}

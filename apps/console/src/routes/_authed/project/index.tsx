@@ -10,8 +10,9 @@ import { Settings } from "lucide-react";
 export const Route = createFileRoute("/_authed/project/")({
   // Last: the list above it is the project's contents, this is the project.
   staticData: {
+    view: "none",
     scope: "project",
-    nav: { label: "Settings", order: 10, icon: Settings },
+    nav: { label: "Settings", order: 11, icon: Settings },
   },
   beforeLoad: ({ search }) => {
     throw redirect({ to: "/project/general", search, replace: true });

@@ -15,7 +15,7 @@
  * - `flow-schema`: one flow and the user schema it pins.
  * - `project`: the whole working tree — every schema, flow and connection file.
  */
-export type Scope = "flow" | "flow-schema" | "project";
+type Scope = "flow" | "flow-schema" | "project";
 
 type RuleSpec = {
   readonly scope: Scope;
@@ -40,6 +40,7 @@ export const VALIDATION_RULES = {
   "schema/required-fields": { scope: "flow-schema", goRef: "validateRequiredUserSchemaFields" },
   "schema/fields-resolve": { scope: "flow-schema", goRef: "resolveAllStepFields" },
   "schema/passkey-actions": { scope: "flow-schema", goRef: "validatePasskeyActionsEnabled" },
+  "sso/flow-enables-sso": { scope: "flow-schema", goRef: "validateSSOProvidersEnabled" },
   "schema/on-success-manifest": { scope: "flow-schema", goRef: "validateOnSuccessManifests" },
   "warn/password-without-identifier": { scope: "flow-schema", goRef: null },
   "warn/login-without-credential": { scope: "flow-schema", goRef: null },
@@ -47,7 +48,6 @@ export const VALIDATION_RULES = {
   // SSO across schemas, flows and connection files. Only the CLI holds the
   // whole tree, so none has a server counterpart yet; #1014 is the server side
   // of the ones that need no more than a flow and its schema.
-  "sso/flow-enables-sso": { scope: "project", goRef: null },
   "sso/provider-id": { scope: "project", goRef: null },
   "sso/connection-resolves": { scope: "project", goRef: null },
   "sso/duplicate-slug": { scope: "project", goRef: null },
@@ -60,10 +60,10 @@ export const VALIDATION_RULES = {
   "sso/orphaned-verification-key": { scope: "project", goRef: null },
 } as const satisfies Record<string, RuleSpec>;
 
-export type RuleId = keyof typeof VALIDATION_RULES;
+type RuleId = keyof typeof VALIDATION_RULES;
 
 /** The ids of the rules whose scope is one of `S`. */
-export type RuleIdOf<S extends Scope> = {
+type RuleIdOf<S extends Scope> = {
   [K in RuleId]: (typeof VALIDATION_RULES)[K]["scope"] extends S ? K : never;
 }[RuleId];
 

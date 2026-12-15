@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { LocalMachine } from "@/lib/server";
 import type { IdpProvider, ProviderName, ProviderSelection } from "@zitadel/config/idp";
 
@@ -13,7 +14,7 @@ import type {
   PublishedCredentials,
 } from "@/lib/idp";
 import type { Admitted, CommandResult } from "@/cli/core";
-import type { Connection as RemoteConnection } from "@/cli/core/types";
+import type { Connection as RemoteConnection } from "@/cli/core";
 import type { Again, Suggest, SuggestedCommand } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import type { Questions } from "@/lib/ui";
@@ -210,9 +211,9 @@ export type EnableServices = Readonly<{
   signal: AbortSignal;
 
   /**
-   * The project's directory.
+   * The project's folder.
    */
-  cwd: string;
+  folder: Folder;
 
   /**
    * The run's environment variables.

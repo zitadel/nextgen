@@ -3,7 +3,9 @@ package zotel
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -11,6 +13,7 @@ import (
 	metricsdk "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	tracesdk "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 var (
@@ -95,4 +98,43 @@ func TestOtelMetrics_Shutdown(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A flush exports what a batching span processor and a periodic metric
+// reader hold without waiting for their cadence.
+func TestOtelMetrics_ForceFlush(t *testing.T) {
+	spans := tracetest.NewInMemoryExporter()
+	var exported atomic.Int32
+	m := &OtelMetrics{
+		tracerProvider: tracesdk.NewTracerProvider(
+			tracesdk.WithBatcher(spans, tracesdk.WithBatchTimeout(time.Hour)),
+		),
+		meterProvider: metricsdk.NewMeterProvider(
+			metricsdk.WithReader(metricsdk.NewPeriodicReader(countingExporter{exported: &exported}, metricsdk.WithInterval(time.Hour))),
+		),
+	}
+	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
+
+	_, span := m.tracerProvider.Tracer("test").Start(t.Context(), "request")
+	span.End()
+	counter, err := m.meterProvider.Meter("test").Int64Counter("requests")
+	require.NoError(t, err)
+	counter.Add(t.Context(), 1)
+	require.Empty(t, spans.GetSpans(), "the batch waits for its timeout")
+
+	require.NoError(t, m.ForceFlush(t.Context()))
+	assert.Len(t, spans.GetSpans(), 1)
+	assert.EqualValues(t, 1, exported.Load())
+
+	require.NoError(t, (&OtelMetrics{}).ForceFlush(t.Context()), "no providers, nothing to flush")
+}
+
+type countingExporter struct {
+	metricExporter
+	exported *atomic.Int32
+}
+
+func (e countingExporter) Export(context.Context, *metricdata.ResourceMetrics) error {
+	e.exported.Add(1)
+	return nil
 }

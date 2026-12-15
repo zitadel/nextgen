@@ -1,4 +1,4 @@
-import { createZitadelClient } from "@zitadel/api/client";
+import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import {
   DEFAULT_FLOW_SCHEMA_URI,
   getDefaultHumanUserSchemaBody,
@@ -31,7 +31,7 @@ export interface BootstrappedProject {
 const DEFAULT_PROJECT_NAME = "zitadel-testing";
 
 /**
- * Server-side half of `zitadel setup`, without any file scaffolding:
+ * Server-side half of `zitadel project create`, without writing any file:
  * `POST /projects` is unauthenticated and mints the projectSecret used as the
  * bearer for everything else; the schema is uploaded without `$id` so the
  * server assigns an opaque id, which the flow must then reference.
@@ -46,7 +46,7 @@ export async function bootstrapProject(
   options: BootstrapProjectOptions,
 ): Promise<BootstrappedProject> {
   const { baseUrl } = options;
-  const unauthenticated = createZitadelClient({ baseUrl });
+  const unauthenticated = createZitadelApi(new ZitadelClient({ baseUrl }));
   const project = await unauthenticated.createProject({
     name: options.projectName ?? DEFAULT_PROJECT_NAME,
     origins: (options.appOrigins?.length ? options.appOrigins : [FALLBACK_APP_ORIGIN]).map(
@@ -57,7 +57,7 @@ export async function bootstrapProject(
     ),
     seed_defaults: false,
   });
-  const client = createZitadelClient({ baseUrl, token: project.project_secret });
+  const client = createZitadelApi(new ZitadelClient({ baseUrl, token: project.project_secret }));
 
   const schemaBody = getDefaultHumanUserSchemaBody({
     preset: options.preset,

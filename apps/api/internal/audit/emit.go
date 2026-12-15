@@ -17,18 +17,30 @@ type EmitSpec struct {
 	EntityID   string
 	// UserID is the user the event concerns, whoever acted
 	// (domain.Event.UserID). Empty when it concerns none.
-	UserID    string
+	UserID string
+	// TeamID, when set, names the team the event concerns in place of the
+	// request's (domain.Event.TeamID).
+	TeamID    *string
 	Payload   any
 	SessionID *string
-	// FlowID, when set and not empty, is the event's login flow in place of
-	// the request's own. The handoff exchange sets it: a service call whose
-	// flow is the one of the attempt it consumed.
-	FlowID *string
 	// ActorID and ActorType, when set, name the event's actor in place of the
 	// request's. token_id has no override: it is always the credential the
 	// request presented.
 	ActorID   *string
 	ActorType *domain.EventActorType
+	// ClientID, when set, names the OAuth client the event belongs to in
+	// place of the request's: the client an authorization request names, or
+	// whose code or refresh token it is. The OAuth endpoints authenticate no
+	// bearer, so the request's own is empty there (ADR 048 §5).
+	ClientID string
+}
+
+// EmitSystem is [Emit] with the system as actor: configuration, not a
+// request, made the change (bootstrap, platform-operator reconcile).
+func EmitSystem(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
+	system := domain.EventActorTypeSystem
+	spec.ActorType = &system
+	return Emit(ctx, stmts, spec)
 }
 
 // Emit builds and inserts a Path B event. Empty ProjectID skips the insert
@@ -45,17 +57,20 @@ func Emit(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 		userID := spec.UserID
 		ev.UserID = &userID
 	}
+	if spec.TeamID != nil {
+		ev.TeamID = spec.TeamID
+	}
 	if spec.SessionID != nil {
 		ev.SessionID = spec.SessionID
-	}
-	if spec.FlowID != nil && *spec.FlowID != "" {
-		ev.FlowID = spec.FlowID
 	}
 	if spec.ActorID != nil {
 		ev.ActorID = spec.ActorID
 	}
 	if spec.ActorType != nil {
 		ev.ActorType = spec.ActorType
+	}
+	if spec.ClientID != "" {
+		ev.ClientID = spec.ClientID
 	}
 	ev, err := WithPayload(ev, spec.Payload)
 	if err != nil {

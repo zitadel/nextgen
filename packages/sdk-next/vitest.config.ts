@@ -1,11 +1,9 @@
+import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-// auth.ts imports "server-only", whose default entry throws to keep server
-// modules out of client bundles. Tests run outside both module graphs, so
-// substitute an empty module (see the stub for details).
 const alias = {
   "server-only": fileURLToPath(new URL("./src/__tests__/stubs/server-only.ts", import.meta.url)),
 };
@@ -23,7 +21,19 @@ function clientReferences(): Plugin {
     enforce: "post",
     transform(code) {
       if (!/^\s*["']use client["']/.test(code)) return null;
-      const names = [...code.matchAll(/^export function (\w+)/gm)].map((match) => match[1]);
+      const names = this.parse(code).body.flatMap((node) => {
+        if (node.type !== "ExportNamedDeclaration") {
+          return [];
+        }
+        if (node.declaration?.type === "FunctionDeclaration" && node.declaration.id) {
+          return [node.declaration.id.name];
+        }
+        return node.specifiers.map((specifier) => {
+          return specifier.exported.type === "Identifier"
+            ? specifier.exported.name
+            : specifier.exported.value;
+        });
+      });
       return names
         .map(
           (name) =>
@@ -34,6 +44,9 @@ function clientReferences(): Plugin {
   };
 }
 
+/** The specs that mount components in a real DOM; every other spec runs in Node. */
+const domSpecs = ["src/__tests__/components.test.tsx", "src/__tests__/useAuth.test.tsx"];
+
 export default defineConfig({
   cacheDir: ".vitest",
   test: {
@@ -41,21 +54,35 @@ export default defineConfig({
     name: "@zitadel/sdk-next",
     projects: [
       {
-        cacheDir: ".vitest/jsdom",
-        // The browser build of @lit/react binds element properties; its Node
-        // build only collects them for server rendering.
+        cacheDir: ".vitest/browser",
         resolve: { alias, conditions: ["browser"] },
         test: {
-          name: "jsdom",
+          name: "browser",
           globals: true,
-          environment: "jsdom",
-          include: ["src/**/*.{test,spec}.{ts,tsx}"],
+          setupFiles: ["src/test-setup.ts"],
+          include: [...domSpecs],
           exclude: [edgeSpecs],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+      {
+        cacheDir: ".vitest/node",
+        resolve: { alias, conditions: ["browser"] },
+        test: {
+          name: "node",
+          globals: true,
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: [edgeSpecs, ...domSpecs],
         },
       },
       // Runs the edge specs in the edge-runtime VM; see edgeProject in vitest.shared.mjs.
       edgeProject({
-        // Next's edge bundler adds both.
+        root: import.meta.dirname,
         conditions: ["react-server", "edge-light"],
         plugins: [clientReferences()],
       }),

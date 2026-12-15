@@ -1,16 +1,20 @@
-import { cleanup } from "@testing-library/vue";
-import { serveMockFlowApi } from "@zitadel/api-mock/vitest";
-import { afterEach, vi } from "vitest";
+/**
+ * The per-spec bootstrap every browser spec in this package runs.
+ *
+ * Specs get the mock Flow API from the `it` fixture of `@zitadel/api-mock/vitest-browser`, so a
+ * mounted widget talks to the same handlers the components suite and Storybook use rather than a
+ * network that is not there. It unmounts what a spec rendered, so a component cannot survive into
+ * the next spec.
+ */
+import { cleanup, configure } from "@testing-library/vue";
+import { afterEach } from "vitest";
 
-// Serves the mock Flow API (`@zitadel/api-mock`) to every spec, so a mounted
-// widget talks to the same handlers the components suite and Storybook use
-// instead of a network that is not there.
-serveMockFlowApi();
+/**
+ * A widget loads its template engine and locale on its first render, which on a cold run has taken
+ * seconds, so `waitFor` and `findBy…` allow 30 s, as `expect.poll` does in `vitest.config.ts`.
+ */
+configure({ asyncUtilTimeout: 30_000 });
 
-// Unmounts rendered components and restores stubbed globals after every spec
-// (testing-library's recommended setup-file pattern), mirroring the
-// per-framework test bootstrap the other SDKs register via `setupFiles`.
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
 });

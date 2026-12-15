@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -42,7 +42,7 @@ func TestAuthzResolver_UserStatus(t *testing.T) {
 		// requires each of them to answer want.
 		access := func(t *testing.T, params domain.AuthzCheckParams, want bool) {
 			t.Helper()
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), params)
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), params)
 			require.NoError(t, err)
 			assert.Equal(t, want, allowed, "Check allows")
 			assert.Equal(t, want, foothold, "Check foothold: a refused user answers like an unknown one")
@@ -51,7 +51,7 @@ func TestAuthzResolver_UserStatus(t *testing.T) {
 			for _, id := range []string{target, params.PrincipalID} {
 				byID := params
 				byID.ResourceID = id
-				allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), byID)
+				allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), byID)
 				require.NoError(t, err)
 				assert.Equal(t, want, allowed, "by-id Check of %s allows", id)
 				assert.Equal(t, want, foothold, "by-id Check of %s foothold", id)
@@ -150,7 +150,7 @@ func TestAuthzResolver_UserStatus(t *testing.T) {
 			ghost := "usr-ghost-" + uniqueSuffix(t)
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
 				newTestAssignment(customer, "", domain.AuthzPrincipalTypeUser, ghost, "project", "admin", domain.NewProjectAssignmentScope())))
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
 				CatalogID: catalogID, ProjectID: customer, PrincipalHomeProjectID: platform,
 				PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: ghost,
 				ObjectType: "project", Relation: "admin",
@@ -163,7 +163,7 @@ func TestAuthzResolver_UserStatus(t *testing.T) {
 		t.Run("a project secret has no user status to read", func(t *testing.T) {
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
 				newTestAssignment(customer, "", domain.AuthzPrincipalTypeSKProj, customer, "project", "admin", domain.NewProjectAssignmentScope())))
-			allowed, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
+			allowed, _, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
 				CatalogID: catalogID, ProjectID: customer, PrincipalHomeProjectID: customer,
 				PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: customer,
 				ObjectType: "project", Relation: "admin",

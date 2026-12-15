@@ -49,6 +49,12 @@ func ValidateFlowDefinition(userSchema *jsonschema.Schema, flowDefinition FlowDe
 		return nil, err
 	}
 
+	// 3c. sso_providers is step-shaped, so the per-field check never sees it
+	// either.
+	if err := validateSSOProvidersEnabled(NewSchemaReader(userSchema), flowDefinition.Steps); err != nil {
+		return nil, err
+	}
+
 	// 4. validate the graph structure: every step reachable from an initial step, no unreachable steps
 	pivotingTargets, err := validateGraph(flowDefinition)
 	if err != nil {
@@ -177,6 +183,27 @@ func validatePasskeyActionsEnabled(sr SchemaReader, steps []FlowDefinitionStep) 
 	return nil
 }
 
+// validateSSOProvidersEnabled rejects a step that offers sso_providers when
+// the user schema does not enable "sso". The flow engine offers the step's
+// providers without reading x-auth-methods.sso, so this is the only gate.
+func validateSSOProvidersEnabled(sr SchemaReader, steps []FlowDefinitionStep) error {
+	authMethods, err := sr.AuthMethods()
+	if err != nil {
+		return ErrFlowDefinitionInvalid(fmt.Sprintf("user schema: %v", err), nil)
+	}
+	if authMethods.IsEnabled("sso") {
+		return nil
+	}
+	for _, step := range steps {
+		if len(step.SSOProviders) > 0 {
+			return ErrFlowDefinitionInvalid(fmt.Sprintf(
+				`step %q: offers sso_providers but "sso" is not an enabled authentication method`,
+				step.Name), nil)
+		}
+	}
+	return nil
+}
+
 // validateRequiredUserSchemaFields checks that all required fields in the
 // user schema are present in the flow definition.
 func validateRequiredUserSchemaFields(sr SchemaReader, steps []FlowDefinitionStep) error {
@@ -224,6 +251,10 @@ func validateRequiredUserSchemaFields(sr SchemaReader, steps []FlowDefinitionSte
 // schema is checked upstream by [resolveAllStepFields].
 func validateSteps(steps []FlowDefinitionStep) error {
 	for _, step := range steps {
+		if _, reserved := reservedStepNames[step.Name]; reserved {
+			return ErrFlowDefinitionInvalid(fmt.Sprintf(
+				"step name %q is reserved for a step the engine inserts", step.Name), nil)
+		}
 		isTerminalStep := step.Complete != nil
 		// a terminal step must have no fields/actions/transitions/gates/sso_providers
 		if isTerminalStep {

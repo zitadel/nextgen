@@ -13,7 +13,7 @@ import {
 } from "@zitadel/testing/playwright";
 
 import {
-  appSessionCookieName,
+  isSessionCookie,
   expectSignedIn,
   expectsProtectedRouteRedirect,
   gotoLogin,
@@ -26,8 +26,8 @@ test.describe.configure({ mode: "serial" });
 test.setTimeout(60_000);
 
 const framework = process.env.JOURNEY_FRAMEWORK ?? "next";
-// The scaffolded sign-in preset decides which journeys apply: the default
-// password-first scaffold enters on the identifier step; passkey-first
+// The project's sign-in preset decides which journeys apply: the default
+// password-first flow enters on the identifier step; passkey-first
 // enters on a fields-less passkey step with an email fallback. `||`, not
 // `??`: the runner passes an empty string for "default preset", and an
 // empty preset must still register the password-first journeys.
@@ -139,16 +139,14 @@ async function expectProtectedRouteToRedirect(page: Page): Promise<void> {
 }
 
 async function expectSessionCookie(page: Page): Promise<void> {
-  const name = await appSessionCookieName(page.url());
+  const isSession = (cookie: { name: string; value: string }) => {
+    return isSessionCookie(cookie.name) && cookie.value !== "";
+  };
   await expect
-    .poll(
-      async () =>
-        Boolean(
-          (await page.context().cookies()).find((cookie) => cookie.name === name && cookie.value),
-        ),
-      { timeout: 10_000 },
-    )
+    .poll(async () => Boolean((await page.context().cookies()).find(isSession)), {
+      timeout: 10_000,
+    })
     .toBe(true);
-  const sessionCookie = (await page.context().cookies()).find((cookie) => cookie.name === name);
+  const sessionCookie = (await page.context().cookies()).find(isSession);
   expect(sessionCookie?.httpOnly).toBe(true);
 }

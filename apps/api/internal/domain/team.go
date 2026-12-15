@@ -44,6 +44,11 @@ func ErrTeamPermissionDenied() Error {
 	return newError(PrefixTeam.ErrorCodePrefix("permission_denied"), "the team management API requires the project secret", nil, nil)
 }
 
+// ErrTeamUserNotActive refuses to add a user who is not active to a team.
+func ErrTeamUserNotActive() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("user_not_active"), "The user is not active, so they cannot be added to the team.", nil, nil)
+}
+
 // ErrTeamOwnsProject refuses to deactivate a team that still owns a project.
 // No API operation releases that ownership yet (recovery is zitadel/nextgen#1261).
 func ErrTeamOwnsProject() Error {

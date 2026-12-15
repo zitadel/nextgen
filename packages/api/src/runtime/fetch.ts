@@ -1,49 +1,11 @@
-import { apiCsrfRejectionHandlerFor, apiCsrfTokenFor, getApiAuthToken } from "./auth";
-import { API_PREFIX } from "./base-url";
+import { API_PREFIX, apiBaseUrl } from "./base-url";
+import { ApiError, HttpClientError, HttpServerError, statusErrors } from "./api-error";
+import type { ZitadelClient } from "./client";
 
-/** The header the session-bound CSRF token travels in (ADR 053 §5). */
-export const CSRF_HEADER = "X-Zitadel-CSRF";
-
-// Mirrors the server's list (`httputil.IsSafeMethod` in `internal/httputil`).
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-
-/** The code the server answers a refused CSRF check with. */
-const CSRF_INVALID = "auth.csrf_invalid";
+export * from "./api-error";
 
 /** The code the server answers a path no operation of its version has with (ADR 076). */
 const ROUTE_NOT_FOUND = "req.not_found";
-
-/**
- * Framework-neutral failure type the orval-generated client throws on
- * any non-2xx response. Carries the HTTP status, the parsed error body
- * (the spec's `{code, message, details?}` envelope when the server
- * returned one), and the request URL — enough for callers to map to
- * their own error taxonomy without re-implementing the fetch layer.
- *
- * Callers that don't care about the distinction can catch `ApiError`
- * generically; callers that do (the CLI's `toZitadelError`) read
- * `status` and decide.
- */
-export class ApiError extends Error {
-  readonly status: number;
-  readonly url: string;
-  readonly body: unknown;
-  /**
-   * The server's ID for the request, from its `X-Request-Id` header: the
-   * reference that finds the request in the server's logs, to show beside the
-   * error. `undefined` when the response carried none, as from a proxy.
-   */
-  readonly requestId: string | undefined;
-
-  constructor(status: number, url: string, body: unknown, message: string, requestId?: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.url = url;
-    this.body = body;
-    this.requestId = requestId;
-  }
-}
 
 /**
  * Thrown when a request got no usable response: the connection was refused or
@@ -78,123 +40,112 @@ export class NetworkError extends Error {
 export type NetworkErrorReason = "unreachable" | "unreadable" | "timeout";
 
 /**
- * What every request a client makes is bound by. Set per call by
- * `createZitadelClient`, the same way as the base URL and token, and read at
- * the top of {@link customFetch} before its first `await`.
+ * What one {@link request} is bound by: a signal that aborts it and a deadline.
+ * {@link customFetch} takes both from the client the call was made with.
  */
-export type RequestPolicy = {
-  /** Aborts every request made while it is set; its reason is rethrown as is. */
+export type RequestPolicy = Readonly<{
+  /** Aborts the request; its reason is rethrown as is. */
   signal?: AbortSignal;
-  /** Per-request deadline, covering the response body as well as the headers. */
+  /** The deadline, covering the response body as well as the headers. */
   timeoutMs?: number;
-  /**
-   * Sent as the `User-Agent` of every request made while it is set.
-   *
-   * @remarks
-   * This is one slot for the whole process, and a client identifies itself
-   * through it, so two clients that identify differently share it. What keeps
-   * them apart is that the slot is written immediately before a call and read
-   * synchronously at the top of {@link customFetch}, before its first `await`:
-   * no other client can run in between, and the retry below holds the copy it
-   * read. Anything that writes the policy and then awaits before dispatching
-   * would send one client's agent on another client's request.
-   */
-  userAgent?: string;
-};
+  /** The `fetch` to send through; the runtime's own when left out. */
+  fetch?: typeof fetch;
+}>;
 
-let requestPolicy: RequestPolicy = {};
+/**
+ * The orval `mutator` for the fetch client: every generated operation sends
+ * its request through the function this returns, with the client it was
+ * called with and its own name. Everything about the request comes from that
+ * client and nowhere else, so two clients never share a setting:
+ *
+ * - the URL — the client's base URL, then the API prefix (ADR 077), then the
+ *   operation's path;
+ * - bearer auth and the `User-Agent`, from the client;
+ * - the client's `onRequest`, before anything is sent: what it throws stops
+ *   the request;
+ * - the client's signal and deadline, combined with any signal on the call;
+ * - the client's `fetch`, which sends the request;
+ * - non-2xx → throw {@link ApiError}, so failures interrupt control flow; a
+ *   `404 req.not_found` says the server has no such operation, since every
+ *   operation called is one the spec has: a server older than the API prefix;
+ * - body parsing — the parsed JSON typed as `T`, or `undefined` for the
+ *   spec's `204`/`205`/`304` no-body responses. The body is trusted to have
+ *   the shape the generated types promise; should that change, check it here,
+ *   against the generated Zod response schemas, so every call is covered;
+ * - no response → throw {@link NetworkError}, or the abort reason when the
+ *   caller cancelled (see {@link request}).
+ *
+ * @param client - The client the operation was called with.
+ * @param operation - The generated function's name, such as `getProject`, for
+ *   the client's `onRequest`.
+ * @returns The fetch the generated function calls with its path and request.
+ */
+export function customFetch(client: ZitadelClient, operation: string) {
+  return async <T>(path: string, options: RequestInit): Promise<T> => {
+    const url = `${apiBaseUrl(client.baseUrl)}${path}`;
+    const policy = { signal: client.signal, timeoutMs: client.timeoutMs, fetch: client.fetch };
+    const headers = new Headers(options.headers);
+    if (client.userAgent !== undefined) {
+      headers.set("user-agent", client.userAgent);
+    }
+    if (client.token && !headers.has("authorization")) {
+      headers.set("authorization", `Bearer ${client.token}`);
+    }
 
-export function setRequestPolicy(policy: RequestPolicy): void {
-  requestPolicy = policy;
+    const init = { ...options, headers };
+    await client.onRequest?.({ operation, url, init: { ...init, headers: new Headers(headers) } });
+    const { res, rawBody: parsed } = await request(url, init, policy, readBody);
+
+    if (!res.ok) {
+      const message =
+        res.status === 404 && apiErrorCode(parsed) === ROUTE_NOT_FOUND
+          ? `${options.method ?? "GET"} ${url} returned 404 (${ROUTE_NOT_FOUND}): the server has no such operation; a server older than this client does not serve the API under ${API_PREFIX}`
+          : `${options.method ?? "GET"} ${url} returned ${res.status}`;
+      throw createApiError(
+        res.status,
+        url,
+        parsed,
+        message,
+        res.headers.get("x-request-id") || undefined,
+      );
+    }
+
+    return parsed as T;
+  };
 }
 
 /**
- * The orval `mutator` for the fetch client. Every generated operation
- * routes its request through this function instead of the global
- * `fetch`. We pin three concerns here so generated call sites stay
- * focused on the shape of one HTTP call:
+ * The error a failing response throws: the class of the status; otherwise {@link HttpClientError} or
+ * {@link HttpServerError} by the status's range; otherwise a plain
+ * {@link ApiError}. So `x instanceof HttpNotFoundError` holds exactly when
+ * `x.status` is `404`. The class of an error code, such as `ProjNotFoundError`,
+ * matches the same instance through its own `instanceof` test.
  *
- * - bearer auth — read from `runtime/auth.ts` and attached automatically;
- * - the CSRF header — the session-bound token from `runtime/auth.ts`, on
- *   unsafe methods to the origin it was issued for, when a first-party surface
- *   has set one; an unsafe request to that origin refused with
- *   `403 auth.csrf_invalid` asks the registered rejection handler for a fresh
- *   token and is retried once with it, only if the handler returns one (the
- *   session still belongs to the same person);
- * - non-2xx → throw — orval's stock client parses the body regardless
- *   of status, so callers would have to inspect every response. Throw
- *   `ApiError` on `!res.ok` so failures interrupt control flow;
- * - body parsing — return the parsed JSON typed as `T` (the operation's
- *   return type, threaded through by orval), or `undefined` for the
- *   spec's `204`/`205`/`304` no-body responses;
- * - no response → throw {@link NetworkError}, or the abort reason when the
- *   caller cancelled (see {@link request}).
+ * @param status - The HTTP status of the response.
+ * @param url - The request URL.
+ * @param body - The parsed response body.
+ * @param message - The message the error carries.
+ * @param requestId - The server's request ID, when the response carried one.
+ * @returns The error to throw.
  */
-export async function customFetch<T>(url: string, options: RequestInit): Promise<T> {
-  // The client sets the policy per call, so it is read before the first await;
-  // the retry below runs under the same policy as the first attempt.
-  const policy = requestPolicy;
-  const token = getApiAuthToken();
-  const headers = new Headers(options.headers);
-  if (policy.userAgent !== undefined) {
-    headers.set("user-agent", policy.userAgent);
+export function createApiError(
+  status: number,
+  url: string,
+  body: unknown,
+  message: string,
+  requestId?: string,
+): ApiError {
+  const Status = statusErrors[status];
+  if (Status !== undefined) {
+    return new Status(status, url, body, message, requestId);
   }
-  if (token && !headers.has("authorization")) {
-    headers.set("authorization", `Bearer ${token}`);
+  if (status >= 500) {
+    return new HttpServerError(status, url, body, message, requestId);
   }
-  const method = (options.method ?? "GET").toUpperCase();
-  const unsafe = !SAFE_METHODS.has(method) && !headers.has(CSRF_HEADER);
-  // The token and the rejection handler belong to one server: a request to
-  // any other origin gets neither.
-  const target = originOf(url);
-  const csrfToken = apiCsrfTokenFor(target);
-  if (unsafe && csrfToken) {
-    headers.set(CSRF_HEADER, csrfToken);
+  if (status >= 400) {
+    return new HttpClientError(status, url, body, message, requestId);
   }
-
-  let { res, rawBody: parsed } = await request(url, { ...options, headers }, policy, readBody);
-
-  // The token was stale (the session cookie changed under this page) or never
-  // loaded. The app re-checks the session and hands back a fresh token only if
-  // it still belongs to the same person; then the request is retried once. A
-  // body that can be read only once cannot be sent again, so it is not retried.
-  const onRejected = apiCsrfRejectionHandlerFor(target);
-  if (
-    unsafe &&
-    onRejected &&
-    res.status === 403 &&
-    apiErrorCode(parsed) === CSRF_INVALID &&
-    !isStream(options.body)
-  ) {
-    const fresh = await onRejected().catch(() => undefined);
-    if (fresh && fresh !== csrfToken) {
-      headers.set(CSRF_HEADER, fresh);
-      ({ res, rawBody: parsed } = await request(url, { ...options, headers }, policy, readBody));
-    }
-  }
-
-  if (!res.ok) {
-    // Every operation this client calls is one the spec has, so a server that
-    // knows no such path is another version, most likely one from before the
-    // API moved under its prefix.
-    const message =
-      res.status === 404 && apiErrorCode(parsed) === ROUTE_NOT_FOUND
-        ? `${options.method ?? "GET"} ${url} returned 404 (${ROUTE_NOT_FOUND}): the server has no such operation; a server older than this client does not serve the API under ${API_PREFIX}`
-        : `${options.method ?? "GET"} ${url} returned ${res.status}`;
-    throw new ApiError(
-      res.status,
-      url,
-      parsed,
-      message,
-      res.headers.get("x-request-id") || undefined,
-    );
-  }
-
-  // The body is trusted to have the shape the generated types promise; no
-  // response is checked here or by the paged functions. Should that change,
-  // check it here, against the generated Zod response schemas, so every call
-  // is covered.
-  return parsed as T;
+  return new ApiError(status, url, body, message, requestId);
 }
 
 /** The parsed body, or `undefined` for the spec's no-body responses. */
@@ -202,19 +153,6 @@ async function readBody(res: Response): Promise<unknown> {
   if ([204, 205, 304].includes(res.status)) return undefined;
   const rawBody = await res.text();
   return rawBody ? (safeJsonParse(rawBody) as unknown) : undefined;
-}
-
-/** The request's origin, resolved against the page for a relative URL. */
-function originOf(url: string): string | undefined {
-  try {
-    return new URL(url, (globalThis as { location?: { href?: string } }).location?.href).origin;
-  } catch {
-    return undefined;
-  }
-}
-
-function isStream(body: RequestInit["body"]): boolean {
-  return typeof ReadableStream !== "undefined" && body instanceof ReadableStream;
 }
 
 /**
@@ -248,7 +186,7 @@ export async function request<R = undefined>(
   const method = init.method ?? "GET";
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal });
+    res = await (policy.fetch ?? fetch)(url, { ...init, signal });
   } catch (error) {
     throw failure(error, signal, method, url, "unreachable", "got no response");
   }

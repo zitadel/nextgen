@@ -101,6 +101,9 @@
   font-weight: var(--zl-font-weight-normal);
   color: var(--zl-foreground);
 }
+.zr-checkbox__required {
+  color: var(--zl-destructive);
+}
 
 /* Checked: the box fills with `primary` and the check takes its foreground —
    the same pair the primary button uses. */

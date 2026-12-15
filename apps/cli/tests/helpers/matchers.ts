@@ -1,10 +1,9 @@
-import { ListDeploymentsResponse } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { expect } from "vitest";
 import { z } from "zod";
 
 import { EXIT_CODE_FOR, type ErrorCode } from "./errors";
-import { parseJson, stripAnsi } from "./run-cli";
-import { asOneLine } from "@tests/fixtures/terminal";
+import { asOneLine } from "./one-line";
+import { parseJson, stripAnsi } from "./output";
 
 /**
  * Whether a run said `text`, wherever the layout happened to break it.
@@ -63,44 +62,6 @@ const EnvelopeSchema = z.looseObject({
 
 /** A `--json` envelope, as far as these matchers read it. */
 type Envelope = Readonly<z.infer<typeof EnvelopeSchema>>;
-
-/**
- * The deployment record as the contract declares it, read from the generated
- * schema rather than written out again: a field the API gains is a field a
- * command must answer, and a list copied by hand would instead fail on it.
- * The optional ones are the contract's own (`release`, there only when a read
- * expanded it), so they are not required either.
- */
-const DEPLOYMENT_RECORD = Object.entries(
-  ListDeploymentsResponse.shape.deployments.element.shape,
-).map(([field, schema]) => {
-  return {
-    field,
-    // The schema's own kind, not whether it accepts `undefined`: a field the
-    // contract gives a default accepts it too, and a command still has to
-    // answer that one.
-    optional: schema.def.type === "optional",
-  };
-});
-
-/** The fields the contract requires of a deployment record. */
-const DEPLOYMENT_RECORD_KEYS: readonly string[] = DEPLOYMENT_RECORD.filter((entry) => {
-  return !entry.optional;
-}).map((entry) => {
-  return entry.field;
-});
-
-/** The fields it allows but does not require, such as an expanded `release`. */
-const DEPLOYMENT_RECORD_OPTIONAL: readonly string[] = DEPLOYMENT_RECORD.filter((entry) => {
-  return entry.optional;
-}).map((entry) => {
-  return entry.field;
-});
-
-/** Whether a value read out of an envelope is an object with fields to count. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** An error envelope carries these at the root; a successful one under `data`. */
 function suggestionsIn(envelope: Envelope): string[] {
@@ -247,28 +208,6 @@ expect.extend({
           : named
             ? `expected ${code} to exit ${expectedExit}, but ${describeResult(received)}`
             : `expected the command to fail with ${code}, but ${describeResult(received)}`,
-    };
-  },
-
-  toCarryTheDeploymentRecord(received: unknown) {
-    const keys = isObject(received) ? Object.keys(received).sort() : [];
-    const missing = DEPLOYMENT_RECORD_KEYS.filter((key) => {
-      return !keys.includes(key);
-    });
-    const extra = keys.filter((key) => {
-      return !DEPLOYMENT_RECORD_KEYS.includes(key) && !DEPLOYMENT_RECORD_OPTIONAL.includes(key);
-    });
-    const pass = missing.length === 0 && extra.length === 0;
-    return {
-      pass,
-      message: () =>
-        pass
-          ? "expected the item not to carry the deployment record, but it did"
-          : `expected the item to carry the deployment record${
-              missing.length > 0 ? `, but it was missing ${missing.join(", ")}` : ""
-            }${extra.length > 0 ? `, but it also carried ${extra.join(", ")}` : ""} (it had ${
-              keys.join(", ") || "no fields"
-            })`,
     };
   },
 
@@ -487,12 +426,6 @@ declare module "vitest" {
      * `EXIT_CODE_FOR` says it maps to.
      */
     toFailWith(code: ErrorCode): T;
-    /**
-     * This item carries every field the API answers a deployment with — the
-     * entity it came from names fewer of them, so a command that emits the
-     * entity rather than the record is caught here.
-     */
-    toCarryTheDeploymentRecord(): T;
     /** The envelope's `message` mentions this text. */
     toExplain(text: string): T;
     /** The envelope's `message` is exactly this text: no full stop or other wording added. */

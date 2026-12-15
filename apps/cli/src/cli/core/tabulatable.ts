@@ -76,14 +76,14 @@ export type ListFlags = {
  * issued it, so `listed` suggests the run again as typed with the token in
  * place of any it was given, and `--json` when the run was JSON.
  */
-export type ListPage = {
+type ListPage = {
   token: string | null;
   /** The envelope property the cursor is reported under, when the platform spells it differently. */
   cursorKey?: string;
 };
 
 /** Fields `--json` carries beside the canonical ones, which they may not replace. */
-export type ListExtra = Record<string, unknown> & {
+type ListExtra = Record<string, unknown> & {
   items?: never;
   count?: never;
   next_page_token?: never;
@@ -469,7 +469,7 @@ export function Tabulatable<TBase extends CommandClass<BaseCommand>>(Base: TBase
     ): string {
       const rows = fields
         .map((field) => {
-          return [field.split(".").at(-1) ?? field, readCell(field, item)] as const;
+          return [field.split(".").at(-1) ?? field, readCell(field, item, ONE_LINE)] as const;
         })
         .filter(([, value]) => {
           return value !== "";
@@ -483,7 +483,8 @@ export function Tabulatable<TBase extends CommandClass<BaseCommand>>(Base: TBase
       const body = rows.map(([label, value]) => {
         return `${label.padEnd(width)}  ${value}`;
       });
-      const headed = heading === undefined ? [] : [escapeControlCharacters(heading), ""];
+      const headed =
+        heading === undefined ? [] : [escapeControlCharacters(heading, { keepLayout: false }), ""];
 
       return [...headed, ...body].join("\n");
     }

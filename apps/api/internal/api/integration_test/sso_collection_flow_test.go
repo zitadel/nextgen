@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -191,8 +191,8 @@ func TestSSOCollectionSubmitCreatesUserAndLinkAtomically(t *testing.T) {
 	// A double submit with the same cookie: the attempt is handed off, so the
 	// flow restarts instead of creating a second user.
 	again := f.submit(t, flow, map[string]string{"email": "alice@example.com", "username": "alice"})
-	require.IsType(t, &api.ErrorDetails{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, "flow.restart_required", string(again.(*api.ErrorDetails).Code))
+	require.IsType(t, &api.SubmitFlowStepConflict{}, again, helpers.MustMarshal(t, again))
+	assert.Equal(t, "flow.restart_required", string(again.(*api.SubmitFlowStepConflict).Type))
 }
 
 // An edited address the provider did not verify would get an account linked
@@ -203,7 +203,7 @@ func TestSSOCollectionSubmitEditedVerifiedEmailIsRefused(t *testing.T) {
 
 	resp := f.submit(t, flow, map[string]string{"email": "mallory@example.com", "username": "mallory"})
 
-	f.requireStepError(t, flow, resp, "sub-new", flowengine.FlowStepErrorSSOVerifiedUniqueValueChanged)
+	f.requireStepError(t, flow, resp, "sub-new", flowengine.StepErrorSSOVerifiedUniqueValueChanged)
 	for _, email := range []string{"alice@example.com", "mallory@example.com"} {
 		_, err := f.userByEmail(t, email)
 		require.ErrorAs(t, err, new(*database.NoRowFoundError), "no user holds %s", email)
@@ -285,7 +285,7 @@ func TestSSOCollectionSubmitInvalidUserShowsStepError(t *testing.T) {
 
 	resp := f.submit(t, flow, map[string]string{"email": "alice@example.com", "username": "alice", "country": "DE"})
 
-	f.requireStepError(t, flow, resp, "sub-new", flowengine.FlowStepErrorSSOUserInvalid)
+	f.requireStepError(t, flow, resp, "sub-new", flowengine.StepErrorSSOUserInvalid)
 	_, err := f.userByEmail(t, "alice@example.com")
 	require.ErrorAs(t, err, new(*database.NoRowFoundError), "no user is created")
 

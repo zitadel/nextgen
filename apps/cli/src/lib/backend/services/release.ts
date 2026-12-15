@@ -1,3 +1,4 @@
+import { RelInUseError } from "@zitadel/api/generated/errors";
 import {
   type BuildRelease200,
   type BuildRelease201,
@@ -23,7 +24,7 @@ import { ConflictError } from "@/lib/backend/errors";
  * a primary origin or a preview, which is freed differently: a primary origin
  * by putting another release live on it, a preview by removing it.
  */
-export type ServingOrigin = Readonly<RevokeRelease409DetailsOriginsItem>;
+type ServingOrigin = Readonly<RevokeRelease409DetailsOriginsItem>;
 
 /**
  * What revoking a release came to: `revoked` with the release, or `in-use` with
@@ -170,7 +171,7 @@ export class ReleaseService extends ApiService {
       });
       return { outcome: "revoked", release };
     } catch (error) {
-      if (error instanceof ConflictError && error.serverCode === "rel.in_use") {
+      if (error instanceof ConflictError && error.cause instanceof RelInUseError) {
         const served = InUseBody.safeParse(error.body);
         if (served.success) {
           return { outcome: "in-use", origins: served.data.details.origins };

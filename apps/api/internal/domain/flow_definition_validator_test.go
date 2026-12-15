@@ -99,6 +99,20 @@ var userSchemaPasskeyEnabled = []byte(`{
   }
 }`)
 
+var userSchemaSSOEnabled = []byte(`{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tenant.com/schemas/sso-user.json",
+  "type": "object",
+  "x-identifier": "email",
+  "required": ["email"],
+  "x-auth-methods": {
+    "sso": { "enabled": true, "providers": ["google"] }
+  },
+  "properties": {
+    "email":    { "type": "string", "format": "email", "x-unique": "team" }
+  }
+}`)
+
 var userSchemaPasskeyDisabled = []byte(`{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tenant.com/schemas/passkey-disabled-user.json",
@@ -190,6 +204,34 @@ func TestValidateFlowDefinition(t *testing.T) {
 	var userSchemaDisabledAuthMethod jsonschema.Schema
 	marshalErr = json.Unmarshal(tenantUserSchemaDisabledAuthMethod, &userSchemaDisabledAuthMethod)
 	require.NoError(t, marshalErr, "failed to unmarshal tenant user schema")
+
+	ssoFlow := domain.FlowDefinition{
+		ProjectID:     "project1",
+		Name:          "login",
+		SchemaVersion: "1.0.0",
+		UserSchema:    "https://tenant.com/schemas/my-user.json",
+		Purposes:      map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
+		Audience: domain.FlowDefinitionAudience{
+			AppIDs:  []string{"app1"},
+			TeamIDs: []string{"team1"},
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name: "identify",
+				Fields: []domain.Field{
+					"email",
+				},
+				SSOProviders: []string{"google"},
+				Transitions: map[string]domain.FlowStepTransition{
+					"sso_authenticated": {Target: "done"},
+				},
+			},
+			{
+				Name:     "done",
+				Complete: gu.Ptr(domain.FlowStepCompleteRedirect),
+			},
+		},
+	}
 
 	type args struct {
 		userSchema     *jsonschema.Schema
@@ -362,36 +404,12 @@ func TestValidateFlowDefinition(t *testing.T) {
 		},
 		{
 			name: "valid with sso providers",
-			args: args{
-				userSchema: &userSchema,
-				flowDefinition: domain.FlowDefinition{
-					ProjectID:     "project1",
-					Name:          "login",
-					SchemaVersion: "1.0.0",
-					UserSchema:    "https://tenant.com/schemas/my-user.json",
-					Purposes:      map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
-					Audience: domain.FlowDefinitionAudience{
-						AppIDs:  []string{"app1"},
-						TeamIDs: []string{"team1"},
-					},
-					Steps: []domain.FlowDefinitionStep{
-						{
-							Name: "identify",
-							Fields: []domain.Field{
-								"email",
-							},
-							SSOProviders: []string{"google"},
-							Transitions: map[string]domain.FlowStepTransition{
-								"sso_authenticated": {Target: "done"},
-							},
-						},
-						{
-							Name:     "done",
-							Complete: gu.Ptr(domain.FlowStepCompleteRedirect),
-						},
-					},
-				},
-			},
+			args: args{userSchema: mustSchema(t, userSchemaSSOEnabled), flowDefinition: ssoFlow},
+		},
+		{
+			name:    "sso providers on a schema that does not enable sso",
+			args:    args{userSchema: &userSchema, flowDefinition: ssoFlow},
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "identify": offers sso_providers but "sso" is not an enabled authentication method`, nil),
 		},
 		{
 			name: "invalid with sso providers",
@@ -1624,6 +1642,46 @@ func TestValidator_ReservedActionNamesRejected(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, errorDetails(t, err), fmt.Sprintf("action name %q is reserved for %s", name, reason))
 		})
+	}
+}
+
+// TestValidator_ReservedStepNamesRejected guards the names of the steps the
+// engine inserts into a flow that answers an authorization request
+// (ADR 081 §11): a definition that held one could pass its own screen off as
+// the consent the engine asks for.
+func TestValidator_ReservedStepNamesRejected(t *testing.T) {
+	schema := mustSchema(t, userSchemaIDAndPassword)
+	for _, name := range []string{domain.FlowStepNameConsent, domain.FlowStepNameAccountChoice} {
+		for position, steps := range map[string][]domain.FlowDefinitionStep{
+			"a step that collects": {
+				{
+					Name: name, Fields: []domain.Field{"email"},
+					Actions:     []domain.FlowStepAction{{Name: "submit", Kind: domain.FlowActionKindSubmit}},
+					Transitions: map[string]domain.FlowStepTransition{"submit": {Target: "done"}},
+				},
+				{Name: "done", Complete: gu.Ptr(domain.FlowStepCompleteShow)},
+			},
+			"a terminal step": {
+				{
+					Name: "step", Fields: []domain.Field{"email"},
+					Actions:     []domain.FlowStepAction{{Name: "submit", Kind: domain.FlowActionKindSubmit}},
+					Transitions: map[string]domain.FlowStepTransition{"submit": {Target: name}},
+				},
+				{Name: name, Complete: gu.Ptr(domain.FlowStepCompleteShow)},
+			},
+		} {
+			t.Run(name+" as "+position, func(t *testing.T) {
+				def := domain.FlowDefinition{
+					ProjectID: "p", Name: "f", SchemaVersion: "1",
+					UserSchema: "https://tenant.com/schemas/idpw-user.json",
+					Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: steps[0].Name},
+					Steps:      steps,
+				}
+				_, err := domain.ValidateFlowDefinition(schema, def)
+				require.Error(t, err)
+				assert.Contains(t, errorDetails(t, err), fmt.Sprintf("step name %q is reserved for a step the engine inserts", name))
+			})
+		}
 	}
 }
 

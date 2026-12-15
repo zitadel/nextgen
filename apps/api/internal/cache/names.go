@@ -5,6 +5,13 @@ package cache
 // is generic and cannot name itself, and two caches built under the same name
 // sum into one series.
 const (
-	NameCrypter    = "crypter"
-	NameSigningKey = "signing_key"
+	NameCrypter                = "crypter"
+	NameProjectEncryptionKey   = "project_encryption_key"
+	NameSigningKey             = "signing_key"
+	NamePublicSigningKey       = "public_signing_key"
+	NameClientDocument         = "client_document"
+	NamePolicyRevision         = "policy_revision"
+	NameBrandingRevision       = "branding_revision"
+	NameOAuthSettingsRevision  = "oauth_settings_revision"
+	NameUserSchemaDesignations = "user_schema_designations"
 )

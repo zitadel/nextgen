@@ -9,14 +9,19 @@ import { it } from "@tests/fixtures";
 
 import { connectionOf, REQUEST_TIMEOUT_MS } from "@/lib/backend/client";
 import type { ZitadelClient } from "@/lib/backend";
-import { Consent } from "@/lib/consent";
-import { CREDENTIALS } from "@/cli/core/credentials";
-import { EnvironmentCommand, PreviewCommand } from "@/cli/core/environment-command";
-import type { ConnectOptions } from "@/cli/core/types";
+import { CREDENTIALS } from "@/cli/core";
+import { EnvironmentCommand, PreviewCommand } from "@/cli/core";
+import type { ConnectOptions } from "@/cli/core";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { Previewable } from "@/cli/core/previewable";
 import { ServerCommand } from "@/cli/commands/server-command";
+import { OnAProject } from "@/cli/commands/on-a-project";
+import { HOME_PROJECT_ID } from "@/cli/core/credentials";
+import { ZitadelRuntime } from "@/lib/server";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
+import { aSignIn } from "@tests/helpers/sign-in";
 
 vi.mock("@clack/prompts", async () => (await import("@tests/helpers/clack")).clackDouble());
 
@@ -32,6 +37,44 @@ class ProjectProbe extends ServerCommand(EnvironmentCommand) {
     const { flags } = await this.parse(ProjectProbe);
     await this.toMeta(flags);
     return { connection: await this.connect(), telemetry: this.describe() };
+  }
+}
+
+/** Connects as a project command does, which takes `--project` and may act as you. */
+class OnAProjectProbe extends OnAProject(ServerCommand(EnvironmentCommand)) {
+  protected async execute(): Promise<never> {
+    throw new Error("unused");
+  }
+
+  override log(): void {}
+
+  async probe() {
+    const { flags } = await this.parse(OnAProjectProbe);
+    await this.toMeta(flags);
+    return {
+      connection: await this.connect({ prompt: false }),
+      source: this.meta.source,
+      telemetry: this.describe(),
+    };
+  }
+}
+
+/** Connects as a resource command that changes its project does: it takes `--project` and has a dry run. */
+class ChangingProbe extends OnAProject(Previewable(ServerCommand(EnvironmentCommand))) {
+  protected async preview(): Promise<never> {
+    throw new Error("unused");
+  }
+
+  protected async apply(): Promise<never> {
+    throw new Error("unused");
+  }
+
+  override log(): void {}
+
+  async probe() {
+    const { flags } = await this.parse(ChangingProbe);
+    await this.toMeta(flags);
+    return { connection: await this.connect({ prompt: false }), source: this.meta.source };
   }
 }
 
@@ -107,12 +150,11 @@ class ServiceProbe extends ServerCommand(EnvironmentCommand) {
   }
 
   /**
-   * Builds a service plainly and with a consent, and names the project.
+   * Builds a service and names the project.
    *
-   * @param consent - The consent that unlocks the client for the second service.
    * @returns What was built and the connection it was built on.
    */
-  async probe(consent: Consent) {
+  async probe() {
     const { flags } = await this.parse(ServiceProbe);
     await this.toMeta(flags);
     const connection = await this.connect();
@@ -120,8 +162,6 @@ class ServiceProbe extends ServerCommand(EnvironmentCommand) {
     return {
       connection,
       plain: await this.service(Built),
-      consented: await this.service(Built, consent),
-      unlocked: consent.unlock(connection.client),
       phrase: await this.projectOnServer(),
     };
   }
@@ -197,7 +237,7 @@ describe("the credentials", () => {
   it("name the variable each one is read from", () => {
     expect(CREDENTIALS).toEqual({
       project: "ZITADEL_PROJECT_SECRET",
-      preview: "ZITADEL_PREVIEW_TOKEN",
+      preview: "ZITADEL_PUBLISHABLE_KEY",
     });
   });
 });
@@ -205,57 +245,22 @@ describe("the credentials", () => {
 describe("EnvironmentCommand.service", () => {
   it("builds the service from the connection's client and the project's id", async ({ dir }) => {
     const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
-    const consent = await Consent.request(
-      { verb: "remove", name: "remove it", message: "Remove it?" },
-      { interactive: false, force: true, dryRun: false },
-    );
-    if (consent === undefined) {
-      throw new Error("consent was not given");
-    }
 
     const { connection, plain } = await new ServiceProbe(
       ["--cwd", dir, "--env-file", file],
       config,
-    ).probe(consent);
+    ).probe();
 
     expect(plain.client).toBe(connection.client);
     expect(plain.projectId).toBe("proj_staging");
-  });
-
-  it("builds it from the unlocked client when a consent is given", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
-    const consent = await Consent.request(
-      { verb: "remove", name: "remove it", message: "Remove it?" },
-      { interactive: false, force: true, dryRun: false },
-    );
-    if (consent === undefined) {
-      throw new Error("consent was not given");
-    }
-
-    const { connection, consented, unlocked } = await new ServiceProbe(
-      ["--cwd", dir, "--env-file", file],
-      config,
-    ).probe(consent);
-
-    expect(Object.is(consented.client, unlocked)).toBe(true);
-    expect(Object.is(consented.client, connection.client)).toBe(false);
   });
 });
 
 describe("EnvironmentCommand.projectOnServer", () => {
   it("names the project and the server without its scheme", async ({ dir }) => {
     const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
-    const consent = await Consent.request(
-      { verb: "remove", name: "remove it", message: "Remove it?" },
-      { interactive: false, force: true, dryRun: false },
-    );
-    if (consent === undefined) {
-      throw new Error("consent was not given");
-    }
 
-    const { phrase } = await new ServiceProbe(["--cwd", dir, "--env-file", file], config).probe(
-      consent,
-    );
+    const { phrase } = await new ServiceProbe(["--cwd", dir, "--env-file", file], config).probe();
 
     expect(phrase).toBe("project proj_staging on staging.example");
   });
@@ -270,10 +275,10 @@ describe("EnvironmentCommand.connect", () => {
       config,
     ).probe();
 
-    expect(connection).toMatchObject({
-      projectId: "proj_staging",
-      server: "https://staging.example",
-    });
+    expect([connection.projectId, connection.server]).toEqual([
+      "proj_staging",
+      "https://staging.example",
+    ]);
   });
 
   it("opens one connection however the same options were written", async ({ dir }) => {
@@ -346,7 +351,7 @@ describe("EnvironmentCommand.connect", () => {
   });
 
   it("does not fall back to the preview token for the project secret", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PREVIEW_TOKEN=preview_staging\n`);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PUBLISHABLE_KEY=preview_staging\n`);
 
     await expect(
       new ProjectProbe(["--cwd", dir, "--env-file", file], config).probe(),
@@ -360,12 +365,12 @@ describe("EnvironmentCommand.connect", () => {
       new PreviewProbe(["--cwd", dir, "--env-file", file], config).probe(),
     ).rejects.toMatchObject({
       code: "E_VALIDATION",
-      message: expect.stringContaining("ZITADEL_PREVIEW_TOKEN"),
+      message: expect.stringContaining("ZITADEL_PUBLISHABLE_KEY"),
     });
   });
 
   it("connects with the preview token when that is the credential declared", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PREVIEW_TOKEN=preview_staging\n`);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PUBLISHABLE_KEY=preview_staging\n`);
 
     const { connection } = await new PreviewProbe(
       ["--cwd", dir, "--env-file", file],
@@ -384,7 +389,7 @@ describe("EnvironmentCommand.connect", () => {
   });
 
   it("records the credential kind and that a file was used, never its name", async ({ dir }) => {
-    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PREVIEW_TOKEN=preview_staging\n`);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PUBLISHABLE_KEY=preview_staging\n`);
 
     const { telemetry } = await new PreviewProbe(
       ["--cwd", dir, "--env-file", file],
@@ -464,5 +469,247 @@ describe("PreviewCommand.connect", () => {
     ).rejects.toMatchObject({ code: "E_VALIDATION" });
     expect(text).not.toHaveBeenCalled();
     expect(password).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Keeps the run's sign-ins in the test's own config home, where `zitadel login`
+ * would keep them.
+ *
+ * @param dir - The test's directory.
+ * @returns Where the sign-ins are kept.
+ */
+function signInsIn(dir: string): SignInStore {
+  vi.stubEnv("XDG_CONFIG_HOME", dir);
+  const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: dir });
+  if (configDir === undefined) {
+    throw new Error("the test's config home does not resolve");
+  }
+  return new SignInStore(signInsPath(configDir));
+}
+
+/** What a connection authenticates with. */
+function tokenOf(connection: { client: ZitadelClient }): string | undefined {
+  return connectionOf(connection.client).token;
+}
+
+describe("a command that takes --project", () => {
+  it("uses the folder's secret for the folder's project, even once you signed in", async ({
+    dir,
+  }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
+
+    const { connection } = await new OnAProjectProbe(
+      ["--cwd", dir, "--env-file", file],
+      config,
+    ).probe();
+
+    expect([connection.projectId, tokenOf(connection), connection.asYou]).toEqual([
+      "proj_staging",
+      "sk_staging",
+      undefined,
+    ]);
+  });
+
+  it("uses the folder's secret when --project names the folder's own project", async ({ dir }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
+
+    const { connection } = await new OnAProjectProbe(
+      ["--cwd", dir, "--env-file", file, "--project", "proj_staging"],
+      config,
+    ).probe();
+
+    expect(tokenOf(connection)).toBe("sk_staging");
+  });
+
+  it("acts as you on another project, and never sends it the folder's secret", async ({ dir }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
+
+    const { connection, telemetry } = await new OnAProjectProbe(
+      ["--cwd", dir, "--env-file", file, "--project", "proj_other"],
+      config,
+    ).probe();
+
+    expect([connection.projectId, connection.server, tokenOf(connection)]).toEqual([
+      "proj_other",
+      "https://staging.example",
+      "person_1",
+    ]);
+    expect(connection.asYou).toBe(true);
+    expect(telemetry).toEqual({ credential: "person", has_env_file: true });
+  });
+
+  it("acts as you on the folder's project when the folder holds no secret", async ({ dir }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+    const file = await envFile(dir, URL_AND_PROJECT);
+
+    const { connection } = await new OnAProjectProbe(
+      ["--cwd", dir, "--env-file", file],
+      config,
+    ).probe();
+
+    expect([connection.projectId, tokenOf(connection)]).toEqual(["proj_staging", "person_1"]);
+  });
+
+  it("acts as you on your home project where nothing names one", async ({ dir }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+
+    const { connection } = await new OnAProjectProbe(
+      ["--cwd", dir, "--server", "https://staging.example"],
+      config,
+    ).probe();
+
+    expect([connection.projectId, connection.server, tokenOf(connection)]).toEqual([
+      HOME_PROJECT_ID,
+      "https://staging.example",
+      "person_1",
+    ]);
+  });
+
+  it("acts as you on the cloud where nothing names a server", async ({ dir }) => {
+    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
+
+    const { connection } = await new OnAProjectProbe(["--cwd", dir], config).probe();
+
+    expect([connection.projectId, connection.server]).toEqual([
+      HOME_PROJECT_ID,
+      ZitadelRuntime.DEFAULT,
+    ]);
+  });
+
+  it("names the cloud as the run's server for --project in a folder that names none", async ({
+    dir,
+  }) => {
+    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
+
+    const { source } = await new OnAProjectProbe(
+      ["--cwd", dir, "--project", "proj_other"],
+      config,
+    ).probe();
+
+    expect(source).toBe(ZitadelRuntime.DEFAULT);
+  });
+
+  it("never sends a sign-in kept for another server", async ({ dir }) => {
+    await signInsIn(dir).write("https://elsewhere.example", aSignIn());
+    const file = await envFile(dir, URL_AND_PROJECT);
+
+    await expect(
+      new OnAProjectProbe(["--cwd", dir, "--env-file", file], config).probe(),
+    ).rejects.toMatchObject({ message: expect.stringContaining("ZITADEL_PROJECT_SECRET") });
+  });
+
+  it("refuses a project --project names when nobody signed in", async ({ dir }) => {
+    signInsIn(dir);
+    const file = await envFile(dir, `${URL_AND_PROJECT}ZITADEL_PROJECT_SECRET=sk_staging\n`);
+
+    await expect(
+      new OnAProjectProbe(
+        ["--cwd", dir, "--env-file", file, "--project", "proj_other"],
+        config,
+      ).probe(),
+    ).rejects.toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message:
+        "You are not signed in to https://staging.example, so proj_other cannot be acted on as you",
+    });
+  });
+
+  it("still asks for the folder's secret when nobody signed in", async ({ dir }) => {
+    signInsIn(dir);
+    const file = await envFile(dir, URL_AND_PROJECT);
+
+    await expect(
+      new OnAProjectProbe(["--cwd", dir, "--env-file", file], config).probe(),
+    ).rejects.toMatchObject({
+      code: "E_VALIDATION",
+      message: expect.stringContaining("ZITADEL_PROJECT_SECRET"),
+    });
+  });
+});
+
+describe("a command that changes its project and takes --project", () => {
+  it("acts as you on the project --project names", async ({ dir }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+    const file = await envFile(dir, URL_AND_PROJECT);
+
+    const { connection } = await new ChangingProbe(
+      ["--cwd", dir, "--env-file", file, "--project", "proj_staging"],
+      config,
+    ).probe();
+
+    expect([connection.projectId, tokenOf(connection), connection.asYou]).toEqual([
+      "proj_staging",
+      "person_1",
+      true,
+    ]);
+  });
+
+  it("asks for the folder's secret rather than act as you on a project only the folder names", async ({
+    dir,
+  }) => {
+    await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
+    const file = await envFile(dir, URL_AND_PROJECT);
+
+    await expect(
+      new ChangingProbe(["--cwd", dir, "--env-file", file], config).probe(),
+    ).rejects.toMatchObject({
+      code: "E_VALIDATION",
+      message: expect.stringContaining("ZITADEL_PROJECT_SECRET"),
+    });
+  });
+
+  it("refuses to change your home project unless --project names it", async ({ dir }) => {
+    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
+
+    await expect(new ChangingProbe(["--cwd", dir], config).probe()).rejects.toMatchObject({
+      code: "E_VALIDATION",
+      message: `Nothing names the project to change on ${ZitadelRuntime.DEFAULT}, and a change acts as you only on a project you name`,
+    });
+  });
+
+  it("changes your home project as you once --project names it, on the cloud", async ({ dir }) => {
+    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
+
+    const { connection, source } = await new ChangingProbe(
+      ["--cwd", dir, "--project", HOME_PROJECT_ID],
+      config,
+    ).probe();
+
+    expect([connection.projectId, connection.server, source]).toEqual([
+      HOME_PROJECT_ID,
+      ZitadelRuntime.DEFAULT,
+      ZitadelRuntime.DEFAULT,
+    ]);
+  });
+
+  it("takes the stored token on a dry run rather than refresh it, so it sends nothing", async ({
+    dir,
+  }) => {
+    await signInsIn(dir).write(
+      "https://staging.example",
+      aSignIn({ access_token: "stale_1", access_token_expires_at: "2020-01-01T00:00:00.000Z" }),
+    );
+    const file = await envFile(dir, URL_AND_PROJECT);
+
+    const { connection } = await new ChangingProbe(
+      ["--cwd", dir, "--env-file", file, "--project", "proj_other", "--dry-run"],
+      config,
+    ).probe();
+
+    expect(tokenOf(connection)).toBe("stale_1");
+  });
+});
+
+describe("a read as you on your home project", () => {
+  it("names the cloud as the run's server where nothing names one", async ({ dir }) => {
+    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
+
+    const { source } = await new OnAProjectProbe(["--cwd", dir], config).probe();
+
+    expect(source).toBe(ZitadelRuntime.DEFAULT);
   });
 });

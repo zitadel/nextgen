@@ -42,6 +42,7 @@ Every render has access to the capability dictionaries from [`../flowengine/flow
 | `sso_providers` | Array of providers                                           | Flow payload            |
 | `challenge`     | The pending challenge, or `null`                             | Flow payload            |
 | `identifier`    | The account the step signs in to (`step.identifier`, `{ value, autocomplete }`), or `null` | Flow payload            |
+| `client`        | The OAuth client whose authorization request the flow answers (`{ client_id, application_id, name, redirect_host, document_host, first_party }`), or `null` | Flow payload            |
 | `errors`        | Array of errors, localised by the component                  | Flow payload            |
 | `identity`      | The known identity, or `null`                                | Component state         |
 | `messages`      | Always an empty array today                                  | Component               |
@@ -154,13 +155,13 @@ both modes, and the legacy split chrome's collapse responds to the widget's
 own width (container queries), not the viewport — see the embedding section in
 the `@zitadel/components` README.
 
-## Authoring workflow (eject → edit → plan → apply)
+## Authoring workflow (eject → edit → deploy)
 
 ```
 zitadel branding eject --design minimal # writes .zitadel/branding/{branding.json, login.liquid}
 $EDITOR .zitadel/branding/login.liquid  # real Liquid, not JSON-escaped strings
-zitadel plan                            # authoritative validation + diff (revise on edit)
-zitadel apply                           # publishes an immutable branding revision
+zitadel deploy --dry-run                # authoritative validation + diff (revise on edit)
+zitadel deploy                          # publishes an immutable branding revision
 ```
 
 `branding.json` references the template as `"liquid_template": { "$file": "./login.liquid" }`; the CLI replaces the reference with the file's content on upload. Flow responses resolve the revision the request's release pins — see [ADR 040](../../adrs/040-tenant-login-templates-editable-config.md).
@@ -180,7 +181,7 @@ Every template should render:
 
 Of these, the authoring validator enforces the last one only. At render time `{% mandatory_gates %}` appends any required field and the primary action a template left out; nothing else on the list is checked or repaired. No atom renders `gates` (`captcha`) or `sso_providers` yet, so a template has nothing to place for them. See [`validator.md`](validator.md) for what ships and for the structural validation design, and [`../flowengine/template-security.md`](../flowengine/template-security.md) for the security rules.
 
-A template renders no identifier control for a password-only step. A step that collects a password without the identifier carries one in `step.identifier` for the surrounding form to hold, so a manager can save the pair — but that is the widget's to place, not the template's: the template context exposes `step` as `name`, `complete` and `texts` only, and the sanitiser drops a raw `<input>` or `<form>` regardless (`FORBID_TAGS` in `packages/components/src/orchestrator/sanitiser.ts`). An ejected template keeps the behaviour by leaving it alone.
+A template renders no identifier control for a password-only step. A step that collects a password without the identifier carries one in `step.identifier` for the surrounding form to hold, so a manager can save the pair — but that is the widget's to place, not the template's: the template context exposes `step` as `name`, `complete` and `texts` only, and the sanitiser drops a raw `<input>` or `<form>` regardless (they are not in its allowlist, `packages/components/src/orchestrator/sanitiser/allowlist.ts`). An ejected template keeps the behaviour by leaving it alone.
 
 ## Grouping (decided: one global template)
 

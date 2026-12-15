@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -35,7 +35,7 @@ func TestAuthzResolver_FootholdPrincipalMatch(t *testing.T) {
 				ObjectType:             "project",
 				Relation:               "viewer",
 			}
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), params)
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), params)
 			require.NoError(t, err)
 			assert.True(t, allowed)
 			assert.True(t, foothold)
@@ -58,7 +58,7 @@ func TestAuthzResolver_FootholdPrincipalMatch(t *testing.T) {
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
 				newTestAssignment(customer, "", domain.AuthzPrincipalTypeTeam, teamID, "project", "viewer", domain.NewProjectAssignmentScope())))
 
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
 				CatalogID:              domain.SystemCatalogID,
 				ProjectID:              customer,
 				PrincipalHomeProjectID: platform,
@@ -82,7 +82,7 @@ func TestAuthzResolver_FootholdPrincipalMatch(t *testing.T) {
 			require.NotEmpty(t, asgns)
 			require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), g.customer, asgns[0].ID))
 
-			allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), g.checkParams("project", "viewer"))
+			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), g.checkParams("project", "viewer"))
 			require.NoError(t, err)
 			assert.False(t, allowed)
 			assert.False(t, foothold)

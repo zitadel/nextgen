@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ExternalLink } from "lucide-react";
 
 import { STANDALONE_BODY, StandaloneMessage } from "@/components/standalone-screen";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,10 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
           <p className={STANDALONE_BODY}>{outcome.message}</p>
           {dashboardUrl && (
             <Button asChild variant="outline" className="mx-auto w-fit">
-              <a href={dashboardUrl}>Open the owning team&rsquo;s dashboard</a>
+              <a href={dashboardUrl}>
+                Open the owning team&rsquo;s dashboard
+                <ExternalLink aria-hidden strokeWidth={1.5} className="size-3.5" />
+              </a>
             </Button>
           )}
         </StandaloneMessage>
@@ -98,7 +102,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
         </StandaloneMessage>
       );
     case "csrf_refused":
-      // Still refused after the shared fetch's one retry: someone else is
+      // Still refused after `SessionCsrf`'s one retry: someone else is
       // signed in now (the session module may already have reloaded the page),
       // or the request came from another site. Reloading starts over with the
       // session this browser actually holds now.

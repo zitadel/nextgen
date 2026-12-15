@@ -21,7 +21,7 @@
   //
   // The two experimental flags make the modules in go.work packages (named
   // after the module path's last element, a major-version suffix keeping the
-  // element before it: `nextgen`, `zitadel/v5`, `bench`, `oidc-mock`,
+  // element before it: `nextgen`, `zitadel/v5`, `bench`, `oidc-mock`, `terraform-provider`,
   // `defaults`, `design-tokens`) and let a task run a `command` instead of a
   // script. Each module's `go-sources` depends on its module dependencies'
   // (`^go-sources`), so a task that reads one module
@@ -31,8 +31,28 @@
   "futureFlags": {
     "affectedUsingTaskInputs": true,
     "experimentalGoWorkspaces": true,
+    "experimentalObservability": true,
     "experimentalTaskCommand": true,
     "watchUsingTaskInputs": true
+  },
+  // Run and per-task metrics (duration, cache hits, failures) over OTLP to
+  // Axiom's `ci-turbo-metrics` dataset (docs/design/build/turborepo.md,
+  // "Metrics"). Off here, so a checkout sends nothing: CI turns it on with
+  // TURBO_EXPERIMENTAL_OTEL_ENABLED=1 and passes the token and the dataset in
+  // TURBO_EXPERIMENTAL_OTEL_HEADERS. That variable replaces the whole
+  // `headers` map, so none is set here. Task ids are a few hundred series;
+  // run ids, revisions and hashes stay off.
+  "experimentalObservability": {
+    "otel": {
+      "enabled": false,
+      "protocol": "http/protobuf",
+      "endpoint": "https://eu-central-1.aws.edge.axiom.co/v1/metrics",
+      "metrics": {
+        "runSummary": true,
+        "taskDetails": true,
+        "taskAttributes": { "id": true }
+      }
+    }
   },
   // Tasks see only the variables listed on them, turbo's built-in list (PATH,
   // HOME, SHELL, CI, TERM, GITHUB_ACTIONS, ...) and what framework inference
@@ -120,15 +140,15 @@
     // below reads a package's docs, and no build reads its tests. A negation
     // wins over any inclusion, so a task that reads one of these files
     // replaces `inputs` instead of extending them (cli#test). Every package
-    // lint is `biome check .`, which processes no Markdown.
+    // lint is `biome check .` and knip, which read no Markdown.
     "lint": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome-plugins/*.grit", "!**/*.md", "!**/*.mdx", "!**/LICENSE"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome-plugins/*.grit", "$TURBO_ROOT$/knip.config.js", "$TURBO_ROOT$/scripts/knip-workspaces.mjs", "!**/*.md", "!**/*.mdx", "!**/LICENSE"]
     },
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.mjs",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.d.mts",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.mjs",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.d.mts",
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
@@ -161,11 +181,15 @@
       ],
       "outputs": ["dist/**"]
     },
+    // What the `test` scripts write: the junit result and the coverage
+    // report (`--coverage`), so that a cache hit restores them and CI
+    // uploads the coverage of every tested package, restored or not. Without
+    // `outputs` turbo caches only the log.
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.mjs",
-        "$TURBO_ROOT$/packages/vitest-config/vitest.shared.d.mts",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.mjs",
+        "$TURBO_ROOT$/packages/vitest-config/src/vitest.shared.d.mts",
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
@@ -174,15 +198,17 @@
         "!**/LICENSE.md",
         "!docs/**",
         "!skills/**/*.md"
-      ]
+      ],
+      "outputs": ["test-output/vitest/**"]
     },
 
     // ---- Task shapes several packages share.
-    // Chromium for the browser-mode Vitest projects; the `test` task of those
-    // packages depends on it so the test gate provisions it in CI. Never
-    // cached, so its inputs only decide when it counts as affected: the
-    // Playwright version, which the manifest and the lockfile pin. With the
-    // whole package as input, a README edit made every browser test affected.
+    // Chromium for the e2e lanes and the conformance fixtures, which share one
+    // install per package; a browser test suite installs it in its own
+    // script instead, so a cache hit installs nothing. Never cached, so its
+    // inputs only decide when it counts as affected: the Playwright version,
+    // which the manifest and the lockfile pin. With the whole package as
+    // input, a README edit made every lane affected.
     "install-browsers": {
       "cache": false,
       "inputs": ["package.json"]
@@ -329,11 +355,14 @@
         "!.tmp/**"
       ]
     },
+    // The root's own tasks do not take the `test` shape above, so its
+    // reports are listed again.
     "//#test": {
       "dependsOn": ["//#check-openapi-rules"],
+      "outputs": ["test-output/vitest/**"],
       "inputs": [
-        "packages/vitest-config/vitest.shared.mjs",
-        "packages/vitest-config/vitest.shared.d.mts",
+        "packages/vitest-config/src/vitest.shared.mjs",
+        "packages/vitest-config/src/vitest.shared.d.mts",
         "scripts/cloud-setup.test.mjs",
         "scripts/deployment-suite.test.mjs",
         "apps/cloud/setup-secrets.sh",
@@ -342,9 +371,13 @@
         ".github/workflows/deployment-suite.yml",
         "scripts/go-generate.mjs",
         "scripts/go-generate.test.mjs",
+        "scripts/go-lint.mjs",
+        "scripts/go-lint.test.mjs",
         "scripts/generated-outputs.mjs",
         "scripts/map-all.mjs",
         "scripts/task-graph.test.mjs",
+        "scripts/knip-workspaces.mjs",
+        "scripts/knip-workspaces.test.mjs",
         "scripts/cloud-build.test.mjs",
         "vercel.json",
         "apps/cloud/build-launcher.sh",
@@ -386,6 +419,12 @@
         "scripts/turbo-run-summary.test.mjs",
         "scripts/artifacts-failure-issue.mjs",
         "scripts/artifacts-failure-issue.test.mjs",
+        "scripts/codecov-upload.mjs",
+        "scripts/codecov-upload.test.mjs",
+        "scripts/ci-host-metrics.mjs",
+        "scripts/ci-host-metrics.test.mjs",
+        "scripts/release.mjs",
+        "scripts/release-host-binary.test.mjs",
         "apps/api/api/openapi/endpoints/schemas/*.json",
         // The built-in schemas' renderer matches the server's default
         // namespace.
@@ -396,8 +435,8 @@
     },
     "//#check-typecheck": {
       "inputs": [
-        "packages/vitest-config/vitest.shared.mjs",
-        "packages/vitest-config/vitest.shared.d.mts",
+        "packages/vitest-config/src/vitest.shared.mjs",
+        "packages/vitest-config/src/vitest.shared.d.mts",
         "scripts/check-typecheck-programs.mjs",
         "scripts/check-typecheck-programs.test.mjs",
         "scripts/assert-file.mjs",
@@ -416,8 +455,8 @@
     },
     "//#check-openapi-rules": {
       "inputs": [
-        "packages/vitest-config/vitest.shared.mjs",
-        "packages/vitest-config/vitest.shared.d.mts",
+        "packages/vitest-config/src/vitest.shared.mjs",
+        "packages/vitest-config/src/vitest.shared.d.mts",
         "scripts/openapi-casing-rules.test.mjs",
         "scripts/openapi-list-conventions.test.mjs",
         "scripts/assert-file.mjs",
@@ -470,6 +509,11 @@
     },
     // @zitadel/design-tokens cleans the directory both packages share.
     "design-tokens#clean": { "command": ["node", "-e", "0"] },
+    // Their `go test` writes no report. In the shared directory, a coverage
+    // report left by @zitadel/design-tokens would otherwise be cached under
+    // the Go task and restored over the npm task's report.
+    "design-tokens#test": { "outputs": [] },
+    "defaults#test": { "outputs": [] },
     // go.work's package, the repository root: its own tests' output only
     // (the `clean` shape above says why).
     "go-workspace#clean": { "command": ["git", "clean", "-fdX", "--", ".vitest", "test-output"] },
@@ -478,7 +522,16 @@
       "command": ["node", "../../../scripts/go-format-check.mjs"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/go-format-check.mjs", "$TURBO_ROOT$/scripts/dev-process.mjs"]
     },
-    "defaults#lint": { "dependsOn": ["format"] },
+    // go fix -diff, as every Go module's `fix` (apps/server/turbo.json).
+    "design-tokens#fix": {
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    "defaults#fix": {
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
+    "defaults#lint": { "dependsOn": ["format", "fix"] },
     "//#doctor": {
       "cache": false,
       "inputs": ["scripts/doctor.mjs", "scripts/server-build.mjs", "scripts/dev-process.mjs"]

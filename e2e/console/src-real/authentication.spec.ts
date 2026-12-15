@@ -39,7 +39,7 @@ test("lists a connection with its schemas and opens its detail", async ({
   await expect(page.getByTitle(created.id, { exact: true })).toBeVisible();
   await expect(page.getByText(CONNECTION.slug, { exact: true })).toBeVisible();
   // A `${{ VAR }}` reference is shown as written, not resolved.
-  await expect(page.getByText("${{ E2E_CLIENT_ID }}", { exact: true })).toBeVisible();
+  await expect(page.getByTitle("${{ E2E_CLIENT_ID }}", { exact: true })).toBeVisible();
   await expect(page.getByText("Not used", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("tab", { name: "JSON" })).toBeVisible();
 

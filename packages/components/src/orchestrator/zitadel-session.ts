@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
+import { leavesDocument } from "../internal/leaves-document.js";
 import { property } from "../internal/property.js";
 
 import { resolveApi } from "./resolve-api.js";
@@ -36,9 +37,9 @@ import "../atoms/index.js";
  *   authenticates it. The card shows `name`, then `email`, then the
  *   always-present `user_id`. NOTE: the current server response includes only
  *   the `user_id`, so the card displays the raw id until the backend returns a
- *   human-readable `name`/`email` on `/sessions/me`. A failed or
- *   unauthenticated request renders the card without an identity line rather
- *   than throwing.
+ *   human-readable `name`/`email` on `/sessions/me`. With nobody to show (no
+ *   session, or a first read that fails) the card renders without the heading and identity line
+ *   rather than throwing.
  * - **Sign out** calls the typed `revokeMySession` operation
  *   (`DELETE /sessions/me`); the server clears the session cookie. On success
  *   the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the
@@ -47,7 +48,14 @@ import "../atoms/index.js";
  * A "Continue" action is intentionally omitted for now: the post-sign-in
  * destination contract is still being decided. Consumers redirect after
  * sign-in via the `<zitadel-login>` `post-sign-in-url`.
+ *
+ * When another tab of the site signs in or out with the components, the card
+ * reads the session again and updates in place. The page stays where it is; an
+ * app that wants to leave it listens for `zitadel-session-changed` on
+ * `document`. A read that fails keeps the user and shows the load error.
+ * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
+
 @customElement("zitadel-session")
 export class ZitadelSession extends ZitadelSurface {
   static override styles = [
@@ -118,12 +126,45 @@ export class ZitadelSession extends ZitadelSurface {
     this.applySurfaceTheme(undefined);
   }
 
-  /** Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. */
+  /**
+   * Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. A page that is
+   * not left stops showing the identity.
+   */
   private async doLogout(): Promise<void> {
     if (!(await this.session.signOut())) return;
     if (this.postSignOutUrl && typeof window !== "undefined") {
-      window.location.assign(this.postSignOutUrl);
+      const navigated = this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
+      if (navigated && leavesDocument(this.postSignOutUrl)) {
+        return;
+      }
     }
+    this.session.clearIdentity();
+  }
+
+  /**
+   * Navigates the browser to `target` when it resolves to an `http:` or
+   * `https:` URL against the document base; any other scheme (`javascript:`,
+   * `data:`, …) is refused and shown as the error message.
+   *
+   * @param target - The app-supplied URL to navigate to.
+   * @param assign - Performs the navigation once the scheme is allowed.
+   * @returns Whether the navigation was started.
+   */
+  private navigateTo(target: string, assign: (url: string) => void): boolean {
+    let allowed = false;
+    try {
+      const { protocol } = new URL(target, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.requestUpdate();
+      return false;
+    }
+    assign(target);
+    return true;
   }
 
   private handleLogout(event: Event): void {
@@ -132,20 +173,23 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   override render() {
+    if (this.session.signedOut) {
+      return nothing;
+    }
     // Static template, so widget polarity is a plain binding — unlike
     // `<zitadel-login>`, whose `zl-page-shell` lives in unsafeHTML-parsed
     // markup and needs the imperative re-stamp loop.
     return html`
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
-          <h1 slot="header" class="title ${this.suppressHeader ? "sr-only" : ""}">
-            ${this.heading}
-          </h1>
           ${
             this.session.label
-              ? html`<p slot=${this.suppressHeader ? nothing : "header"} class="identity">
-                ${this.session.label}
-              </p>`
+              ? html`<h1 slot="header" class="title ${this.suppressHeader ? "sr-only" : ""}">
+                  ${this.heading}
+                </h1>
+                <p slot=${this.suppressHeader ? nothing : "header"} class="identity">
+                  ${this.session.label}
+                </p>`
               : nothing
           }
 

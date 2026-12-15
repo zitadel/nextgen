@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/resource-page";
  */
 export const Route = createFileRoute("/_authed/settings/")({
   staticData: {
+    view: "none",
     nav: { label: "Settings", view: "account", order: 9, icon: Settings },
   },
   component: SettingsLanding,

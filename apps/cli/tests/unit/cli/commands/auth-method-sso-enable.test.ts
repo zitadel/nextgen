@@ -28,7 +28,7 @@ import {
 } from "@tests/helpers/local-project";
 import { usePlatformServer } from "@tests/helpers/platform-project";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
-import { asOneLine } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
 /**
@@ -119,7 +119,7 @@ const HAND_EDITED = "has been edited by hand";
 const CHANGED = [SCHEMA_FILE, LOGIN_FLOW_FILE, CONNECTION_FILE];
 
 /**
- * A Project as `zitadel setup` leaves it, each schema carrying the `$id` its
+ * A Project as `zitadel project create` leaves it, each schema carrying the `$id` its
  * login flow names it by.
  *
  * @param dir - The directory to write the Project into.

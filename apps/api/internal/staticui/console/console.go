@@ -23,6 +23,12 @@ func Handler(prefix string) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("staticui/console: sub dist: %w", err)
 	}
+	return HandlerFor(prefix, root)
+}
+
+// HandlerFor serves the console build in root at prefix, under the policies
+// its index.html needs.
+func HandlerFor(prefix string, root fs.FS) (http.Handler, error) {
 	index, err := fs.ReadFile(root, "index.html")
 	if err != nil {
 		return nil, fmt.Errorf("staticui/console: read index.html: %w", err)
@@ -35,6 +41,10 @@ func Handler(prefix string) (http.Handler, error) {
 		files.ServeHTTP(w, r)
 	}), nil
 }
+
+// analyticsOrigin is the origin of the endpoint the console sends product
+// analytics to, `MIXPANEL_ENDPOINT` in apps/console/src/analytics/mixpanel.ts.
+const analyticsOrigin = "https://preview.zitadel.com"
 
 // Policies returns the console's Content-Security-Policy for index, its
 // built index.html: the policy a browser enforces, and the stricter one it
@@ -62,6 +72,9 @@ func Policies(index string) (enforced, reportOnly string) {
 		// The sign-in widget shows the branding's logo, which may be any
 		// https URL (logo_url).
 		"img-src 'self' data: https:",
+		// Where the console posts its page views (Console ADR 0008): the
+		// cloud's proxy to Mixpanel, another origin for a self-hosted console.
+		"connect-src 'self' "+analyticsOrigin,
 		"object-src 'none'",
 		"base-uri 'self'",
 		"form-action 'self'",

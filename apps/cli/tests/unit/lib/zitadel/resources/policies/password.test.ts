@@ -20,7 +20,7 @@ describe("PasswordPolicy.PATH", () => {
   it("is where the policy syncer expects the password policy", () => {
     const path = PasswordPolicy.PATH;
 
-    expect(path).toBe(".zitadel/policies/auth.factor.password.set.json");
+    expect(path).toBe(".zitadel/policies/password.json");
   });
 });
 

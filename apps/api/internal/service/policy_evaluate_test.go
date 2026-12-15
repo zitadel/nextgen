@@ -24,7 +24,7 @@ func newEvaluateService(t *testing.T) *service.PolicyService {
 
 func evaluatePassword(config map[string]any, password string, selfService bool, history ...bool) service.EvaluatePolicyInput {
 	return service.EvaluatePolicyInput{
-		Operation:   service.OperationPasswordSet,
+		Name:        domain.PolicyPassword,
 		Config:      config,
 		PasswordSet: &service.PasswordSetEvaluation{Password: password, SelfService: selfService, HistoryMatches: history},
 	}
@@ -88,6 +88,105 @@ func TestPolicyService_Evaluate(t *testing.T) {
 	}
 }
 
+// A dry run of the client admission policy answers what the OAuth server
+// would for a client that presents the client ID, without fetching anything.
+func TestPolicyService_EvaluateClientAdmit(t *testing.T) {
+	ctx := context.Background()
+	evaluate := func(config map[string]any, clientID string) service.EvaluatePolicyInput {
+		return service.EvaluatePolicyInput{
+			Name:        domain.PolicyClientAdmission,
+			Config:      config,
+			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: clientID},
+		}
+	}
+	named := map[string]any{"document_hosts": []string{"client.example.com"}}
+	for name, tc := range map[string]struct {
+		in   service.EvaluatePolicyInput
+		want service.PolicyDecision
+	}{
+		"a host the policy names": {
+			in:   evaluate(named, "https://client.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Allowed: true},
+		},
+		"a host the policy does not name": {
+			in:   evaluate(named, "https://other.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Code: domain.ErrClientDocumentNotAdmitted().Code},
+		},
+		"a policy that sets nothing": {
+			in:   evaluate(map[string]any{}, "https://other.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Allowed: true},
+		},
+		"a policy that names no host": {
+			in:   evaluate(map[string]any{"document_hosts": []string{}}, "https://client.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Code: domain.ErrClientDocumentNotAdmitted().Code},
+		},
+		"a client ID that is no document URL": {
+			in:   evaluate(named, "http://client.example.com/oauth/client-metadata.json"),
+			want: service.PolicyDecision{Code: domain.ErrClientDocumentInvalid("").Code},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := newEvaluateService(t).Evaluate(ctx, tc.in)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, *got)
+		})
+	}
+
+	// An entry that is no host is refused as a publish refuses it.
+	_, err := newEvaluateService(t).Evaluate(ctx, evaluate(map[string]any{"document_hosts": []string{"https://client.example.com"}}, "https://client.example.com/x"))
+	assert.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
+}
+
+// A dry run of the authentication policy answers for the operation it names,
+// with the failed rule and no code: no operation refuses on the decision yet.
+func TestPolicyService_EvaluateAuthentication(t *testing.T) {
+	ctx := context.Background()
+	evaluate := func(config map[string]any, operation string, checks ...domain.AuthCheck) service.EvaluatePolicyInput {
+		return service.EvaluatePolicyInput{
+			Name:           domain.PolicyAuthentication,
+			Config:         config,
+			Authentication: &service.AuthenticationEvaluation{Operation: operation, Checks: checks},
+		}
+	}
+	required := map[string]any{"mfa_enabled": true}
+	denied := service.PolicyDecision{Violations: map[string]any{"mfa": true}}
+	for name, tc := range map[string]struct {
+		in   service.EvaluatePolicyInput
+		want service.PolicyDecision
+	}{
+		"a password alone at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorPassword{}),
+			want: denied,
+		},
+		"a password alone at a token refresh": {
+			in:   evaluate(required, "token.refresh", &domain.AuthFactorPassword{}),
+			want: denied,
+		},
+		"a password alone at a session read": {
+			in:   evaluate(required, "session.read", &domain.AuthFactorPassword{}),
+			want: denied,
+		},
+		"a passkey with user verification": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorPasskey{UserVerified: true}),
+			want: service.PolicyDecision{Allowed: true},
+		},
+		"a policy that sets nothing": {
+			in:   evaluate(map[string]any{}, "auth.attempt.hand_off", &domain.AuthFactorPassword{}),
+			want: service.PolicyDecision{Allowed: true},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := newEvaluateService(t).Evaluate(ctx, tc.in)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, *got)
+		})
+	}
+
+	// The handler admits only the operations the template lists.
+	_, err := newEvaluateService(t).Evaluate(ctx, evaluate(required, "user.create"))
+	assert.ErrorIs(t, err, domain.ErrInternal(nil))
+}
+
 // The config is checked as a publish checks it, so a dry run of an invalid
 // config is refused the same way, not evaluated.
 func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
@@ -97,7 +196,7 @@ func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
 		"a value outside the template's bounds": evaluatePassword(map[string]any{"min_length": int64(65)}, "x", true),
 		"an unknown setting":                    evaluatePassword(map[string]any{"min_lenght": int64(12)}, "x", true),
 		"no config":                             evaluatePassword(nil, "x", true),
-		"an unknown operation":                  {Operation: "auth.unknown", Config: map[string]any{}},
+		"an unknown operation":                  {Name: "unknown", Config: map[string]any{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := newEvaluateService(t).Evaluate(ctx, in)
@@ -110,14 +209,24 @@ func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
 // without its case in Evaluate fails here rather than refusing every request.
 func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 	engine := mustPolicyEngine(t)
-	for _, operation := range engine.Operations() {
+	for _, operation := range engine.Names() {
 		t.Run(operation, func(t *testing.T) {
-			in := service.EvaluatePolicyInput{Operation: operation, Config: map[string]any{}}
+			in := service.EvaluatePolicyInput{Name: operation, Config: map[string]any{}}
 			switch operation {
-			case service.OperationPasswordSet:
+			case domain.PolicyPassword:
 				in.PasswordSet = &service.PasswordSetEvaluation{Password: "x", SelfService: true}
-			case service.OperationUserCreate:
+			case domain.PolicySignUp:
 				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
+			case domain.PolicyClientAdmission:
+				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
+			case domain.PolicyAuthentication:
+				in.Authentication = &service.AuthenticationEvaluation{Operation: "auth.attempt.hand_off"}
+			case domain.PolicyFactorEnrollment:
+				// The evaluate request has no branch for the policy yet.
+				_, err := newEvaluateService(t).Evaluate(context.Background(), in)
+				require.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
+				assert.ErrorContains(t, err, "no dry run for policy "+operation)
+				return
 			default:
 				t.Fatalf("no dry run input for %s: add its case to Evaluate and here", operation)
 			}

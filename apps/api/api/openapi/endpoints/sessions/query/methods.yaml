@@ -1,12 +1,15 @@
 post:
   operationId: querySessions
   x-zitadel-cli: session list
+  x-zitadel-read-only: true
   summary: Query sessions
   description: |
     Returns a page of a project's sessions.
 
     Sessions of every lifecycle state are returned; each carries its `state`.
-    Requires the `session.read` scope.
+    Requires the `session.read` scope and the admin role on the project: each
+    session records the IP and user agent its user signed in from, so a viewer
+    or an editor is refused.
   tags:
     - Sessions
   security:
@@ -29,22 +32,25 @@ post:
           schema:
             $ref: query-sessions-response.yaml
     '400':
+      $ref: errors/querySessions-bad-request.yaml
       description: Invalid request, for example invalid query parameters.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/querySessions-forbidden.yaml
       description: Insufficient permissions.
+    '404':
+      $ref: errors/querySessions-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: querySessions-error-response.yaml

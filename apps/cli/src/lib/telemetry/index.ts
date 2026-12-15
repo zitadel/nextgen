@@ -11,7 +11,6 @@ import { compact } from "./util";
 import { VercelSink } from "./vercel-sink";
 
 export type { Properties, Modifiers } from "mixpanel";
-export type { TelemetryRegion } from "./config";
 
 /** Property bag accepted by {@link Telemetry.track} / {@link Telemetry.profile}. */
 export type TelemetryProperties = Properties;
@@ -37,6 +36,11 @@ export type TelemetryDeps = {
    * priority order. Without them no copy is sent.
    */
   readonly vercelKeys?: readonly string[];
+  /**
+   * The payload property that names the user an event is keyed by, if a caller has one. Mixpanel
+   * receives that user as the event's identity; the property itself is not sent.
+   */
+  readonly userKey?: string;
   readonly initClient?: (token: string, endpoint: TelemetryEndpoint) => MixpanelClient;
   readonly loadIdentity?: (env: NodeJS.ProcessEnv) => Identity;
   readonly newId?: () => string;
@@ -132,6 +136,7 @@ export class Telemetry {
       token,
       distinctId: identity.distinctId,
       debug,
+      userKey: deps.userKey,
       init: deps.initClient,
     });
     const sinks = [mixpanel, vercel].filter((sink) => {

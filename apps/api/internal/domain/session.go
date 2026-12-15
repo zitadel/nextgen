@@ -124,9 +124,13 @@ type Session struct {
 	// The factors are stored in the database.
 	Factors []AuthFactor
 
-	// FlowID is the login flow whose handoff an exchange consumed. Set only on
-	// the session ExchangeSession returns, for its events; it is not stored.
-	FlowID string
+	// FlowID and CorrelationID are the login flow and the chain of the
+	// attempt whose handoff an exchange consumed. Set only on the session
+	// ExchangeSession returns, so the exchange can join both before it writes
+	// its events; they are not stored. A session is no carrier: the chain
+	// ends with the events that establish it.
+	FlowID        string
+	CorrelationID string
 }
 
 func NewSession(projectID string, agent *UserAgent) (*Session, error) {
@@ -145,6 +149,26 @@ func (s *Session) State() SessionState {
 		return SessionStateBuilding
 	}
 	return SessionStateActive
+}
+
+// AuthenticatedAt is when the session's person last proved a credential in
+// it: the newest verification among its password, passkey and SSO factors
+// ([AuthCheckType.IsCredential]). A sign-in sets it, and so does a step-up
+// that verifies a credential again; a step-up that only inherits the
+// session's factors does not, because an inherited factor keeps its time.
+// The session's own age and its token's say nothing: an exchange renews both
+// without a proof. Zero for a session with no verified credential.
+func (s *Session) AuthenticatedAt() time.Time {
+	var newest time.Time
+	for _, factor := range s.Factors {
+		if factor == nil || !factor.Type().IsCredential() {
+			continue
+		}
+		if at := factor.GetLastVerifiedAt(); at.After(newest) {
+			newest = at
+		}
+	}
+	return newest
 }
 
 func (s *Session) Token(encrypter op.Encrypter) (string, error) {

@@ -1,6 +1,7 @@
 post:
   operationId: createInvitation
   x-zitadel-cli: invitation create
+  x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
     Creates an invitation for a project, or replaces an existing one, and
@@ -12,22 +13,27 @@ post:
     ship. Optional `metadata.name` (1–200 characters) labels who the link is
     for. Optional `replaces_invitation_id` replaces that invitation: the new
     row keeps the original's `journey_id`, and the original is deleted in the
-    same transaction unless it was accepted.
+    same transaction. An accepted original cannot be replaced: the request
+    answers `404`.
 
-    The `link` appears only in this response. Share it out of band; whoever
-    opens it and is signed in can redeem the role. It expires in 72 hours.
+    The `link` appears only in this response. Send it to the recipient
+    yourself; whoever opens it and is signed in can redeem the role. It
+    expires in 72 hours.
     Refused for an unclaimed project, on a server without a platform project,
     and when the project already has 100 pending unexpired invitations.
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Creation needs the same project `admin` check as
-    `createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF
-    rules.
+    `createGrant` (`POST /grants`), and of a token its scope, `grant.create`:
+    an invitation ends in a grant. A replace also needs `grant.delete` of an
+    access token issued for a person, since it deletes the original, and
+    `grant.read` when it sends no `metadata`, since the answer then holds the
+    original's. Cookie requests follow that scheme's CSRF rules.
   tags:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.create
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
@@ -70,39 +76,24 @@ post:
           schema:
             $ref: create-invitation-response.yaml
     '400':
+      $ref: errors/createInvitation-bad-request.yaml
       description: The request body or parameters were not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/createInvitation-forbidden.yaml
       description: The caller is not a project administrator.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/createInvitation-not-found.yaml
       description: |
         Project not found, or the invitation to replace was not found or was
         already accepted.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '409':
+      $ref: errors/createInvitation-conflict.yaml
       description: |
         The project cannot accept invitations yet (unclaimed), the pending
         invitation cap was reached, or the server has no platform project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '501':
       description: |
         `type` is `team_member`, which is declared but not implemented yet.
@@ -110,8 +101,16 @@ post:
         application/json:
           schema:
             $ref: ../../components/schemas/errors/not_implemented.yaml
+    '500':
+      $ref: errors/createInvitation-internal-server-error.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: createInvitation-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 
 get:
   operationId: listInvitations
@@ -125,14 +124,15 @@ get:
     match any of several statuses, for example
     `status=pending&status=expired&status=rejected`. `expired` is derived on
     read from `expires_at`. `expand=inviter` adds `inviter` to each
-    invitation. Authenticate with a project secret (`oauth2`) or
+    invitation; an access token issued for a person needs `user.read` for it.
+    Authenticate with a project secret (`oauth2`) or
     a console session cookie (`sessionCookie`). Listing needs the same project
     `admin` check as `createGrant` (`POST /grants`).
   tags:
     - Invitations
   security:
     - oauth2:
-        - project.write
+        - grant.read
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
@@ -179,28 +179,26 @@ get:
           schema:
             $ref: list-invitations-response.yaml
     '400':
+      $ref: ../../components/responses/bad-request-response.yaml
       description: The page token is not valid. Send the `next_page_token` from the previous response unchanged.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/listInvitations-forbidden.yaml
       description: The caller is not a project administrator.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/listInvitations-not-found.yaml
       description: Project not found.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listInvitations-error-response.yaml

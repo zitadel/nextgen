@@ -1,0 +1,15 @@
+title: ClientAdmitEvaluateRequest
+type: object
+description: A dry run of the client admission policy for one client.
+required:
+  - policy
+  - config
+  - input
+properties:
+  policy:
+    description: The name of the policy.
+    $ref: ../../../components/schemas/client-admission-policy-name.yaml
+  config:
+    $ref: ../client-admit-config.yaml
+  input:
+    $ref: client-admit-evaluate-input.yaml

@@ -90,18 +90,17 @@ export async function listPrimaryOrigins(projectId: string): Promise<string[]> {
 }
 
 /**
- * The deployment the primary origins serve now, if any: the one a deploy
- * replaces, and the one the server answers with when a deploy changes
- * nothing.
+ * The deployment the primary origins serve now, if any, with its release
+ * embedded: the one a deploy replaces, and the one the server answers with
+ * when a deploy changes nothing.
  */
 export async function livePrimaryDeployment(projectId: string): Promise<Deployment | undefined> {
-  const live = await listAllDeployments({ project_id: projectId, live: true });
+  const live = await listAllDeployments({
+    project_id: projectId,
+    live: true,
+    expand: EXPAND_RELEASE,
+  });
   return live.find((deployment) => deployment.kind === "primary" && deployment.status === "live");
-}
-
-/** The release the primary origins serve now, if any. */
-export async function livePrimaryReleaseId(projectId: string): Promise<string | undefined> {
-  return (await livePrimaryDeployment(projectId))?.release_id;
 }
 
 /**
@@ -141,7 +140,7 @@ export function rollbackChangesNothing(deployment: Deployment, live?: Deployment
 }
 
 /**
- * What the Rollback drawer offers: the primary deployment that is live, and
+ * What the Roll back drawer offers: the primary deployment that is live, and
  * the superseded primary deployments it can go back to, newest first. One
  * that would change nothing is left out; so is one of a revoked release,
  * which the server refuses.

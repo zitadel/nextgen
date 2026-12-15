@@ -10,12 +10,13 @@ import { snapshotPlatformStore } from "@zitadel/api-mock/platform";
 import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
-import { aFakeAppGeneratorPath } from "./app-generator";
 import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
-import type { JsonObject } from "@/lib/zitadel/types";
+import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
 import { cliPackageRoot } from "./oclif-build";
 import { nextPort } from "./ports";
@@ -37,7 +38,6 @@ export type InterruptedRun = Readonly<{
 import { aBinaryRecord } from "./runtime-record";
 import { parseJson, pressCtrlC, runCliForTest, stripAnsi } from "./run-cli";
 import { asTerminal, offTerminal, onTerminalReadingAFile } from "@tests/fixtures/terminal";
-import { BARE_VITE_CONFIG, withFixedAddress } from "./vite-config";
 import { assertRunnableSuggestions, assertSuggestionsCarryTheRun } from "./suggestions";
 import { holdingADryRunToNothing } from "@tests/helpers/dry-run";
 
@@ -140,7 +140,7 @@ export interface ProjectOrigin {
 }
 
 /**
- * The origin `zitadel setup` registers for the app it scaffolds: the development
+ * The origin `zitadel project create` registers for the app: the development
  * server, as a primary pattern, because only a primary one admits the app's own
  * requests. A fresh project already holds it.
  */
@@ -153,17 +153,17 @@ export interface RegisteredIdp {
 
 export interface PublishedPolicy {
   readonly id: string;
-  readonly operation: string;
+  readonly policy: string;
   readonly revision_id: string;
   readonly config: Readonly<Record<string, number | string>>;
 }
 
 /** The operation the password policy guards, and its file's name. */
-export const PASSWORD_POLICY = "auth.factor.password.set";
+export const PASSWORD_POLICY = "password";
 
-/** The sign-up policy `setup` publishes beside it: the default, the built-in proof of work. */
-export const DEFAULT_SIGNUP_POLICY = {
-  operation: "user.create",
+/** The sign-up policy `project create` writes beside it: the default, the built-in proof of work. */
+const DEFAULT_SIGNUP_POLICY = {
+  policy: "sign_up",
   config: { challenge: "zitadel_pow" },
 };
 
@@ -359,6 +359,11 @@ class CommittedFiles {
     return this.read(".zitadel/branding/branding.json");
   }
 
+  /** The MCP client's configuration, as the developer commits it, as text. */
+  mcpConfig(): Promise<string> {
+    return readFile(join(this.root, ".mcp.json"), "utf8");
+  }
+
   /** Every committed configuration document as one string. */
   async asText(slug: string): Promise<string> {
     const documents = await Promise.all([
@@ -391,7 +396,7 @@ export type CustomConnection = {
   scopes?: string;
 };
 
-/** The flags describing a connection, under `--` for `auth-method sso enable` or `--sso-` for `setup`. */
+/** The flags describing a connection, under `prefix`: `--` for `auth-method sso enable`. */
 function customFlags(connection: CustomConnection, prefix: string): string[] {
   return [
     `${prefix}slug`,
@@ -411,18 +416,6 @@ function customFlags(connection: CustomConnection, prefix: string): string[] {
  * and not how it stores things: a corrupt file matters only insofar as a later
  * command surfaces it. Sync state and the mock's own store are never read.
  */
-/**
- * The identity the developer committed with, as `git -c` gives it: setup commits
- * as the developer on every machine, a CI runner with no git identity included.
- */
-const DEVELOPER_GIT = {
-  GIT_CONFIG_COUNT: "2",
-  GIT_CONFIG_KEY_0: "user.name",
-  GIT_CONFIG_VALUE_0: "Dev",
-  GIT_CONFIG_KEY_1: "user.email",
-  GIT_CONFIG_VALUE_1: "dev@example.com",
-};
-
 export class ScaffoldedApp {
   readonly path: string;
   readonly committed: CommittedFiles;
@@ -430,58 +423,6 @@ export class ScaffoldedApp {
   constructor(path: string) {
     this.path = path;
     this.committed = new CommittedFiles(path);
-  }
-
-  async setup(
-    extraArgs: string[] = [],
-    { install = false }: { install?: boolean } = {},
-    env: NodeJS.ProcessEnv = {},
-  ): Promise<CliResult> {
-    if (!install) {
-      return this.cli(["setup", "--non-interactive", "--json", "--skip-install", ...extraArgs], {
-        ...DEVELOPER_GIT,
-        ...env,
-      });
-    }
-    const npm = await fakePackageManager();
-    this.installLogPath = npm.logPath;
-    return this.cli(["setup", "--non-interactive", "--json", ...extraArgs], {
-      ...DEVELOPER_GIT,
-      PACKAGE_MANAGER_LOG: npm.logPath,
-      PATH: `${npm.binDir}:${process.env.PATH ?? ""}`,
-    });
-  }
-
-  /**
-   * Runs `tests add`, with a fake npm on `PATH` that records the install when
-   * `install` is set, and `--skip-install` otherwise.
-   */
-  async addTests(
-    extraArgs: string[] = [],
-    { install = false }: { install?: boolean } = {},
-    env: NodeJS.ProcessEnv = {},
-  ): Promise<CliResult> {
-    if (!install) {
-      return this.cli(["tests", "add", "--skip-install", ...extraArgs], env);
-    }
-    const npm = await fakePackageManager();
-    this.installLogPath = npm.logPath;
-    return this.cli(["tests", "add", ...extraArgs], {
-      PACKAGE_MANAGER_LOG: npm.logPath,
-      PATH: `${npm.binDir}:${process.env.PATH ?? ""}`,
-      ...env,
-    });
-  }
-
-  /**
-   * Runs setup with a git that does everything but commit, as a full disk or a
-   * broken git would: setup creates the repository and then cannot commit.
-   */
-  async setupWithGitThatCannotCommit(): Promise<CliResult> {
-    const git = await gitThatCannotCommit();
-    return this.cli(["setup", "--non-interactive", "--json", "--skip-install"], {
-      PATH: `${git}:${process.env.PATH ?? ""}`,
-    });
   }
 
   /**
@@ -599,50 +540,6 @@ export class ScaffoldedApp {
     } catch {
       return [];
     }
-  }
-
-  /** `setup` without `--json`, for a spec asserting what the developer reads. */
-  setupRendered(extraArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Promise<CliResult> {
-    return this.cli(["setup", "--non-interactive", "--skip-install", ...extraArgs], {
-      ...DEVELOPER_GIT,
-      ...env,
-    });
-  }
-
-  /**
-   * `setup --framework next` in a directory without an app, so setup creates
-   * one: with stand-ins for the generator on PATH, nothing is downloaded.
-   */
-  async setupNewApp(extraArgs: string[] = []): Promise<CliResult> {
-    return this.cli(
-      [
-        "setup",
-        "--non-interactive",
-        "--json",
-        "--skip-install",
-        "--framework",
-        "next",
-        ...extraArgs,
-      ],
-      {
-        ...DEVELOPER_GIT,
-        PATH: await aFakeAppGeneratorPath(),
-      },
-    );
-  }
-
-  /** The client secret is never a flag, so it is piped as a script would. */
-  setupWithSso(provider: string, credentials: Credentials): Promise<CliResult> {
-    return this.pipingSecret(credentials.secret, () =>
-      this.setup([
-        "--framework",
-        "next",
-        "--sso",
-        provider,
-        "--sso-client-id",
-        credentials.clientId,
-      ]),
-    );
   }
 
   /**
@@ -769,46 +666,6 @@ export class ScaffoldedApp {
   enableSsoWith(args: string[], secret = "a-client-secret"): Promise<CliResult> {
     return this.pipingSecret(secret, () =>
       this.cli(["auth-method", "sso", "enable", "--non-interactive", "--json", ...args]),
-    );
-  }
-
-  /** `setup` with a custom connection, without `--json`, for a spec asserting what the developer reads. */
-  setupWithCustomSsoRendered(
-    connection: CustomConnection,
-    credentials: Credentials,
-  ): Promise<CliResult> {
-    return this.pipingSecret(credentials.secret, () =>
-      this.cli([
-        "setup",
-        "--non-interactive",
-        "--skip-install",
-        "--framework",
-        "next",
-        "--sso",
-        "custom",
-        ...customFlags(connection, "--sso-"),
-        "--sso-client-id",
-        credentials.clientId,
-      ]),
-    );
-  }
-
-  /** `setup` with exactly these flags and this on stdin, for a spec asserting how it refuses. */
-  setupSsoWith(args: string[], secret: string): Promise<CliResult> {
-    return this.pipingSecret(secret, () => this.setup(["--framework", "next", ...args]));
-  }
-
-  /** `setup` with a custom connection described on the command line. */
-  setupWithCustomSso(connection: CustomConnection, credentials: Credentials): Promise<CliResult> {
-    return this.setupSsoWith(
-      [
-        "--sso",
-        "custom",
-        ...customFlags(connection, "--sso-"),
-        "--sso-client-id",
-        credentials.clientId,
-      ],
-      credentials.secret,
     );
   }
 
@@ -1265,6 +1122,37 @@ export class ScaffoldedApp {
     expect(result, "origin add should have succeeded").toSucceed();
   }
 
+  /** Turn the OAuth authorization server on with `settings oauth enable`. */
+  enableOAuth(extraArgs: string[] = []): Promise<CliResult> {
+    return this.cli(["settings", "oauth", "enable", "--json", ...extraArgs]);
+  }
+
+  /**
+   * Writes OAuth settings under `.zitadel/oauth/` by hand, as a project set up
+   * before the command existed holds them.
+   *
+   * @param name - The file's name under `.zitadel/oauth/`.
+   * @param enabled - The switch as the file states it.
+   * @returns The file's project-relative path.
+   */
+  async writeOAuthSettings(name: string, enabled: boolean): Promise<string> {
+    const path = `.zitadel/oauth/${name}`;
+    await mkdir(join(this.path, ".zitadel/oauth"), { recursive: true });
+    await this.writeProjectFile(path, `${JSON.stringify({ enabled }, null, 2)}\n`);
+    return path;
+  }
+
+  /** The kinds a release pins, as `release get` reports them. */
+  async releasePointerKinds(releaseId: string): Promise<string[]> {
+    const result = await this.cli(["release", "get", releaseId, "--json"]);
+    expect(result, "release get should have succeeded").toSucceed();
+    return this.envelopeOf<{ pointers: { kind: string }[] }>(result).data.pointers.map(
+      (pointer) => {
+        return pointer.kind;
+      },
+    );
+  }
+
   /**
    * Invite someone into the project with `invitation create`.
    *
@@ -1274,6 +1162,28 @@ export class ScaffoldedApp {
     const result = await this.cli(["invitation", "create", "--relation", "viewer", "--json"]);
     expect(result, "invitation create should have succeeded").toSucceed();
     return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** Creates a personal access token as the signed-in person, and answers its id. */
+  async aPersonalAccessToken(): Promise<string> {
+    const result = await this.cli([
+      "personal-access-token",
+      "create",
+      "--name",
+      "Deploy from CI",
+      "--scope",
+      "project.read",
+      "--json",
+    ]);
+    expect(result, "personal-access-token create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** The ids of the signed-in person's tokens, newest first, as `personal-access-token list` reports them. */
+  async personalAccessTokenIds(): Promise<string[]> {
+    const result = await this.cli(["personal-access-token", "list", "--all", "--json"]);
+    expect(result, "personal-access-token list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((token) => token.id);
   }
 
   /** The ids of the project's invitations in every status, newest first, as `invitation list` reports them. */
@@ -1289,6 +1199,110 @@ export class ScaffoldedApp {
     return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((invitation) => {
       return invitation.id;
     });
+  }
+
+  /**
+   * Create a team with `team create`.
+   *
+   * @param name - The team's name.
+   * @returns The team's id.
+   */
+  async aTeam(name: string): Promise<string> {
+    const result = await this.cli([
+      "team",
+      "create",
+      "--name",
+      name,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "team create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * Create a user on the project's published schema with `user create`.
+   *
+   * @param identifier - The user's email, which the default schema makes their identifier.
+   * @returns The user's id.
+   */
+  async aUser(identifier: string): Promise<string> {
+    const { id } = await this.publishedSchema();
+    const result = await this.cli([
+      "user",
+      "create",
+      "--schema",
+      id,
+      "--attributes",
+      `email=${identifier}`,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "user create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * The ids of a team's active members, as `user list` filtered by the team reports them.
+   *
+   * @param teamId - The team.
+   * @returns The members' ids.
+   */
+  async teamMemberIds(teamId: string): Promise<string[]> {
+    const result = await this.cli([
+      "user",
+      "list",
+      "--all",
+      "--filter",
+      `team_id=equals:${teamId}`,
+      "--json",
+    ]);
+    expect(result, "user list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((user) => {
+      return user.id;
+    });
+  }
+
+  /**
+   * Deactivate a team with `team deactivate`.
+   *
+   * @param teamId - The team.
+   */
+  async deactivateTeam(teamId: string): Promise<void> {
+    const result = await this.cli(["team", "deactivate", teamId, "--force", "--json"]);
+    expect(result, "team deactivate should have succeeded").toSucceed();
+  }
+
+  /**
+   * Add a user to a team with `team member add`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async joinTeam(team: string, user: string): Promise<void> {
+    const result = await this.addTeamMember(team, user);
+    expect(result, "team member add should have succeeded").toSucceed();
+  }
+
+  /**
+   * Remove a user from a team with `team member rm`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async leaveTeam(team: string, user: string): Promise<void> {
+    const result = await this.removeTeamMember(team, user);
+    expect(result, "team member rm should have succeeded").toSucceed();
+  }
+
+  /** Adds a user to a team, each by any of its names. */
+  addTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "add", team, user, "--json"]);
+  }
+
+  /** Removes a user from a team, each by any of its names, non-interactively. */
+  removeTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "rm", team, user, "--force", "--json"]);
   }
 
   /** Everything `invitation list --all --json` prints, for a value that must not be in it. */
@@ -2028,15 +2042,6 @@ export class ScaffoldedApp {
     return this.writeProjectFile(".gitignore", contents);
   }
 
-  /**
-   * Gives the Vite app's dev proxy the target setup fixed in it, the server it
-   * ran against, before the proxy read `ZITADEL_URL`.
-   */
-  async fixesItsServerAddress(): Promise<void> {
-    const config = await this.readProjectFile(VITE_CONFIG);
-    await this.writeProjectFile(VITE_CONFIG, withFixedAddress(config, MOCK_SERVER_URL));
-  }
-
   /** Leaves `version` of `name` in the app's `node_modules`, as its lockfile installed it. */
   async hasInstalled(name: string, version: string): Promise<void> {
     await mkdir(join(this.path, "node_modules", name), { recursive: true });
@@ -2150,6 +2155,34 @@ export class ScaffoldedApp {
     return this.deleteProjectFile(`.zitadel/idps/${slug}.json`);
   }
 
+  /**
+   * Declares the `shop` application, as the developer owning it would: one
+   * confidential client `web`, `shop-web`, whose secret is the project
+   * variable `secretVariable`.
+   */
+  async declareApplication(secretVariable: string): Promise<void> {
+    await mkdir(join(this.path, ".zitadel/applications"), { recursive: true });
+    const application = {
+      $schema: "../meta/application.json",
+      slug: "shop",
+      name: "Shop",
+      clients: [
+        {
+          slug: "web",
+          type: "confidential",
+          client_id: "shop-web",
+          secret: `\${{ ${secretVariable} }}`,
+          grant_types: ["authorization_code"],
+          redirect_uris: ["https://shop.example.com/callback"],
+        },
+      ],
+    };
+    await this.writeProjectFile(
+      ".zitadel/applications/shop.json",
+      `${JSON.stringify(application, null, 2)}\n`,
+    );
+  }
+
   /** Renames a committed connection file without touching its contents. */
   async renameConnection(slug: string, name: string): Promise<void> {
     await this.copyConnection(slug, name);
@@ -2167,7 +2200,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       this.policyFile(name),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
     );
   }
 
@@ -2175,8 +2208,8 @@ export class ScaffoldedApp {
   async writeSignupPolicy(config: Record<string, string>): Promise<void> {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
-      this.policyFile(DEFAULT_SIGNUP_POLICY.operation),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: DEFAULT_SIGNUP_POLICY.operation, config }, null, 2)}\n`,
+      this.policyFile(DEFAULT_SIGNUP_POLICY.policy),
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: DEFAULT_SIGNUP_POLICY.policy, config }, null, 2)}\n`,
     );
   }
 
@@ -2185,7 +2218,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
-      `${JSON.stringify({ $schema: "../meta/policy-test.json", operation: PASSWORD_POLICY, cases }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy-test.json", policy: PASSWORD_POLICY, cases }, null, 2)}\n`,
     );
   }
 
@@ -2250,6 +2283,11 @@ export class ScaffoldedApp {
     return this.hasProjectFile("zitadel.json");
   }
 
+  /** Writes the MCP client's configuration, as a developer who configured one by hand would. */
+  writeMcpConfig(contents: string): Promise<void> {
+    return this.writeProjectFile(".mcp.json", contents);
+  }
+
   /** Writes `zitadel.json`, for a spec arranging a particular configuration. */
   writeConfig(config: Record<string, unknown>): Promise<void> {
     return this.writeProjectFile("zitadel.json", JSON.stringify(config, null, 2));
@@ -2284,7 +2322,7 @@ export class ScaffoldedApp {
     return {
       ZITADEL_PROJECT_ID: secret.project_id,
       ZITADEL_PROJECT_SECRET: secret.project_secret,
-      ZITADEL_PREVIEW_TOKEN: secret.preview_secret,
+      ZITADEL_PUBLISHABLE_KEY: secret.preview_secret,
       ...Object.fromEntries(
         Object.entries(file).filter((entry): entry is [string, string] => entry[1] !== undefined),
       ),
@@ -2337,6 +2375,50 @@ export class ScaffoldedApp {
   }
 
   private installLogPath: string | undefined;
+
+  /**
+   * The CLI's config directory for the commands that act as a person, apart
+   * from the developer's own, so no spec reads or writes a real sign-in.
+   */
+  private personalConfigHome: string | undefined;
+
+  private async personalConfig(): Promise<string> {
+    this.personalConfigHome ??= await scratchDir("zitadel-config-");
+    return this.personalConfigHome;
+  }
+
+  /**
+   * A person signed in at the mock server, as `zitadel login` leaves it: a
+   * live access token with `scopes`, which the mock takes as that person.
+   *
+   * @param scopes - What the person granted on the consent step.
+   */
+  async signedIn(
+    scopes: readonly string[] = [
+      "project.read",
+      "deployment.read",
+      "personal_access_token.create",
+      "personal_access_token.read",
+      "personal_access_token.delete",
+      "offline_access",
+    ],
+  ): Promise<void> {
+    const dir = telemetryConfigDir({ XDG_CONFIG_HOME: await this.personalConfig() }) ?? "";
+    const issuer = `${MOCK_SERVER_URL}/oauth`;
+    const now = Date.now();
+    await new SignInStore(signInsPath(dir)).write(MOCK_SERVER_URL, {
+      issuer,
+      client_id: `${issuer}/cli-client.json`,
+      resource: `${MOCK_SERVER_URL}/api/v1`,
+      token_endpoint: `${issuer}/token`,
+      access_token: `person_${createHash("sha256").update(this.path).digest("hex").slice(0, 16)}`,
+      access_token_expires_at: new Date(now + 60 * 60 * 1000).toISOString(),
+      refresh_token: "refresh_1",
+      scopes,
+      user_id: "user_1",
+      signed_in_at: new Date(now).toISOString(),
+    });
+  }
   private refreshLogPath: string | undefined;
 
   private async listed<T>(topic: string): Promise<T[]> {
@@ -2356,8 +2438,12 @@ export class ScaffoldedApp {
       this.path,
       ...(takesServer(args) ? ["--server", MOCK_SERVER_URL] : []),
     ];
+    // No browser opens from a spec: a sign-in link is only said.
+    const personal = ACTS_AS_A_PERSON.has(args[0] ?? "")
+      ? { XDG_CONFIG_HOME: await this.personalConfig(), BROWSER: "none" }
+      : {};
     const run = (): Promise<CliResult> => {
-      return runCliForTest(ran, env);
+      return runCliForTest(ran, { ...personal, ...env });
     };
     const result = args.includes("--dry-run")
       ? await holdingADryRunToNothing(args.join(" "), this.path, run)
@@ -2536,7 +2622,7 @@ const DRIVES_A_TERMINAL = new RegExp(
  * characters of its JSON escape is text, not a control character, so a payload
  * that carries one passes.
  */
-export function assertNothingDrivesTheTerminal(
+function assertNothingDrivesTheTerminal(
   // The two streams and nothing else, so a run the fixture spawns rather than
   // runs in process is held to this as well.
   result: { stdout: string; stderr: string },
@@ -2659,7 +2745,7 @@ function envelopeIn(result: CliResult): { next_commands?: string[]; data?: unkno
  * file only covers the commands somebody remembered to list, while this covers
  * every command any spec runs, and fails in the spec of the command that broke.
  */
-export function assertEnvelope(result: CliResult, args: string[] = []): void {
+function assertEnvelope(result: CliResult, args: string[] = []): void {
   const where = `\`${args.filter((arg) => !arg.startsWith("-")).join(" ")}\` --json`;
   // A JSON envelope must never carry a raw ANSI colour byte: one would break
   // `JSON.parse` and `jq` for every consumer. Checked on every spec's `--json`
@@ -2922,102 +3008,67 @@ export async function anApp({
   return new ScaffoldedApp(path);
 }
 
-/** A Vite app's config, into which setup merges the dev proxy. */
-const VITE_CONFIG = "vite.config.ts";
-
-/** A React app as create-vite's react-ts template leaves it, before setup. */
-export async function aReactApp(): Promise<ScaffoldedApp> {
-  const path = await scratchDir("zitadel-react-");
-  await mkdir(join(path, "src"), { recursive: true });
-  const files = {
-    "package.json": JSON.stringify(
-      {
-        name: "demo-react-app",
-        private: true,
-        type: "module",
-        scripts: { dev: "vite" },
-        dependencies: { react: "^19.0.0", "react-dom": "^19.0.0" },
-        devDependencies: { vite: "^8.0.0" },
-      },
-      null,
-      2,
-    ),
-    ".gitignore": "node_modules\n",
-    "index.html":
-      '<!doctype html>\n<html>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/src/main.tsx"></script>\n  </body>\n</html>\n',
-    "src/main.tsx":
-      'import { createRoot } from "react-dom/client";\nimport App from "./App.tsx";\n\ncreateRoot(document.getElementById("root")!).render(<App />);\n',
-    "src/App.tsx": "export default function App() {\n  return null;\n}\n",
-    [VITE_CONFIG]: BARE_VITE_CONFIG,
-  };
-  for (const [relativePath, contents] of Object.entries(files)) {
-    await writeFile(join(path, relativePath), contents);
-  }
-  return new ScaffoldedApp(path);
-}
+/** The origin the app under test is served from, as `project create` registers it. */
+const APP_ORIGIN = "http://localhost:3000";
 
 /**
- * A React app already through `setup`, for specs about its dev proxy. Setup
- * replaces create-vite's own `src/App.tsx` only when forced.
- */
-export async function aSetUpReactApp(): Promise<ScaffoldedApp> {
-  const app = await aReactApp();
-  const result = await app.setup(["--no-git", "--force", "--framework", "react"]);
-  expect(result, "arranging setup should have succeeded").toSucceed();
-  return app;
-}
-
-/**
- * An empty directory for setup to create a new app in, under a name npm
- * accepts for a package unless a `name` says otherwise.
- */
-export async function aNewAppDirectory(name = "my-app"): Promise<ScaffoldedApp> {
-  const parent = await scratchDir("zitadel-new-");
-  const path = join(parent, name);
-  await mkdir(path);
-  return new ScaffoldedApp(path);
-}
-
-/**
- * A directory for setup to create a new app in that does not exist yet, under
- * one that does: how `--cwd` names the folder a new app should live in.
- */
-export async function aMissingAppDirectory(): Promise<ScaffoldedApp> {
-  const parent = await scratchDir("zitadel-new-");
-  return new ScaffoldedApp(join(parent, "my-app"));
-}
-
-/**
- * An app already through `setup`, for specs about the commands after it.
+ * Creates the app's project (`project create`) and publishes the configuration
+ * it wrote (`deploy`): where a developer stands after the first two steps of
+ * the add-login skill. Arrange only: the specs of those commands own what
+ * they do.
  *
- * Setup's git commit is turned off here: this is the arrange for every other
- * command's spec, and a repository of setup's making is not what they are
- * about. Setup's spec drives setup with it on, and owns what it does.
+ * @param app - The app to give a project.
+ * @param extraArgs - More flags for `project create`, such as `--preset`.
  */
+async function createAndDeploy(app: ScaffoldedApp, extraArgs: string[] = []): Promise<void> {
+  const created = await app.run([
+    "project",
+    "create",
+    "--origin",
+    APP_ORIGIN,
+    "--non-interactive",
+    "--json",
+    ...extraArgs,
+  ]);
+  expect(created, "arranging project create should have succeeded").toSucceed();
+  const deployed = await app.run([
+    "deploy",
+    "--message",
+    "Default configuration",
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(deployed, "arranging the first deploy should have succeeded").toSucceed();
+}
+
+/** An app with a project and its first deploy, for specs about the commands after them. */
 export async function aSetUpApp(extraArgs: string[] = []): Promise<ScaffoldedApp> {
   const app = await anApp();
-  const result = await app.setup(["--no-git", ...extraArgs]);
-  expect(result, "arranging setup should have succeeded").toSucceed();
+  await createAndDeploy(app, extraArgs);
   return app;
 }
 
 /**
- * A set-up app with a second environment, `staging`, that `env add` bound and
- * nothing has been deployed to: setup deploys its own project, so this is
- * where a spec finds a first deploy. Address it with `--env staging`.
+ * A set-up app with a second environment, `staging`, bound to a project of its
+ * own that nothing has been deployed to: the `.env.staging.local` a teammate
+ * hands over. Address it with `--env staging`.
  */
 export async function anUndeployedEnvironment(): Promise<ScaffoldedApp> {
   const app = await aSetUpApp();
-  const added = await app.run([
-    "env",
-    "add",
-    "staging",
-    "--app-url",
+  const staging = await anApp();
+  const created = await staging.run([
+    "project",
+    "create",
+    "--origin",
     "https://staging.acme.com",
     "--non-interactive",
     "--json",
   ]);
-  expect(added, "arranging env add should have succeeded").toSucceed();
+  expect(created, "arranging the staging project should have succeeded").toSucceed();
+  const values = (await staging.readProjectFile(".env.development.local"))
+    .split("\n")
+    .filter((line) => line.startsWith("ZITADEL_") && !line.startsWith("ZITADEL_ENVIRONMENT="));
+  await app.writeProjectFile(".env.staging.local", `${values.join("\n")}\n`);
   return app;
 }
 
@@ -3058,13 +3109,30 @@ export async function aFreshCheckoutHoldingARefusedSchemaOf(
 }
 
 /**
- * An app through `setup` with its commit kept, so a release built from it
- * records a git sha and a later deploy has a baseline to diff against.
+ * A set-up app whose files are all committed before its first deploy, so the
+ * release records a git sha and a later deploy has a baseline to diff against.
  */
 export async function aCommittedApp(): Promise<ScaffoldedApp> {
   const app = await anApp();
-  const result = await app.setup();
-  expect(result, "arranging setup should have succeeded").toSucceed();
+  await app.underVersionControl();
+  const created = await app.run([
+    "project",
+    "create",
+    "--origin",
+    APP_ORIGIN,
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(created, "arranging project create should have succeeded").toSucceed();
+  await app.commitEverything();
+  const deployed = await app.run([
+    "deploy",
+    "--message",
+    "Default configuration",
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(deployed, "arranging the first deploy should have succeeded").toSucceed();
   return app;
 }
 
@@ -3126,18 +3194,6 @@ ${outcome === "slow" ? "setTimeout(() => {" : ""}process.stdout.write(${JSON.str
   return { binDir, logPath };
 }
 
-/** A `git` on PATH that runs the real one for everything but `commit`, which it refuses. Returns its directory. */
-async function gitThatCannotCommit(): Promise<string> {
-  const binDir = await scratchDir("zitadel-git-no-commit-");
-  const { stdout } = await execFileAsync("sh", ["-c", "command -v git"]);
-  await writeFile(
-    join(binDir, "git"),
-    `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = "commit" ]; then\n    echo "fatal: cannot commit" >&2\n    exit 1\n  fi\ndone\nexec "${stdout.trim()}" "$@"\n`,
-  );
-  await chmod(join(binDir, "git"), 0o755);
-  return binDir;
-}
-
 /** A fake `docker` on PATH, so doctor's runtime probe needs no daemon. */
 async function fakeDocker(): Promise<{ binDir: string; logPath: string }> {
   const binDir = await scratchDir("zitadel-fake-docker-");
@@ -3166,6 +3222,14 @@ export { asTerminal };
  * @param args - The words of the run, the command first.
  * @returns True when the command declares `--server`, or when no command is named.
  */
+/** The commands that act as the signed-in person, which read the CLI's config directory. */
+const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set([
+  "login",
+  "logout",
+  "personal-access-token",
+  "personal-access-tokens",
+]);
+
 function takesServer(args: readonly string[]): boolean {
   const words = args.filter((arg) => {
     return !arg.startsWith("-");

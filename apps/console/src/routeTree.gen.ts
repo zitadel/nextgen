@@ -17,6 +17,7 @@ import { Route as AuthedProjectRouteRouteImport } from './routes/_authed/project
 import { Route as ClaimIndexRouteImport } from './routes/claim/index'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
 import { Route as AuthedAccountIndexRouteImport } from './routes/_authed/account/index'
+import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications/index'
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
 import { Route as AuthedAuthenticationIndexRouteImport } from './routes/_authed/authentication/index'
 import { Route as AuthedBrandingIndexRouteImport } from './routes/_authed/branding/index'
@@ -36,10 +37,12 @@ import { Route as AuthedSchemasSchemaIdRouteImport } from './routes/_authed/sche
 import { Route as AuthedSettingsIndexRouteImport } from './routes/_authed/settings/index'
 import { Route as AuthedSystemIndexRouteImport } from './routes/_authed/system/index'
 import { Route as AuthedTeamsIndexRouteImport } from './routes/_authed/teams/index'
-import { Route as AuthedTeamsTeamIdRouteImport } from './routes/_authed/teams/$teamId'
+import { Route as AuthedTeamsTeamIdRouteRouteImport } from './routes/_authed/teams/$teamId/route'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
 import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
 import { Route as AuthedAuthenticationIdpsIdpIdRouteImport } from './routes/_authed/authentication/idps/$idpId'
+import { Route as AuthedTeamsTeamIdIndexRouteImport } from './routes/_authed/teams/$teamId/index'
+import { Route as AuthedTeamsTeamIdUsersRouteImport } from './routes/_authed/teams/$teamId/users'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -78,6 +81,11 @@ const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
 const AuthedAccountIndexRoute = AuthedAccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedApplicationsIndexRoute = AuthedApplicationsIndexRouteImport.update({
+  id: '/applications/',
+  path: '/applications/',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedApplicationsApplicationIdRoute =
@@ -179,7 +187,7 @@ const AuthedTeamsIndexRoute = AuthedTeamsIndexRouteImport.update({
   path: '/teams/',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedTeamsTeamIdRoute = AuthedTeamsTeamIdRouteImport.update({
+const AuthedTeamsTeamIdRouteRoute = AuthedTeamsTeamIdRouteRouteImport.update({
   id: '/teams/$teamId',
   path: '/teams/$teamId',
   getParentRoute: () => AuthedRoute,
@@ -200,6 +208,16 @@ const AuthedAuthenticationIdpsIdpIdRoute =
     path: '/authentication/idps/$idpId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedTeamsTeamIdIndexRoute = AuthedTeamsTeamIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedTeamsTeamIdRouteRoute,
+} as any)
+const AuthedTeamsTeamIdUsersRoute = AuthedTeamsTeamIdUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AuthedTeamsTeamIdRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -208,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/project': typeof AuthedProjectRouteRouteWithChildren
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/claim/': typeof ClaimIndexRoute
+  '/teams/$teamId': typeof AuthedTeamsTeamIdRouteRouteWithChildren
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/events/$eventId': typeof AuthedEventsEventIdRoute
   '/flow-definitions/$definitionId': typeof AuthedFlowDefinitionsDefinitionIdRoute
@@ -216,9 +235,9 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId': typeof AuthedProjectsProjectIdRoute
   '/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
-  '/teams/$teamId': typeof AuthedTeamsTeamIdRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/account/': typeof AuthedAccountIndexRoute
+  '/applications/': typeof AuthedApplicationsIndexRoute
   '/authentication/': typeof AuthedAuthenticationIndexRoute
   '/branding/': typeof AuthedBrandingIndexRoute
   '/deployments/': typeof AuthedDeploymentsIndexRoute
@@ -232,6 +251,8 @@ export interface FileRoutesByFullPath {
   '/teams/': typeof AuthedTeamsIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
   '/authentication/idps/$idpId': typeof AuthedAuthenticationIdpsIdpIdRoute
+  '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
+  '/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -246,9 +267,9 @@ export interface FileRoutesByTo {
   '/projects/$projectId': typeof AuthedProjectsProjectIdRoute
   '/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
-  '/teams/$teamId': typeof AuthedTeamsTeamIdRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/account': typeof AuthedAccountIndexRoute
+  '/applications': typeof AuthedApplicationsIndexRoute
   '/authentication': typeof AuthedAuthenticationIndexRoute
   '/branding': typeof AuthedBrandingIndexRoute
   '/deployments': typeof AuthedDeploymentsIndexRoute
@@ -262,6 +283,8 @@ export interface FileRoutesByTo {
   '/teams': typeof AuthedTeamsIndexRoute
   '/users': typeof AuthedUsersIndexRoute
   '/authentication/idps/$idpId': typeof AuthedAuthenticationIdpsIdpIdRoute
+  '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
+  '/teams/$teamId': typeof AuthedTeamsTeamIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -272,6 +295,7 @@ export interface FileRoutesById {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/_authed/': typeof AuthedIndexRoute
   '/claim/': typeof ClaimIndexRoute
+  '/_authed/teams/$teamId': typeof AuthedTeamsTeamIdRouteRouteWithChildren
   '/_authed/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/_authed/events/$eventId': typeof AuthedEventsEventIdRoute
   '/_authed/flow-definitions/$definitionId': typeof AuthedFlowDefinitionsDefinitionIdRoute
@@ -280,9 +304,9 @@ export interface FileRoutesById {
   '/_authed/projects/$projectId': typeof AuthedProjectsProjectIdRoute
   '/_authed/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/_authed/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
-  '/_authed/teams/$teamId': typeof AuthedTeamsTeamIdRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/account/': typeof AuthedAccountIndexRoute
+  '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/authentication/': typeof AuthedAuthenticationIndexRoute
   '/_authed/branding/': typeof AuthedBrandingIndexRoute
   '/_authed/deployments/': typeof AuthedDeploymentsIndexRoute
@@ -296,6 +320,8 @@ export interface FileRoutesById {
   '/_authed/teams/': typeof AuthedTeamsIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
   '/_authed/authentication/idps/$idpId': typeof AuthedAuthenticationIdpsIdpIdRoute
+  '/_authed/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
+  '/_authed/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -306,6 +332,7 @@ export interface FileRouteTypes {
     | '/project'
     | '/invitations/accept'
     | '/claim/'
+    | '/teams/$teamId'
     | '/applications/$applicationId'
     | '/events/$eventId'
     | '/flow-definitions/$definitionId'
@@ -314,9 +341,9 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/releases/$releaseId'
     | '/schemas/$schemaId'
-    | '/teams/$teamId'
     | '/users/$userId'
     | '/account/'
+    | '/applications/'
     | '/authentication/'
     | '/branding/'
     | '/deployments/'
@@ -330,6 +357,8 @@ export interface FileRouteTypes {
     | '/teams/'
     | '/users/'
     | '/authentication/idps/$idpId'
+    | '/teams/$teamId/users'
+    | '/teams/$teamId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -344,9 +373,9 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/releases/$releaseId'
     | '/schemas/$schemaId'
-    | '/teams/$teamId'
     | '/users/$userId'
     | '/account'
+    | '/applications'
     | '/authentication'
     | '/branding'
     | '/deployments'
@@ -360,6 +389,8 @@ export interface FileRouteTypes {
     | '/teams'
     | '/users'
     | '/authentication/idps/$idpId'
+    | '/teams/$teamId/users'
+    | '/teams/$teamId'
   id:
     | '__root__'
     | '/_authed'
@@ -369,6 +400,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/_authed/'
     | '/claim/'
+    | '/_authed/teams/$teamId'
     | '/_authed/applications/$applicationId'
     | '/_authed/events/$eventId'
     | '/_authed/flow-definitions/$definitionId'
@@ -377,9 +409,9 @@ export interface FileRouteTypes {
     | '/_authed/projects/$projectId'
     | '/_authed/releases/$releaseId'
     | '/_authed/schemas/$schemaId'
-    | '/_authed/teams/$teamId'
     | '/_authed/users/$userId'
     | '/_authed/account/'
+    | '/_authed/applications/'
     | '/_authed/authentication/'
     | '/_authed/branding/'
     | '/_authed/deployments/'
@@ -393,6 +425,8 @@ export interface FileRouteTypes {
     | '/_authed/teams/'
     | '/_authed/users/'
     | '/_authed/authentication/idps/$idpId'
+    | '/_authed/teams/$teamId/users'
+    | '/_authed/teams/$teamId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -458,6 +492,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account/'
       preLoaderRoute: typeof AuthedAccountIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/applications/': {
+      id: '/_authed/applications/'
+      path: '/applications'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof AuthedApplicationsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/applications/$applicationId': {
@@ -597,7 +638,7 @@ declare module '@tanstack/react-router' {
       id: '/_authed/teams/$teamId'
       path: '/teams/$teamId'
       fullPath: '/teams/$teamId'
-      preLoaderRoute: typeof AuthedTeamsTeamIdRouteImport
+      preLoaderRoute: typeof AuthedTeamsTeamIdRouteRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/users/': {
@@ -620,6 +661,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/authentication/idps/$idpId'
       preLoaderRoute: typeof AuthedAuthenticationIdpsIdpIdRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/_authed/teams/$teamId/': {
+      id: '/_authed/teams/$teamId/'
+      path: '/'
+      fullPath: '/teams/$teamId/'
+      preLoaderRoute: typeof AuthedTeamsTeamIdIndexRouteImport
+      parentRoute: typeof AuthedTeamsTeamIdRouteRoute
+    }
+    '/_authed/teams/$teamId/users': {
+      id: '/_authed/teams/$teamId/users'
+      path: '/users'
+      fullPath: '/teams/$teamId/users'
+      preLoaderRoute: typeof AuthedTeamsTeamIdUsersRouteImport
+      parentRoute: typeof AuthedTeamsTeamIdRouteRoute
     }
   }
 }
@@ -652,18 +707,35 @@ const AuthedProjectRouteRouteChildren: AuthedProjectRouteRouteChildren = {
 const AuthedProjectRouteRouteWithChildren =
   AuthedProjectRouteRoute._addFileChildren(AuthedProjectRouteRouteChildren)
 
+interface AuthedTeamsTeamIdRouteRouteChildren {
+  AuthedTeamsTeamIdUsersRoute: typeof AuthedTeamsTeamIdUsersRoute
+  AuthedTeamsTeamIdIndexRoute: typeof AuthedTeamsTeamIdIndexRoute
+}
+
+const AuthedTeamsTeamIdRouteRouteChildren: AuthedTeamsTeamIdRouteRouteChildren =
+  {
+    AuthedTeamsTeamIdUsersRoute: AuthedTeamsTeamIdUsersRoute,
+    AuthedTeamsTeamIdIndexRoute: AuthedTeamsTeamIdIndexRoute,
+  }
+
+const AuthedTeamsTeamIdRouteRouteWithChildren =
+  AuthedTeamsTeamIdRouteRoute._addFileChildren(
+    AuthedTeamsTeamIdRouteRouteChildren,
+  )
+
 interface AuthedRouteChildren {
   AuthedEventsRouteRoute: typeof AuthedEventsRouteRouteWithChildren
   AuthedProjectRouteRoute: typeof AuthedProjectRouteRouteWithChildren
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedTeamsTeamIdRouteRoute: typeof AuthedTeamsTeamIdRouteRouteWithChildren
   AuthedApplicationsApplicationIdRoute: typeof AuthedApplicationsApplicationIdRoute
   AuthedFlowDefinitionsDefinitionIdRoute: typeof AuthedFlowDefinitionsDefinitionIdRoute
   AuthedProjectsProjectIdRoute: typeof AuthedProjectsProjectIdRoute
   AuthedReleasesReleaseIdRoute: typeof AuthedReleasesReleaseIdRoute
   AuthedSchemasSchemaIdRoute: typeof AuthedSchemasSchemaIdRoute
-  AuthedTeamsTeamIdRoute: typeof AuthedTeamsTeamIdRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAccountIndexRoute: typeof AuthedAccountIndexRoute
+  AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedAuthenticationIndexRoute: typeof AuthedAuthenticationIndexRoute
   AuthedBrandingIndexRoute: typeof AuthedBrandingIndexRoute
   AuthedDeploymentsIndexRoute: typeof AuthedDeploymentsIndexRoute
@@ -681,15 +753,16 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedEventsRouteRoute: AuthedEventsRouteRouteWithChildren,
   AuthedProjectRouteRoute: AuthedProjectRouteRouteWithChildren,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedTeamsTeamIdRouteRoute: AuthedTeamsTeamIdRouteRouteWithChildren,
   AuthedApplicationsApplicationIdRoute: AuthedApplicationsApplicationIdRoute,
   AuthedFlowDefinitionsDefinitionIdRoute:
     AuthedFlowDefinitionsDefinitionIdRoute,
   AuthedProjectsProjectIdRoute: AuthedProjectsProjectIdRoute,
   AuthedReleasesReleaseIdRoute: AuthedReleasesReleaseIdRoute,
   AuthedSchemasSchemaIdRoute: AuthedSchemasSchemaIdRoute,
-  AuthedTeamsTeamIdRoute: AuthedTeamsTeamIdRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAccountIndexRoute: AuthedAccountIndexRoute,
+  AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedAuthenticationIndexRoute: AuthedAuthenticationIndexRoute,
   AuthedBrandingIndexRoute: AuthedBrandingIndexRoute,
   AuthedDeploymentsIndexRoute: AuthedDeploymentsIndexRoute,

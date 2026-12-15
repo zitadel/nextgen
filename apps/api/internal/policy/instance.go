@@ -10,21 +10,23 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Instance is the developer-authored half of a policy: the settings a
-// project sets for one operation. A setting it omits is off.
+// project sets for one policy. A setting it omits is off.
 type Instance struct {
-	Kind      string         `json:"kind"`
-	Operation string         `json:"operation"`
-	Config    map[string]any `json:"config"`
+	Kind   string         `json:"kind"`
+	Name   string         `json:"policy"`
+	Config map[string]any `json:"config"`
 }
 
 // KindPolicy is the `kind` every instance carries.
 const KindPolicy = "policy"
 
 // instanceKeys are the top-level keys an instance document may have.
-var instanceKeys = []string{"$schema", "kind", "operation", "config"}
+var instanceKeys = []string{"$schema", "kind", "policy", "config"}
 
 // ParseInstance decodes an instance document. Config values are checked
 // against the template by [Engine.ValidateInstance].
@@ -61,22 +63,22 @@ func ParseInstance(data []byte) (*Instance, error) {
 	if inst.Kind != KindPolicy {
 		return nil, fmt.Errorf("%w: kind must be %q, got %q", ErrInvalidInstance, KindPolicy, inst.Kind)
 	}
-	if inst.Operation == "" {
-		return nil, fmt.Errorf("%w: operation is required", ErrInvalidInstance)
+	if inst.Name == "" {
+		return nil, fmt.Errorf("%w: policy is required", ErrInvalidInstance)
 	}
 	return &inst, nil
 }
 
 // settingValues checks the instance's config against the template and
 // returns the settings that are valid, in their canonical Go type (int64,
-// bool, string), and one violation per setting that is not.
+// bool, string, []string), and one violation per setting that is not.
 func settingValues(t *Template, config map[string]any) (map[string]any, []Violation) {
 	out := make(map[string]any, len(config))
 	var problems []Violation
 	for _, name := range slices.Sorted(maps.Keys(config)) {
 		setting, ok := t.Config[name]
 		if !ok {
-			problems = append(problems, Violation{Setting: name, Reason: fmt.Sprintf("setting %q is not defined for operation %q", name, t.Operation)})
+			problems = append(problems, Violation{Setting: name, Reason: fmt.Sprintf("setting %q is not defined for policy %q", name, t.Name)})
 			continue
 		}
 		value, err := coerceSetting(name, setting, config[name])
@@ -120,8 +122,55 @@ func coerceSetting(name string, setting Setting, raw any) (any, error) {
 			return nil, fmt.Errorf("setting %q: %q is not one of %v", name, s, setting.Enum)
 		}
 		return s, nil
+	case SettingTypeArray:
+		return coerceArraySetting(name, setting, raw)
 	}
 	return nil, fmt.Errorf("setting %q: unsupported type %q", name, setting.Type)
+}
+
+// coerceArraySetting checks a list of strings against its setting's bounds
+// and returns it as []string, in the order given. An entry is text a rule
+// compares with a derived value, so it is one token: no empty string, no
+// whitespace, no control character, and none twice. A JSON null is not an
+// empty list.
+func coerceArraySetting(name string, setting Setting, raw any) ([]string, error) {
+	var items []any
+	switch v := raw.(type) {
+	case []any:
+		items = v
+	case []string:
+		items = make([]any, len(v))
+		for i, item := range v {
+			items[i] = item
+		}
+	default:
+		return nil, fmt.Errorf("setting %q: expected a list of strings, got %v", name, raw)
+	}
+	if setting.MaxItems == nil || setting.MaxLength == nil {
+		return nil, fmt.Errorf("setting %q: the template bounds no array", name)
+	}
+	if int64(len(items)) > *setting.MaxItems {
+		return nil, fmt.Errorf("setting %q: %d entries are more than the maximum %d", name, len(items), *setting.MaxItems)
+	}
+	out := make([]string, 0, len(items))
+	for i, item := range items {
+		s, ok := item.(string)
+		if !ok {
+			return nil, fmt.Errorf("setting %q: entry %d: expected a string, got %v", name, i, item)
+		}
+		switch {
+		case s == "":
+			return nil, fmt.Errorf("setting %q: entry %d is empty", name, i)
+		case int64(len(s)) > *setting.MaxLength:
+			return nil, fmt.Errorf("setting %q: entry %d is longer than the maximum %d bytes", name, i, *setting.MaxLength)
+		case !utf8.ValidString(s) || strings.ContainsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }):
+			return nil, fmt.Errorf("setting %q: entry %d has whitespace or a control character", name, i)
+		case slices.Contains(out, s):
+			return nil, fmt.Errorf("setting %q: entry %d repeats %q", name, i, s)
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 // maxNumberText and maxNumberExponent bound a JSON number before it is

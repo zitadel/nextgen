@@ -38,7 +38,7 @@ describe("env", () => {
                 source: ".env.development.local",
               },
               {
-                variable: "ZITADEL_PREVIEW_TOKEN",
+                variable: "ZITADEL_PUBLISHABLE_KEY",
                 value: "••••••••",
                 source: ".env.development.local",
               },
@@ -57,7 +57,7 @@ describe("env", () => {
                 supplied: [
                   "ZITADEL_PROJECT_ID",
                   "ZITADEL_PROJECT_SECRET",
-                  "ZITADEL_PREVIEW_TOKEN",
+                  "ZITADEL_PUBLISHABLE_KEY",
                   "ZITADEL_ISSUER",
                 ],
               },
@@ -101,7 +101,7 @@ describe("env", () => {
                 source: ".env.development.local",
               },
               {
-                variable: "ZITADEL_PREVIEW_TOKEN",
+                variable: "ZITADEL_PUBLISHABLE_KEY",
                 value: "••••••••",
                 source: ".env.development.local",
               },
@@ -120,7 +120,7 @@ describe("env", () => {
                 supplied: [
                   "ZITADEL_PROJECT_ID",
                   "ZITADEL_PROJECT_SECRET",
-                  "ZITADEL_PREVIEW_TOKEN",
+                  "ZITADEL_PUBLISHABLE_KEY",
                   "ZITADEL_ISSUER",
                 ],
               },
@@ -179,7 +179,7 @@ describe("env", () => {
                 source: ".env.development.local",
               },
               {
-                variable: "ZITADEL_PREVIEW_TOKEN",
+                variable: "ZITADEL_PUBLISHABLE_KEY",
                 value: "••••••••",
                 source: ".env.development.local",
               },
@@ -199,7 +199,7 @@ describe("env", () => {
                   "ZITADEL_URL",
                   "ZITADEL_PROJECT_ID",
                   "ZITADEL_PROJECT_SECRET",
-                  "ZITADEL_PREVIEW_TOKEN",
+                  "ZITADEL_PUBLISHABLE_KEY",
                   "ZITADEL_ISSUER",
                 ],
               },
@@ -374,7 +374,7 @@ describe("env", () => {
           ZITADEL_URL: "https://prod.example",
           ZITADEL_PROJECT_ID: "proj_prod",
           ZITADEL_PROJECT_SECRET: "sk_0123456789abcdef",
-          ZITADEL_PREVIEW_TOKEN: "pk_0123456789abcdef",
+          ZITADEL_PUBLISHABLE_KEY: "pk_0123456789abcdef",
         });
 
         const result = await app.run(["env", "--env", "production", "--json"]);
@@ -387,7 +387,11 @@ describe("env", () => {
             value: "••••••••",
             source: ".env.production.local",
           },
-          { variable: "ZITADEL_PREVIEW_TOKEN", value: "••••••••", source: ".env.production.local" },
+          {
+            variable: "ZITADEL_PUBLISHABLE_KEY",
+            value: "••••••••",
+            source: ".env.production.local",
+          },
         ]);
         expect(result.stdout + result.stderr).not.toContain("0123456789abcdef");
       });

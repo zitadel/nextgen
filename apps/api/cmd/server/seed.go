@@ -80,16 +80,18 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	// project. Before the user import, which needs the platform user schema
 	// this release stores.
 	if cfg.Platform.BootstrapProject {
-		if err := platform.EnsureDeployed(ctx, cfg.Schema.BuiltinPublicBase, build.Date(), s.consoleOrigin, cfg.OAuth.Enabled, s.projects, s.releases, s.deployments); err != nil {
+		if err := platform.EnsureDeployed(ctx, cfg.Schema.BuiltinPublicBase, build.Date(), s.consoleOrigin,
+			platform.OAuth{Enabled: cfg.OAuth.Enabled, ClientDocumentHosts: cfg.OAuth.ClientDocumentHosts}, s.projects, s.releases, s.deployments); err != nil {
 			return fmt.Errorf("failed to deploy the platform project: %w", err)
 		}
 	}
 	if err := users.Import(ctx, s.pool, s.hashes, users.DialectFromConfig(cfg.Database.Raw), s.builtinBases, userFiles); err != nil {
 		return fmt.Errorf("failed to bootstrap users: %w", err)
 	}
-	// After the import, so a bootstrap admin named in platform.operators
-	// exists by the time it is granted (ADR 075 §4).
-	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Operators); err != nil {
+	// After the import, so a bootstrap admin named in platform.operators, or
+	// the root account, exists by the time it is granted (ADR 075 §4, ADR
+	// 098 §2).
+	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
 		return fmt.Errorf("failed to reconcile platform operators: %w", err)
 	}
 	return nil

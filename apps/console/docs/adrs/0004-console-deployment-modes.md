@@ -329,6 +329,33 @@ it does not choose a different Console login project and does not grant access.
 > dropped. Without the parameter, `listMyProjects` is unchanged (root ADR 075
 > §6).
 
+> **Amendment (2026-11-30, [#3395](https://github.com/zitadel/nextgen/issues/3395)):**
+> the document carries one server fact besides the sign-in target, whether
+> the server runs its OAuth authorization server (`oauth.enabled`, root
+> [ADR 081](../../../../docs/adrs/081-customer-hosted-login-and-oidc-provider.md)):
+>
+> ```json
+> { "mode": "standalone", "console_project_id": "proj_platform",
+>   "publishable_key": "pk_proj_...", "oauth_enabled": false }
+> ```
+>
+> With it off the server mounts no OAuth route, so no issuer answers whatever
+> a release's OAuth settings say, and the Console shows the server as off
+> instead of issuer URLs that answer 404. No authorized API reports it, and the
+> fact is public anyway: anyone can probe an issuer's metadata. The field is
+> always sent; a Console reads a document without it as off. It is an interim
+> carrier like the rest of this document: the planned `/capabilities`
+> endpoint, once it exists, is its public home, and the one the CLI can read
+> too. This is not a precedent for a feature inventory: a server switch
+> belongs here only when the Console would otherwise show something false.
+
+> **Amendment (2026-12-02) — [Console ADR 0008](0008-console-product-analytics.md):**
+> while the server's `console.analytics.enabled` is on, the document also
+> carries `analytics`, the deployment's kind and version for the header of
+> the console's page-view events. Absent, the console sends none. Unlike the
+> fields above, an `analytics` the console cannot read does not fail
+> discovery: it reads as off.
+
 ### 4. The embedded Console uses a first-party session credential
 
 The Console performs same-origin API calls with its HttpOnly
@@ -430,6 +457,17 @@ without changing its Console build or moving operator identities.
   removal at cutover, together with the first-created fallback it overrides.
   It is transitional configuration, not a supported way to choose the
   platform project.
+
+> **Amendment (2026-12-04):** `platform.project_id` no longer pins an
+> ordinary project: the server refuses to start with any value but
+> `proj_platform`. An ordinary project as the platform project let its
+> editors write the sign-in configuration (identity providers, flows,
+> releases) of the platform's users, who can be granted any project and can
+> be platform operators: an editor could sign in as an operator (ADR 094,
+> escalation path 10). The value `proj_platform` stays, without
+> `bootstrap_project`, for a platform project that predates seeding (#527).
+> The first-created fallback is unchanged, and a deployment that used the
+> pin now has no platform project.
 - A deployment whose runtime document is unreachable renders a connectivity
   error, so a server outage no longer reads as "no project yet". Backend-less
   development and preview builds are the cases the old silent fallback

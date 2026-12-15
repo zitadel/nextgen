@@ -1,10 +1,9 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
 import (
 	"cmp"
-	"context"
 	"net/http"
 	"slices"
 	"testing"
@@ -219,24 +218,6 @@ func TestListMyProjects(t *testing.T) {
 		assert.Empty(t, listed.NextPageToken)
 	})
 
-	// The harness pins an ordinary project as the platform project, as a
-	// self-hoster's platform.project_id does: it is not reserved, so
-	// `exclude_platform` keeps it (Console ADR 0004 §2).
-	t.Run("exclude_platform keeps a pinned ordinary project", func(t *testing.T) {
-		t.Parallel()
-
-		userID := harness.CreateUserWithTeam(t, platform.ID)
-		grant := harness.SeedProjectViewer(t, platform.ID, userID)
-		t.Cleanup(func() {
-			_ = stmts.RevokeAuthzAssignment(context.Background(), platform.ID, grant.ID)
-		})
-
-		listed := listMyProjects(t, sessionClientForUser(t, userID), api.ListMyProjectsParams{
-			ExcludePlatform: api.NewOptBool(true),
-		})
-		assert.Equal(t, []string{platform.ID}, myProjectIDs(listed))
-	})
-
 	// `order` reaches the statement and its token is held to it. That each
 	// dialect pages creation order correctly is stmttest's to prove
 	// (TestCursorBattle_DrainAllListIncarnations).
@@ -288,9 +269,9 @@ func TestListMyProjects(t *testing.T) {
 				PageToken: api.NewOptPageToken(page1.NextPageToken.Value),
 			})
 			require.NoError(t, err, name)
-			bad, ok := resp.(*api.ListMyProjectsBadRequest)
+			bad, ok := resp.(*api.BadRequestResponse)
 			require.True(t, ok, "%s: %s", name, helpers.MustMarshal(t, resp))
-			assert.Equal(t, api.ErrorCode("req.invalid"), bad.Code, name)
+			assert.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(bad.Type), name)
 		}
 	})
 

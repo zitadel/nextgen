@@ -1,3 +1,4 @@
+import { RelRevokedError } from "@zitadel/api/generated/errors";
 import type {
   CreateDeploymentBody,
   ListDeployments200DeploymentsItem,
@@ -52,7 +53,7 @@ export type ExtendPrimaryResult = Readonly<
 >;
 
 /** The deployment a rollback re-applies, and the one it expects to be live. */
-export type RollbackTarget = Readonly<{
+type RollbackTarget = Readonly<{
   id: string;
   expectedDeploymentId: string | undefined;
 }>;
@@ -563,7 +564,7 @@ export class DeploymentService extends ApiService {
       if (!(error instanceof ConflictError)) {
         throw error;
       }
-      if (error.serverCode === "rel.revoked") {
+      if (error.cause instanceof RelRevokedError) {
         return {
           outcome: "revoked",
         };

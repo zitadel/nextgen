@@ -292,15 +292,15 @@ func TestSSOCallbackResult_NoTokenFields(t *testing.T) {
 	t.Parallel()
 	forbidden := regexp.MustCompile(`(?i)token|code`)
 	typ := reflect.TypeFor[domain.SSOCallbackResult]()
-	for i := range typ.NumField() {
-		assert.NotRegexp(t, forbidden, typ.Field(i).Name)
+	for field := range typ.Fields() {
+		assert.NotRegexp(t, forbidden, field.Name)
 	}
 }
 
 func TestSSOCallbackResult_IsError(t *testing.T) {
 	t.Parallel()
 	assert.False(t, domain.SSOCallbackResult{Subject: "sub-1"}.IsError())
-	assert.True(t, domain.SSOCallbackResult{ErrorKey: flowengine.FlowStepErrorSSOCancelled}.IsError())
+	assert.True(t, domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled}.IsError())
 }
 
 func TestErrSSOStateInvalid(t *testing.T) {

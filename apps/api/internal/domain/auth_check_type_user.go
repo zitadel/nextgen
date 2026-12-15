@@ -24,12 +24,10 @@ func (a *AuthFactorUser) Payload() any {
 
 func SetAuthChallengeUser(id string, lastChallengedAt, lastFailedAt time.Time, failureCount uint16) *AuthChallengeUser {
 	return &AuthChallengeUser{
-		authChallenge: authChallenge{
-			ID:               id,
-			LastChallengedAt: lastChallengedAt,
-			LastFailedAt:     lastFailedAt,
-			FailureCount:     failureCount,
-		},
+		ID:               id,
+		LastChallengedAt: lastChallengedAt,
+		LastFailedAt:     lastFailedAt,
+		FailureCount:     failureCount,
 	}
 }
 
@@ -40,9 +38,7 @@ type AuthFactorUser struct {
 
 func SetAuthFactorUser(lastVerifiedAt time.Time) *AuthFactorUser {
 	return &AuthFactorUser{
-		authFactor: authFactor{
-			LastVerifiedAt: lastVerifiedAt,
-		},
+		LastVerifiedAt: lastVerifiedAt,
 	}
 }
 

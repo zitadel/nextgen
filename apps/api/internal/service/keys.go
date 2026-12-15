@@ -1,8 +1,12 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -26,7 +30,10 @@ type KeyService interface {
 	GetProjectCrypter(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (op.Crypto, error)
 	SaveSigningKey(ctx context.Context, stmts AllStatements, key *domain.SigningKey) error
 	GetProjectSigningKey(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose) (*domain.SigningKey, error)
-	GetProjectSigner(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose) (jose.Signer, error)
+	// GetProjectSigner returns a signer of the project's active key for
+	// purpose. opts may be nil.
+	GetProjectSigner(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose, opts *jose.SignerOptions) (jose.Signer, error)
+	GetProjectPublicSigningKeys(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose) ([]jose.JSONWebKey, error)
 	GetMasterKeyCrypter(ctx context.Context) (op.Crypto, error)
 	MigrateToLatestMasterKey(ctx context.Context) error
 }
@@ -34,10 +41,21 @@ type KeyService interface {
 // ---- Implementation -------------------------------------------------------------
 
 type keyService struct {
-	db              *DB
-	masterKeys      domain.MasterKeys
-	crypterCache    cache.Cache[CrypterCacheKey, op.Crypto]
-	signingKeyCache cache.Cache[SigningKeyCacheKey, domain.SigningKey]
+	db                        *DB
+	masterKeys                domain.MasterKeys
+	crypterCache              cache.Cache[CrypterCacheKey, op.Crypto]
+	projectEncryptionKeyCache cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]
+	signingKeyCache           cache.Cache[SigningKeyCacheKey, domain.SigningKey]
+	publicSigningKeyCache     cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+}
+
+// KeyServiceOption configures a KeyService.
+type KeyServiceOption func(*keyService)
+
+// WithProjectEncryptionKeyCache caches each project's active encryption key
+// per purpose, avoiding a database lookup on every GetProjectCrypter call.
+func WithProjectEncryptionKeyCache(c cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]) KeyServiceOption {
+	return func(s *keyService) { s.projectEncryptionKeyCache = c }
 }
 
 func NewKeyService(
@@ -45,18 +63,31 @@ func NewKeyService(
 	masterKeys domain.MasterKeys,
 	crypterCache cache.Cache[CrypterCacheKey, op.Crypto],
 	signingKeyCache cache.Cache[SigningKeyCacheKey, domain.SigningKey],
+	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey],
+	opts ...KeyServiceOption,
 ) KeyService {
-	return &keyService{
-		db:              db,
-		masterKeys:      masterKeys,
-		crypterCache:    crypterCache,
-		signingKeyCache: signingKeyCache,
+	s := &keyService{
+		db:                        db,
+		masterKeys:                masterKeys,
+		crypterCache:              crypterCache,
+		projectEncryptionKeyCache: cache.Disabled[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]{},
+		signingKeyCache:           signingKeyCache,
+		publicSigningKeyCache:     publicSigningKeyCache,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 type CrypterCacheKey struct {
 	KeyID     string
 	Algorithm jose.ContentEncryption
+}
+
+type ProjectEncryptionKeyCacheKey struct {
+	ProjectID string
+	Purpose   domain.EncryptionKeyPurpose
 }
 
 type SigningKeyCacheKey struct {
@@ -131,6 +162,13 @@ func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID stri
 	ctx, end := startSpan(ctx, "KeyService.GetProjectEncryptionKey")
 	defer end(&err)
 
+	cacheKey := ProjectEncryptionKeyCacheKey{ProjectID: projectID, Purpose: purpose}
+	cachedKey, ok := s.projectEncryptionKeyCache.Get(cacheKey)
+	setCacheHit(ctx, ok)
+	if ok {
+		return new(cachedKey), nil
+	}
+
 	key, err := s.db.Statements().GetEncryptionKey(ctx, database.And(
 		database.Equal(database.Col(domain.EncryptionKeyFieldProjectID), projectID),
 		database.Equal(database.Col(domain.EncryptionKeyFieldState), domain.KeyStateActive),
@@ -142,6 +180,8 @@ func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID stri
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
 	}
+
+	s.projectEncryptionKeyCache.Add(cacheKey, *key)
 	return key, nil
 }
 
@@ -243,8 +283,11 @@ func (s *keyService) GetProjectSigningKey(ctx context.Context, projectID string,
 	ctx, end := startSpan(ctx, "KeyService.GetProjectSigningKey")
 	defer end(&err)
 
-	if key, ok := s.signingKeyCache.Get(SigningKeyCacheKey{ProjectID: projectID, Purpose: purpose}); ok {
-		return new(key), nil
+	cacheKey := SigningKeyCacheKey{ProjectID: projectID, Purpose: purpose}
+	cachedKey, ok := s.signingKeyCache.Get(cacheKey)
+	setCacheHit(ctx, ok)
+	if ok {
+		return new(cachedKey), nil
 	}
 
 	key, err := s.db.Statements().GetSigningKey(ctx, database.And(
@@ -259,11 +302,11 @@ func (s *keyService) GetProjectSigningKey(ctx context.Context, projectID string,
 		return nil, domain.ErrInternal(err).WithMessage("failed to get signing key from the database")
 	}
 
-	s.signingKeyCache.Add(SigningKeyCacheKey{ProjectID: projectID, Purpose: purpose}, *key)
+	s.signingKeyCache.Add(cacheKey, *key)
 	return key, nil
 }
 
-func (s *keyService) GetProjectSigner(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose) (_ jose.Signer, err error) {
+func (s *keyService) GetProjectSigner(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose, opts *jose.SignerOptions) (_ jose.Signer, err error) {
 	ctx, end := startSpan(ctx, "KeyService.GetProjectSigner")
 	defer end(&err)
 
@@ -280,7 +323,70 @@ func (s *keyService) GetProjectSigner(ctx context.Context, projectID string, pur
 	if err != nil {
 		return nil, err
 	}
-	return key.Signer(kek)
+	return key.Signer(kek, opts)
+}
+
+func (s *keyService) GetProjectPublicSigningKeys(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose) (_ []jose.JSONWebKey, err error) {
+	ctx, end := startSpan(ctx, "KeyService.GetProjectPublicSigningKeys")
+	defer end(&err)
+
+	cacheKey := SigningKeyCacheKey{ProjectID: projectID, Purpose: purpose}
+	cached, ok := s.publicSigningKeyCache.Get(cacheKey)
+	setCacheHit(ctx, ok)
+	if ok {
+		return slices.Clone(cached), nil
+	}
+
+	// Every key that is not removed, retired ones included: nothing rotates
+	// keys yet, so the purge of ADR 039 §1 that ends a retired key's grace
+	// period has to move it to removed for it to leave the set.
+	keys, err := s.db.Statements().ListSigningKeys(ctx, database.And(
+		database.Equal(database.Col(domain.SigningKeyFieldProjectID), projectID),
+		database.Equal(database.Col(domain.SigningKeyFieldPurpose), purpose),
+		database.Not(database.Equal(database.Col(domain.SigningKeyFieldState), domain.KeyStateRemoved)),
+	))
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return nil, mapped
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to list signing keys from the database")
+	}
+	// Oldest first, so the set is the same bytes on every read.
+	slices.SortFunc(keys, func(a, b *domain.SigningKey) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
+	})
+	public := make([]jose.JSONWebKey, 0, len(keys))
+	for _, key := range keys {
+		jwk, err := s.publicSigningKey(ctx, key)
+		if err != nil {
+			if domain.IsServerFault(err) {
+				return nil, err
+			}
+			// The server cannot read a key it stored: whatever the
+			// reason, that is its own fault, not the caller's.
+			return nil, domain.ErrInternal(err).
+				WithMessage("failed to read the public half of a signing key").
+				WithDetails(map[string]any{"keyID": key.ID})
+		}
+		public = append(public, jwk)
+	}
+
+	if len(public) > 0 {
+		s.publicSigningKeyCache.Add(cacheKey, slices.Clone(public))
+	}
+	return public, nil
+}
+
+func (s *keyService) publicSigningKey(ctx context.Context, key *domain.SigningKey) (jose.JSONWebKey, error) {
+	jweHeader, err := domain.DecodeJWEHeader(key.Key)
+	if err != nil {
+		return jose.JSONWebKey{}, err
+	}
+	kek, err := s.GetCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm)
+	if err != nil {
+		return jose.JSONWebKey{}, err
+	}
+	return key.PublicKey(kek)
 }
 
 // ------------------------------------------------------
@@ -324,6 +430,7 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 	}
 
 	var errs []error
+	rewrapped := 0
 
 	for key, err := range keys.Iterate(func(cursor []byte) (*database.ListResult[*domain.EncryptionKey], error) {
 		opts.Pagination.Cursor = cursor
@@ -344,8 +451,18 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 
 		masterKey := s.masterKeys.GetByKeyID(jweHeader.KeyID)
 		if masterKey == nil {
-			// the key is wrapped by a project KEK rather than a master key, so
-			// master key rotation does not touch it
+			if key.Purpose != domain.EncryptionKeyPurposeKEK || key.IsRemoved() {
+				// the key is wrapped by a project KEK rather than a master key,
+				// so master key rotation does not touch it
+				continue
+			}
+			// A project KEK is always wrapped by a master key. One that none
+			// of the configured master keys wrapped is left behind by this
+			// scan, so it must not end in the "done" line an operator waits
+			// for before removing the key being rotated out.
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("project KEK %s is wrapped by master key %q, which is not configured", key.ID, jweHeader.KeyID)).
+				WithMessage("failed to migrate key").
+				WithDetails(map[string]any{"keyID": key.ID, "masterKeyID": jweHeader.KeyID}))
 			continue
 		}
 
@@ -365,11 +482,14 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 			errs = append(errs, domain.ErrInternal(err).WithMessage("failed to save migrated key to the database"))
 			continue
 		}
+		rewrapped++
 	}
 
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	logger.Debug("master key migration done")
+	// Info, not Debug: an operator waits for this line before removing the
+	// master key being rotated out.
+	logger.Info("master key migration done", slog.Int("rewrapped", rewrapped))
 	return nil
 }

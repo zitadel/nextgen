@@ -27,7 +27,7 @@ const EventName = "service_ping"
 const DefaultVercelEndpoint = "https://preview.zitadel.com/_vercel/insights/event"
 
 // DefaultMixpanelEndpoint is Mixpanel's track API behind the cloud's proxy,
-// the `/telemetry/mixpanel/*` rewrite in the repo-root vercel.json. There is
+// the `/telemetry/mixpanel/*` relay in apps/cloud-functions. There is
 // no default token: Mixpanel is paused, as it is for the CLI
 // (apps/cli/src/lib/telemetry/config.ts), so the ping sends it nothing
 // unless `service_ping.mixpanel_token` names a project.
@@ -67,26 +67,26 @@ type Facts struct {
 func (f Facts) Properties() map[string]any {
 	return map[string]any{
 		"surface":        "server",
-		"server_version": f.version(),
-		"server_kind":    f.kind(),
+		"server_version": f.reportedVersion(),
+		"server_kind":    f.Kind(),
 		"dialect":        f.Dialect,
 		"os":             nodeOS(runtime.GOOS),
 		"arch":           nodeArch(runtime.GOARCH),
 	}
 }
 
-// version is the release version, except in the cloud, which deploys every
-// commit under the same one and so reports the commit.
-func (f Facts) version() string {
+// reportedVersion is the release version, except in the cloud, which deploys
+// every commit under the same one and so reports the commit.
+func (f Facts) reportedVersion() string {
 	if f.OnVercel {
 		return f.Commit
 	}
 	return f.Version
 }
 
-// kind sorts the deployment as the CLI sorts the servers it talks to: a
+// Kind sorts the deployment as the CLI sorts the servers it talks to: a
 // server on a loopback host, such as one `zitadel start` runs, is local.
-func (f Facts) kind() string {
+func (f Facts) Kind() string {
 	if f.OnVercel {
 		return "cloud"
 	}

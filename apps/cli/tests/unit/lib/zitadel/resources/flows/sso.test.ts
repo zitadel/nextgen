@@ -9,7 +9,7 @@ import type { ConnectionSlug } from "@zitadel/config/idp";
 
 import { RefusedEditError } from "@/lib/zitadel";
 import { SsoGenerator } from "@/lib/zitadel/resources/flows/sso";
-import type { JsonObject, JsonValue } from "@/lib/zitadel/types";
+import type { JsonObject, JsonValue } from "@/lib/zitadel";
 import {
   isJsonArray,
   isJsonObject,
@@ -61,7 +61,7 @@ const ACME = slug("acme-sso");
 /**
  * The presets whose password step enabling a provider also edits.
  */
-const PRESETS: readonly SetupPreset[] = ["passkey-first", "password-first"];
+const PRESETS: readonly SetupPreset[] = ["passkey-first", "password-first", "password-passkey"];
 
 /**
  * The use cases a flow can be scaffolded for.

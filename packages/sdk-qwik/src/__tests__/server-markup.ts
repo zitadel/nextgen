@@ -1,5 +1,4 @@
 import { once } from "node:events";
-import { resolve } from "node:path";
 import { MessageChannel, Worker } from "node:worker_threads";
 
 import type { BrowserCommand } from "vitest/node";
@@ -19,7 +18,7 @@ let serverBuild: Promise<Worker> | undefined;
  */
 function loadedServerBuild(): Promise<Worker> {
   serverBuild ??= (async () => {
-    const worker = new Worker(resolve("src/__tests__/server-markup.worker.mjs"));
+    const worker = new Worker(new URL("./server-markup.worker.mjs", import.meta.url));
     // Never keep Vitest from exiting, even if no spec closes the worker.
     worker.unref();
     await once(worker, "message");
@@ -27,11 +26,6 @@ function loadedServerBuild(): Promise<Worker> {
   })();
   return serverBuild;
 }
-
-/** Loads the login's server build, so a spec can wait for it before its tests start. */
-export const loadServerLogin: BrowserCommand<[]> = async () => {
-  await loadedServerBuild();
-};
 
 /**
  * The HTML Qwik's server renderer sends for a login. The browser project cannot
@@ -52,12 +46,17 @@ export const renderServerLogin: BrowserCommand<[props: ServerLoginProps]> = asyn
   return html;
 };
 
-/** Stops the server build's worker, so the next run of a spec loads the source again. */
-export const closeServerLogin: BrowserCommand<[]> = async () => {
-  const closing = serverBuild;
-  serverBuild = undefined;
-  await closing?.then(
-    (worker) => worker.terminate(),
-    () => undefined,
-  );
+/**
+ * The HTML Qwik's server renderer sends for the bind harness, which renders `useBindResource` for the
+ * session. The browser project asks Vitest's Node side for it through this command.
+ */
+export const renderBindHarness: BrowserCommand<[]> = async () => {
+  const { port1, port2 } = new MessageChannel();
+  (await loadedServerBuild()).postMessage({ props: { kind: "bind" }, reply: port2 }, [port2]);
+  const [{ html, error }] = await once(port1, "message");
+  port1.close();
+  if (error) {
+    throw error;
+  }
+  return html;
 };

@@ -87,6 +87,8 @@ Shipped (`packages/components/src/orchestrator/mandatory-gates.ts`). `{% mandato
 
 It does not append gate consumers.
 
+On the `consent` step (`step.consent`) it also puts back the summary of what is asked, `<zl-consent>`, when the template rendered none. That one goes before the template's first `<zl-button>` and not at the marker, which the built-in templates place after the actions: nobody is asked to allow a client they are not shown.
+
 Appended nodes use token defaults only.
 
 ## What the validator does not check

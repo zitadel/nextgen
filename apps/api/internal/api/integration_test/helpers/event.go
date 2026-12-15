@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -16,7 +16,7 @@ func (h *Harness) EnsureEventService(t testing.TB) *service.EventService {
 	if h.eventService.value == nil {
 		h.eventService.value = service.NewEventService(
 			h.EnsureServiceDB(t),
-			h.EnsurePlatformProject(t).ID,
+			h.platformProjectID(t),
 		)
 	}
 	return h.eventService.value

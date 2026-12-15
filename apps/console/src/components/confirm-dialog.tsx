@@ -45,6 +45,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
+  notice,
   action,
   cancel,
   variant,
@@ -55,6 +56,8 @@ export function ConfirmDialog({
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   description: ReactNode;
+  /** A block under the explanation, such as a warning: the explanation is a paragraph. */
+  notice?: ReactNode;
   /** The confirming button's label. */
   action: string;
   /** The dismissing button's label, where `Cancel` would read as the action. */
@@ -71,6 +74,7 @@ export function ConfirmDialog({
         <ConfirmBody
           title={title}
           description={description}
+          notice={notice}
           action={action}
           cancel={cancel}
           variant={variant}
@@ -86,6 +90,7 @@ export function ConfirmDialog({
 function ConfirmBody({
   title,
   description,
+  notice,
   action,
   cancel = "Cancel",
   variant = "destructive",
@@ -95,6 +100,7 @@ function ConfirmBody({
 }: {
   title: ReactNode;
   description: ReactNode;
+  notice?: ReactNode;
   action: string;
   cancel?: string;
   variant?: "destructive" | "default";
@@ -112,6 +118,7 @@ function ConfirmBody({
       <AlertDialogHeader className={HEADER}>
         <AlertDialogTitle className={CONFIRM_TITLE}>{title}</AlertDialogTitle>
         <AlertDialogDescription className="wrap-anywhere">{description}</AlertDialogDescription>
+        {notice}
         <FormError message={confirm.error} />
       </AlertDialogHeader>
       <AlertDialogFooter className={DIALOG_FOOTER}>

@@ -40,9 +40,41 @@ Authority (do not duplicate payload rules or the catalog table here):
   — live catalog types must have a producer; do not list deferred types as
   live.
 
+## A replaced credential ends personal access tokens
+
+- A mutation that replaces or removes a way a person signs in (a password
+  set, removing a passkey, removing a link to an identity provider) calls
+  `endPersonalAccessTokens` in its transaction
+  ([ADR 095 §3](../../../../docs/adrs/095-personal-access-tokens.md#3-lifetime)).
+- Set a password only through `SetPasswordUserAction`, which does.
+
+## A carrier hands on its chain
+
+An event's `correlation_id` and `flow_id` come from the request's
+`middleware.Correlation`, never from an emitter
+([ADR 048](../../../../docs/adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-11-26-a-correlation-id-that-requests-inherit)).
+
+- A mutate that loads a carrier it acts on (an authorization request, a flow
+  state, an auth attempt, an invitation, a claim challenge) calls
+  `audit.JoinCorrelation` with the carrier's chain before its first emit.
+- A mutate that creates a carrier stores `audit.EnsureCorrelation(ctx)` on it.
+- Never join from a list, and never store a chain on a session or a token:
+  a chain ends with the events that create those.
+- A feature that takes several requests names its carrier in the ADR's table
+  and the catalog's, and stores the chain in a column of its own.
+
 ## The events list reads no further than a page or a budget
 
 - Put a new `GET /events` filter into `planEventRead` (`event.go`): as part of
   an index range, or as `match`. Never add it to a list's WHERE on its own.
 - A filter that must always fill its pages needs an index ending in
   `(created_at, id)` on all three dialects, pinned in `TestListEvents_FilterPlans`.
+
+## Background jobs
+
+- `JobStatements` is storage-only on `AllStatements`. The shared `jobs.Engine`
+  owns `RegisterWorker`, poll / `RunDueOnce`, and Take/Complete txs
+  ([ADR 065](../../../../docs/adrs/065-background-jobs.md)).
+- Product code Enqueues inside the caller’s write transaction. Boot calls
+  `SetPeriodic` from server config. Handlers that emit Path B use the system
+  actor. Guide: [`docs/design/jobs/`](../../../../docs/design/jobs/README.md).

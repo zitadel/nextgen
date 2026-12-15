@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -91,12 +92,10 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 	require.NoError(t, err)
 	password, err := fixture.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a-long-enough-password"}, api.SetUserPasswordParams{UserID: api.UserID(user.ID)})
 	require.NoError(t, err)
-	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCode{}, password, helpers.MustMarshal(t, password))
-	assert.Equal(t, http.StatusConflict, password.(*api.SetUserPasswordErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.SetUserPasswordConflict{}, password, helpers.MustMarshal(t, password))
 	attempt, err := fixture.client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{ProjectID: api.ProjectID(fixture.project)})
 	require.NoError(t, err)
-	require.IsType(t, &api.CreateAuthAttemptErrorResponseStatusCode{}, attempt, helpers.MustMarshal(t, attempt))
-	assert.Equal(t, http.StatusConflict, attempt.(*api.CreateAuthAttemptErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.CreateAuthAttemptConflict{}, attempt, helpers.MustMarshal(t, attempt))
 
 	listResp, err := fixture.client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
 		ProjectID: api.ProjectID(fixture.project),
@@ -213,7 +212,7 @@ func TestOriginlessFlowContinues(t *testing.T) {
 
 	mux := http.NewServeMux()
 	internalapi.MountAPI(mux, func(next http.Handler) http.Handler {
-		return harness.SpecChecked(t, internalapi.WithRequestHostMiddleware(next))
+		return harness.SpecChecked(t, internalapi.WithRequestHostMiddleware(internalapi.WithFlowCookies(next)))
 	}, func(next http.Handler) http.Handler { return next }, harness.EnsureAPIServers(t))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -224,7 +223,7 @@ func TestOriginlessFlowContinues(t *testing.T) {
 
 	body, err := json.Marshal(map[string]string{"project_id": fixture.project, "purpose": "login"})
 	require.NoError(t, err)
-	resp, body := postFlowAtHost(t, base+"/flows", body, host, nil)
+	resp, body := postFlowAtHost(t, base+"/flows", body, host, nil, "")
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
 	var opened api.FlowResponse
 	require.NoError(t, opened.UnmarshalJSON(body), string(body))
@@ -234,16 +233,29 @@ func TestOriginlessFlowContinues(t *testing.T) {
 		"fields": map[string]string{"email": "nobody@example.test"},
 	})
 	require.NoError(t, err)
-	resp, body = postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, &http.Cookie{Name: "_zflow", Value: flowCookie(t, resp)})
+	cookie := flowCookieFrom(t, resp)
+
+	// A forwarded host the server cannot vouch for is any caller's to send
+	// past a load balancer: it is held to the project's origins as an Origin
+	// is, and the project registered none for it.
+	refused, refusedBody := postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, cookie, "evil.example.test")
+	assert.Equal(t, http.StatusForbidden, refused.StatusCode, string(refusedBody))
+	assert.Equal(t, domain.ErrProjectOriginNotAllowed(nil).Code, errorCode(refusedBody), string(refusedBody))
+
+	resp, body = postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, cookie, "")
 	assert.Less(t, resp.StatusCode, http.StatusBadRequest, string(body))
 }
 
-// postFlowAtHost posts to url with no Origin, as a request to host.
-func postFlowAtHost(t *testing.T, url string, body []byte, host string, cookie *http.Cookie) (*http.Response, []byte) {
+// postFlowAtHost posts to url with no Origin, as a request to host, with
+// X-Forwarded-Host set to forwardedHost unless it is "".
+func postFlowAtHost(t *testing.T, url string, body []byte, host string, cookie *http.Cookie, forwardedHost string) (*http.Response, []byte) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Host = host
+	if forwardedHost != "" {
+		req.Header.Set("X-Forwarded-Host", forwardedHost)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	if cookie != nil {
 		req.AddCookie(cookie)
@@ -273,7 +285,7 @@ func submitFlow(t *testing.T, flowID, zflow, origin string) (*http.Response, []b
 		"fields": map[string]string{"email": "nobody@example.test"},
 	})
 	require.NoError(t, err)
-	return postFlow(t, "/flows/"+flowID+"/submit", body, origin, &http.Cookie{Name: "_zflow", Value: zflow})
+	return postFlow(t, "/flows/"+flowID+"/submit", body, origin, &http.Cookie{Name: internalapi.FlowCookieName(flowID), Value: zflow})
 }
 
 func postFlow(t *testing.T, path string, body []byte, origin string, cookie *http.Cookie) (*http.Response, []byte) {
@@ -295,13 +307,20 @@ func postFlow(t *testing.T, path string, body []byte, origin string, cookie *htt
 
 func flowCookie(t *testing.T, resp *http.Response) string {
 	t.Helper()
+	return flowCookieFrom(t, resp).Value
+}
+
+// flowCookieFrom is the flow cookie resp sets, to send back with the flow's
+// next request. It is the first one: the others delete flow cookies.
+func flowCookieFrom(t *testing.T, resp *http.Response) *http.Cookie {
+	t.Helper()
 	for _, cookie := range resp.Cookies() {
-		if cookie.Name == "_zflow" {
-			return cookie.Value
+		if strings.HasPrefix(cookie.Name, "_zflow_") {
+			return &http.Cookie{Name: cookie.Name, Value: cookie.Value}
 		}
 	}
-	require.Fail(t, "no _zflow cookie", resp.Header.Values("Set-Cookie"))
-	return ""
+	require.Fail(t, "no flow cookie", resp.Header.Values("Set-Cookie"))
+	return nil
 }
 
 // errorCode is the code of an error response, "" when body is not one.

@@ -5,16 +5,19 @@ import {
   DETAIL_BODY,
   DETAIL_STACK,
   DetailHeader,
+  DetailRow,
   DetailRows,
   DetailSection,
 } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { ReleaseDeployments } from "@/features/deployments/components/release-deployments";
+import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/deployments/components/oauth-status";
 import { ReleaseStatusBadge } from "@/features/deployments/components/release-status-badge";
 import { formatDate } from "@/lib/date";
 import { listReleaseDeployments } from "@/features/deployments/deployment";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { groupPointers, releaseStatus, resolvePointer } from "@/features/deployments/release";
+import { pointersOAuthState } from "@/features/deployments/oauth";
 import {
   PointerGroupSection,
   ReleaseActions,
@@ -25,6 +28,9 @@ import {
  * Release detail: the header, the configuration the release pins, where it
  * went, and its metadata.
  *
+ * Release content ends with whether the release has the OAuth authorization
+ * server enabled, directly below the OAuth settings it pins.
+ *
  * The header's menu deploys the release, rolls back to it or revokes it; a
  * revoked release has no menu.
  *
@@ -32,7 +38,7 @@ import {
  * route's error state reports.
  */
 export const Route = createFileRoute("/_authed/releases/$releaseId")({
-  staticData: { scope: "project" },
+  staticData: { view: "details", scope: "project" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
@@ -46,13 +52,18 @@ export const Route = createFileRoute("/_authed/releases/$releaseId")({
       Promise.all(release.pointers.map((pointer) => resolvePointer(pointer, projectId))),
       listReleaseDeployments(projectId, release.id),
     ]);
-    return { release, groups: groupPointers(pointers), deployments };
+    return {
+      release,
+      groups: groupPointers(pointers),
+      oauth: pointersOAuthState(pointers),
+      deployments,
+    };
   },
   component: ReleaseDetail,
 });
 
 function ReleaseDetail() {
-  const { release, groups, deployments } = Route.useLoaderData();
+  const { release, groups, oauth, deployments } = Route.useLoaderData();
   const router = useRouter();
   const live = deployments.some((deployment) => deployment.status === "live");
 
@@ -86,6 +97,11 @@ function ReleaseDetail() {
             {groups.map((group) => (
               <PointerGroupSection key={group.kind} group={group} />
             ))}
+            {/* Read from the pinned settings, so the operator need not open
+                their document; a release that pins none has it disabled. */}
+            <DetailRow align="center" label={OAUTH_SERVER}>
+              <OAuthStatusBadge state={oauth} />
+            </DetailRow>
           </DetailRows>
         </DetailSection>
 

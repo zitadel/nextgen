@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { onTestFinished } from "vitest";
 
+import { localRuntimePaths } from "@/lib/server/local/runtime";
+import type { Daemons } from "@tests/fixtures/daemon";
 import { scratchDir } from "@tests/fixtures/scratch";
 
 /**
@@ -36,7 +38,7 @@ const port = Number((process.env.NEXTGEN_SERVER_ADDRESS || ":8080").split(":").a
 const server = http.createServer((req, res) => {
   res.writeHead(req.url === "/readyz" ? 200 : 404).end("ok");
 });
-server.listen(port, "localhost");
+server.listen(port, "127.0.0.1");
 process.on("SIGTERM", () => server.close(() => process.exit(0)));
 process.on("SIGINT", () => server.close(() => process.exit(0)));
 `;
@@ -72,6 +74,25 @@ require("node:child_process")
   );
   await chmod(launcher, 0o755);
   return launcher;
+}
+
+/**
+ * Starts a process that stands in for a directory's server: Node, so `ps` shows its environment
+ * on a Mac too, naming the directory's data directory as the server's. A record of it names
+ * `process.execPath` as its command.
+ *
+ * @param daemon - The test's processes.
+ * @param cwd - The directory whose server it stands in for.
+ * @returns The process.
+ * @throws Error when the process cannot be started.
+ */
+export async function aServerOf(
+  daemon: Daemons,
+  cwd: string,
+): Promise<{ pid: number; stop(): Promise<void> }> {
+  return daemon.spawn(process.execPath, ["-e", "setTimeout(() => undefined, 60000)"], {
+    env: { ...process.env, NEXTGEN_SERVER_DATA_DIR: localRuntimePaths(cwd).dataDir },
+  });
 }
 
 /**

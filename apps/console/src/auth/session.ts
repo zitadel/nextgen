@@ -1,12 +1,8 @@
+import { SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { GetMySession200 } from "@zitadel/api/generated/model";
-import {
-  getApiCsrfToken,
-  setApiCsrfRejectionHandler,
-  setApiCsrfToken,
-} from "@zitadel/api/runtime/auth";
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { HttpUnauthorizedError } from "@zitadel/api/runtime/fetch";
 
-import { api, apiBase } from "@/api/zitadel";
+import { api, csrf } from "@/api/zitadel";
 import { clearSessionCaches } from "@/lib/session-cache";
 import { stringParam } from "@/lib/search-params";
 import { getConsoleProjectId } from "@/runtime/runtime";
@@ -26,13 +22,6 @@ import { getConsoleProjectId } from "@/runtime/runtime";
 export type ConsoleSession = GetMySession200;
 
 const withCredentials: RequestInit = { credentials: "include" };
-
-/**
- * The origin the console's API lives on, which issues the CSRF token: the
- * shared fetch sends the token there and nowhere else (ADR 053 §5). Usually the
- * page's own; `VITE_CONSOLE_API_BASE` may point elsewhere.
- */
-const apiOrigin = new URL(apiBase || "/", window.location.href).origin;
 
 /**
  * Short-lived cache of the last confirmed session. The `_authed` guard runs
@@ -62,6 +51,15 @@ let pageUserId: string | undefined;
 let reloading = false;
 
 /**
+ * The id of the person signed in, as the session last read says: `undefined`
+ * before the first read and once the session is lost or signed out. It never
+ * asks the server, so a caller that must not wait can read it.
+ */
+export function signedInUserId(): string | undefined {
+  return cachedSession?.session.user_id || undefined;
+}
+
+/**
  * Drops only the cached session, so the next `fetchSession()` reads it again:
  * for a change to the session's own fields (the user ref's `display` after a
  * profile save). The CSRF token and the person's other cached reads stay.
@@ -77,7 +75,7 @@ export function refreshSession(): void {
  */
 export function invalidateSessionCache(): void {
   cachedSession = null;
-  setApiCsrfToken(undefined);
+  csrf.forget();
   clearSessionCaches();
 }
 
@@ -119,7 +117,7 @@ async function readSession(): Promise<ConsoleSession | null> {
     const session = await api.getMySession({ project_id: projectId }, withCredentials);
     return session.project_id === projectId ? session : null;
   } catch (cause) {
-    if (apiErrorCode(cause) === "sess.project_mismatch") return null;
+    if (cause instanceof SessProjectMismatchError) return null;
     throw cause;
   }
 }
@@ -158,7 +156,7 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   } catch (cause) {
     // The session is gone, and with it the token and the reads cached for it.
     // A transport failure says nothing about the session and keeps them.
-    if (cause instanceof ApiError && cause.status === 401) invalidateSessionCache();
+    if (cause instanceof HttpUnauthorizedError) invalidateSessionCache();
     return null;
   }
   if (reloading) return startOver();
@@ -179,7 +177,7 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   // session is known to be active: a signed-out check never asks for one. Only
   // the session decides whether someone is signed in, and a failed token read
   // never replaces a token that works.
-  if (!getApiCsrfToken()) await loadCsrfToken();
+  if (!csrf.token) await loadCsrfToken();
   return session;
 }
 
@@ -198,8 +196,8 @@ function readCsrfToken(): Promise<string | undefined> {
 async function loadCsrfToken(pending?: Promise<string | undefined>): Promise<string | undefined> {
   const token = await (pending ?? readCsrfToken());
   if (!token) return undefined;
-  // The shared fetch adds it to every unsafe request to the API from here on.
-  setApiCsrfToken(token, apiOrigin);
+  // The console's client adds it to every unsafe request to the API from here on.
+  csrf.remember(token);
   return token;
 }
 
@@ -214,7 +212,7 @@ let recheck: Promise<string | undefined> | undefined;
  * again, with the token alongside it:
  *
  * - still this page's person: their token is stored and returned, and the
- *   shared fetch retries the write once with it;
+ *   console's client retries the write once with it;
  * - someone else, or nobody (401): nothing is returned, so the write stays
  *   refused and is never replayed as another person, and the page starts over;
  * - the session read failed for another reason, or this page has no person
@@ -228,7 +226,7 @@ async function recheckAfterRejection(): Promise<string | undefined> {
   try {
     session = await readSession();
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 401) void startOver();
+    if (cause instanceof HttpUnauthorizedError) void startOver();
     return undefined;
   }
   if (reloading) return undefined;
@@ -241,12 +239,12 @@ async function recheckAfterRejection(): Promise<string | undefined> {
 }
 
 // Concurrent refusals share one re-check.
-setApiCsrfRejectionHandler(() => {
+csrf.recheckWith(() => {
   recheck ??= recheckAfterRejection().finally(() => {
     recheck = undefined;
   });
   return recheck;
-}, apiOrigin);
+});
 
 /**
  * Revokes the current session (`DELETE /sessions/me`). The server deletes the

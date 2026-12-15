@@ -19,6 +19,13 @@ import {
 
 const schema = getDefaultHumanUserSchema() as unknown as Record<string, unknown>;
 
+/** The default schema with sso enabled, for a flow whose step offers a provider. */
+const ssoSchema = structuredClone(schema);
+(ssoSchema["x-auth-methods"] as Record<string, unknown>).sso = {
+  enabled: true,
+  providers: ["google"],
+};
+
 /** Mutable view over a fixture step; `step()` asserts presence. */
 type TestStep = {
   name: string;
@@ -149,6 +156,14 @@ describe("step-names / definition", () => {
     def.steps.push(structuredClone(step(def, "password")));
     const issues = validateFlowDefinition(def);
     expect(messages(issues)).toContain('duplicate step name "password"');
+  });
+
+  it.each(["consent", "account_choice"])("rejects a step named %s", (name) => {
+    const def = flow();
+    step(def, "password").name = name;
+    expect(messages(validateFlowDefinition(def))).toContain(
+      `step name "${name}" is reserved for a step the engine inserts`,
+    );
   });
 
   it("rejects a flow with no purposes", () => {
@@ -816,6 +831,22 @@ describe("schema-dependent rules", () => {
     expect(issues.every((i) => i.rule === "schema/passkey-actions")).toBe(true);
   });
 
+  it("rejects a step offering sso_providers when the schema does not enable sso", () => {
+    const def = flow();
+    step(def, "identifier").sso_providers = ["google"];
+    step(def, "identifier").transitions.sso_authenticated = { target: "done" };
+
+    expect(validateFlowDefinition(def, schema)).toMatchObject([
+      {
+        rule: "sso/flow-enables-sso",
+        severity: "error",
+        message:
+          'step "identifier": offers sso_providers but "sso" is not an enabled authentication method',
+      },
+    ]);
+    expect(validateFlowDefinition(def, ssoSchema)).toEqual([]);
+  });
+
   it("rejects passkey actions when the schema has no passkey entry", () => {
     const absent = structuredClone(schema);
     delete (absent["x-auth-methods"] as Record<string, unknown>).passkey;
@@ -1039,7 +1070,7 @@ describe("warn/login-without-credential", () => {
     };
     def.purposes = { login: "identifier" };
     def.steps = def.steps.filter((s) => ["identifier", "password", "done"].includes(s.name));
-    const issues = validateFlowDefinition(def, schema);
+    const issues = validateFlowDefinition(def, ssoSchema);
     expect(errors(issues)).toEqual([]);
     expect(credentialWarnings(issues)).toEqual([]);
   });
@@ -1049,7 +1080,7 @@ describe("warn/login-without-credential", () => {
     const identifier = step(def, "identifier");
     identifier.sso_providers = ["google"];
     identifier.transitions.sso_authenticated = { target: "done" };
-    const issues = validateFlowDefinition(def, schema);
+    const issues = validateFlowDefinition(def, ssoSchema);
     expect(errors(issues)).toEqual([]);
     expect(credentialWarnings(issues).map((i) => i.step)).toEqual(["done"]);
   });
@@ -1192,6 +1223,10 @@ describe("drift audit (Go validator)", () => {
     // The passkey-action rule's message must stay verbatim-identical.
     expect(source).toContain(
       'offers passkey but "passkey" is not an enabled authentication method',
+    );
+    // So must the sso_providers rule's.
+    expect(source).toContain(
+      'offers sso_providers but "sso" is not an enabled authentication method',
     );
   });
 

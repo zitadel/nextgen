@@ -5,6 +5,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -64,7 +65,7 @@ func (a *analyzer) funcErrors(fn *types.Func, b bindings, depth int) codeSet {
 		if len(bd.fields) > 0 {
 			f.fieldEnv[v] = bd.fields
 		}
-		if bd.konst != nil {
+		if bd.konst != nil && keepsConstant(info, v, bd.konst) {
 			f.constEnv[v] = bd.konst
 		}
 	}
@@ -199,12 +200,212 @@ func (f *frame) object(e ast.Expr) *types.Var {
 
 func (f *frame) walkStmts(list []ast.Stmt, sig *types.Signature, out codeSet) bool {
 	changed := false
-	for _, stmt := range list {
+	// A guard narrows the statements after it in this list only: a code set
+	// is one per variable, and other paths still reach their returns.
+	var caught []caughtError
+	defer func() {
+		for _, c := range caught {
+			f.varSet(c.target).add(c.code)
+		}
+	}()
+	for i, stmt := range list {
 		if f.walkStmt(stmt, sig, out) {
 			changed = true
 		}
+		caught = append(caught, f.narrow(stmt, list[i+1:])...)
+		// What follows a statement that always leaves the function cannot
+		// run: a guard on a pinned parameter rules out the rest of the body.
+		if f.leaves(stmt) {
+			break
+		}
 	}
 	return changed
+}
+
+// caughtError is a code a guard took off a variable.
+type caughtError struct {
+	target *types.Var
+	code   string
+}
+
+// narrow applies the guard "if errors.Is(err, domain.ErrX()) { return ... }":
+// what follows it cannot hold ErrX, so the code is taken off err. It returns
+// what it took, for the caller to put back. A variable that may be written out
+// of statement order keeps its codes: see [frame.writtenOutOfOrder].
+func (f *frame) narrow(stmt ast.Stmt, rest []ast.Stmt) []caughtError {
+	guard, ok := stmt.(*ast.IfStmt)
+	if !ok || guard.Else != nil || !f.leaves(guard.Body) {
+		return nil
+	}
+	var taken []caughtError
+	for _, c := range f.caughtBy(guard.Cond) {
+		if _, held := f.vars[c.target][c.code]; held && !f.writtenOutOfOrder(c.target, rest) {
+			delete(f.vars[c.target], c.code)
+			taken = append(taken, c)
+		}
+	}
+	return taken
+}
+
+// writtenOutOfOrder reports whether v can receive a new value that the walk,
+// going through the statements once in order, would not carry to a read: a loop
+// among rest writes it, for a read earlier in the next round, or a closure of
+// the function does, whenever it is called.
+func (f *frame) writtenOutOfOrder(v *types.Var, rest []ast.Stmt) bool {
+	written := false
+	find := func(root ast.Node) {
+		ast.Inspect(root, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				written = written || f.writes(n, v)
+			case *ast.FuncLit:
+				written = written || f.writes(n, v)
+			}
+			return !written
+		})
+	}
+	for _, stmt := range rest {
+		find(stmt)
+	}
+	if f.info.decl != nil {
+		ast.Inspect(f.info.decl.Body, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.FuncLit); ok {
+				written = written || f.writes(lit, v)
+			}
+			return !written
+		})
+	}
+	return written
+}
+
+// writes reports whether anything under root assigns v or takes its address.
+func (f *frame) writes(root ast.Node, v *types.Var) bool {
+	found := false
+	ast.Inspect(root, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				found = found || f.object(lhs) == v
+			}
+		case *ast.RangeStmt:
+			found = found || (n.Key != nil && f.object(n.Key) == v) || (n.Value != nil && f.object(n.Value) == v)
+		case *ast.UnaryExpr:
+			found = found || (n.Op == token.AND && f.object(n.X) == v)
+		}
+		return !found
+	})
+	return found
+}
+
+// caughtBy lists what a condition is true for: an errors.Is test, or several
+// joined by ||. Any other term only makes the condition true more often, so it
+// takes nothing from the rest. A target built with an argument that is not a
+// constant may carry a parent, which [domain.Error.Is] compares too, so it
+// catches only some errors of its code and counts for nothing.
+func (f *frame) caughtBy(cond ast.Expr) []caughtError {
+	if bin, ok := unparen(cond).(*ast.BinaryExpr); ok && bin.Op == token.LOR {
+		return append(f.caughtBy(bin.X), f.caughtBy(bin.Y)...)
+	}
+	call, ok := unparen(cond).(*ast.CallExpr)
+	if !ok || len(call.Args) != 2 {
+		return nil
+	}
+	if fn, _ := f.callee(call); fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "errors" || fn.Name() != "Is" {
+		return nil
+	}
+	target := f.object(call.Args[0])
+	sentinel, ok := unparen(call.Args[1]).(*ast.CallExpr)
+	if target == nil || !ok {
+		return nil
+	}
+	constructor, _ := f.callee(sentinel)
+	if constructor == nil {
+		return nil
+	}
+	code, ok := f.a.errorConstructor(constructor)
+	if !ok || f.a.setsOwnCause(constructor) {
+		return nil
+	}
+	for _, arg := range sentinel.Args {
+		if tv := f.info_().Types[arg]; tv.Value == nil && !tv.IsNil() {
+			return nil
+		}
+	}
+	return []caughtError{{target: target, code: code}}
+}
+
+// setsOwnCause reports whether the constructor makes its errors a cause of its
+// own: a sentinel built by it matches by that cause too, so it does not catch
+// the code. Only nil or a parameter handed to newError is no own cause; setting
+// Parent any other way counts as one, and so does a constructor that does not
+// call newError, since what it sets cannot be told.
+func (a *analyzer) setsOwnCause(constructor *types.Func) bool {
+	info := a.funcs[constructor.Origin()]
+	if info == nil {
+		return true
+	}
+	typeInfo := info.pkg.TypesInfo
+	params := map[types.Object]bool{}
+	if sig, ok := constructor.Origin().Type().(*types.Signature); ok {
+		for v := range sig.Params().Variables() {
+			params[v] = true
+		}
+	}
+	own, made := false, false
+	ast.Inspect(info.decl.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			switch fun := ast.Unparen(n.Fun).(type) {
+			case *ast.Ident:
+				if fun.Name == "newError" && len(n.Args) > 0 {
+					made = true
+					cause := ast.Unparen(n.Args[len(n.Args)-1])
+					ident, ok := cause.(*ast.Ident)
+					if !typeInfo.Types[cause].IsNil() && (!ok || !params[typeInfo.Uses[ident]]) {
+						own = true
+					}
+				}
+			case *ast.SelectorExpr:
+				if fun.Sel.Name == "WithParent" {
+					own = true
+				}
+			}
+		case *ast.KeyValueExpr:
+			if key, ok := n.Key.(*ast.Ident); ok && key.Name == "Parent" {
+				own = true
+			}
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				if field, ok := lhs.(*ast.SelectorExpr); ok && field.Sel.Name == "Parent" {
+					own = true
+				}
+			}
+		}
+		return true
+	})
+	return own || !made
+}
+
+// leaves reports whether stmt always returns from the function, under the
+// constants the call site bound. It knows returns, blocks and if statements;
+// anything else is taken to fall through, which only keeps more codes.
+func (f *frame) leaves(stmt ast.Stmt) bool {
+	switch s := stmt.(type) {
+	case *ast.ReturnStmt:
+		return true
+	case *ast.BlockStmt:
+		return slices.ContainsFunc(s.List, f.leaves)
+	case *ast.IfStmt:
+		switch f.condValue(s.Cond) {
+		case condTrue:
+			return f.leaves(s.Body)
+		case condFalse:
+			return f.leaves(s.Else)
+		default:
+			return f.leaves(s.Body) && f.leaves(s.Else)
+		}
+	}
+	return false
 }
 
 func (f *frame) walkStmt(stmt ast.Stmt, sig *types.Signature, out codeSet) bool {
@@ -423,8 +624,7 @@ func (f *frame) ret(s *ast.ReturnStmt, sig *types.Signature, out codeSet) bool {
 	// Naked return: the named error result carries the value.
 	if len(s.Results) == 0 {
 		changed := false
-		for i := range results.Len() {
-			v := results.At(i)
+		for v := range results.Variables() {
 			if v.Name() != "" && implementsError(v.Type()) {
 				changed = out.union(f.vars[v]) || changed
 			}
@@ -499,6 +699,14 @@ func (f *frame) callErrors(call *ast.CallExpr) codeSet {
 		// Not a resolvable function: it may still be a call through a func-typed
 		// struct field the call site bound for us.
 		codes.union(f.fieldCallCodes(call))
+		return codes
+	}
+
+	// A callee with no error result returns no error, whatever it calls. Walking
+	// it anyway is not only wasted: the http.ResponseWriter wrappers each call
+	// the next one's WriteHeader, so dispatch over every wrapper recurses
+	// through all of them, and as a cycle none of it is cached.
+	if !returnsError(fn) {
 		return codes
 	}
 
@@ -1034,4 +1242,80 @@ func containsType(list []types.Type, t types.Type) bool {
 		}
 	}
 	return false
+}
+
+// returnsError reports whether one of fn's results can carry an error, the
+// only place an error reaches a caller.
+func returnsError(fn *types.Func) bool {
+	sig, _ := fn.Type().(*types.Signature)
+	if sig == nil {
+		return true
+	}
+	results := sig.Results()
+	for v := range results.Variables() {
+		if implementsError(v.Type()) {
+			return true
+		}
+	}
+	return false
+}
+
+// keepsConstant reports whether the parameter v still holds value throughout
+// the function: nothing writes to it, except a strings.TrimSpace of itself that
+// leaves the value as it was. A write through a pointer cannot be followed, so
+// taking the address counts as one, as does calling a pointer-receiver method.
+func keepsConstant(info *funcInfo, v *types.Var, value constant.Value) bool {
+	typeInfo := info.pkg.TypesInfo
+	isParam := func(e ast.Expr) bool {
+		ident, ok := ast.Unparen(e).(*ast.Ident)
+		return ok && typeInfo.Uses[ident] == v
+	}
+	trimsItself := func(e ast.Expr) bool {
+		call, ok := ast.Unparen(e).(*ast.CallExpr)
+		if !ok || len(call.Args) != 1 || !isParam(call.Args[0]) || value.Kind() != constant.String {
+			return false
+		}
+		fun, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		callee, ok := typeInfo.Uses[fun.Sel].(*types.Func)
+		text := constant.StringVal(value)
+		return ok && callee.FullName() == "strings.TrimSpace" && strings.TrimSpace(text) == text
+	}
+	kept := true
+	ast.Inspect(info.decl.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for i, lhs := range n.Lhs {
+				if isParam(lhs) && (n.Tok != token.ASSIGN || len(n.Lhs) != len(n.Rhs) || !trimsItself(n.Rhs[i])) {
+					kept = false
+				}
+			}
+		case *ast.IncDecStmt:
+			if isParam(n.X) {
+				kept = false
+			}
+		case *ast.RangeStmt:
+			if (n.Key != nil && isParam(n.Key)) || (n.Value != nil && isParam(n.Value)) {
+				kept = false
+			}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND && isParam(n.X) {
+				kept = false
+			}
+		case *ast.SelectorExpr:
+			selection := typeInfo.Selections[n]
+			if selection == nil || selection.Kind() != types.MethodVal || !isParam(n.X) {
+				break
+			}
+			if sig, ok := selection.Obj().Type().(*types.Signature); ok {
+				if _, pointer := sig.Recv().Type().(*types.Pointer); pointer {
+					kept = false
+				}
+			}
+		}
+		return kept
+	})
+	return kept
 }

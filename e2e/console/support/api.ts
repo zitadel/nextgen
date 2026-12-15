@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import type { Page } from "@playwright/test";
-import { createZitadelClient } from "@zitadel/api/client";
-import { CSRF_HEADER } from "@zitadel/api/runtime/fetch";
+import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import type { ConnectedZitadel } from "@zitadel/testing/playwright";
+
+/** The header the session-bound CSRF token travels in (ADR 053 §5). */
+const CSRF_HEADER = "X-Zitadel-CSRF";
 
 /**
  * What the specs arrange through the API, from the test process, with the
@@ -54,7 +56,7 @@ export async function claimProject(zitadel: ConnectedZitadel, page: Page): Promi
     throw new Error("the page holds no session cookie to claim with");
   }
   // No bearer on this client: claim/complete authenticates by the cookie.
-  const browser = createZitadelClient({ baseUrl });
+  const browser = createZitadelApi(new ZitadelClient({ baseUrl }));
   const headers = { origin, cookie: `${session.name}=${session.value}` };
   const { csrf_token } = await withErrorBody(browser.getMySessionCsrfToken(undefined, { headers }));
   await withErrorBody(
@@ -240,4 +242,72 @@ export async function createDistinctRelease(
     ),
   );
   return { id: release.id, message: release.metadata.message ?? "" };
+}
+
+/**
+ * Builds a release like {@link createRelease} that also pins OAuth settings
+ * with the authorization server on. Those are published only by a release
+ * build, so a build of the settings alone mints the revision first.
+ */
+export async function createOAuthRelease(
+  zitadel: ConnectedZitadel,
+  message: string,
+): Promise<{ id: string }> {
+  const projectId = zitadel.handle.projectId;
+  const built = await withErrorBody(
+    zitadel.api.buildRelease({ bundle: { oauth: { enabled: true } } }, { project_id: projectId }),
+  );
+  const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
+  if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
+  const [schemas, flows] = await Promise.all([
+    withErrorBody(zitadel.api.listSchemas({ project_id: projectId, revisions: "latest" })),
+    withErrorBody(zitadel.api.listFlowDefinitions({ project_id: projectId, revisions: "latest" })),
+  ]);
+  const release = await withErrorBody(
+    zitadel.api.createRelease(
+      {
+        message,
+        pointers: [
+          ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+          ...flows.flow_definitions.map((flow) => ({
+            kind: "flow_definition" as const,
+            revision_id: flow.id,
+          })),
+          { kind: "oauth" as const, revision_id: oauth.revision_id },
+        ],
+      },
+      { project_id: projectId },
+    ),
+  );
+  return { id: release.id };
+}
+
+/**
+ * Registers an application through `POST /applications` with one confidential
+ * client, as an integrator's backend would. Returns the application's id.
+ */
+export async function registerApplication(
+  zitadel: ConnectedZitadel,
+  slug: string,
+): Promise<string> {
+  const application = await withErrorBody(
+    zitadel.api.publishApplication(
+      {
+        application: {
+          slug,
+          name: slug,
+          clients: [
+            {
+              slug: "web",
+              type: "confidential",
+              grant_types: ["authorization_code"],
+              redirect_uris: ["https://shop.e2e.acme.test/callback"],
+            },
+          ],
+        },
+      },
+      { project_id: zitadel.handle.projectId },
+    ),
+  );
+  return application.id;
 }

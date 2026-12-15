@@ -1,3 +1,7 @@
+import {
+  ClaimChallengeNotFoundError,
+  ProjClaimWindowExpiredError,
+} from "@zitadel/api/generated/errors";
 import type { GetProjectClaimStatus200, CreateProjectClaim201 } from "@zitadel/api/generated/model";
 
 import { ApiService } from "@/lib/backend/api-service";
@@ -5,10 +9,10 @@ import type { ZitadelClient } from "@/lib/backend/client";
 import { BackendError } from "@/lib/backend/errors";
 
 /** A claim link, as the server mints it. */
-export type ClaimChallenge = CreateProjectClaim201;
+type ClaimChallenge = CreateProjectClaim201;
 
 /** A claim that finished: the team that owns the project now. */
-export type CompletedClaim = Extract<
+type CompletedClaim = Extract<
   GetProjectClaimStatus200,
   {
     status: "completed";
@@ -133,7 +137,7 @@ export class ClaimService extends ApiService {
       if (!(error instanceof BackendError)) {
         throw error;
       }
-      if (error.status === 410 && error.serverCode === "proj.claim_window_expired") {
+      if (error.cause instanceof ProjClaimWindowExpiredError) {
         return {
           outcome: "window-expired",
         };
@@ -175,7 +179,7 @@ export class ClaimService extends ApiService {
       if (!(error instanceof BackendError)) {
         throw error;
       }
-      if (error.status === 410 && error.serverCode === "proj.claim_window_expired") {
+      if (error.cause instanceof ProjClaimWindowExpiredError) {
         return {
           outcome: "window-expired",
         };
@@ -185,7 +189,7 @@ export class ClaimService extends ApiService {
           outcome: "expired",
         };
       }
-      if (error.status === 404 && error.serverCode === "claim_challenge.not_found") {
+      if (error.cause instanceof ClaimChallengeNotFoundError) {
         return {
           outcome: "not-found",
         };

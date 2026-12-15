@@ -3,26 +3,27 @@ package authz
 import "github.com/zitadel/nextgen/internal/domain"
 
 // WriteProjectsOwnedThroughMember emits the projects, ordered by project id,
-// whose owning team has userID as an active member. WriteProjectsLosingLastOwner
-// is the same query restricted to projects where userID is the owning team's
-// only active member.
+// whose owning team has userID as an active member, limited to the projects
+// teamID owns when teamID is set. WriteProjectsLosingLastOwner is the same
+// query restricted to projects where userID is the owning team's only active
+// member.
 //
 // An active member is a membership edge in the team's home project: removing
 // a membership or deactivating the user drops the edge. The active
 // owning-team assignment (relation team, not revoked) names the team. Admin
 // grants, platform operators and the project secret are not owners. A project
 // whose owning team has no active member is not returned.
-func WriteProjectsOwnedThroughMember(w ArgWriter, env Env, userID string) {
-	writeOwnerProjects(w, env, userID, false)
+func WriteProjectsOwnedThroughMember(w ArgWriter, env Env, userID, teamID string) {
+	writeOwnerProjects(w, env, userID, teamID, false)
 }
 
 // WriteProjectsLosingLastOwner emits the projects WriteProjectsOwnedThroughMember
 // would return where no other active member of the owning team remains.
-func WriteProjectsLosingLastOwner(w ArgWriter, env Env, userID string) {
-	writeOwnerProjects(w, env, userID, true)
+func WriteProjectsLosingLastOwner(w ArgWriter, env Env, userID, teamID string) {
+	writeOwnerProjects(w, env, userID, teamID, true)
 }
 
-func writeOwnerProjects(w ArgWriter, env Env, userID string, losing bool) {
+func writeOwnerProjects(w ArgWriter, env Env, userID, teamID string, losing bool) {
 	w.WriteString(`
 WITH owners AS (
   SELECT o.project_id, e.member_id AS user_id
@@ -39,7 +40,12 @@ WITH owners AS (
 	w.WriteString(` e ON `)
 	writeMembershipEdgeMatchIn(w, "r.project_id", "", "o.principal_id", "", "", "")
 	w.WriteString(`
-  WHERE o.object_type = 'project' AND o.relation = 'team' AND o.revoked_at IS NULL
+  WHERE o.object_type = 'project' AND o.relation = 'team' AND o.revoked_at IS NULL`)
+	if teamID != "" {
+		w.WriteString(` AND o.principal_id = `)
+		w.WriteArg(teamID)
+	}
+	w.WriteString(`
 )
 SELECT s.project_id
 FROM owners s

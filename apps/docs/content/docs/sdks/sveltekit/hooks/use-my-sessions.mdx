@@ -1,0 +1,44 @@
+---
+title: useMySessions
+description: Read the signed-in user's sessions from SvelteKit components.
+---
+
+`useMySessions()` reads the signed-in user's sessions, for your own account UI. It calls `GET /users/me/sessions`. Components that call it with the same options share one read.
+
+## Usage
+
+```svelte
+<script lang="ts">
+  import { useMySessions } from "@zitadel/sdk-sveltekit/components";
+
+  const sessions = useMySessions();
+</script>
+
+{#if $sessions.status === "error"}
+  <p role="alert">Could not load your sessions.</p>
+{:else if $sessions.status === "ready"}
+  <ul>
+    {#each $sessions.data?.sessions ?? [] as session (session.session_id)}
+      <li>Signed in at {session.created_at}</li>
+    {/each}
+  </ul>
+{/if}
+```
+
+It returns a readable Svelte store of the result, so you read it as `$sessions`. `refresh` is also on the store itself, as `sessions.refresh()`.
+
+## Options
+
+The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/sveltekit/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `sessions`, each with the fields that [`useMySessionDetails`](/docs/sdks/sveltekit/hooks/use-my-session-details) returns, and `next_page_token`.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Server and hydration](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.

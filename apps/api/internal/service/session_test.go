@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -224,7 +225,7 @@ func TestSessionService_Exchange(t *testing.T) {
 			if tt.repoResult != nil || tt.repoErr != nil {
 				statements.EXPECT().
 					ExchangeSession(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, projectID, handoffToken string, gotIdempotencyKey *string, gotTTL time.Duration) (*domain.Session, error) {
+					DoAndReturn(func(_ context.Context, projectID, handoffToken string, gotIdempotencyKey *string, gotTTL time.Duration) (*domain.Session, string, error) {
 						if projectID != tt.input.ProjectID {
 							t.Fatalf("Exchange projectID = %q, want %q", projectID, tt.input.ProjectID)
 						}
@@ -237,7 +238,7 @@ func TestSessionService_Exchange(t *testing.T) {
 						if tt.wantErr == nil && gotTTL != tt.wantTTL {
 							t.Fatalf("Exchange ttl = %v, want %v", gotTTL, tt.wantTTL)
 						}
-						return tt.repoResult, tt.repoErr
+						return tt.repoResult, "", tt.repoErr
 					})
 			}
 
@@ -262,7 +263,7 @@ func exchangeEvents(t *testing.T, ctx context.Context, session *domain.Session) 
 		})
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 	statements.EXPECT().ExchangeSession(gomock.Any(), session.ProjectID, "handoff-token", gomock.Any(), gomock.Any()).
-		Return(session, nil)
+		Return(session, "", nil)
 	written := map[domain.EventType]*domain.Event{}
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, ev *domain.Event) error {
@@ -291,10 +292,7 @@ func TestSessionService_Exchange_StampsTheAttemptsFlow(t *testing.T) {
 		require.NotNil(t, ev.FlowID, "%s has no flow_id", eventType)
 		assert.Equal(t, "flow_1", *ev.FlowID, "%s", eventType)
 	}
-	slot, ok := audit.ActorSlotFromContext(ctx)
-	require.True(t, ok)
-	require.NotNil(t, slot.FlowID, "the exchange's request event has no flow_id")
-	assert.Equal(t, "flow_1", *slot.FlowID)
+	assert.Equal(t, "flow_1", middleware.CorrelationFromContext(ctx).Flow(), "the exchange's request event has no flow_id")
 }
 
 // The exchange is the app's call, made with its key. Both events it writes

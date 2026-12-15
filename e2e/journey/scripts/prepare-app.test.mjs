@@ -1,19 +1,32 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { test } from "vitest";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { test } from "vitest";
 
-import { prepareApp } from "./prepare-app.mjs";
+import { frameworkIds } from "./frameworks.mjs";
+import { customerManifest, parseCatalog, prepareApp } from "./prepare-app.mjs";
 
-test("prepares the customer local setup journey in the app root", async () => {
+const realRepoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const registryUrl = "http://127.0.0.1:4873";
+
+test("copies the framework's conformance app, installs it, and links it to a new project", async () => {
   const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-test-"));
   const calls = [];
-  const registryUrl = "http://127.0.0.1:4873";
   const image = "ghcr.io/zitadel/nextgen:test";
 
   try {
+    const repoRoot = await fakeRepo(workDir, "react", {
+      dependencies: { "@zitadel/sdk-react": "workspace:*", react: "catalog:" },
+      devDependencies: {
+        "@playwright/test": "catalog:",
+        "@zitadel/conformance": "workspace:*",
+        "@zitadel/testing": "workspace:*",
+        vite: "catalog:",
+      },
+      scripts: { dev: "vite", conformance: "playwright test" },
+    });
     const metadata = await prepareApp({
       env: {
         JOURNEY_APP_URL: "http://localhost:3010",
@@ -26,24 +39,8 @@ test("prepares the customer local setup journey in the app root", async () => {
         ZITADEL_LOCAL_IMAGE: image,
       },
       logMetadata: false,
-      runCapture: async (command, args, options) => {
-        calls.push({ command, args, cwd: options.cwd, env: options.env });
-        if (args.includes("setup")) {
-          await writeGeneratedApp(options.cwd, registryUrl, "@zitadel/sdk-react");
-        }
-        if (args.includes("start")) {
-          await mkdir(join(options.cwd, ".zitadel/local"), { recursive: true });
-          await writeFile(
-            join(options.cwd, ".zitadel/local/runtime.json"),
-            `${JSON.stringify({ server_url: "http://localhost:18080" })}\n`,
-          );
-        }
-        return {
-          code: 0,
-          stdout: `${JSON.stringify(okEnvelope(args))}\n`,
-          stderr: "",
-        };
-      },
+      repoRoot,
+      runCapture: fakeCli(calls, "@zitadel/sdk-react"),
     });
 
     const appDir = join(workDir, "myapp");
@@ -51,71 +48,215 @@ test("prepares the customer local setup journey in the app root", async () => {
     assert.equal(metadata.framework, "react");
     assert.equal(metadata.sdkPackage, "@zitadel/sdk-react");
     assert.equal(metadata.localRuntimeUrl, "http://localhost:18080");
+    assert.equal(metadata.projectId, "proj_1");
+
+    // The app as a customer's: no lane files, its packages from the registry.
+    assert.deepEqual((await readdir(appDir)).sort(), [
+      ".gitignore",
+      "package-lock.json",
+      "package.json",
+      "src",
+    ]);
+    const manifest = JSON.parse(await readFile(join(appDir, "package.json"), "utf8"));
+    assert.deepEqual(manifest, {
+      name: "myapp",
+      private: true,
+      scripts: { dev: "vite" },
+      dependencies: { "@zitadel/sdk-react": "latest", react: "^19.3.1" },
+      devDependencies: { vite: "^8.0.0" },
+    });
+
+    const cli = (...stepArgs) => [
+      "npx",
+      "--yes",
+      "@zitadel/cli@latest",
+      ...stepArgs,
+      "--cwd",
+      appDir,
+      "--non-interactive",
+      "--json",
+    ];
     assert.deepEqual(
-      calls.map((call) => call.args),
+      calls.map((call) => [call.command, ...call.args]),
       [
-        [
-          "--yes",
-          "@zitadel/cli@latest",
-          "doctor",
-          "--port",
-          "18080",
-          "--runtime",
-          "binary",
-          "--cwd",
-          appDir,
-          "--non-interactive",
-          "--json",
-        ],
-        [
-          "--yes",
-          "@zitadel/cli@latest",
-          "start",
-          "--port",
-          "18080",
-          "--runtime",
-          "binary",
-          "--cwd",
-          appDir,
-          "--non-interactive",
-          "--json",
-        ],
-        [
-          "--yes",
-          "@zitadel/cli@latest",
-          "setup",
-          "--framework",
-          "react",
+        ["npm", "install"],
+        cli("doctor", "--port", "18080", "--runtime", "binary"),
+        cli("start", "--port", "18080", "--runtime", "binary"),
+        cli(
+          "project",
+          "create",
+          "--origin",
+          "http://localhost:3010",
           "--server",
           "local",
-          "--dev-port",
-          "3010",
-          "--cwd",
-          appDir,
-          "--non-interactive",
-          "--json",
-        ],
+          "--public-prefix",
+          "VITE_",
+        ),
+        cli("deploy", "--message", "Default configuration"),
       ],
     );
-    assert.deepEqual(
-      calls.map((call) => call.cwd),
-      [appDir, appDir, appDir],
-    );
+    assert.ok(calls.every((call) => call.cwd === appDir));
     assert.ok(calls.every((call) => call.env.ZITADEL_LOCAL_IMAGE === image));
+    assert.ok(calls.every((call) => call.env.npm_config_registry === registryUrl));
     assert.ok(calls.every((call) => call.env.npm_config_cache === join(workDir, ".npm-cache")));
     assert.ok(calls.every((call) => call.env.TMPDIR === join(workDir, ".npm-tmp")));
-    assert.ok(JSON.parse(await readFile(join(workDir, "doctor.json"), "utf8")));
-    assert.ok(JSON.parse(await readFile(join(workDir, "start.json"), "utf8")));
-    assert.ok(JSON.parse(await readFile(join(workDir, "setup.json"), "utf8")));
-    assert.ok(JSON.parse(await readFile(join(workDir, "metadata.json"), "utf8")));
-    await assert.rejects(readFile(join(appDir, "myapp/package.json"), "utf8"), {
-      code: "ENOENT",
-    });
-    // Each CLI step's duration, for the runner's timing table.
+    for (const step of ["doctor", "start", "project-create", "deploy", "metadata"]) {
+      assert.ok(JSON.parse(await readFile(join(workDir, `${step}.json`), "utf8")), step);
+    }
+    // Each step's duration, for the runner's timing table.
     assert.deepEqual(await timedSteps(workDir), [
+      { phase: "copy", ok: true },
+      { phase: "install", ok: true },
       { phase: "doctor", ok: true },
       { phase: "start", ok: true },
-      { phase: "setup", ok: true },
+      { phase: "project-create", ok: true },
+      { phase: "deploy", ok: true },
+    ]);
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});
+
+test("gives a dev script that names its port the journey's", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-port-test-"));
+  try {
+    const repoRoot = await fakeRepo(workDir, "next", {
+      dependencies: { "@zitadel/sdk-next": "workspace:*" },
+      scripts: { dev: "next dev --port 3216" },
+    });
+    await prepareApp({
+      env: freshNextEnv(workDir),
+      logMetadata: false,
+      repoRoot,
+      runCapture: fakeCli([], "@zitadel/sdk-next"),
+    });
+    const manifest = JSON.parse(await readFile(join(workDir, "myapp", "package.json"), "utf8"));
+    assert.equal(manifest.scripts.dev, "next dev --port 3010");
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});
+
+test("passes the sign-in preset to project create and records it", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-preset-test-"));
+  const calls = [];
+
+  try {
+    const repoRoot = await fakeRepo(workDir, "next", {
+      dependencies: { "@zitadel/sdk-next": "workspace:*" },
+    });
+    const metadata = await prepareApp({
+      env: { ...freshNextEnv(workDir), JOURNEY_PRESET: "passkey-first" },
+      logMetadata: false,
+      repoRoot,
+      runCapture: fakeCli(calls, "@zitadel/sdk-next"),
+    });
+
+    const create = calls.find((call) => call.args.includes("create"));
+    assert.equal(create.args[create.args.indexOf("--preset") + 1], "passkey-first");
+    assert.equal(create.args[create.args.indexOf("--public-prefix") + 1], "NEXT_PUBLIC_");
+    assert.equal(metadata.preset, "passkey-first");
+    for (const step of ["doctor", "start", "deploy"]) {
+      const call = calls.find((candidate) => candidate.args.includes(step));
+      assert.ok(!call.args.includes("--preset"), `only project create takes the preset (${step})`);
+    }
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});
+
+test("creates the project on the remote lane's edge and keeps the runtime commands local", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-remote-test-"));
+  const calls = [];
+
+  try {
+    const repoRoot = await fakeRepo(workDir, "react", {
+      dependencies: { "@zitadel/sdk-react": "workspace:*" },
+    });
+    await prepareApp({
+      env: {
+        JOURNEY_APP_URL: "http://localhost:3010",
+        JOURNEY_CLI_PACKAGE: "@zitadel/cli",
+        JOURNEY_FRAMEWORK: "react",
+        JOURNEY_REGISTRY_URL: registryUrl,
+        JOURNEY_SDK_PACKAGE: "@zitadel/sdk-react",
+        JOURNEY_SERVER: "https://zitadel.test:18443",
+        JOURNEY_WORK_DIR: workDir,
+        JOURNEY_ZITADEL_PORT: "18080",
+      },
+      logMetadata: false,
+      repoRoot,
+      runCapture: fakeCli(calls, "@zitadel/sdk-react"),
+    });
+
+    const create = calls.find((call) => call.args.includes("create"));
+    assert.equal(create.args[create.args.indexOf("--server") + 1], "https://zitadel.test:18443");
+    for (const step of ["doctor", "start"]) {
+      const call = calls.find((candidate) => candidate.args.includes(step));
+      assert.equal(call.args[call.args.indexOf("--port") + 1], "18080");
+      assert.ok(!call.args.includes("--server"), `${step} acts on the local runtime`);
+    }
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});
+
+test("passes no public prefix for Angular, whose script hands the id to the app", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-angular-test-"));
+  const calls = [];
+
+  try {
+    const repoRoot = await fakeRepo(workDir, "angular", {
+      dependencies: { "@zitadel/sdk-angular": "workspace:*" },
+    });
+    await prepareApp({
+      env: {
+        JOURNEY_APP_URL: "http://localhost:3010",
+        JOURNEY_CLI_PACKAGE: "@zitadel/cli",
+        JOURNEY_FRAMEWORK: "angular",
+        JOURNEY_REGISTRY_URL: registryUrl,
+        JOURNEY_SDK_PACKAGE: "@zitadel/sdk-angular",
+        JOURNEY_WORK_DIR: workDir,
+      },
+      logMetadata: false,
+      repoRoot,
+      runCapture: fakeCli(calls, "@zitadel/sdk-angular", "pnpm"),
+    });
+    const create = calls.find((call) => call.args.includes("create"));
+    assert.ok(!create.args.includes("--public-prefix"));
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});
+
+test("stops at a failed install and runs no CLI step", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-install-test-"));
+
+  try {
+    const repoRoot = await fakeRepo(workDir, "next", {
+      dependencies: { "@zitadel/sdk-next": "workspace:*" },
+    });
+    await assert.rejects(
+      prepareApp({
+        env: freshNextEnv(workDir),
+        logMetadata: false,
+        repoRoot,
+        runCapture: async (command, args) => {
+          if (command === "npm") {
+            return { code: 1, stdout: "", stderr: "npm error ERESOLVE" };
+          }
+          if (args.includes("logs")) {
+            return { code: 0, stdout: "{}\n", stderr: "" };
+          }
+          throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
+        },
+      }),
+      /npm install exited 1:\nnpm error ERESOLVE/,
+    );
+    assert.match(await readFile(join(workDir, "install.log"), "utf8"), /ERESOLVE/);
+    assert.deepEqual(await timedSteps(workDir), [
+      { phase: "copy", ok: true },
+      { phase: "install", ok: false },
     ]);
   } finally {
     await rm(workDir, { recursive: true, force: true });
@@ -127,17 +268,17 @@ test("collects local runtime logs when a CLI step fails", async () => {
   const calls = [];
 
   try {
+    const repoRoot = await fakeRepo(workDir, "next", {
+      dependencies: { "@zitadel/sdk-next": "workspace:*" },
+    });
     await assert.rejects(
       prepareApp({
-        env: {
-          JOURNEY_CLI_PACKAGE: "@zitadel/cli",
-          JOURNEY_SDK_PACKAGE: "@zitadel/sdk-next",
-          JOURNEY_WORK_DIR: workDir,
-        },
+        env: freshNextEnv(workDir),
         logMetadata: false,
+        repoRoot,
         runCapture: async (command, args, options) => {
           calls.push({ command, args, cwd: options.cwd });
-          if (args.includes("doctor")) {
+          if (command === "npm" || args.includes("doctor")) {
             return { code: 0, stdout: `${JSON.stringify(okEnvelope(args))}\n`, stderr: "" };
           }
           if (args.includes("start")) {
@@ -160,9 +301,8 @@ test("collects local runtime logs when a CLI step fails", async () => {
       /start exited 1/,
     );
 
-    assert.ok(calls.some((call) => call.args.includes("logs")));
     const logsCall = calls.find((call) => call.args.includes("logs"));
-    assert.ok(logsCall.args.includes("--cwd"));
+    assert.ok(logsCall);
     assert.equal(logsCall.args[logsCall.args.indexOf("--cwd") + 1], join(workDir, "myapp"));
     assert.equal(logsCall.cwd, join(workDir, "myapp"));
     const logs = JSON.parse(await readFile(join(workDir, "logs.json"), "utf8"));
@@ -171,255 +311,11 @@ test("collects local runtime logs when a CLI step fails", async () => {
     assert.equal(start.status, "error");
     // The timings end at the failed step, so the table shows where the lane stopped.
     assert.deepEqual(await timedSteps(workDir), [
+      { phase: "copy", ok: true },
+      { phase: "install", ok: true },
       { phase: "doctor", ok: true },
       { phase: "start", ok: false },
     ]);
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("passes the sign-in preset through to setup and records it", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-preset-test-"));
-  const calls = [];
-  const registryUrl = "http://127.0.0.1:4873";
-
-  try {
-    const metadata = await prepareApp({
-      env: { ...freshNextEnv(workDir, registryUrl), JOURNEY_PRESET: "passkey-first" },
-      logMetadata: false,
-      runCapture: nextCli(calls, registryUrl),
-    });
-
-    const setupCall = calls.find((call) => call.args.includes("setup"));
-    assert.ok(setupCall, "setup step ran");
-    assert.equal(setupCall.args[setupCall.args.indexOf("--preset") + 1], "passkey-first");
-    assert.equal(metadata.preset, "passkey-first");
-
-    const doctorCall = calls.find((call) => call.args.includes("doctor"));
-    assert.ok(!doctorCall.args.includes("--preset"), "only setup takes the preset");
-    // The drift probe is the fresh-app suite's; a preset suite runs doctor once.
-    await assertNoDriftProbe(calls, workDir);
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("probes doctor's managed-file drift in the fresh-app Next suite", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-drift-test-"));
-  const calls = [];
-  const registryUrl = "http://127.0.0.1:4873";
-
-  try {
-    await prepareApp({
-      env: freshNextEnv(workDir, registryUrl),
-      logMetadata: false,
-      runCapture: nextCli(calls, registryUrl),
-    });
-
-    // The drift probe ran: a failing doctor snapshot, a --fix invocation,
-    // and the restored boundary file.
-    const drift = JSON.parse(await readFile(join(workDir, "doctor-drift.json"), "utf8"));
-    assert.equal(drift.status, "error");
-    const fixCall = calls.find((call) => call.args.includes("--fix"));
-    assert.ok(fixCall, "doctor --fix step ran");
-    assert.ok(JSON.parse(await readFile(join(workDir, "doctor-fix.json"), "utf8")));
-    const boundary = await readFile(join(workDir, "myapp", "proxy.ts"), "utf8");
-    assert.ok(boundary.includes("zitadel-cli: managed-file"));
-    assert.deepEqual(
-      (await timedSteps(workDir)).map(({ phase }) => phase),
-      ["doctor", "start", "setup", "drift"],
-    );
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("scaffolds the testkit suite's app without the drift probe", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-testkit-test-"));
-  const calls = [];
-  const registryUrl = "http://127.0.0.1:4873";
-
-  try {
-    await prepareApp({
-      env: { ...freshNextEnv(workDir, registryUrl), JOURNEY_SUITE: "testkit" },
-      logMetadata: false,
-      runCapture: nextCli(calls, registryUrl),
-    });
-
-    // The kit's consumer suite runs in that app, not the journey specs that
-    // read the probe's artifacts.
-    await assertNoDriftProbe(calls, workDir);
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("points setup at the remote lane's edge and keeps the runtime commands local", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-remote-test-"));
-  const calls = [];
-  const registryUrl = "http://127.0.0.1:4873";
-
-  try {
-    await prepareApp({
-      env: {
-        JOURNEY_APP_URL: "http://localhost:3010",
-        JOURNEY_CLI_PACKAGE: "@zitadel/cli",
-        JOURNEY_FRAMEWORK: "react",
-        JOURNEY_REGISTRY_URL: registryUrl,
-        JOURNEY_SDK_PACKAGE: "@zitadel/sdk-react",
-        JOURNEY_SETUP_SERVER: "https://zitadel.test:18443",
-        JOURNEY_WORK_DIR: workDir,
-        JOURNEY_ZITADEL_PORT: "18080",
-      },
-      logMetadata: false,
-      runCapture: async (command, args, options) => {
-        calls.push({ command, args });
-        if (args.includes("setup")) {
-          await writeGeneratedApp(options.cwd, registryUrl, "@zitadel/sdk-react");
-        }
-        return {
-          code: 0,
-          stdout: `${JSON.stringify(okEnvelope(args))}\n`,
-          stderr: "",
-        };
-      },
-    });
-
-    const setupCall = calls.find((call) => call.args.includes("setup"));
-    assert.equal(
-      setupCall.args[setupCall.args.indexOf("--server") + 1],
-      "https://zitadel.test:18443",
-    );
-    for (const step of ["doctor", "start"]) {
-      const call = calls.find((candidate) => candidate.args.includes(step));
-      assert.equal(call.args[call.args.indexOf("--port") + 1], "18080");
-      assert.ok(!call.args.includes("--server"), `${step} acts on the local runtime`);
-    }
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("seeds the checked-in pre-existing app before any CLI step (ADR 044)", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-preexisting-test-"));
-  const registryUrl = "http://127.0.0.1:4873";
-  let appStateAtSetup;
-
-  try {
-    const metadata = await prepareApp({
-      env: {
-        JOURNEY_APP_URL: "http://localhost:3010",
-        JOURNEY_CLI_PACKAGE: "@zitadel/cli",
-        JOURNEY_FRAMEWORK: "next",
-        JOURNEY_PREEXISTING_APP: "1",
-        JOURNEY_REGISTRY_URL: registryUrl,
-        JOURNEY_SDK_PACKAGE: "@zitadel/sdk-next",
-        JOURNEY_WORK_DIR: workDir,
-      },
-      logMetadata: false,
-      runCapture: async (_command, args, options) => {
-        if (args.includes("setup")) {
-          // Setup must meet the seeded host app, not an empty directory —
-          // that is the hinge that flips the emitted pages to the widget
-          // posture. Capture what setup sees before the mock "generates".
-          appStateAtSetup = {
-            packageJson: JSON.parse(await readFile(join(options.cwd, "package.json"), "utf8")),
-            homepage: await readFile(join(options.cwd, "app/page.tsx"), "utf8"),
-          };
-          await writeGeneratedApp(options.cwd, registryUrl, "@zitadel/sdk-next");
-        }
-        return { code: 0, stdout: `${JSON.stringify(okEnvelope(args))}\n`, stderr: "" };
-      },
-    });
-
-    assert.equal(metadata.preexistingApp, true);
-    assert.equal(appStateAtSetup.packageJson.name, "preexisting-next-app");
-    assert.ok(appStateAtSetup.packageJson.dependencies.next, "fixture declares next");
-    assert.equal(
-      appStateAtSetup.packageJson.dependencies.react,
-      appStateAtSetup.packageJson.dependencies["react-dom"],
-    );
-    assert.match(
-      appStateAtSetup.packageJson.dependencies.react,
-      /^\d+\.\d+\.\d+$/,
-      "exact pins: caret ^19.0.0 lets npm pair react 19.2 with react-dom 19.3 (ERESOLVE)",
-    );
-    assert.ok(appStateAtSetup.homepage.includes("Welcome to Orbit Notes"));
-    // The drift probe is the fresh-app suite's; a pre-existing app gets none.
-    await assert.rejects(readFile(join(workDir, "doctor-drift.json"), "utf8"), { code: "ENOENT" });
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("preexisting next fixture pins matching exact react and react-dom", async () => {
-  const fixturePath = join(
-    dirname(fileURLToPath(import.meta.url)),
-    "../fixtures/preexisting/next/package.json",
-  );
-  const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
-  assert.equal(fixture.dependencies.react, fixture.dependencies["react-dom"]);
-  assert.match(
-    fixture.dependencies.react,
-    /^\d+\.\d+\.\d+$/,
-    "caret ranges let npm install react 19.2 with react-dom 19.3 (peer ERESOLVE)",
-  );
-});
-
-test("fails loudly when a framework has no pre-existing fixture", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-nofixture-test-"));
-  try {
-    await assert.rejects(
-      prepareApp({
-        env: {
-          JOURNEY_CLI_PACKAGE: "@zitadel/cli",
-          JOURNEY_FRAMEWORK: "react",
-          JOURNEY_PREEXISTING_APP: "1",
-          JOURNEY_SDK_PACKAGE: "@zitadel/sdk-react",
-          JOURNEY_WORK_DIR: workDir,
-        },
-        logMetadata: false,
-        runCapture: async () => {
-          throw new Error("no CLI step may run without a seeded app");
-        },
-      }),
-      /no pre-existing-app fixture for framework "react"/,
-    );
-  } finally {
-    await rm(workDir, { recursive: true, force: true });
-  }
-});
-
-test("accepts generated apps that use pnpm lockfiles", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-pnpm-test-"));
-  const registryUrl = "http://127.0.0.1:4873";
-
-  try {
-    const metadata = await prepareApp({
-      env: {
-        JOURNEY_APP_URL: "http://localhost:3010",
-        JOURNEY_CLI_PACKAGE: "@zitadel/cli",
-        JOURNEY_FRAMEWORK: "angular",
-        JOURNEY_REGISTRY_URL: registryUrl,
-        JOURNEY_SDK_PACKAGE: "@zitadel/sdk-angular",
-        JOURNEY_WORK_DIR: workDir,
-      },
-      logMetadata: false,
-      runCapture: async (_command, args, options) => {
-        if (args.includes("setup")) {
-          await writeGeneratedApp(options.cwd, registryUrl, "@zitadel/sdk-angular", "pnpm");
-        }
-        return {
-          code: 0,
-          stdout: `${JSON.stringify(okEnvelope(args))}\n`,
-          stderr: "",
-        };
-      },
-    });
-
-    assert.equal(metadata.framework, "angular");
-    assert.equal(metadata.sdkPackage, "@zitadel/sdk-angular");
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
@@ -429,16 +325,16 @@ test("records log collection failures thrown as non-Error values", async () => {
   const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-non-error-test-"));
 
   try {
+    const repoRoot = await fakeRepo(workDir, "next", {
+      dependencies: { "@zitadel/sdk-next": "workspace:*" },
+    });
     await assert.rejects(
       prepareApp({
-        env: {
-          JOURNEY_CLI_PACKAGE: "@zitadel/cli",
-          JOURNEY_SDK_PACKAGE: "@zitadel/sdk-next",
-          JOURNEY_WORK_DIR: workDir,
-        },
+        env: freshNextEnv(workDir),
         logMetadata: false,
+        repoRoot,
         runCapture: async (command, args) => {
-          if (args.includes("doctor")) {
+          if (command === "npm" || args.includes("doctor")) {
             return { code: 0, stdout: `${JSON.stringify(okEnvelope(args))}\n`, stderr: "" };
           }
           if (args.includes("start")) {
@@ -466,33 +362,135 @@ test("records log collection failures thrown as non-Error values", async () => {
   }
 });
 
-async function writeGeneratedApp(appDir, registryUrl, sdkPackage, lockfile = "npm") {
+test("every conformance app resolves against the workspace catalog", async () => {
+  const catalog = parseCatalog(await readFile(join(realRepoRoot, "pnpm-workspace.yaml"), "utf8"));
+  for (const id of frameworkIds) {
+    const fixture = JSON.parse(
+      await readFile(join(realRepoRoot, "conformance", "fixtures", id, "package.json"), "utf8"),
+    );
+    const manifest = customerManifest(fixture, { appPort: 3010, catalog });
+    const specs = Object.values({ ...manifest.dependencies, ...manifest.devDependencies });
+    assert.ok(
+      specs.every((spec) => !spec.startsWith("workspace:") && !spec.startsWith("catalog:")),
+      `${id}: ${JSON.stringify(manifest)}`,
+    );
+    assert.equal(manifest.conformance, undefined, id);
+    assert.equal(manifest.scripts.conformance, undefined, id);
+  }
+});
+
+test("pins a package to the version the workspace installed, else its catalog range", () => {
+  const manifest = customerManifest(
+    {
+      name: "@zitadel/conformance-angular",
+      dependencies: {
+        "@angular/core": "catalog:",
+        "@angular/forms": "catalog:",
+        rxjs: "~7.8.0",
+        "@zitadel/sdk-angular": "workspace:*",
+      },
+    },
+    {
+      appPort: 3010,
+      catalog: new Map([
+        ["@angular/core", "^22.2.3"],
+        ["@angular/forms", "22.2.3"],
+      ]),
+      installed: new Map([
+        ["@angular/core", "22.2.3"],
+        ["rxjs", "7.8.2"],
+      ]),
+    },
+  );
+  assert.deepEqual(manifest.dependencies, {
+    "@angular/core": "22.2.3",
+    "@angular/forms": "22.2.3",
+    rxjs: "7.8.2",
+    "@zitadel/sdk-angular": "latest",
+  });
+});
+
+test("reads the default catalog of pnpm-workspace.yaml", () => {
+  const catalog = parseCatalog(
+    [
+      "packages:",
+      "  - apps/*",
+      "catalog:",
+      '  "@angular/core": ^22.2.3',
+      "  # a comment",
+      "  next: 16.4.2 # pinned",
+      "catalogMode: strict",
+      "  later: 9.9.9",
+    ].join("\n"),
+  );
+  assert.deepEqual(Object.fromEntries(catalog), {
+    "@angular/core": "^22.2.3",
+    next: "16.4.2",
+  });
+});
+
+/**
+ * A repository root holding only what prepare-app reads: the framework's
+ * conformance app, with its lane files and a stale install beside it, and
+ * the workspace catalog.
+ */
+async function fakeRepo(workDir, framework, manifest) {
+  const repoRoot = join(workDir, "repo");
+  const fixtureDir = join(repoRoot, "conformance", "fixtures", framework);
+  await mkdir(join(fixtureDir, "src"), { recursive: true });
+  await mkdir(join(fixtureDir, "node_modules", "left-over"), { recursive: true });
   await writeFile(
-    join(appDir, "package.json"),
-    // The dev script carries the port setup registered as the project origin —
-    // what the real CLI writes for the command-line-only framework CLIs, and
-    // what `assertDevScriptServesSetupPort` checks.
+    join(fixtureDir, "package.json"),
     `${JSON.stringify(
-      { scripts: { dev: "next dev --port 3010" }, dependencies: { [sdkPackage]: "alpha" } },
+      {
+        name: `@zitadel/conformance-${framework}`,
+        private: true,
+        ...manifest,
+        conformance: { framework, appPort: 3210, zitadelPort: 8210 },
+      },
       null,
       2,
     )}\n`,
   );
+  await writeFile(join(fixtureDir, "src", "main.ts"), "export {};\n");
+  await writeFile(join(fixtureDir, ".gitignore"), ".env*.local\n");
+  for (const laneFile of ["conformance.spec.ts", "playwright.config.mts", "turbo.json"]) {
+    await writeFile(join(fixtureDir, laneFile), "\n");
+  }
+  await writeFile(
+    join(repoRoot, "pnpm-workspace.yaml"),
+    ["catalog:", '  "@playwright/test": ^1.65.0', "  react: ^19.3.1", "  vite: ^8.0.0", ""].join(
+      "\n",
+    ),
+  );
+  return repoRoot;
+}
+
+/**
+ * A double for npm and the CLI, recording each call into `calls`: npm install
+ * writes a lockfile that resolves the SDK from the registry, `start` reports
+ * the runtime's address and `project create` the new project's id.
+ */
+function fakeCli(calls, sdkPackage, lockfile = "npm") {
+  return async (command, args, options) => {
+    calls.push({ command, args, cwd: options.cwd, env: options.env });
+    if (command === "npm") {
+      await writeLockfile(options.cwd, sdkPackage, lockfile);
+      return { code: 0, stdout: "added 1 package\n", stderr: "" };
+    }
+    return { code: 0, stdout: `${JSON.stringify(okEnvelope(args))}\n`, stderr: "" };
+  };
+}
+
+async function writeLockfile(appDir, sdkPackage, lockfile) {
   if (lockfile === "pnpm") {
     await writeFile(
       join(appDir, "pnpm-lock.yaml"),
       [
         "lockfileVersion: '9.0'",
         "",
-        "importers:",
-        "  .:",
-        "    dependencies:",
-        `      ${sdkPackage}:`,
-        "        specifier: alpha",
-        "        version: 0.1.0-alpha.5",
-        "",
         "packages:",
-        `  ${sdkPackage}@0.1.0-alpha.5:`,
+        `  ${sdkPackage}@0.1.0:`,
         `    resolution: {tarball: ${registryUrl}/${sdkPackage}/-/package.tgz}`,
         "",
       ].join("\n"),
@@ -521,14 +519,14 @@ function okEnvelope(args) {
   if (command === "start") {
     return { status: "ok", data: { urls: { api: `http://localhost:${port}` } } };
   }
-  if (command === "setup") {
-    return { status: "ok", data: { server: `http://localhost:${port}` } };
+  if (command === "project") {
+    return { status: "ok", data: { project_id: "proj_1", server: "http://localhost:8080" } };
   }
   return { status: "ok", data: { ok: true } };
 }
 
-/** A fresh Next app's journey env, as the runner's fresh-app lane passes it. */
-function freshNextEnv(workDir, registryUrl) {
+/** A Next app's journey env, as the runner's fresh-app lane passes it. */
+function freshNextEnv(workDir) {
   return {
     JOURNEY_APP_URL: "http://localhost:3010",
     JOURNEY_CLI_PACKAGE: "@zitadel/cli",
@@ -539,32 +537,6 @@ function freshNextEnv(workDir, registryUrl) {
   };
 }
 
-/**
- * A CLI double for a Next app, recording each call into `calls`: setup
- * writes the scaffold with its managed boundary, doctor fails once the
- * boundary is gone, and `doctor --fix` restores it — what the drift probe
- * expects of the real CLI.
- */
-function nextCli(calls, registryUrl) {
-  return async (command, args, options) => {
-    calls.push({ command, args });
-    if (args.includes("setup")) {
-      await writeGeneratedApp(options.cwd, registryUrl, "@zitadel/sdk-next");
-      await writeBoundaryFile(options.cwd);
-    }
-    if (args.includes("doctor") && !args.includes("--fix")) {
-      const boundaryExists = await fileExists(join(options.cwd, "proxy.ts"));
-      if (!boundaryExists && calls.some((call) => call.args.includes("setup"))) {
-        return { code: 3, stdout: `${JSON.stringify(driftEnvelope())}\n`, stderr: "" };
-      }
-    }
-    if (args.includes("doctor") && args.includes("--fix")) {
-      await writeBoundaryFile(options.cwd);
-    }
-    return { code: 0, stdout: `${JSON.stringify(okEnvelope(args))}\n`, stderr: "" };
-  };
-}
-
 /** The steps prepare-app timed into `timings.json`, without their durations. */
 async function timedSteps(workDir) {
   const phases = JSON.parse(await readFile(join(workDir, "timings.json"), "utf8"));
@@ -572,43 +544,4 @@ async function timedSteps(workDir) {
     assert.ok(Number.isInteger(ms) && ms >= 0, `duration ${ms} is whole milliseconds`);
   }
   return phases.map(({ phase, ok }) => ({ phase, ok }));
-}
-
-async function assertNoDriftProbe(calls, workDir) {
-  assert.ok(!calls.some((call) => call.args.includes("--fix")), "no doctor --fix step");
-  await assert.rejects(readFile(join(workDir, "doctor-drift.json"), "utf8"), { code: "ENOENT" });
-}
-
-/** The doctor failure envelope the drift probe expects for a deleted boundary. */
-function driftEnvelope() {
-  return {
-    status: "error",
-    code: "E_VALIDATION",
-    message: "1 of 10 checks failed",
-    details: {
-      checks: [
-        {
-          name: "managed-files",
-          status: "fail",
-          message: "missing scaffolded infrastructure file(s): proxy.ts",
-        },
-      ],
-    },
-  };
-}
-
-async function writeBoundaryFile(appDir) {
-  await writeFile(
-    join(appDir, "proxy.ts"),
-    "// zitadel-cli: managed-file v1\nexport function proxy() {}\n",
-  );
-}
-
-async function fileExists(path) {
-  try {
-    await readFile(path, "utf8");
-    return true;
-  } catch {
-    return false;
-  }
 }

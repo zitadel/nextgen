@@ -14,11 +14,13 @@ type Handler interface {
 	//
 	// Send the plaintext token from the invitation link fragment. Acceptance grants the invitation's role
 	// (a project grant for `project_member`) when the invitation is pending and unexpired, the project is
-	// active and claimed, and the creator still holds `admin` unless `created_by` is null. The inviter
-	// cannot accept their own invitation. Every unknown or finished token answers the same opaque `404`.
+	// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
+	// their own invitation. Every unknown or finished token answers the same opaque `404`.
 	//
-	// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-	// that scheme's CSRF rules.
+	// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+	// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+	// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+	// person and is never taken.
 	//
 	// POST /invitations/accept
 	AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (AcceptInvitationRes, error)
@@ -62,9 +64,11 @@ type Handler interface {
 	// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-	// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-	// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-	// naming the pointer and the handle. Add the missing resource to the bundle.
+	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
+	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
+	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
+	// Add the missing resource to the bundle.
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -117,6 +121,17 @@ type Handler interface {
 	// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
 	// `att.stale_challenge`: begin a new registration. An unknown or already-consumed registration ID
 	// answers `att.not_found`.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// POST /users/{user_id}/passkeys/registrations/{registration_id}
 	CompleteUserPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (CompleteUserPasskeyRegistrationRes, error)
@@ -251,7 +266,7 @@ type Handler interface {
 	// serves is the target: the project's newest primary deployment when it names a primary origin, or the
 	// newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
 	// project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-	// user schemas and branding. The resolved deployment is sealed into the `_zflow` cookie so later steps
+	// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
 	// keep the same configuration.
 	//
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
@@ -274,9 +289,16 @@ type Handler interface {
 	// The response contains an `id` field, the flow handle. Use it as the path parameter for all
 	// subsequent `/flows/{flow_id}/submit` calls.
 	//
-	// The response also sets an encrypted `HttpOnly` cookie (`_zflow`) containing the flow's orchestration
-	// state (current step, collected data, history). The server is stateless between requests: all flow
-	// state lives in this cookie. The browser sends it automatically on subsequent requests.
+	// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
+	// orchestration state (current step, collected data, history). The server is stateless between
+	// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
+	// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
+	// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
+	// beyond that, and ends their flows.
+	//
+	// A flow for an authorization request can end as it starts: the step is terminal, with
+	// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
+	// `auth_request_id`.
 	//
 	// POST /flows
 	CreateFlow(ctx context.Context, req *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error)
@@ -317,29 +339,68 @@ type Handler interface {
 	// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
 	// invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
 	// `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-	// and the original is deleted in the same transaction unless it was accepted.
+	// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
+	// request answers `404`.
 	//
-	// The `link` appears only in this response. Share it out of band; whoever opens it and is signed in
-	// can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server without a
-	// platform project, and when the project already has 100 pending unexpired invitations.
+	// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
+	// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
+	// without a platform project, and when the project already has 100 pending unexpired invitations.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-	// follow that scheme's CSRF rules.
+	// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
+	// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
+	// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
+	// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
+	// rules.
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
+	//
+	// Creates a personal access token for the signed-in person and returns it once, with its record.
+	//
+	// A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
+	// `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
+	// person at the keyboard. It reaches the operations an access token issued for a person reaches. On
+	// each call the person's grants at that moment decide, and an operation that names a scope the token
+	// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+	//
+	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
+	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
+	// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+	//
+	// Authenticate with a console session cookie, or an access token issued for the person with the scope
+	// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
+	// minutes of a sign-in in that session; later it answers `403 tkn.pat_sign_in_required`, and the
+	// person signs in again. Neither creates one when its session signed in before the person's current
+	// password was set: after a password set, the person signs in again first. Created with an access
+	// token, the PAT holds no scope that token lacks, and its record names the token's client. A personal
+	// access token never creates another. The person must be homed in the platform project. Cookie
+	// requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
+	// hash of its secret. Records an `auth.token.issued` event.
+	//
+	// POST /users/me/personal_access_tokens
+	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreateProject implements createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
 	// returns.
 	//
-	// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-	// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+	// A project is the top-level boundary that holds users, sessions and configuration.
 	//
-	// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-	// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-	// to `false` and uploads its own from `.zitadel/`.
+	// With a person's token, an access token issued for them or one of their personal access tokens, the
+	// project is owned from the start by the person's personal team in the platform project, as a claim
+	// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+	// without an active personal team is refused, with `claim.no_personal_team` or
+	// `claim.personal_team_not_active`.
+	//
+	// Without a credential, the project has no owning team until someone claims it; see
+	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+	// credential here: a secret names no person whose team could own the project.
+	//
+	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+	// from `.zitadel/`.
 	//
 	// POST /projects
 	CreateProject(ctx context.Context, req *CreateProjectRequest) (CreateProjectRes, error)
@@ -386,6 +447,15 @@ type Handler interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
+	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
+	//    Each flow of such a schema must also reach a step with a `passkey` action under its `login`
+	//    purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
+	//    flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
+	//    fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
+	//    that count in `details`.
 	//
 	// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 	// `200` with the existing release. A new release answers `201`.
@@ -433,6 +503,35 @@ type Handler interface {
 	//
 	// POST /teams
 	CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
+	// CreateTeamMembership implements createTeamMembership operation.
+	//
+	// Adds an existing user of the team's project to the team as an active member.
+	//
+	// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
+	// that holds a grant, gets that team's role.
+	//
+	// The request is idempotent. Adding a user who is already an active member answers `201` with the
+	// membership and changes nothing. Adding a user who was removed makes the membership active again and
+	// keeps its `created_at`. Each change sends a `team.membership.updated` event.
+	//
+	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
+	// active is refused with `409 team.user_not_active`: reactivate the user first.
+	//
+	// A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
+	// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
+	// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
+	// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
+	// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
+	// exception: on a deployment that names no operator, an admin of the platform project adds a member to
+	// such a team that has no active member ([ADR 054] §8), and the request's events carry
+	// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
+	// to manage.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
+	//
+	// POST /teams/{team_id}/memberships
+	CreateTeamMembership(ctx context.Context, req *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
 	// CreateUser implements createUser operation.
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
@@ -441,6 +540,16 @@ type Handler interface {
 	// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 	// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 	// another user already holds is refused with `409`; send a different value.
+	//
+	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
+	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+	// it.
+	//
+	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+	// the rule above applies. In the deployment's platform project only an operator creates a user a team
+	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `operators_only`.
 	//
 	// POST /users
 	CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
@@ -454,6 +563,17 @@ type Handler interface {
 	// Complete the ceremony with `POST /users/{user_id}/passkeys/registrations/{registration_id}` within
 	// five minutes, using the `registration_id` this response returns. Credentials already registered for
 	// the user are excluded automatically.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// POST /users/{user_id}/passkeys/registrations
 	CreateUserPasskeyRegistration(ctx context.Context, req *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
@@ -469,7 +589,18 @@ type Handler interface {
 	//
 	// A team that still owns a project is refused with `409 team.owns_project`. Deactivating it would
 	// leave the project owned by a deactivated team and so unmanageable. No endpoint ends a team's
-	// ownership of a project yet, so for now such a team cannot be deactivated through the API.
+	// ownership of a project yet, so for now such a team cannot be deactivated through the API. A team
+	// whose deactivation would deactivate the last active member of a team that owns a project is refused
+	// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
+	// the deployment's platform project, a team that owns the lifecycle of an active account is
+	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+	//
+	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
+	// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
+	// least the role it gives, or the call answers `403 team.permission_denied` with
+	// `details.details.reason` `target_holds_more`.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
@@ -486,6 +617,32 @@ type Handler interface {
 	//
 	// DELETE /grants/{grant_id}
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
+	// DeleteTeamMembership implements deleteTeamMembership operation.
+	//
+	// Removes a user from a team, and revokes the user's grants that are limited to that team.
+	//
+	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
+	// but they no longer carry the team's roles.
+	//
+	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
+	// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
+	// event for each revoked grant.
+	//
+	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
+	// which names those projects: add another member to the team with `createTeamMembership`
+	// (`POST /teams/{team_id}/memberships`), then try again.
+	//
+	// Removing a member ends the roles the team gave them, so it is held to the rule of
+	// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
+	// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
+	// `target_holds_more`), and from a team that owns a project only one of its active members or an
+	// operator removes a member (reason `owning_team_members_only`), both answering
+	// `403 team.permission_denied`.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /teams/{team_id}/memberships/{user_id}
+	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
 	// DeleteUser implements deleteUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on
@@ -495,6 +652,17 @@ type Handler interface {
 	// for each grant on that grant's project. With a project secret the request is idempotent: deleting a
 	// user that exists in no project succeeds without changing anything. Deleting the last active member
 	// of a project's owning team returns 409 `proj.last_owner` and changes nothing.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
@@ -513,8 +681,8 @@ type Handler interface {
 	// EvaluatePolicy implements evaluatePolicy operation.
 	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
-	// operation would reach. A policy holds a project's rules for one operation, such as setting a
-	// password.
+	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+	// setting a password.
 	//
 	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
 	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -523,7 +691,9 @@ type Handler interface {
 	// `input` is what the operation's request carries, in the operation's own terms (a password, not its
 	// length). The server derives what the policy checks with the code the live operation runs, guards
 	// included. `facts` states what the operation would look up at runtime, such as whether the candidate
-	// matches one of the user's kept passwords.
+	// matches one of the user's kept passwords. The `authentication` policy has no `input`: the request
+	// names the operation in `operation` and states the completed checks in `facts`. Its refusal has
+	// `violations` and no `code`.
 	//
 	// The decision and the names of the failed rules hold wherever the operation runs. `code` and
 	// `violations` are what an API call answers. A login flow shows the same rules as field errors on the
@@ -608,6 +778,15 @@ type Handler interface {
 	//
 	// GET /branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetDelegation implements getDelegation operation.
+	//
+	// Returns a delegation, revoked, expired or not.
+	//
+	// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+	// `delegation.read` scope and the admin role on the project.
+	//
+	// GET /delegations/{delegation_id}
+	GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error)
 	// GetDeployment implements getDeployment operation.
 	//
 	// Returns one deployment: the release it made live, the origins it made it live on, and whether they
@@ -657,8 +836,12 @@ type Handler interface {
 	// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 	// returns the updated cookie; fetch the step again to obtain its puzzle.
 	//
-	// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-	// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+	// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
+	// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
+	//
+	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+	// `rel.revoked`.
 	//
 	// GET /flows/{flow_id}
 	GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error)
@@ -727,6 +910,9 @@ type Handler interface {
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
+	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession implements getMySession operation.
@@ -764,6 +950,9 @@ type Handler interface {
 	//
 	// With `project_id`, the user is returned only when the session belongs to that project.
 	//
+	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema implements getMyUserSchema operation.
@@ -771,6 +960,9 @@ type Handler interface {
 	// Returns the schema that validates the signed-in user's own record.
 	//
 	// With `project_id`, the schema is returned only when the session belongs to that project.
+	//
+	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
@@ -789,8 +981,8 @@ type Handler interface {
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-	// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
 	//
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
@@ -912,6 +1104,9 @@ type Handler interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
+	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
+	// viewer or an editor of the project is refused.
+	//
 	// GET /sessions/{session_id}
 	GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error)
 	// GetTeam implements getTeam operation.
@@ -1012,13 +1207,18 @@ type Handler interface {
 	// Each item carries an `event_type` that says which type of event it is, and the matching `payload`.
 	// To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
 	//
+	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
+	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
+	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-	// `flow_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or without
-	// `category`, each with or without the time bounds. Any other filter or combination is matched event
-	// by event, over at most a few thousand events per request. Such a page can hold fewer events than
-	// `limit`, or none, and still carry `next_page_token`: keep passing the token until a response has
-	// none.
+	// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
+	// with or without `category`, each with or without the time bounds. Any other filter or combination is
+	// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
+	// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
+	// response has none.
 	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
@@ -1050,18 +1250,39 @@ type Handler interface {
 	//
 	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
 	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation. Authenticate with a project
-	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Listing needs the same project
-	// `admin` check as `createGrant` (`POST /grants`).
+	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
+	// (`POST /grants`).
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
+	// ListMyConsents implements listMyConsents operation.
+	//
+	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
+	// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
+	// client was offered.
+	//
+	// A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
+	// one that returns to a loopback address is asked each time, with the last answer ticked.
+	// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+	//
+	// With `project_id`, the consents are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/consents
+	ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error)
 	// ListMyIdentityLinks implements listMyIdentityLinks operation.
 	//
 	// Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 	// provider's subject and claims, the data it asserts about the account, are never returned.
 	//
 	// With `project_id`, the links are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
 	//
 	// GET /users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
@@ -1073,8 +1294,21 @@ type Handler interface {
 	//
 	// With `project_id`, the passkeys are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
+	// is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
+	// ListMyPersonalAccessTokens implements listMyPersonalAccessTokens operation.
+	//
+	// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
+	// included, paginated with `limit` and `page_token`. A record never holds the token.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens; a token needs the scope `personal_access_token.read`.
+	//
+	// GET /users/me/personal_access_tokens
+	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyProjects implements listMyProjects operation.
 	//
 	// Lists the projects the signed-in user can act on: those they hold an active grant on, either
@@ -1083,8 +1317,8 @@ type Handler interface {
 	// creation time, and paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-	// one project the calling credential is bound to. Here the session is the caller and the grants are
-	// the answer, so the list spans projects.
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1097,23 +1331,46 @@ type Handler interface {
 	// console signs in to, which holds the console's accounts rather than an application's users. A
 	// deployment without one lists the same projects either way.
 	//
+	// A token issued for the person reads the projects too, when it carries `project.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
+	// ListMySessions implements listMySessions operation.
+	//
+	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
+	// the IP address and user agent it began with.
+	//
+	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
+	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
+	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
+	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	//
+	// With `project_id`, the sessions are listed only when the session belongs to that project.
+	//
+	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
+	// secret is no person: it is answered `401`, as a request without a credential.
+	//
+	// GET /users/me/sessions
+	ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error)
 	// ListMyTeams implements listMyTeams operation.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
 	// With `project_id`, the teams are listed only when the session belongs to that project.
 	//
+	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
+	// no person: it is answered `401`, as a request without a credential.
+	//
 	// GET /users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
 	// ListPolicies implements listPolicies operation.
 	//
-	// Lists the project's policies, one per operation, each as its newest revision.
+	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-	// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-	// operation; a project that never published one gets an empty list.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// The list is ordered by `created_at` (first publish) and then `id`. Filter by `policy` to read the
+	// policy of one name; a project that never published one gets an empty list.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -1153,9 +1410,12 @@ type Handler interface {
 	// Pass `relation` to list only the people whose strongest role is at least that strong:
 	// `relation=admin` lists the people who can administer the project.
 	//
-	// The list follows the authorization check. A person who left a team, or whose team or user was
-	// deactivated, is not listed through it. Expired grants are left out. Like the check, a direct user
-	// grant requires an active user, so a suspended person's direct grant is not listed.
+	// For those two sources the list follows the authorization check. A person who left a team, or whose
+	// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
+	// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+	//
+	// The people who run the deployment, its platform operators, can act on every project and are not
+	// listed: they hold no role on the project itself.
 	//
 	// Every caller who passes the project read check sees every listed person and every team name on
 	// `sources`. Co-membership no longer filters the roster.
@@ -1243,10 +1503,14 @@ type Handler interface {
 	// Returns a lean view of the invitation for the signed-in accept page: project, role, inviter and
 	// expiry.
 	//
+	// It also returns the access the signed-in user already has to the project as `membership`; a user
+	// with access can neither accept nor decline the invitation.
+	//
 	// Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-	// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-	// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-	// still do).
+	// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+	// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+	// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+	// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 	//
 	// POST /invitations/lookup
 	LookupInvitation(ctx context.Context, req *InvitationTokenRequest) (LookupInvitationRes, error)
@@ -1256,14 +1520,14 @@ type Handler interface {
 	// does not already exist in the project, a new application is created. If one with that slug already
 	// exists, a revision is created.
 	//
-	// A revision gets a new `revision_id` and does not modify the application's `id`. Sending an unchanged
-	// document also creates a revision. Each client is matched to the stored one by its slug and keeps its
-	// `client_id`: a revision that changes a client's `client_id` is rejected with `app.field_immutable`.
-	// A revision keeps every client of the stored document: one that omits a client is also rejected with
-	// `app.field_immutable`, since removing a client is not available yet. A client with a new slug is a
-	// new client. It takes the `client_id` the document supplies, or the server generates one, and every
-	// response carries it in `definition`. A `client_id` another client of the project holds, or ever
-	// held, is rejected with `app.client_id_taken`.
+	// A revision gets a new `revision_id` and does not modify the application's `id`. Without an
+	// `Idempotency-Key`, sending an unchanged document also creates a revision. Each client is matched to
+	// the stored one by its slug and keeps its `client_id`: a revision that changes a client's `client_id`
+	// is rejected with `app.field_immutable`. A revision keeps every client of the stored document: one
+	// that omits a client is also rejected with `app.field_immutable`, since removing a client is not
+	// available yet. A client with a new slug is a new client. It takes the `client_id` the document
+	// supplies, or the server generates one, and every response carries it in `definition`. A `client_id`
+	// another client of the project holds, or ever held, is rejected with `app.client_id_taken`.
 	//
 	// Every new client gets a secret, generated by the server and returned once in `client_secrets`. The
 	// server stores only its hash, so no later read returns it.
@@ -1328,14 +1592,26 @@ type Handler interface {
 	// attempts stay pinned to the revision they captured.
 	//
 	// Identity fields are fixed for the life of the identity provider and a revision that changes one is
-	// rejected: `protocol`, `subject_claim`, and `issuer`, the field that names the authority. Their
-	// values decide which provider account a stored subject belongs to, so changing one would silently
-	// repoint existing identities at a different provider.
+	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+	// authority. Their values decide which provider account a stored subject belongs to, so changing one
+	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+	// the `id_jag` block stays; a revision may add the block or drop it.
 	//
 	// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 	// `subject_claim` to a different value than the one set during creation, the request is rejected.
 	//
-	// OIDC is the only protocol.
+	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+	// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
+	// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
+	// tokens for the project's existing users with the JWT bearer grant. A connection with only an
+	// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
+	// refused when it is released. On the platform project, the block lets an organization's people use
+	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
+	// connection at most: a second `id_jag` block with the same issuer is refused with
+	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
+	// `false` to turn Cross App Access off.
 	//
 	// The document is validated against the `idp-connection.json` schema before anything is stored. The
 	// rules the server applies when it starts a sign-in then run on the document, so a document that could
@@ -1351,18 +1627,18 @@ type Handler interface {
 	PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPolicy implements publishPolicy operation.
 	//
-	// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-	// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-	// re-evaluated, so a stricter password policy applies the next time a password is set.
+	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+	// so a stricter password policy applies the next time a password is set.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. The first publish
-	// records a `policy.created` event and every later one a `policy.updated` event.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// The first publish records a `policy.created` event and every later one a `policy.updated` event.
 	//
-	// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-	// or outside its bounds, answers `req.invalid` like any malformed request.
+	// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+	// outside its bounds, answers `req.invalid` like any malformed request.
 	//
-	// The operation's template then checks the config again, together with the rules that relate settings
-	// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+	// The template of the policy then checks the config again, together with the rules that relate
+	// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 	// `details.details.violations` lists everything that failed, settings first, then rules.
 	// `{"setting": "min_length"}` names one setting. `{"config_rule":
 	// "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
@@ -1390,6 +1666,36 @@ type Handler interface {
 	//
 	// POST /schemas
 	PublishSchema(ctx context.Context, req PublishSchemaReq, params PublishSchemaParams) (PublishSchemaRes, error)
+	// QueryApplications implements queryApplications operation.
+	//
+	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
+	// its newest revision, with each client's `client_id` in `definition`.
+	//
+	// The list holds both the applications a release declares and the ones registered through
+	// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
+	// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
+	// is registered: to change it, call `publishApplication`.
+	//
+	// It never returns a client secret. A registered client's secret is only in the response of the
+	// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
+	// reference from its file, which names the variable holding the secret.
+	//
+	// POST /applications/query
+	QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
+	// QueryDelegations implements queryDelegations operation.
+	//
+	// Returns a page of a project's delegations: which client acts for which user, on an identity
+	// assertion of an issuer the project trusts.
+	//
+	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
+	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+	// `created_at` or `expires_at` with a comparison.
+	//
+	// Requires the `delegation.read` scope and the admin role on the project.
+	//
+	// POST /delegations/query
+	QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
 	// QueryGrants implements queryGrants operation.
 	//
 	// Returns a page of a project's grants.
@@ -1397,7 +1703,9 @@ type Handler interface {
 	// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 	// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
 	// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. Requires `project.read`.
+	// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
+	// and a console session whose person holds `viewer` on the project. The scope it declares is
+	// `grant.read`, which the server does not check yet.
 	//
 	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 	// the principal's home project (the platform project when the server has one), for project secrets and
@@ -1429,7 +1737,8 @@ type Handler interface {
 	// Returns a page of a project's sessions.
 	//
 	// Sessions of every lifecycle state are returned; each carries its `state`. Requires the
-	// `session.read` scope.
+	// `session.read` scope and the admin role on the project: each session records the IP and user agent
+	// its user signed in from, so a viewer or an editor is refused.
 	//
 	// POST /sessions/query
 	QuerySessions(ctx context.Context, req *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error)
@@ -1466,8 +1775,10 @@ type Handler interface {
 	// Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 	// administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 	// invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-	// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-	// requests follow that scheme's CSRF rules.
+	// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+	// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+	// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+	// way. A project secret names no person and is never taken.
 	//
 	// POST /invitations/reject
 	RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (RejectInvitationRes, error)
@@ -1496,6 +1807,65 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeDelegation implements revokeDelegation operation.
+	//
+	// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
+	// token issued under one is refused from its next call after the revoke. It writes
+	// `authz.delegation.revoked` with `reason` `admin_revoked`.
+	//
+	// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+	// `delegation.delete` scope and the admin role on the project.
+	//
+	// POST /delegations/{delegation_id}/revoke
+	RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (RevokeDelegationRes, error)
+	// RevokeMyConsent implements revokeMyConsent operation.
+	//
+	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
+	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+	//
+	// The client is asked for consent again at its next sign-in. An access token the client was issued
+	// with a refresh token is refused from its next call; one issued without stays valid until it expires,
+	// within minutes. The user's sessions are not touched, and neither is a personal access token the user
+	// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
+	// once.
+	//
+	// With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
+	// consent: a token issued to a client does not, as it does not end a session either.
+	//
+	// DELETE /users/me/consents/{consent_id}
+	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
+	// RevokeMyConsents implements revokeMyConsents operation.
+	//
+	// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
+	// token any client holds for the user, including the project's own clients that never asked for
+	// consent, and every authorization code not redeemed yet.
+	//
+	// Signing out leaves a connected app working, so this is the action for a user who fears someone else
+	// connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
+	// An access token issued with a refresh token is refused from its next call; one issued without stays
+	// valid until it expires, within minutes. The user's sessions are not touched, and neither are
+	// personal access tokens.
+	//
+	// With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
+	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
+	// a token issued to a client does not.
+	//
+	// DELETE /users/me/consents
+	RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (RevokeMyConsentsRes, error)
+	// RevokeMyPersonalAccessToken implements revokeMyPersonalAccessToken operation.
+	//
+	// Revokes one of the caller's personal access tokens by deleting its record, so the token is refused
+	// from the next call on.
+	//
+	// Authenticate with a console session cookie, an access token issued for the person, or one of their
+	// personal access tokens, the one revoked included; a token needs the scope
+	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
+	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
+	//
+	// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMySession implements revokeMySession operation.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
@@ -1540,15 +1910,43 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// This is the operator revoke path. It requires the `session.delete` scope on a project-bound
-	// credential. End-user sign-out with the session cookie is `DELETE /sessions/me` (`sessionCookie`
-	// scheme).
+	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
+	// project and to the deployment's operators. End-user sign-out with the session cookie is
+	// `DELETE /sessions/me` (`sessionCookie` scheme).
 	//
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// DELETE /sessions/{session_id}
 	RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error)
+	// RevokeUserConsents implements revokeUserConsents operation.
+	//
+	// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
+	// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
+	// holds for them, including the project's own clients that never asked for consent, and every
+	// authorization code not redeemed yet.
+	//
+	// A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
+	// all, so this is how an administrator stops an agent or app connected to an account they fear is
+	// compromised, without deactivating the user or setting their password. An access token issued with a
+	// refresh token is refused from its next call; one issued without stays valid until it expires, within
+	// minutes. The user's sessions and personal access tokens are not touched.
+	//
+	// One `auth.token.revoked` event records every call, with `reason` `admin_revoked` and the `count` of
+	// refresh tokens that ended, absent when none did (consents and unredeemed codes may still have been
+	// deleted).
+	//
+	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
+	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
+	// every other project, at least each role the user holds there, and be a platform operator when the
+	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
+	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
+	// (reason `operators_only`).
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /users/{user_id}/consents
+	RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (RevokeUserConsentsRes, error)
 	// RollbackDeployment implements rollbackDeployment operation.
 	//
 	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
@@ -1587,6 +1985,36 @@ type Handler interface {
 	//
 	// POST /deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
+	// RotateApplicationClientSecret implements rotateApplicationClientSecret operation.
+	//
+	// Replaces the secret of one confidential client of an application and returns the new secret once.
+	// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
+	// `getApplication` (`GET /applications/{application_id}`) returns it.
+	//
+	// `previous_secrets` says what becomes of the secrets the client holds now:
+	//
+	//  - `revoke` ends them at once. Use it for a secret that leaked: from this call on, only the new
+	//    secret authenticates the client. Every app that still sends an old one fails to sign its users in
+	//    until it has the new secret, so update it right after the call.
+	//  - `keep_one_day` keeps them working for 24 hours beside the new secret. Use it to replace a secret
+	//    on a schedule: update every app that sends the secret, and the old one ends by itself. A later
+	//    call with `revoke` ends it sooner.
+	//
+	// The answer's `previous_secrets_end_at` says when the old secrets stop working. The server stores
+	// only the new secret's hash, so no later read returns it: store it where you keep secrets before you
+	// close the answer. Each call replaces the secret again, so a retry after a lost answer issues another
+	// new secret; the one the lost answer held stops working as `previous_secrets` says.
+	//
+	// The call records an `application.client_secret.rotated` event, which names who rotated the secret,
+	// the client, and when its previous secrets end.
+	//
+	// An application a release declares keeps its client's secret in a variable, so the call refuses it
+	// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
+	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
+	// project in `project_id`.
+	//
+	// POST /applications/{application_id}/client_secret/rotate
+	RotateApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// Search implements search operation.
 	//
 	// Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -1605,6 +2033,7 @@ type Handler interface {
 	//  - `schema`: the `title` and the `objectType` of a user schema
 	//  - `flow_definition`: its name
 	//  - `idp`: the `slug` and the `display_name` of an identity provider connection
+	//  - `application`: the `slug` and the `name` of an application, at its newest revision
 	//
 	// A user matches from the start of a value. Every other type matches from the start of a name or of a
 	// word in it, so `staff` finds "Partner Staff" and `sso` finds `partner-sso`. Matching ignores case. A
@@ -1614,11 +2043,15 @@ type Handler interface {
 	// `project_id` names the project to search. Without it, a project secret searches its own project, and
 	// a console session searches the projects the person can act on: the ones `listMyProjects`
 	// (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
-	// `more_projects` says the person can act on more than that; search one of the others by naming it. A
-	// caller with access to part of a project finds only what that access covers.
+	// `searched_project_ids` names the projects a search read, so an empty result says where nothing was
+	// found. `more_projects` says the person can act on more than that; search one of the others by naming
+	// it. A caller with access to part of a project finds only what that access covers.
 	//
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-	// preview secret is refused, as on every management operation.
+	// preview secret is refused, as on every management operation. An access token issued for a person
+	// also needs the read scope of each type it names in `types`, the one that type's own list names:
+	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
+	// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
 	//
 	// Results come best match first, at most `limit_per_type` of each type across every searched project,
 	// and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -1638,6 +2071,11 @@ type Handler interface {
 	// password the project's password policy refuses answers `user.password_policy_violation`; send one
 	// that meets the policy.
 	//
+	// Setting the password of a person in the platform project also ends every personal access token of
+	// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
+	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
+	// records it, with `reason` `password_set` and the `count` of tokens that ended.
+	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
 	// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
@@ -1654,6 +2092,20 @@ type Handler interface {
 	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 	//    `zitadel deploy`.
 	//  - `409 rel.revoked`: the release that serves the origin is revoked.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only an
+	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
+	// admins may, under the same check. A user of any other project is that project's to manage, whatever
+	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+	// scope, which no other operation takes.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PUT /users/{user_id}/password
 	SetUserPassword(ctx context.Context, req *SetUserPasswordRequest, params SetUserPasswordParams) (SetUserPasswordRes, error)
@@ -1687,8 +2139,9 @@ type Handler interface {
 	// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
 	// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
 	//
-	// The response sets an updated encrypted `HttpOnly` cookie (`_zflow`) with the new flow state. The
-	// server is stateless: all orchestration state is carried in this cookie between requests.
+	// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
+	// it again with the new flow state. The server is stateless: all orchestration state is carried in
+	// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
 	//
 	// Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
 	// `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
@@ -1700,7 +2153,8 @@ type Handler interface {
 	//
 	// Important: The `id` in the response may differ from the `id` used in the request. This happens when
 	// a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-	// parent flow). Always use the `id` from the latest response for the next request.
+	// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
+	// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
 	//
 	// # Flow completion
 	//
@@ -1721,7 +2175,7 @@ type Handler interface {
 	// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 	// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 	//
-	//  - The flow state does not change, but `_zflow` is re-sealed like on every response, so its
+	//  - The flow state does not change, but its cookie is re-sealed like on every response, so its
 	//    ten-minute window restarts at this submission; the external sign-in and the return must complete
 	//    within it.
 	//  - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
@@ -1735,8 +2189,9 @@ type Handler interface {
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
 	//
-	// Reuses the deployment sealed into `_zflow` at `createFlow`; it does not re-resolve from `Origin`. If
-	// that release was revoked since the attempt started, the response is `409` with `rel.revoked`.
+	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
+	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
+	// `rel.revoked`.
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
@@ -1746,6 +2201,9 @@ type Handler interface {
 	// the user's schema before commit. Concurrent writes are last-write-wins.
 	//
 	// With `project_id`, the user is updated only when the session belongs to that project.
+	//
+	// A token issued for the person, or one of their personal access tokens, updates them as their session
+	// does, with the `user.write` scope.
 	//
 	// PATCH /users/me
 	UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
@@ -1788,6 +2246,18 @@ type Handler interface {
 	//
 	// `dry_run` is a body field so that a server from before it refuses the request as malformed
 	// (`400 req.invalid`) instead of applying the patch.
+	//
+	// A change to the attribute a sign-in identifies the user by (the one the schema designates with
+	// `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
+	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
+	// project, the caller must also hold, on every other project, at least each role the user holds there,
+	// and be a platform operator when the user is one. A caller who does not answers
+	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+	// more. On the reserved platform project only an operator changes another user's identifier (reason
+	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
+	// dry run answers the same.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PATCH /users/{user_id}
 	UpdateUser(ctx context.Context, req *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error)

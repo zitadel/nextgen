@@ -1,10 +1,15 @@
 ---
 title: Applications
-description: Create, revise and read the applications that authenticate their users via Zitadel.
+description: Create, revise, query and read the applications that authenticate their users via Zitadel, and replace a client's secret.
 ---
 
 Applications authenticate their users via Zitadel, each through its OAuth
 clients. A registered application is written as one revisioned document and
 referenced by its slug from other documents.
+
+A confidential client's secret is shown once, when the client is created.
+To replace it, rotate it: `revoke` ends the old secret at once, for one that
+leaked, and `keep_one_day` keeps it working for a day while your apps move to
+the new one.
 
 <Operations />

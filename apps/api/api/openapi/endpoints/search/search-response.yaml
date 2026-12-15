@@ -4,6 +4,7 @@ required:
   - results
   - incomplete_types
   - more_projects
+  - searched_project_ids
 properties:
   results:
     type: array
@@ -29,3 +30,14 @@ properties:
       on more projects than one search reads: the results come from the
       newest 10 of them. Search another by naming it in `project_id`. Always
       false when the request names a project or uses a project secret.
+  searched_project_ids:
+    type: array
+    uniqueItems: true
+    description: |
+      The projects this search read, newest first: the one `project_id`
+      names, the credential's own with a project secret, or the newest the
+      person can act on with a session. Empty when the person can read none.
+      A project not listed here was not searched, so a match there is not in
+      `results`.
+    items:
+      $ref: ../../components/schemas/project-id.yaml

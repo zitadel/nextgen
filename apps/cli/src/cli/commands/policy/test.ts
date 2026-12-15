@@ -1,23 +1,33 @@
 import { Args } from "@oclif/core";
 
-import { type PolicyEvaluation, PolicyService, ReleaseService } from "@/lib/backend";
-import { ZitadelError } from "@/lib/errors";
+import {
+  BackendError,
+  type PolicyEvaluation,
+  PolicyService,
+  ReleaseService,
+  ReqInvalidError,
+} from "@/lib/backend";
+import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import {
+  AUTHENTICATION_POLICY_NAME,
+  CLIENT_ADMISSION_POLICY_NAME,
   CONFIG_DIRECTORIES,
   DiskStore,
-  PASSWORD_POLICY_OPERATION,
+  PASSWORD_POLICY_NAME,
   type PolicyCase,
   type PolicyCaseResult,
+  type PolicyConfig,
   type PolicyExpectation,
-  type PolicyOperation,
+  type PolicyName,
   PolicyTest,
-  USER_CREATE_POLICY_OPERATION,
+  SIGN_UP_POLICY_NAME,
   ZitadelConfig,
 } from "@/lib/zitadel";
 import { ProjectCommand } from "@/cli/commands/bases";
@@ -31,16 +41,17 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  * The shape is the `--json` output's, so each source is told apart by the key
  * it carries rather than by a `kind`.
  */
-export type PolicySource = { readonly file: string } | { readonly revision_id: string } | null;
+type PolicySource = { readonly file: string } | { readonly revision_id: string } | null;
 
 /**
  * The policy a test file is evaluated against, by operation.
  */
 export type PolicyUnderTest = {
   /**
-   * The rules evaluated.
+   * The rules evaluated, as a policy file or a release's revision holds
+   * them.
    */
-  readonly config: PolicyEvaluation["config"];
+  readonly config: PolicyConfig;
 
   /**
    * Where the rules came from.
@@ -53,9 +64,9 @@ export type PolicyUnderTest = {
  */
 export type PolicySuiteResult = {
   /**
-   * The operation the file tests.
+   * The name of the policy the file tests.
    */
-  readonly operation: PolicyOperation;
+  readonly name: PolicyName;
 
   /**
    * The project-relative path of the test file.
@@ -74,14 +85,11 @@ export type PolicySuiteResult = {
 };
 
 /**
- * One operation's evaluate request.
+ * The evaluate request of one policy.
  *
- * @typeParam Operation - The operation.
+ * @typeParam Name - The policy name.
  */
-type EvaluationOf<Operation extends PolicyOperation> = Extract<
-  PolicyEvaluation,
-  { operation: Operation }
->;
+type EvaluationOf<Name extends PolicyName> = Extract<PolicyEvaluation, { policy: Name }>;
 
 /**
  * One case to evaluate, and the test file it belongs to.
@@ -109,8 +117,16 @@ type CaseRun = {
 const EVALUATE_CONCURRENCY = 8;
 
 /**
+ * A case the server refused as invalid, which its own message does not name.
+ */
+const CASE_REFUSED_REFUSAL = {
+  message: 'The server refused the case "{name}" of the {policy} policy: {problem}',
+  details: "{details}",
+} as const satisfies Refusal;
+
+/**
  * `zitadel policy test` — evaluate the cases in
- * `.zitadel/policies/<operation>.test.json` on the server.
+ * `.zitadel/policies/<policy>.test.json` on the server.
  *
  * @remarks
  * Against the sibling policy files by default, or with `--release` against
@@ -125,7 +141,7 @@ const EVALUATE_CONCURRENCY = 8;
 export default class PolicyTestCommand extends Telemetered(ProjectCommand) {
   static override description = `Run the test cases in .zitadel/policies/ against the policies.
 
-A policy's cases live beside it in <operation>.test.json, such as auth.factor.password.set.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
+A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
 
 The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.`;
   static override group = CommandGroups.signIn;
@@ -133,14 +149,14 @@ The server evaluates every case, so the command needs a connection to it. By def
 
   static override examples = [
     "<%= config.bin %> policy test",
-    "<%= config.bin %> policy test auth.factor.password.set",
+    "<%= config.bin %> policy test password",
     "<%= config.bin %> policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7",
     "<%= config.bin %> policy test --json",
   ];
   static override args = {
-    operation: Args.string({
+    policy: Args.string({
       required: false,
-      description: "Test only this operation's policy, such as auth.factor.password.set.",
+      description: "Test only this policy, such as password.",
     }),
   };
   static override flags = {
@@ -166,9 +182,9 @@ The server evaluates every case, so the command needs a connection to it. By def
     args,
     flags,
   }: Admitted<typeof PolicyTestCommand>): Promise<CommandResult> {
-    const operations = args.operation === undefined ? [] : [args.operation];
+    const names = args.policy === undefined ? [] : [args.policy];
     const config = await ZitadelConfig.loadKinds(new DiskStore(this.cwd), ["policies"]);
-    const selected = config.policies.selectTests(operations);
+    const selected = config.policies.selectTests(names);
     const tests = selected.documents;
     if (selected.issues.length > 0) {
       throw new ZitadelError("E_VALIDATION", "The policy test files are not valid", {
@@ -183,12 +199,12 @@ The server evaluates every case, so the command needs a connection to it. By def
         status: "skipped",
         reason: "no-policy-tests",
         pretty: prose(
-          `No policy test files in ${directory}/. Add <operation>.test.json beside a policy; ${directory}/README.md shows one.`,
+          `No policy test files in ${directory}/. Add <policy>.test.json beside a policy; ${directory}/README.md shows one.`,
         ),
         summary: {
           title: `No policy test files in ${directory}`,
           sections: [],
-          lines: [`Add <operation>.test.json beside a policy; ${directory}/README.md shows one.`],
+          lines: [`Add <policy>.test.json beside a policy; ${directory}/README.md shows one.`],
         },
       };
     }
@@ -196,7 +212,7 @@ The server evaluates every case, so the command needs a connection to it. By def
     const policyService = await this.service(PolicyService);
     const releaseService = await this.service(ReleaseService);
     const policyFiles =
-      flags.release === undefined ? config.policies.selectPolicies(operations) : undefined;
+      flags.release === undefined ? config.policies.selectPolicies(names) : undefined;
     if (policyFiles !== undefined && policyFiles.issues.length > 0) {
       throw new ZitadelError("E_VALIDATION", "The policy files are not valid", {
         details: { issues: policyFiles.issues },
@@ -218,7 +234,7 @@ The server evaluates every case, so the command needs a connection to it. By def
             config: policy.config,
             source: { file: policy.path },
           };
-          return [policy.operation, underTest];
+          return [policy.name, underTest];
         }),
       );
 
@@ -239,7 +255,7 @@ The server evaluates every case, so the command needs a connection to it. By def
     const data = {
       source,
       release_id: flags.release,
-      operations: results,
+      policies: results,
       passed: cases.length - failed,
       failed,
     };
@@ -320,11 +336,12 @@ The server evaluates every case, so the command needs a connection to it. By def
 
   /**
    * The evaluate request of every case of a test file, in its operation's own
-   * shape: the input, the facts where the operation has any, and the rules.
+   * shape: the input and the facts where the operation has any, and the rules.
    *
    * @remarks
    * A case without facts sends none: the key is dropped on the wire. The case
-   * holds its facts read-only, so the request takes its own copy of the list.
+   * holds its facts read-only, and the policy its hosts, so the request takes
+   * its own copy of each list.
    *
    * The rules were read for this operation, which the policies are keyed by,
    * so they hold this operation's settings, and the server checks them as a
@@ -332,26 +349,63 @@ The server evaluates every case, so the command needs a connection to it. By def
    *
    * @param test - The test file.
    * @param suite - Its position among the files.
-   * @param config - The rules of its operation's policy; `{}` when there is none.
+   * @param config - The rules of its policy; `{}` when there is none.
    * @returns One run per case, in the file's order.
    */
-  private caseRuns(
-    test: PolicyTest,
-    suite: number,
-    config: PolicyEvaluation["config"],
-  ): readonly CaseRun[] {
+  private caseRuns(test: PolicyTest, suite: number, config: PolicyConfig): readonly CaseRun[] {
     const value = test.value;
-    switch (value.operation) {
-      case PASSWORD_POLICY_OPERATION: {
-        const operation = value.operation;
-        const settings = config as EvaluationOf<typeof operation>["config"];
+    switch (value.policy) {
+      case AUTHENTICATION_POLICY_NAME: {
+        const name = value.policy;
+        const settings = config as EvaluationOf<typeof name>["config"];
         return value.cases.map((testCase): CaseRun => {
           const facts = testCase.facts;
           return {
             suite,
             testCase,
             request: {
-              operation,
+              policy: name,
+              config: settings,
+              operation: testCase.operation,
+              facts:
+                facts === undefined
+                  ? undefined
+                  : {
+                      ...facts,
+                      completed_factors: facts.completed_factors?.slice(),
+                    },
+            },
+          };
+        });
+      }
+      case CLIENT_ADMISSION_POLICY_NAME: {
+        const name = value.policy;
+        const settings = config as Readonly<EvaluationOf<typeof name>["config"]>;
+        return value.cases.map((testCase): CaseRun => {
+          return {
+            suite,
+            testCase,
+            request: {
+              policy: name,
+              config: {
+                ...settings,
+                document_hosts: settings.document_hosts?.slice(),
+              },
+              input: testCase.input,
+            },
+          };
+        });
+      }
+      case PASSWORD_POLICY_NAME: {
+        const name = value.policy;
+        const settings = config as EvaluationOf<typeof name>["config"];
+        return value.cases.map((testCase): CaseRun => {
+          const facts = testCase.facts;
+          return {
+            suite,
+            testCase,
+            request: {
+              policy: name,
               config: settings,
               input: testCase.input,
               facts:
@@ -365,15 +419,15 @@ The server evaluates every case, so the command needs a connection to it. By def
           };
         });
       }
-      case USER_CREATE_POLICY_OPERATION: {
-        const operation = value.operation;
-        const settings = config as EvaluationOf<typeof operation>["config"];
+      case SIGN_UP_POLICY_NAME: {
+        const name = value.policy;
+        const settings = config as EvaluationOf<typeof name>["config"];
         return value.cases.map((testCase): CaseRun => {
           return {
             suite,
             testCase,
             request: {
-              operation,
+              policy: name,
               config: settings,
               input: testCase.input,
             },
@@ -384,7 +438,7 @@ The server evaluates every case, so the command needs a connection to it. By def
   }
 
   /**
-   * Evaluate every case of every test file against its operation's policy, or
+   * Evaluate every case of every test file against its policy, or
    * `{}` when there is none.
    *
    * @remarks
@@ -395,7 +449,8 @@ The server evaluates every case, so the command needs a connection to it. By def
    * @param tests - The test files, each sound.
    * @param policies - The policy each operation is evaluated against.
    * @returns Each test file's outcome, in file and case order.
-   * @throws {@link ZitadelError} When the server cannot evaluate a case.
+   * @throws {@link ZitadelError} When the server cannot evaluate a case. A case
+   *   it refuses as invalid is named in the message.
    */
   protected async runPolicyTests(
     service: PolicyService,
@@ -403,13 +458,24 @@ The server evaluates every case, so the command needs a connection to it. By def
     policies: ReadonlyMap<string, PolicyUnderTest>,
   ): Promise<readonly PolicySuiteResult[]> {
     const runs = tests.flatMap((test, suite) => {
-      return this.caseRuns(test, suite, policies.get(test.operation)?.config ?? {});
+      return this.caseRuns(test, suite, policies.get(test.name)?.config ?? {});
     });
     const outcomes = await mapBounded(
       runs,
       EVALUATE_CONCURRENCY,
       async (run): Promise<{ readonly suite: number; readonly result: PolicyCaseResult }> => {
-        const actual = await service.evaluate(run.request);
+        const actual = await service.evaluate(run.request).catch((error: unknown) => {
+          // req.invalid is about this case alone, and the server's message does not name it.
+          if (error instanceof BackendError && error.cause instanceof ReqInvalidError) {
+            throw refusalError(CASE_REFUSED_REFUSAL, {
+              name: run.testCase.name,
+              policy: run.request.policy,
+              problem: error.message,
+              details: toZitadelError(error).details ?? null,
+            });
+          }
+          throw error;
+        });
         return {
           suite: run.suite,
           result: PolicyTest.resultOf(run.testCase, actual),
@@ -424,11 +490,11 @@ The server evaluates every case, so the command needs a connection to it. By def
         .map((outcome) => {
           return outcome.result;
         });
-      const operation = test.operation;
+      const name = test.name;
       return {
-        operation,
+        name,
         file: test.path,
-        policy: policies.get(operation)?.source ?? null,
+        policy: policies.get(name)?.source ?? null,
         cases,
       };
     });
@@ -463,7 +529,7 @@ The server evaluates every case, so the command needs a connection to it. By def
               ? policy.file
               : `release ${release}, revision ${policy.revision_id}`;
       return [
-        `${result.operation}  (${origin})`,
+        `${result.name}  (${origin})`,
         ...result.cases.map((testCase) => {
           if (testCase.passed) {
             return `  ✓ ${testCase.name}`;

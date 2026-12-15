@@ -22,6 +22,18 @@ const SHOWN = [
   ["piped", offTerminal],
 ] as const;
 
+/**
+ * A set-up app that depends on the Next.js SDK at this CLI's version, as an
+ * app wired by its framework's SDK skill does.
+ */
+async function anAppOnTheSdk(): Promise<ScaffoldedApp> {
+  const app = await aSetUpApp();
+  await app.editPackageJson((pkg) => {
+    pkg.dependencies["@zitadel/sdk-next"] = CLI_VERSION;
+  });
+  return app;
+}
+
 function floatTheSdk(app: ScaffoldedApp): Promise<void> {
   return app.editPackageJson((pkg) => {
     for (const name of Object.keys(pkg.dependencies)) {
@@ -36,7 +48,7 @@ describe("upgrade", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
       it("still succeeds, because it never asks the server", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.isNotZitadel();
         platform.publishesCli(NEWEST);
 
@@ -67,7 +79,7 @@ describe("upgrade", () => {
 
     describe("that is down", () => {
       it("still succeeds, because it never asks the server", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.isUnavailable();
         platform.publishesCli(NEWEST);
 
@@ -99,7 +111,7 @@ describe("upgrade", () => {
 
   describe("against a valid server", () => {
     it("holds its invariants in every rendering", async () => {
-      const app = await aSetUpApp();
+      const app = await anAppOnTheSdk();
       platform.publishesCli(NEWEST);
 
       await app.inEveryRendering((how) =>
@@ -109,7 +121,7 @@ describe("upgrade", () => {
 
     describe("--json", () => {
       it("moves the pinned packages to the latest release", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade();
@@ -137,7 +149,7 @@ describe("upgrade", () => {
       });
 
       it("installs them at exact versions with the project's package manager", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade();
@@ -152,7 +164,7 @@ describe("upgrade", () => {
       });
 
       it("has the new release refresh the generated files", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade();
@@ -169,7 +181,7 @@ describe("upgrade", () => {
       });
 
       it("passes --no-telemetry on to the new release's doctor", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade(["--no-telemetry"]);
@@ -187,7 +199,7 @@ describe("upgrade", () => {
       });
 
       it("keeps the upgrade and suggests doctor when the refresh finds issues", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade([], { refresh: "issues" });
@@ -216,7 +228,7 @@ describe("upgrade", () => {
       });
 
       it("keeps the upgrade and suggests the repair when the refresh cannot run", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade([], { refresh: "broken" });
@@ -245,7 +257,7 @@ describe("upgrade", () => {
       });
 
       it("plans the upgrade as a dry run and suggests the real one", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade(["--dry-run"]);
@@ -275,7 +287,7 @@ describe("upgrade", () => {
       });
 
       it("changes nothing under --dry-run", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade(["--dry-run"]);
@@ -285,7 +297,7 @@ describe("upgrade", () => {
       });
 
       it("ends cancelled when Ctrl-C lands in the install", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgradeInterrupted("install");
@@ -303,7 +315,7 @@ describe("upgrade", () => {
       });
 
       it("ends cancelled when Ctrl-C lands in the refresh", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgradeInterrupted("refresh");
@@ -321,7 +333,7 @@ describe("upgrade", () => {
       });
 
       it("reports a range as left alone instead of moving it", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         await floatTheSdk(app);
         platform.publishesCli(NEWEST);
 
@@ -349,7 +361,7 @@ describe("upgrade", () => {
       });
 
       it("has nothing to do on the latest release", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli("0.0.1");
 
         const result = await app.upgrade();
@@ -376,7 +388,7 @@ describe("upgrade", () => {
       });
 
       it("reports the breaking changes on the way", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST, { [NEWEST]: "it broke" });
 
         const result = await app.upgrade();
@@ -404,7 +416,7 @@ describe("upgrade", () => {
       });
 
       it("hands a breaking change over raw, control characters and all", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST, { [NEWEST]: "it \u001b[31mbroke" });
 
         const result = await app.upgrade();
@@ -415,7 +427,7 @@ describe("upgrade", () => {
       });
 
       it("fails when the registry cannot say what the latest release is", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.npmRegistryIsDown();
 
         const result = await app.upgrade();
@@ -433,7 +445,7 @@ describe("upgrade", () => {
       });
 
       it("fails when the install does, offering the install and the upgrade again", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await app.upgrade([], { install: "fails" });
@@ -456,7 +468,7 @@ describe("upgrade", () => {
 
     describe.each(SHOWN)("rendered %s", (_how, shown) => {
       it("says what moved", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await shown(() => app.upgradeRendered());
@@ -466,7 +478,7 @@ describe("upgrade", () => {
       });
 
       it("says its title once, as --json does, with no full stop added", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await shown(() => app.upgradeRendered());
@@ -476,7 +488,7 @@ describe("upgrade", () => {
       });
 
       it("says the generated files were refreshed", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await shown(() => app.upgradeRendered());
@@ -485,7 +497,7 @@ describe("upgrade", () => {
       });
 
       it("says how to get the newest CLI, once", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await shown(() => app.upgradeRendered());
@@ -494,7 +506,7 @@ describe("upgrade", () => {
       });
 
       it("shows a breaking change before it installs", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST, { [NEWEST]: "it broke" });
 
         const result = await shown(() => app.upgradeRendered());
@@ -506,7 +518,7 @@ describe("upgrade", () => {
       });
 
       it("spells a control character in a breaking change out", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST, { [NEWEST]: "it \u001b[31mbroke" });
 
         const result = await shown(() => app.upgradeRendered());
@@ -516,7 +528,7 @@ describe("upgrade", () => {
       });
 
       it("links the release notes", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli(NEWEST);
 
         const result = await shown(() => app.upgradeRendered());
@@ -525,7 +537,7 @@ describe("upgrade", () => {
       });
 
       it("says it is up to date when it is", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.publishesCli("0.0.1");
 
         const result = await shown(() => app.upgradeRendered());
@@ -534,7 +546,7 @@ describe("upgrade", () => {
       });
 
       it("says what a range left alone is", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         await floatTheSdk(app);
         platform.publishesCli(NEWEST);
 
@@ -544,7 +556,7 @@ describe("upgrade", () => {
       });
 
       it("fails once, on stderr, when the registry cannot be reached", async () => {
-        const app = await aSetUpApp();
+        const app = await anAppOnTheSdk();
         platform.npmRegistryIsDown();
 
         const result = await shown(() => app.upgradeRendered());

@@ -30,7 +30,7 @@ one-off cleanup.
 routes/, addon/         route definitions and screens; the add-on seam
   app-shell/            the chrome: sidebar, top bar, search, boundaries
     features/<name>/    one resource's reads, logic, hooks and components
-      components/ hooks/ lib/ api/ auth/ runtime/
+      components/ hooks/ lib/ api/ auth/ runtime/ analytics/
 ```
 
 A layer may import from layers below it, never above.
@@ -49,6 +49,8 @@ A layer may import from layers below it, never above.
   features and the shell draw them.
 - `api/`, `auth/` and `runtime/` are the console's connection to its server:
   the client, the session and the deployment document.
+- `analytics/` sends the page views every build reports (ADR 0008). It reads
+  the router and the deployment document, and knows no screen.
 - `addon/` mounts add-on screens on the route tree and exports the component kit,
   so it reaches across the layers. Features may report through
   `addon/analytics.ts`. Its contract is ADR 0006's.
@@ -81,7 +83,7 @@ to maintain. The dependency graph must stay free of cycles.
 When two features would need each other, split or move the shared part. Two
 examples:
 
-- `fetchTeamMembers` lives in `features/users/` because it is a query on users,
+- `fetchTeamUsers` lives in `features/users/` because it is a query on users,
   and `features/teams/` imports it.
 - Every deployment screen needs the selected project, and the project page lists
   deployments' origins. So `features/projects/` holds the selection and the

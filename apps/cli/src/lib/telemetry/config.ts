@@ -27,16 +27,17 @@ export const CLOUD_HOST = new URL(SERVER).host;
 
 /**
  * Where Mixpanel events go, by data-residency region. EU events go through the
- * cloud: the repo-root `vercel.json` forwards `/telemetry/mixpanel/*` to
- * `api-eu.mixpanel.com`, so released CLIs name our host rather than
- * Mixpanel's. A US project is reached directly.
+ * cloud: the repo-root `vercel.json` routes `/telemetry/mixpanel/*` to the
+ * relay in `apps/cloud-functions`, which forwards it to `api-eu.mixpanel.com`,
+ * so released CLIs name our host rather than Mixpanel's. A US project is
+ * reached directly.
  */
 const ENDPOINTS = {
   us: { host: "api.mixpanel.com", path: "" },
   eu: { host: CLOUD_HOST, path: "/telemetry/mixpanel" },
 } as const;
 
-export type TelemetryRegion = keyof typeof ENDPOINTS;
+type TelemetryRegion = keyof typeof ENDPOINTS;
 
 /** The Mixpanel client's host, and the path its requests start with. */
 export type TelemetryEndpoint = { readonly host: string; readonly path: string };

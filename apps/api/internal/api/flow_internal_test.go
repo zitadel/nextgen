@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -39,6 +41,24 @@ func TestToFlowField_EmitsFormatLengths(t *testing.T) {
 	require.Equal(t, apigen.FieldValidationFormatEmail, v.Format.Value)
 	require.Equal(t, 3, v.MinLength.Value)
 	require.Equal(t, 200, v.MaxLength.Value)
+}
+
+// A must-accept checkbox reaches the client with `const: true`, the only
+// signal that the box has to be ticked.
+func TestToFlowField_EmitsConst(t *testing.T) {
+	t.Parallel()
+
+	got := toFlowField(domain.FlowField{
+		Type:     domain.FlowFieldTypeCheckbox,
+		TextKey:  "step.field.accept_terms",
+		Required: true,
+		Validation: &domain.FlowFieldValidation{
+			Const: true,
+		},
+	})
+
+	require.True(t, got.Validation.Set)
+	require.JSONEq(t, "true", string(got.Validation.Value.Const))
 }
 
 func TestToFlowField_DropsUnknownFormat(t *testing.T) {
@@ -142,7 +162,7 @@ func TestToFlowField_ReadOnly(t *testing.T) {
 func TestToFlowStep_EmitsSSOProvidersInOrder(t *testing.T) {
 	t.Parallel()
 
-	got := toFlowStep(&flowengine.FlowStep{
+	got := toFlowStep(&flowengine.Step{
 		Name: "identifier",
 		SSOProviders: []domain.FlowSSOProvider{
 			{ID: "google", Name: "Google", Template: "google"},
@@ -159,7 +179,7 @@ func TestToFlowStep_EmitsSSOProvidersInOrder(t *testing.T) {
 func TestToFlowStep_NoSSOProvidersLeavesListEmpty(t *testing.T) {
 	t.Parallel()
 
-	got := toFlowStep(&flowengine.FlowStep{Name: "identifier"})
+	got := toFlowStep(&flowengine.Step{Name: "identifier"})
 
 	require.Empty(t, got.SSOProviders)
 }
@@ -167,9 +187,9 @@ func TestToFlowStep_NoSSOProvidersLeavesListEmpty(t *testing.T) {
 func TestToFlowStep_CarriesThePairedIdentifier(t *testing.T) {
 	t.Parallel()
 
-	got := toFlowStep(&flowengine.FlowStep{
+	got := toFlowStep(&flowengine.Step{
 		Name: "password",
-		Identifier: &flowengine.FlowStepIdentifier{
+		Identifier: &flowengine.StepIdentifier{
 			Value:        "alice@example.com",
 			Autocomplete: domain.AutocompleteUsername,
 		},
@@ -180,10 +200,66 @@ func TestToFlowStep_CarriesThePairedIdentifier(t *testing.T) {
 	require.Equal(t, domain.AutocompleteUsername, got.Identifier.Value.Autocomplete)
 }
 
+func TestToFlowStep_CarriesTheConsent(t *testing.T) {
+	t.Parallel()
+
+	got := toFlowStep(&flowengine.Step{
+		Name: domain.FlowStepNameConsent,
+		Consent: &flowengine.StepConsent{
+			Client:   flowengine.ConsentClient{ID: "client_1", Name: "Acme Reports", RedirectHost: "reports.acme.example"},
+			Resource: "https://zitadel.example/api/v1",
+			Scopes:   []flowengine.ConsentScope{{Name: "user.read", TextKey: "consent.scope.user.read"}},
+		},
+	})
+
+	require.True(t, got.Consent.Set)
+	require.Equal(t, apigen.FlowStepConsent{
+		Client:   apigen.FlowStepConsentClient{ClientID: "client_1", Name: "Acme Reports", RedirectHost: "reports.acme.example"},
+		Resource: apigen.NewOptString("https://zitadel.example/api/v1"),
+		Scopes:   []apigen.FlowStepConsentScopesItem{{Name: "user.read", TextKey: "consent.scope.user.read"}},
+	}, got.Consent.Value)
+}
+
+// A request that names no API and asks for no scope still serializes: the
+// scopes are an empty list, not null, and the resource is left out.
+func TestToFlowStep_ConsentWithoutResourceOrScopes(t *testing.T) {
+	t.Parallel()
+
+	got := toFlowStep(&flowengine.Step{Name: domain.FlowStepNameConsent, Consent: &flowengine.StepConsent{}})
+
+	require.True(t, got.Consent.Set)
+	require.False(t, got.Consent.Value.Resource.Set)
+	require.NotNil(t, got.Consent.Value.Scopes)
+	require.Empty(t, got.Consent.Value.Scopes)
+	require.False(t, toFlowStep(&flowengine.Step{Name: "identifier"}).Consent.Set)
+}
+
+// The cookie that binds an authorization request to its browser is named
+// after the request, so the handler reads it through the request the
+// middleware kept; a chain without the middleware reads none.
+func TestAuthRequestBinding(t *testing.T) {
+	t.Parallel()
+
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/flows", nil)
+	r.Host = "app.example.com"
+	r.Header.Set("X-Forwarded-Proto", "https")
+	r.AddCookie(&http.Cookie{Name: "__Host-_zauth_authreq_1", Value: "nonce"})
+
+	var got, other string
+	WithAuthRequestBinding(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = authRequestBinding(r.Context(), "authreq_1")
+		other = authRequestBinding(r.Context(), "authreq_2")
+	})).ServeHTTP(httptest.NewRecorder(), r)
+
+	require.Equal(t, "nonce", got)
+	require.Empty(t, other)
+	require.Empty(t, authRequestBinding(r.Context(), "authreq_1"))
+}
+
 func TestToFlowStep_OmitsThePairedIdentifierWhenAbsent(t *testing.T) {
 	t.Parallel()
 
-	got := toFlowStep(&flowengine.FlowStep{Name: "identifier"})
+	got := toFlowStep(&flowengine.Step{Name: "identifier"})
 
 	require.False(t, got.Identifier.Set)
 }
@@ -191,21 +267,21 @@ func TestToFlowStep_OmitsThePairedIdentifierWhenAbsent(t *testing.T) {
 func TestToFlowStep_CarriesPurposeAndNotice(t *testing.T) {
 	t.Parallel()
 
-	notice := flowengine.FlowStepNoticeUserNotFound
-	got := toFlowStep(&flowengine.FlowStep{
+	notice := flowengine.StepNoticeUserNotFound
+	got := toFlowStep(&flowengine.Step{
 		Name:    "register",
 		Purpose: domain.FlowDefinitionPurposeRegister,
 		Notice:  &notice,
 	})
 
 	require.Equal(t, apigen.NewOptFlowStepPurpose(apigen.FlowStepPurposeRegister), got.Purpose)
-	require.Equal(t, apigen.NewOptNilString(flowengine.FlowStepNoticeUserNotFound), got.Notice)
+	require.Equal(t, apigen.NewOptNilString(flowengine.StepNoticeUserNotFound), got.Notice)
 }
 
 func TestToFlowStep_OmitsTheNoticeWhenAbsent(t *testing.T) {
 	t.Parallel()
 
-	got := toFlowStep(&flowengine.FlowStep{Name: "identifier"})
+	got := toFlowStep(&flowengine.Step{Name: "identifier"})
 
 	require.Equal(t, apigen.NewOptFlowStepPurpose(apigen.FlowStepPurposeLogin), got.Purpose)
 	require.False(t, got.Notice.Set)
@@ -217,7 +293,7 @@ func TestToFlowStep_EveryPurposeIsAWirePurpose(t *testing.T) {
 	t.Parallel()
 
 	for _, purpose := range domain.FlowDefinitionPurposeValues() {
-		got := toFlowStep(&flowengine.FlowStep{Name: "step", Purpose: purpose})
+		got := toFlowStep(&flowengine.Step{Name: "step", Purpose: purpose})
 		require.NoError(t, got.Purpose.Value.Validate(), purpose.String())
 	}
 }

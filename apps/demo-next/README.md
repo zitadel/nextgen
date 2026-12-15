@@ -1,6 +1,6 @@
 # demo-next
 
-A minimal Next.js application demonstrating [Nextgen Auth](../../packages/sdk-next) end-to-end: login, protected routes, and sign-out.
+A minimal Next.js application demonstrating [Zitadel Auth](../../packages/sdk-next) end-to-end: login, protected routes, and sign-out.
 
 ## Running locally
 
@@ -134,11 +134,11 @@ The demo imports the package from `dist/`, not source.
 
 ## How it works
 
-**Middleware** (`src/proxy.ts`) uses `nextgenMiddleware` from `@zitadel/sdk-next` to proxy `/__nextgen/*` requests to the auth backend, verify the session JWT on every request, and redirect unauthenticated users away from `/admin`.
+**Middleware** (`src/proxy.ts`) uses `zitadelMiddleware` from `@zitadel/sdk-next` to proxy `/__nextgen/*` requests to the auth backend, verify the session JWT on every request, and redirect unauthenticated users away from `/admin`.
 
 **Login page** renders the `<zitadel-login>` web component, loaded through `@zitadel/sdk-next/client`, inside a client-only dynamic import to avoid SSR.
 
-**Admin page** calls `auth()` on the server to read the verified session and display the signed-in user's email, with the `<zitadel-logout>` component in the header.
+**Admin page** calls `getAuth()` on the server to read the verified session and display the signed-in user's email, with the `<zitadel-logout>` component in the header.
 
 **Login widget** (`src/app/login/widget.tsx`) dynamically imports `@zitadel/sdk-next/client` with `ssr: false` so custom elements register only in the browser. The app depends on `@zitadel/sdk-next` alone; the SDK owns the widget, API and design-token packages.
 

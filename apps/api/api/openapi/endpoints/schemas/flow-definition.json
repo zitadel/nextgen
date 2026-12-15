@@ -356,8 +356,14 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "Unique step identifier within this flow. Used as transition targets\nand returned in the API response as `step.name`.\n",
+          "description": "Unique step identifier within this flow. Used as transition targets\nand returned in the API response as `step.name`.\n\n`consent` and `account_choice` are reserved: they name the steps the\nserver inserts into a flow that answers an OAuth authorization\nrequest, which no definition can add, drop or reorder.\n",
           "pattern": "^[a-z][a-z0-9_-]*$",
+          "not": {
+            "enum": [
+              "consent",
+              "account_choice"
+            ]
+          },
           "x-zitadel-pattern-message": "must start with a lowercase letter and use only lowercase letters, digits, _ and -",
           "examples": [
             "login"

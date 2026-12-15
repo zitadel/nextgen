@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -200,8 +200,8 @@ func TestQueryUsersByIdentifier(t *testing.T) {
 	} {
 		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{})
 		require.NoError(t, err, name)
-		require.IsType(t, &api.QueryUsersBadRequest{}, res, name)
-		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), res.(*api.QueryUsersBadRequest).Code, name)
+		require.IsType(t, &api.BadRequestResponse{}, res, name)
+		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(res.(*api.BadRequestResponse).Type), name)
 	}
 }
 

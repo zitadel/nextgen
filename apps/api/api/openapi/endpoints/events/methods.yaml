@@ -1,6 +1,12 @@
 get:
   operationId: listEvents
   x-zitadel-cli: event list
+  x-zitadel-agent-note: >-
+    To read one sign-in, filter by the `correlation_id` of any of its events:
+    it starts with `auth.request.created` or `auth.attempt.created`, a failed
+    check is `auth.check.failed`, and it ends with `session.established` or
+    `auth.token.issued`. Only `request.api` events carry the caller's IP and
+    user agent, in `metadata.client`.
   summary: List events
   # Pages are keyset-paginated on (created_at, id) (ADR 027 / ADR 049). The
   # event types are catalogued in docs/design/api/events-catalog.md.
@@ -19,9 +25,15 @@ get:
     Each item carries an `event_type` that says which type of event it is, and
     the matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
 
+    One sign-in writes several events, which share a `correlation_id`: filter
+    by it to read that sign-in. It starts with `auth.request.created` or
+    `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends
+    with `session.established` or `auth.token.issued`. Only `request.api`
+    events carry the caller's IP address and user agent, in `metadata.client`.
+
     Filters combine. These are answered from an index and fill their pages: no
     filter, `category`, `event_type`, `status_class`, `operation_id` with or
-    without `status_class`, `request_id`, `flow_id`, and `session_id`,
+    without `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,
     `entity_id`, `user_id`, `actor_id` or `entity_type` with or without
     `category`, each with or without the time bounds. Any other filter or combination is
     matched event by event, over at most a few thousand events per request.
@@ -53,6 +65,8 @@ get:
             - admin
             - entity
             - signal
+            - policy
+            - authz
     - name: event_type
       in: query
       description: |
@@ -92,6 +106,16 @@ get:
     - name: flow_id
       in: query
       description: Only events of this login flow ID.
+      schema:
+        type: string
+    - name: correlation_id
+      in: query
+      description: |
+        Only events of this chain: the requests that one sign-in, invitation
+        or project claim took, whoever sent them. Read the ID from the
+        `correlation_id` of an event in the chain. Events recorded by a server
+        version before this filter existed are not matched; they leave the
+        list as retention removes them.
       schema:
         type: string
     - name: request_id
@@ -188,22 +212,25 @@ get:
           schema:
             $ref: list-events-response.yaml
     '400':
+      $ref: errors/listEvents-bad-request.yaml
       description: A query parameter or the page token is invalid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/listEvents-forbidden.yaml
       description: Insufficient permissions.
+    '404':
+      $ref: errors/listEvents-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listEvents-error-response.yaml

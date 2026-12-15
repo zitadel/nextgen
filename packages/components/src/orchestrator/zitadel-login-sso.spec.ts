@@ -234,6 +234,29 @@ describe("<zitadel-login> with identity providers", () => {
     expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
   });
 
+  it("does not leave for the provider when removed before the provider answers", async () => {
+    const element = await mountLogin();
+    const atom = providerAtom(element);
+    await atom.updateComplete;
+    const redirects: CustomEvent[] = [];
+    element.addEventListener("zitadel-flow-redirect", (e) => redirects.push(e as CustomEvent));
+    const stepped = new Promise((resolve) => {
+      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+    });
+
+    const navigations = await withStubbedNavigation(async () => {
+      atom.shadowRoot
+        ?.querySelectorAll("zl-button")[0]
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      element.remove();
+      await stepped;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+
+    expect(navigations).toEqual([]);
+    expect(redirects).toHaveLength(0);
+  });
+
   it("emits zitadel-flow-redirect rather than flow-complete on the way out", async () => {
     // A host listening for completion must not treat leaving for the provider
     // as a finished sign-in: the flow resumes at the callback.
@@ -341,6 +364,74 @@ describe("<zitadel-login> with identity providers", () => {
     expect(completes).toHaveLength(1);
     expect(completes[0]?.detail.behavior).toBe("redirect");
     expect(redirects).toHaveLength(0);
+  });
+
+  describe("the navigation scheme check", () => {
+    /** Apply a wire response whose step carries `url` and report what the page did. */
+    async function navigateWith(
+      kind: "provider" | "terminal",
+      url: string,
+    ): Promise<{ navigations: string[]; errors: string[] }> {
+      clearSsoProviders();
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+      const errors: string[] = [];
+      element.addEventListener("zitadel-flow-error", (e) =>
+        errors.push((e as CustomEvent).detail.message),
+      );
+      const navigations = await withStubbedNavigation(async () => {
+        await (element as unknown as { applyResponse(wire: unknown): Promise<void> }).applyResponse(
+          {
+            id: "flow_nav",
+            session_id: "sess",
+            session_token: "tok",
+            step:
+              kind === "provider"
+                ? { name: "idp", redirect_url: url, fields: [], actions: [], gates: {} }
+                : {
+                    name: "done",
+                    complete: "redirect",
+                    redirect_url: url,
+                    fields: [],
+                    actions: [],
+                    gates: {},
+                  },
+            ...(kind === "terminal" ? { redirect_uri: url } : {}),
+          },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      return { navigations, errors };
+    }
+
+    it.each([
+      ["provider", "javascript:alert(1)"],
+      ["provider", "data:text/html,x"],
+      ["terminal", "javascript:alert(1)"],
+      ["terminal", "data:text/html,x"],
+    ] as const)("refuses a %s target of %s and reports it", async (kind, url) => {
+      const { navigations, errors } = await navigateWith(kind, url);
+
+      expect(navigations).toEqual([]);
+      expect(errors).toEqual(["Refused to navigate: the target URL must use http or https."]);
+    });
+
+    it.each([
+      ["provider", "//evil.example/cb"],
+      ["provider", "/home"],
+      ["provider", "https://rp.example.invalid/cb"],
+      ["terminal", "//evil.example/cb"],
+      ["terminal", "/home"],
+      ["terminal", "https://rp.example.invalid/cb"],
+    ] as const)("allows a %s target of %s", async (kind, url) => {
+      const { navigations, errors } = await navigateWith(kind, url);
+
+      expect(navigations).toEqual([url]);
+      expect(errors).toEqual([]);
+    });
   });
 
   /**
@@ -527,17 +618,71 @@ describe("<zitadel-login> with identity providers", () => {
     });
   });
 
+  it("starts a fresh flow and tells the user why when a submit answers flow.cookie_expired", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    server.use(
+      http.post(
+        "*/flows/:id/submit",
+        () =>
+          HttpResponse.json(
+            { code: "flow.cookie_expired", message: "the flow cookie expired" },
+            { status: 401 },
+          ),
+        { once: true },
+      ),
+    );
+
+    element.shadowRoot?.dispatchEvent(
+      new CustomEvent("zl-submit", {
+        bubbles: true,
+        composed: true,
+        detail: { action: "submit" },
+      }),
+    );
+
+    await waitFor(() =>
+      element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+        ? true
+        : null,
+    );
+
+    expect(element.shadowRoot?.textContent).toContain(
+      "Your sign-in could not be continued. Please start again.",
+    );
+  });
+
+  it("asks the user to reload instead of starting a fresh flow when a submit answers flow.cookie_invalid", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    server.use(
+      http.post("*/flows/:id/submit", () =>
+        HttpResponse.json(
+          { code: "flow.cookie_invalid", message: "the flow cookie is missing" },
+          { status: 401 },
+        ),
+      ),
+    );
+
+    element.shadowRoot?.dispatchEvent(
+      new CustomEvent("zl-submit", {
+        bubbles: true,
+        composed: true,
+        detail: { action: "submit" },
+      }),
+    );
+
+    await waitFor(() =>
+      element.shadowRoot?.textContent?.includes("did not send its sign-in cookie") ? true : null,
+    );
+
+    expect(element.shadowRoot?.querySelector("zl-field")).toBeNull();
+  });
+
+  // What the server answers when the browser holds no cookie for the flow.
   const notFound = { code: "flow.not_found", message: "flow not found" };
-  // What the server answers when the required cookie is absent: the
-  // parameter decoder refuses the request before the handler runs.
-  const missingCookie = {
-    code: "req.invalid",
-    message: "The request is invalid and fails base validation.",
-    details: { details: { fields: ["_zflow"] } },
-  };
 
   it.each([
-    { source: "the URL", status: 400, body: missingCookie, mount: (el: ZitadelLogin) => el },
     { source: "the URL", status: 404, body: notFound, mount: (el: ZitadelLogin) => el },
     { source: "the URL", status: 410, body: notFound, mount: (el: ZitadelLogin) => el },
     {

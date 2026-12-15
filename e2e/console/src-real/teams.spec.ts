@@ -1,5 +1,6 @@
 import { expect, test } from "@zitadel/testing/playwright";
 
+import { withErrorBody } from "../support/api";
 import { expectNoErrorBoundary, openAddTeam, uniqueName } from "../support/screens";
 import { signIn } from "../support/sign-in";
 
@@ -11,7 +12,8 @@ import { signIn } from "../support/sign-in";
  * backend shows: that a team created through the drawer really reaches
  * `POST /teams` and comes back in the list, that a rename persists through
  * `PATCH /teams/{team_id}`, and that the status column reflects what the server
- * stamped rather than what the console assumed.
+ * stamped rather than what the console assumed, and that a member added or
+ * removed on a team's Users page is one on the server's next read.
  */
 
 test("creates a team through the drawer and lists it", async ({ page, zitadel, seed }) => {
@@ -70,4 +72,41 @@ test("shows the status the API stamped on a team", async ({ page, zitadel, seed 
   // `team-status` returns `active`, which the list labels `Active`.
   const row = page.getByRole("row").filter({ hasText: name });
   await expect(row.getByText("Active", { exact: true })).toBeVisible();
+});
+
+test("adds an existing user to a team, then removes them", async ({ page, zitadel, seed }) => {
+  // The picker's search, the membership write and the list's `team_id` filter
+  // are three server reads and writes that only agree against a real instance.
+  const operator = await seed.user();
+  const colleague = await seed.user();
+  const team = await withErrorBody(
+    zitadel.api.createTeam(
+      { name: uniqueName("members") },
+      { project_id: zitadel.handle.projectId },
+    ),
+  );
+  await signIn(page, zitadel, operator);
+  await page.goto(`/teams/${team.id}/users`);
+  const row = page.getByRole("row").filter({ hasText: colleague.email });
+  await expect(page.getByRole("tab", { name: "Members" })).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add member" });
+  await dialog.getByRole("combobox", { name: "User" }).click();
+  await page.getByPlaceholder("Search by email or username").fill(colleague.email);
+  await page.getByRole("option").filter({ hasText: colleague.email }).click();
+  await dialog.getByRole("button", { name: "Add member", exact: true }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await row.getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  const confirm = page.getByRole("alertdialog", { name: `Remove from ${team.name}?` });
+  await expect(confirm.getByText("Their account stays active.")).toBeVisible();
+  await confirm.getByRole("button", { name: "Remove", exact: true }).click();
+
+  await expect(row).toHaveCount(0);
+  await expectNoErrorBoundary(page);
 });

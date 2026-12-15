@@ -4,7 +4,7 @@ import { NotFoundError } from "@/lib/zitadel/errors";
 import { PinnedCollection } from "@/lib/zitadel/resources/collection";
 import type { Flow } from "@/lib/zitadel/resources/flows/flow";
 import type { Offer, PinnedOffer } from "@/lib/zitadel/resources/flows/types";
-import type { UserSchema } from "@/lib/zitadel/resources/schemas/schema";
+import type { UserSchema } from "@/lib/zitadel/resources/schemas";
 import { assertFlowsIntact } from "@/lib/zitadel/rules/flows";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
@@ -73,7 +73,7 @@ export class Flows extends PinnedCollection<Flow> {
    * A flow names its schema by the schema's `objectType`, which the platform
    * resolves it by, or its `$id`. Once a project has been deployed, a flow may
    * name it by an id the platform assigned, which the caller passes in as
-   * `published`. A schema with no `$id` is also named by the URL setup wrote,
+   * `published`. A schema with no `$id` is also named by the URL `project create` wrote,
    * whose last segment is the file name; a schema with an `$id` is not, since
    * its `$id` says what flows name it by, and guessing past it is how the
    * wrong flow would be edited. Each way is tried across every schema before

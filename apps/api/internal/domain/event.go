@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"time"
 )
@@ -17,6 +19,10 @@ const (
 	EventCategoryAdmin   EventCategory = "admin"
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
+	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom.
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -30,6 +36,8 @@ func EventCategories() []EventCategory {
 		EventCategoryAdmin,
 		EventCategoryEntity,
 		EventCategorySignal,
+		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -94,16 +102,27 @@ const (
 	EventTypeUserCreateFailed EventType = "user.create.failed"
 	EventTypeUserUpdated      EventType = "user.updated"
 	EventTypeUserDeleted      EventType = "user.deleted"
+	// A cascade deactivated the user: the team that owns their lifecycle was
+	// deactivated (ADR 024).
+	EventTypeUserDeactivated EventType = "user.deactivated"
 
-	EventTypeTeamCreated     EventType = "team.created"
-	EventTypeTeamUpdated     EventType = "team.updated"
-	EventTypeTeamDeactivated EventType = "team.deactivated"
+	EventTypeTeamCreated           EventType = "team.created"
+	EventTypeTeamUpdated           EventType = "team.updated"
+	EventTypeTeamDeactivated       EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
+
+	// A client was given a user's authority: an identity assertion was
+	// exchanged for a token.
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
+	// A delegation ended before it expired.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
 
 	EventTypeSessionEstablished EventType = "session.established"
 	EventTypeSessionDeleted     EventType = "session.deleted"
+	EventTypeSessionExpired     EventType = "session.expired"
 
 	EventTypeSignupChallengeIssued   EventType = "flow.signup_challenge.issued"
 	EventTypeSignupChallengeConsumed EventType = "flow.signup_challenge.consumed"
@@ -112,6 +131,16 @@ const (
 	EventTypeAuthCheckFailed         EventType = "auth.check.failed"
 	EventTypeAuthCheckSucceeded      EventType = "auth.check.succeeded"
 	EventTypeAuthRequestCreated      EventType = "auth.request.created"
+	// A check refused a code that was redeemed, which consumed it. An unknown
+	// code consumes nothing and writes no event.
+	EventTypeAuthRequestExchangeFailed EventType = "auth.request.exchange.failed"
+	// The login flow answered an authorization request with an error instead
+	// of a code: the person declined, or the request could not be answered
+	// (`prompt=none` with no session, for example).
+	EventTypeAuthRequestRefused EventType = "auth.request.refused"
+	// A person consented to a third-party client in the login flow, and the
+	// answer is remembered for the next request (ADR 082 §8).
+	EventTypeAuthConsentGranted EventType = "auth.consent.granted"
 
 	// The SSO callback's outcome, separate from auth.check.*: a succeeded
 	// exchange is not a sign-in, since the identity may still match no account.
@@ -139,11 +168,15 @@ const (
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 
+	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
+	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
+
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"
 
-	EventTypeApplicationCreated EventType = "application.created"
-	EventTypeApplicationUpdated EventType = "application.updated"
+	EventTypeApplicationCreated             EventType = "application.created"
+	EventTypeApplicationUpdated             EventType = "application.updated"
+	EventTypeApplicationClientSecretRotated EventType = "application.client_secret.rotated"
 
 	EventTypeIDPCreated EventType = "idp.created"
 	EventTypeIDPUpdated EventType = "idp.updated"
@@ -170,6 +203,13 @@ const (
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
+
+	// A project's claim started: a challenge the person claiming it answers
+	// in the console (ADR 046).
+	EventTypeClaimChallengeCreated EventType = "claim.challenge_created"
+	// A project's claim finished: the challenge completed and the owning team
+	// grant was written (ADR 046).
+	EventTypeClaimCompleted EventType = "claim.completed"
 )
 
 // Event is one append-only wide-event row (ADR 048).
@@ -205,6 +245,13 @@ type Event struct {
 	SessionID *string
 	FlowID    *string
 
+	// CorrelationID is the chain the event belongs to: the requests one piece
+	// of work took, whoever sent them. A request inherits it from the stored
+	// thing that brought it, a carrier, and never from a header (ADR 048,
+	// amendment of 2026-11-26). Nil on an event whose request is the whole of
+	// its work; RequestID joins those.
+	CorrelationID *string
+
 	// OperationID and StatusClass copy what a request.api event's payload
 	// records, the operation and the class of the response status, into
 	// columns GET /events reads them from by index
@@ -234,8 +281,36 @@ type EventClientMetadata struct {
 
 // EventMetadata is the events.metadata JSON object.
 type EventMetadata struct {
-	Client        *EventClientMetadata        `json:"client,omitempty"`
+	// TraceID is the OpenTelemetry trace ID of the request, on a request.api
+	// event whose trace was sampled: it leads from the event to the trace in
+	// the operator's backend. Observed context, as Client is, and no
+	// correlation: with instrumentation.trace.trust_remote_spans the caller
+	// chooses it (ADR 080).
+	TraceID string               `json:"trace_id,omitempty"`
+	Client  *EventClientMetadata `json:"client,omitempty"`
+	// InvokedBy names what made a request.api event's request for its
+	// caller, when it was no client's own HTTP request: "mcp" for a call the
+	// MCP endpoint made (ADR 092 §2). Set by the server, never by a header.
+	InvokedBy string `json:"invoked_by,omitempty"`
+	// MCP is the MCP client that made the tool call, on a request.api event
+	// whose InvokedBy is "mcp": what the client says it is, the protocol
+	// revision it speaks, and whether its user confirmed the call. Observed
+	// context, as Client is: the client names itself (ADR 092 §2).
+	MCP           *EventMCPMetadata           `json:"mcp,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
+}
+
+// EventMCPMetadata is events.metadata.mcp: the MCP client behind a tool call.
+type EventMCPMetadata struct {
+	// ClientName and ClientVersion are the clientInfo the client sent, as it
+	// sent them: nothing verifies them.
+	ClientName    string `json:"client_name,omitempty"`
+	ClientVersion string `json:"client_version,omitempty"`
+	// ProtocolVersion is the MCP revision the call was made in.
+	ProtocolVersion string `json:"protocol_version,omitempty"`
+	// Confirmed says the client sent the call again with its user's yes to
+	// the endpoint's question (ADR 092 §6).
+	Confirmed bool `json:"confirmed,omitempty"`
 }
 
 // EventAuthorizationMetadata is events.metadata.authorization: the path that
@@ -249,6 +324,12 @@ type EventAuthorizationMetadata struct {
 // EventAuthorizationPathPlatformOperator marks a request the platform operator
 // relation authorized (ADR 075 §5).
 const EventAuthorizationPathPlatformOperator = "platform_operator"
+
+// EventAuthorizationPathOwningTeamRecovery marks a member an admin of the
+// platform project added to an owning team with no active member, on a
+// deployment that names no operator: ADR 054 §8's recovery path, the one
+// exception to ADR 094 §7's team rule.
+const EventAuthorizationPathOwningTeamRecovery = "owning_team_recovery"
 
 // EventField enumerates filterable/sortable Event columns.
 type EventField uint8
@@ -275,7 +356,24 @@ const (
 	EventFieldOperationStatus
 	EventFieldStatusClass
 	EventFieldUserID
+	EventFieldCorrelationID
 )
+
+// CorrelationIDPrefix starts the ID of a chain, as req starts a request's
+// (ADR 047 §5): it names no resource, but the ID says what it is.
+const CorrelationIDPrefix = "corr"
+
+// NewCorrelationID mints the ID of a chain: corr_ and 16 random bytes as 32
+// hex digits. The digits have the shape of a W3C trace ID, so an export can
+// use them as one; the prefix tells the ID from the request's own trace ID in
+// metadata.trace_id, which has that shape too.
+func NewCorrelationID() (string, error) {
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return "", ErrInternal(err).WithMessage("failed to mint a correlation id")
+	}
+	return CorrelationIDPrefix + "_" + hex.EncodeToString(id[:]), nil
+}
 
 func ErrEventNotFound() Error {
 	return newError(PrefixEvent.ErrorCodePrefix("not_found"), "event: not found", nil, nil)

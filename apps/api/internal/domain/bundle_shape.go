@@ -33,8 +33,8 @@ type BundleShapeApplication struct {
 
 // BundleShapePolicy is one policies[] entry for shape validation.
 type BundleShapePolicy struct {
-	Index     int
-	Operation string
+	Index int
+	Name  string
 }
 
 // BundleShapeInput is the author-facing bundle shape ValidateBundleShape checks.
@@ -193,20 +193,20 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 		seenApplication[doc.Slug] = application.Index
 	}
 
-	// The operation is the policy's handle: a project has one policy per
-	// operation, so a release cannot pin two. The decoder already holds it to
-	// a catalogued operation.
+	// The name is the policy's handle: a project has one policy per name,
+	// so a release cannot pin two. The decoder already holds it to a
+	// catalogued name.
 	seenPolicy := map[string]int{}
 	for _, policy := range input.Policies {
-		if prev, ok := seenPolicy[policy.Operation]; ok {
-			msg := fmt.Sprintf("policy %q appears twice (indices %d and %d)", policy.Operation, prev, policy.Index)
+		if prev, ok := seenPolicy[policy.Name]; ok {
+			msg := fmt.Sprintf("policy %q appears twice (indices %d and %d)", policy.Name, prev, policy.Index)
 			failures = append(failures,
-				BundleShapeFailure{Kind: ReleasePointerKindPolicy, Index: prev, Handle: policy.Operation, Err: ErrReleaseInvalid(msg, nil)},
-				BundleShapeFailure{Kind: ReleasePointerKindPolicy, Index: policy.Index, Handle: policy.Operation, Err: ErrReleaseInvalid(msg, nil)},
+				BundleShapeFailure{Kind: ReleasePointerKindPolicy, Index: prev, Handle: policy.Name, Err: ErrReleaseInvalid(msg, nil)},
+				BundleShapeFailure{Kind: ReleasePointerKindPolicy, Index: policy.Index, Handle: policy.Name, Err: ErrReleaseInvalid(msg, nil)},
 			)
 			continue
 		}
-		seenPolicy[policy.Operation] = policy.Index
+		seenPolicy[policy.Name] = policy.Index
 	}
 
 	return failures
