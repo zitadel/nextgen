@@ -34,4 +34,4 @@ Set up the SDK as the [session hook's setup](/docs/sdks/vue/hooks/use-session#se
 
 ## Result
 
-The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `teams`, each with `id`, `name`, `membership_status`, `created_at` and `updated_at`, and `next_page_token`.
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `teams`, each with `id`, `name`, `membership_status`, `personal` (the team sign-in made for the person), `role` (`admin`, `editor` or `viewer`, absent when they hold none), `created_at` and `updated_at`, and `next_page_token`.

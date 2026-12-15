@@ -242,6 +242,43 @@ func TestTeamMembershipStatements_ListUserTeams(t *testing.T) {
 			assert.Equal(t, []string{alphaTeam.ID, betaTeam.ID, goneTeam.ID}, userTeamIDs(list.Items))
 		})
 
+		t.Run("marks_the_personal_team_of_its_owner_only", func(t *testing.T) {
+			ownerID := "user_roster-owner-" + suffix
+			require.NoError(t, d.stmts.CreateUser(t.Context(),
+				newTestUser(t, projectID, schemaURL, ownerID, "owner-"+suffix+"@example.com", "Owner")))
+			personal := newTestTeam(projectID, "team-personal-"+suffix)
+			personal.PersonalOwnerUserID = ownerID
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), personal))
+			for _, userID := range []string{ownerID, otherID} {
+				require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+					ProjectID: projectID, TeamID: personal.ID, UserID: userID, Status: domain.MembershipStatusActive,
+				}))
+			}
+			for userID, want := range map[string]map[string]bool{
+				ownerID: {alphaTeam.ID: false, personal.ID: true},
+				otherID: {alphaTeam.ID: false, personal.ID: false},
+			} {
+				if userID == ownerID {
+					require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+						ProjectID: projectID, TeamID: alphaTeam.ID, UserID: ownerID, Status: domain.MembershipStatusActive,
+					}))
+				}
+				list, err := d.stmts.ListUserTeams(t.Context(), &database.ListOptions[domain.UserTeamField]{
+					Filter: database.And(
+						database.Equal(database.Col(domain.UserTeamFieldProjectID), projectID),
+						database.Equal(database.Col(domain.UserTeamFieldUserID), userID),
+					),
+					Pagination: database.Page[domain.UserTeamField]{OrderBy: byTeamID},
+				})
+				require.NoError(t, err)
+				got := map[string]bool{}
+				for _, team := range list.Items {
+					got[team.TeamID] = team.Personal
+				}
+				assert.Equal(t, want, got, "only the owner reads the team as their personal one (%s)", userID)
+			}
+		})
+
 		t.Run("filters_by_membership_status", func(t *testing.T) {
 			onRoster := make([]database.Filter[domain.UserTeamField], 0, len(domain.RosterMembershipStatuses))
 			for _, status := range domain.RosterMembershipStatuses {

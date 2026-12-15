@@ -28022,6 +28022,16 @@
           }
         }
       },
+      "team-role-name": {
+        "title": "TeamRoleName",
+        "type": "string",
+        "description": "A role on a team: `admin` manages the team and its roles and administers\nevery project the team holds, `editor` changes those projects, `viewer`\nreads them.\n",
+        "enum": [
+          "admin",
+          "editor",
+          "viewer"
+        ]
+      },
       "user-team": {
         "title": "UserTeam",
         "type": "object",
@@ -28030,6 +28040,7 @@
           "id",
           "name",
           "membership_status",
+          "personal",
           "created_at",
           "updated_at"
         ],
@@ -28050,6 +28061,14 @@
               "active",
               "inactive"
             ]
+          },
+          "personal": {
+            "type": "boolean",
+            "description": "Whether the team is the user's personal team: the team their first\nsign-in made for them, which holds what they create and claim. Only a\nplatform admin adds anyone else to it. It holds whatever the\nmembership's status.\n"
+          },
+          "role": {
+            "$ref": "#/components/schemas/team-role-name",
+            "description": "The role the user holds on this team, absent when they hold none. It\nis reported whatever the membership's status, so a client deciding\nwhat the user may do on the team also checks `membership_status`. Only\nthe team lists (`listUserTeams`, `listMyTeams`) carry it; the teams a\nuser read embeds with `expand: [\"teams\"]` leave it out.\n"
           },
           "created_at": {
             "type": "string",
@@ -30053,16 +30072,6 @@
               "code"
             ]
           }
-        ]
-      },
-      "team-role-name": {
-        "title": "TeamRoleName",
-        "type": "string",
-        "description": "A role on a team: `admin` manages the team and its roles and administers\nevery project the team holds, `editor` changes those projects, `viewer`\nreads them.\n",
-        "enum": [
-          "admin",
-          "editor",
-          "viewer"
         ]
       },
       "team-role": {

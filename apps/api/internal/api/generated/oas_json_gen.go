@@ -128923,6 +128923,39 @@ func (s *OptTeamRef) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes TeamRoleName as json.
+func (o OptTeamRoleName) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes TeamRoleName from json.
+func (o *OptTeamRoleName) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptTeamRoleName to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptTeamRoleName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptTeamRoleName) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes TeamRoleNotFoundDetails as json.
 func (o OptTeamRoleNotFoundDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -201976,6 +202009,16 @@ func (s *UserTeam) encodeFields(e *jx.Encoder) {
 		s.MembershipStatus.Encode(e)
 	}
 	{
+		e.FieldStart("personal")
+		e.Bool(s.Personal)
+	}
+	{
+		if s.Role.Set {
+			e.FieldStart("role")
+			s.Role.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
@@ -201985,12 +202028,14 @@ func (s *UserTeam) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserTeam = [5]string{
+var jsonFieldsNameOfUserTeam = [7]string{
 	0: "id",
 	1: "name",
 	2: "membership_status",
-	3: "created_at",
-	4: "updated_at",
+	3: "personal",
+	4: "role",
+	5: "created_at",
+	6: "updated_at",
 }
 
 // Decode decodes UserTeam from json.
@@ -202036,8 +202081,30 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"membership_status\"")
 			}
-		case "created_at":
+		case "personal":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.Personal = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"personal\"")
+			}
+		case "role":
+			if err := func() error {
+				s.Role.Reset()
+				if err := s.Role.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"role\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -202049,7 +202116,7 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "updated_at":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -202070,7 +202137,7 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b01101111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

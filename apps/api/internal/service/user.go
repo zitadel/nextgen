@@ -1039,9 +1039,20 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 		return nil, mapListError(err, "failed to list user teams from database")
 	}
 
-	if len(teams.Items) == 0 && !input.UserVerified {
-		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
-			return nil, err
+	if len(teams.Items) == 0 {
+		if !input.UserVerified {
+			if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		held, err := s.v2Pool.Statements().ListAuthzAssignments(ctx, input.ProjectID, domain.AuthzPrincipalTypeUser, input.UserID, false)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the user's team roles")
+		}
+		now := time.Now()
+		for _, team := range teams.Items {
+			team.Role = heldTeamRole(held, team.TeamID, now)
 		}
 	}
 
@@ -1049,6 +1060,19 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 		Items:         teams.Items,
 		NextPageToken: string(teams.NextCursor),
 	}, nil
+}
+
+// heldTeamRole is the strongest role held among held on the team teamID
+// (admin, then editor, then viewer), or "" when none is held there.
+func heldTeamRole(held []*domain.AuthzAssignment, teamID string, now time.Time) string {
+	for _, role := range []string{domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer} {
+		for _, a := range held {
+			if a.HoldsTeamRole(teamID, role, now) {
+				return role
+			}
+		}
+	}
+	return ""
 }
 
 // requireUser answers ErrUserNotFound for a user that does not exist. A list
