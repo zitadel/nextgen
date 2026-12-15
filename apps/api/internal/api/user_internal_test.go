@@ -14,7 +14,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
-	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // The membership gate on POST /users/query keys off this, so a field that reads
@@ -188,17 +187,17 @@ func TestGetUserPasswordState_RevokedRelease(t *testing.T) {
 	stmts.EXPECT().LookupResourceScopeInProject(gomock.Any(), domain.ResourceKindUser, "proj_1", "user_1").
 		Return(&domain.ResourceScope{ResourceID: "user_1", ResourceKind: domain.ResourceKindUser, ProjectID: "proj_1"}, nil)
 	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil)
-	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
-	stmts.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Deployment]{
-		Items: []*domain.Deployment{{ID: "dep_1", ProjectID: "proj_1", ReleaseID: "rel_1"}},
-	}, nil)
-	releases := servicemocks.NewMockReleaseService(ctrl)
-	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{ProjectID: "proj_1", ID: "rel_1", RevokedAt: new(time.Now())}, nil)
+	stmts.EXPECT().GetPrimaryRuntime(gomock.Any(), "proj_1").Return(
+		&domain.Project{ID: "proj_1"},
+		&domain.Deployment{ID: "dep_1", ProjectID: "proj_1", ReleaseID: "rel_1"},
+		&domain.Release{ProjectID: "proj_1", ID: "rel_1", RevokedAt: new(time.Now())},
+		nil,
+	)
 	db := service.NewPool(pool)
 	setAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	h := Handler{
 		pool:        db,
-		runtime:     service.NewRuntimeResolver(db, releases),
+		runtime:     service.NewRuntimeResolver(db),
 		userService: passwordStateUsers{setAt: setAt},
 	}
 	ctx := WithScopeContext(t.Context(), ScopeContext{
@@ -229,12 +228,11 @@ func TestUpdateMyPassword_JudgedByPrimaryDeployment(t *testing.T) {
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).AnyTimes()
-	stmts.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Deployment]{}, nil).AnyTimes()
+	stmts.EXPECT().GetPrimaryRuntime(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil, nil, nil).AnyTimes()
 	db := service.NewPool(pool)
 	h := Handler{
 		pool:        db,
-		runtime:     service.NewRuntimeResolver(db, servicemocks.NewMockReleaseService(ctrl)),
+		runtime:     service.NewRuntimeResolver(db),
 		userService: passwordStateUsers{},
 	}
 	origin, err := url.Parse("https://www.acme.example")
@@ -258,13 +256,12 @@ func TestGetMyPasswordState_ReadsPrimaryDeployment(t *testing.T) {
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).AnyTimes()
-	stmts.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Deployment]{}, nil).AnyTimes()
+	stmts.EXPECT().GetPrimaryRuntime(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil, nil, nil).AnyTimes()
 	db := service.NewPool(pool)
 	setAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	h := Handler{
 		pool:        db,
-		runtime:     service.NewRuntimeResolver(db, servicemocks.NewMockReleaseService(ctrl)),
+		runtime:     service.NewRuntimeResolver(db),
 		userService: passwordStateUsers{setAt: setAt},
 	}
 	origin, err := url.Parse("https://elsewhere.example")
