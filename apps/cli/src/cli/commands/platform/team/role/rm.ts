@@ -8,30 +8,20 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { RemoveCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import { PlatformTeams } from "@/cli/commands/signed-in";
 import { LAST_ADMIN_REFUSAL } from "./set";
 
 /**
- * `zitadel team role rm <team> <user>` — take a member's role on a team away.
- * They stay a member, which gives nothing on the team's projects (ADR 099
- * §2). The last active admin keeps admin while other members stay, and the
- * owner of a personal team keeps it unless a platform admin takes it.
- * Removing the role of a member who holds none changes nothing.
+ * Takes a member's role on a team away, as written for a connection;
+ * {@link PlatformTeamRoleRm} runs it on the platform, as you.
  */
-export default class TeamRoleRm extends Telemetered(
+class TeamRoleRm extends Telemetered(
   OnAProject(
     RemoveCommand(
       "Remove the role without the confirmation prompt. Required when non-interactive.",
     ),
   ),
 ) {
-  static override description = "Take a member's role on a team away; they stay a member.";
-  static override group = CommandGroups.usersAndAccess;
-  static override groupOrder = 3;
-
-  static override examples = [
-    "<%= config.bin %> team role rm Support alice@acme.com",
-    "<%= config.bin %> team role rm Support alice@acme.com --force",
-  ];
   static override args = {
     team: nonBlankArg({
       required: true,
@@ -52,7 +42,7 @@ export default class TeamRoleRm extends Telemetered(
   protected async preview({ args }: Admitted<typeof TeamRoleRm>): Promise<CommandResult> {
     return dryRunResult({
       verb: "remove",
-      topic: "team role",
+      topic: "platform team role",
       noun: "user",
       id: args.user,
       clause: `on team ${args.team}`,
@@ -76,7 +66,7 @@ export default class TeamRoleRm extends Telemetered(
       },
       prepare: async () => {
         const team = await (await this.service(TeamService)).get(args.team);
-        const user = await (await this.service(UserService)).get(args.user);
+        const user = await (await this.service(UserService)).member(args.user);
 
         return { team, user };
       },
@@ -93,7 +83,7 @@ export default class TeamRoleRm extends Telemetered(
             },
             {
               next: {
-                id: "team:role:set",
+                id: "platform:team:role:set",
                 args: { team: team.name, user: "<user>", role: "admin" },
               },
             },
@@ -112,4 +102,23 @@ export default class TeamRoleRm extends Telemetered(
       },
     });
   }
+}
+
+/**
+ * `zitadel platform team role rm <team> <user>` — take a member's role on one
+ * of the platform's teams away. They stay a member, which gives nothing on the
+ * team's projects (ADR 099 §2). The last active admin keeps admin while other
+ * members stay, and the owner of a personal team keeps it unless a platform
+ * admin takes it. Removing the role of a member who holds none changes
+ * nothing.
+ */
+export default class PlatformTeamRoleRm extends PlatformTeams(TeamRoleRm) {
+  static override description = "Take a member's role on a platform team away; they stay a member.";
+  static override group = CommandGroups.platformAccounts;
+  static override groupOrder = 2;
+
+  static override examples = [
+    "<%= config.bin %> platform team role rm Support alice@acme.com",
+    "<%= config.bin %> platform team role rm Support alice@acme.com --force",
+  ];
 }

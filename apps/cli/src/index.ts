@@ -37,6 +37,11 @@ import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
 import PlatformAdminList from "./cli/commands/platform/admin/list";
+import PlatformTeamMemberAdd from "./cli/commands/platform/team/member/add";
+import PlatformTeamMemberRm from "./cli/commands/platform/team/member/rm";
+import PlatformTeamRoleGet from "./cli/commands/platform/team/role/get";
+import PlatformTeamRoleRm from "./cli/commands/platform/team/role/rm";
+import PlatformTeamRoleSet from "./cli/commands/platform/team/role/set";
 import ProjectCreate from "./cli/commands/project/create";
 import ProjectUse from "./cli/commands/project/use";
 import PreviewList from "./cli/commands/preview/list";
@@ -53,9 +58,6 @@ import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
 import TeamMemberAdd from "./cli/commands/team/member/add";
 import TeamMemberRm from "./cli/commands/team/member/rm";
-import TeamRoleGet from "./cli/commands/team/role/get";
-import TeamRoleRm from "./cli/commands/team/role/rm";
-import TeamRoleSet from "./cli/commands/team/role/set";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
 import VariableList from "./cli/commands/variable/list";
@@ -123,6 +125,11 @@ export const WORKFLOW_COMMANDS = {
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
   "platform:admin:list": PlatformAdminList,
+  "platform:team:member:add": PlatformTeamMemberAdd,
+  "platform:team:member:rm": PlatformTeamMemberRm,
+  "platform:team:role:get": PlatformTeamRoleGet,
+  "platform:team:role:rm": PlatformTeamRoleRm,
+  "platform:team:role:set": PlatformTeamRoleSet,
   "project:create": ProjectCreate,
   "project:use": ProjectUse,
   "release:create": ReleaseCreate,
@@ -130,9 +137,6 @@ export const WORKFLOW_COMMANDS = {
   "settings:oauth:enable": SettingsOauthEnable,
   "team:member:add": TeamMemberAdd,
   "team:member:rm": TeamMemberRm,
-  "team:role:get": TeamRoleGet,
-  "team:role:set": TeamRoleSet,
-  "team:role:rm": TeamRoleRm,
   "variable:set": VariableSet,
   "variable:get": VariableGet,
   "variable:list": VariableList,

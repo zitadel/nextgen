@@ -1,13 +1,18 @@
 import { type ApiOperation, operations } from "@zitadel/api/generated/operations";
 import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { Paging } from "@zitadel/api/runtime/paging";
-import { platformPath } from "@zitadel/api/runtime/platform";
 import { distance } from "fastest-levenshtein";
 
 import { ApiService } from "@/lib/backend/api-service";
 import { connectionOf, responseFailure } from "@/lib/backend/client";
 import { InvalidError } from "@/lib/backend/errors";
 import { request as fetchWithPolicy } from "@/lib/backend/transport";
+
+/**
+ * The platform's own operations that take a bearer and read its people,
+ * which only a platform admin, never a project secret, may call (ADR 098).
+ */
+const PLATFORM_PEOPLE: ReadonlySet<string> = new Set(["listPlatformAdmins"]);
 
 export type { ApiOperation };
 
@@ -211,6 +216,34 @@ export class Operation {
   }
 
   /**
+   * Whether only a person signed in may call it: a person's own operation,
+   * one the platform runs in place of a project's (ADR 101), or one that
+   * reads the platform's people. A project secret is none of these, but
+   * `search` still takes one: it searches the secret's own project.
+   *
+   * @returns Whether it is called as you.
+   */
+  get asYou(): boolean {
+    return (
+      this.auth === "person" ||
+      (this.auth === "secret" && (this.record.platformOf !== null || PLATFORM_PEOPLE.has(this.id)))
+    );
+  }
+
+  /**
+   * The platform's own operation for this project operation, under
+   * `/platform` (ADR 101), when the platform has one.
+   *
+   * @returns The platform's operation, or undefined.
+   */
+  get onThePlatform(): Operation | undefined {
+    const record = operations.find(({ platformOf }) => {
+      return platformOf === this.id;
+    });
+    return record === undefined ? undefined : Operation.of(record);
+  }
+
+  /**
    * Every operation of one tag, and those whose id, path, summary or tag
    * contains a filter, both in any case.
    *
@@ -301,8 +334,7 @@ export class Operation {
 
   /**
    * The URL a request for this operation goes to on `server`: the API under its
-   * prefix there, then the path the request filled in, on the platform's own
-   * path (`/platform/...`) when it names the platform project.
+   * prefix there, then the path the request filled in.
    *
    * @param server - The server's URL.
    * @param request - The request.
@@ -315,7 +347,7 @@ export class Operation {
       }),
     );
     const search = query.size > 0 ? `?${query}` : "";
-    return `${apiBaseUrl(server)}${platformPath(request.path)}${search}`;
+    return `${apiBaseUrl(server)}${request.path}${search}`;
   }
 
   /**

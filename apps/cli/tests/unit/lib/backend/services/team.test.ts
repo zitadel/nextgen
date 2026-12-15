@@ -162,16 +162,16 @@ describe("TeamService.removeMember", () => {
     ).resolves.toEqual({ outcome: "removed" });
   });
 
-  it("answers last-owner when the server keeps the project's last owner", async ({
-    server,
-    client,
-  }) => {
-    answering(server, "deleteTeamMembership", refusal(409, "proj.last_owner"));
+  it.for(["proj.last_owner", "team.last_admin"])(
+    "answers last-admin when the server keeps the team's last admin (%s)",
+    async (code, { server, client }) => {
+      answering(server, "deleteTeamMembership", refusal(409, code));
 
-    await expect(
-      new TeamService(client, "proj_1").removeMember("team_1", "user_1"),
-    ).resolves.toEqual({ outcome: "last-owner" });
-  });
+      await expect(
+        new TeamService(client, "proj_1").removeMember("team_1", "user_1"),
+      ).resolves.toEqual({ outcome: "last-admin" });
+    },
+  );
 
   it("fails as the plain conflict it was for any other conflict", async ({ server, client }) => {
     answering(server, "deleteTeamMembership", refusal(409, "team.some_other"));

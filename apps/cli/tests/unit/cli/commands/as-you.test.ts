@@ -146,6 +146,309 @@ describe("platform admin list", () => {
   });
 });
 
+describe("platform team role get", () => {
+  it("reads a platform team member's role on /platform as you, naming no project", async ({
+    server,
+    dir,
+  }) => {
+    await signInAt(dir, "person_signed_in");
+    const arrived: string[] = [];
+    server.use(
+      http.get(`${SERVER}/api/v1/platform/teams/team_1`, ({ request }) => {
+        arrived.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+        return HttpResponse.json({ id: "team_1", name: "Support", status: "active" });
+      }),
+      http.get(`${SERVER}/api/v1/platform/users/user_1`, ({ request }) => {
+        arrived.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+        return HttpResponse.json({ id: "user_1", identifier: "ada@example.com", attributes: {} });
+      }),
+      http.get(`${SERVER}/api/v1/platform/teams/team_1/memberships/user_1/role`, ({ request }) => {
+        arrived.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`);
+        return HttpResponse.json({
+          team_id: "team_1",
+          user_id: "user_1",
+          role: "admin",
+          role_assignment_id: "asgn_1",
+          created_at: "2026-12-12T00:00:00.000Z",
+        });
+      }),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "get",
+      "team_1",
+      "user_1",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode, res.stdout).toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({ data: { role: "admin" } });
+    expect(arrived).toEqual([
+      "/api/v1/platform/teams/team_1 Bearer person_signed_in",
+      "/api/v1/platform/users/user_1 Bearer person_signed_in",
+      "/api/v1/platform/teams/team_1/memberships/user_1/role Bearer person_signed_in",
+    ]);
+  });
+
+  it("sets a role as a team admin who may not read the platform's users", async ({
+    server,
+    dir,
+  }) => {
+    await signInAt(dir, "team_admin");
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(`${SERVER}/api/v1/platform/teams/team_1`, () => {
+        return HttpResponse.json({ id: "team_1", name: "Support", status: "active" });
+      }),
+      http.get(`${SERVER}/api/v1/platform/users/user_1`, () => {
+        return HttpResponse.json({ code: "authz.denied", message: "not allowed" }, { status: 403 });
+      }),
+      http.put(
+        `${SERVER}/api/v1/platform/teams/team_1/memberships/user_1/role`,
+        async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({
+            team_id: "team_1",
+            user_id: "user_1",
+            role: "editor",
+            role_assignment_id: "asgn_1",
+            created_at: "2026-12-12T00:00:00.000Z",
+          });
+        },
+      ),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "set",
+      "team_1",
+      "user_1",
+      "editor",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode, res.stdout).toBe(0);
+    expect(bodies).toEqual([{ role: "editor" }]);
+  });
+
+  it("takes no --project, since the platform is no project", async ({ dir }) => {
+    await signInAt(dir, "person_signed_in");
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "get",
+      "team_1",
+      "user_1",
+      "--project",
+      "proj_other",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode).not.toBe(0);
+  });
+});
+
+/**
+ * Answers the reads every `platform team role` command makes first: team
+ * `team_1`, named Support, and its member `user_1`.
+ *
+ * @param server - The test's mock server.
+ */
+function aPlatformTeamMember(server: SetupServer): void {
+  server.use(
+    http.get(`${SERVER}/api/v1/platform/teams/team_1`, () => {
+      return HttpResponse.json({ id: "team_1", name: "Support", status: "active" });
+    }),
+    http.get(`${SERVER}/api/v1/platform/users/user_1`, () => {
+      return HttpResponse.json({ id: "user_1", identifier: "ada@example.com", attributes: {} });
+    }),
+  );
+}
+
+/** The path of user_1's role on team_1, on the platform. */
+const PLATFORM_ROLE = `${SERVER}/api/v1/platform/teams/team_1/memberships/user_1/role`;
+
+describe("platform team role set", () => {
+  it("refuses a role that is not admin, editor or viewer before connecting", async ({ dir }) => {
+    await signInAt(dir, "person_signed_in");
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "set",
+      "team_1",
+      "user_1",
+      "owner",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode).not.toBe(0);
+  });
+
+  it.for([
+    ["proj.last_owner", "the team would hold a project without an admin"],
+    ["team.last_admin", "the team would be left without an admin"],
+  ] as const)(
+    "refuses taking admin from the team's last admin (%s)",
+    async ([code, message], { server, dir }) => {
+      await signInAt(dir, "person_signed_in");
+      aPlatformTeamMember(server);
+      server.use(
+        http.put(PLATFORM_ROLE, () => HttpResponse.json({ code, message }, { status: 409 })),
+      );
+
+      const res = await run(dir, [
+        "platform",
+        "team",
+        "role",
+        "set",
+        "team_1",
+        "user_1",
+        "viewer",
+        "--server",
+        SERVER,
+      ]);
+
+      expect(res).toFailWith("E_CONFLICT");
+      expect(res).toExplainExactly("ada@example.com is the last admin of team Support");
+      // A platform command chooses no environment, so the scope's --server is
+      // not put back on it.
+      expect(res).toSuggestOnly(`platform team role set Support '<user>' admin --cwd ${dir}`);
+    },
+  );
+
+  it("refuses a user who is not a member, naming how to add them", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aPlatformTeamMember(server);
+    server.use(
+      http.put(PLATFORM_ROLE, () =>
+        HttpResponse.json(
+          { code: "team.member_not_found", message: "the user is not an active member" },
+          { status: 404 },
+        ),
+      ),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "set",
+      "team_1",
+      "user_1",
+      "editor",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res).toFailWith("E_NOT_FOUND");
+    expect(res.stdout).toContain("platform team member add");
+  });
+});
+
+describe("platform team role get, for a member who holds none", () => {
+  it("reads them as none, not as a failure", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aPlatformTeamMember(server);
+    server.use(
+      http.get(PLATFORM_ROLE, () =>
+        HttpResponse.json(
+          { code: "team.role_not_found", message: "the user holds no role on the team" },
+          { status: 404 },
+        ),
+      ),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "get",
+      "team_1",
+      "user_1",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode, res.stdout).toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({ data: { role: null } });
+  });
+});
+
+describe("platform team role rm", () => {
+  it("takes the role away on /platform and says so", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aPlatformTeamMember(server);
+    const deleted: string[] = [];
+    server.use(
+      http.delete(PLATFORM_ROLE, ({ request }) => {
+        deleted.push(request.method);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "role",
+      "rm",
+      "team_1",
+      "user_1",
+      "--force",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res.exitCode, res.stdout).toBe(0);
+    expect(deleted).toEqual(["DELETE"]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      data: { title: "Removed the role of ada@example.com on team Support", deleted: true },
+    });
+  });
+});
+
+describe("platform team member rm, for the team's last admin", () => {
+  it("is refused, suggesting to make another member the admin", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aPlatformTeamMember(server);
+    server.use(
+      http.delete(`${SERVER}/api/v1/platform/teams/team_1/memberships/user_1`, () =>
+        HttpResponse.json(
+          { code: "team.last_admin", message: "the team would be left without an admin" },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    const res = await run(dir, [
+      "platform",
+      "team",
+      "member",
+      "rm",
+      "team_1",
+      "user_1",
+      "--force",
+      "--server",
+      SERVER,
+    ]);
+
+    expect(res).toFailWith("E_CONFLICT");
+    expect(res).toSuggestOnly(`platform team role set Support '<user>' admin --cwd ${dir}`);
+  });
+});
+
 describe("ZITADEL_TOKEN", () => {
   it("acts as you without a sign-in", async ({ server, dir }) => {
     const credentials = platformAdmins(server);
@@ -320,79 +623,5 @@ describe("zitadel project use", () => {
     expect(res.exitCode).toBe(0);
     expect(chosen).toEqual([]);
     expect(folder).toEqual(["Bearer sk_proj_folder_full"]);
-  });
-});
-
-describe("a project secret for another project", () => {
-  /**
-   * Links the folder to `proj_folder` with a secret for `proj_other`.
-   *
-   * @param dir - The folder.
-   */
-  async function aSecretForAnotherProject(dir: string): Promise<void> {
-    await mkdir(join(dir, ".zitadel"), { recursive: true });
-    await writeFile(
-      join(dir, ".zitadel/secret"),
-      JSON.stringify({
-        project_id: "proj_folder",
-        project_secret: "zsk_proj_other.eyJhbGc.a.b.c.d",
-        preview_secret: "sk_proj_folder_preview",
-        primary_origins: [],
-        preview_origins: [],
-        created_at: "2026-01-01T00:00:00Z",
-      }),
-    );
-  }
-
-  it("is never sent there by a change, even with someone signed in", async ({ dir }) => {
-    await aSecretForAnotherProject(dir);
-    await signInAt(dir, "person_signed_in");
-
-    const res = await run(dir, ["user", "delete", "user_1", "--force", "--server", SERVER], {
-      ZITADEL_TOKEN: "zpat_given",
-    });
-
-    expect(res.exitCode).not.toBe(0);
-    expect(parseJson(res.stdout)).toMatchObject({
-      code: "E_CREDENTIAL_MISSING",
-      message: "The project secret here is for proj_other, not proj_folder",
-    });
-  });
-
-  it("is never sent there by a command that takes no --project", async ({ dir }) => {
-    await aSecretForAnotherProject(dir);
-
-    const res = await run(dir, ["origin", "list", "--server", SERVER]);
-
-    expect(res.exitCode).not.toBe(0);
-    expect(parseJson(res.stdout)).toMatchObject({
-      code: "E_CREDENTIAL_MISSING",
-      message: "The project secret here is for proj_other, not proj_folder",
-    });
-  });
-
-  it("is never sent there, and the run says whose it is", async ({ server, dir }) => {
-    await mkdir(join(dir, ".zitadel"), { recursive: true });
-    await writeFile(
-      join(dir, ".zitadel/secret"),
-      JSON.stringify({
-        project_id: "proj_folder",
-        project_secret: "zsk_proj_other.eyJhbGc.a.b.c.d",
-        preview_secret: "sk_proj_folder_preview",
-        primary_origins: [],
-        preview_origins: [],
-        created_at: "2026-01-01T00:00:00Z",
-      }),
-    );
-    const credentials = projectUsers(server, "proj_folder");
-
-    const res = await run(dir, ["user", "list", "--server", SERVER]);
-
-    expect(res.exitCode).not.toBe(0);
-    expect(credentials).toEqual([]);
-    expect(parseJson(res.stdout)).toMatchObject({
-      code: "E_CREDENTIAL_MISSING",
-      message: expect.stringContaining("The project secret here is for proj_other"),
-    });
   });
 });

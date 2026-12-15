@@ -78,11 +78,10 @@ func NewApiClient(
 	origin string,
 ) (*ApiClient, error) {
 	securitySource := &FakeSecuritySource{}
-	// The platform project's operations go to /platform, as api.New's own
-	// client sends them.
+	// The platform project's operations go to /platform (platformPaths).
 	c, err := api.New(origin, securitySource,
 		//egress:allow integration-test client talking to the server under test
-		api.WithClient(api.PlatformClient(&http.Client{Transport: browserTransport{source: securitySource}})))
+		api.WithClient(platformPaths(&http.Client{Transport: browserTransport{source: securitySource}})))
 	if err != nil {
 		return nil, err
 	}

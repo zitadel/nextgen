@@ -1,5 +1,5 @@
 import { TeamService, UserService } from "@/lib/backend";
-import { CommandGroups } from "@/cli/commands/groups";
+import { type CommandGroup, CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { deletedData } from "@/cli/core/envelope";
@@ -8,16 +8,30 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { RemoveCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { TeamFamily } from "@/cli/commands/team/family";
 
 /**
- * How removing the last active member of a team that owns a project is
- * refused: the project would be left without an owner, so another member
- * joins the team first.
+ * How removing a team's last active admin while other members stay is
+ * refused: every team keeps an admin, so another member becomes one first.
  */
-const LAST_OWNER_REFUSAL = {
+const LAST_ADMIN_REFUSAL = {
   code: "E_CONFLICT",
-  message: "{user} is the last member of team {team}, which owns a project",
-  hint: "Add another member to the team first, then remove {user}.",
+  message: "{user} is the last admin of team {team}",
+  hint: "Make another member the team's admin first, then remove {user}.",
+  details: {
+    team_id: "{teamId}",
+    user_id: "{userId}",
+  },
+} as const satisfies Refusal;
+
+/**
+ * {@link LAST_ADMIN_REFUSAL} for one of the platform's teams, the only teams
+ * that hold roles, with the command that makes another member the admin.
+ */
+const PLATFORM_LAST_ADMIN_REFUSAL = {
+  code: "E_CONFLICT",
+  message: "{user} is the last admin of team {team}",
+  hint: "Make another member the team's admin first, then remove {user}.",
   next: ["{next}"],
   details: {
     team_id: "{teamId}",
@@ -43,7 +57,7 @@ export default class TeamMemberRm extends Telemetered(
   ),
 ) {
   static override description = "Remove a member from a team.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group: CommandGroup = CommandGroups.usersAndAccess;
   static override groupOrder = 2;
 
   static override examples = [
@@ -62,6 +76,12 @@ export default class TeamMemberRm extends Telemetered(
   };
 
   /**
+   * Whose teams the command acts on: a project's (`team …`), or the
+   * platform's (`platform team …`), which the platform's command sets.
+   */
+  protected readonly family: TeamFamily = "team";
+
+  /**
    * Says which user would leave which team, without connecting or removing them.
    *
    * @param input - The flags and arguments of the run.
@@ -70,7 +90,7 @@ export default class TeamMemberRm extends Telemetered(
   protected async preview({ args }: Admitted<typeof TeamMemberRm>): Promise<CommandResult> {
     return dryRunResult({
       verb: "remove",
-      topic: "team member",
+      topic: `${this.family} member`,
       noun: "user",
       id: args.user,
       clause: `from team ${args.team}`,
@@ -95,28 +115,38 @@ export default class TeamMemberRm extends Telemetered(
       },
       prepare: async () => {
         const team = await (await this.service(TeamService)).get(args.team);
-        const user = await (await this.service(UserService)).get(args.user);
+        const user = await (await this.service(UserService)).member(args.user);
 
         return { team, user };
       },
       apply: async (_consent, { team, user }) => {
         const removal = await (await this.service(TeamService)).removeMember(team.id, user.id);
-        if (removal.outcome === "last-owner") {
-          throw refusalError(
-            LAST_OWNER_REFUSAL,
-            {
-              user: user.identifier ?? user.id,
-              team: team.name,
-              teamId: team.id,
-              userId: user.id,
-            },
-            {
-              next: {
-                id: "team:member:add",
-                args: { team: team.name, user: "<user>" },
+        if (removal.outcome === "last-admin") {
+          // Only the platform's teams hold roles, so only there does a
+          // command make another member the admin.
+          if (this.family === "platform team") {
+            throw refusalError(
+              PLATFORM_LAST_ADMIN_REFUSAL,
+              {
+                user: user.identifier ?? user.id,
+                team: team.name,
+                teamId: team.id,
+                userId: user.id,
               },
-            },
-          );
+              {
+                next: {
+                  id: "platform:team:role:set",
+                  args: { team: team.name, user: "<user>", role: "admin" },
+                },
+              },
+            );
+          }
+          throw refusalError(LAST_ADMIN_REFUSAL, {
+            user: user.identifier ?? user.id,
+            team: team.name,
+            teamId: team.id,
+            userId: user.id,
+          });
         }
         const title = `Removed ${escapeControlCharacters(user.identifier ?? user.id)} from team ${escapeControlCharacters(team.name)}`;
 

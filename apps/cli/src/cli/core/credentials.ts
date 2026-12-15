@@ -17,14 +17,6 @@ export const CREDENTIALS = {
 export type CredentialKind = keyof typeof CREDENTIALS;
 
 /**
- * The project a person signed in with `zitadel login` acts on when nothing
- * names one: their home project, the platform project their account lives in
- * (`domain.PlatformProjectID` on the server). The server signs people in to
- * the platform with OAuth only where the platform project has this id.
- */
-export const HOME_PROJECT_ID = "proj_platform";
-
-/**
  * The variable a person's token is read from, ahead of the sign-in
  * `zitadel login` keeps: a personal access token, for a CI job or an agent
  * with no person to sign in. It is read from the process environment alone,
@@ -32,18 +24,6 @@ export const HOME_PROJECT_ID = "proj_platform";
  * not the project's.
  */
 const PERSON_TOKEN_VARIABLE = "ZITADEL_TOKEN";
-
-/**
- * The project a project secret is for, as its prefix names it:
- * `zsk_<project>.<jwe>`.
- *
- * @param secret - The secret.
- * @returns The project's id, or undefined when the secret names none.
- */
-export function projectOfSecret(secret: string): string | undefined {
-  const named = /^zsk_(proj_[A-Za-z0-9_-]{1,64})\.[^.]/.exec(secret);
-  return named?.[1];
-}
 
 /**
  * Where a server may come from for `ZITADEL_TOKEN` to be sent to it: named on

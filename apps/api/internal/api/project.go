@@ -171,9 +171,9 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 		Order:         string(params.Order.Value),
 		Limit:         int(params.Limit.Value),
 		PageToken:     string(params.PageToken.Value),
-	}
-	if params.ExcludePlatform.Value {
-		req.ExcludeProjectID = domain.ReservedPlatformProjectID(h.platformProjectID)
+		// The platform is no project a person acts on: it has its own tree,
+		// /platform, and is never listed (ADR 101).
+		ExcludeProjectID: domain.ReservedPlatformProjectID(h.platformProjectID),
 	}
 	var listed *service.ListProjectsResponse
 	if operator {

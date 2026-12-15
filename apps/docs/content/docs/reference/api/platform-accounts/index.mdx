@@ -1,0 +1,13 @@
+---
+title: Platform accounts
+description: Read, set and take away a member's role on one of the platform's teams.
+---
+
+A member of one of the platform's teams holds `admin`, `editor` or `viewer` on
+it, and that role holds on every project the team holds. Team roles are the
+platform's alone: a team of a customer project is one of that project's
+tenants and holds none, so these operations have no `/projects/{project_id}`
+path. The platform's users, teams and sessions are otherwise the project
+operations, served under `/platform`.
+
+<Operations />

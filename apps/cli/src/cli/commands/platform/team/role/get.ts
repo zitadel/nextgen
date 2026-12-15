@@ -6,21 +6,13 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { ReadCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import { PlatformTeams } from "@/cli/commands/signed-in";
 
 /**
- * `zitadel team role get <team> <user>` — show the role a member holds on a
- * team: `admin`, `editor`, `viewer`, or none. Membership alone gives nothing
- * (ADR 099 §2), so a member without a role reads as `none`.
+ * Reads a member's role on a team, as written for a connection;
+ * {@link PlatformTeamRoleGet} runs it on the platform, as you.
  */
-export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
-  static override description = "Show the role a member holds on a team.";
-  static override group = CommandGroups.usersAndAccess;
-  static override groupOrder = 3;
-
-  static override examples = [
-    "<%= config.bin %> team role get Support alice@acme.com",
-    "<%= config.bin %> team role get Platform alice@acme.com --project proj_platform --json",
-  ];
+class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
   static override args = {
     team: nonBlankArg({
       required: true,
@@ -50,7 +42,7 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
   protected async execute({ args, flags }: Admitted<typeof TeamRoleGet>): Promise<CommandResult> {
     const teamService = await this.service(TeamService);
     const team = await teamService.get(args.team);
-    const user = await (await this.service(UserService)).get(args.user);
+    const user = await (await this.service(UserService)).member(args.user);
     const held = await teamService.getRole(team.id, user.id);
 
     const record = {
@@ -68,6 +60,7 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
         : `${who} is ${held.role} on team ${where}`;
     const view = this.viewRecord(record, flags.fields, []);
 
+    const setArgs = { team: team.name, user: user.identifier ?? user.id, role: "<role>" } as const;
     return {
       status: "ok",
       data: view.data,
@@ -82,17 +75,26 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
         }).split("\n"),
       },
       ...(held === undefined
-        ? {
-            next: {
-              commands: [
-                this.suggest({
-                  id: "team:role:set",
-                  args: { team: team.name, user: user.identifier ?? user.id, role: "<role>" },
-                }),
-              ],
-            },
-          }
+        ? { next: { commands: [this.suggest({ id: "platform:team:role:set", args: setArgs })] } }
         : {}),
     };
   }
+}
+
+/**
+ * `zitadel platform team role get <team> <user>` — show the role a member
+ * holds on one of the platform's teams: `admin`, `editor`, `viewer`, or none.
+ * Membership alone gives nothing (ADR 099 §2), so a member without a role
+ * reads as `none`. Team roles are the platform's: a team of a customer
+ * project is one of its tenants and holds none.
+ */
+export default class PlatformTeamRoleGet extends PlatformTeams(TeamRoleGet) {
+  static override description = "Show the role a member holds on a platform team.";
+  static override group = CommandGroups.platformAccounts;
+  static override groupOrder = 2;
+
+  static override examples = [
+    "<%= config.bin %> platform team role get Support alice@acme.com",
+    "<%= config.bin %> platform team role get Support alice@acme.com --json",
+  ];
 }

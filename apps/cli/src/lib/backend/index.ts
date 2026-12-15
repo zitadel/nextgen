@@ -12,6 +12,7 @@
 export {
   createZitadelClient,
   isCancelled,
+  onThePlatform,
   type OperationName,
   pagedFunctions,
   responseFailure,

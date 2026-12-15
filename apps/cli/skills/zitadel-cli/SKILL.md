@@ -175,10 +175,8 @@ connected to it always reads the ones that match the server.
   in it).
 - **Acting as the person signed in.** Every resource command, `api` and the
   `team` commands take `--project <id>`. They send the folder's
-  `ZITADEL_PROJECT_SECRET` only to the folder's own project. A
-  `zsk_<project>.…` secret is never sent to another project than the one it
-  names, by any command: the run fails with `E_CREDENTIAL_MISSING` naming
-  both projects. Anywhere else they act as the
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else
+  they act as the
   person: with `ZITADEL_TOKEN` (a personal access token) when it is set, else
   with the sign-in `zitadel login` kept for that server. `ZITADEL_TOKEN` goes
   only to a server `--server`, the process environment or `zitadel project
@@ -186,8 +184,9 @@ connected to it always reads the ones that match the server.
   uses the sign-in kept for that server, and fails with
   `E_CREDENTIAL_MISSING` when there is none. The project is the one `--project` names, else the
   folder's, else the one `zitadel project use` chose; where none is named the
-  run fails with `E_VALIDATION`, and it never falls back to the platform
-  project: pass `--project proj_platform` to act on it on purpose. A change
+  run fails with `E_VALIDATION`, and it never falls back to the platform:
+  the platform is no project, and its own users, teams and sessions are the
+  `zitadel platform …` commands. A change
   (create, update, delete, or an `api` operation that is not a read) acts as
   the person only on a project `--project` or `zitadel project use` names: a
   folder that names its project asks for its secret as before. Where nothing
@@ -306,17 +305,20 @@ connected to it always reads the ones that match the server.
     `E_CONFLICT`: add another member with `team member add` (in
     `next_commands`), then retry.
   - A team's members are read with `user list --filter team_id=equals:<team_id>`.
-- **Team roles.** Membership alone gives nothing on a team's projects: a member
-  holds `admin`, `editor` or `viewer` on the team, and that role holds on every
-  project the team holds. `zitadel team role get <team> <user>` shows it
-  (`data.role` is `null` when they hold none), `team role set <team> <user>
-  <role>` gives one in place of the old, and `team role rm <team> <user>` takes
-  it away (`--force` when non-interactive; they stay a member). The user must
-  be an active member: add them with `team member add` first, else `set` fails
-  with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from the last
-  admin of a team that holds a project fails with `E_CONFLICT`: make another
-  member `admin` first. Platform teams live in the platform project: pass
-  `--project proj_platform`.
+- **Team roles.** Only the platform's teams hold roles: a team of a customer
+  project is one of that project's tenants and holds none. Membership alone
+  gives nothing on a platform team's projects: a member holds `admin`,
+  `editor` or `viewer` on the team, and that role holds on every project the
+  team holds. `zitadel platform team role get <team> <user>` shows it
+  (`data.role` is `null` when they hold none), `platform team role set <team>
+  <user> <role>` gives one in place of the old, and `platform team role rm
+  <team> <user>` takes it away (`--force` when non-interactive; they stay a
+  member). They run as the person, with no `--project`. The user must be an
+  active member: add them with `platform team member add` first, else `set`
+  fails with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from
+  the last admin of a team fails with `E_CONFLICT`: make another member
+  `admin` first. The platform's teams take members with `zitadel platform
+  team member add|rm`.
 - **Platform admins.** `zitadel platform admin list` lists the deployment's
   platform admins, the root account first, as the person signed in; only a
   platform admin may (`E_AUTH` otherwise). Making or ending one takes a
@@ -391,11 +393,14 @@ connected to it always reads the ones that match the server.
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. One that reads the person
-  who calls it (`auth` `person` in `api ls`, such as `getMyUser`) goes as the
-  person signed in at the server, and fails with `E_CREDENTIAL_MISSING` when
-  nobody is: a project secret is no person. `--project` is refused for such
-  an operation; for one that needs no credential it fills the `project_id`.
+  cookie authenticates is refused with `E_VALIDATION`. The platform's own
+  operations (path `/platform/…`, such as `getMyPlatformUser` or
+  `queryPlatformUsers`) go as the person signed in at the server, and fail
+  with `E_CREDENTIAL_MISSING` when nobody is: a project secret is no person,
+  and none is ever sent to `/platform`. `--project` is refused for them. A
+  project's own signed-in-user read (`getMyUser`) is refused for you with a
+  hint to the platform's (`getMyPlatformUser`). For an operation that needs
+  no credential `--project` fills the `project_id`.
   Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.

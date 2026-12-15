@@ -187,7 +187,7 @@ export default class ProjectUse extends Telemetered(Promptable(PersonChangeComma
    */
   private async pick(server: string): Promise<string> {
     const client = await this.yourClient();
-    const listed = (await client.listMyProjects({ exclude_platform: true, limit: 100 })).projects;
+    const listed = (await client.listMyProjects({ limit: 100 })).projects;
     if (listed.length === 0) {
       throw refusalError(NO_PROJECTS_REFUSAL, { server });
     }

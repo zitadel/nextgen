@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
-import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import type { ConnectedZitadel } from "@zitadel/testing/playwright";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
@@ -60,9 +59,7 @@ export async function claimProject(zitadel: ConnectedZitadel, page: Page): Promi
   // the console's session, which belongs to the platform project.
   const browser = createZitadelApi(new ZitadelClient({ baseUrl }));
   const headers = { origin, cookie: `${session.name}=${session.value}` };
-  const { csrf_token } = await withErrorBody(
-    browser.getMySessionCsrfToken(PLATFORM_PROJECT_ID, { headers }),
-  );
+  const { csrf_token } = await withErrorBody(browser.getMyPlatformSessionCsrfToken({ headers }));
   await withErrorBody(
     browser.completeProjectClaim(
       projectId,

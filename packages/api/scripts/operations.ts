@@ -2,7 +2,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isPlatformTwin } from "./project-family.ts";
 import { loadSpec } from "./spec.ts";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,6 +32,7 @@ type Operation = {
   "x-zitadel-returns-secret"?: unknown;
   "x-zitadel-cookie"?: unknown;
   "x-zitadel-self"?: unknown;
+  "x-zitadel-platform-of"?: unknown;
 };
 type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[number], Operation>>;
 
@@ -46,15 +46,12 @@ type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[n
 export async function writeOperations(): Promise<void> {
   const paths = ((await loadSpec()) as { paths?: Record<string, PathItem> }).paths ?? {};
 
-  // The client's operations are the project family's (project-family.ts).
-  const operations = Object.entries(paths)
-    .filter(([, item]) => !isPlatformTwin(item))
-    .flatMap(([path, item]) =>
-      METHODS.flatMap((method) => {
-        const operation = item[method];
-        return operation ? [operationOf(path, method, item, operation)] : [];
-      }),
-    );
+  const operations = Object.entries(paths).flatMap(([path, item]) =>
+    METHODS.flatMap((method) => {
+      const operation = item[method];
+      return operation ? [operationOf(path, method, item, operation)] : [];
+    }),
+  );
   await writeFile(output, source(operations));
   await writeFile(pagingOutput, pagingSource(operations, await readFile(endpointsOutput, "utf8")));
 }
@@ -92,6 +89,10 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     plane: plane(operation),
     returnsSecret: operation["x-zitadel-returns-secret"] === true,
     cookie: cookie(parameters, operation),
+    platformOf:
+      typeof operation["x-zitadel-platform-of"] === "string"
+        ? operation["x-zitadel-platform-of"]
+        : null,
   };
 }
 
@@ -359,6 +360,12 @@ export type ApiOperation = Readonly<{
    * one \`x-zitadel-cookie\` names, or \`null\` when it reads none.
    */
   cookie: string | null;
+  /**
+   * The project operation this is the platform's own of, the same request on
+   * \`/platform\` (\`x-zitadel-platform-of\`): \`queryUsers\` for
+   * \`queryPlatformUsers\`. \`null\` for every other operation.
+   */
+  platformOf: string | null;
 }>;
 
 /** Every operation of the API, in the order the spec declares them. */

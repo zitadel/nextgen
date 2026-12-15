@@ -13,7 +13,6 @@ import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
 import { Runtime } from "@/lib/runtime";
 import { CliPackage } from "@/lib/upgrade";
-import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 
 const LOCAL_SERVER_IMAGE_NAME = "ghcr.io/zitadel/nextgen";
 const DEFAULT_LOCAL_SERVER_IMAGE = `${LOCAL_SERVER_IMAGE_NAME}:latest`;
@@ -29,11 +28,14 @@ export const CONTAINER_DATA_DIR = "/var/lib/zitadel/nextgen-data";
 export const CONTAINER_HTTP_PORT = 8080;
 
 /**
- * The well-known id of a deployment's platform project (`domain.PlatformProjectID`,
- * `internal/domain/project.go`). A CLI-managed local server bootstraps it, which
- * is what gives the developer a team to own their projects with.
+ * The well-known id of a deployment's platform project inside the server
+ * (`domain.PlatformProjectID`, `internal/domain/project.go`), as the server's
+ * own files name it: its bootstrap user document, its console runtime
+ * document and `NEXTGEN_PLATFORM_PROJECT_ID`. A CLI-managed local server
+ * bootstraps it, which is what gives the developer a team to own their
+ * projects with. The API never takes it: the platform is `/platform`.
  */
-export { PLATFORM_PROJECT_ID };
+export const PLATFORM_PROJECT_ID = "proj_platform";
 
 /**
  * The platform project's browser-safe key, read from the console runtime
