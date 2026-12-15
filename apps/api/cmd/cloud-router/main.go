@@ -216,7 +216,7 @@ func load(path, services string) (*Router, error) {
 // parseServices reads ROUTER_SERVICES: name=URL pairs, comma-separated.
 func parseServices(value string) (map[string]*url.URL, error) {
 	upstreams := map[string]*url.URL{}
-	for _, pair := range strings.Split(value, ",") {
+	for pair := range strings.SplitSeq(value, ",") {
 		pair = strings.TrimSpace(pair)
 		if pair == "" {
 			continue
@@ -306,6 +306,9 @@ func (r *Router) proxy(target *url.URL) http.Handler {
 	return &httputil.ReverseProxy{
 		// A client span per request to a service, whose context the
 		// request carries on as traceparent.
+		// The targets are the sidecars ROUTER_SERVICES names, never a URL
+		// a request supplies.
+		//egress:allow operator-configured upstreams on localhost, not user-injectable (ADR 061)
 		Transport: otelhttp.NewTransport(http.DefaultTransport),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
