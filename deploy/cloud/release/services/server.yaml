@@ -54,6 +54,10 @@ spec:
               value: ${URL}
             - name: NEXTGEN_SERVER_CONSOLE_ORIGINS
               value: ${URL}
+            # The load balancer appends "<client>, <balancer>" to
+            # X-Forwarded-For; whatever comes before is the client's to choose.
+            - name: NEXTGEN_SERVER_TRUSTED_PROXY_HOPS
+              value: "2"
             # No collector: spans and metrics go to Google straight away.
             - name: NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE
               value: google
