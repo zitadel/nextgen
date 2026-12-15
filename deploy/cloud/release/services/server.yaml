@@ -86,6 +86,14 @@ spec:
                 secretKeyRef:
                   name: ${MASTER_KEY_ID_SECRET}
                   key: "${MASTER_KEY_ID_VERSION}"
+            # The launcher names the bootstrap admin the root account
+            # (platform.root_user_id), the platform admin of last resort.
+            # Only the release job seeds with the document.
+            - name: BOOTSTRAP_ADMIN_USER_JSON_B64
+              valueFrom:
+                secretKeyRef:
+                  name: ${ADMIN_USER_SECRET}
+                  key: "${ADMIN_USER_VERSION}"
   traffic:
     # A deploy always moves all traffic to what it rolled, also after an
     # emergency `update-traffic` pinned an older revision.
