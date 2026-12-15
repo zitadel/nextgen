@@ -47,6 +47,14 @@ const (
 	// jobs, picks up to $2 remaining due jobs/schedules in shared (run_at, kind, id)
 	// order with FOR UPDATE SKIP LOCKED, and leases them atomically in 1 RTT.
 	// Always returns at least 1 row (from clock) so dbNow is populated even when idle.
+	//
+	// locked_jobs and locked_scheds each lock up to $2 rows, because FOR UPDATE
+	// cannot apply to the UNION that orders them; chosen claims only $2 of the
+	// up to 2×$2. The rows it does not claim stay locked until the statement
+	// ends, and a Take running at that moment skips them and may return less
+	// work than is due; its next poll finds them. Accepted: Take runs outside
+	// any transaction, so the window is one statement long, and locking only
+	// the claimed rows would need a second round trip.
 	takeWorkStmt = `
 WITH clock AS (
     SELECT NOW() AS now
