@@ -1039,9 +1039,11 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 		return nil, mapListError(err, "failed to list user teams from database")
 	}
 
-	if len(teams.Items) == 0 && !input.UserVerified {
-		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
-			return nil, err
+	if len(teams.Items) == 0 {
+		if !input.UserVerified {
+			if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		held, err := s.v2Pool.Statements().ListAuthzAssignments(ctx, input.ProjectID, domain.AuthzPrincipalTypeUser, input.UserID, false)
