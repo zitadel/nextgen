@@ -57,8 +57,6 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   members: "who can act on a project; no command reads them yet",
   claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
-  admins:
-    "the platform admins (ADR 098 §3); their writes take the console session alone, and a `zitadel platform admin` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
   // the authorization server (#2793).
@@ -78,11 +76,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
     "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
-  // A member's role on a team (ADR 099 §1). No `zitadel team member role`
-  // command is built yet; the console and the API give team roles.
-  getTeamRole: "a team member's role; no `zitadel team member role` command yet",
-  setTeamRole: "a team member's role; no `zitadel team member role` command yet",
-  deleteTeamRole: "a team member's role; no `zitadel team member role` command yet",
+  // Making or ending a platform admin takes a fresh console sign-in and
+  // answers a token 401 (ADR 098 §3), so the CLI, which holds a token, only
+  // lists them.
+  createPlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
+  deletePlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.
@@ -267,8 +265,18 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
     "personal-access-token/revoke",
   ],
   // A membership has a team and a user for its key and no list or get of its
-  // own, so it is added and removed by these rather than by the registry.
-  teamMemberships: ["team/member/add", "team/member/rm"],
+  // own, so it is added and removed by these rather than by the registry, and
+  // so is the role a member holds on the team (ADR 099 §1).
+  teamMemberships: [
+    "team/member/add",
+    "team/member/rm",
+    "team/role/get",
+    "team/role/set",
+    "team/role/rm",
+  ],
+  // The platform admins act as the signed-in person on the platform alone,
+  // and only list: their writes take the console session (ADR 098 §3).
+  admins: ["platform/admin/list"],
 };
 
 /**
@@ -347,6 +355,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     invitations: ["services/invitation.ts"],
     personalAccessTokens: ["services/personal-access-token.ts"],
     teamMemberships: ["services/team.ts", "services/user.ts"],
+    admins: ["services/platform-admin.ts"],
   };
   return new Map(
     await Promise.all(

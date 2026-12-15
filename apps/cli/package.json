@@ -64,6 +64,9 @@
       "team:member": {
         "description": "Add and remove team members."
       },
+      "team:role": {
+        "description": "Give team members admin, editor or viewer on a team."
+      },
       "session": {
         "description": "View and revoke sessions."
       },
@@ -143,7 +146,7 @@
         "description": "Call any operation of the Zitadel API."
       },
       "platform": {
-        "description": "Manage the people who sign in to Zitadel, their teams and sessions."
+        "description": "Manage the people who sign in to Zitadel, their teams, sessions and admins."
       },
       "platform:user": {
         "description": "Create and manage the platform's users."
@@ -153,6 +156,9 @@
       },
       "platform:session": {
         "description": "View and revoke the platform's sessions."
+      },
+      "platform:admin": {
+        "description": "List the platform admins."
       }
     }
   },

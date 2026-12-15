@@ -5,6 +5,7 @@ import { ZitadelRuntime } from "@/lib/server";
 import { SignIn } from "@/lib/sign-in";
 import type { BaseCommand, EnvironmentCommand } from "@/cli/core";
 import type { Connection, ConnectOptions } from "@/cli/core/types";
+import { givenPersonToken, refuseGivenTokenTo } from "@/cli/core/credentials";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { CommandClass } from "@/lib/oclif/command-class";
 import { ServerCommand } from "./server-command";
@@ -14,15 +15,16 @@ import { Folder } from "@/lib/folder";
 const NOT_SIGNED_IN_REFUSAL = {
   code: "E_CREDENTIAL_MISSING",
   message: "You are not signed in to {server}",
-  hint: "Run `zitadel login` in a terminal first. The sign-in is kept in the CLI's config directory.",
+  hint: "Run `zitadel login` in a terminal first, or set ZITADEL_TOKEN to a personal access token. The sign-in is kept in the CLI's config directory.",
   next: [{ id: "login" }],
 } as const satisfies Refusal;
 
 /**
  * A command that acts as the person signed in at a server with
  * `zitadel login`, not as a project: it names no project, and the credential
- * is the person's own sign-in, refreshed as it expires. The server comes from
- * `--server`, else the environment's `ZITADEL_URL`, else the cloud.
+ * is the person's own: a personal access token in `ZITADEL_TOKEN`, else the
+ * sign-in, refreshed as it expires. The server comes from `--server`, else the
+ * environment's `ZITADEL_URL`, else the cloud.
  *
  * @param Base - The command class to extend.
  * @returns The class to extend.
@@ -32,6 +34,13 @@ export function SignedIn<
     Pick<typeof BaseCommand, "baseFlags" | "enableJsonFlag">,
 >(Base: TBase) {
   abstract class SignedInCommand extends ServerCommand(Base) {
+    /**
+     * Where the run's server came from; undefined for the cloud, which nothing
+     * named. `ZITADEL_TOKEN` is not sent to a server only a file in the folder
+     * names.
+     */
+    protected serverNamedBy: string | undefined;
+
     /**
      * The server the run acts on: `--server`, else the one the environment
      * names, else the cloud.
@@ -50,6 +59,7 @@ export function SignedIn<
         env: process.env,
         serverFlag: typeof flags.server === "string" ? flags.server : undefined,
       });
+      this.serverNamedBy = environment.values.ZITADEL_URL?.source;
       return environment.values.ZITADEL_URL?.value ?? ZitadelRuntime.DEFAULT;
     }
 
@@ -76,15 +86,31 @@ export function SignedIn<
     }
 
     /**
-     * A client that acts as the person, with the sign-in's access token.
+     * A client that acts as the person: with `ZITADEL_TOKEN`, a personal
+     * access token for a CI job or an agent, else with the sign-in's access
+     * token.
      *
      * @param timeoutMs - How long one request may take, when not as long as the run.
      * @returns The client.
-     * @throws {ZitadelError} When nobody signed in at the server, or the sign-in ended.
+     * @throws {ZitadelError} When neither is there, or the sign-in ended.
      */
+    /**
+     * Whether the run acts with `ZITADEL_TOKEN` rather than the sign-in, so
+     * what the sign-in recorded says nothing about the credential sent.
+     *
+     * @returns Whether `ZITADEL_TOKEN` is the credential.
+     */
+    protected actsWithGivenToken(): boolean {
+      return givenPersonToken(this.env, this.serverNamedBy).token !== undefined;
+    }
+
     protected async yourClient(timeoutMs?: number): Promise<ZitadelClient> {
       const server = this.meta.source;
-      const token = await this.signIn().accessToken();
+      const given = givenPersonToken(this.env, this.serverNamedBy);
+      const token = given.token ?? (await this.signIn().accessToken());
+      if (token === undefined && given.withheld && this.serverNamedBy !== undefined) {
+        refuseGivenTokenTo(server, this.serverNamedBy);
+      }
       if (token === undefined) {
         throw refusalError(NOT_SIGNED_IN_REFUSAL, { server });
       }

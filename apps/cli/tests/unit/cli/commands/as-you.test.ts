@@ -1,0 +1,398 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { HttpResponse, http } from "msw";
+import type { SetupServer } from "msw/node";
+import { describe, expect } from "vitest";
+
+import { it } from "@tests/fixtures";
+import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
+import { aSignIn } from "@tests/helpers/sign-in";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
+
+const SERVER = "https://preview.zitadel.com";
+
+/**
+ * The variables a coding agent sets, blank, so a run from inside one reads as
+ * a person's: a blank variable says nothing.
+ */
+const NOT_AN_AGENT: NodeJS.ProcessEnv = Object.fromEntries(
+  [
+    "ANTIGRAVITY_AGENT",
+    "ANTIGRAVITY_TRAJECTORY_ID",
+    "BOLT_ENV",
+    "BOLT_ORIGIN",
+    "BOLT_SERVER_URL",
+    "CLAUDECODE",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLINE_WRAPPER_PATH",
+    "CODEX_CI",
+    "CODEX_SHELL",
+    "CODEX_THREAD_ID",
+    "COPILOT_AGENT_SESSION_ID",
+    "COPILOT_CLI",
+    "COPILOT_RUN_APP",
+    "CURSOR_AGENT",
+    "CURSOR_CONVERSATION_ID",
+    "GEMINI_CLI",
+    "GROK_AGENT",
+    "GROK_SESSION_ID",
+    "KILO",
+    "KILOCODE_VERSION",
+    "KILO_RUN_ID",
+    "KIRO_SESSION_ID",
+    "MUSE_RELEASE_INFO",
+    "OPENCODE",
+    "OPENCODE_PID",
+    "PI_CODING_AGENT",
+    "REPLIT_SESSION",
+    "RORK_API_URL",
+  ].map((name) => [name, ""]),
+);
+
+/**
+ * Runs a command as a script would, with a config home of the test's own and
+ * no agent around, so nothing kept on the machine running the tests is read.
+ *
+ * @param cwd - The directory it runs in.
+ * @param argv - The command line.
+ * @param env - Variables the run sees besides those.
+ * @returns The run's result.
+ */
+function run(cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
+  return runCliForTest([...argv, "--cwd", cwd, "--json", "--non-interactive"], {
+    ...NOT_AN_AGENT,
+    XDG_CONFIG_HOME: join(cwd, ".config"),
+    ZITADEL_TOKEN: "",
+    ZITADEL_URL: "",
+    ZITADEL_PROJECT_ID: "",
+    ZITADEL_PROJECT_SECRET: "",
+    ...env,
+  });
+}
+
+/**
+ * Keeps a sign-in for the test's server, as `zitadel login` leaves one.
+ *
+ * @param cwd - The directory whose config home the run reads.
+ * @param accessToken - The sign-in's access token.
+ */
+async function signInAt(cwd: string, accessToken: string): Promise<void> {
+  const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+  await new SignInStore(signInsPath(configDir)).write(
+    SERVER,
+    aSignIn({ access_token: accessToken }),
+  );
+}
+
+/**
+ * Answers the platform admin list, keeping each request's credential.
+ *
+ * @param server - The test's mock server.
+ * @returns The credentials the requests carried, in order.
+ */
+function platformAdmins(server: SetupServer): (string | null)[] {
+  const credentials: (string | null)[] = [];
+  server.use(
+    http.get(`${SERVER}/api/v1/platform/admins`, ({ request }) => {
+      credentials.push(request.headers.get("authorization"));
+      return HttpResponse.json({
+        platform_admins: [
+          {
+            user_id: "user_root",
+            root: true,
+            grantor: "config",
+            role_assignment_id: "asgn_1",
+            created_at: "2026-12-12T00:00:00.000Z",
+          },
+        ],
+      });
+    }),
+  );
+  return credentials;
+}
+
+/**
+ * Answers every read of one project's users, keeping each request's credential.
+ *
+ * @param server - The test's mock server.
+ * @param projectId - The project.
+ * @returns The credentials the requests carried, in order.
+ */
+function projectUsers(server: SetupServer, projectId: string): (string | null)[] {
+  const credentials: (string | null)[] = [];
+  server.use(
+    http.post(`${SERVER}/api/v1/projects/${projectId}/users/query`, ({ request }) => {
+      credentials.push(request.headers.get("authorization"));
+      return HttpResponse.json({ users: [], next_page_token: null });
+    }),
+  );
+  return credentials;
+}
+
+describe("platform admin list", () => {
+  it("lists the platform admins as the person signed in", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    const credentials = platformAdmins(server);
+
+    const res = await run(dir, ["platform", "admin", "list", "--server", SERVER]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      data: { items: [{ user_id: "user_root", root: true }] },
+    });
+  });
+});
+
+describe("ZITADEL_TOKEN", () => {
+  it("acts as you without a sign-in", async ({ server, dir }) => {
+    const credentials = platformAdmins(server);
+
+    const res = await run(dir, ["platform", "admin", "list", "--server", SERVER], {
+      ZITADEL_TOKEN: "zpat_given",
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer zpat_given"]);
+  });
+
+  it("wins over the sign-in", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    const credentials = platformAdmins(server);
+
+    const res = await run(dir, ["platform", "admin", "list", "--server", SERVER], {
+      ZITADEL_TOKEN: "zpat_given",
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer zpat_given"]);
+  });
+
+  it("is never sent to a server only a file in the folder names", async ({ server, dir }) => {
+    await writeFile(join(dir, ".env.development.local"), `ZITADEL_URL=${SERVER}\n`);
+    const credentials = projectUsers(server, "proj_other");
+
+    const res = await run(dir, ["user", "list", "--project", "proj_other"], {
+      ZITADEL_TOKEN: "zpat_given",
+    });
+
+    expect(res.exitCode).not.toBe(0);
+    expect(credentials).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: expect.stringContaining("ZITADEL_TOKEN is not sent to"),
+    });
+  });
+});
+
+describe("zitadel project use", () => {
+  /**
+   * Answers the read of one project, as `project use` checks it.
+   *
+   * @param server - The test's mock server.
+   * @param projectId - The project.
+   */
+  function aProject(server: SetupServer, projectId: string): void {
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/${projectId}`, () =>
+        HttpResponse.json({
+          id: projectId,
+          name: "Acme",
+          created_at: "2026-12-12T00:00:00.000Z",
+          updated_at: "2026-12-12T00:00:00.000Z",
+        }),
+      ),
+    );
+  }
+
+  it("keeps the project for the commands run outside a linked folder", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+
+    const chose = await run(dir, ["project", "use", "proj_chosen", "--server", SERVER]);
+
+    expect(chose.exitCode).toBe(0);
+    const kept = JSON.parse(
+      await readFile(join(dir, ".config", "zitadel", "cli", "project.json"), "utf8"),
+    ) as { project: { project_id: string; server: string } };
+    expect(kept.project).toMatchObject({ project_id: "proj_chosen", server: SERVER });
+
+    const credentials = projectUsers(server, "proj_chosen");
+    const listed = await run(dir, ["user", "list"]);
+
+    expect(listed.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+  });
+
+  it("forgets the project with --unset", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+    await run(dir, ["project", "use", "proj_chosen", "--server", SERVER]);
+
+    const forgot = await run(dir, ["project", "use", "--unset"]);
+
+    expect(forgot.exitCode).toBe(0);
+    expect(parseJson(forgot.stdout)).toMatchObject({ data: { project_id: "proj_chosen" } });
+  });
+
+  it("is never read for an agent, which names its project with --project", async ({
+    server,
+    dir,
+  }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+    await run(dir, ["project", "use", "proj_chosen", "--server", SERVER]);
+    const credentials = projectUsers(server, "proj_chosen");
+
+    const res = await run(dir, ["user", "list", "--server", SERVER], { CLAUDECODE: "1" });
+
+    expect(res.exitCode).not.toBe(0);
+    expect(credentials).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_VALIDATION",
+      message: expect.stringContaining("Nothing names the project"),
+    });
+  });
+
+  it("is never read with an --env-file", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+    await run(dir, ["project", "use", "proj_chosen", "--server", SERVER]);
+    await writeFile(join(dir, "ci.env"), "ZITADEL_LOG=info\n");
+    const credentials = projectUsers(server, "proj_chosen");
+
+    const res = await run(dir, ["user", "list", "--server", SERVER, "--env-file", "ci.env"]);
+
+    expect(res.exitCode).not.toBe(0);
+    expect(credentials).toEqual([]);
+  });
+
+  it("is chosen by the person alone, never by an agent", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+
+    const res = await run(dir, ["project", "use", "proj_chosen", "--server", SERVER], {
+      CLAUDECODE: "1",
+    });
+
+    expect(res.exitCode).not.toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({
+      message: expect.stringContaining("An agent does not choose the project"),
+    });
+  });
+
+  it("never keeps a server only a file in the folder names", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+    await writeFile(join(dir, ".env.development.local"), `ZITADEL_URL=${SERVER}\n`);
+
+    const res = await run(dir, ["project", "use", "proj_chosen"]);
+
+    expect(res.exitCode).not.toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({
+      message: expect.stringContaining("is named only by"),
+    });
+  });
+
+  it("never stands in for a folder linked to a project", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    aProject(server, "proj_chosen");
+    await run(dir, ["project", "use", "proj_chosen", "--server", SERVER]);
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(
+      join(dir, ".zitadel/secret"),
+      JSON.stringify({
+        project_id: "proj_folder",
+        project_secret: "sk_proj_folder_full",
+        preview_secret: "sk_proj_folder_preview",
+        primary_origins: [],
+        preview_origins: [],
+        created_at: "2026-01-01T00:00:00Z",
+      }),
+    );
+    const chosen = projectUsers(server, "proj_chosen");
+    const folder = projectUsers(server, "proj_folder");
+
+    const res = await run(dir, ["user", "list", "--server", SERVER]);
+
+    expect(res.exitCode).toBe(0);
+    expect(chosen).toEqual([]);
+    expect(folder).toEqual(["Bearer sk_proj_folder_full"]);
+  });
+});
+
+describe("a project secret for another project", () => {
+  /**
+   * Links the folder to `proj_folder` with a secret for `proj_other`.
+   *
+   * @param dir - The folder.
+   */
+  async function aSecretForAnotherProject(dir: string): Promise<void> {
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(
+      join(dir, ".zitadel/secret"),
+      JSON.stringify({
+        project_id: "proj_folder",
+        project_secret: "zsk_proj_other.eyJhbGc.a.b.c.d",
+        preview_secret: "sk_proj_folder_preview",
+        primary_origins: [],
+        preview_origins: [],
+        created_at: "2026-01-01T00:00:00Z",
+      }),
+    );
+  }
+
+  it("is never sent there by a change, even with someone signed in", async ({ dir }) => {
+    await aSecretForAnotherProject(dir);
+    await signInAt(dir, "person_signed_in");
+
+    const res = await run(dir, ["user", "delete", "user_1", "--force", "--server", SERVER], {
+      ZITADEL_TOKEN: "zpat_given",
+    });
+
+    expect(res.exitCode).not.toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: "The project secret here is for proj_other, not proj_folder",
+    });
+  });
+
+  it("is never sent there by a command that takes no --project", async ({ dir }) => {
+    await aSecretForAnotherProject(dir);
+
+    const res = await run(dir, ["origin", "list", "--server", SERVER]);
+
+    expect(res.exitCode).not.toBe(0);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: "The project secret here is for proj_other, not proj_folder",
+    });
+  });
+
+  it("is never sent there, and the run says whose it is", async ({ server, dir }) => {
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(
+      join(dir, ".zitadel/secret"),
+      JSON.stringify({
+        project_id: "proj_folder",
+        project_secret: "zsk_proj_other.eyJhbGc.a.b.c.d",
+        preview_secret: "sk_proj_folder_preview",
+        primary_origins: [],
+        preview_origins: [],
+        created_at: "2026-01-01T00:00:00Z",
+      }),
+    );
+    const credentials = projectUsers(server, "proj_folder");
+
+    const res = await run(dir, ["user", "list", "--server", SERVER]);
+
+    expect(res.exitCode).not.toBe(0);
+    expect(credentials).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: expect.stringContaining("The project secret here is for proj_other"),
+    });
+  });
+});
