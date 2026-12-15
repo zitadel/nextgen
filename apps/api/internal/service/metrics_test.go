@@ -173,7 +173,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			}
 			switch tc.wantOutcome {
 			case metrics.AuthSuccess:
-				stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+				stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 			case metrics.AuthBusy:
 				// Neither succeeded nor failed is recorded.
 			default:
@@ -252,10 +252,7 @@ func TestAuthAttemptService_VerifyProof_user_metrics(t *testing.T) {
 				ID:        "att-1",
 				Checks:    []domain.AuthCheck{domain.SetAuthChallengeUser("ch-1", time.Now(), time.Time{}, 0)},
 			}, nil)
-			stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(&domain.JSONSchema{URL: "sch_v2", ObjectType: new("human-user")}, nil)
-			stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
-				Items: []*domain.JSONSchema{{URL: "sch_v2"}},
-			}, nil)
+			stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return([]string{"sch_v2"}, nil)
 			users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(nil, tc.lookupErr)
 			stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 			outcomes := metricstest.GrewOnly(t, service.MetricsReader, metrics.AuthAttemptOutcomes, check,

@@ -252,6 +252,10 @@ type JSONSchemaStatements interface {
 	Statements
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
 	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
+	// sharing the object_type of schemaID in projectID, in a single query.
+	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
+	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error
 }
@@ -669,7 +673,11 @@ type AuthAttemptStatements interface {
 	// other means (e.g. the user row was just created in the same transaction).
 	// An existing check row of the same type is overwritten and its challenge
 	// state cleared. Returns the check row's id for audit emits.
-	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
+	//
+	// userID is the user the factor belongs to. The write is guarded as
+	// AuthAttemptChallengeSucceeded's is, and a refusal returns a
+	// [*database.GuardError].
+	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (checkID string, err error)
 	// AddAuthAttemptFactor writes a verified factor like SetAuthAttemptFactor, but
 	// returns a [*database.UniqueError] when a verified factor of that type is
 	// already stored, and gives the row a new check id. It exists so the SSO bind
@@ -677,7 +685,19 @@ type AuthAttemptStatements interface {
 	// the bind can no longer succeed. After a refusal the caller must not use the
 	// transaction again: on Spanner the refused insert has already ended it.
 	AddAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
-	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error
+	// AuthAttemptChallengeSucceeded records the verified factor on the
+	// challenge challengeID; a challenge that was re-issued or replaced since
+	// returns ErrAuthAttemptStaleChallenge. userID is the user the proof was verified
+	// for. The write checks, atomically with itself, that the attempt's user
+	// still allows it, and returns a [*database.GuardError] when not:
+	//   - a user factor applies only while no other factor is verified on the
+	//     attempt, or the attempt's verified user is userID already;
+	//   - any other factor applies only while the attempt's verified user
+	//     factor names userID.
+	//
+	// The service decides on the attempt it read; these checks catch a
+	// concurrent write that read missed.
+	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error
 	AuthAttemptChallengeFailed(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error
 	// IssueSSOState upserts the attempt's single sso_callback row. It mints the check
 	// id when check.ID is empty and re-mints it on a re-issue, so a stale id cannot
