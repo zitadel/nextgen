@@ -312,9 +312,9 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | A user changes their own password with a wrong current password (`ChangeMyPassword`; written before the request is refused, `entity_id` / `factor_id` = the password row id; the password is not recorded) | `auth.factor.password.failed` | `auth` | `user_password` | `user_id`, `factor_id` |
-| Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
-| A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = credential id) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
-| A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = credential id, the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| Create passkey (`entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID; the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019
@@ -355,4 +355,4 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `user.deactivated` from `UserService.Deactivate` | [#878](https://github.com/zitadel/nextgen/issues/878): no deactivate API yet; the team cascade emits it (Path B) |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |
 | `schema.deleted` | [#882](https://github.com/zitadel/nextgen/issues/882) schema delete API |
-| `auth.factor.password.removed` / TOTP enroll+remove / passkey remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |
+| `auth.factor.password.removed` / TOTP enroll+remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |
