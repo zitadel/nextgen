@@ -24,6 +24,7 @@
     // (app/robots.txt/route.ts); strict mode would hide them.
     "build": {
       "env": [
+        "NEXT_OUTPUT",
         "NODE_ENV",
         "VERCEL_DEPLOYMENT_ID",
         "VERCEL_ENV",
