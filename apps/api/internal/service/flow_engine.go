@@ -72,7 +72,7 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.Users,
 			deps.DB,
 			deps.Invitations),
-		AuthAttempts: flowAttempts,
+		AuthAttempts:  flowAttempts,
 		SSOProviders:  NewFlowSSOProviderResolver(deps.IDPConnections),
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),
 		SSORedirects:  NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient),
