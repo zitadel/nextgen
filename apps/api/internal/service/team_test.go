@@ -320,6 +320,8 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
+				// Before the cascade the team has its admin, after it none.
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(true, nil).Times(1)
 				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
@@ -336,7 +338,51 @@ func TestTeamService_Delete(t *testing.T) {
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
 				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
-				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
+				// Before the cascade, for the owner, and for the last admin.
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(true, nil).Times(3)
+			},
+		},
+		{
+			// Every team keeps an admin: the cascade may no more take a
+			// team's last admin while its members stay than removing or
+			// deleting that admin may.
+			name:   "a cascade that takes a team's last admin while members stay is refused",
+			teamID: "team_1",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				lifecycleUser(s, "user_owner")
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(false, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(true, nil).Times(1)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
+				s.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).
+					Return(&database.ListResult[*domain.TeamMembership]{Items: []*domain.TeamMembership{{TeamID: "team_owner", UserID: "user_other"}}}, nil)
+			},
+			wantErr: domain.ErrTeamLastAdmin(),
+		},
+		{
+			name:   "a cascade that takes the admin of a team nobody stays on goes through",
+			teamID: "team_1",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				lifecycleUser(s, "user_owner")
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(false, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(true, nil).Times(1)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
+				s.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.TeamMembership]{}, nil)
+			},
+		},
+		{
+			// A team without an admin before the cascade did not lose one to it.
+			name:   "a cascade that takes members from a team without an admin goes through",
+			teamID: "team_1",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				lifecycleUser(s, "user_owner")
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(false, nil)
+				s.EXPECT().HasActiveTeamAdmin(gomock.Any(), "proj_1", "team_owner").Return(false, nil).Times(1)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
+				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 			},
 		},
 	}

@@ -47523,6 +47523,22 @@ func (s DeactivateTeamConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TeamLastAdminDeactivateTeamConflict:
+		e.FieldStart("code")
+		e.Str("team.last_admin")
+		{
+			s := s.TeamLastAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case TeamOwnsProjectDeactivateTeamConflict:
 		e.FieldStart("code")
 		e.Str("team.owns_project")
@@ -47568,6 +47584,9 @@ func (s *DeactivateTeamConflict) Decode(d *jx.Decoder) error {
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerDeactivateTeamConflict
 					found = true
+				case "team.last_admin":
+					s.Type = TeamLastAdminDeactivateTeamConflict
+					found = true
 				case "team.owns_project":
 					s.Type = TeamOwnsProjectDeactivateTeamConflict
 					found = true
@@ -47587,6 +47606,10 @@ func (s *DeactivateTeamConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case ProjLastOwnerDeactivateTeamConflict:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
+			return err
+		}
+	case TeamLastAdminDeactivateTeamConflict:
+		if err := s.TeamLastAdmin.Decode(d); err != nil {
 			return err
 		}
 	case TeamOwnsProjectDeactivateTeamConflict:

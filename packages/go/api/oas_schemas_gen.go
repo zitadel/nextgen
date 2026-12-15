@@ -28808,6 +28808,7 @@ type DeactivateTeamConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type            DeactivateTeamConflictType
 	ProjLastOwner   ProjLastOwner
+	TeamLastAdmin   TeamLastAdmin
 	TeamOwnsProject TeamOwnsProject
 }
 
@@ -28817,12 +28818,18 @@ type DeactivateTeamConflictType string
 // Possible values for DeactivateTeamConflictType.
 const (
 	ProjLastOwnerDeactivateTeamConflict   DeactivateTeamConflictType = "proj.last_owner"
+	TeamLastAdminDeactivateTeamConflict   DeactivateTeamConflictType = "team.last_admin"
 	TeamOwnsProjectDeactivateTeamConflict DeactivateTeamConflictType = "team.owns_project"
 )
 
 // IsProjLastOwner reports whether DeactivateTeamConflict is ProjLastOwner.
 func (s DeactivateTeamConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerDeactivateTeamConflict
+}
+
+// IsTeamLastAdmin reports whether DeactivateTeamConflict is TeamLastAdmin.
+func (s DeactivateTeamConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeactivateTeamConflict
 }
 
 // IsTeamOwnsProject reports whether DeactivateTeamConflict is TeamOwnsProject.
@@ -28848,6 +28855,27 @@ func (s DeactivateTeamConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 func NewProjLastOwnerDeactivateTeamConflict(v ProjLastOwner) DeactivateTeamConflict {
 	var s DeactivateTeamConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeactivateTeamConflict to TeamLastAdmin.
+func (s *DeactivateTeamConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeactivateTeamConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeactivateTeamConflict is TeamLastAdmin.
+func (s DeactivateTeamConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeactivateTeamConflict returns new DeactivateTeamConflict from TeamLastAdmin.
+func NewTeamLastAdminDeactivateTeamConflict(v TeamLastAdmin) DeactivateTeamConflict {
+	var s DeactivateTeamConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 

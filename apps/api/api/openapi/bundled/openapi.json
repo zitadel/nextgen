@@ -52630,6 +52630,9 @@
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
+                  "$ref": "#/components/schemas/team-last_admin"
+                },
+                {
                   "$ref": "#/components/schemas/team-owns_project"
                 }
               ],
@@ -52637,6 +52640,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.last_admin": "#/components/schemas/team-last_admin",
                   "team.owns_project": "#/components/schemas/team-owns_project"
                 }
               }
@@ -52644,6 +52648,9 @@
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               },
               "team.owns_project": {
                 "$ref": "#/components/examples/team-owns_project"
