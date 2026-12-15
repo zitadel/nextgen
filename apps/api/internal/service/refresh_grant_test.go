@@ -663,10 +663,10 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			})
 			var events []*domain.Event
 			if tt.createErr == nil {
-				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-					events = append(events, ev)
+				stmts.EXPECT().InsertEvents(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, evs []*domain.Event) error {
+					events = append(events, evs...)
 					return nil
-				}).Times(2)
+				}).Times(1)
 			}
 
 			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
