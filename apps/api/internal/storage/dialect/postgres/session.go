@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,7 +21,14 @@ const (
 	insertSessionStmt   = `INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
 VALUES ($1, $2, $3, $4::INTERVAL, $5) RETURNING created_at, updated_at, expires_at`
 	updateSessionTokenIDStmt = `UPDATE zitadel_nextgen.sessions SET token_id = $3 WHERE project_id = $1 AND id = $2`
-	deleteSessionByIDStmt    = `DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2`
+	deleteSessionByIDStmt    = `WITH deleted AS (
+    DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2 RETURNING id
+), deleted_rsi AS (
+    DELETE FROM zitadel_nextgen.resource_scope_index r
+    USING deleted d
+    WHERE r.resource_kind = $3 AND r.project_id = $1 AND r.resource_id = d.id
+)
+SELECT id FROM deleted`
 	// The inner subquery filters, orders and limits the sessions; user agents
 	// and checks are then joined onto that page. Limiting after the
 	// one-to-many checks join would bound joined rows, not sessions.
@@ -103,17 +111,15 @@ func (ss sessionStatements) ListSessions(ctx context.Context, filter *database.L
 }
 
 func (ss sessionStatements) DeleteSessionByID(ctx context.Context, projectID, sessionID string) error {
-	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		tag, err := tx.Exec(ctx, deleteSessionByIDStmt, projectID, sessionID)
-		if err != nil {
-			return wrapError(err)
-		}
-		if tag.RowsAffected() == 0 {
+	var deletedID string
+	err := ss.client.QueryRow(ctx, deleteSessionByIDStmt, projectID, sessionID, domain.ResourceKindSession.String()).Scan(&deletedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrSessionNotFound()
 		}
-		rsi := newResourceScopeStatements(tx)
-		return rsi.DeleteResourceScope(ctx, domain.ResourceKindSession, projectID, sessionID)
-	})
+		return wrapError(err)
+	}
+	return nil
 }
 
 // DeleteSessions implements [service.SessionStatements].
@@ -122,50 +128,39 @@ func (ss sessionStatements) DeleteSessions(ctx context.Context, opts *database.L
 		return nil, fmt.Errorf("session filter is required")
 	}
 	opts = sessionDeleteOpts(opts)
-	var deleted []*domain.Session
-	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		var pick statementCompiler
-		if err := compileRead(&pick, `SELECT s.project_id, s.id FROM zitadel_nextgen.sessions s`, opts, sessionSchema); err != nil {
-			return err
-		}
-		var del statementCompiler
-		del.WriteString(`DELETE FROM zitadel_nextgen.sessions WHERE (project_id, id) IN (`)
-		del.WriteString(pick.String())
-		del.args = append(del.args, pick.args...)
-		// Recheck expiry on the outer DELETE with the DB clock so a session
-		// renewed after the subquery snapshot (ExchangeSession) is not removed,
-		// and a skewed-ahead worker clock cannot delete not-yet-expired rows.
-		del.WriteString(`) AND expires_at < NOW()`)
-		del.WriteString(` RETURNING project_id, id, user_id, expires_at`)
-		rows, err := tx.Query(ctx, del.String(), del.args...)
-		if err != nil {
-			return wrapError(err)
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var s domain.Session
-			if err := rows.Scan(&s.ProjectID, &s.ID, &s.UserID, &s.ExpiresAt); err != nil {
-				return wrapError(err)
-			}
-			deleted = append(deleted, &s)
-		}
-		if err := rows.Err(); err != nil {
-			return wrapError(err)
-		}
-		tokens := newTokenStatements(tx)
-		rsi := newResourceScopeStatements(tx)
-		for _, s := range deleted {
-			if err := tokens.DeleteTokensBySessionID(ctx, s.ProjectID, s.ID); err != nil {
-				return err
-			}
-			if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindSession, s.ProjectID, s.ID); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	var pick statementCompiler
+	if err := compileRead(&pick, `SELECT s.project_id, s.id FROM zitadel_nextgen.sessions s`, opts, sessionSchema); err != nil {
 		return nil, err
+	}
+	var del statementCompiler
+	del.WriteString(`WITH deleted AS (DELETE FROM zitadel_nextgen.sessions WHERE (project_id, id) IN (`)
+	del.WriteString(pick.String())
+	del.args = append(del.args, pick.args...)
+	// Recheck expiry on the outer DELETE with the DB clock so a session
+	// renewed after the subquery snapshot (ExchangeSession) is not removed,
+	// and a skewed-ahead worker clock cannot delete not-yet-expired rows.
+	del.WriteString(`) AND expires_at < NOW() RETURNING project_id, id, user_id, expires_at), `)
+	del.WriteString(`deleted_tokens AS (DELETE FROM zitadel_nextgen.tokens t USING deleted d WHERE t.project_id = d.project_id AND t.session_id = d.id), `)
+	del.WriteString(`deleted_rsi AS (DELETE FROM zitadel_nextgen.resource_scope_index r USING deleted d WHERE r.resource_kind = `)
+	del.WriteArg(domain.ResourceKindSession.String())
+	del.WriteString(` AND r.project_id = d.project_id AND r.resource_id = d.id) `)
+	del.WriteString(`SELECT project_id, id, user_id, expires_at FROM deleted`)
+
+	rows, err := ss.client.Query(ctx, del.String(), del.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var deleted []*domain.Session
+	for rows.Next() {
+		var s domain.Session
+		if err := rows.Scan(&s.ProjectID, &s.ID, &s.UserID, &s.ExpiresAt); err != nil {
+			return nil, wrapError(err)
+		}
+		deleted = append(deleted, &s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
 	}
 	if deleted == nil {
 		deleted = []*domain.Session{}
