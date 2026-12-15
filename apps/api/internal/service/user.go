@@ -1380,17 +1380,9 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
 	defer end(&err)
 
-	methods, err := s.pinnedSignInOf(ctx, input)
-	return methods.Password, err
-}
-
-// pinnedSignInOf reads the ways in the user's schema turns on, as the release
-// that serves the request pins it. Without a release nothing is turned off, and
-// the user is not read.
-func (s *userService) pinnedSignInOf(ctx context.Context, input GetPasswordInput) (PinnedSignIn, error) {
-	resolution := RuntimeResolutionFromContext(ctx)
-	if resolution == nil || resolution.Release == nil {
-		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
+	// Without a release nothing is turned off, and the user is not read.
+	if resolution := RuntimeResolutionFromContext(ctx); resolution == nil || resolution.Release == nil {
+		return true, nil
 	}
 	stmts := s.v2Pool.Statements()
 	user, err := stmts.GetUser(ctx, database.And(
@@ -1399,11 +1391,11 @@ func (s *userService) pinnedSignInOf(ctx context.Context, input GetPasswordInput
 	), UserQueryOptions{})
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return PinnedSignIn{}, domain.ErrUserNotFound()
+			return false, domain.ErrUserNotFound()
 		}
-		return PinnedSignIn{}, domain.ErrInternal(err).WithMessage("failed to get user from database")
+		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
 	}
-	return pinnedSignInMethods(ctx, stmts, input.ProjectID, user.SchemaURL)
+	return pinnedPasswordSignIn(ctx, stmts, input.ProjectID, user.SchemaURL)
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {
