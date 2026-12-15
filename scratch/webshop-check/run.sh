@@ -29,11 +29,11 @@ git init -q && git add -A && git -c user.email=check@example.com -c user.name=ch
 if [ "$MODE" = local ]; then step "zitadel start"; "${CLI[@]}" start --non-interactive --json | sed -n '/^{/,$p'; fi
 
 step "zitadel project create"
-"${CLI[@]}" project create --origin http://localhost:3000 "${SERVER_FLAG[@]}" --preset password-first --use-case consumer --public-prefix NEXT_PUBLIC_ --non-interactive --json | sed -n '/^{/,$p'
+"${CLI[@]}" project create --origin http://localhost:3000 ${SERVER_FLAG[@]+"${SERVER_FLAG[@]}"} --preset password-first --use-case consumer --public-prefix NEXT_PUBLIC_ --non-interactive --json | sed -n '/^{/,$p'
 git add zitadel.json .zitadel .gitignore && git -c user.email=check@example.com -c user.name=check commit -qm "Add Zitadel sign-in"
 
 step "zitadel deploy"
-"${CLI[@]}" deploy --message "Default configuration" "${SERVER_FLAG[@]}" --non-interactive --json | sed -n '/^{/,$p'
+"${CLI[@]}" deploy --message "Default configuration" ${SERVER_FLAG[@]+"${SERVER_FLAG[@]}"} --non-interactive --json | sed -n '/^{/,$p'
 
 step "install and build the shop"
 pnpm install --silent
@@ -41,7 +41,8 @@ pnpm exec next build 2>&1 | tail -12
 
 step "start the shop on :3000"
 pnpm exec next start -p 3000 > "$WORK/shop.log" 2>&1 & SHOP=$!
-trap 'kill $SHOP 2>/dev/null || true' EXIT
+stop_shop() { kill $SHOP 2>/dev/null || true; pids=$(lsof -ti tcp:3000 2>/dev/null || true); [ -n "$pids" ] && kill $pids 2>/dev/null || true; }
+trap stop_shop EXIT
 for i in $(seq 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
 
 step "browser: sign up, sign out, sign in"
