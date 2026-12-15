@@ -149,7 +149,7 @@ func translate(source string) ([]URLMapMatch, error) {
 		if s.param && alternatives.MatchString(s.regex) {
 			// One path per alternative: the parameter becomes a literal.
 			var next [][]segment
-			for _, alt := range strings.Split(s.regex, "|") {
+			for alt := range strings.SplitSeq(s.regex, "|") {
 				for _, p := range paths {
 					lit := segment{literal: alt}
 					if s.optional {
