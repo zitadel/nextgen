@@ -40,7 +40,7 @@ func (f fakeSignInMethodStatements) ListUserPasskeys(context.Context, *database.
 	return &database.ListResult[*domain.UserPasskey]{Items: f.passkeys}, nil
 }
 
-func TestHasAnotherWayIn(t *testing.T) {
+func TestPasskeyRemovalFacts(t *testing.T) {
 	t.Parallel()
 
 	const removingPasskey = "upk_removing"
@@ -53,7 +53,7 @@ func TestHasAnotherWayIn(t *testing.T) {
 		stmts    fakeSignInMethodStatements
 		methods  signInMethods
 		removing string
-		want     bool
+		want     domain.PasskeyRemovalFacts
 		wantErr  bool
 	}{
 		{
@@ -61,42 +61,42 @@ func TestHasAnotherWayIn(t *testing.T) {
 			stmts:    fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link("idl_other")}},
 			methods:  all,
 			removing: removingPasskey,
-			want:     true,
+			want:     domain.PasskeyRemovalFacts{HasLinkedAccount: true},
 		},
 		{
 			name:     "a password is a way in",
 			stmts:    fakeSignInMethodStatements{password: true},
 			methods:  all,
 			removing: removingPasskey,
-			want:     true,
+			want:     domain.PasskeyRemovalFacts{HasPassword: true},
 		},
 		{
 			name:     "a password the schema turns off is no way in",
 			stmts:    fakeSignInMethodStatements{password: true},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
 			removing: removingPasskey,
-			want:     false,
+			want:     domain.PasskeyRemovalFacts{},
 		},
 		{
 			name:     "another passkey is a way in",
 			stmts:    fakeSignInMethodStatements{passkeys: []*domain.UserPasskey{passkey(removingPasskey), passkey("upk_other")}},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
 			removing: removingPasskey,
-			want:     true,
+			want:     domain.PasskeyRemovalFacts{OtherPasskeys: 1},
 		},
 		{
 			name:     "the passkey being removed is no way in on its own",
 			stmts:    fakeSignInMethodStatements{passkeys: []*domain.UserPasskey{passkey(removingPasskey)}},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1", PinnedSignIn: PinnedSignIn{Passkey: true}},
 			removing: removingPasskey,
-			want:     false,
+			want:     domain.PasskeyRemovalFacts{},
 		},
 		{
 			name:     "a passkey the schema turns off is no way in",
 			stmts:    fakeSignInMethodStatements{passkeys: []*domain.UserPasskey{passkey("upk_other")}},
 			methods:  signInMethods{projectID: "proj_1", userID: "user_1"},
 			removing: removingPasskey,
-			want:     false,
+			want:     domain.PasskeyRemovalFacts{},
 		},
 		{
 			name:     "an unreadable passkey list is a fault",
@@ -109,7 +109,7 @@ func TestHasAnotherWayIn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := hasAnotherWayIn(t.Context(), tt.stmts, tt.methods, tt.removing)
+			got, err := passkeyRemovalFacts(t.Context(), tt.stmts, tt.methods, tt.removing)
 			if tt.wantErr {
 				require.Error(t, err)
 				return

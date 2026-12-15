@@ -11,7 +11,8 @@ import (
 )
 
 // DeletePasskeyUserAction removes one of a user's passkeys on their own
-// request, unless it is the only way they can sign in.
+// request, unless it is the only way they can sign in or, under mfa_enabled,
+// their last passkey.
 type DeletePasskeyUserAction struct {
 	ProjectID string
 	UserID    string
@@ -20,6 +21,8 @@ type DeletePasskeyUserAction struct {
 	PasskeyID string
 
 	methods PinnedSignIn
+	// mfaRequired is mfa_enabled of the authentication policy the release pins.
+	mfaRequired bool
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
@@ -27,14 +30,16 @@ type DeletePasskeyUserAction struct {
 
 // NewDeletePasskeyUserAction returns the action that removes the passkey
 // passkeyID of a user, asked for by their session sessionID. methods is the set
-// of ways in the user's schema turns on.
-func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID string, methods PinnedSignIn) *DeletePasskeyUserAction {
+// of ways in the user's schema turns on, and mfaRequired is mfa_enabled of the
+// release that serves the request.
+func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID string, methods PinnedSignIn, mfaRequired bool) *DeletePasskeyUserAction {
 	return &DeletePasskeyUserAction{
-		ProjectID: projectID,
-		UserID:    userID,
-		SessionID: sessionID,
-		PasskeyID: passkeyID,
-		methods:   methods,
+		ProjectID:   projectID,
+		UserID:      userID,
+		SessionID:   sessionID,
+		PasskeyID:   passkeyID,
+		methods:     methods,
+		mfaRequired: mfaRequired,
 	}
 }
 
@@ -78,7 +83,7 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 	// A passkey the schema does not let the user sign in with is no way in, so
 	// removing it takes none away.
 	if o.methods.Passkey {
-		left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
+		facts, err := passkeyRemovalFacts(ctx, stmts, signInMethods{
 			projectID:    o.ProjectID,
 			userID:       o.UserID,
 			PinnedSignIn: o.methods,
@@ -86,8 +91,8 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 		if err != nil {
 			return fail(err)
 		}
-		if !left {
-			return domain.ErrUserLastSignInMethod()
+		if err := domain.CheckPasskeyRemoval(facts, domain.PasskeyRemovalRules{MFARequired: o.mfaRequired}); err != nil {
+			return err
 		}
 	}
 	if err := stmts.DeleteUserPasskey(ctx, filter); err != nil {

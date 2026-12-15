@@ -17,36 +17,38 @@ type signInMethods struct {
 	PinnedSignIn
 }
 
-// hasAnotherWayIn reports whether the user can still sign in once the passkey
-// removingPasskeyID is gone: with a linked account whose provider counts, a
-// password or another passkey. It reads inside the caller's transaction, after
-// the caller took LockUserSignInMethods. The check counts a passkey whatever
-// domain it was made for. A passkey made for another domain can let someone
-// remove their only method that works here. This is accepted, because an admin
-// can restore access. A known limit: the linked accounts counted are those of
-// the providers the user schema lists, while the sign-in page offers those the
-// flow step lists. A hand-edited flow where the two differ can lock a user out
-// until an admin restores access. A release check that the two agree is future
-// work.
-func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMethods, removingPasskeyID string) (bool, error) {
+// passkeyRemovalFacts reads what is true of the user's other ways in once the
+// passkey removingPasskeyID is gone: a password the schema enables, a linked
+// account of a provider it enables, and the passkeys that stay. It reads inside
+// the caller's transaction, after the caller took LockUserSignInMethods, and
+// leaves the decision to [domain.CheckPasskeyRemoval]. The count includes a
+// passkey whatever domain it was made for. A passkey made for another domain
+// can let someone remove their only method that works here. This is accepted,
+// because an admin can restore access. A known limit: the linked accounts
+// counted are those of the providers the user schema lists, while the sign-in
+// page offers those the flow step lists. A hand-edited flow where the two
+// differ can lock a user out until an admin restores access. A release check
+// that the two agree is future work.
+func passkeyRemovalFacts(ctx context.Context, stmts AllStatements, methods signInMethods, removingPasskeyID string) (domain.PasskeyRemovalFacts, error) {
+	var facts domain.PasskeyRemovalFacts
 	linked, err := hasAnotherLinkedAccount(ctx, stmts, methods)
-	if err != nil || linked {
-		return linked, err
+	if err != nil {
+		return facts, err
 	}
+	facts.HasLinkedAccount = linked
 	if methods.Password {
 		_, err := stmts.GetUserPassword(ctx, database.And(
 			database.Equal(database.Col(domain.UserPasswordFieldProjectID), methods.projectID),
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), methods.userID),
 		))
 		if err == nil {
-			return true, nil
-		}
-		if _, none := errors.AsType[*database.NoRowFoundError](err); !none {
-			return false, err
+			facts.HasPassword = true
+		} else if _, none := errors.AsType[*database.NoRowFoundError](err); !none {
+			return facts, err
 		}
 	}
 	if !methods.Passkey {
-		return false, nil
+		return facts, nil
 	}
 	// Two, because one of them may be the passkey that is going.
 	passkeys, err := stmts.ListUserPasskeys(ctx, &database.ListOptions[domain.UserPasskeyField]{
@@ -59,14 +61,14 @@ func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMet
 		},
 	})
 	if err != nil {
-		return false, err
+		return facts, err
 	}
 	for _, passkey := range passkeys.Items {
 		if passkey.ID != removingPasskeyID {
-			return true, nil
+			facts.OtherPasskeys++
 		}
 	}
-	return false, nil
+	return facts, nil
 }
 
 // hasAnotherLinkedAccount reports whether a linked account counts as a way in.

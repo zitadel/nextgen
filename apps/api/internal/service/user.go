@@ -1190,7 +1190,8 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 }
 
 // DeleteMyPasskey implements [UserService]. The schema the release pins is
-// read before the transaction: it decides what else counts as a way in.
+// read before the transaction: it decides what else counts as a way in. So is
+// mfa_enabled of the release, which decides whether the last passkey may go.
 func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.DeleteMyPasskey")
 	defer end(&err)
@@ -1203,12 +1204,17 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 	if err != nil {
 		return err
 	}
+	mfaRequired, err := pinnedMFAEnabled(ctx, s.v2Pool.Statements(), input.Self.ProjectID())
+	if err != nil {
+		return err
+	}
 	return s.ApplyActions(ctx, NewDeletePasskeyUserAction(
 		input.Self.ProjectID(),
 		input.Self.UserID(),
 		input.Self.SessionID(),
 		input.PasskeyID,
 		methods,
+		mfaRequired,
 	))
 }
 

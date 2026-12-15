@@ -83,7 +83,19 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		}
 	}
 	action := func(passkeySignIn bool) *service.DeletePasskeyUserAction {
-		return service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Password: true, Passkey: passkeySignIn, SSOAll: true})
+		return service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Password: true, Passkey: passkeySignIn, SSOAll: true}, false)
+	}
+	underMFA := func() *service.DeletePasskeyUserAction {
+		return service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, true)
+	}
+	// withPassword is asking with a recent sign-in, for the passkey the user
+	// holds, and a password.
+	withPassword := func(t *testing.T) *servicemocks.MockAllStatements {
+		t.Helper()
+		stmts := asking(t, time.Minute)
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_1"}, nil).AnyTimes()
+		stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).Return(&domain.UserPasskey{ID: passkey}, nil)
+		return stmts
 	}
 
 	t.Run("a sign-in outside the window is refused before anything is read", func(t *testing.T) {
@@ -126,6 +138,48 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		assert.JSONEq(t, `{"user_id":"user_1","factor_id":"upk_1"}`, string((*events)[0].Payload))
 	})
 
+	t.Run("under mfa_enabled the last passkey stays, even with a password", func(t *testing.T) {
+		t.Parallel()
+		stmts := withPassword(t)
+		noLinks(stmts)
+		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey), nil)
+
+		err := underMFA().Apply(t.Context(), stmts)
+		require.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
+		var refused domain.Error
+		require.ErrorAs(t, err, &refused)
+		assert.Equal(t, domain.SignInRemovalDetails{Reason: domain.SignInRemovalMFAUnmet}, refused.Details)
+	})
+
+	t.Run("under mfa_enabled a linked account does not keep the last passkey", func(t *testing.T) {
+		t.Parallel()
+		stmts := found(t)
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(linksOf(&domain.IDPIdentityLink{ID: "idplink_1", ProjectID: project, UserID: user, ConnectionID: "conn_any"}))
+		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey), nil)
+
+		assert.ErrorIs(t, underMFA().Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
+	})
+
+	t.Run("under mfa_enabled a second passkey lets the first go", func(t *testing.T) {
+		t.Parallel()
+		stmts := withPassword(t)
+		noLinks(stmts)
+		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey, "upk_2"), nil)
+		removes(stmts, 1)
+
+		require.NoError(t, underMFA().Apply(t.Context(), stmts))
+	})
+
+	t.Run("without mfa_enabled the last passkey goes when a password stays", func(t *testing.T) {
+		t.Parallel()
+		stmts := withPassword(t)
+		noLinks(stmts)
+		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey), nil)
+		removes(stmts, 1)
+
+		require.NoError(t, action(true).Apply(t.Context(), stmts))
+	})
+
 	t.Run("a passkey the schema disables is no way in, so it goes", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
@@ -140,7 +194,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		disabled := &domain.IDPIdentityLink{ID: "idplink_1", ProjectID: project, UserID: user, ConnectionID: "conn_disabled"}
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(linksOf(disabled))
 		stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(passkeys(passkey), nil)
-		removal := service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Passkey: true, SSOConnectionIDs: []string{"conn_enabled"}})
+		removal := service.NewDeletePasskeyUserAction(project, user, session, passkey, service.PinnedSignIn{Passkey: true, SSOConnectionIDs: []string{"conn_enabled"}}, false)
 
 		assert.ErrorIs(t, removal.Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
 	})
