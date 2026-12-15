@@ -647,14 +647,15 @@ type Invoker interface {
 	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
 	//
 	// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-	// password the project lets them use and no linked account, the request answers `409`
-	// `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count as a
-	// way in here. A passkey that does not exist, or belongs to another user, answers `404`
-	// `user.passkey_not_found`.
+	// password the project lets them use and no account linked through a provider their user schema
+	// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
+	// an email code does not count as a way in here. When the user schema does not let them sign in with a
+	// passkey, the removal is allowed. A passkey that does not exist, or belongs to another user, answers
+	// `404` `user.passkey_not_found`.
 	//
 	// Removing it ends the user's personal access tokens, as setting a password does, and emits
-	// `auth.factor.passkey.removed`. Their sessions stay open. The browser or password manager still holds
-	// its copy of the passkey.
+	// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
+	// open. The browser or password manager still holds its copy of the passkey.
 	//
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -6414,14 +6415,15 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 // was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
 //
 // The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-// password the project lets them use and no linked account, the request answers `409`
-// `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count as a
-// way in here. A passkey that does not exist, or belongs to another user, answers `404`
-// `user.passkey_not_found`.
+// password the project lets them use and no account linked through a provider their user schema
+// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
+// an email code does not count as a way in here. When the user schema does not let them sign in with a
+// passkey, the removal is allowed. A passkey that does not exist, or belongs to another user, answers
+// `404` `user.passkey_not_found`.
 //
 // Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `auth.factor.passkey.removed`. Their sessions stay open. The browser or password manager still holds
-// its copy of the passkey.
+// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
+// open. The browser or password manager still holds its copy of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
