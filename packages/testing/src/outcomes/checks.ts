@@ -526,7 +526,7 @@ async function readAttributes(
   userId: string,
 ): Promise<Record<string, unknown>> {
   const response = await fetch(
-    `${apiBaseUrl(target.baseUrl)}/users/${encodeURIComponent(userId)}`,
+    `${apiBaseUrl(target.baseUrl)}/projects/${encodeURIComponent(target.projectId)}/users/${encodeURIComponent(userId)}`,
     {
       headers: { authorization: `Bearer ${target.projectSecret}` },
     },

@@ -70,7 +70,7 @@ export class CheckProject {
       const api = createZitadelApi(
         new ZitadelClient({ baseUrl: this.target.baseUrl, token: this.target.projectSecret }),
       );
-      await api.setVariables(variables, { project_id: this.target.projectId });
+      await api.setVariables(this.target.projectId, variables);
     }
     const result = await runCli({
       args: [

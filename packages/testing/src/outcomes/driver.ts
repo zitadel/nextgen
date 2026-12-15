@@ -88,23 +88,24 @@ export class FlowDriver {
     this.target = target;
   }
 
+  private flows(): string {
+    return `/projects/${encodeURIComponent(this.target.projectId)}/flows`;
+  }
+
   async start(purpose: "login" | "register"): Promise<FlowResponse> {
-    const response = await this.call("POST", "/flows", {
-      project_id: this.target.projectId,
-      purpose,
-    });
+    const response = await this.call("POST", this.flows(), { purpose });
     this.flowId = response.id;
     return response;
   }
 
   async current(): Promise<FlowResponse> {
-    return this.call("GET", `/flows/${encodeURIComponent(this.flowId)}`);
+    return this.call("GET", `${this.flows()}/${encodeURIComponent(this.flowId)}`);
   }
 
   async submit(input: SubmitInput): Promise<FlowResponse> {
     const response = await this.call(
       "POST",
-      `/flows/${encodeURIComponent(this.flowId)}/submit`,
+      `${this.flows()}/${encodeURIComponent(this.flowId)}/submit`,
       input as unknown as Record<string, unknown>,
     );
     this.flowId = response.id;

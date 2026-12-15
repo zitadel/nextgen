@@ -291,7 +291,7 @@ async function exchange(
   handoffToken: string,
 ): Promise<{ userId?: string; factors: SessionFactor[] }> {
   const response = await fetch(
-    `${apiBaseUrl(target.baseUrl)}/sessions/exchange?project_id=${encodeURIComponent(target.projectId)}`,
+    `${apiBaseUrl(target.baseUrl)}/projects/${encodeURIComponent(target.projectId)}/sessions/exchange`,
     {
       method: "POST",
       headers: {
