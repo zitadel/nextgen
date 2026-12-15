@@ -1,0 +1,142 @@
+# The OpenTofu root in deploy/cloud/base (the hosted cloud's basics on
+# Google Cloud). Pull requests only validate, with no credentials. Main
+# plans with a read-only identity. Applying is a manual run on main, in the
+# `infra` environment, of the plan that same run made.
+name: infra
+
+on:
+  pull_request:
+    paths:
+      - deploy/cloud/base/**
+      - .github/workflows/infra.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/cloud/base/**
+      - .github/workflows/infra.yml
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the plan this run makes
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: infra
+  cancel-in-progress: false
+
+env:
+  TOFU_VERSION: 1.13.11
+  WORKDIR: deploy/cloud/base
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  TF_PLAN_SA: tf-plan@zitadel-cloud-infra.iam.gserviceaccount.com
+  TF_APPLY_SA: tf-apply@zitadel-cloud-infra.iam.gserviceaccount.com
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - working-directory: ${{ env.WORKDIR }}
+        run: |
+          tofu fmt -check -recursive
+          tofu init -backend=false -input=false
+          tofu validate
+
+  plan:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.TF_PLAN_SA }}
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Plan
+        working-directory: ${{ env.WORKDIR }}
+        # tf-plan may read the state but not write a lock.
+        run: |
+          tofu init -input=false
+          tofu plan -input=false -lock=false -no-color -out=tfplan
+          tofu show -json tfplan > plan.json
+      - name: Summary
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          {
+            echo "## OpenTofu plan"
+            echo
+            risky="$(jq -r '.resource_changes[] | select(.change.actions | index("delete")) | "- **\(.change.actions | join("/"))** `\(.address)`"' plan.json)"
+            if [ -n "$risky" ]; then
+              echo "### Deletes and replaces"
+              echo "$risky"
+              echo
+            fi
+            echo "### All changes"
+            jq -r '.resource_changes[] | select(.change.actions != ["no-op"]) | "- \(.change.actions | join("/")) `\(.address)`"' plan.json
+            echo
+            echo '<details><summary>Full plan</summary>'
+            echo
+            echo '```'
+            tofu show -no-color tfplan
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tfplan
+          path: ${{ env.WORKDIR }}/tfplan
+          retention-days: 1
+
+  apply:
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: infra
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.TF_APPLY_SA }}
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan
+          path: ${{ env.WORKDIR }}
+      - name: Apply the reviewed plan
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          tofu init -input=false
+          tofu apply -input=false tfplan
