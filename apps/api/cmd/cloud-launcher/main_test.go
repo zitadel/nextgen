@@ -483,6 +483,7 @@ func TestPrepareServerShapesAContainerDeployment(t *testing.T) {
 	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "no Vercel proxy names the request")
 	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_IDLE_TIMEOUT"))
 	assert.Empty(t, os.Getenv("GOMEMLIMIT"), "a container's cgroup carries its memory limit")
+	assert.Equal(t, "gcp", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"), "Cloud Logging reads severity and trace from gcp's field names")
 	assert.Equal(t, "https://pr-1-123.europe-west3.run.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Contains(t, os.Getenv("NEXTGEN_DATABASE_POSTGRES"), "/"+previewName(t)+"?", "a preview serves its branch's database")
 	config, err := os.ReadFile(filepath.Join(os.Getenv("NEXTGEN_SERVER_DATA_DIR"), configFile))

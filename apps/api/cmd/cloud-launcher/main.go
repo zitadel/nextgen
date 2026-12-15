@@ -813,9 +813,17 @@ func render() (*rendered, error) {
 	// Defaults: what makes this deployment a hosted cloud rather than a
 	// self-hosted standalone server. The console signs into the platform
 	// project instead of whichever project was created first.
+	// Cloud Logging reads a container's JSON lines by its own field names:
+	// gcp writes severity and message, and the trace and span a line was
+	// logged in, so a log line links to its trace. Vercel's log view reads
+	// plain JSON.
+	logFormat := "json"
+	if inContainer() {
+		logFormat = "gcp"
+	}
 	for key, value := range map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
-		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
+		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": logFormat,
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
 		// The bootstrap admin is the root account: the last-resort platform
 		// admin, which configuration alone manages (ADR 098 §2).
