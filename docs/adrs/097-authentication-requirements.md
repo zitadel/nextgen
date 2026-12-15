@@ -844,7 +844,11 @@ session, and the following rules apply to it:
      enrolled factor type (the password when the user has one, a passkey, a linked
      identity provider), each no older than the window and the attempt's start.
      Each type is required on its own, so a passkey does not stand in for the
-     password. A user with no factor at all sets a first password on a recent
+     password. A passkey registered inside the attempt is not a check of a
+     passkey the user had before, so it proves nothing. A passkey the user's
+     schema turns off, and a link to a provider the schema or the release does
+     not offer, are not enrolled for this rule, because the user cannot prove
+     them. A user with no factor at all sets a first password on a recent
      sign-in alone. TOTP has no check type yet, so a
      TOTP enrolment is not required until one exists.
 

@@ -1940,7 +1940,11 @@ func (a *passwordChangeProofAction) Prepare(context.Context) error { return nil 
 // @returns user.sign_in_required naming the missing factor types, or an internal
 // error when the factors or the attempt cannot be read.
 func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatements) error {
-	enrolled, err := enrolledFactorTypes(ctx, stmts, a.ProjectID, a.UserID, a.HasPassword)
+	methods, err := a.pinnedMethods(ctx, stmts)
+	if err != nil {
+		return err
+	}
+	enrolled, err := enrolledFactorTypes(ctx, stmts, a.ProjectID, a.UserID, a.HasPassword, methods)
 	if err != nil {
 		return err
 	}
@@ -1968,39 +1972,73 @@ func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatemen
 	return domain.UserSignInRequiredProof(proof)
 }
 
-// enrolledFactorTypes lists the factor types a user has enrolled: a password
-// when hasPassword, a passkey when they have at least one, and a linked
-// provider when they have at least one link. A user with several passkeys or
-// links is read with a page of one, so the count never fails the read.
+// pinnedMethods reads the ways in the user's schema, as the release that serves
+// the request pins it, turns on. Without a release nothing is turned off and
+// the user is not read.
+//
+// @param ctx the transaction's context, which carries the release that serves the request.
+// @param stmts the statements of the transaction.
+// @returns the ways in, or an internal error when they cannot be read.
+func (a *passwordChangeProofAction) pinnedMethods(ctx context.Context, stmts AllStatements) (PinnedSignIn, error) {
+	if resolution := RuntimeResolutionFromContext(ctx); resolution == nil || resolution.Release == nil {
+		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
+	}
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), a.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), a.UserID),
+	), UserQueryOptions{})
+	if err != nil {
+		return PinnedSignIn{}, signInReadFault(err, "failed to read the user of the password change")
+	}
+	return pinnedSignInMethods(ctx, stmts, a.ProjectID, user.SchemaURL)
+}
+
+// enrolledFactorTypes lists the factor types a user has enrolled and can still
+// use: a password when hasPassword, a passkey when they have at least one and
+// the schema turns passkeys on, and a linked provider when they have a link to a
+// provider the schema turns on and the release pins. A factor the release no
+// longer offers cannot be proved, so it is not asked for. A user with several
+// passkeys or links is read with a page of one, so the count never fails the
+// read.
 //
 // @param ctx the transaction's context.
 // @param stmts the statements of the transaction.
 // @param projectID the project the user lives in.
 // @param userID the user.
 // @param hasPassword whether the user has a password.
+// @param methods the ways in the schema, as the serving release pins it, turns on.
 // @returns the factor types, or an internal error when the factors cannot be read.
-func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, userID string, hasPassword bool) ([]domain.AuthCheckType, error) {
+func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, userID string, hasPassword bool, methods PinnedSignIn) ([]domain.AuthCheckType, error) {
 	var types []domain.AuthCheckType
 	if hasPassword {
 		types = append(types, domain.AuthCheckTypePassword)
 	}
-	passkeys, err := stmts.ListUserPasskeys(ctx, (&database.ListOptions[domain.UserPasskeyField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-		),
-	}).WithLimit(1))
-	if err != nil {
-		return nil, signInReadFault(err, "failed to read the user's passkeys")
+	if methods.Passkey {
+		passkeys, err := stmts.ListUserPasskeys(ctx, (&database.ListOptions[domain.UserPasskeyField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+				database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+			),
+		}).WithLimit(1))
+		if err != nil {
+			return nil, signInReadFault(err, "failed to read the user's passkeys")
+		}
+		if len(passkeys.Items) > 0 {
+			types = append(types, domain.AuthCheckTypePasskey)
+		}
 	}
-	if len(passkeys.Items) > 0 {
-		types = append(types, domain.AuthCheckTypePasskey)
+	if !methods.SSOAll && len(methods.SSOConnectionIDs) == 0 {
+		return types, nil
+	}
+	linkFilter := database.And(
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
+	)
+	if !methods.SSOAll {
+		linkFilter = database.And(linkFilter, database.Or(equalIDFilters(domain.IDPIdentityLinkFieldConnectionID, methods.SSOConnectionIDs)...))
 	}
 	links, err := stmts.ListIDPIdentityLinks(ctx, (&database.ListOptions[domain.IDPIdentityLinkField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
-			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
-		),
+		Filter: linkFilter,
 	}).WithLimit(1))
 	if err != nil {
 		return nil, signInReadFault(err, "failed to read the user's linked accounts")

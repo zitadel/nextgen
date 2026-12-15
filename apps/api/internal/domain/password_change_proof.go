@@ -54,7 +54,8 @@ func (p PasswordChangeProof) Holds() bool {
 // to prove and it holds. Each enrolled type needs a verified
 // check no older than [PersonalAccessTokenSignInWindow] before now, and no older
 // than the attempt's start: checks the session carried into the attempt are
-// older than it, so they never count.
+// older than it, so they never count. A passkey registered inside the attempt
+// is not a check of the passkey type, so it never proves an enrolled passkey.
 //
 // @param in what the service read about the change.
 // @returns the proof: empty Reason when it holds, otherwise why it does not and
@@ -73,7 +74,9 @@ func DecidePasswordChangeProof(in PasswordChangeProofInput) PasswordChangeProof 
 	}
 	var missing []AuthCheckType
 	for _, typ := range in.Enrolled {
-		factor, ok := attempt.FactorByClass(typ)
+		// By type, not by class: a passkey registered in the attempt shares the
+		// passkey class but is not a check of a credential the user had before.
+		factor, ok := attempt.FactorByType(typ)
 		if !ok || factor.GetLastVerifiedAt().Before(floor) {
 			missing = append(missing, typ)
 		}

@@ -24,6 +24,9 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 	passkey := func(at time.Time) domain.AuthFactor {
 		return domain.SetAuthFactorPasskey(at)
 	}
+	registration := func(at time.Time) domain.AuthFactor {
+		return domain.SetAuthFactorPasskeyRegistration(at)
+	}
 	// build makes an attempt with the given owner, session, project and factors.
 	build := func(start time.Time, ttl time.Duration, userID, sessionID, projectID string, internal bool, factors ...domain.AuthFactor) *domain.AuthAttempt {
 		user := domain.SetAuthFactorUser(start)
@@ -149,6 +152,20 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 			enrolled:    []domain.AuthCheckType{domain.AuthCheckTypePasskey},
 			attempt:     func() *domain.AuthAttempt { return nil },
 			wantReason:  domain.SignInAttemptUnusable,
+			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:        "a first password with a passkey enrolled and a passkey registered in the attempt is missing the passkey",
+			enrolled:    []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+			attempt:     func() *domain.AuthAttempt { return attemptWith(created, short, registration(fresh)) },
+			wantReason:  domain.SignInProofMissing,
+			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:        "a password change with a fresh password and a passkey registered in the attempt is missing the passkey",
+			enrolled:    []domain.AuthCheckType{domain.AuthCheckTypePassword, domain.AuthCheckTypePasskey},
+			attempt:     func() *domain.AuthAttempt { return attemptWith(created, short, password(fresh), registration(fresh)) },
+			wantReason:  domain.SignInProofMissing,
 			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
 		},
 		{

@@ -1824,6 +1824,59 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		assert.NotContains(t, *f.steps, "write")
 	})
 
+	// underSchema serves the change by a release that pins a user schema with the
+	// given x-auth-methods, and no identity provider.
+	underSchema := func(t *testing.T, f changePasswordFixture, authMethods string) error {
+		t.Helper()
+		schema := &domain.JSONSchema{URL: "sch_1", ObjectType: new("human-user"), Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":` + authMethods + `}`)}
+		f.stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{SchemaURL: "sch_1"}, nil).AnyTimes()
+		f.stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", "sch_1").Return(schema, nil).AnyTimes()
+		ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+			Release: &domain.Release{Pointers: []domain.ReleasePointer{{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "sch_1"}}},
+		})
+		return f.svc.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
+			Self:            f.self,
+			CurrentPassword: "the-current-password",
+			AuthAttemptID:   "att_1",
+			NewPassword:     "the-new-password",
+		})
+	}
+
+	t.Run("a passkey the schema turns off is not asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`))
+	})
+
+	t.Run("a passkey the schema turns on is asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":true}}`), domain.ErrUserSignInRequired())
+	})
+
+	t.Run("a linked provider the schema turns off is not asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.linkEnrolled = true
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":false}}`))
+	})
+
+	t.Run("a linked provider the release does not pin is not asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.linkEnrolled = true
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["google"]}}`))
+	})
+
 	t.Run("a user with several passkeys changes the password on fresh checks of both factors", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
