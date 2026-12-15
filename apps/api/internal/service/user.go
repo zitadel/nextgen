@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
 )
@@ -1227,6 +1228,9 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 	))
 	var verifiedPasswordID string
 	if err == nil {
+		if input.CurrentPassword == "" {
+			return domain.ErrUserPasswordInvalid()
+		}
 		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
 			if errors.Is(err, domain.ErrUserPasswordInvalid()) {
 				return s.recordFailedPasswordCheck(ctx, input.Self, current.ID, err)
@@ -1301,7 +1305,9 @@ func (s *userService) verifyCurrentPassword(ctx context.Context, projectID strin
 		return err
 	}
 	verifyCtx, endVerify := startSpan(ctx, "password.Verify")
-	_, verifyErr := current.Verify(verifyCtx, password, hasher)
+	start := time.Now()
+	updated, verifyErr := current.Verify(verifyCtx, password, hasher)
+	metrics.RecordPasswordVerification(ctx, metrics.PasswordChange, passwordResult(updated, verifyErr), time.Since(start))
 	if errors.Is(verifyErr, crypto.ErrRehashFailed) {
 		verifyErr = nil // the password matched; the new one replaces it anyway
 	}
