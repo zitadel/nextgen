@@ -337,3 +337,28 @@ func TestUpdateMyPasskey_HoldsTheNameToTheRule(t *testing.T) {
 		assert.Equal(t, []string{"Work laptop"}, users.asked)
 	})
 }
+
+// userPasskeyToAPI carries the last-used time of a passkey that has one, and
+// leaves it out of a passkey never used.
+func TestUserPasskeyToAPI_CarriesLastUsedAt(t *testing.T) {
+	t.Parallel()
+
+	used := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+	t.Run("a used passkey carries its last-used time", func(t *testing.T) {
+		t.Parallel()
+
+		got := userPasskeyToAPI(&domain.UserPasskey{ID: "upk_1", LastUsedAt: &used})
+
+		assert.True(t, got.LastUsedAt.IsSet())
+		assert.Equal(t, used, got.LastUsedAt.Value)
+	})
+
+	t.Run("a passkey never used leaves it out", func(t *testing.T) {
+		t.Parallel()
+
+		got := userPasskeyToAPI(&domain.UserPasskey{ID: "upk_1"})
+
+		assert.False(t, got.LastUsedAt.IsSet())
+	})
+}
