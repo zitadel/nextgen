@@ -67,6 +67,7 @@
     // Insights sample rate is read at build time (next.config.mjs,
     // app/layout.tsx), and strict mode would hide it.
     "build": {
+      "passThroughEnv": ["CLOUD_DEPLOYMENT_ID"],
       "env": ["NODE_ENV", "NEXT_OUTPUT", "VERCEL_DEPLOYMENT_ID", "DOCS_SPEED_INSIGHTS_SAMPLE_RATE"],
       "inputs": ["$TURBO_EXTENDS$", ".env*"],
       "dependsOn": [

@@ -47,6 +47,11 @@ const config: NextConfig = {
   ...(process.env.NEXT_OUTPUT === "standalone" && {
     output: "standalone",
     outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
+    // The build's commit, so a tab open across a deploy reloads instead of
+    // asking the new revision for chunks it lacks (version skew). Vercel sets
+    // its own. Turbo passes it through unhashed: a cache hit keeps the ID of
+    // the unchanged build it restores.
+    deploymentId: process.env.CLOUD_DEPLOYMENT_ID || undefined,
   }),
   // The commit the cloud deploys, which every analytics event reports as
   // website_version (app/analytics.ts); empty outside Vercel.

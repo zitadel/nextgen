@@ -97,6 +97,8 @@ jobs:
           CONSOLE_BASE_PATH: /console/
           CONSOLE_ADDON: ../cloud-console
           NEXT_OUTPUT: standalone
+          # Next.js's deploymentId (version skew), see apps/website/next.config.ts.
+          CLOUD_DEPLOYMENT_ID: ${{ env.COMMIT }}
         run: >-
           corepack pnpm exec turbo run build
           --filter=@zitadel/console
