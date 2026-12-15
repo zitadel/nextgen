@@ -40,11 +40,35 @@ func (f fakeUserSchemas) ListJSONSchemas(_ context.Context, opts *database.ListO
 	return out, nil
 }
 
+func (f fakeUserSchemas) ListUserSchemaRevisionURLs(_ context.Context, _, schemaID string) ([]string, error) {
+	var objectType string
+	for _, schema := range f {
+		if schema.URL == schemaID && schema.ObjectType != nil {
+			objectType = *schema.ObjectType
+			break
+		}
+	}
+	if objectType == "" {
+		return nil, new(database.NoRowFoundError)
+	}
+	var urls []string
+	for _, schema := range f {
+		if schema.ObjectType != nil && *schema.ObjectType == objectType {
+			urls = append(urls, schema.URL)
+		}
+	}
+	return urls, nil
+}
+
 // unlistedUserSchemas resolves schema ids but lists no revision.
 type unlistedUserSchemas struct{ fakeUserSchemas }
 
 func (unlistedUserSchemas) ListJSONSchemas(context.Context, *database.ListOptions[domain.JSONSchemaField], JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error) {
 	return &database.ListResult[*domain.JSONSchema]{}, nil
+}
+
+func (unlistedUserSchemas) ListUserSchemaRevisionURLs(context.Context, string, string) ([]string, error) {
+	return nil, nil
 }
 
 func TestResolveUserSchema(t *testing.T) {

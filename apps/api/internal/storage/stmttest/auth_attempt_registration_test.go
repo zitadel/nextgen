@@ -21,6 +21,14 @@ func createBareAttempt(t *testing.T, stmts service.AllStatements, projectID stri
 	return attempt
 }
 
+// bindAttemptUser stores a verified user factor for userID on the attempt,
+// which a factor of any other type is bound to.
+func bindAttemptUser(t *testing.T, stmts service.AllStatements, projectID, attemptID, userID string) {
+	t.Helper()
+	_, err := stmts.SetAuthAttemptFactor(t.Context(), projectID, attemptID, &domain.AuthFactorUser{UserID: userID}, userID)
+	require.NoError(t, err)
+}
+
 func newRegistrationChallengePayload(userID string) *domain.PasskeyRegistrationChallenge {
 	return &domain.PasskeyRegistrationChallenge{
 		Challenge:   "test-challenge",
@@ -69,6 +77,7 @@ func TestAuthAttemptStatements_PasskeyRegistrationRoundTrip(t *testing.T) {
 				Provisional:                  true,
 			}
 			require.NoError(t, d.stmts.SetAuthAttemptChallenge(t.Context(), projectID, attempt.ID, challenge))
+			bindAttemptUser(t, d.stmts, projectID, attempt.ID, "user_prov01")
 
 			factor := &domain.AuthFactorPasskeyRegistration{
 				UserID:         "user_prov01",
@@ -76,7 +85,7 @@ func TestAuthAttemptStatements_PasskeyRegistrationRoundTrip(t *testing.T) {
 				UserVerified:   true,
 				BackupEligible: true,
 			}
-			require.NoError(t, d.stmts.AuthAttemptChallengeSucceeded(t.Context(), projectID, attempt.ID, factor, challenge.GetID()))
+			require.NoError(t, d.stmts.AuthAttemptChallengeSucceeded(t.Context(), projectID, attempt.ID, factor, challenge.GetID(), "user_prov01"))
 
 			got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
 			require.NoError(t, err)
@@ -182,7 +191,7 @@ func TestAuthAttemptStatements_SetAuthAttemptFactor(t *testing.T) {
 			attempt := createBareAttempt(t, d.stmts, projectID)
 
 			factor := &domain.AuthFactorUser{UserID: "user-1"}
-			checkID, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor)
+			checkID, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor, "user-1")
 			require.NoError(t, err)
 			assert.NotEmpty(t, checkID)
 			assert.False(t, factor.GetLastVerifiedAt().IsZero())
@@ -203,7 +212,7 @@ func TestAuthAttemptStatements_SetAuthAttemptFactor(t *testing.T) {
 			require.NoError(t, d.stmts.AuthAttemptChallengeFailed(t.Context(), projectID, attempt.ID, challenge))
 
 			factor := &domain.AuthFactorUser{UserID: "user-2"}
-			checkID, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor)
+			checkID, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor, "user-2")
 			require.NoError(t, err)
 			assert.NotEmpty(t, checkID)
 
@@ -265,8 +274,9 @@ func TestAuthAttemptStatements_AddAuthAttemptFactorRefusesSecond(t *testing.T) {
 		t.Run("refuses_a_payload_less_verified_factor", func(t *testing.T) {
 			projectID := ensureProject(t, d.stmts)
 			attempt := createBareAttempt(t, d.stmts, projectID)
+			bindAttemptUser(t, d.stmts, projectID, attempt.ID, "user-1")
 			stored := &domain.AuthFactorPassword{}
-			_, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, stored)
+			_, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, stored, "user-1")
 			require.NoError(t, err)
 
 			_, err = d.stmts.AddAuthAttemptFactor(t.Context(), projectID, attempt.ID, &domain.AuthFactorPassword{})
@@ -292,7 +302,7 @@ func TestAuthAttemptStatements_AddAuthAttemptFactorRefusesSecond(t *testing.T) {
 			// The identifier submission that issued the challenge finishes after
 			// the bind: it must not rebind the attempt to its own user.
 			err = d.stmts.AuthAttemptChallengeSucceeded(t.Context(), projectID, attempt.ID,
-				&domain.AuthFactorUser{UserID: "user-2"}, challenge.GetID())
+				&domain.AuthFactorUser{UserID: "user-2"}, challenge.GetID(), "user-2")
 			require.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 			assert.Equal(t, "user-1", boundUser(t, projectID, attempt.ID))
 		})
