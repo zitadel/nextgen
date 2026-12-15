@@ -65,7 +65,7 @@ func CheckCurrent(ctx context.Context, sqlDB *sql.DB) error {
 	}
 	var applied []int64
 	if tables > 0 {
-		applied, err = appliedVersions(ctx, sqlDB)
+		applied, err = database.AppliedMigrations(ctx, sqlDB, "SELECT version_id FROM goose_db_version")
 		if err != nil {
 			return err
 		}
@@ -76,28 +76,6 @@ func CheckCurrent(ctx context.Context, sqlDB *sql.DB) error {
 		embedded[i] = s.Version
 	}
 	return database.CompareMigrations(embedded, applied)
-}
-
-// appliedVersions reads the versions goose recorded. Goose counts every row
-// as applied (a down migration deletes its row), and so does this.
-func appliedVersions(ctx context.Context, sqlDB *sql.DB) ([]int64, error) {
-	rows, err := sqlDB.QueryContext(ctx, "SELECT version_id FROM goose_db_version")
-	if err != nil {
-		return nil, fmt.Errorf("read the applied migrations: %w", err)
-	}
-	defer rows.Close()
-	var versions []int64
-	for rows.Next() {
-		var v int64
-		if err := rows.Scan(&v); err != nil {
-			return nil, fmt.Errorf("read the applied migrations: %w", err)
-		}
-		versions = append(versions, v)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read the applied migrations: %w", err)
-	}
-	return versions, nil
 }
 
 // ErrBehind marks a database that lacks migrations the build embeds.

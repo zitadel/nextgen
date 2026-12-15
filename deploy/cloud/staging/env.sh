@@ -10,6 +10,10 @@ RUN_SA=staging-run@zitadel-cloud-staging.iam.gserviceaccount.com
 # Main's builds, tagged main-<commit> (deploy/cloud/base/release.tf).
 RELEASE_REGISTRY=europe-west3-docker.pkg.dev/zitadel-cloud-infra/release
 
+# A newer push cancels an older build, so staging can skip the commit a
+# contract step waits for: it warns where production refuses (deploy.sh).
+CONTRACT_CHECK=warn
+
 SERVER_MIN_INSTANCES=1
 SERVER_MAX_INSTANCES=3
 WEB_MAX_INSTANCES=3

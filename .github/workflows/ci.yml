@@ -95,9 +95,10 @@ jobs:
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         run: node scripts/check-migrations.mjs --base "$TURBO_SCM_BASE"
 
-      # What a deploy of staging or production decides from the templates
-      # (deploy/cloud/release/test.sh): an unchanged image rolls nothing.
-      - name: Check the cloud's release templates
+      # What a deploy of staging or production does (deploy/cloud/release/test.sh):
+      # the templates render, and the script rolls, refuses and rolls back
+      # as it should against a stand-in for Cloud Run.
+      - name: Check the cloud's release templates and deploy script
         run: deploy/cloud/release/test.sh
 
       # The postgres lane starts its databases through testcontainers, and

@@ -5,8 +5,10 @@
 #   - the file resolves: each component names one commit on main, a version
 #     with its tag, or main, and its commit's templates render with
 #     production's values;
-#   - a file that names a staging run (cloud-promote.yml writes `source.run`)
-#     pins exactly the commits that run deployed;
+#   - the file names the staging run that deployed the commits it pins
+#     (`source.run`, which cloud-promote.yml writes), and pins exactly what
+#     that run deployed: an image exists as soon as it is built, so only
+#     the run shows that staging ran it;
 #   - the server's migrations between what production runs and what it
 #     would run keep the running server working (no contract step before
 #     production runs the code that stopped using what it removes).
@@ -55,7 +57,7 @@ jobs:
             exit 0
           fi
           # A component that follows main resolves to main's tip here; the
-          # deploy takes the newest build staging ran.
+          # deploy takes what staging deployed for it.
           head="$(git rev-parse origin/main)"
           DRY_RUN=1 PLACEHOLDER_IMAGES=1 MAIN_HEAD="$head" RECORD="$RUNNER_TEMP/next.yaml" OUT_DIR="$RUNNER_TEMP/next" \
             deploy/cloud/release/deploy.sh production "$FILE"
@@ -74,17 +76,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          pinned="$(yq '.components | to_entries | .[] | select(.value | has("branch") | not) | .key' "$FILE")"
+          [ -n "$pinned" ] || exit 0
           run="$(yq '.source.run // ""' "$FILE")"
           if [ -z "$run" ]; then
-            echo "::warning::${FILE} names no staging run (source.run): nothing shows staging ran these commits together"
-            exit 0
+            echo "::error::${FILE} pins commits but names no staging run: set source.run to the cloud-staging run that deployed them"
+            exit 1
           fi
+          # A record expires after 90 days: a rollback to an older release
+          # still passes.
           if ! deploy/cloud/release/last-record.sh cloud-staging.yml "$RUNNER_TEMP/staged" "$run" >/dev/null; then
             echo "::warning::staging run ${run}'s record is gone; nothing shows staging ran these commits together"
             exit 0
           fi
           failed=0
-          for c in $(yq '.components | to_entries | .[] | select(.value | has("branch") | not) | .key' "$FILE"); do
+          for c in $pinned; do
             want="$(yq ".components.\"$c\".commit" "$RUNNER_TEMP/next.yaml")"
             ran="$(yq ".components.\"$c\".commit" "$RUNNER_TEMP/staged/release.yaml")"
             if [ "$want" != "$ran" ]; then

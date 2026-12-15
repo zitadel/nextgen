@@ -133,10 +133,12 @@ export function lintMigration(sql) {
   ).exec(statements[0] ?? "");
   const lockTimeout = timeout !== null && !/^0+(?:ms|s|min)?$/i.test(timeout[1]);
 
+  // Every rule looks anywhere in the statement, not only at its start: the
+  // first statement of a DO block follows its BEGIN, an IF's follows THEN.
   for (const stmt of statements) {
     const short = stmt.length > 90 ? `${stmt.slice(0, 87)}...` : stmt;
 
-    const alter = /^ALTER TABLE (?:IF EXISTS )?(?:ONLY )?([\w."]+)/i.exec(stmt);
+    const alter = /\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?([\w."]+)/i.exec(stmt);
     if (alter && existing(alter[1])) {
       const table = alter[1];
       if (!lockTimeout) {
@@ -211,13 +213,14 @@ export function lintMigration(sql) {
     // Also a table the migration creates again: the running server reads
     // the old one's shape.
     const drop =
-      /^DROP (TABLE|TYPE|VIEW|FUNCTION|SEQUENCE|SCHEMA)\b(?: IF EXISTS)? ([\w."]+)/i.exec(stmt);
+      /\bDROP (TABLE|TYPE|VIEW|FUNCTION|SEQUENCE|SCHEMA)\b(?: IF EXISTS)? ([\w."]+)/i.exec(stmt);
     if (drop) add("contract", `drops ${drop[1].toLowerCase()} ${drop[2]}`);
-    const truncate = /^TRUNCATE (?:TABLE )?(?:ONLY )?([\w."]+)/i.exec(stmt);
+    // Not a trigger's or a grant's "TRUNCATE ON <table>".
+    const truncate = /\bTRUNCATE (?!ON\b)(?:TABLE )?(?:ONLY )?([\w."]+)/i.exec(stmt);
     if (truncate) add("contract", `empties ${truncate[1]}, which the running server reads`);
 
     const index =
-      /^CREATE (?:UNIQUE )?INDEX (?!CONCURRENTLY\b)(?:IF NOT EXISTS )?[\w"]* ?ON (?:ONLY )?([\w."]+)/i.exec(
+      /\bCREATE (?:UNIQUE )?INDEX (?!CONCURRENTLY\b)(?:IF NOT EXISTS )?[\w"]* ?ON (?:ONLY )?([\w."]+)/i.exec(
         stmt,
       );
     if (index && existing(index[1])) {
@@ -226,7 +229,6 @@ export function lintMigration(sql) {
         `an index on ${index[1]} built without CONCURRENTLY blocks its writes: use CREATE INDEX CONCURRENTLY in a -- +goose NO TRANSACTION migration`,
       );
     }
-    // Anywhere in the statement: in a DO block or after a WITH too.
     for (const [, verb, table] of [
       ...stmt.matchAll(/\b(UPDATE) (?:ONLY )?([\w."]+)(?: (?:AS )?\w+)? SET\b/gi),
       ...stmt.matchAll(/\b(DELETE FROM) (?:ONLY )?([\w."]+)/gi),

@@ -5,6 +5,8 @@
 ENV_NAME=production
 PROJECT=zitadel-cloud-production
 REGION=europe-west3
+# Until the domain points at production's load balancer, the deploy checks
+# the environment at CHECK_ADDRESS instead (cloud-production.yml).
 URL=https://zitadel.ai
 SQL_INSTANCE=zitadel-cloud-production:europe-west3:production
 RUN_SA=production-run@zitadel-cloud-production.iam.gserviceaccount.com

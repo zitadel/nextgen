@@ -140,6 +140,31 @@ test("what breaks the running server's writes or empties its data is a contract 
   }
 });
 
+test("a statement inside a DO block is checked like any other", () => {
+  const timeout = "SET LOCAL lock_timeout = '5s';\n";
+  const block = (body) => `DO $$\nBEGIN\n  ${body}\nEND\n$$;`;
+  for (const stmt of [
+    "ALTER TABLE zitadel_nextgen.users DROP COLUMN nickname;",
+    "IF true THEN DROP TABLE zitadel_nextgen.sessions; END IF;",
+    "TRUNCATE zitadel_nextgen.sessions;",
+  ]) {
+    assert.deepEqual(kinds(up(timeout + block(stmt))), ["contract"], stmt);
+  }
+  assert.deepEqual(
+    kinds(up(block("CREATE INDEX idx_users_name ON zitadel_nextgen.users (name);"))),
+    ["locks"],
+  );
+  // A trigger on TRUNCATE empties nothing.
+  assert.deepEqual(
+    kinds(
+      up(
+        "CREATE TRIGGER t BEFORE TRUNCATE ON zitadel_nextgen.users EXECUTE FUNCTION zitadel_nextgen.refuse();",
+      ),
+    ),
+    [],
+  );
+});
+
 test("the lock_timeout comes first and is not zero", () => {
   const alter = "ALTER TABLE zitadel_nextgen.users ADD COLUMN nickname TEXT;";
   assert.deepEqual(kinds(up(`${alter}\nSET LOCAL lock_timeout = '5s';`)), ["locks"]);

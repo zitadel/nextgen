@@ -3,16 +3,15 @@
 #
 # Only gh-staging-deploy writes here, and it is federated for
 # cloud-staging.yml on main alone (github.tf). Each build tags its images
-# main-<commit>, which a release file resolves to; rev-<commit> marks the
-# commit that built an image, which later commits reuse while it does not
-# change. Pull request builds go to the `cloud` repository (infra.tf), which
+# main-<commit>, which a release file resolves to: one build per commit.
+# Pull request builds go to the `cloud` repository (infra.tf), which
 # preview's deployer writes from any branch, so staging and production can
 # run only what a main build produced. Tags never move.
 #
-# Production's deployer, when it exists, adds tags here and nothing else
-# (prod-<commit>, below): a custom role with artifactregistry.tags.create
-# and .get on this repository, for the identity federated for the
-# `production` environment only.
+# Production's deployer, when it exists, reads images here and adds tags
+# (prod-<commit>, below), and writes nothing else: the reader role plus a
+# custom role with artifactregistry.tags.create on this repository, for the
+# identity federated for the `production` environment only.
 
 resource "google_artifact_registry_repository" "release" {
   project       = local.infra.id

@@ -1,9 +1,10 @@
 # Promotes what staging ran to production: writes the commits a green
 # cloud-staging run deployed (its `release` record) into
-# deploy/cloud/production/release.yaml on a promote/<run> branch, and links
-# the pull request to open. A component production lets follow a branch
-# keeps following it. Merging deploys (cloud-production.yml); reverting
-# rolls back. See deploy/cloud/release/README.md.
+# deploy/cloud/production/release.yaml on a promote/<staging run>-<n>
+# branch, and links the pull request to open. A component production lets
+# follow a branch keeps following it. Merging deploys
+# (cloud-production.yml); reverting rolls back. See
+# deploy/cloud/release/README.md.
 #
 # It needs no cloud identity, and it opens no pull request itself: the
 # person who opens it starts CI as usual (cloud-release-check.yml checks
@@ -78,8 +79,6 @@ jobs:
             commit="$(yq ".components.\"$c\".commit" "$staged")"
             if [ -n "$branch" ]; then
               ref[$c]="branch: ${branch}"
-            elif tag="$(git describe --exact-match --tags --match 'v[0-9]*' "$commit" 2>/dev/null)"; then
-              ref[$c]="version: ${tag#v}"
             else
               ref[$c]="commit: ${commit}"
             fi
@@ -143,7 +142,9 @@ jobs:
         env:
           RUN: ${{ steps.run.outputs.run }}
         run: |
-          branch="promote/${RUN}"
+          # Its own number, so the same staging run can be promoted again
+          # after a pull request that was closed.
+          branch="promote/${RUN}-${GITHUB_RUN_NUMBER}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"

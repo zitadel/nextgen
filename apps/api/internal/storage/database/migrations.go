@@ -1,6 +1,8 @@
 package database
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strconv"
@@ -37,4 +39,27 @@ func CompareMigrations(embedded, applied []int64) error {
 	}
 	return fmt.Errorf("%w: it is at migration %d and lacks %s, this build needs %d; run the migrate command first",
 		ErrSchemaBehind, current, strings.Join(missing, ", "), target)
+}
+
+// AppliedMigrations reads the versions goose recorded with query, which
+// selects version_id from the dialect's version table. Goose counts every
+// row as applied (a down migration deletes its row), and so does this.
+func AppliedMigrations(ctx context.Context, db *sql.DB, query string) ([]int64, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("read the applied migrations: %w", err)
+	}
+	defer rows.Close()
+	var versions []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("read the applied migrations: %w", err)
+		}
+		versions = append(versions, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the applied migrations: %w", err)
+	}
+	return versions, nil
 }

@@ -9,14 +9,18 @@
 #   - by hand (workflow_dispatch).
 #
 # Every deploy reads main's newest release file. A component that follows
-# main deploys the newest commit a green staging run deployed, never a
-# build staging has not run.
+# main deploys what staging's newest green run deployed for it: never a
+# build staging has not run, or holds back.
 #
 # Off until production exists: the repository variable CLOUD_PRODUCTION
 # turns it on once the project holds its database, load balancer, the
 # production-run and gh-production-deploy identities, and the WIF
 # provider's "production" deploy attribute (deploy/cloud/base/github.tf).
 # The `production` environment's required reviewer approves each deploy.
+#
+# Until zitadel.ai points at production's load balancer, the repository
+# variable CLOUD_PRODUCTION_ADDRESS holds the balancer's address, and the
+# deploy checks the environment there. Delete it after the DNS switch.
 name: cloud-production
 
 on:
@@ -63,8 +67,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          fetch-depth: 0
-          filter: blob:none
           persist-credentials: false
 
       - name: Decide
@@ -82,13 +84,11 @@ jobs:
           deploy/cloud/release/last-record.sh cloud-production.yml "$RUNNER_TEMP/production" >/dev/null ||
             decide true "production kept no record yet"
           staged="$RUNNER_TEMP/staging/release.yaml" running="$RUNNER_TEMP/production/release.yaml"
+          # A follower runs what staging deployed for it, one image per
+          # commit: another image is the only change there is.
           for c in $followers; do
-            templates=("deploy/cloud/release/services/${c}.yaml")
-            [ "$c" != server ] || templates+=(deploy/cloud/release/release-job.yaml)
-            if [ "$(yq ".components.\"$c\".follows" "$staged")" != "branch main" ] ||
-              [ "$(yq ".components.\"$c\".image" "$staged")" != "$(yq ".components.\"$c\".image" "$running")" ] ||
-              ! git diff --quiet "$(yq ".components.\"$c\".commit" "$running")" "$(yq ".components.\"$c\".commit" "$staged")" -- "${templates[@]}"; then
-              decide true "${c} follows main, and staging's newest run changed it"
+            if [ "$(yq ".components.\"$c\".image" "$staged")" != "$(yq ".components.\"$c\".image" "$running")" ]; then
+              decide true "${c} follows main, and staging's newest run deployed another build of it"
             fi
           done
           decide false "staging's newest run changed nothing production follows"
@@ -118,11 +118,14 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      - name: Find the newest build staging ran
-        id: staging
+      # What a component that follows main deploys. Without a record
+      # (they expire after 90 days) only a file that pins everything deploys.
+      - name: Find what staging runs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: deploy/cloud/release/last-record.sh cloud-staging.yml "$RUNNER_TEMP/staging" >>"$GITHUB_OUTPUT"
+        run: |
+          deploy/cloud/release/last-record.sh cloud-staging.yml "$RUNNER_TEMP/staging" ||
+            echo "::warning::no staging run kept a record: a component that follows main cannot deploy"
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -132,7 +135,8 @@ jobs:
       - name: Deploy
         id: deploy
         env:
-          MAIN_HEAD: ${{ steps.staging.outputs.head }}
+          STAGED_RECORD: ${{ runner.temp }}/staging/release.yaml
+          CHECK_ADDRESS: ${{ vars.CLOUD_PRODUCTION_ADDRESS }}
           RECORD: ${{ runner.temp }}/release.yaml
         run: deploy/cloud/release/deploy.sh production "$RELEASE"
 

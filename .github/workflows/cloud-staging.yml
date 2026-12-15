@@ -9,7 +9,7 @@
 #
 # Staging runs deploy/cloud/staging/release.yaml, which follows main
 # (deploy/cloud/release/README.md). The build job tags each image it built
-# or reused main-<commit> in the release registry; the deploy job resolves
+# main-<commit> in the release registry; the deploy job resolves
 # the release file to those images with deploy/cloud/release/deploy.sh, as
 # production does: the release job migrates and seeds while the previous
 # server still serves, then the services roll, server first. A run that
@@ -159,46 +159,13 @@ jobs:
             deploy/cloud/web/stage.sh "$app" "$RUNNER_TEMP/web-$app"
           done
 
-      # Each image is tagged main-<commit>, what a release file resolves to
-      # (deploy/cloud/release/README.md), and rev-<commit> marks the commit
-      # that built it. An image whose build context did not change is
-      # reused (main-content-<hash>); the Next.js apps stamp the commit as
-      # their deploymentId, so in practice that is a re-run's. The release
-      # registry's tags never move (deploy/cloud/base/release.tf).
-      - name: Build, push and tag the images
-        if: steps.earlier.outputs.build == 'true'
-        run: |
-          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
-          digest_of() { gcloud artifacts docker images describe "$1" --format='value(image_summary.digest)' 2>/dev/null; }
-          push() { # name context [build args...]
-            local name="$1" context="$2" image hash digest
-            shift 2
-            image="${REGISTRY}/${name}"
-            if digest="$(digest_of "${image}:main-${COMMIT}")" && [ -n "$digest" ]; then
-              echo "${name}: main-${COMMIT} is tagged already"
-              return
-            fi
-            hash="$( (tar -C "$context" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . && echo "$*") |
-              sha256sum | cut -c1-32)"
-            if digest="$(digest_of "${image}:main-content-${hash}")" && [ -n "$digest" ]; then
-              echo "${name}: unchanged, reusing ${digest}"
-              gcloud artifacts docker tags add "${image}@${digest}" "${image}:main-${COMMIT}" --quiet
-            else
-              docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" \
-                -t "${image}:main-content-${hash}" -t "${image}:rev-${COMMIT}" -t "${image}:main-${COMMIT}" "$context"
-              docker push --quiet --all-tags "$image"
-            fi
-          }
-          push server deploy/cloud/image
-          for app in cloud-functions docs website; do
-            push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
-          done
-
-      # Before any environment rolls the build: each load balancer serves the
-      # hashed assets from its environment's bucket
-      # (deploy/cloud/base/staging-assets.tf), so a tab of an older deploy
-      # still finds its chunks. Never overwrites: a hashed name is its
-      # content. Production's bucket joins the list when production exists.
+      # Before the images are tagged, and so before any environment rolls
+      # the build: each load balancer serves the hashed assets from its
+      # environment's bucket (deploy/cloud/base/staging-assets.tf), so a tab
+      # of an older deploy still finds its chunks. Never overwrites: a hashed
+      # name is its content. A run that fails here has tagged nothing, so
+      # its re-run builds and uploads again. Production's bucket joins the
+      # list when production exists.
       - name: Upload the hashed assets
         if: steps.earlier.outputs.build == 'true'
         run: |
@@ -211,6 +178,31 @@ jobs:
             up apps/website/.next/static _next/static
             up apps/docs/.next/static docs/_next/static
             up apps/api/internal/staticui/console/dist/assets console/assets
+          done
+
+      # Each image is tagged main-<commit>, what a release file resolves to
+      # (deploy/cloud/release/README.md). One build per commit: every image
+      # carries its commit (the server's version, the Next.js apps'
+      # deploymentId). The release registry's tags never move
+      # (deploy/cloud/base/release.tf), so a run that stopped halfway keeps
+      # what it pushed.
+      - name: Build, push and tag the images
+        if: steps.earlier.outputs.build == 'true'
+        run: |
+          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+          push() { # name context [build args...]
+            local image="${REGISTRY}/$1:main-${COMMIT}" context="$2"
+            shift 2
+            if gcloud artifacts docker images describe "$image" --format='value(image_summary.digest)' >/dev/null 2>&1; then
+              echo "${image} is tagged already"
+              return
+            fi
+            docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "$image" "$context"
+            docker push --quiet "$image"
+          }
+          push server deploy/cloud/image
+          for app in cloud-functions docs website; do
+            push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
           done
 
   # One deploy at a time, in push order: a newer push waits rather than

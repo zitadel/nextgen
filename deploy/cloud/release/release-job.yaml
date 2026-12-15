@@ -11,13 +11,13 @@ metadata:
   name: release
   labels:
     env: ${ENV_NAME}
-    commit: ${DEPLOY_COMMIT}
+    commit: ${COMMIT}
 spec:
   template:
     metadata:
       labels:
         env: ${ENV_NAME}
-        commit: ${BUILD_COMMIT}
+        commit: ${COMMIT}
       annotations:
         run.googleapis.com/cloudsql-instances: ${SQL_INSTANCE}
     spec:
