@@ -322,7 +322,19 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
    * its own command declared, which is why {@link admit} asserts them.
    */
   protected parseOnce(): ReturnType<BaseCommand["parse"]> {
-    this.reading ??= this.parse(this.command).catch((error: unknown) => {
+    // oclif spreads the class it is handed, which copies only its own statics:
+    // a command that inherits its arguments, as `platform team …` does from
+    // `team …`, would be parsed as taking none while its help lists them.
+    const command = this.command;
+    const options = {
+      ...command,
+      args: command.args,
+      baseFlags: command.baseFlags,
+      enableJsonFlag: command.enableJsonFlag,
+      flags: command.flags,
+      strict: command.strict,
+    };
+    this.reading ??= this.parse(options).catch((error: unknown) => {
       throw asRaised(error);
     });
 

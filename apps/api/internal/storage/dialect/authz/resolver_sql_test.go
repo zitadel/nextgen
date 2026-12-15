@@ -478,7 +478,7 @@ func TestListPredicateLiftsUserStatus(t *testing.T) {
 		"the status read must AND the whole predicate, so neither half can skip it")
 }
 
-func TestWriteCheckAuthz_PlatformOperatorArm(t *testing.T) {
+func TestWriteCheckAuthz_PlatformAdminArm(t *testing.T) {
 	t.Parallel()
 	base := domain.AuthzCheckParams{
 		CatalogID:              "cat_sys_1",

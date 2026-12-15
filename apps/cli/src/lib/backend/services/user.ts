@@ -3,7 +3,7 @@ import { Paging } from "@zitadel/api/runtime/paging";
 
 import { ApiService, type Page, type PageOptions } from "@/lib/backend/api-service";
 import { pagedFunctions, type ZitadelClient } from "@/lib/backend/client";
-import { ConflictError, InvalidError, NotFoundError } from "@/lib/backend/errors";
+import { ConflictError, ForbiddenError, InvalidError, NotFoundError } from "@/lib/backend/errors";
 
 /** What narrows a query of the project's users: its filters, sorts and page size. */
 export type UserQuery = Readonly<QueryUsersBody>;
@@ -29,14 +29,26 @@ const SEARCHED_RUNES = 256;
  * @remarks
  * A Service Layer (Fowler, PoEAA) over the generated API client, which plays
  * the Gateway: a command says what should happen and never which endpoint
- * serves it. Like the project service it is bound to a client alone, because a
- * credential already names the project whose users it can see, and the query
- * addresses that project when it names none.
+ * serves it. Bound to one project at construction, which every call's path
+ * names.
  *
  * It offers `page` and no `list`: every caller reads users under a cap of its
  * own rather than draining them, because a project's users are unbounded.
  */
 export class UserService extends ApiService {
+  private readonly projectId: string;
+
+  /**
+   * Bind the service to a client and the project whose users it reads.
+   *
+   * @param client - The client every call goes through.
+   * @param projectId - The project every call concerns.
+   */
+  constructor(client: ZitadelClient, projectId: string) {
+    super(client);
+    this.projectId = projectId;
+  }
+
   /**
    * Read a page of the project's users.
    *
@@ -46,7 +58,7 @@ export class UserService extends ApiService {
    */
   async page(query: UserQuery = {}, options: PageOptions = {}): Promise<Page<QueriedUser>> {
     const paging = new Paging(pagedFunctions.queryUsers);
-    const pages = this.client.queryUsers.pages(query);
+    const pages = this.client.queryUsers.pages(this.projectId, query);
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -54,6 +66,47 @@ export class UserService extends ApiService {
       items: collected.items,
       next: collected.next,
     };
+  }
+
+  /**
+   * The user a team command names, by their identifier or their id. Someone
+   * who may manage a team need not read its project's users: a team admin on
+   * the platform reads none but their teams'. The server answers a user they
+   * may not read as no user at all (`404` on the id, an empty search on the
+   * identifier) and an older one with `403`, so an id that reads as neither is
+   * taken as it is, and the team's own operation then says whether it is a
+   * user and a member.
+   *
+   * @param reference - The user's identifier or id.
+   * @returns The user's id, and their identifier when it could be read.
+   * @throws NotFoundError when an identifier names no user the caller may read.
+   * @throws InvalidError when the caller may not look users up by identifier.
+   */
+  async member(reference: string): Promise<Pick<QueriedUser, "id" | "identifier">> {
+    const byId = /^user_[a-zA-Z0-9_-]+$/.test(reference);
+    try {
+      return await this.get(reference);
+    } catch (error) {
+      if (byId && (error instanceof NotFoundError || error instanceof ForbiddenError)) {
+        return { id: reference, identifier: undefined };
+      }
+      if (error instanceof ForbiddenError) {
+        throw new InvalidError(`You may not look up "${reference}" by identifier`, {
+          hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
+          details: { reference },
+          cause: error,
+        });
+      }
+      if (error instanceof NotFoundError) {
+        throw new NotFoundError(`No user named "${reference}" that you may read`, {
+          hint: "Name the user by their id instead: a team admin acts on an id without reading other users. Run `user list` to see the users you may read.",
+          status: error.status,
+          details: { reference },
+          cause: error,
+        });
+      }
+      throw error;
+    }
   }
 
   /**
@@ -87,7 +140,7 @@ export class UserService extends ApiService {
   async get(reference: string): Promise<QueriedUser> {
     if (/^user_[a-zA-Z0-9_-]+$/.test(reference)) {
       try {
-        return await this.client.getUser(reference);
+        return await this.client.getUser(this.projectId, reference);
       } catch (error) {
         if (!(error instanceof NotFoundError) || error.status !== 404) {
           throw error;
@@ -139,7 +192,7 @@ export class UserService extends ApiService {
    * @returns True when at least one user exists.
    */
   async exists(): Promise<boolean> {
-    const page = await this.client.queryUsers({
+    const page = await this.client.queryUsers(this.projectId, {
       limit: 1,
     });
     return page.users.length > 0;
@@ -181,10 +234,13 @@ export class UserService extends ApiService {
   async credentials(userId: string, asked: readonly Credential[]): Promise<Set<Credential>> {
     const reads: Record<Credential, () => Promise<boolean>> = {
       password: async () => {
-        return (await this.client.getUserPasswordState(userId)).set_at != null;
+        return (await this.client.getUserPasswordState(this.projectId, userId)).set_at != null;
       },
       passkey: async () => {
-        return (await this.client.listUserPasskeys(userId, { limit: 1 })).passkeys.length > 0;
+        return (
+          (await this.client.listUserPasskeys(this.projectId, userId, { limit: 1 })).passkeys
+            .length > 0
+        );
       },
       sso: async () => {
         return (await this.identityLinks(userId)).length > 0;
@@ -217,7 +273,7 @@ export class UserService extends ApiService {
    * @throws NotFoundError when the project holds no such user.
    */
   async identityLinks(userId: string, limit = 1): Promise<IdentityLinks> {
-    const read = await this.client.listUserIdentityLinks(userId, {
+    const read = await this.client.listUserIdentityLinks(this.projectId, userId, {
       limit,
     });
     return read.identity_links;

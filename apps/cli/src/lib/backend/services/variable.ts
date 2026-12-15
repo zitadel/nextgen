@@ -371,11 +371,7 @@ export class VariableService extends ApiService {
    * @returns The variables, sorted by name.
    */
   async inventory(): Promise<readonly Variable[]> {
-    return Variable.inventory(
-      await this.client.listVariables({
-        project_id: this.projectId,
-      }),
-    );
+    return Variable.inventory(await this.client.listVariables(this.projectId));
   }
 
   /**
@@ -397,10 +393,7 @@ export class VariableService extends ApiService {
    * @throws NotFoundError when the name holds no value of that kind.
    */
   async get(name: string, kind: VariableKind): Promise<Variable> {
-    const response = await this.client.getVariable(name, {
-      project_id: this.projectId,
-      kind,
-    });
+    const response = await this.client.getVariable(this.projectId, name, { kind });
     const value = response[kind];
     if (value === undefined) {
       throw new NotFoundError(`Variable ${name} has no ${kind} value.`, {
@@ -454,6 +447,7 @@ export class VariableService extends ApiService {
     const written =
       (
         await this.client.setVariables(
+          this.projectId,
           {
             [name]: {
               value,
@@ -497,7 +491,7 @@ export class VariableService extends ApiService {
    * @param removal - How much of the name goes.
    */
   async remove(name: string, removal: VariableRemoval): Promise<void> {
-    await this.client.deleteVariable(name, this.scopeOf(removal.preview));
+    await this.client.deleteVariable(this.projectId, name, this.scopeOf(removal.preview));
   }
 
   /**
@@ -557,10 +551,7 @@ export class VariableService extends ApiService {
    * @returns The values and the secrets named without disclosure.
    */
   private async read(kind: VariableKind): Promise<ListVariables200> {
-    return this.client.listVariables({
-      project_id: this.projectId,
-      kind,
-    });
+    return this.client.listVariables(this.projectId, { kind });
   }
 
   /**
@@ -576,10 +567,7 @@ export class VariableService extends ApiService {
    */
   private async secretHeldAsPrimary(name: string): Promise<boolean> {
     const held = await this.client
-      .getVariable(name, {
-        project_id: this.projectId,
-        kind: "primary",
-      })
+      .getVariable(this.projectId, name, { kind: "primary" })
       .catch((error: unknown): GetVariable200 => {
         if (error instanceof NotFoundError || error instanceof ForbiddenError) {
           return {};
@@ -590,24 +578,13 @@ export class VariableService extends ApiService {
   }
 
   /**
-   * The scope one call carries: the project, and the preview kind when the
-   * write or removal concerns that kind alone.
+   * The scope one call carries: the preview kind when the write or removal
+   * concerns that kind alone. The project is in the path.
    *
    * @param preview - Whether the call concerns the preview kind alone.
    * @returns The scope.
    */
-  private scopeOf(preview: boolean): {
-    project_id: string;
-    kind?: VariableKind;
-  } {
-    if (preview) {
-      return {
-        project_id: this.projectId,
-        kind: "preview",
-      };
-    }
-    return {
-      project_id: this.projectId,
-    };
+  private scopeOf(preview: boolean): { kind?: VariableKind } {
+    return preview ? { kind: "preview" } : {};
   }
 }

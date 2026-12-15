@@ -207,14 +207,14 @@ func TestInvitationService_Accept(t *testing.T) {
 		{
 			name:       "no grant yet: creates one",
 			wantCreate: true,
-			wantEvents: []domain.EventType{domain.EventTypeAuthzGranted, domain.EventTypeInvitationAccepted},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentCreated, domain.EventTypeInvitationAccepted},
 		},
 		{
 			name:       "an identical expired grant: revoked and created again",
 			held:       []*domain.AuthzAssignment{managed("asgn_admin", "admin", &expired)},
 			revokes:    "asgn_admin",
 			wantCreate: true,
-			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeAuthzGranted, domain.EventTypeInvitationAccepted},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentDeleted, domain.EventTypeRoleAssignmentCreated, domain.EventTypeInvitationAccepted},
 		},
 		{
 			name:       "an expired grant an administrator revoked meanwhile: created again",
@@ -222,7 +222,7 @@ func TestInvitationService_Accept(t *testing.T) {
 			revokes:    "asgn_admin",
 			revokeErr:  database.NewNoRowFoundError(nil),
 			wantCreate: true,
-			wantEvents: []domain.EventType{domain.EventTypeAuthzGranted, domain.EventTypeInvitationAccepted},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentCreated, domain.EventTypeInvitationAccepted},
 		},
 		{
 			// The refusal read expiry by the database's clock; this clock may
@@ -231,7 +231,7 @@ func TestInvitationService_Accept(t *testing.T) {
 			held:       []*domain.AuthzAssignment{managed("asgn_admin", "admin", new(time.Now().Add(time.Minute)))},
 			revokes:    "asgn_admin",
 			wantCreate: true,
-			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeAuthzGranted, domain.EventTypeInvitationAccepted},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentDeleted, domain.EventTypeRoleAssignmentCreated, domain.EventTypeInvitationAccepted},
 		},
 		{
 			name: "a delegated grant of the same relation: left alone",
@@ -241,7 +241,7 @@ func TestInvitationService_Accept(t *testing.T) {
 				return asgn
 			}()},
 			wantCreate: true,
-			wantEvents: []domain.EventType{domain.EventTypeAuthzGranted, domain.EventTypeInvitationAccepted},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentCreated, domain.EventTypeInvitationAccepted},
 		},
 	}
 	for _, tc := range tests {
@@ -286,7 +286,7 @@ func TestInvitationService_Accept(t *testing.T) {
 			accepted := invitationEvent[domain.InvitationAcceptedPayload](t, (*events)[len(*events)-1], domain.EventTypeInvitationAccepted, "inv_1")
 			assert.Equal(t, domain.InvitationAcceptedPayload{
 				Type:          "project_member",
-				ProjectMember: &domain.InvitationProjectMemberPayload{Relation: "admin"},
+				ProjectMember: &domain.InvitationProjectMemberPayload{Role: "admin"},
 				JourneyID:     "journey_1",
 				UserID:        accepter,
 			}, accepted)

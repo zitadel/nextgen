@@ -48,9 +48,8 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 			}
 			deployPrimary(t, project.ID)
 			created, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-				ProjectID: api.ProjectID(project.ID),
-				Purpose:   api.CreateFlowRequestPurposeRegister,
-			}, api.CreateFlowParams{})
+				Purpose: api.CreateFlowRequestPurposeRegister,
+			}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 			require.NoError(t, err)
 			require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
 			flowID := created.(*api.FlowResponseHeaders).Response.ID
@@ -64,7 +63,7 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 			submit := func(t *testing.T, req *api.FlowSubmitRequest) *api.FlowResponse {
 				t.Helper()
 				resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), req,
-					api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*origin)})
+					api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID, Origin: api.NewOptURI(*origin)})
 				require.NoError(t, err)
 				// A step error is a 400 that holds the step.
 				if bad, ok := resp.(*api.SubmitFlowStepBadRequestHeaders); ok {
@@ -108,7 +107,7 @@ func TestFlowAuthenticationPolicy(t *testing.T) {
 				assert.False(t, skipped.HandoffToken.Set, "a refused flow returns no handoff token")
 				assert.False(t, skipped.Step.Complete.Set)
 
-				shown, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), zflow), api.GetFlowStepParams{FlowID: flowID})
+				shown, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), zflow), api.GetFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 				require.NoError(t, err)
 				require.IsType(t, &api.FlowResponseHeaders{}, shown, helpers.MustMarshal(t, shown))
 				assert.Equal(t, "register-passkey", shown.(*api.FlowResponseHeaders).Response.Step.Name)

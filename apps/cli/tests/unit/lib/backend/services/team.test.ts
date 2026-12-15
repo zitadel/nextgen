@@ -4,7 +4,7 @@ import { it } from "@tests/fixtures";
 
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/backend/errors";
 import { TeamService } from "@/lib/backend/services/team";
-import { answering, refusal } from "@tests/helpers/api-answers";
+import { answering, projectOf, refusal } from "@tests/helpers/api-answers";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** A team as the server lists and reads it. */
@@ -37,7 +37,7 @@ describe("TeamService.get", () => {
 
     await new TeamService(client, "proj_1").get("Support");
 
-    expect(queried.map(({ body, url }) => [body, url.searchParams.get("project_id")])).toEqual([
+    expect(queried.map(({ body, url }) => [body, projectOf(url)])).toEqual([
       [{ limit: 1, filter: [{ field: "name", operation: "equals", value: "Support" }] }, "proj_1"],
     ]);
   });
@@ -162,16 +162,16 @@ describe("TeamService.removeMember", () => {
     ).resolves.toEqual({ outcome: "removed" });
   });
 
-  it("answers last-owner when the server keeps the project's last owner", async ({
-    server,
-    client,
-  }) => {
-    answering(server, "deleteTeamMembership", refusal(409, "proj.last_owner"));
+  it.for(["proj.last_owner", "team.last_admin"])(
+    "answers last-admin when the server keeps the team's last admin (%s)",
+    async (code, { server, client }) => {
+      answering(server, "deleteTeamMembership", refusal(409, code));
 
-    await expect(
-      new TeamService(client, "proj_1").removeMember("team_1", "user_1"),
-    ).resolves.toEqual({ outcome: "last-owner" });
-  });
+      await expect(
+        new TeamService(client, "proj_1").removeMember("team_1", "user_1"),
+      ).resolves.toEqual({ outcome: "last-admin" });
+    },
+  );
 
   it("fails as the plain conflict it was for any other conflict", async ({ server, client }) => {
     answering(server, "deleteTeamMembership", refusal(409, "team.some_other"));

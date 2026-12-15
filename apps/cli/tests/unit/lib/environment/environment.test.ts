@@ -147,6 +147,65 @@ describe("Environment.resolve", () => {
       });
     });
 
+    it("takes the project `zitadel project use` chose, and its server, where nothing names one", async ({
+      dir,
+    }) => {
+      const environment = await resolve(dir, {
+        chosenProject: { server: "https://chosen.example", projectId: "proj_chosen" },
+      });
+
+      expect(environment.values.ZITADEL_PROJECT_ID).toEqual({
+        value: "proj_chosen",
+        source: Environment.CHOSEN_PROJECT,
+      });
+      expect(environment.values.ZITADEL_URL).toEqual({
+        value: "https://chosen.example",
+        source: Environment.CHOSEN_PROJECT,
+      });
+    });
+
+    it("never takes the chosen project over a folder's own", async ({ dir }) => {
+      await writeSecret(dir);
+
+      const environment = await resolve(dir, {
+        chosenProject: { server: "https://chosen.example", projectId: "proj_chosen" },
+      });
+
+      expect(environment.values.ZITADEL_PROJECT_ID?.value).toBe("proj_secret_file");
+    });
+
+    it("never takes the chosen project over one the process environment names", async ({ dir }) => {
+      const environment = await resolve(dir, {
+        env: { ZITADEL_PROJECT_ID: "proj_process" },
+        chosenProject: { server: "https://chosen.example", projectId: "proj_chosen" },
+      });
+
+      expect(environment.values.ZITADEL_PROJECT_ID?.value).toBe("proj_process");
+    });
+
+    it("never takes the chosen project to another server than its own", async ({ dir }) => {
+      const environment = await resolve(dir, {
+        serverFlag: "https://other.example",
+        chosenProject: { server: "https://chosen.example", projectId: "proj_chosen" },
+      });
+
+      expect(environment.values.ZITADEL_PROJECT_ID).toBeUndefined();
+    });
+
+    it("never takes the chosen project into a named environment or an --env-file", async ({
+      dir,
+    }) => {
+      const file = join(dir, "staging.env");
+      await writeFile(file, dotenv({ ZITADEL_URL: "https://chosen.example" }));
+      const chosenProject = { server: "https://chosen.example", projectId: "proj_chosen" };
+
+      const named = await resolve(dir, { envName: "production", chosenProject });
+      const filed = await resolve(dir, { envFile: file, chosenProject });
+
+      expect(named.values.ZITADEL_PROJECT_ID).toBeUndefined();
+      expect(filed.values.ZITADEL_PROJECT_ID).toBeUndefined();
+    });
+
     it("takes the values of --env-file over the process environment", async ({ dir }) => {
       const file = join(dir, "staging.env");
       await writeFile(file, dotenv({ ZITADEL_PROJECT_ID: "proj_file" }));

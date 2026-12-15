@@ -191,7 +191,7 @@ function signOutBackend(
           headers: { "set-cookie": `${SHARED}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` },
         });
       }
-      return new URL(url).pathname === "/api/v1/sessions/me/csrf"
+      return new URL(url).pathname === "/api/v1/projects/proj_app/sessions/me/csrf"
         ? Response.json({ csrf_token: "csrf" })
         : check();
     }),
@@ -258,7 +258,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
   const SESSION_ROUTE = adapter.checksSessionsOnPublicRoutes ? "/" : "/admin";
 
   /**
-   * Answers the opaque-session lookup (`GET /sessions/me`) with `response`. A
+   * Answers the opaque-session lookup (`GET /projects/${PROJECT}/sessions/me`) with `response`. A
    * handler that leaves the session to the page (`checksSessionsOnPublicRoutes`
    * false, Next's `getAuth()`) may see the page ask too, so each lookup gets a
    * copy; every other handler reads the answer once, and a second lookup in one
@@ -549,7 +549,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         { headers: { cookie: `${SHARED}=tok; theme=dark` } },
         { ...PROXY, ...configureProject(undefined, undefined) },
       );
@@ -563,7 +563,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       captureFetch(() => new Response("{}", { status: 200, headers: upstream }));
 
       const served = await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/exchange`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/exchange`,
         { method: "POST" },
         APP_PROXY,
       );
@@ -582,7 +582,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       captureFetch(() => new Response("{}", { status: 200, headers: upstream }));
 
       const served = await serve(
-        "https://app.example.com/__nextgen/sessions/exchange",
+        "https://app.example.com/__nextgen/projects/proj_app/sessions/exchange",
         { method: "POST" },
         APP_PROXY,
       );
@@ -610,7 +610,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         {
           method: "DELETE",
           headers: {
@@ -639,22 +639,22 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const headers = { cookie: `${SHARED}=old` };
 
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me?project_id=${PROJECT}`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         { headers },
         APP_PROXY,
       );
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         { method: "DELETE", headers },
         APP_PROXY,
       );
 
       // The sign-out goes up without it; the proxy then asks this project's
       // probe about it, to retire it.
-      const probe = `${PROXY.url}/api/v1/sessions/me?project_id=${PROJECT}`;
+      const probe = `${PROXY.url}/api/v1/projects/${PROJECT}/sessions/me`;
       expect(calls.map((call) => [call.url, call.headers.get("cookie")])).toEqual([
         [probe, `${SERVER_SESSION}=old`],
-        [`${PROXY.url}/api/v1/sessions/me`, null],
+        [`${PROXY.url}/api/v1/projects/${PROJECT}/sessions/me`, null],
         [probe, `${SERVER_SESSION}=old`],
       ]);
     });
@@ -668,7 +668,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       captureFetch(() => Response.json(answer));
 
       const served = await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me?project_id=${PROJECT}`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         { headers: { cookie: `${SHARED}=old` } },
         APP_PROXY,
       );
@@ -685,7 +685,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       const served = await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         {
           method: "DELETE",
           headers: {
@@ -713,7 +713,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       const served = await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/me`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
         {
           method: "DELETE",
           headers: {
@@ -737,7 +737,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = signOutBackend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
 
       const served = await serve(
-        "https://app.example.com/__nextgen/sessions/me",
+        "https://app.example.com/__nextgen/projects/proj_app/sessions/me",
         {
           method: "DELETE",
           headers: { "x-zitadel-csrf": "from-browser", cookie: `${SECURE_SESSION}=current` },
@@ -773,7 +773,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/exchange`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/exchange`,
         { method: "POST", headers: { authorization: "Bearer pk-caller" } },
         { ...PROXY, ...configureSecret("sk-1") },
       );
@@ -1281,7 +1281,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
         OPTIONS,
       );
 
-      expect(new URL(calls[0]?.url ?? "").searchParams.get("project_id")).toBe(PROJECT);
+      expect(new URL(calls[0]?.url ?? "").pathname).toBe(`/api/v1/projects/${PROJECT}/sessions/me`);
     });
 
     it("does not sign in a session the backend refuses for this project", async () => {
@@ -1437,14 +1437,14 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
     });
 
     it.each([
-      ["GET", "/__nextgen/api/v1/sessions/me"],
-      ["DELETE", "/__nextgen/api/v1/sessions/me"],
-      ["POST", "/__nextgen/api/v1/flows"],
-      ["POST", "/__nextgen/api/v1/flows/flow_1/submit"],
+      ["GET", "/__nextgen/api/v1/projects/proj_app/sessions/me"],
+      ["DELETE", "/__nextgen/api/v1/projects/proj_app/sessions/me"],
+      ["POST", "/__nextgen/api/v1/projects/proj_app/flows"],
+      ["POST", "/__nextgen/api/v1/projects/proj_app/flows/flow_1/submit"],
       ["POST", "/__nextgen/flows"],
       ["GET", "/__nextgen/projects"],
-      ["GET", "/__nextgen/api/v1/sessions/exchange"],
-      ["POST", "/__nextgen/api/v1/sessions/exchange/extra"],
+      ["GET", "/__nextgen/api/v1/projects/proj_app/sessions/exchange"],
+      ["POST", "/__nextgen/api/v1/projects/proj_app/sessions/exchange/extra"],
     ])("does not attach the project secret to %s %s", async (method, pathname) => {
       const calls = captureFetch();
 
@@ -1457,11 +1457,11 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(calls[0]?.headers.has("authorization")).toBe(false);
     });
 
-    it("attaches the project secret only to POST /sessions/exchange, ignoring the query", async () => {
+    it("attaches the project secret only to POST /projects/{project_id}/sessions/exchange, ignoring the query", async () => {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/exchange?source=browser`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/exchange?source=browser`,
         { method: "POST" },
         { ...PROXY, ...configureSecret("project-secret") },
       );
@@ -1475,7 +1475,11 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
           new Response("{}", { status: 200, headers: { "cache-control": "private, no-store" } }),
       );
 
-      const served = await serve(`${ORIGIN}/__nextgen/api/v1/sessions/me`, {}, PROXY);
+      const served = await serve(
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/me`,
+        {},
+        PROXY,
+      );
 
       expect(served.headers.get("cache-control")).toBe("private, no-store");
     });
@@ -1626,7 +1630,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch(() => Response.json({ session_id: "s1" }));
 
       await serve(
-        `${ORIGIN}/__nextgen/api/v1/sessions/exchange`,
+        `${ORIGIN}/__nextgen/api/v1/projects/${PROJECT}/sessions/exchange`,
         { method: "POST" },
         { ...PROXY, ...configureSecret(configured, environment) },
       );
@@ -1683,7 +1687,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       );
 
       expect(served.auth?.isAuthenticated).toBe(true);
-      expect(calls[0]?.url).toBe(`http://localhost:4000/api/v1/sessions/me?project_id=${PROJECT}`);
+      expect(calls[0]?.url).toBe(`http://localhost:4000/api/v1/projects/${PROJECT}/sessions/me`);
     });
   });
 }

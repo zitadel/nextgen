@@ -5,6 +5,7 @@ import {
   type ZitadelClientSettings,
 } from "@zitadel/api/client";
 import { ProjOriginNotAllowedError } from "@zitadel/api/generated/errors";
+import { operations } from "@zitadel/api/generated/operations";
 import {
   ApiError,
   apiErrorMessage,
@@ -178,6 +179,92 @@ export type Connection = Readonly<{
  * @param client - A client `createZitadelClient` made.
  * @returns The server, the credential, the signal and the deadline.
  */
+/** A client function's name: the operation id with a lower-case first letter. */
+function functionName(operationId: string): string {
+  return operationId.charAt(0).toLowerCase() + operationId.slice(1);
+}
+
+/** What a paged function carries besides fetching one page. */
+const PAGED = ["pages", "items", "all"] as const;
+
+/**
+ * The same client acting on the platform: every project operation the
+ * platform has as its own runs that one (`queryUsers` runs
+ * `queryPlatformUsers`, on `/platform/users/query`), with the project argument
+ * every project operation takes first dropped. A service built for a
+ * project's users, teams or sessions then reads the platform's, and names no
+ * project: the platform is no project a request can name. A project operation
+ * the platform has no operation of its own for fails before anything is sent.
+ *
+ * @param client - The client a run opened.
+ * @returns The client on the platform.
+ */
+export function onThePlatform(client: ZitadelClient): ZitadelClient {
+  // An empty target: the client may be frozen, and a proxy must answer a
+  // frozen property with its own value.
+  return new Proxy({} as ZitadelClient, {
+    get(_target, property) {
+      const name = typeof property === "string" ? property : undefined;
+      if (name === undefined || !PROJECT_OPERATIONS.has(name)) {
+        return Reflect.get(client, property);
+      }
+      const own = PLATFORM_OPERATIONS.get(name);
+      const call: unknown = own === undefined ? undefined : Reflect.get(client, own);
+      if (typeof call !== "function") {
+        return () => {
+          return Promise.reject(
+            new InvalidError(`${name} acts on a project, and the platform has no operation for it`),
+          );
+        };
+      }
+      return platformCall(call as Callable);
+    },
+  });
+}
+
+/** A client function, with the paging it may carry. */
+type Callable = ((...args: unknown[]) => unknown) &
+  Partial<Record<(typeof PAGED)[number], (...args: unknown[]) => unknown>>;
+
+/**
+ * The platform's own operation, called as the project operation it stands
+ * for: the project argument first, which it drops.
+ */
+function platformCall(own: Callable): Callable {
+  const run: Callable = (_project: unknown, ...rest: unknown[]) => {
+    return own(...rest);
+  };
+  for (const verb of PAGED) {
+    const paged = own[verb];
+    if (paged !== undefined) {
+      run[verb] = (_project: unknown, ...rest: unknown[]) => {
+        return paged(...rest);
+      };
+    }
+  }
+  return run;
+}
+
+/** The client functions of the operations on a project's path. */
+const PROJECT_OPERATIONS: ReadonlySet<string> = new Set(
+  operations
+    .filter(({ path }) => {
+      return path.startsWith("/projects/{project_id}");
+    })
+    .map(({ id }) => {
+      return functionName(id);
+    }),
+);
+
+/** The platform's own operation for each project operation it has, by function name. */
+const PLATFORM_OPERATIONS: ReadonlyMap<string, string> = new Map(
+  operations.flatMap(({ id, platformOf }) => {
+    return typeof platformOf === "string"
+      ? [[functionName(platformOf), functionName(id)] as const]
+      : [];
+  }),
+);
+
 export function connectionOf(client: ZitadelClient): Connection {
   const { signal, timeoutMs } = client.client;
   if (signal === undefined || timeoutMs === undefined) {

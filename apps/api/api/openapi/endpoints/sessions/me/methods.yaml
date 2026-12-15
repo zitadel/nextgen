@@ -1,5 +1,6 @@
 get:
   operationId: getMySession
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my session
   description: |
@@ -15,7 +16,7 @@ get:
   tags:
     - Sessions
   parameters:
-    - $ref: ../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:
@@ -72,6 +73,7 @@ get:
 
 delete:
   operationId: revokeMySession
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Revoke my session
   description: |
@@ -88,7 +90,7 @@ delete:
   tags:
     - Sessions
   parameters:
-    - $ref: ../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:

@@ -23,6 +23,17 @@ VALUES (?, ?, ?, ?, ?, ?) RETURNING project_id, url, object_type, kind, created_
 
 	jsonSchemaQuery = `SELECT project_id, url, object_type, kind, created_at, payload FROM json_schemas`
 
+	listUserSchemaRevisionURLsStmt = `SELECT r.url
+FROM json_schemas target
+JOIN json_schemas r
+  ON r.project_id = target.project_id
+ AND r.kind = 'user-schema'
+ AND r.object_type = target.object_type
+WHERE target.project_id = ?
+  AND target.url = ?
+  AND target.object_type IS NOT NULL
+ORDER BY r.created_at, r.url`
+
 	// jsonSchemaInUseQuery is jsonSchemaQuery plus whether any user is on the
 	// row's revision. See the postgres peer.
 	jsonSchemaInUseQuery = `SELECT project_id, url, object_type, kind, created_at, payload,` +
@@ -149,6 +160,30 @@ func (js jsonSchemaStatements) GetJSONSchemaByID(ctx context.Context, projectID,
 		return nil, wrapError(err)
 	}
 	return schema, nil
+}
+
+// ListUserSchemaRevisionURLs implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
+	rows, err := js.client.Query(ctx, listUserSchemaRevisionURLsStmt, projectID, schemaID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var urls []string
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, wrapError(err)
+		}
+		urls = append(urls, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	if len(urls) == 0 {
+		return nil, database.NewNoRowFoundError(nil)
+	}
+	return urls, nil
 }
 
 // ListJSONSchemas implements [service.JSONSchemaStatements].
