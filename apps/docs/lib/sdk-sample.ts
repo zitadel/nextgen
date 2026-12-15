@@ -29,9 +29,6 @@ const browserHeaders = new Set(["origin"]);
 const safeMethods = new Set(["get", "head", "options"]);
 
 /** The sample's code. */
-// The platform's project id, which the client sends to the platform's path.
-const platformProjectId = "proj_platform";
-
 export function sdkSample(
   operation: OperationObject,
   path: string,
@@ -39,12 +36,7 @@ export function sdkSample(
   request: RequestData,
   auth: Authentication = authentication(operation),
 ): string {
-  // A platform operation generated from a project operation
-  // (x-zitadel-platform-of) has no client method of its own: the client calls
-  // the project operation with the platform project and sends it to the
-  // platform's path.
-  const platformOf = (operation as { "x-zitadel-platform-of"?: string })["x-zitadel-platform-of"];
-  const method = clientMethod(platformOf ?? operation.operationId ?? "");
+  const method = clientMethod(operation.operationId ?? "");
   const parameters = operationParameters(operation, pathItem);
   // The session scheme exempts POST /…/query reads from CSRF, as well as
   // safe methods. A session-authenticated write still needs the token.
@@ -57,7 +49,6 @@ export function sdkSample(
   const body = resolve<{ required?: boolean }>(operation.requestBody);
 
   const slots: Slot[] = [
-    ...(platformOf ? [{ value: platformProjectId, required: true }] : []),
     ...pathParameterNames(path).map((name) => ({
       value: request.path[name]?.value ?? "",
       required: true,

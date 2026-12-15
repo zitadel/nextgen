@@ -4,11 +4,11 @@ get:
   x-zitadel-availability: platform
   x-zitadel-self: true
   summary: List the projects I can act on
-  # Platform operators are decided in ADR 075.
+  # Platform admins: ADR 075, ADR 098 and ADR 099.
   description: |
     Lists the projects the signed-in user can act on: those they hold an active
     role on, either directly or through a team they are a member of. For a
-    platform operator, someone who runs the deployment, that is every project of
+    platform admin, someone who runs the deployment, that is every project of
     the deployment. Ordered by project ID unless `order` asks for creation
     time, and paged with an opaque cursor.
 
@@ -25,10 +25,8 @@ get:
     signed in to a customer project is refused, as it belongs to that project's
     users, not to the platform's.
 
-    With `exclude_platform`, the deployment's reserved platform project is left
-    out: the project the console signs in to, which holds the console's
-    accounts rather than an application's users. A deployment without one lists
-    the same projects either way.
+    The platform is never listed: it is no project a person acts on, and its
+    own operations live under `/platform`.
 
     A token issued for the person reads the projects too, when it carries
     `project.read`. A project secret is no person: it is answered `401`, as
@@ -72,18 +70,6 @@ get:
       schema:
         $ref: ../../../../components/schemas/sort-direction.yaml
       example: desc
-    # Console ADR 0004 §3 (D42): the console lists customer projects only and
-    # draws the platform project's surfaces at its root.
-    - name: exclude_platform
-      in: query
-      required: false
-      description: |
-        Leaves out the deployment's reserved platform project, the one the
-        console signs in to. Defaults to `false`. Send the same value with
-        every `page_token` the list returns.
-      schema:
-        type: boolean
-      example: true
   responses:
     '200':
       description: The projects the session user can act on.

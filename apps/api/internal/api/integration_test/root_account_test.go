@@ -58,7 +58,7 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 	createRootUser(t, h, platform.ID, rootID, rootEmail)
 
 	adminID := reservedUser(t, h)
-	platformAdmin := domain.NewPlatformOperatorAssignment(platform.ID, adminID)
+	platformAdmin := domain.NewPlatformAdminAssignment(platform.ID, adminID)
 	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), platformAdmin))
 	t.Cleanup(func() {
 		_ = h.EnsureServiceDB(t).Statements().RevokeAuthzAssignment(context.Background(), platform.ID, platformAdmin.ID)

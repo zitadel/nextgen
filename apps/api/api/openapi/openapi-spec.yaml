@@ -134,6 +134,20 @@ tags:
       Previews are the preview URLs that are live. A deployment to a URL
       matching one of the project's preview patterns creates or renews its
       preview. These operations list previews and remove one before it expires.
+  - name: Platform
+    description: |
+      The deployment's platform: its platform admins, the users of the
+      platform project who hold `admin` on the platform and so on every team
+      and project. These operations list them, and make or end one with a
+      fresh console sign-in.
+  - name: Platform accounts
+    description: |
+      The platform's own people and teams. A member's role on one of the
+      platform's teams (`admin`, `editor` or `viewer`) is the platform's
+      alone: a team of a customer project is one of that project's tenants and
+      holds none. These operations read, set and take away that role. The
+      platform's users, teams and sessions are otherwise the project
+      operations, served under `/platform`.
   - name: Role assignments
     description: |
       Role assignments give a user or a team the project.viewer, project.editor or
@@ -217,6 +231,12 @@ paths:
     $ref: endpoints/users/me/personal_access_tokens/by_id/methods.yaml
   /platform/users/me/projects:
     $ref: endpoints/users/me/projects/methods.yaml
+  /platform/admins:
+    $ref: endpoints/platform_admins/methods.yaml
+  /platform/admins/{user_id}:
+    $ref: endpoints/platform_admins/by_id/methods.yaml
+  /platform/teams/{team_id}/memberships/{user_id}/role:
+    $ref: endpoints/platform_team_roles/methods.yaml
   /projects/{project_id}/users/me/schema:
     $ref: endpoints/users/me/schema/methods.yaml
   /projects/{project_id}/users/me/sessions:
@@ -293,8 +313,6 @@ paths:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
   /projects/{project_id}/teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
-  /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role:
-    $ref: endpoints/teams/by_id/memberships/by_id/role/methods.yaml
   /platform/search:
     $ref: endpoints/search/methods.yaml
   /projects/{project_id}/branding:
@@ -474,8 +492,6 @@ paths:
     $ref: endpoints/platform/teams/by_id/memberships/methods.yaml
   /platform/teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/platform/teams/by_id/memberships/by_id/methods.yaml
-  /platform/teams/{team_id}/memberships/{user_id}/role:
-    $ref: endpoints/platform/teams/by_id/memberships/by_id/role/methods.yaml
   /platform/branding:
     $ref: endpoints/platform/branding/methods.yaml
   /platform/branding/{branding_id}:

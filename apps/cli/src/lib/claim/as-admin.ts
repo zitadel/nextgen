@@ -1,4 +1,3 @@
-import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import { createZitadelClient } from "@/lib/backend";
 import { CSRF_HEADER } from "@/lib/backend/transport";
 import { Runtime } from "@/lib/runtime";
@@ -123,8 +122,7 @@ export class AdminClaim {
       baseUrl: serverUrl,
       signal,
     });
-    const { csrf_token } = await client.getMySessionCsrfToken(
-      PLATFORM_PROJECT_ID,
+    const { csrf_token } = await client.getMyPlatformSessionCsrfToken(
       this.sessionRequest({ cookie }),
     );
     const { team_id, claimed_at } = await client.completeProjectClaim(

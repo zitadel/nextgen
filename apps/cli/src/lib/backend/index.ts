@@ -12,6 +12,7 @@
 export {
   createZitadelClient,
   isCancelled,
+  onThePlatform,
   type OperationName,
   pagedFunctions,
   responseFailure,
@@ -62,7 +63,8 @@ export {
   ReleaseService,
 } from "./services/release";
 export { SchemaService } from "./services/schema";
-export { TeamService } from "./services/team";
+export { PlatformAdminService } from "./services/platform-admin";
+export { TEAM_ROLE_NAMES, TeamService, type TeamRoleName } from "./services/team";
 export { type Credential, type QueriedUser, type UserQuery, UserService } from "./services/user";
 export {
   type Held,

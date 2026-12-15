@@ -92,6 +92,22 @@ type gateRow struct {
 	open string
 }
 
+// onThePlatform makes the project the run names the platform project, which
+// a team role operation names no project for and holds its lookups to.
+func onThePlatform(_ *testing.T, f *gateFixture, c gateCall) {
+	f.handler.platformProjectID = c.project
+}
+
+// platformTeamConfers is teamConfers for a team role operation, on the
+// platform of the project the run names.
+func platformTeamConfers(owning *domain.AuthzAssignment) func(*testing.T, *gateFixture, gateCall) {
+	confers := teamConfers(owning)
+	return func(t *testing.T, f *gateFixture, c gateCall) {
+		confers(t, f, c)
+		onThePlatform(t, f, c)
+	}
+}
+
 // teamConfers makes the team one of the platform project, the only teams
 // whose grants the rule reads (cover.go), and serves its grants, read when
 // the admin Check refused with a foothold: an owning-team grant when owning
@@ -316,28 +332,32 @@ var gateRows = []gateRow{
 		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
 	},
 
-	// A member's role on a team is read as the team is, and changed under
-	// the rule adding a member is held to (ADR 099 §2).
-	{op: "GetTeamRole", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	// A member's role on a team of the platform is read as the team is, and
+	// changed under the rule adding a member is held to (ADR 099 §2). Team
+	// roles are the platform's: the operations name no project.
 	{
-		op: "SetTeamRole", variant: "a team that owns no project", cookie: true, relation: admin, why: whyMembershipEscalation,
-		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
-		setup: teamConfers(nil),
+		op: "GetPlatformTeamRole", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: onThePlatform,
 	},
 	{
-		op: "SetTeamRole", variant: "a team that owns a project", cookie: true, relation: admin, why: whyMembershipEscalation,
+		op: "SetPlatformTeamRole", variant: "a team that owns no project", cookie: true, relation: admin, why: whyMembershipEscalation,
 		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
-		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+		setup: platformTeamConfers(nil),
 	},
 	{
-		op: "DeleteTeamRole", variant: "a team that owns no project", cookie: true, relation: admin,
+		op: "SetPlatformTeamRole", variant: "a team that owns a project", cookie: true, relation: admin, why: whyMembershipEscalation,
 		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
-		setup: teamConfers(nil),
+		setup: platformTeamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
 	},
 	{
-		op: "DeleteTeamRole", variant: "a team that owns a project", cookie: true, relation: admin,
+		op: "DeletePlatformTeamRole", variant: "a team that owns no project", cookie: true, relation: admin,
 		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
-		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
+		setup: platformTeamConfers(nil),
+	},
+	{
+		op: "DeletePlatformTeamRole", variant: "a team that owns a project", cookie: true, relation: admin,
+		target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss,
+		setup: platformTeamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
 	},
 	// Users.
 	{op: "CreateUser", cookie: true, relation: editor, target: onProject, denied: userCodes.denied, miss: userCodes.writeMiss},
@@ -349,7 +369,7 @@ var gateRows = []gateRow{
 	{op: "ListUserPasskeys", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
-	{op: "SetUserPassword", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "SetUserPassword", cookie: true, relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "RevokeUserConsents", relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CreateUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CompleteUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
@@ -412,7 +432,7 @@ type recordingAuthzStmts struct {
 
 	// sessionUser answers CheckSessionUser.
 	sessionUser bool
-	// operator answers CheckPlatformOperator.
+	// operator answers CheckPlatformAdmin.
 	operator bool
 
 	mu           sync.Mutex
@@ -438,14 +458,14 @@ func (s *recordingAuthzStmts) CheckAuthz(_ context.Context, params domain.AuthzC
 	allowed := len(s.checks) < len(s.answers) && s.answers[len(s.checks)]
 	s.checks = append(s.checks, params)
 	platformOp := false
-	if !allowed && params.PlatformOperatorEligible() {
+	if !allowed && params.PlatformAdminEligible() {
 		s.operators = append(s.operators, params.PlatformCheckParams())
 		platformOp = s.operator
 	}
 	return allowed, s.foothold, platformOp, nil
 }
 
-func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+func (s *recordingAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.operators = append(s.operators, params)
@@ -1006,9 +1026,9 @@ var credentialTierOperations = []string{
 var credentialTierPath = regexp.MustCompile(`^/users/\{user_id\}/(password|passkeys|totp|otp|recovery_codes|factors|mfa)(/|$)`)
 
 // TestCredentialTierOperationsAskAdmin pins that every credential-tier
-// operation asks admin, and keeps the Console cookie off them until ADR 094
-// §5 opens the plane by class: the passkey registrations stay on the
-// application plane for good, setUserPassword opens with the class rule.
+// operation asks admin, and keeps the Console cookie off them but
+// setUserPassword, which ADR 098 §3's own-session class opens: the passkey
+// registrations stay on the application plane for good.
 func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -1019,8 +1039,11 @@ func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 			continue
 		}
 		assert.Equal(t, admin, soleGateRow(t, op).relation, "%s %s: the credential tier asks admin", spec.method, spec.path)
-		assert.False(t, spec.schemes["sessionCookie"],
-			"%s %s accepts the Console session cookie before ADR 094 §5 opens it", spec.method, spec.path)
+		// ADR 098 §3 opens setUserPassword to the Console session: a
+		// platform admin sets a platform-project user's password only from
+		// it. The passkey registrations stay on the application plane.
+		assert.Equal(t, op == "SetUserPassword", spec.schemes["sessionCookie"],
+			"%s %s: only setUserPassword takes the Console session cookie (ADR 094 §5, ADR 098 §3)", spec.method, spec.path)
 	}
 	for op, spec := range ops {
 		if spec.method == "GET" || !credentialTierPath.MatchString(spec.path) {

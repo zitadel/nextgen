@@ -170,12 +170,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
 	// whose users are the people who sign in to the console and manage projects.
@@ -215,12 +214,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -451,6 +449,25 @@ type Handler interface {
 	//
 	// POST /platform/users/me/personal_access_tokens
 	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
+	// CreatePlatformAdmin implements createPlatformAdmin operation.
+	//
+	// Makes an active user of the platform project a platform admin, who then holds `admin` on every team
+	// and project of the deployment ([ADR 098] §3). Writes a `role_assignment.created` event in the
+	// platform project with the caller as its actor and the authorization path `platform_admin`. A user
+	// who already is one is answered as they are, `200`, with no event.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+	// token answers `401`; an older sign-in answers `403 auth.sign_in_required`, and the person signs in
+	// again. Cookie requests follow that scheme's CSRF rules.
+	//
+	// A user who is not in the platform project answers `404 platform.admin_user_not_found`, one who is
+	// not active `409 platform.admin_user_not_active`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	//
+	// POST /platform/admins
+	CreatePlatformAdmin(ctx context.Context, req *CreatePlatformAdminRequest) (CreatePlatformAdminRes, error)
 	// CreatePlatformAuthAttempt implements createPlatformAuthAttempt operation.
 	//
 	// Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
@@ -779,9 +796,9 @@ type Handler interface {
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
-	// the rule above applies. In the deployment's platform project only an operator creates a user a team
-	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
-	// `operators_only`.
+	// the rule above applies. In the deployment's platform project only a platform admin creates a user a
+	// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `platform_admins_only`.
 	//
 	// The platform's own `createUser`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -801,12 +818,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
 	// whose users are the people who sign in to the console and manage projects.
@@ -1017,9 +1033,9 @@ type Handler interface {
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
-	// the rule above applies. In the deployment's platform project only an operator creates a user a team
-	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
-	// `operators_only`.
+	// the rule above applies. In the deployment's platform project only a platform admin creates a user a
+	// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `platform_admins_only`.
 	//
 	// POST /projects/{project_id}/users
 	CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
@@ -1036,12 +1052,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1063,9 +1078,9 @@ type Handler interface {
 	// whose deactivation would deactivate the last active admin of a team that holds a project is refused
 	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 	// On the deployment's platform project, a team that owns the lifecycle of an active account is
-	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
-	// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
-	// deactivates the personal team sign-up gave a user (reason `personal_team`).
+	// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+	// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
+	// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1095,9 +1110,9 @@ type Handler interface {
 	// whose deactivation would deactivate the last active admin of a team that holds a project is refused
 	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 	// On the deployment's platform project, a team that owns the lifecycle of an active account is
-	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
-	// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
-	// deactivates the personal team sign-up gave a user (reason `personal_team`).
+	// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+	// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
+	// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1108,12 +1123,30 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeletePlatformAdmin implements deletePlatformAdmin operation.
+	//
+	// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
+	// request; what they did as one stays ([ADR 098] §3). Writes a `role_assignment.deleted` event in the
+	// platform project. There is no last-admin guard: the root account can always make another.
+	//
+	// A platform admin the deployment's configuration names (the root account, or a user in
+	// `platform.operators`) is configuration's to remove: `409 platform.admin_from_configuration`. A user
+	// who is no platform admin answers `404 platform.admin_not_found`.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+	// token answers `401`; an older sign-in answers `403 auth.sign_in_required`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	//
+	// DELETE /platform/admins/{user_id}
+	DeletePlatformAdmin(ctx context.Context, params DeletePlatformAdminParams) (DeletePlatformAdminRes, error)
 	// DeletePlatformTeamMembership implements deletePlatformTeamMembership operation.
 	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
 	// The caller needs the `admin` role on the team's project or on the team itself. On the platform
-	// project nobody but an operator takes a user out of the personal team sign-up gave them
+	// project nobody but a platform admin takes a user out of the personal team sign-up gave them
 	// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
 	// but they no longer carry the team's roles.
 	//
@@ -1142,12 +1175,13 @@ type Handler interface {
 	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
 	// ([ADR 099] §2).
 	//
-	// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-	// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-	// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+	// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
+	// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
+	// `admin` from a team's last active admin answers `409 team.last_admin`, and for a team that holds a
+	// project `409 proj.last_owner`.
 	//
-	// The platform's own `deleteTeamRole`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
+	// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+	// holds no team roles.
 	//
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	//
@@ -1166,12 +1200,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -1213,7 +1246,7 @@ type Handler interface {
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
 	// The caller needs the `admin` role on the team's project or on the team itself. On the platform
-	// project nobody but an operator takes a user out of the personal team sign-up gave them
+	// project nobody but a platform admin takes a user out of the personal team sign-up gave them
 	// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
 	// but they no longer carry the team's roles.
 	//
@@ -1234,19 +1267,6 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
-	// DeleteTeamRole implements deleteTeamRole operation.
-	//
-	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-	// ([ADR 099] §2).
-	//
-	// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-	// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-	// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
-	//
-	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-	//
-	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-	DeleteTeamRole(ctx context.Context, params DeleteTeamRoleParams) (DeleteTeamRoleRes, error)
 	// DeleteUser implements deleteUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
@@ -1260,12 +1280,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1488,7 +1507,7 @@ type Handler interface {
 	// unknown ID and the ID of another project's event both answer `404`.
 	//
 	// A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
-	// the [claim] succeeds. The deployment's platform operators read them from the start.
+	// the [claim] succeeds. The deployment's platform admins read them from the start.
 	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
@@ -1824,7 +1843,7 @@ type Handler interface {
 	// unknown ID and the ID of another project's event both answer `404`.
 	//
 	// A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
-	// the [claim] succeeds. The deployment's platform operators read them from the start.
+	// the [claim] succeeds. The deployment's platform admins read them from the start.
 	//
 	// The platform's own `getEvent`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -1989,8 +2008,8 @@ type Handler interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
-	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
-	// viewer or an editor of the project is refused.
+	// A session is read by its own user, by an admin of its project and by the deployment's platform
+	// admins. A viewer or an editor of the project is refused.
 	//
 	// The platform's own `getSession`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -2017,8 +2036,8 @@ type Handler interface {
 	//
 	// The caller needs to read the team.
 	//
-	// The platform's own `getTeamRole`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
+	// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+	// holds no team roles.
 	//
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	//
@@ -2208,8 +2227,8 @@ type Handler interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
-	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
-	// viewer or an editor of the project is refused.
+	// A session is read by its own user, by an admin of its project and by the deployment's platform
+	// admins. A viewer or an editor of the project is refused.
 	//
 	// GET /projects/{project_id}/sessions/{session_id}
 	GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error)
@@ -2222,18 +2241,6 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
-	// GetTeamRole implements getTeamRole operation.
-	//
-	// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-	// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
-	// `404 team.member_not_found`.
-	//
-	// The caller needs to read the team.
-	//
-	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-	//
-	// GET /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-	GetTeamRole(ctx context.Context, params GetTeamRoleParams) (GetTeamRoleRes, error)
 	// GetUser implements getUser operation.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
@@ -2318,7 +2325,7 @@ type Handler interface {
 	// `events.read`.
 	//
 	// A project that is not claimed yet returns an empty list: its events are stored but stay invisible
-	// until the [claim] succeeds. The deployment's platform operators read them from the start.
+	// until the [claim] succeeds. The deployment's platform admins read them from the start.
 	//
 	// Team-scoped credentials see only the events whose `team_id` matches the credential's team.
 	// Team-scoped credentials are not issued today.
@@ -2516,9 +2523,9 @@ type Handler interface {
 	// ListMyProjects implements listMyProjects operation.
 	//
 	// Lists the projects the signed-in user can act on: those they hold an active role on, either directly
-	// or through a team they are a member of. For a platform operator, someone who runs the deployment,
-	// that is every project of the deployment. Ordered by project ID unless `order` asks for creation
-	// time, and paged with an opaque cursor.
+	// or through a team they are a member of. For a platform admin, someone who runs the deployment, that
+	// is every project of the deployment. Ordered by project ID unless `order` asks for creation time, and
+	// paged with an opaque cursor.
 	//
 	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
 	// one project the calling credential is bound to. Here the person signed in is the caller and their
@@ -2531,9 +2538,8 @@ type Handler interface {
 	// Only a session or token of the platform project reads the list: a session signed in to a customer
 	// project is refused, as it belongs to that project's users, not to the platform's.
 	//
-	// With `exclude_platform`, the deployment's reserved platform project is left out: the project the
-	// console signs in to, which holds the console's accounts rather than an application's users. A
-	// deployment without one lists the same projects either way.
+	// The platform is never listed: it is no project a person acts on, and its own operations live under
+	// `/platform`.
 	//
 	// A token issued for the person reads the projects too, when it carries `project.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
@@ -2568,6 +2574,20 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
+	// ListPlatformAdmins implements listPlatformAdmins operation.
+	//
+	// Lists the deployment's platform admins: the users of the platform project who hold `admin` on the
+	// platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
+	// first, with `root: true`; `grantor` says whether configuration or the API made each one.
+	//
+	// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
+	// A token issued on an identity assertion never holds `platform.read`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// GET /platform/admins
+	ListPlatformAdmins(ctx context.Context) (ListPlatformAdminsRes, error)
 	// ListPlatformBranding implements listPlatformBranding operation.
 	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
@@ -2633,7 +2653,7 @@ type Handler interface {
 	// `events.read`.
 	//
 	// A project that is not claimed yet returns an empty list: its events are stored but stay invisible
-	// until the [claim] succeeds. The deployment's platform operators read them from the start.
+	// until the [claim] succeeds. The deployment's platform admins read them from the start.
 	//
 	// Team-scoped credentials see only the events whose `team_id` matches the credential's team.
 	// Team-scoped credentials are not issued today.
@@ -2864,8 +2884,8 @@ type Handler interface {
 	// the check, a direct user role assignment requires an active user, so a suspended person's direct
 	// role assignment is not listed.
 	//
-	// The people who run the deployment, its platform operators, can act on every project and are not
-	// listed: they hold no role on the project itself.
+	// The people who run the deployment, its platform admins, can act on every project and are not listed:
+	// they hold no role on the project itself.
 	//
 	// Every caller who passes the project read check sees every listed person and every team name on
 	// `sources`. Co-membership no longer filters the roster.
@@ -3722,7 +3742,7 @@ type Handler interface {
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
 	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's operators. End-user sign-out with the session cookie is
+	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
 	// `DELETE /sessions/me` (`sessionCookie` scheme).
 	//
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
@@ -3752,10 +3772,10 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
-	// every other project, at least each role the user holds there, and be a platform operator when the
-	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
-	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
-	// (reason `operators_only`).
+	// every other project, at least each role the user holds there, and be a platform admin when the user
+	// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+	// On the reserved platform project only a platform admin may call it for another user (reason
+	// `platform_admins_only`).
 	//
 	// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
 	// are the people who sign in to the console and manage projects.
@@ -3795,7 +3815,7 @@ type Handler interface {
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
 	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's operators. End-user sign-out with the session cookie is
+	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
 	// `DELETE /sessions/me` (`sessionCookie` scheme).
 	//
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
@@ -3822,10 +3842,10 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
-	// every other project, at least each role the user holds there, and be a platform operator when the
-	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
-	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
-	// (reason `operators_only`).
+	// every other project, at least each role the user holds there, and be a platform admin when the user
+	// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+	// On the reserved platform project only a platform admin may call it for another user (reason
+	// `platform_admins_only`).
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -4026,21 +4046,21 @@ type Handler interface {
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
 	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
 	//
-	// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-	// On the deployment's platform project, a team that holds a project is changed by its admins and
-	// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
+	// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
+	// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
+	// `team_admins_only`).
 	//
 	// The request is idempotent: setting the role a member holds answers `200` with it and changes
 	// nothing. A change revokes the old role assignment and makes a new one, with a
 	// `role_assignment.deleted` and a `role_assignment.created` event.
 	//
 	// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-	// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-	// project answers `409 proj.last_owner`, which names those projects: make another member the team's
-	// admin first.
+	// `createPlatformTeamMembership` first. Taking `admin` from a team's last active admin while other
+	// members stay answers `409 team.last_admin`, and for a team that holds a project
+	// `409 proj.last_owner`, which names those projects: make another member the team's admin first.
 	//
-	// The platform's own `setTeamRole`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
+	// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+	// holds no team roles.
 	//
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
 	//
@@ -4058,6 +4078,10 @@ type Handler interface {
 	// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
 	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 	// records it, with `reason` `password_set` and the `count` of tokens that ended.
+	//
+	// On the platform project a platform admin sets a person's password only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
@@ -4078,12 +4102,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 	// scope, which no other operation takes.
@@ -4121,28 +4144,6 @@ type Handler interface {
 	//
 	// PATCH /platform/variables
 	SetPlatformVariables(ctx context.Context, req UpdateVariablesRequest, params SetPlatformVariablesParams) (SetPlatformVariablesRes, error)
-	// SetTeamRole implements setTeamRole operation.
-	//
-	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
-	//
-	// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-	// On the deployment's platform project, a team that holds a project is changed by its admins and
-	// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
-	//
-	// The request is idempotent: setting the role a member holds answers `200` with it and changes
-	// nothing. A change revokes the old role assignment and makes a new one, with a
-	// `role_assignment.deleted` and a `role_assignment.created` event.
-	//
-	// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-	// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-	// project answers `409 proj.last_owner`, which names those projects: make another member the team's
-	// admin first.
-	//
-	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-	//
-	// PUT /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-	SetTeamRole(ctx context.Context, req *SetTeamRoleRequest, params SetTeamRoleParams) (SetTeamRoleRes, error)
 	// SetUserPassword implements setUserPassword operation.
 	//
 	// Sets a user's password, hashed with the project's current password hashing policy.
@@ -4155,6 +4156,10 @@ type Handler interface {
 	// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
 	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 	// records it, with `reason` `password_set` and the `count` of tokens that ended.
+	//
+	// On the platform project a platform admin sets a person's password only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
@@ -4175,12 +4180,11 @@ type Handler interface {
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
-	// holds there, and be a platform operator when the user is one; a caller who does not answers
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
 	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-	// the user holds. On the reserved platform project another user is a customer account, so only an
-	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-	// admins may, under the same check. A user of any other project is that project's to manage, whatever
-	// it holds elsewhere, and a user's own account is theirs.
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 	//
 	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 	// scope, which no other operation takes.
@@ -4547,11 +4551,10 @@ type Handler interface {
 	// `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
 	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 	// project, the caller must also hold, on every other project, at least each role the user holds there,
-	// and be a platform operator when the user is one. A caller who does not answers
+	// and be a platform admin when the user is one. A caller who does not answers
 	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
-	// more. On the reserved platform project only an operator changes another user's identifier (reason
-	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
-	// dry run answers the same.
+	// more. On the reserved platform project only a platform admin changes another user's identifier
+	// (reason `platform_admins_only`). A dry run answers the same.
 	//
 	// The platform's own `updateUser`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -4606,11 +4609,10 @@ type Handler interface {
 	// `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
 	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 	// project, the caller must also hold, on every other project, at least each role the user holds there,
-	// and be a platform operator when the user is one. A caller who does not answers
+	// and be a platform admin when the user is one. A caller who does not answers
 	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
-	// more. On the reserved platform project only an operator changes another user's identifier (reason
-	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
-	// dry run answers the same.
+	// more. On the reserved platform project only a platform admin changes another user's identifier
+	// (reason `platform_admins_only`). A dry run answers the same.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//

@@ -77,8 +77,13 @@ func (h *Handler) RevokeMyConsents(ctx context.Context, params api.RevokeMyConse
 // password asks: admin on the user's project and the cover check (ADR 094
 // §4), since it ends what the person connected.
 func (h *Handler) RevokeUserConsents(ctx context.Context, params api.RevokeUserConsentsParams) (api.RevokeUserConsentsRes, error) {
-	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
+	// It only takes access away, so a platform admin's token may contain an
+	// account with it: no own-session step (ADR 098 §3).
+	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 	if err := h.consentService.RevokeAllOfUser(ctx, service.RevokeAllUserConsentsInput{

@@ -7,6 +7,7 @@ content:
         - $ref: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/auth-project_mismatch.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
+        - $ref: '../../../../components/schemas/errors/auth-sign_in_required.yaml'
         - $ref: '../../../../components/schemas/errors/user-permission_denied.yaml'
         - $ref: '../../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
@@ -15,6 +16,7 @@ content:
           auth.csrf_invalid: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.project_mismatch: '../../../../components/schemas/errors/auth-project_mismatch.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
+          auth.sign_in_required: '../../../../components/schemas/errors/auth-sign_in_required.yaml'
           user.permission_denied: '../../../../components/schemas/errors/user-permission_denied.yaml'
           user.root_protected: '../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
@@ -24,6 +26,8 @@ content:
         $ref: '../../../../components/examples/errors/auth-project_mismatch.yaml'
       auth.scope_insufficient:
         $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
+      auth.sign_in_required:
+        $ref: '../../../../components/examples/errors/auth-sign_in_required.yaml'
       user.permission_denied:
         $ref: '../../../../components/examples/errors/user-permission_denied.yaml'
       user.root_protected:

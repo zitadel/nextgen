@@ -50,17 +50,17 @@ func TestValidateAssignment_SKTeamProjectScope(t *testing.T) {
 func TestValidateAssignment_PlatformShape(t *testing.T) {
 	t.Parallel()
 
-	require.NoError(t, authz.ValidateAssignment(domain.NewPlatformOperatorAssignment("proj_platform", "user_op")))
+	require.NoError(t, authz.ValidateAssignment(domain.NewPlatformAdminAssignment("proj_platform", "user_op")))
 
-	team := domain.NewPlatformOperatorAssignment("proj_platform", "team_ops")
+	team := domain.NewPlatformAdminAssignment("proj_platform", "team_ops")
 	team.PrincipalType = domain.AuthzPrincipalTypeTeam
 	assert.ErrorIs(t, authz.ValidateAssignment(team), authz.ErrPlatformAssignmentShape, "a team roster must not mint operators")
 
-	secret := domain.NewPlatformOperatorAssignment("proj_platform", "proj_platform")
+	secret := domain.NewPlatformAdminAssignment("proj_platform", "proj_platform")
 	secret.PrincipalType = domain.AuthzPrincipalTypeSKProj
 	assert.ErrorIs(t, authz.ValidateAssignment(secret), authz.ErrPlatformAssignmentShape)
 
-	scoped := domain.NewPlatformOperatorAssignment("proj_platform", "user_op")
+	scoped := domain.NewPlatformAdminAssignment("proj_platform", "user_op")
 	scoped.ApplyScope(domain.NewTeamAssignmentScope("team_1"))
 	assert.ErrorIs(t, authz.ValidateAssignment(scoped), authz.ErrPlatformAssignmentShape)
 }
@@ -94,7 +94,7 @@ func TestValidateAssignment_PlatformProjectHasNoRoles(t *testing.T) {
 	holds := domain.NewClaimTeamAssignment(domain.PlatformProjectID, "team_1")
 	assert.ErrorIs(t, authz.ValidateAssignment(holds), authz.ErrPlatformProjectAssignment, "no team holds the platform project")
 
-	require.NoError(t, authz.ValidateAssignment(domain.NewPlatformOperatorAssignment(domain.PlatformProjectID, "user_op")))
+	require.NoError(t, authz.ValidateAssignment(domain.NewPlatformAdminAssignment(domain.PlatformProjectID, "user_op")))
 	require.NoError(t, authz.ValidateAssignment(domain.NewTeamAdminAssignment(domain.PlatformProjectID, "team_1", "user_1")))
 }
 

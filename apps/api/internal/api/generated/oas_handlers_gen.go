@@ -1387,12 +1387,11 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
 // whose users are the people who sign in to the console and manage projects.
@@ -1828,12 +1827,11 @@ func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped b
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}
 //
@@ -3628,6 +3626,206 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 	}
 
 	if err := encodeCreateMyPersonalAccessTokenResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreatePlatformAdminRequest handles createPlatformAdmin operation.
+//
+// Makes an active user of the platform project a platform admin, who then holds `admin` on every team
+// and project of the deployment ([ADR 098] §3). Writes a `role_assignment.created` event in the
+// platform project with the caller as its actor and the authorization path `platform_admin`. A user
+// who already is one is answered as they are, `200`, with no event.
+//
+// Only a platform admin calls it, and only from their own console session, signed in within the last
+// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+// token answers `401`; an older sign-in answers `403 auth.sign_in_required`, and the person signs in
+// again. Cookie requests follow that scheme's CSRF rules.
+//
+// A user who is not in the platform project answers `404 platform.admin_user_not_found`, one who is
+// not active `409 platform.admin_user_not_active`.
+//
+// POST /platform/admins
+//
+// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+func (s *Server) handleCreatePlatformAdminRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformAdmin"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/admins"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreatePlatformAdminOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreatePlatformAdminOperation,
+			ID:   "createPlatformAdmin",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, CreatePlatformAdminOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreatePlatformAdminRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreatePlatformAdminRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreatePlatformAdminOperation,
+			OperationSummary: "Make a user a platform admin",
+			OperationID:      "createPlatformAdmin",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *CreatePlatformAdminRequest
+			Params   = struct{}
+			Response = CreatePlatformAdminRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreatePlatformAdmin(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreatePlatformAdmin(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreatePlatformAdminResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -5652,9 +5850,9 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
-// the rule above applies. In the deployment's platform project only an operator creates a user a team
-// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
-// `operators_only`.
+// the rule above applies. In the deployment's platform project only a platform admin creates a user a
+// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `platform_admins_only`.
 //
 // The platform's own `createUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -5892,12 +6090,11 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
 // whose users are the people who sign in to the console and manage projects.
@@ -7705,9 +7902,9 @@ func (s *Server) handleCreateTeamMembershipRequest(args [2]string, argsEscaped b
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
-// the rule above applies. In the deployment's platform project only an operator creates a user a team
-// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
-// `operators_only`.
+// the rule above applies. In the deployment's platform project only a platform admin creates a user a
+// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `platform_admins_only`.
 //
 // POST /projects/{project_id}/users
 func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7946,12 +8143,11 @@ func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w htt
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 //
@@ -8173,9 +8369,9 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 // whose deactivation would deactivate the last active admin of a team that holds a project is refused
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
-// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
-// deactivates the personal team sign-up gave a user (reason `personal_team`).
+// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
+// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -8386,9 +8582,9 @@ func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped
 // whose deactivation would deactivate the last active admin of a team that holds a project is refused
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
-// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
-// deactivates the personal team sign-up gave a user (reason `personal_team`).
+// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
+// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -8584,12 +8780,211 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 	}
 }
 
+// handleDeletePlatformAdminRequest handles deletePlatformAdmin operation.
+//
+// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
+// request; what they did as one stays ([ADR 098] §3). Writes a `role_assignment.deleted` event in the
+// platform project. There is no last-admin guard: the root account can always make another.
+//
+// A platform admin the deployment's configuration names (the root account, or a user in
+// `platform.operators`) is configuration's to remove: `409 platform.admin_from_configuration`. A user
+// who is no platform admin answers `404 platform.admin_not_found`.
+//
+// Only a platform admin calls it, and only from their own console session, signed in within the last
+// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+// token answers `401`; an older sign-in answers `403 auth.sign_in_required`.
+//
+// DELETE /platform/admins/{user_id}
+//
+// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+func (s *Server) handleDeletePlatformAdminRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deletePlatformAdmin"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/platform/admins/{user_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), DeletePlatformAdminOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeletePlatformAdminOperation,
+			ID:   "deletePlatformAdmin",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, DeletePlatformAdminOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeDeletePlatformAdminParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeletePlatformAdminRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeletePlatformAdminOperation,
+			OperationSummary: "End a user's platform admin",
+			OperationID:      "deletePlatformAdmin",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "user_id",
+					In:   "path",
+				}: params.UserID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeletePlatformAdminParams
+			Response = DeletePlatformAdminRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeletePlatformAdminParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeletePlatformAdmin(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeletePlatformAdmin(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeletePlatformAdminResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDeletePlatformTeamMembershipRequest handles deletePlatformTeamMembership operation.
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project or on the team itself. On the platform
-// project nobody but an operator takes a user out of the personal team sign-up gave them
+// project nobody but a platform admin takes a user out of the personal team sign-up gave them
 // (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
@@ -8821,12 +9216,13 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 // Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
 // ([ADR 099] §2).
 //
-// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
+// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
+// `admin` from a team's last active admin answers `409 team.last_admin`, and for a team that holds a
+// project `409 proj.last_owner`.
 //
-// The platform's own `deleteTeamRole`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
+// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+// holds no team roles.
 //
 // DELETE /platform/teams/{team_id}/memberships/{user_id}/role
 //
@@ -9048,12 +9444,11 @@ func (s *Server) handleDeletePlatformTeamRoleRequest(args [2]string, argsEscaped
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // The platform's own `deleteUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -9682,7 +10077,7 @@ func (s *Server) handleDeleteRoleAssignmentRequest(args [2]string, argsEscaped b
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project or on the team itself. On the platform
-// project nobody but an operator takes a user out of the personal team sign-up gave them
+// project nobody but a platform admin takes a user out of the personal team sign-up gave them
 // (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
@@ -9910,226 +10305,6 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [3]string, argsEscaped b
 	}
 }
 
-// handleDeleteTeamRoleRequest handles deleteTeamRole operation.
-//
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
-//
-// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
-// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
-// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
-//
-// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-//
-// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-func (s *Server) handleDeleteTeamRoleRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("deleteTeamRole"),
-		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), DeleteTeamRoleOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: DeleteTeamRoleOperation,
-			ID:   "deleteTeamRole",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, DeleteTeamRoleOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, DeleteTeamRoleOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeDeleteTeamRoleParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response DeleteTeamRoleRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    DeleteTeamRoleOperation,
-			OperationSummary: "Delete a team member's role",
-			OperationID:      "deleteTeamRole",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "team_id",
-					In:   "path",
-				}: params.TeamID,
-				{
-					Name: "user_id",
-					In:   "path",
-				}: params.UserID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = DeleteTeamRoleParams
-			Response = DeleteTeamRoleRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackDeleteTeamRoleParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.DeleteTeamRole(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.DeleteTeamRole(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeDeleteTeamRoleResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleDeleteUserRequest handles deleteUser operation.
 //
 // Deletes a user, removes them from every team they belong to, and revokes every role assignment they
@@ -10143,12 +10318,11 @@ func (s *Server) handleDeleteTeamRoleRequest(args [3]string, argsEscaped bool, w
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // DELETE /projects/{project_id}/users/{user_id}
 //
@@ -12754,7 +12928,7 @@ func (s *Server) handleGetDeploymentRequest(args [2]string, argsEscaped bool, w 
 // unknown ID and the ID of another project's event both answer `404`.
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
-// the [claim] succeeds. The deployment's platform operators read them from the start.
+// the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -17752,7 +17926,7 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 // unknown ID and the ID of another project's event both answer `404`.
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
-// the [claim] succeeds. The deployment's platform operators read them from the start.
+// the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // The platform's own `getEvent`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -19849,8 +20023,8 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// A session is read by its own user, by an admin of its project and by the deployment's operators. A
-// viewer or an editor of the project is refused.
+// A session is read by its own user, by an admin of its project and by the deployment's platform
+// admins. A viewer or an editor of the project is refused.
 //
 // The platform's own `getSession`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -20257,8 +20431,8 @@ func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, 
 //
 // The caller needs to read the team.
 //
-// The platform's own `getTeamRole`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
+// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+// holds no team roles.
 //
 // GET /platform/teams/{team_id}/memberships/{user_id}/role
 //
@@ -22922,8 +23096,8 @@ func (s *Server) handleGetSchemaRequest(args [2]string, argsEscaped bool, w http
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// A session is read by its own user, by an admin of its project and by the deployment's operators. A
-// viewer or an editor of the project is refused.
+// A session is read by its own user, by an admin of its project and by the deployment's platform
+// admins. A viewer or an editor of the project is refused.
 //
 // GET /projects/{project_id}/sessions/{session_id}
 func (s *Server) handleGetSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23316,225 +23490,6 @@ func (s *Server) handleGetTeamRequest(args [2]string, argsEscaped bool, w http.R
 	}
 
 	if err := encodeGetTeamResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleGetTeamRoleRequest handles getTeamRole operation.
-//
-// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
-// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
-// `404 team.member_not_found`.
-//
-// The caller needs to read the team.
-//
-// GET /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-//
-// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-func (s *Server) handleGetTeamRoleRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getTeamRole"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetTeamRoleOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetTeamRoleOperation,
-			ID:   "getTeamRole",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, GetTeamRoleOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, GetTeamRoleOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeGetTeamRoleParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetTeamRoleRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetTeamRoleOperation,
-			OperationSummary: "Get a team member's role",
-			OperationID:      "getTeamRole",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "team_id",
-					In:   "path",
-				}: params.TeamID,
-				{
-					Name: "user_id",
-					In:   "path",
-				}: params.UserID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetTeamRoleParams
-			Response = GetTeamRoleRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetTeamRoleParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetTeamRole(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetTeamRole(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetTeamRoleResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -24859,7 +24814,7 @@ func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, 
 // `events.read`.
 //
 // A project that is not claimed yet returns an empty list: its events are stored but stay invisible
-// until the [claim] succeeds. The deployment's platform operators read them from the start.
+// until the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // Team-scoped credentials see only the events whose `team_id` matches the credential's team.
 // Team-scoped credentials are not issued today.
@@ -27810,9 +27765,9 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 // handleListMyProjectsRequest handles listMyProjects operation.
 //
 // Lists the projects the signed-in user can act on: those they hold an active role on, either directly
-// or through a team they are a member of. For a platform operator, someone who runs the deployment,
-// that is every project of the deployment. Ordered by project ID unless `order` asks for creation
-// time, and paged with an opaque cursor.
+// or through a team they are a member of. For a platform admin, someone who runs the deployment, that
+// is every project of the deployment. Ordered by project ID unless `order` asks for creation time, and
+// paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
 // one project the calling credential is bound to. Here the person signed in is the caller and their
@@ -27825,9 +27780,8 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 // Only a session or token of the platform project reads the list: a session signed in to a customer
 // project is refused, as it belongs to that project's users, not to the platform's.
 //
-// With `exclude_platform`, the deployment's reserved platform project is left out: the project the
-// console signs in to, which holds the console's accounts rather than an application's users. A
-// deployment without one lists the same projects either way.
+// The platform is never listed: it is no project a person acts on, and its own operations live under
+// `/platform`.
 //
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
@@ -28005,10 +27959,6 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 					Name: "order",
 					In:   "query",
 				}: params.Order,
-				{
-					Name: "exclude_platform",
-					In:   "query",
-				}: params.ExcludePlatform,
 			},
 			Raw: r,
 		}
@@ -28483,6 +28433,204 @@ func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w ht
 	}
 
 	if err := encodeListMyTeamsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListPlatformAdminsRequest handles listPlatformAdmins operation.
+//
+// Lists the deployment's platform admins: the users of the platform project who hold `admin` on the
+// platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
+// first, with `root: true`; `grantor` says whether configuration or the API made each one.
+//
+// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
+// A token issued on an identity assertion never holds `platform.read`.
+//
+// GET /platform/admins
+//
+// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+func (s *Server) handleListPlatformAdminsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformAdmins"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/platform/admins"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPlatformAdminsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPlatformAdminsOperation,
+			ID:   "listPlatformAdmins",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, ListPlatformAdminsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, ListPlatformAdminsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response ListPlatformAdminsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPlatformAdminsOperation,
+			OperationSummary: "List the platform admins",
+			OperationID:      "listPlatformAdmins",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListPlatformAdminsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPlatformAdmins(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPlatformAdmins(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListPlatformAdminsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -29159,7 +29307,7 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 // `events.read`.
 //
 // A project that is not claimed yet returns an empty list: its events are stored but stay invisible
-// until the [claim] succeeds. The deployment's platform operators read them from the start.
+// until the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // Team-scoped credentials see only the events whose `team_id` matches the credential's team.
 // Team-scoped credentials are not issued today.
@@ -32340,8 +32488,8 @@ func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bo
 // the check, a direct user role assignment requires an active user, so a suspended person's direct
 // role assignment is not listed.
 //
-// The people who run the deployment, its platform operators, can act on every project and are not
-// listed: they hold no role on the project itself.
+// The people who run the deployment, its platform admins, can act on every project and are not listed:
+// they hold no role on the project itself.
 //
 // Every caller who passes the project read check sees every listed person and every team name on
 // `sources`. Co-membership no longer filters the roster.
@@ -42981,7 +43129,7 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
 // It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's operators. End-user sign-out with the session cookie is
+// project and to the deployment's platform admins. End-user sign-out with the session cookie is
 // `DELETE /sessions/me` (`sessionCookie` scheme).
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
@@ -43192,10 +43340,10 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 //
 // Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 // of the user's project; for a user of the deployment's platform project the caller must also hold, on
-// every other project, at least each role the user holds there, and be a platform operator when the
-// user is one, or answers `403 user.permission_denied` with `details.details.reason`
-// `target_holds_more`. On the reserved platform project only an operator may call it for another user
-// (reason `operators_only`).
+// every other project, at least each role the user holds there, and be a platform admin when the user
+// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+// On the reserved platform project only a platform admin may call it for another user (reason
+// `platform_admins_only`).
 //
 // The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
@@ -43619,7 +43767,7 @@ func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w 
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
 // It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's operators. End-user sign-out with the session cookie is
+// project and to the deployment's platform admins. End-user sign-out with the session cookie is
 // `DELETE /sessions/me` (`sessionCookie` scheme).
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
@@ -43831,10 +43979,10 @@ func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w 
 //
 // Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 // of the user's project; for a user of the deployment's platform project the caller must also hold, on
-// every other project, at least each role the user holds there, and be a platform operator when the
-// user is one, or answers `403 user.permission_denied` with `details.details.reason`
-// `target_holds_more`. On the reserved platform project only an operator may call it for another user
-// (reason `operators_only`).
+// every other project, at least each role the user holds there, and be a platform admin when the user
+// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+// On the reserved platform project only a platform admin may call it for another user (reason
+// `platform_admins_only`).
 //
 // DELETE /projects/{project_id}/users/{user_id}/consents
 //
@@ -45262,21 +45410,21 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
 // they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
 //
-// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-// On the deployment's platform project, a team that holds a project is changed by its admins and
-// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
+// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
+// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
+// `team_admins_only`).
 //
 // The request is idempotent: setting the role a member holds answers `200` with it and changes
 // nothing. A change revokes the old role assignment and makes a new one, with a
 // `role_assignment.deleted` and a `role_assignment.created` event.
 //
 // A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-// project answers `409 proj.last_owner`, which names those projects: make another member the team's
-// admin first.
+// `createPlatformTeamMembership` first. Taking `admin` from a team's last active admin while other
+// members stay answers `409 team.last_admin`, and for a team that holds a project
+// `409 proj.last_owner`, which names those projects: make another member the team's admin first.
 //
-// The platform's own `setTeamRole`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
+// Team roles are the platform's: a team of a customer project is one of that project's tenants and
+// holds no team roles.
 //
 // PUT /platform/teams/{team_id}/memberships/{user_id}/role
 //
@@ -45513,6 +45661,10 @@ func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 // from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 // records it, with `reason` `password_set` and the `count` of tokens that ended.
 //
+// On the platform project a platform admin sets a person's password only from their own console
+// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+//
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
 // `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
 // one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
@@ -45532,12 +45684,11 @@ func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
@@ -45639,11 +45790,29 @@ func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscape
 				ctx = sctx
 			}
 		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, SetPlatformUserPasswordOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -45971,250 +46140,6 @@ func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped b
 	}
 }
 
-// handleSetTeamRoleRequest handles setTeamRole operation.
-//
-// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
-//
-// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
-// On the deployment's platform project, a team that holds a project is changed by its admins and
-// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
-//
-// The request is idempotent: setting the role a member holds answers `200` with it and changes
-// nothing. A change revokes the old role assignment and makes a new one, with a
-// `role_assignment.deleted` and a `role_assignment.created` event.
-//
-// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
-// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
-// project answers `409 proj.last_owner`, which names those projects: make another member the team's
-// admin first.
-//
-// PUT /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
-//
-// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
-func (s *Server) handleSetTeamRoleRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("setTeamRole"),
-		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), SetTeamRoleOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: SetTeamRoleOperation,
-			ID:   "setTeamRole",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, SetTeamRoleOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, SetTeamRoleOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeSetTeamRoleParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeSetTeamRoleRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response SetTeamRoleRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    SetTeamRoleOperation,
-			OperationSummary: "Set a team member's role",
-			OperationID:      "setTeamRole",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "team_id",
-					In:   "path",
-				}: params.TeamID,
-				{
-					Name: "user_id",
-					In:   "path",
-				}: params.UserID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *SetTeamRoleRequest
-			Params   = SetTeamRoleParams
-			Response = SetTeamRoleRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackSetTeamRoleParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.SetTeamRole(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.SetTeamRole(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeSetTeamRoleResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleSetUserPasswordRequest handles setUserPassword operation.
 //
 // Sets a user's password, hashed with the project's current password hashing policy.
@@ -46227,6 +46152,10 @@ func (s *Server) handleSetTeamRoleRequest(args [3]string, argsEscaped bool, w ht
 // theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
 // from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 // records it, with `reason` `password_set` and the `count` of tokens that ended.
+//
+// On the platform project a platform admin sets a person's password only from their own console
+// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
 // `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
@@ -46247,12 +46176,11 @@ func (s *Server) handleSetTeamRoleRequest(args [3]string, argsEscaped bool, w ht
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
@@ -46351,11 +46279,29 @@ func (s *Server) handleSetUserPasswordRequest(args [2]string, argsEscaped bool, 
 				ctx = sctx
 			}
 		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, SetUserPasswordOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -48542,11 +48488,10 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 // `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
 // editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 // project, the caller must also hold, on every other project, at least each role the user holds there,
-// and be a platform operator when the user is one. A caller who does not answers
+// and be a platform admin when the user is one. A caller who does not answers
 // `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
-// more. On the reserved platform project only an operator changes another user's identifier (reason
-// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
-// dry run answers the same.
+// more. On the reserved platform project only a platform admin changes another user's identifier
+// (reason `platform_admins_only`). A dry run answers the same.
 //
 // The platform's own `updateUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -49247,11 +49192,10 @@ func (s *Server) handleUpdateTeamRequest(args [2]string, argsEscaped bool, w htt
 // `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
 // editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 // project, the caller must also hold, on every other project, at least each role the user holds there,
-// and be a platform operator when the user is one. A caller who does not answers
+// and be a platform admin when the user is one. A caller who does not answers
 // `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
-// more. On the reserved platform project only an operator changes another user's identifier (reason
-// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
-// dry run answers the same.
+// more. On the reserved platform project only a platform admin changes another user's identifier
+// (reason `platform_admins_only`). A dry run answers the same.
 //
 // PATCH /projects/{project_id}/users/{user_id}
 //

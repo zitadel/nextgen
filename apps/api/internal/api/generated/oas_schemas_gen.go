@@ -11564,6 +11564,59 @@ func (s *AuthScopeInsufficientDetails) init() AuthScopeInsufficientDetails {
 
 // Merged schema.
 // Ref: #
+type AuthSignInRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAuthSignInRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AuthSignInRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AuthSignInRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AuthSignInRequired) GetDetails() OptAuthSignInRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AuthSignInRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AuthSignInRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AuthSignInRequired) SetDetails(val OptAuthSignInRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AuthSignInRequiredDetails map[string]jx.Raw
+
+func (s *AuthSignInRequiredDetails) init() AuthSignInRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AuthTokenIssuedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -14522,7 +14575,6 @@ func (*BadRequestResponse) getRoleAssignmentRes()               {}
 func (*BadRequestResponse) getSchemaRes()                       {}
 func (*BadRequestResponse) getSessionRes()                      {}
 func (*BadRequestResponse) getTeamRes()                         {}
-func (*BadRequestResponse) getTeamRoleRes()                     {}
 func (*BadRequestResponse) getUserPasswordStateRes()            {}
 func (*BadRequestResponse) getUserRes()                         {}
 func (*BadRequestResponse) getVariableRes()                     {}
@@ -14541,6 +14593,7 @@ func (*BadRequestResponse) listMyPlatformPasskeysRes()          {}
 func (*BadRequestResponse) listMyPlatformTeamsRes()             {}
 func (*BadRequestResponse) listMyProjectsRes()                  {}
 func (*BadRequestResponse) listMyTeamsRes()                     {}
+func (*BadRequestResponse) listPlatformAdminsRes()              {}
 func (*BadRequestResponse) listPlatformBrandingRes()            {}
 func (*BadRequestResponse) listPlatformDeploymentVariablesRes() {}
 func (*BadRequestResponse) listPlatformDeploymentsRes()         {}
@@ -19906,6 +19959,7 @@ type CompleteUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CompleteUserPasskeyRegistrationForbiddenType
 	AuthProjectMismatch  AuthProjectMismatch
+	AuthSignInRequired   AuthSignInRequired
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -19916,6 +19970,7 @@ type CompleteUserPasskeyRegistrationForbiddenType string
 // Possible values for CompleteUserPasskeyRegistrationForbiddenType.
 const (
 	AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden  CompleteUserPasskeyRegistrationForbiddenType = "auth.project_mismatch"
+	AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden   CompleteUserPasskeyRegistrationForbiddenType = "auth.sign_in_required"
 	UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden CompleteUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCompleteUserPasskeyRegistrationForbidden    CompleteUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
@@ -19923,6 +19978,11 @@ const (
 // IsAuthProjectMismatch reports whether CompleteUserPasskeyRegistrationForbidden is AuthProjectMismatch.
 func (s CompleteUserPasskeyRegistrationForbidden) IsAuthProjectMismatch() bool {
 	return s.Type == AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
+}
+
+// IsAuthSignInRequired reports whether CompleteUserPasskeyRegistrationForbidden is AuthSignInRequired.
+func (s CompleteUserPasskeyRegistrationForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden
 }
 
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationForbidden is UserPermissionDenied.
@@ -19953,6 +20013,27 @@ func (s CompleteUserPasskeyRegistrationForbidden) GetAuthProjectMismatch() (v Au
 func NewAuthProjectMismatchCompleteUserPasskeyRegistrationForbidden(v AuthProjectMismatch) CompleteUserPasskeyRegistrationForbidden {
 	var s CompleteUserPasskeyRegistrationForbidden
 	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthSignInRequired sets CompleteUserPasskeyRegistrationForbidden to AuthSignInRequired.
+func (s *CompleteUserPasskeyRegistrationForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if CompleteUserPasskeyRegistrationForbidden is AuthSignInRequired.
+func (s CompleteUserPasskeyRegistrationForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredCompleteUserPasskeyRegistrationForbidden returns new CompleteUserPasskeyRegistrationForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredCompleteUserPasskeyRegistrationForbidden(v AuthSignInRequired) CompleteUserPasskeyRegistrationForbidden {
+	var s CompleteUserPasskeyRegistrationForbidden
+	s.SetAuthSignInRequired(v)
 	return s
 }
 
@@ -25323,6 +25404,398 @@ func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersona
 
 func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
 
+// CreatePlatformAdminBadRequest represents sum type.
+type CreatePlatformAdminBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 CreatePlatformAdminBadRequestType
+	EvtInvalid           EvtInvalid
+	PlatformAdminInvalid PlatformAdminInvalid
+	ReqInvalid           ReqInvalid
+}
+
+// CreatePlatformAdminBadRequestType is oneOf type of CreatePlatformAdminBadRequest.
+type CreatePlatformAdminBadRequestType string
+
+// Possible values for CreatePlatformAdminBadRequestType.
+const (
+	EvtInvalidCreatePlatformAdminBadRequest           CreatePlatformAdminBadRequestType = "evt.invalid"
+	PlatformAdminInvalidCreatePlatformAdminBadRequest CreatePlatformAdminBadRequestType = "platform.admin_invalid"
+	ReqInvalidCreatePlatformAdminBadRequest           CreatePlatformAdminBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether CreatePlatformAdminBadRequest is EvtInvalid.
+func (s CreatePlatformAdminBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreatePlatformAdminBadRequest
+}
+
+// IsPlatformAdminInvalid reports whether CreatePlatformAdminBadRequest is PlatformAdminInvalid.
+func (s CreatePlatformAdminBadRequest) IsPlatformAdminInvalid() bool {
+	return s.Type == PlatformAdminInvalidCreatePlatformAdminBadRequest
+}
+
+// IsReqInvalid reports whether CreatePlatformAdminBadRequest is ReqInvalid.
+func (s CreatePlatformAdminBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreatePlatformAdminBadRequest
+}
+
+// SetEvtInvalid sets CreatePlatformAdminBadRequest to EvtInvalid.
+func (s *CreatePlatformAdminBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreatePlatformAdminBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreatePlatformAdminBadRequest is EvtInvalid.
+func (s CreatePlatformAdminBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreatePlatformAdminBadRequest returns new CreatePlatformAdminBadRequest from EvtInvalid.
+func NewEvtInvalidCreatePlatformAdminBadRequest(v EvtInvalid) CreatePlatformAdminBadRequest {
+	var s CreatePlatformAdminBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetPlatformAdminInvalid sets CreatePlatformAdminBadRequest to PlatformAdminInvalid.
+func (s *CreatePlatformAdminBadRequest) SetPlatformAdminInvalid(v PlatformAdminInvalid) {
+	s.Type = PlatformAdminInvalidCreatePlatformAdminBadRequest
+	s.PlatformAdminInvalid = v
+}
+
+// GetPlatformAdminInvalid returns PlatformAdminInvalid and true boolean if CreatePlatformAdminBadRequest is PlatformAdminInvalid.
+func (s CreatePlatformAdminBadRequest) GetPlatformAdminInvalid() (v PlatformAdminInvalid, ok bool) {
+	if !s.IsPlatformAdminInvalid() {
+		return v, false
+	}
+	return s.PlatformAdminInvalid, true
+}
+
+// NewPlatformAdminInvalidCreatePlatformAdminBadRequest returns new CreatePlatformAdminBadRequest from PlatformAdminInvalid.
+func NewPlatformAdminInvalidCreatePlatformAdminBadRequest(v PlatformAdminInvalid) CreatePlatformAdminBadRequest {
+	var s CreatePlatformAdminBadRequest
+	s.SetPlatformAdminInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets CreatePlatformAdminBadRequest to ReqInvalid.
+func (s *CreatePlatformAdminBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreatePlatformAdminBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreatePlatformAdminBadRequest is ReqInvalid.
+func (s CreatePlatformAdminBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreatePlatformAdminBadRequest returns new CreatePlatformAdminBadRequest from ReqInvalid.
+func NewReqInvalidCreatePlatformAdminBadRequest(v ReqInvalid) CreatePlatformAdminBadRequest {
+	var s CreatePlatformAdminBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*CreatePlatformAdminBadRequest) createPlatformAdminRes() {}
+
+// CreatePlatformAdminConflict represents sum type.
+type CreatePlatformAdminConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           CreatePlatformAdminConflictType
+	PlatformAdminFromConfiguration PlatformAdminFromConfiguration
+	PlatformAdminUserNotActive     PlatformAdminUserNotActive
+}
+
+// CreatePlatformAdminConflictType is oneOf type of CreatePlatformAdminConflict.
+type CreatePlatformAdminConflictType string
+
+// Possible values for CreatePlatformAdminConflictType.
+const (
+	PlatformAdminFromConfigurationCreatePlatformAdminConflict CreatePlatformAdminConflictType = "platform.admin_from_configuration"
+	PlatformAdminUserNotActiveCreatePlatformAdminConflict     CreatePlatformAdminConflictType = "platform.admin_user_not_active"
+)
+
+// IsPlatformAdminFromConfiguration reports whether CreatePlatformAdminConflict is PlatformAdminFromConfiguration.
+func (s CreatePlatformAdminConflict) IsPlatformAdminFromConfiguration() bool {
+	return s.Type == PlatformAdminFromConfigurationCreatePlatformAdminConflict
+}
+
+// IsPlatformAdminUserNotActive reports whether CreatePlatformAdminConflict is PlatformAdminUserNotActive.
+func (s CreatePlatformAdminConflict) IsPlatformAdminUserNotActive() bool {
+	return s.Type == PlatformAdminUserNotActiveCreatePlatformAdminConflict
+}
+
+// SetPlatformAdminFromConfiguration sets CreatePlatformAdminConflict to PlatformAdminFromConfiguration.
+func (s *CreatePlatformAdminConflict) SetPlatformAdminFromConfiguration(v PlatformAdminFromConfiguration) {
+	s.Type = PlatformAdminFromConfigurationCreatePlatformAdminConflict
+	s.PlatformAdminFromConfiguration = v
+}
+
+// GetPlatformAdminFromConfiguration returns PlatformAdminFromConfiguration and true boolean if CreatePlatformAdminConflict is PlatformAdminFromConfiguration.
+func (s CreatePlatformAdminConflict) GetPlatformAdminFromConfiguration() (v PlatformAdminFromConfiguration, ok bool) {
+	if !s.IsPlatformAdminFromConfiguration() {
+		return v, false
+	}
+	return s.PlatformAdminFromConfiguration, true
+}
+
+// NewPlatformAdminFromConfigurationCreatePlatformAdminConflict returns new CreatePlatformAdminConflict from PlatformAdminFromConfiguration.
+func NewPlatformAdminFromConfigurationCreatePlatformAdminConflict(v PlatformAdminFromConfiguration) CreatePlatformAdminConflict {
+	var s CreatePlatformAdminConflict
+	s.SetPlatformAdminFromConfiguration(v)
+	return s
+}
+
+// SetPlatformAdminUserNotActive sets CreatePlatformAdminConflict to PlatformAdminUserNotActive.
+func (s *CreatePlatformAdminConflict) SetPlatformAdminUserNotActive(v PlatformAdminUserNotActive) {
+	s.Type = PlatformAdminUserNotActiveCreatePlatformAdminConflict
+	s.PlatformAdminUserNotActive = v
+}
+
+// GetPlatformAdminUserNotActive returns PlatformAdminUserNotActive and true boolean if CreatePlatformAdminConflict is PlatformAdminUserNotActive.
+func (s CreatePlatformAdminConflict) GetPlatformAdminUserNotActive() (v PlatformAdminUserNotActive, ok bool) {
+	if !s.IsPlatformAdminUserNotActive() {
+		return v, false
+	}
+	return s.PlatformAdminUserNotActive, true
+}
+
+// NewPlatformAdminUserNotActiveCreatePlatformAdminConflict returns new CreatePlatformAdminConflict from PlatformAdminUserNotActive.
+func NewPlatformAdminUserNotActiveCreatePlatformAdminConflict(v PlatformAdminUserNotActive) CreatePlatformAdminConflict {
+	var s CreatePlatformAdminConflict
+	s.SetPlatformAdminUserNotActive(v)
+	return s
+}
+
+func (*CreatePlatformAdminConflict) createPlatformAdminRes() {}
+
+type CreatePlatformAdminCreated PlatformAdmin
+
+func (*CreatePlatformAdminCreated) createPlatformAdminRes() {}
+
+// CreatePlatformAdminForbidden represents sum type.
+type CreatePlatformAdminForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     CreatePlatformAdminForbiddenType
+	AuthCsrfInvalid          AuthCsrfInvalid
+	PlatformPermissionDenied PlatformPermissionDenied
+	AuthSignInRequired       AuthSignInRequired
+}
+
+// CreatePlatformAdminForbiddenType is oneOf type of CreatePlatformAdminForbidden.
+type CreatePlatformAdminForbiddenType string
+
+// Possible values for CreatePlatformAdminForbiddenType.
+const (
+	AuthCsrfInvalidCreatePlatformAdminForbidden          CreatePlatformAdminForbiddenType = "auth.csrf_invalid"
+	PlatformPermissionDeniedCreatePlatformAdminForbidden CreatePlatformAdminForbiddenType = "platform.permission_denied"
+	AuthSignInRequiredCreatePlatformAdminForbidden       CreatePlatformAdminForbiddenType = "auth.sign_in_required"
+)
+
+// IsAuthCsrfInvalid reports whether CreatePlatformAdminForbidden is AuthCsrfInvalid.
+func (s CreatePlatformAdminForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreatePlatformAdminForbidden
+}
+
+// IsPlatformPermissionDenied reports whether CreatePlatformAdminForbidden is PlatformPermissionDenied.
+func (s CreatePlatformAdminForbidden) IsPlatformPermissionDenied() bool {
+	return s.Type == PlatformPermissionDeniedCreatePlatformAdminForbidden
+}
+
+// IsAuthSignInRequired reports whether CreatePlatformAdminForbidden is AuthSignInRequired.
+func (s CreatePlatformAdminForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredCreatePlatformAdminForbidden
+}
+
+// SetAuthCsrfInvalid sets CreatePlatformAdminForbidden to AuthCsrfInvalid.
+func (s *CreatePlatformAdminForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreatePlatformAdminForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreatePlatformAdminForbidden is AuthCsrfInvalid.
+func (s CreatePlatformAdminForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreatePlatformAdminForbidden returns new CreatePlatformAdminForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreatePlatformAdminForbidden(v AuthCsrfInvalid) CreatePlatformAdminForbidden {
+	var s CreatePlatformAdminForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetPlatformPermissionDenied sets CreatePlatformAdminForbidden to PlatformPermissionDenied.
+func (s *CreatePlatformAdminForbidden) SetPlatformPermissionDenied(v PlatformPermissionDenied) {
+	s.Type = PlatformPermissionDeniedCreatePlatformAdminForbidden
+	s.PlatformPermissionDenied = v
+}
+
+// GetPlatformPermissionDenied returns PlatformPermissionDenied and true boolean if CreatePlatformAdminForbidden is PlatformPermissionDenied.
+func (s CreatePlatformAdminForbidden) GetPlatformPermissionDenied() (v PlatformPermissionDenied, ok bool) {
+	if !s.IsPlatformPermissionDenied() {
+		return v, false
+	}
+	return s.PlatformPermissionDenied, true
+}
+
+// NewPlatformPermissionDeniedCreatePlatformAdminForbidden returns new CreatePlatformAdminForbidden from PlatformPermissionDenied.
+func NewPlatformPermissionDeniedCreatePlatformAdminForbidden(v PlatformPermissionDenied) CreatePlatformAdminForbidden {
+	var s CreatePlatformAdminForbidden
+	s.SetPlatformPermissionDenied(v)
+	return s
+}
+
+// SetAuthSignInRequired sets CreatePlatformAdminForbidden to AuthSignInRequired.
+func (s *CreatePlatformAdminForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredCreatePlatformAdminForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if CreatePlatformAdminForbidden is AuthSignInRequired.
+func (s CreatePlatformAdminForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredCreatePlatformAdminForbidden returns new CreatePlatformAdminForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredCreatePlatformAdminForbidden(v AuthSignInRequired) CreatePlatformAdminForbidden {
+	var s CreatePlatformAdminForbidden
+	s.SetAuthSignInRequired(v)
+	return s
+}
+
+func (*CreatePlatformAdminForbidden) createPlatformAdminRes() {}
+
+// CreatePlatformAdminNotFound represents sum type.
+type CreatePlatformAdminNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                      CreatePlatformAdminNotFoundType
+	PlatformAdminNotFound     PlatformAdminNotFound
+	PlatformAdminUserNotFound PlatformAdminUserNotFound
+	ReqNotFound               ReqNotFound
+}
+
+// CreatePlatformAdminNotFoundType is oneOf type of CreatePlatformAdminNotFound.
+type CreatePlatformAdminNotFoundType string
+
+// Possible values for CreatePlatformAdminNotFoundType.
+const (
+	PlatformAdminNotFoundCreatePlatformAdminNotFound     CreatePlatformAdminNotFoundType = "platform.admin_not_found"
+	PlatformAdminUserNotFoundCreatePlatformAdminNotFound CreatePlatformAdminNotFoundType = "platform.admin_user_not_found"
+	ReqNotFoundCreatePlatformAdminNotFound               CreatePlatformAdminNotFoundType = "req.not_found"
+)
+
+// IsPlatformAdminNotFound reports whether CreatePlatformAdminNotFound is PlatformAdminNotFound.
+func (s CreatePlatformAdminNotFound) IsPlatformAdminNotFound() bool {
+	return s.Type == PlatformAdminNotFoundCreatePlatformAdminNotFound
+}
+
+// IsPlatformAdminUserNotFound reports whether CreatePlatformAdminNotFound is PlatformAdminUserNotFound.
+func (s CreatePlatformAdminNotFound) IsPlatformAdminUserNotFound() bool {
+	return s.Type == PlatformAdminUserNotFoundCreatePlatformAdminNotFound
+}
+
+// IsReqNotFound reports whether CreatePlatformAdminNotFound is ReqNotFound.
+func (s CreatePlatformAdminNotFound) IsReqNotFound() bool {
+	return s.Type == ReqNotFoundCreatePlatformAdminNotFound
+}
+
+// SetPlatformAdminNotFound sets CreatePlatformAdminNotFound to PlatformAdminNotFound.
+func (s *CreatePlatformAdminNotFound) SetPlatformAdminNotFound(v PlatformAdminNotFound) {
+	s.Type = PlatformAdminNotFoundCreatePlatformAdminNotFound
+	s.PlatformAdminNotFound = v
+}
+
+// GetPlatformAdminNotFound returns PlatformAdminNotFound and true boolean if CreatePlatformAdminNotFound is PlatformAdminNotFound.
+func (s CreatePlatformAdminNotFound) GetPlatformAdminNotFound() (v PlatformAdminNotFound, ok bool) {
+	if !s.IsPlatformAdminNotFound() {
+		return v, false
+	}
+	return s.PlatformAdminNotFound, true
+}
+
+// NewPlatformAdminNotFoundCreatePlatformAdminNotFound returns new CreatePlatformAdminNotFound from PlatformAdminNotFound.
+func NewPlatformAdminNotFoundCreatePlatformAdminNotFound(v PlatformAdminNotFound) CreatePlatformAdminNotFound {
+	var s CreatePlatformAdminNotFound
+	s.SetPlatformAdminNotFound(v)
+	return s
+}
+
+// SetPlatformAdminUserNotFound sets CreatePlatformAdminNotFound to PlatformAdminUserNotFound.
+func (s *CreatePlatformAdminNotFound) SetPlatformAdminUserNotFound(v PlatformAdminUserNotFound) {
+	s.Type = PlatformAdminUserNotFoundCreatePlatformAdminNotFound
+	s.PlatformAdminUserNotFound = v
+}
+
+// GetPlatformAdminUserNotFound returns PlatformAdminUserNotFound and true boolean if CreatePlatformAdminNotFound is PlatformAdminUserNotFound.
+func (s CreatePlatformAdminNotFound) GetPlatformAdminUserNotFound() (v PlatformAdminUserNotFound, ok bool) {
+	if !s.IsPlatformAdminUserNotFound() {
+		return v, false
+	}
+	return s.PlatformAdminUserNotFound, true
+}
+
+// NewPlatformAdminUserNotFoundCreatePlatformAdminNotFound returns new CreatePlatformAdminNotFound from PlatformAdminUserNotFound.
+func NewPlatformAdminUserNotFoundCreatePlatformAdminNotFound(v PlatformAdminUserNotFound) CreatePlatformAdminNotFound {
+	var s CreatePlatformAdminNotFound
+	s.SetPlatformAdminUserNotFound(v)
+	return s
+}
+
+// SetReqNotFound sets CreatePlatformAdminNotFound to ReqNotFound.
+func (s *CreatePlatformAdminNotFound) SetReqNotFound(v ReqNotFound) {
+	s.Type = ReqNotFoundCreatePlatformAdminNotFound
+	s.ReqNotFound = v
+}
+
+// GetReqNotFound returns ReqNotFound and true boolean if CreatePlatformAdminNotFound is ReqNotFound.
+func (s CreatePlatformAdminNotFound) GetReqNotFound() (v ReqNotFound, ok bool) {
+	if !s.IsReqNotFound() {
+		return v, false
+	}
+	return s.ReqNotFound, true
+}
+
+// NewReqNotFoundCreatePlatformAdminNotFound returns new CreatePlatformAdminNotFound from ReqNotFound.
+func NewReqNotFoundCreatePlatformAdminNotFound(v ReqNotFound) CreatePlatformAdminNotFound {
+	var s CreatePlatformAdminNotFound
+	s.SetReqNotFound(v)
+	return s
+}
+
+func (*CreatePlatformAdminNotFound) createPlatformAdminRes() {}
+
+type CreatePlatformAdminOK PlatformAdmin
+
+func (*CreatePlatformAdminOK) createPlatformAdminRes() {}
+
+// Ref: #
+type CreatePlatformAdminRequest struct {
+	// An active user of the platform project.
+	UserID string `json:"user_id"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *CreatePlatformAdminRequest) GetUserID() string {
+	return s.UserID
+}
+
+// SetUserID sets the value of UserID.
+func (s *CreatePlatformAdminRequest) SetUserID(val string) {
+	s.UserID = val
+}
+
 type CreatePlatformDeploymentCreated Deployment
 
 func (*CreatePlatformDeploymentCreated) createPlatformDeploymentRes() {}
@@ -28764,6 +29237,7 @@ type CreateUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateUserPasskeyRegistrationForbiddenType
 	AuthProjectMismatch  AuthProjectMismatch
+	AuthSignInRequired   AuthSignInRequired
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -28774,6 +29248,7 @@ type CreateUserPasskeyRegistrationForbiddenType string
 // Possible values for CreateUserPasskeyRegistrationForbiddenType.
 const (
 	AuthProjectMismatchCreateUserPasskeyRegistrationForbidden  CreateUserPasskeyRegistrationForbiddenType = "auth.project_mismatch"
+	AuthSignInRequiredCreateUserPasskeyRegistrationForbidden   CreateUserPasskeyRegistrationForbiddenType = "auth.sign_in_required"
 	UserPermissionDeniedCreateUserPasskeyRegistrationForbidden CreateUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCreateUserPasskeyRegistrationForbidden    CreateUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
@@ -28781,6 +29256,11 @@ const (
 // IsAuthProjectMismatch reports whether CreateUserPasskeyRegistrationForbidden is AuthProjectMismatch.
 func (s CreateUserPasskeyRegistrationForbidden) IsAuthProjectMismatch() bool {
 	return s.Type == AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
+}
+
+// IsAuthSignInRequired reports whether CreateUserPasskeyRegistrationForbidden is AuthSignInRequired.
+func (s CreateUserPasskeyRegistrationForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredCreateUserPasskeyRegistrationForbidden
 }
 
 // IsUserPermissionDenied reports whether CreateUserPasskeyRegistrationForbidden is UserPermissionDenied.
@@ -28811,6 +29291,27 @@ func (s CreateUserPasskeyRegistrationForbidden) GetAuthProjectMismatch() (v Auth
 func NewAuthProjectMismatchCreateUserPasskeyRegistrationForbidden(v AuthProjectMismatch) CreateUserPasskeyRegistrationForbidden {
 	var s CreateUserPasskeyRegistrationForbidden
 	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthSignInRequired sets CreateUserPasskeyRegistrationForbidden to AuthSignInRequired.
+func (s *CreateUserPasskeyRegistrationForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredCreateUserPasskeyRegistrationForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if CreateUserPasskeyRegistrationForbidden is AuthSignInRequired.
+func (s CreateUserPasskeyRegistrationForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredCreateUserPasskeyRegistrationForbidden returns new CreateUserPasskeyRegistrationForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredCreateUserPasskeyRegistrationForbidden(v AuthSignInRequired) CreateUserPasskeyRegistrationForbidden {
+	var s CreateUserPasskeyRegistrationForbidden
+	s.SetAuthSignInRequired(v)
 	return s
 }
 
@@ -29746,15 +30247,616 @@ func (s *DelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// DeletePlatformAdminBadRequest represents sum type.
+type DeletePlatformAdminBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       DeletePlatformAdminBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// DeletePlatformAdminBadRequestType is oneOf type of DeletePlatformAdminBadRequest.
+type DeletePlatformAdminBadRequestType string
+
+// Possible values for DeletePlatformAdminBadRequestType.
+const (
+	EvtInvalidDeletePlatformAdminBadRequest DeletePlatformAdminBadRequestType = "evt.invalid"
+	ReqInvalidDeletePlatformAdminBadRequest DeletePlatformAdminBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether DeletePlatformAdminBadRequest is EvtInvalid.
+func (s DeletePlatformAdminBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeletePlatformAdminBadRequest
+}
+
+// IsReqInvalid reports whether DeletePlatformAdminBadRequest is ReqInvalid.
+func (s DeletePlatformAdminBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeletePlatformAdminBadRequest
+}
+
+// SetEvtInvalid sets DeletePlatformAdminBadRequest to EvtInvalid.
+func (s *DeletePlatformAdminBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeletePlatformAdminBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeletePlatformAdminBadRequest is EvtInvalid.
+func (s DeletePlatformAdminBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeletePlatformAdminBadRequest returns new DeletePlatformAdminBadRequest from EvtInvalid.
+func NewEvtInvalidDeletePlatformAdminBadRequest(v EvtInvalid) DeletePlatformAdminBadRequest {
+	var s DeletePlatformAdminBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets DeletePlatformAdminBadRequest to ReqInvalid.
+func (s *DeletePlatformAdminBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeletePlatformAdminBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeletePlatformAdminBadRequest is ReqInvalid.
+func (s DeletePlatformAdminBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeletePlatformAdminBadRequest returns new DeletePlatformAdminBadRequest from ReqInvalid.
+func NewReqInvalidDeletePlatformAdminBadRequest(v ReqInvalid) DeletePlatformAdminBadRequest {
+	var s DeletePlatformAdminBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*DeletePlatformAdminBadRequest) deletePlatformAdminRes() {}
+
+// DeletePlatformAdminConflict represents sum type.
+type DeletePlatformAdminConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           DeletePlatformAdminConflictType
+	PlatformAdminFromConfiguration PlatformAdminFromConfiguration
+}
+
+// DeletePlatformAdminConflictType is oneOf type of DeletePlatformAdminConflict.
+type DeletePlatformAdminConflictType string
+
+// Possible values for DeletePlatformAdminConflictType.
+const (
+	PlatformAdminFromConfigurationDeletePlatformAdminConflict DeletePlatformAdminConflictType = "platform.admin_from_configuration"
+)
+
+// IsPlatformAdminFromConfiguration reports whether DeletePlatformAdminConflict is PlatformAdminFromConfiguration.
+func (s DeletePlatformAdminConflict) IsPlatformAdminFromConfiguration() bool {
+	return s.Type == PlatformAdminFromConfigurationDeletePlatformAdminConflict
+}
+
+// SetPlatformAdminFromConfiguration sets DeletePlatformAdminConflict to PlatformAdminFromConfiguration.
+func (s *DeletePlatformAdminConflict) SetPlatformAdminFromConfiguration(v PlatformAdminFromConfiguration) {
+	s.Type = PlatformAdminFromConfigurationDeletePlatformAdminConflict
+	s.PlatformAdminFromConfiguration = v
+}
+
+// GetPlatformAdminFromConfiguration returns PlatformAdminFromConfiguration and true boolean if DeletePlatformAdminConflict is PlatformAdminFromConfiguration.
+func (s DeletePlatformAdminConflict) GetPlatformAdminFromConfiguration() (v PlatformAdminFromConfiguration, ok bool) {
+	if !s.IsPlatformAdminFromConfiguration() {
+		return v, false
+	}
+	return s.PlatformAdminFromConfiguration, true
+}
+
+// NewPlatformAdminFromConfigurationDeletePlatformAdminConflict returns new DeletePlatformAdminConflict from PlatformAdminFromConfiguration.
+func NewPlatformAdminFromConfigurationDeletePlatformAdminConflict(v PlatformAdminFromConfiguration) DeletePlatformAdminConflict {
+	var s DeletePlatformAdminConflict
+	s.SetPlatformAdminFromConfiguration(v)
+	return s
+}
+
+func (*DeletePlatformAdminConflict) deletePlatformAdminRes() {}
+
+// DeletePlatformAdminForbidden represents sum type.
+type DeletePlatformAdminForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     DeletePlatformAdminForbiddenType
+	AuthCsrfInvalid          AuthCsrfInvalid
+	PlatformPermissionDenied PlatformPermissionDenied
+	AuthSignInRequired       AuthSignInRequired
+}
+
+// DeletePlatformAdminForbiddenType is oneOf type of DeletePlatformAdminForbidden.
+type DeletePlatformAdminForbiddenType string
+
+// Possible values for DeletePlatformAdminForbiddenType.
+const (
+	AuthCsrfInvalidDeletePlatformAdminForbidden          DeletePlatformAdminForbiddenType = "auth.csrf_invalid"
+	PlatformPermissionDeniedDeletePlatformAdminForbidden DeletePlatformAdminForbiddenType = "platform.permission_denied"
+	AuthSignInRequiredDeletePlatformAdminForbidden       DeletePlatformAdminForbiddenType = "auth.sign_in_required"
+)
+
+// IsAuthCsrfInvalid reports whether DeletePlatformAdminForbidden is AuthCsrfInvalid.
+func (s DeletePlatformAdminForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeletePlatformAdminForbidden
+}
+
+// IsPlatformPermissionDenied reports whether DeletePlatformAdminForbidden is PlatformPermissionDenied.
+func (s DeletePlatformAdminForbidden) IsPlatformPermissionDenied() bool {
+	return s.Type == PlatformPermissionDeniedDeletePlatformAdminForbidden
+}
+
+// IsAuthSignInRequired reports whether DeletePlatformAdminForbidden is AuthSignInRequired.
+func (s DeletePlatformAdminForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredDeletePlatformAdminForbidden
+}
+
+// SetAuthCsrfInvalid sets DeletePlatformAdminForbidden to AuthCsrfInvalid.
+func (s *DeletePlatformAdminForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeletePlatformAdminForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeletePlatformAdminForbidden is AuthCsrfInvalid.
+func (s DeletePlatformAdminForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeletePlatformAdminForbidden returns new DeletePlatformAdminForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeletePlatformAdminForbidden(v AuthCsrfInvalid) DeletePlatformAdminForbidden {
+	var s DeletePlatformAdminForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetPlatformPermissionDenied sets DeletePlatformAdminForbidden to PlatformPermissionDenied.
+func (s *DeletePlatformAdminForbidden) SetPlatformPermissionDenied(v PlatformPermissionDenied) {
+	s.Type = PlatformPermissionDeniedDeletePlatformAdminForbidden
+	s.PlatformPermissionDenied = v
+}
+
+// GetPlatformPermissionDenied returns PlatformPermissionDenied and true boolean if DeletePlatformAdminForbidden is PlatformPermissionDenied.
+func (s DeletePlatformAdminForbidden) GetPlatformPermissionDenied() (v PlatformPermissionDenied, ok bool) {
+	if !s.IsPlatformPermissionDenied() {
+		return v, false
+	}
+	return s.PlatformPermissionDenied, true
+}
+
+// NewPlatformPermissionDeniedDeletePlatformAdminForbidden returns new DeletePlatformAdminForbidden from PlatformPermissionDenied.
+func NewPlatformPermissionDeniedDeletePlatformAdminForbidden(v PlatformPermissionDenied) DeletePlatformAdminForbidden {
+	var s DeletePlatformAdminForbidden
+	s.SetPlatformPermissionDenied(v)
+	return s
+}
+
+// SetAuthSignInRequired sets DeletePlatformAdminForbidden to AuthSignInRequired.
+func (s *DeletePlatformAdminForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredDeletePlatformAdminForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if DeletePlatformAdminForbidden is AuthSignInRequired.
+func (s DeletePlatformAdminForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredDeletePlatformAdminForbidden returns new DeletePlatformAdminForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredDeletePlatformAdminForbidden(v AuthSignInRequired) DeletePlatformAdminForbidden {
+	var s DeletePlatformAdminForbidden
+	s.SetAuthSignInRequired(v)
+	return s
+}
+
+func (*DeletePlatformAdminForbidden) deletePlatformAdminRes() {}
+
+// DeletePlatformAdminNoContent is response for DeletePlatformAdmin operation.
+type DeletePlatformAdminNoContent struct{}
+
+func (*DeletePlatformAdminNoContent) deletePlatformAdminRes() {}
+
+// DeletePlatformAdminNotFound represents sum type.
+type DeletePlatformAdminNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  DeletePlatformAdminNotFoundType
+	PlatformAdminNotFound PlatformAdminNotFound
+	ReqNotFound           ReqNotFound
+}
+
+// DeletePlatformAdminNotFoundType is oneOf type of DeletePlatformAdminNotFound.
+type DeletePlatformAdminNotFoundType string
+
+// Possible values for DeletePlatformAdminNotFoundType.
+const (
+	PlatformAdminNotFoundDeletePlatformAdminNotFound DeletePlatformAdminNotFoundType = "platform.admin_not_found"
+	ReqNotFoundDeletePlatformAdminNotFound           DeletePlatformAdminNotFoundType = "req.not_found"
+)
+
+// IsPlatformAdminNotFound reports whether DeletePlatformAdminNotFound is PlatformAdminNotFound.
+func (s DeletePlatformAdminNotFound) IsPlatformAdminNotFound() bool {
+	return s.Type == PlatformAdminNotFoundDeletePlatformAdminNotFound
+}
+
+// IsReqNotFound reports whether DeletePlatformAdminNotFound is ReqNotFound.
+func (s DeletePlatformAdminNotFound) IsReqNotFound() bool {
+	return s.Type == ReqNotFoundDeletePlatformAdminNotFound
+}
+
+// SetPlatformAdminNotFound sets DeletePlatformAdminNotFound to PlatformAdminNotFound.
+func (s *DeletePlatformAdminNotFound) SetPlatformAdminNotFound(v PlatformAdminNotFound) {
+	s.Type = PlatformAdminNotFoundDeletePlatformAdminNotFound
+	s.PlatformAdminNotFound = v
+}
+
+// GetPlatformAdminNotFound returns PlatformAdminNotFound and true boolean if DeletePlatformAdminNotFound is PlatformAdminNotFound.
+func (s DeletePlatformAdminNotFound) GetPlatformAdminNotFound() (v PlatformAdminNotFound, ok bool) {
+	if !s.IsPlatformAdminNotFound() {
+		return v, false
+	}
+	return s.PlatformAdminNotFound, true
+}
+
+// NewPlatformAdminNotFoundDeletePlatformAdminNotFound returns new DeletePlatformAdminNotFound from PlatformAdminNotFound.
+func NewPlatformAdminNotFoundDeletePlatformAdminNotFound(v PlatformAdminNotFound) DeletePlatformAdminNotFound {
+	var s DeletePlatformAdminNotFound
+	s.SetPlatformAdminNotFound(v)
+	return s
+}
+
+// SetReqNotFound sets DeletePlatformAdminNotFound to ReqNotFound.
+func (s *DeletePlatformAdminNotFound) SetReqNotFound(v ReqNotFound) {
+	s.Type = ReqNotFoundDeletePlatformAdminNotFound
+	s.ReqNotFound = v
+}
+
+// GetReqNotFound returns ReqNotFound and true boolean if DeletePlatformAdminNotFound is ReqNotFound.
+func (s DeletePlatformAdminNotFound) GetReqNotFound() (v ReqNotFound, ok bool) {
+	if !s.IsReqNotFound() {
+		return v, false
+	}
+	return s.ReqNotFound, true
+}
+
+// NewReqNotFoundDeletePlatformAdminNotFound returns new DeletePlatformAdminNotFound from ReqNotFound.
+func NewReqNotFoundDeletePlatformAdminNotFound(v ReqNotFound) DeletePlatformAdminNotFound {
+	var s DeletePlatformAdminNotFound
+	s.SetReqNotFound(v)
+	return s
+}
+
+func (*DeletePlatformAdminNotFound) deletePlatformAdminRes() {}
+
 // DeletePlatformTeamMembershipNoContent is response for DeletePlatformTeamMembership operation.
 type DeletePlatformTeamMembershipNoContent struct{}
 
 func (*DeletePlatformTeamMembershipNoContent) deletePlatformTeamMembershipRes() {}
 
+// DeletePlatformTeamRoleBadRequest represents sum type.
+type DeletePlatformTeamRoleBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       DeletePlatformTeamRoleBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// DeletePlatformTeamRoleBadRequestType is oneOf type of DeletePlatformTeamRoleBadRequest.
+type DeletePlatformTeamRoleBadRequestType string
+
+// Possible values for DeletePlatformTeamRoleBadRequestType.
+const (
+	EvtInvalidDeletePlatformTeamRoleBadRequest DeletePlatformTeamRoleBadRequestType = "evt.invalid"
+	ReqInvalidDeletePlatformTeamRoleBadRequest DeletePlatformTeamRoleBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether DeletePlatformTeamRoleBadRequest is EvtInvalid.
+func (s DeletePlatformTeamRoleBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeletePlatformTeamRoleBadRequest
+}
+
+// IsReqInvalid reports whether DeletePlatformTeamRoleBadRequest is ReqInvalid.
+func (s DeletePlatformTeamRoleBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeletePlatformTeamRoleBadRequest
+}
+
+// SetEvtInvalid sets DeletePlatformTeamRoleBadRequest to EvtInvalid.
+func (s *DeletePlatformTeamRoleBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeletePlatformTeamRoleBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeletePlatformTeamRoleBadRequest is EvtInvalid.
+func (s DeletePlatformTeamRoleBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeletePlatformTeamRoleBadRequest returns new DeletePlatformTeamRoleBadRequest from EvtInvalid.
+func NewEvtInvalidDeletePlatformTeamRoleBadRequest(v EvtInvalid) DeletePlatformTeamRoleBadRequest {
+	var s DeletePlatformTeamRoleBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets DeletePlatformTeamRoleBadRequest to ReqInvalid.
+func (s *DeletePlatformTeamRoleBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeletePlatformTeamRoleBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeletePlatformTeamRoleBadRequest is ReqInvalid.
+func (s DeletePlatformTeamRoleBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeletePlatformTeamRoleBadRequest returns new DeletePlatformTeamRoleBadRequest from ReqInvalid.
+func NewReqInvalidDeletePlatformTeamRoleBadRequest(v ReqInvalid) DeletePlatformTeamRoleBadRequest {
+	var s DeletePlatformTeamRoleBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*DeletePlatformTeamRoleBadRequest) deletePlatformTeamRoleRes() {}
+
+// DeletePlatformTeamRoleConflict represents sum type.
+type DeletePlatformTeamRoleConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type          DeletePlatformTeamRoleConflictType
+	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
+}
+
+// DeletePlatformTeamRoleConflictType is oneOf type of DeletePlatformTeamRoleConflict.
+type DeletePlatformTeamRoleConflictType string
+
+// Possible values for DeletePlatformTeamRoleConflictType.
+const (
+	ProjLastOwnerDeletePlatformTeamRoleConflict DeletePlatformTeamRoleConflictType = "proj.last_owner"
+	TeamLastAdminDeletePlatformTeamRoleConflict DeletePlatformTeamRoleConflictType = "team.last_admin"
+)
+
+// IsProjLastOwner reports whether DeletePlatformTeamRoleConflict is ProjLastOwner.
+func (s DeletePlatformTeamRoleConflict) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerDeletePlatformTeamRoleConflict
+}
+
+// IsTeamLastAdmin reports whether DeletePlatformTeamRoleConflict is TeamLastAdmin.
+func (s DeletePlatformTeamRoleConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminDeletePlatformTeamRoleConflict
+}
+
+// SetProjLastOwner sets DeletePlatformTeamRoleConflict to ProjLastOwner.
+func (s *DeletePlatformTeamRoleConflict) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerDeletePlatformTeamRoleConflict
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if DeletePlatformTeamRoleConflict is ProjLastOwner.
+func (s DeletePlatformTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerDeletePlatformTeamRoleConflict returns new DeletePlatformTeamRoleConflict from ProjLastOwner.
+func NewProjLastOwnerDeletePlatformTeamRoleConflict(v ProjLastOwner) DeletePlatformTeamRoleConflict {
+	var s DeletePlatformTeamRoleConflict
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeletePlatformTeamRoleConflict to TeamLastAdmin.
+func (s *DeletePlatformTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeletePlatformTeamRoleConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeletePlatformTeamRoleConflict is TeamLastAdmin.
+func (s DeletePlatformTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeletePlatformTeamRoleConflict returns new DeletePlatformTeamRoleConflict from TeamLastAdmin.
+func NewTeamLastAdminDeletePlatformTeamRoleConflict(v TeamLastAdmin) DeletePlatformTeamRoleConflict {
+	var s DeletePlatformTeamRoleConflict
+	s.SetTeamLastAdmin(v)
+	return s
+}
+
+func (*DeletePlatformTeamRoleConflict) deletePlatformTeamRoleRes() {}
+
+// DeletePlatformTeamRoleForbidden represents sum type.
+type DeletePlatformTeamRoleForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  DeletePlatformTeamRoleForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	TeamPermissionDenied  TeamPermissionDenied
+}
+
+// DeletePlatformTeamRoleForbiddenType is oneOf type of DeletePlatformTeamRoleForbidden.
+type DeletePlatformTeamRoleForbiddenType string
+
+// Possible values for DeletePlatformTeamRoleForbiddenType.
+const (
+	AuthCsrfInvalidDeletePlatformTeamRoleForbidden       DeletePlatformTeamRoleForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientDeletePlatformTeamRoleForbidden DeletePlatformTeamRoleForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedDeletePlatformTeamRoleForbidden  DeletePlatformTeamRoleForbiddenType = "team.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether DeletePlatformTeamRoleForbidden is AuthCsrfInvalid.
+func (s DeletePlatformTeamRoleForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeletePlatformTeamRoleForbidden
+}
+
+// IsAuthScopeInsufficient reports whether DeletePlatformTeamRoleForbidden is AuthScopeInsufficient.
+func (s DeletePlatformTeamRoleForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeletePlatformTeamRoleForbidden
+}
+
+// IsTeamPermissionDenied reports whether DeletePlatformTeamRoleForbidden is TeamPermissionDenied.
+func (s DeletePlatformTeamRoleForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedDeletePlatformTeamRoleForbidden
+}
+
+// SetAuthCsrfInvalid sets DeletePlatformTeamRoleForbidden to AuthCsrfInvalid.
+func (s *DeletePlatformTeamRoleForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeletePlatformTeamRoleForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeletePlatformTeamRoleForbidden is AuthCsrfInvalid.
+func (s DeletePlatformTeamRoleForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeletePlatformTeamRoleForbidden returns new DeletePlatformTeamRoleForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeletePlatformTeamRoleForbidden(v AuthCsrfInvalid) DeletePlatformTeamRoleForbidden {
+	var s DeletePlatformTeamRoleForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeletePlatformTeamRoleForbidden to AuthScopeInsufficient.
+func (s *DeletePlatformTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeletePlatformTeamRoleForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeletePlatformTeamRoleForbidden is AuthScopeInsufficient.
+func (s DeletePlatformTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeletePlatformTeamRoleForbidden returns new DeletePlatformTeamRoleForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeletePlatformTeamRoleForbidden(v AuthScopeInsufficient) DeletePlatformTeamRoleForbidden {
+	var s DeletePlatformTeamRoleForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets DeletePlatformTeamRoleForbidden to TeamPermissionDenied.
+func (s *DeletePlatformTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedDeletePlatformTeamRoleForbidden
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if DeletePlatformTeamRoleForbidden is TeamPermissionDenied.
+func (s DeletePlatformTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedDeletePlatformTeamRoleForbidden returns new DeletePlatformTeamRoleForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedDeletePlatformTeamRoleForbidden(v TeamPermissionDenied) DeletePlatformTeamRoleForbidden {
+	var s DeletePlatformTeamRoleForbidden
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+func (*DeletePlatformTeamRoleForbidden) deletePlatformTeamRoleRes() {}
+
 // DeletePlatformTeamRoleNoContent is response for DeletePlatformTeamRole operation.
 type DeletePlatformTeamRoleNoContent struct{}
 
 func (*DeletePlatformTeamRoleNoContent) deletePlatformTeamRoleRes() {}
+
+// DeletePlatformTeamRoleNotFound represents sum type.
+type DeletePlatformTeamRoleNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             DeletePlatformTeamRoleNotFoundType
+	TeamTeamNotFound TeamTeamNotFound
+	UserNotFound     UserNotFound
+}
+
+// DeletePlatformTeamRoleNotFoundType is oneOf type of DeletePlatformTeamRoleNotFound.
+type DeletePlatformTeamRoleNotFoundType string
+
+// Possible values for DeletePlatformTeamRoleNotFoundType.
+const (
+	TeamTeamNotFoundDeletePlatformTeamRoleNotFound DeletePlatformTeamRoleNotFoundType = "team.team_not_found"
+	UserNotFoundDeletePlatformTeamRoleNotFound     DeletePlatformTeamRoleNotFoundType = "user.not_found"
+)
+
+// IsTeamTeamNotFound reports whether DeletePlatformTeamRoleNotFound is TeamTeamNotFound.
+func (s DeletePlatformTeamRoleNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundDeletePlatformTeamRoleNotFound
+}
+
+// IsUserNotFound reports whether DeletePlatformTeamRoleNotFound is UserNotFound.
+func (s DeletePlatformTeamRoleNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundDeletePlatformTeamRoleNotFound
+}
+
+// SetTeamTeamNotFound sets DeletePlatformTeamRoleNotFound to TeamTeamNotFound.
+func (s *DeletePlatformTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundDeletePlatformTeamRoleNotFound
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if DeletePlatformTeamRoleNotFound is TeamTeamNotFound.
+func (s DeletePlatformTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundDeletePlatformTeamRoleNotFound returns new DeletePlatformTeamRoleNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundDeletePlatformTeamRoleNotFound(v TeamTeamNotFound) DeletePlatformTeamRoleNotFound {
+	var s DeletePlatformTeamRoleNotFound
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets DeletePlatformTeamRoleNotFound to UserNotFound.
+func (s *DeletePlatformTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundDeletePlatformTeamRoleNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if DeletePlatformTeamRoleNotFound is UserNotFound.
+func (s DeletePlatformTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundDeletePlatformTeamRoleNotFound returns new DeletePlatformTeamRoleNotFound from UserNotFound.
+func NewUserNotFoundDeletePlatformTeamRoleNotFound(v UserNotFound) DeletePlatformTeamRoleNotFound {
+	var s DeletePlatformTeamRoleNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*DeletePlatformTeamRoleNotFound) deletePlatformTeamRoleRes() {}
 
 // DeletePlatformUserNoContent is response for DeletePlatformUser operation.
 type DeletePlatformUserNoContent struct{}
@@ -30361,355 +31463,6 @@ func NewUserNotFoundDeleteTeamMembershipNotFound(v UserNotFound) DeleteTeamMembe
 func (*DeleteTeamMembershipNotFound) deletePlatformTeamMembershipRes() {}
 func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes()         {}
 
-// DeleteTeamRoleBadRequest represents sum type.
-type DeleteTeamRoleBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       DeleteTeamRoleBadRequestType
-	EvtInvalid EvtInvalid
-	ReqInvalid ReqInvalid
-}
-
-// DeleteTeamRoleBadRequestType is oneOf type of DeleteTeamRoleBadRequest.
-type DeleteTeamRoleBadRequestType string
-
-// Possible values for DeleteTeamRoleBadRequestType.
-const (
-	EvtInvalidDeleteTeamRoleBadRequest DeleteTeamRoleBadRequestType = "evt.invalid"
-	ReqInvalidDeleteTeamRoleBadRequest DeleteTeamRoleBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether DeleteTeamRoleBadRequest is EvtInvalid.
-func (s DeleteTeamRoleBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidDeleteTeamRoleBadRequest
-}
-
-// IsReqInvalid reports whether DeleteTeamRoleBadRequest is ReqInvalid.
-func (s DeleteTeamRoleBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidDeleteTeamRoleBadRequest
-}
-
-// SetEvtInvalid sets DeleteTeamRoleBadRequest to EvtInvalid.
-func (s *DeleteTeamRoleBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidDeleteTeamRoleBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if DeleteTeamRoleBadRequest is EvtInvalid.
-func (s DeleteTeamRoleBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidDeleteTeamRoleBadRequest returns new DeleteTeamRoleBadRequest from EvtInvalid.
-func NewEvtInvalidDeleteTeamRoleBadRequest(v EvtInvalid) DeleteTeamRoleBadRequest {
-	var s DeleteTeamRoleBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets DeleteTeamRoleBadRequest to ReqInvalid.
-func (s *DeleteTeamRoleBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidDeleteTeamRoleBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if DeleteTeamRoleBadRequest is ReqInvalid.
-func (s DeleteTeamRoleBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidDeleteTeamRoleBadRequest returns new DeleteTeamRoleBadRequest from ReqInvalid.
-func NewReqInvalidDeleteTeamRoleBadRequest(v ReqInvalid) DeleteTeamRoleBadRequest {
-	var s DeleteTeamRoleBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*DeleteTeamRoleBadRequest) deletePlatformTeamRoleRes() {}
-func (*DeleteTeamRoleBadRequest) deleteTeamRoleRes()         {}
-
-// DeleteTeamRoleConflict represents sum type.
-type DeleteTeamRoleConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type          DeleteTeamRoleConflictType
-	ProjLastOwner ProjLastOwner
-	TeamLastAdmin TeamLastAdmin
-}
-
-// DeleteTeamRoleConflictType is oneOf type of DeleteTeamRoleConflict.
-type DeleteTeamRoleConflictType string
-
-// Possible values for DeleteTeamRoleConflictType.
-const (
-	ProjLastOwnerDeleteTeamRoleConflict DeleteTeamRoleConflictType = "proj.last_owner"
-	TeamLastAdminDeleteTeamRoleConflict DeleteTeamRoleConflictType = "team.last_admin"
-)
-
-// IsProjLastOwner reports whether DeleteTeamRoleConflict is ProjLastOwner.
-func (s DeleteTeamRoleConflict) IsProjLastOwner() bool {
-	return s.Type == ProjLastOwnerDeleteTeamRoleConflict
-}
-
-// IsTeamLastAdmin reports whether DeleteTeamRoleConflict is TeamLastAdmin.
-func (s DeleteTeamRoleConflict) IsTeamLastAdmin() bool {
-	return s.Type == TeamLastAdminDeleteTeamRoleConflict
-}
-
-// SetProjLastOwner sets DeleteTeamRoleConflict to ProjLastOwner.
-func (s *DeleteTeamRoleConflict) SetProjLastOwner(v ProjLastOwner) {
-	s.Type = ProjLastOwnerDeleteTeamRoleConflict
-	s.ProjLastOwner = v
-}
-
-// GetProjLastOwner returns ProjLastOwner and true boolean if DeleteTeamRoleConflict is ProjLastOwner.
-func (s DeleteTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
-	if !s.IsProjLastOwner() {
-		return v, false
-	}
-	return s.ProjLastOwner, true
-}
-
-// NewProjLastOwnerDeleteTeamRoleConflict returns new DeleteTeamRoleConflict from ProjLastOwner.
-func NewProjLastOwnerDeleteTeamRoleConflict(v ProjLastOwner) DeleteTeamRoleConflict {
-	var s DeleteTeamRoleConflict
-	s.SetProjLastOwner(v)
-	return s
-}
-
-// SetTeamLastAdmin sets DeleteTeamRoleConflict to TeamLastAdmin.
-func (s *DeleteTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
-	s.Type = TeamLastAdminDeleteTeamRoleConflict
-	s.TeamLastAdmin = v
-}
-
-// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteTeamRoleConflict is TeamLastAdmin.
-func (s DeleteTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
-	if !s.IsTeamLastAdmin() {
-		return v, false
-	}
-	return s.TeamLastAdmin, true
-}
-
-// NewTeamLastAdminDeleteTeamRoleConflict returns new DeleteTeamRoleConflict from TeamLastAdmin.
-func NewTeamLastAdminDeleteTeamRoleConflict(v TeamLastAdmin) DeleteTeamRoleConflict {
-	var s DeleteTeamRoleConflict
-	s.SetTeamLastAdmin(v)
-	return s
-}
-
-func (*DeleteTeamRoleConflict) deletePlatformTeamRoleRes() {}
-func (*DeleteTeamRoleConflict) deleteTeamRoleRes()         {}
-
-// DeleteTeamRoleForbidden represents sum type.
-type DeleteTeamRoleForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  DeleteTeamRoleForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	TeamPermissionDenied  TeamPermissionDenied
-}
-
-// DeleteTeamRoleForbiddenType is oneOf type of DeleteTeamRoleForbidden.
-type DeleteTeamRoleForbiddenType string
-
-// Possible values for DeleteTeamRoleForbiddenType.
-const (
-	AuthCsrfInvalidDeleteTeamRoleForbidden       DeleteTeamRoleForbiddenType = "auth.csrf_invalid"
-	AuthProjectMismatchDeleteTeamRoleForbidden   DeleteTeamRoleForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientDeleteTeamRoleForbidden DeleteTeamRoleForbiddenType = "auth.scope_insufficient"
-	TeamPermissionDeniedDeleteTeamRoleForbidden  DeleteTeamRoleForbiddenType = "team.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether DeleteTeamRoleForbidden is AuthCsrfInvalid.
-func (s DeleteTeamRoleForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidDeleteTeamRoleForbidden
-}
-
-// IsAuthProjectMismatch reports whether DeleteTeamRoleForbidden is AuthProjectMismatch.
-func (s DeleteTeamRoleForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchDeleteTeamRoleForbidden
-}
-
-// IsAuthScopeInsufficient reports whether DeleteTeamRoleForbidden is AuthScopeInsufficient.
-func (s DeleteTeamRoleForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientDeleteTeamRoleForbidden
-}
-
-// IsTeamPermissionDenied reports whether DeleteTeamRoleForbidden is TeamPermissionDenied.
-func (s DeleteTeamRoleForbidden) IsTeamPermissionDenied() bool {
-	return s.Type == TeamPermissionDeniedDeleteTeamRoleForbidden
-}
-
-// SetAuthCsrfInvalid sets DeleteTeamRoleForbidden to AuthCsrfInvalid.
-func (s *DeleteTeamRoleForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidDeleteTeamRoleForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteTeamRoleForbidden is AuthCsrfInvalid.
-func (s DeleteTeamRoleForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidDeleteTeamRoleForbidden(v AuthCsrfInvalid) DeleteTeamRoleForbidden {
-	var s DeleteTeamRoleForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthProjectMismatch sets DeleteTeamRoleForbidden to AuthProjectMismatch.
-func (s *DeleteTeamRoleForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchDeleteTeamRoleForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteTeamRoleForbidden is AuthProjectMismatch.
-func (s DeleteTeamRoleForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchDeleteTeamRoleForbidden(v AuthProjectMismatch) DeleteTeamRoleForbidden {
-	var s DeleteTeamRoleForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets DeleteTeamRoleForbidden to AuthScopeInsufficient.
-func (s *DeleteTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientDeleteTeamRoleForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteTeamRoleForbidden is AuthScopeInsufficient.
-func (s DeleteTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientDeleteTeamRoleForbidden(v AuthScopeInsufficient) DeleteTeamRoleForbidden {
-	var s DeleteTeamRoleForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetTeamPermissionDenied sets DeleteTeamRoleForbidden to TeamPermissionDenied.
-func (s *DeleteTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
-	s.Type = TeamPermissionDeniedDeleteTeamRoleForbidden
-	s.TeamPermissionDenied = v
-}
-
-// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if DeleteTeamRoleForbidden is TeamPermissionDenied.
-func (s DeleteTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
-	if !s.IsTeamPermissionDenied() {
-		return v, false
-	}
-	return s.TeamPermissionDenied, true
-}
-
-// NewTeamPermissionDeniedDeleteTeamRoleForbidden returns new DeleteTeamRoleForbidden from TeamPermissionDenied.
-func NewTeamPermissionDeniedDeleteTeamRoleForbidden(v TeamPermissionDenied) DeleteTeamRoleForbidden {
-	var s DeleteTeamRoleForbidden
-	s.SetTeamPermissionDenied(v)
-	return s
-}
-
-func (*DeleteTeamRoleForbidden) deletePlatformTeamRoleRes() {}
-func (*DeleteTeamRoleForbidden) deleteTeamRoleRes()         {}
-
-// DeleteTeamRoleNoContent is response for DeleteTeamRole operation.
-type DeleteTeamRoleNoContent struct{}
-
-func (*DeleteTeamRoleNoContent) deleteTeamRoleRes() {}
-
-// DeleteTeamRoleNotFound represents sum type.
-type DeleteTeamRoleNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             DeleteTeamRoleNotFoundType
-	TeamTeamNotFound TeamTeamNotFound
-	UserNotFound     UserNotFound
-}
-
-// DeleteTeamRoleNotFoundType is oneOf type of DeleteTeamRoleNotFound.
-type DeleteTeamRoleNotFoundType string
-
-// Possible values for DeleteTeamRoleNotFoundType.
-const (
-	TeamTeamNotFoundDeleteTeamRoleNotFound DeleteTeamRoleNotFoundType = "team.team_not_found"
-	UserNotFoundDeleteTeamRoleNotFound     DeleteTeamRoleNotFoundType = "user.not_found"
-)
-
-// IsTeamTeamNotFound reports whether DeleteTeamRoleNotFound is TeamTeamNotFound.
-func (s DeleteTeamRoleNotFound) IsTeamTeamNotFound() bool {
-	return s.Type == TeamTeamNotFoundDeleteTeamRoleNotFound
-}
-
-// IsUserNotFound reports whether DeleteTeamRoleNotFound is UserNotFound.
-func (s DeleteTeamRoleNotFound) IsUserNotFound() bool {
-	return s.Type == UserNotFoundDeleteTeamRoleNotFound
-}
-
-// SetTeamTeamNotFound sets DeleteTeamRoleNotFound to TeamTeamNotFound.
-func (s *DeleteTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
-	s.Type = TeamTeamNotFoundDeleteTeamRoleNotFound
-	s.TeamTeamNotFound = v
-}
-
-// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if DeleteTeamRoleNotFound is TeamTeamNotFound.
-func (s DeleteTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
-	if !s.IsTeamTeamNotFound() {
-		return v, false
-	}
-	return s.TeamTeamNotFound, true
-}
-
-// NewTeamTeamNotFoundDeleteTeamRoleNotFound returns new DeleteTeamRoleNotFound from TeamTeamNotFound.
-func NewTeamTeamNotFoundDeleteTeamRoleNotFound(v TeamTeamNotFound) DeleteTeamRoleNotFound {
-	var s DeleteTeamRoleNotFound
-	s.SetTeamTeamNotFound(v)
-	return s
-}
-
-// SetUserNotFound sets DeleteTeamRoleNotFound to UserNotFound.
-func (s *DeleteTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
-	s.Type = UserNotFoundDeleteTeamRoleNotFound
-	s.UserNotFound = v
-}
-
-// GetUserNotFound returns UserNotFound and true boolean if DeleteTeamRoleNotFound is UserNotFound.
-func (s DeleteTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
-	if !s.IsUserNotFound() {
-		return v, false
-	}
-	return s.UserNotFound, true
-}
-
-// NewUserNotFoundDeleteTeamRoleNotFound returns new DeleteTeamRoleNotFound from UserNotFound.
-func NewUserNotFoundDeleteTeamRoleNotFound(v UserNotFound) DeleteTeamRoleNotFound {
-	var s DeleteTeamRoleNotFound
-	s.SetUserNotFound(v)
-	return s
-}
-
-func (*DeleteTeamRoleNotFound) deletePlatformTeamRoleRes() {}
-func (*DeleteTeamRoleNotFound) deleteTeamRoleRes()         {}
-
 // DeleteUserBadRequest represents sum type.
 type DeleteUserBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -30853,6 +31606,7 @@ type DeleteUserForbidden struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
+	AuthSignInRequired    AuthSignInRequired
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
 }
@@ -30865,6 +31619,7 @@ const (
 	AuthCsrfInvalidDeleteUserForbidden       DeleteUserForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchDeleteUserForbidden   DeleteUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteUserForbidden DeleteUserForbiddenType = "auth.scope_insufficient"
+	AuthSignInRequiredDeleteUserForbidden    DeleteUserForbiddenType = "auth.sign_in_required"
 	UserPermissionDeniedDeleteUserForbidden  DeleteUserForbiddenType = "user.permission_denied"
 	UserRootProtectedDeleteUserForbidden     DeleteUserForbiddenType = "user.root_protected"
 )
@@ -30882,6 +31637,11 @@ func (s DeleteUserForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether DeleteUserForbidden is AuthScopeInsufficient.
 func (s DeleteUserForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientDeleteUserForbidden
+}
+
+// IsAuthSignInRequired reports whether DeleteUserForbidden is AuthSignInRequired.
+func (s DeleteUserForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredDeleteUserForbidden
 }
 
 // IsUserPermissionDenied reports whether DeleteUserForbidden is UserPermissionDenied.
@@ -30954,6 +31714,27 @@ func (s DeleteUserForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient
 func NewAuthScopeInsufficientDeleteUserForbidden(v AuthScopeInsufficient) DeleteUserForbidden {
 	var s DeleteUserForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthSignInRequired sets DeleteUserForbidden to AuthSignInRequired.
+func (s *DeleteUserForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredDeleteUserForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if DeleteUserForbidden is AuthSignInRequired.
+func (s DeleteUserForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredDeleteUserForbidden returns new DeleteUserForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredDeleteUserForbidden(v AuthSignInRequired) DeleteUserForbidden {
+	var s DeleteUserForbidden
+	s.SetAuthSignInRequired(v)
 	return s
 }
 
@@ -33391,6 +34172,7 @@ func (*ErrorDetailsStatusCode) createDeploymentRes()                        {}
 func (*ErrorDetailsStatusCode) createFlowRes()                              {}
 func (*ErrorDetailsStatusCode) createInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) createMyPersonalAccessTokenRes()             {}
+func (*ErrorDetailsStatusCode) createPlatformAdminRes()                     {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptChallengeRes()      {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptHandoffRes()        {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptRes()               {}
@@ -33413,13 +34195,13 @@ func (*ErrorDetailsStatusCode) createUserPasskeyRegistrationRes()           {}
 func (*ErrorDetailsStatusCode) createUserRes()                              {}
 func (*ErrorDetailsStatusCode) deactivatePlatformTeamRes()                  {}
 func (*ErrorDetailsStatusCode) deactivateTeamRes()                          {}
+func (*ErrorDetailsStatusCode) deletePlatformAdminRes()                     {}
 func (*ErrorDetailsStatusCode) deletePlatformTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) deletePlatformTeamRoleRes()                  {}
 func (*ErrorDetailsStatusCode) deletePlatformUserRes()                      {}
 func (*ErrorDetailsStatusCode) deletePlatformVariableRes()                  {}
 func (*ErrorDetailsStatusCode) deleteRoleAssignmentRes()                    {}
 func (*ErrorDetailsStatusCode) deleteTeamMembershipRes()                    {}
-func (*ErrorDetailsStatusCode) deleteTeamRoleRes()                          {}
 func (*ErrorDetailsStatusCode) deleteUserRes()                              {}
 func (*ErrorDetailsStatusCode) deleteVariableRes()                          {}
 func (*ErrorDetailsStatusCode) evaluatePlatformPolicyRes()                  {}
@@ -33484,7 +34266,6 @@ func (*ErrorDetailsStatusCode) getRoleAssignmentRes()                       {}
 func (*ErrorDetailsStatusCode) getSchemaRes()                               {}
 func (*ErrorDetailsStatusCode) getSessionRes()                              {}
 func (*ErrorDetailsStatusCode) getTeamRes()                                 {}
-func (*ErrorDetailsStatusCode) getTeamRoleRes()                             {}
 func (*ErrorDetailsStatusCode) getUserPasswordStateRes()                    {}
 func (*ErrorDetailsStatusCode) getUserRes()                                 {}
 func (*ErrorDetailsStatusCode) getVariableRes()                             {}
@@ -33507,6 +34288,7 @@ func (*ErrorDetailsStatusCode) listMyPlatformTeamsRes()                     {}
 func (*ErrorDetailsStatusCode) listMyProjectsRes()                          {}
 func (*ErrorDetailsStatusCode) listMySessionsRes()                          {}
 func (*ErrorDetailsStatusCode) listMyTeamsRes()                             {}
+func (*ErrorDetailsStatusCode) listPlatformAdminsRes()                      {}
 func (*ErrorDetailsStatusCode) listPlatformBrandingRes()                    {}
 func (*ErrorDetailsStatusCode) listPlatformDeploymentVariablesRes()         {}
 func (*ErrorDetailsStatusCode) listPlatformDeploymentsRes()                 {}
@@ -33587,7 +34369,6 @@ func (*ErrorDetailsStatusCode) searchRes()                                  {}
 func (*ErrorDetailsStatusCode) setPlatformTeamRoleRes()                     {}
 func (*ErrorDetailsStatusCode) setPlatformUserPasswordRes()                 {}
 func (*ErrorDetailsStatusCode) setPlatformVariablesRes()                    {}
-func (*ErrorDetailsStatusCode) setTeamRoleRes()                             {}
 func (*ErrorDetailsStatusCode) setUserPasswordRes()                         {}
 func (*ErrorDetailsStatusCode) setVariablesRes()                            {}
 func (*ErrorDetailsStatusCode) submitFlowStepRes()                          {}
@@ -35960,7 +36741,7 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 // What authorized the request, when it was not a role on the event's project. Every event of such a
 // request carries it.
 type EventMetadataAuthorization struct {
-	// `platform_operator`: the deployment's platform operator relation, which administers every project.
+	// `platform_admin`: the caller's platform admin role, which administers every project.
 	//
 	// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
 	// of the platform project added a member to a team that owned a project and had no active member. No
@@ -35990,7 +36771,7 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 	s.ActorHomeProjectID = val
 }
 
-// `platform_operator`: the deployment's platform operator relation, which administers every project.
+// `platform_admin`: the caller's platform admin role, which administers every project.
 //
 // `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
 // of the platform project added a member to a team that owned a project and had no active member. No
@@ -35998,14 +36779,14 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 type EventMetadataAuthorizationPath string
 
 const (
-	EventMetadataAuthorizationPathPlatformOperator   EventMetadataAuthorizationPath = "platform_operator"
+	EventMetadataAuthorizationPathPlatformAdmin      EventMetadataAuthorizationPath = "platform_admin"
 	EventMetadataAuthorizationPathOwningTeamRecovery EventMetadataAuthorizationPath = "owning_team_recovery"
 )
 
 // AllValues returns all EventMetadataAuthorizationPath values.
 func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPath {
 	return []EventMetadataAuthorizationPath{
-		EventMetadataAuthorizationPathPlatformOperator,
+		EventMetadataAuthorizationPathPlatformAdmin,
 		EventMetadataAuthorizationPathOwningTeamRecovery,
 	}
 }
@@ -36013,7 +36794,7 @@ func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPa
 // MarshalText implements encoding.TextMarshaler.
 func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 	switch s {
-	case EventMetadataAuthorizationPathPlatformOperator:
+	case EventMetadataAuthorizationPathPlatformAdmin:
 		return []byte(s), nil
 	case EventMetadataAuthorizationPathOwningTeamRecovery:
 		return []byte(s), nil
@@ -36025,8 +36806,8 @@ func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 	switch EventMetadataAuthorizationPath(data) {
-	case EventMetadataAuthorizationPathPlatformOperator:
-		*s = EventMetadataAuthorizationPathPlatformOperator
+	case EventMetadataAuthorizationPathPlatformAdmin:
+		*s = EventMetadataAuthorizationPathPlatformAdmin
 		return nil
 	case EventMetadataAuthorizationPathOwningTeamRecovery:
 		*s = EventMetadataAuthorizationPathOwningTeamRecovery
@@ -46988,6 +47769,176 @@ type GetPlatformFlowStepNotFound ErrorDetails
 
 func (*GetPlatformFlowStepNotFound) getPlatformFlowStepRes() {}
 
+// GetPlatformTeamRoleForbidden represents sum type.
+type GetPlatformTeamRoleForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetPlatformTeamRoleForbiddenType
+	AuthScopeInsufficient AuthScopeInsufficient
+	TeamPermissionDenied  TeamPermissionDenied
+}
+
+// GetPlatformTeamRoleForbiddenType is oneOf type of GetPlatformTeamRoleForbidden.
+type GetPlatformTeamRoleForbiddenType string
+
+// Possible values for GetPlatformTeamRoleForbiddenType.
+const (
+	AuthScopeInsufficientGetPlatformTeamRoleForbidden GetPlatformTeamRoleForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedGetPlatformTeamRoleForbidden  GetPlatformTeamRoleForbiddenType = "team.permission_denied"
+)
+
+// IsAuthScopeInsufficient reports whether GetPlatformTeamRoleForbidden is AuthScopeInsufficient.
+func (s GetPlatformTeamRoleForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetPlatformTeamRoleForbidden
+}
+
+// IsTeamPermissionDenied reports whether GetPlatformTeamRoleForbidden is TeamPermissionDenied.
+func (s GetPlatformTeamRoleForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedGetPlatformTeamRoleForbidden
+}
+
+// SetAuthScopeInsufficient sets GetPlatformTeamRoleForbidden to AuthScopeInsufficient.
+func (s *GetPlatformTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetPlatformTeamRoleForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetPlatformTeamRoleForbidden is AuthScopeInsufficient.
+func (s GetPlatformTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetPlatformTeamRoleForbidden returns new GetPlatformTeamRoleForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetPlatformTeamRoleForbidden(v AuthScopeInsufficient) GetPlatformTeamRoleForbidden {
+	var s GetPlatformTeamRoleForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetTeamPermissionDenied sets GetPlatformTeamRoleForbidden to TeamPermissionDenied.
+func (s *GetPlatformTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedGetPlatformTeamRoleForbidden
+	s.TeamPermissionDenied = v
+}
+
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if GetPlatformTeamRoleForbidden is TeamPermissionDenied.
+func (s GetPlatformTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
+		return v, false
+	}
+	return s.TeamPermissionDenied, true
+}
+
+// NewTeamPermissionDeniedGetPlatformTeamRoleForbidden returns new GetPlatformTeamRoleForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedGetPlatformTeamRoleForbidden(v TeamPermissionDenied) GetPlatformTeamRoleForbidden {
+	var s GetPlatformTeamRoleForbidden
+	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+func (*GetPlatformTeamRoleForbidden) getPlatformTeamRoleRes() {}
+
+// GetPlatformTeamRoleNotFound represents sum type.
+type GetPlatformTeamRoleNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               GetPlatformTeamRoleNotFoundType
+	TeamMemberNotFound TeamMemberNotFound
+	TeamTeamNotFound   TeamTeamNotFound
+	TeamRoleNotFound   TeamRoleNotFound
+}
+
+// GetPlatformTeamRoleNotFoundType is oneOf type of GetPlatformTeamRoleNotFound.
+type GetPlatformTeamRoleNotFoundType string
+
+// Possible values for GetPlatformTeamRoleNotFoundType.
+const (
+	TeamMemberNotFoundGetPlatformTeamRoleNotFound GetPlatformTeamRoleNotFoundType = "team.member_not_found"
+	TeamTeamNotFoundGetPlatformTeamRoleNotFound   GetPlatformTeamRoleNotFoundType = "team.team_not_found"
+	TeamRoleNotFoundGetPlatformTeamRoleNotFound   GetPlatformTeamRoleNotFoundType = "team.role_not_found"
+)
+
+// IsTeamMemberNotFound reports whether GetPlatformTeamRoleNotFound is TeamMemberNotFound.
+func (s GetPlatformTeamRoleNotFound) IsTeamMemberNotFound() bool {
+	return s.Type == TeamMemberNotFoundGetPlatformTeamRoleNotFound
+}
+
+// IsTeamTeamNotFound reports whether GetPlatformTeamRoleNotFound is TeamTeamNotFound.
+func (s GetPlatformTeamRoleNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundGetPlatformTeamRoleNotFound
+}
+
+// IsTeamRoleNotFound reports whether GetPlatformTeamRoleNotFound is TeamRoleNotFound.
+func (s GetPlatformTeamRoleNotFound) IsTeamRoleNotFound() bool {
+	return s.Type == TeamRoleNotFoundGetPlatformTeamRoleNotFound
+}
+
+// SetTeamMemberNotFound sets GetPlatformTeamRoleNotFound to TeamMemberNotFound.
+func (s *GetPlatformTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
+	s.Type = TeamMemberNotFoundGetPlatformTeamRoleNotFound
+	s.TeamMemberNotFound = v
+}
+
+// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if GetPlatformTeamRoleNotFound is TeamMemberNotFound.
+func (s GetPlatformTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
+	if !s.IsTeamMemberNotFound() {
+		return v, false
+	}
+	return s.TeamMemberNotFound, true
+}
+
+// NewTeamMemberNotFoundGetPlatformTeamRoleNotFound returns new GetPlatformTeamRoleNotFound from TeamMemberNotFound.
+func NewTeamMemberNotFoundGetPlatformTeamRoleNotFound(v TeamMemberNotFound) GetPlatformTeamRoleNotFound {
+	var s GetPlatformTeamRoleNotFound
+	s.SetTeamMemberNotFound(v)
+	return s
+}
+
+// SetTeamTeamNotFound sets GetPlatformTeamRoleNotFound to TeamTeamNotFound.
+func (s *GetPlatformTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundGetPlatformTeamRoleNotFound
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if GetPlatformTeamRoleNotFound is TeamTeamNotFound.
+func (s GetPlatformTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundGetPlatformTeamRoleNotFound returns new GetPlatformTeamRoleNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundGetPlatformTeamRoleNotFound(v TeamTeamNotFound) GetPlatformTeamRoleNotFound {
+	var s GetPlatformTeamRoleNotFound
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetTeamRoleNotFound sets GetPlatformTeamRoleNotFound to TeamRoleNotFound.
+func (s *GetPlatformTeamRoleNotFound) SetTeamRoleNotFound(v TeamRoleNotFound) {
+	s.Type = TeamRoleNotFoundGetPlatformTeamRoleNotFound
+	s.TeamRoleNotFound = v
+}
+
+// GetTeamRoleNotFound returns TeamRoleNotFound and true boolean if GetPlatformTeamRoleNotFound is TeamRoleNotFound.
+func (s GetPlatformTeamRoleNotFound) GetTeamRoleNotFound() (v TeamRoleNotFound, ok bool) {
+	if !s.IsTeamRoleNotFound() {
+		return v, false
+	}
+	return s.TeamRoleNotFound, true
+}
+
+// NewTeamRoleNotFoundGetPlatformTeamRoleNotFound returns new GetPlatformTeamRoleNotFound from TeamRoleNotFound.
+func NewTeamRoleNotFoundGetPlatformTeamRoleNotFound(v TeamRoleNotFound) GetPlatformTeamRoleNotFound {
+	var s GetPlatformTeamRoleNotFound
+	s.SetTeamRoleNotFound(v)
+	return s
+}
+
+func (*GetPlatformTeamRoleNotFound) getPlatformTeamRoleRes() {}
+
 // GetPolicyForbidden represents sum type.
 type GetPolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -48441,206 +49392,6 @@ func NewTeamTeamNotFoundGetTeamNotFound(v TeamTeamNotFound) GetTeamNotFound {
 
 func (*GetTeamNotFound) getPlatformTeamRes() {}
 func (*GetTeamNotFound) getTeamRes()         {}
-
-// GetTeamRoleForbidden represents sum type.
-type GetTeamRoleForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetTeamRoleForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	TeamPermissionDenied  TeamPermissionDenied
-}
-
-// GetTeamRoleForbiddenType is oneOf type of GetTeamRoleForbidden.
-type GetTeamRoleForbiddenType string
-
-// Possible values for GetTeamRoleForbiddenType.
-const (
-	AuthProjectMismatchGetTeamRoleForbidden   GetTeamRoleForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetTeamRoleForbidden GetTeamRoleForbiddenType = "auth.scope_insufficient"
-	TeamPermissionDeniedGetTeamRoleForbidden  GetTeamRoleForbiddenType = "team.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether GetTeamRoleForbidden is AuthProjectMismatch.
-func (s GetTeamRoleForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchGetTeamRoleForbidden
-}
-
-// IsAuthScopeInsufficient reports whether GetTeamRoleForbidden is AuthScopeInsufficient.
-func (s GetTeamRoleForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetTeamRoleForbidden
-}
-
-// IsTeamPermissionDenied reports whether GetTeamRoleForbidden is TeamPermissionDenied.
-func (s GetTeamRoleForbidden) IsTeamPermissionDenied() bool {
-	return s.Type == TeamPermissionDeniedGetTeamRoleForbidden
-}
-
-// SetAuthProjectMismatch sets GetTeamRoleForbidden to AuthProjectMismatch.
-func (s *GetTeamRoleForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchGetTeamRoleForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetTeamRoleForbidden is AuthProjectMismatch.
-func (s GetTeamRoleForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchGetTeamRoleForbidden returns new GetTeamRoleForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchGetTeamRoleForbidden(v AuthProjectMismatch) GetTeamRoleForbidden {
-	var s GetTeamRoleForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetTeamRoleForbidden to AuthScopeInsufficient.
-func (s *GetTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetTeamRoleForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetTeamRoleForbidden is AuthScopeInsufficient.
-func (s GetTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetTeamRoleForbidden returns new GetTeamRoleForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetTeamRoleForbidden(v AuthScopeInsufficient) GetTeamRoleForbidden {
-	var s GetTeamRoleForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetTeamPermissionDenied sets GetTeamRoleForbidden to TeamPermissionDenied.
-func (s *GetTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
-	s.Type = TeamPermissionDeniedGetTeamRoleForbidden
-	s.TeamPermissionDenied = v
-}
-
-// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if GetTeamRoleForbidden is TeamPermissionDenied.
-func (s GetTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
-	if !s.IsTeamPermissionDenied() {
-		return v, false
-	}
-	return s.TeamPermissionDenied, true
-}
-
-// NewTeamPermissionDeniedGetTeamRoleForbidden returns new GetTeamRoleForbidden from TeamPermissionDenied.
-func NewTeamPermissionDeniedGetTeamRoleForbidden(v TeamPermissionDenied) GetTeamRoleForbidden {
-	var s GetTeamRoleForbidden
-	s.SetTeamPermissionDenied(v)
-	return s
-}
-
-func (*GetTeamRoleForbidden) getPlatformTeamRoleRes() {}
-func (*GetTeamRoleForbidden) getTeamRoleRes()         {}
-
-// GetTeamRoleNotFound represents sum type.
-type GetTeamRoleNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               GetTeamRoleNotFoundType
-	TeamMemberNotFound TeamMemberNotFound
-	TeamTeamNotFound   TeamTeamNotFound
-	TeamRoleNotFound   TeamRoleNotFound
-}
-
-// GetTeamRoleNotFoundType is oneOf type of GetTeamRoleNotFound.
-type GetTeamRoleNotFoundType string
-
-// Possible values for GetTeamRoleNotFoundType.
-const (
-	TeamMemberNotFoundGetTeamRoleNotFound GetTeamRoleNotFoundType = "team.member_not_found"
-	TeamTeamNotFoundGetTeamRoleNotFound   GetTeamRoleNotFoundType = "team.team_not_found"
-	TeamRoleNotFoundGetTeamRoleNotFound   GetTeamRoleNotFoundType = "team.role_not_found"
-)
-
-// IsTeamMemberNotFound reports whether GetTeamRoleNotFound is TeamMemberNotFound.
-func (s GetTeamRoleNotFound) IsTeamMemberNotFound() bool {
-	return s.Type == TeamMemberNotFoundGetTeamRoleNotFound
-}
-
-// IsTeamTeamNotFound reports whether GetTeamRoleNotFound is TeamTeamNotFound.
-func (s GetTeamRoleNotFound) IsTeamTeamNotFound() bool {
-	return s.Type == TeamTeamNotFoundGetTeamRoleNotFound
-}
-
-// IsTeamRoleNotFound reports whether GetTeamRoleNotFound is TeamRoleNotFound.
-func (s GetTeamRoleNotFound) IsTeamRoleNotFound() bool {
-	return s.Type == TeamRoleNotFoundGetTeamRoleNotFound
-}
-
-// SetTeamMemberNotFound sets GetTeamRoleNotFound to TeamMemberNotFound.
-func (s *GetTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
-	s.Type = TeamMemberNotFoundGetTeamRoleNotFound
-	s.TeamMemberNotFound = v
-}
-
-// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if GetTeamRoleNotFound is TeamMemberNotFound.
-func (s GetTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
-	if !s.IsTeamMemberNotFound() {
-		return v, false
-	}
-	return s.TeamMemberNotFound, true
-}
-
-// NewTeamMemberNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamMemberNotFound.
-func NewTeamMemberNotFoundGetTeamRoleNotFound(v TeamMemberNotFound) GetTeamRoleNotFound {
-	var s GetTeamRoleNotFound
-	s.SetTeamMemberNotFound(v)
-	return s
-}
-
-// SetTeamTeamNotFound sets GetTeamRoleNotFound to TeamTeamNotFound.
-func (s *GetTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
-	s.Type = TeamTeamNotFoundGetTeamRoleNotFound
-	s.TeamTeamNotFound = v
-}
-
-// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if GetTeamRoleNotFound is TeamTeamNotFound.
-func (s GetTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
-	if !s.IsTeamTeamNotFound() {
-		return v, false
-	}
-	return s.TeamTeamNotFound, true
-}
-
-// NewTeamTeamNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamTeamNotFound.
-func NewTeamTeamNotFoundGetTeamRoleNotFound(v TeamTeamNotFound) GetTeamRoleNotFound {
-	var s GetTeamRoleNotFound
-	s.SetTeamTeamNotFound(v)
-	return s
-}
-
-// SetTeamRoleNotFound sets GetTeamRoleNotFound to TeamRoleNotFound.
-func (s *GetTeamRoleNotFound) SetTeamRoleNotFound(v TeamRoleNotFound) {
-	s.Type = TeamRoleNotFoundGetTeamRoleNotFound
-	s.TeamRoleNotFound = v
-}
-
-// GetTeamRoleNotFound returns TeamRoleNotFound and true boolean if GetTeamRoleNotFound is TeamRoleNotFound.
-func (s GetTeamRoleNotFound) GetTeamRoleNotFound() (v TeamRoleNotFound, ok bool) {
-	if !s.IsTeamRoleNotFound() {
-		return v, false
-	}
-	return s.TeamRoleNotFound, true
-}
-
-// NewTeamRoleNotFoundGetTeamRoleNotFound returns new GetTeamRoleNotFound from TeamRoleNotFound.
-func NewTeamRoleNotFoundGetTeamRoleNotFound(v TeamRoleNotFound) GetTeamRoleNotFound {
-	var s GetTeamRoleNotFound
-	s.SetTeamRoleNotFound(v)
-	return s
-}
-
-func (*GetTeamRoleNotFound) getPlatformTeamRoleRes() {}
-func (*GetTeamRoleNotFound) getTeamRoleRes()         {}
 
 // GetUserForbidden represents sum type.
 type GetUserForbidden struct {
@@ -52179,6 +52930,7 @@ func (*InternalServerErrorResponse) completeProjectClaimRes()                   
 func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes()         {}
 func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()              {}
 func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()                {}
+func (*InternalServerErrorResponse) createPlatformAdminRes()                     {}
 func (*InternalServerErrorResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*InternalServerErrorResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*InternalServerErrorResponse) createPlatformReleaseRes()                   {}
@@ -52195,13 +52947,13 @@ func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()          
 func (*InternalServerErrorResponse) createUserRes()                              {}
 func (*InternalServerErrorResponse) deactivatePlatformTeamRes()                  {}
 func (*InternalServerErrorResponse) deactivateTeamRes()                          {}
+func (*InternalServerErrorResponse) deletePlatformAdminRes()                     {}
 func (*InternalServerErrorResponse) deletePlatformTeamMembershipRes()            {}
 func (*InternalServerErrorResponse) deletePlatformTeamRoleRes()                  {}
 func (*InternalServerErrorResponse) deletePlatformUserRes()                      {}
 func (*InternalServerErrorResponse) deletePlatformVariableRes()                  {}
 func (*InternalServerErrorResponse) deleteRoleAssignmentRes()                    {}
 func (*InternalServerErrorResponse) deleteTeamMembershipRes()                    {}
-func (*InternalServerErrorResponse) deleteTeamRoleRes()                          {}
 func (*InternalServerErrorResponse) deleteUserRes()                              {}
 func (*InternalServerErrorResponse) deleteVariableRes()                          {}
 func (*InternalServerErrorResponse) evaluatePlatformPolicyRes()                  {}
@@ -52262,7 +53014,6 @@ func (*InternalServerErrorResponse) getRoleAssignmentRes()                      
 func (*InternalServerErrorResponse) getSchemaRes()                               {}
 func (*InternalServerErrorResponse) getSessionRes()                              {}
 func (*InternalServerErrorResponse) getTeamRes()                                 {}
-func (*InternalServerErrorResponse) getTeamRoleRes()                             {}
 func (*InternalServerErrorResponse) getUserPasswordStateRes()                    {}
 func (*InternalServerErrorResponse) getUserRes()                                 {}
 func (*InternalServerErrorResponse) getVariableRes()                             {}
@@ -52285,6 +53036,7 @@ func (*InternalServerErrorResponse) listMyPlatformTeamsRes()                    
 func (*InternalServerErrorResponse) listMyProjectsRes()                          {}
 func (*InternalServerErrorResponse) listMySessionsRes()                          {}
 func (*InternalServerErrorResponse) listMyTeamsRes()                             {}
+func (*InternalServerErrorResponse) listPlatformAdminsRes()                      {}
 func (*InternalServerErrorResponse) listPlatformBrandingRes()                    {}
 func (*InternalServerErrorResponse) listPlatformDeploymentVariablesRes()         {}
 func (*InternalServerErrorResponse) listPlatformDeploymentsRes()                 {}
@@ -52360,7 +53112,6 @@ func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()  
 func (*InternalServerErrorResponse) searchRes()                                  {}
 func (*InternalServerErrorResponse) setPlatformTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
-func (*InternalServerErrorResponse) setTeamRoleRes()                             {}
 func (*InternalServerErrorResponse) setUserPasswordRes()                         {}
 func (*InternalServerErrorResponse) updateMyPasswordRes()                        {}
 func (*InternalServerErrorResponse) updateMyPlatformPasswordRes()                {}
@@ -59998,6 +60749,138 @@ func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAc
 
 func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
 
+// ListPlatformAdminsForbidden represents sum type.
+type ListPlatformAdminsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     ListPlatformAdminsForbiddenType
+	AuthScopeInsufficient    AuthScopeInsufficient
+	PlatformPermissionDenied PlatformPermissionDenied
+}
+
+// ListPlatformAdminsForbiddenType is oneOf type of ListPlatformAdminsForbidden.
+type ListPlatformAdminsForbiddenType string
+
+// Possible values for ListPlatformAdminsForbiddenType.
+const (
+	AuthScopeInsufficientListPlatformAdminsForbidden    ListPlatformAdminsForbiddenType = "auth.scope_insufficient"
+	PlatformPermissionDeniedListPlatformAdminsForbidden ListPlatformAdminsForbiddenType = "platform.permission_denied"
+)
+
+// IsAuthScopeInsufficient reports whether ListPlatformAdminsForbidden is AuthScopeInsufficient.
+func (s ListPlatformAdminsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListPlatformAdminsForbidden
+}
+
+// IsPlatformPermissionDenied reports whether ListPlatformAdminsForbidden is PlatformPermissionDenied.
+func (s ListPlatformAdminsForbidden) IsPlatformPermissionDenied() bool {
+	return s.Type == PlatformPermissionDeniedListPlatformAdminsForbidden
+}
+
+// SetAuthScopeInsufficient sets ListPlatformAdminsForbidden to AuthScopeInsufficient.
+func (s *ListPlatformAdminsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListPlatformAdminsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListPlatformAdminsForbidden is AuthScopeInsufficient.
+func (s ListPlatformAdminsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListPlatformAdminsForbidden returns new ListPlatformAdminsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListPlatformAdminsForbidden(v AuthScopeInsufficient) ListPlatformAdminsForbidden {
+	var s ListPlatformAdminsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetPlatformPermissionDenied sets ListPlatformAdminsForbidden to PlatformPermissionDenied.
+func (s *ListPlatformAdminsForbidden) SetPlatformPermissionDenied(v PlatformPermissionDenied) {
+	s.Type = PlatformPermissionDeniedListPlatformAdminsForbidden
+	s.PlatformPermissionDenied = v
+}
+
+// GetPlatformPermissionDenied returns PlatformPermissionDenied and true boolean if ListPlatformAdminsForbidden is PlatformPermissionDenied.
+func (s ListPlatformAdminsForbidden) GetPlatformPermissionDenied() (v PlatformPermissionDenied, ok bool) {
+	if !s.IsPlatformPermissionDenied() {
+		return v, false
+	}
+	return s.PlatformPermissionDenied, true
+}
+
+// NewPlatformPermissionDeniedListPlatformAdminsForbidden returns new ListPlatformAdminsForbidden from PlatformPermissionDenied.
+func NewPlatformPermissionDeniedListPlatformAdminsForbidden(v PlatformPermissionDenied) ListPlatformAdminsForbidden {
+	var s ListPlatformAdminsForbidden
+	s.SetPlatformPermissionDenied(v)
+	return s
+}
+
+func (*ListPlatformAdminsForbidden) listPlatformAdminsRes() {}
+
+// ListPlatformAdminsNotFound represents sum type.
+type ListPlatformAdminsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        ListPlatformAdminsNotFoundType
+	ReqNotFound ReqNotFound
+}
+
+// ListPlatformAdminsNotFoundType is oneOf type of ListPlatformAdminsNotFound.
+type ListPlatformAdminsNotFoundType string
+
+// Possible values for ListPlatformAdminsNotFoundType.
+const (
+	ReqNotFoundListPlatformAdminsNotFound ListPlatformAdminsNotFoundType = "req.not_found"
+)
+
+// IsReqNotFound reports whether ListPlatformAdminsNotFound is ReqNotFound.
+func (s ListPlatformAdminsNotFound) IsReqNotFound() bool {
+	return s.Type == ReqNotFoundListPlatformAdminsNotFound
+}
+
+// SetReqNotFound sets ListPlatformAdminsNotFound to ReqNotFound.
+func (s *ListPlatformAdminsNotFound) SetReqNotFound(v ReqNotFound) {
+	s.Type = ReqNotFoundListPlatformAdminsNotFound
+	s.ReqNotFound = v
+}
+
+// GetReqNotFound returns ReqNotFound and true boolean if ListPlatformAdminsNotFound is ReqNotFound.
+func (s ListPlatformAdminsNotFound) GetReqNotFound() (v ReqNotFound, ok bool) {
+	if !s.IsReqNotFound() {
+		return v, false
+	}
+	return s.ReqNotFound, true
+}
+
+// NewReqNotFoundListPlatformAdminsNotFound returns new ListPlatformAdminsNotFound from ReqNotFound.
+func NewReqNotFoundListPlatformAdminsNotFound(v ReqNotFound) ListPlatformAdminsNotFound {
+	var s ListPlatformAdminsNotFound
+	s.SetReqNotFound(v)
+	return s
+}
+
+func (*ListPlatformAdminsNotFound) listPlatformAdminsRes() {}
+
+// Ref: #
+type ListPlatformAdminsResponse struct {
+	// Every platform admin, the root account first, then by when they became one.
+	PlatformAdmins []PlatformAdmin `json:"platform_admins"`
+}
+
+// GetPlatformAdmins returns the value of PlatformAdmins.
+func (s *ListPlatformAdminsResponse) GetPlatformAdmins() []PlatformAdmin {
+	return s.PlatformAdmins
+}
+
+// SetPlatformAdmins sets the value of PlatformAdmins.
+func (s *ListPlatformAdminsResponse) SetPlatformAdmins(val []PlatformAdmin) {
+	s.PlatformAdmins = val
+}
+
+func (*ListPlatformAdminsResponse) listPlatformAdminsRes() {}
+
 type ListPlatformEventsCategoryItem string
 
 const (
@@ -62768,6 +63651,7 @@ func (*NotImplementedResponse) createAuthAttemptRes()                       {}
 func (*NotImplementedResponse) createDeploymentRes()                        {}
 func (*NotImplementedResponse) createFlowRes()                              {}
 func (*NotImplementedResponse) createMyPersonalAccessTokenRes()             {}
+func (*NotImplementedResponse) createPlatformAdminRes()                     {}
 func (*NotImplementedResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*NotImplementedResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*NotImplementedResponse) createPlatformAuthAttemptRes()               {}
@@ -62790,13 +63674,13 @@ func (*NotImplementedResponse) createUserPasskeyRegistrationRes()           {}
 func (*NotImplementedResponse) createUserRes()                              {}
 func (*NotImplementedResponse) deactivatePlatformTeamRes()                  {}
 func (*NotImplementedResponse) deactivateTeamRes()                          {}
+func (*NotImplementedResponse) deletePlatformAdminRes()                     {}
 func (*NotImplementedResponse) deletePlatformTeamMembershipRes()            {}
 func (*NotImplementedResponse) deletePlatformTeamRoleRes()                  {}
 func (*NotImplementedResponse) deletePlatformUserRes()                      {}
 func (*NotImplementedResponse) deletePlatformVariableRes()                  {}
 func (*NotImplementedResponse) deleteRoleAssignmentRes()                    {}
 func (*NotImplementedResponse) deleteTeamMembershipRes()                    {}
-func (*NotImplementedResponse) deleteTeamRoleRes()                          {}
 func (*NotImplementedResponse) deleteUserRes()                              {}
 func (*NotImplementedResponse) deleteVariableRes()                          {}
 func (*NotImplementedResponse) evaluatePlatformPolicyRes()                  {}
@@ -62858,7 +63742,6 @@ func (*NotImplementedResponse) getRoleAssignmentRes()                       {}
 func (*NotImplementedResponse) getSchemaRes()                               {}
 func (*NotImplementedResponse) getSessionRes()                              {}
 func (*NotImplementedResponse) getTeamRes()                                 {}
-func (*NotImplementedResponse) getTeamRoleRes()                             {}
 func (*NotImplementedResponse) getUserPasswordStateRes()                    {}
 func (*NotImplementedResponse) getUserRes()                                 {}
 func (*NotImplementedResponse) getVariableRes()                             {}
@@ -62881,6 +63764,7 @@ func (*NotImplementedResponse) listMyPlatformTeamsRes()                     {}
 func (*NotImplementedResponse) listMyProjectsRes()                          {}
 func (*NotImplementedResponse) listMySessionsRes()                          {}
 func (*NotImplementedResponse) listMyTeamsRes()                             {}
+func (*NotImplementedResponse) listPlatformAdminsRes()                      {}
 func (*NotImplementedResponse) listPlatformBrandingRes()                    {}
 func (*NotImplementedResponse) listPlatformDeploymentVariablesRes()         {}
 func (*NotImplementedResponse) listPlatformDeploymentsRes()                 {}
@@ -62961,7 +63845,6 @@ func (*NotImplementedResponse) searchRes()                                  {}
 func (*NotImplementedResponse) setPlatformTeamRoleRes()                     {}
 func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
 func (*NotImplementedResponse) setPlatformVariablesRes()                    {}
-func (*NotImplementedResponse) setTeamRoleRes()                             {}
 func (*NotImplementedResponse) setUserPasswordRes()                         {}
 func (*NotImplementedResponse) setVariablesRes()                            {}
 func (*NotImplementedResponse) submitFlowStepRes()                          {}
@@ -65582,6 +66465,52 @@ func (o OptAuthScopeInsufficientDetails) Get() (v AuthScopeInsufficientDetails, 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthScopeInsufficientDetails) Or(d AuthScopeInsufficientDetails) AuthScopeInsufficientDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthSignInRequiredDetails returns new OptAuthSignInRequiredDetails with value set to v.
+func NewOptAuthSignInRequiredDetails(v AuthSignInRequiredDetails) OptAuthSignInRequiredDetails {
+	return OptAuthSignInRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthSignInRequiredDetails is optional AuthSignInRequiredDetails.
+type OptAuthSignInRequiredDetails struct {
+	Value AuthSignInRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAuthSignInRequiredDetails was set.
+func (o OptAuthSignInRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthSignInRequiredDetails) Reset() {
+	var v AuthSignInRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthSignInRequiredDetails) SetTo(v AuthSignInRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthSignInRequiredDetails) Get() (v AuthSignInRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthSignInRequiredDetails) Or(d AuthSignInRequiredDetails) AuthSignInRequiredDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -80652,6 +81581,282 @@ func (o OptPatchUserRequestAttributes) Or(d PatchUserRequestAttributes) PatchUse
 	return d
 }
 
+// NewOptPlatformAdminFromConfigurationDetails returns new OptPlatformAdminFromConfigurationDetails with value set to v.
+func NewOptPlatformAdminFromConfigurationDetails(v PlatformAdminFromConfigurationDetails) OptPlatformAdminFromConfigurationDetails {
+	return OptPlatformAdminFromConfigurationDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformAdminFromConfigurationDetails is optional PlatformAdminFromConfigurationDetails.
+type OptPlatformAdminFromConfigurationDetails struct {
+	Value PlatformAdminFromConfigurationDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformAdminFromConfigurationDetails was set.
+func (o OptPlatformAdminFromConfigurationDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformAdminFromConfigurationDetails) Reset() {
+	var v PlatformAdminFromConfigurationDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformAdminFromConfigurationDetails) SetTo(v PlatformAdminFromConfigurationDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformAdminFromConfigurationDetails) Get() (v PlatformAdminFromConfigurationDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformAdminFromConfigurationDetails) Or(d PlatformAdminFromConfigurationDetails) PlatformAdminFromConfigurationDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPlatformAdminInvalidDetails returns new OptPlatformAdminInvalidDetails with value set to v.
+func NewOptPlatformAdminInvalidDetails(v PlatformAdminInvalidDetails) OptPlatformAdminInvalidDetails {
+	return OptPlatformAdminInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformAdminInvalidDetails is optional PlatformAdminInvalidDetails.
+type OptPlatformAdminInvalidDetails struct {
+	Value PlatformAdminInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformAdminInvalidDetails was set.
+func (o OptPlatformAdminInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformAdminInvalidDetails) Reset() {
+	var v PlatformAdminInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformAdminInvalidDetails) SetTo(v PlatformAdminInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformAdminInvalidDetails) Get() (v PlatformAdminInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformAdminInvalidDetails) Or(d PlatformAdminInvalidDetails) PlatformAdminInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPlatformAdminNotFoundDetails returns new OptPlatformAdminNotFoundDetails with value set to v.
+func NewOptPlatformAdminNotFoundDetails(v PlatformAdminNotFoundDetails) OptPlatformAdminNotFoundDetails {
+	return OptPlatformAdminNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformAdminNotFoundDetails is optional PlatformAdminNotFoundDetails.
+type OptPlatformAdminNotFoundDetails struct {
+	Value PlatformAdminNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformAdminNotFoundDetails was set.
+func (o OptPlatformAdminNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformAdminNotFoundDetails) Reset() {
+	var v PlatformAdminNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformAdminNotFoundDetails) SetTo(v PlatformAdminNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformAdminNotFoundDetails) Get() (v PlatformAdminNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformAdminNotFoundDetails) Or(d PlatformAdminNotFoundDetails) PlatformAdminNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPlatformAdminUserNotActiveDetails returns new OptPlatformAdminUserNotActiveDetails with value set to v.
+func NewOptPlatformAdminUserNotActiveDetails(v PlatformAdminUserNotActiveDetails) OptPlatformAdminUserNotActiveDetails {
+	return OptPlatformAdminUserNotActiveDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformAdminUserNotActiveDetails is optional PlatformAdminUserNotActiveDetails.
+type OptPlatformAdminUserNotActiveDetails struct {
+	Value PlatformAdminUserNotActiveDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformAdminUserNotActiveDetails was set.
+func (o OptPlatformAdminUserNotActiveDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformAdminUserNotActiveDetails) Reset() {
+	var v PlatformAdminUserNotActiveDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformAdminUserNotActiveDetails) SetTo(v PlatformAdminUserNotActiveDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformAdminUserNotActiveDetails) Get() (v PlatformAdminUserNotActiveDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformAdminUserNotActiveDetails) Or(d PlatformAdminUserNotActiveDetails) PlatformAdminUserNotActiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPlatformAdminUserNotFoundDetails returns new OptPlatformAdminUserNotFoundDetails with value set to v.
+func NewOptPlatformAdminUserNotFoundDetails(v PlatformAdminUserNotFoundDetails) OptPlatformAdminUserNotFoundDetails {
+	return OptPlatformAdminUserNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformAdminUserNotFoundDetails is optional PlatformAdminUserNotFoundDetails.
+type OptPlatformAdminUserNotFoundDetails struct {
+	Value PlatformAdminUserNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformAdminUserNotFoundDetails was set.
+func (o OptPlatformAdminUserNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformAdminUserNotFoundDetails) Reset() {
+	var v PlatformAdminUserNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformAdminUserNotFoundDetails) SetTo(v PlatformAdminUserNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformAdminUserNotFoundDetails) Get() (v PlatformAdminUserNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformAdminUserNotFoundDetails) Or(d PlatformAdminUserNotFoundDetails) PlatformAdminUserNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPlatformPermissionDeniedDetails returns new OptPlatformPermissionDeniedDetails with value set to v.
+func NewOptPlatformPermissionDeniedDetails(v PlatformPermissionDeniedDetails) OptPlatformPermissionDeniedDetails {
+	return OptPlatformPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformPermissionDeniedDetails is optional PlatformPermissionDeniedDetails.
+type OptPlatformPermissionDeniedDetails struct {
+	Value PlatformPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformPermissionDeniedDetails was set.
+func (o OptPlatformPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformPermissionDeniedDetails) Reset() {
+	var v PlatformPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformPermissionDeniedDetails) SetTo(v PlatformPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformPermissionDeniedDetails) Get() (v PlatformPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformPermissionDeniedDetails) Or(d PlatformPermissionDeniedDetails) PlatformPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPolInvalidDetails returns new OptPolInvalidDetails with value set to v.
 func NewOptPolInvalidDetails(v PolInvalidDetails) OptPolInvalidDetails {
 	return OptPolInvalidDetails{
@@ -83038,6 +84243,52 @@ func (o OptReqInvalidDetails) Get() (v ReqInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReqInvalidDetails) Or(d ReqInvalidDetails) ReqInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReqNotFoundDetails returns new OptReqNotFoundDetails with value set to v.
+func NewOptReqNotFoundDetails(v ReqNotFoundDetails) OptReqNotFoundDetails {
+	return OptReqNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReqNotFoundDetails is optional ReqNotFoundDetails.
+type OptReqNotFoundDetails struct {
+	Value ReqNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptReqNotFoundDetails was set.
+func (o OptReqNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReqNotFoundDetails) Reset() {
+	var v ReqNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReqNotFoundDetails) SetTo(v ReqNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReqNotFoundDetails) Get() (v ReqNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReqNotFoundDetails) Or(d ReqNotFoundDetails) ReqNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -85568,6 +86819,52 @@ func (o OptTeamRef) Get() (v TeamRef, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamRef) Or(d TeamRef) TeamRef {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamRoleName returns new OptTeamRoleName with value set to v.
+func NewOptTeamRoleName(v TeamRoleName) OptTeamRoleName {
+	return OptTeamRoleName{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamRoleName is optional TeamRoleName.
+type OptTeamRoleName struct {
+	Value TeamRoleName
+	Set   bool
+}
+
+// IsSet returns true if OptTeamRoleName was set.
+func (o OptTeamRoleName) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamRoleName) Reset() {
+	var v TeamRoleName
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamRoleName) SetTo(v TeamRoleName) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamRoleName) Get() (v TeamRoleName, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamRoleName) Or(d TeamRoleName) TeamRoleName {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -90705,6 +92002,435 @@ func (s *PersonalAccessToken) SetClientID(val OptNilString) {
 }
 
 type PersonalAccessTokenID string
+
+// A platform admin: a user of the platform project who holds `admin` on the platform, and so on every
+// team and project of the deployment.
+// Ref: #
+type PlatformAdmin struct {
+	// The user, in the platform project.
+	UserID string `json:"user_id"`
+	// Whether this is the root account, the deployment's last-resort platform admin that configuration
+	// names in `platform.root_user_id`.
+	Root bool `json:"root"`
+	// `config`: the deployment's configuration names them, and only it removes them. `user`: a platform
+	// admin made them one through the API; the `role_assignment.created` event names who.
+	Grantor PlatformAdminGrantor `json:"grantor"`
+	// The role assignment that makes them a platform admin.
+	RoleAssignmentID string `json:"role_assignment_id"`
+	// When they became a platform admin.
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *PlatformAdmin) GetUserID() string {
+	return s.UserID
+}
+
+// GetRoot returns the value of Root.
+func (s *PlatformAdmin) GetRoot() bool {
+	return s.Root
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *PlatformAdmin) GetGrantor() PlatformAdminGrantor {
+	return s.Grantor
+}
+
+// GetRoleAssignmentID returns the value of RoleAssignmentID.
+func (s *PlatformAdmin) GetRoleAssignmentID() string {
+	return s.RoleAssignmentID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PlatformAdmin) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetUserID sets the value of UserID.
+func (s *PlatformAdmin) SetUserID(val string) {
+	s.UserID = val
+}
+
+// SetRoot sets the value of Root.
+func (s *PlatformAdmin) SetRoot(val bool) {
+	s.Root = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *PlatformAdmin) SetGrantor(val PlatformAdminGrantor) {
+	s.Grantor = val
+}
+
+// SetRoleAssignmentID sets the value of RoleAssignmentID.
+func (s *PlatformAdmin) SetRoleAssignmentID(val string) {
+	s.RoleAssignmentID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PlatformAdmin) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Merged schema.
+// Ref: #
+type PlatformAdminFromConfiguration struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformAdminFromConfigurationDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformAdminFromConfiguration) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformAdminFromConfiguration) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformAdminFromConfiguration) GetDetails() OptPlatformAdminFromConfigurationDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformAdminFromConfiguration) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformAdminFromConfiguration) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformAdminFromConfiguration) SetDetails(val OptPlatformAdminFromConfigurationDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformAdminFromConfigurationDetails map[string]jx.Raw
+
+func (s *PlatformAdminFromConfigurationDetails) init() PlatformAdminFromConfigurationDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// `config`: the deployment's configuration names them, and only it removes them. `user`: a platform
+// admin made them one through the API; the `role_assignment.created` event names who.
+type PlatformAdminGrantor string
+
+const (
+	PlatformAdminGrantorConfig PlatformAdminGrantor = "config"
+	PlatformAdminGrantorUser   PlatformAdminGrantor = "user"
+)
+
+// AllValues returns all PlatformAdminGrantor values.
+func (PlatformAdminGrantor) AllValues() []PlatformAdminGrantor {
+	return []PlatformAdminGrantor{
+		PlatformAdminGrantorConfig,
+		PlatformAdminGrantorUser,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PlatformAdminGrantor) MarshalText() ([]byte, error) {
+	switch s {
+	case PlatformAdminGrantorConfig:
+		return []byte(s), nil
+	case PlatformAdminGrantorUser:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PlatformAdminGrantor) UnmarshalText(data []byte) error {
+	switch PlatformAdminGrantor(data) {
+	case PlatformAdminGrantorConfig:
+		*s = PlatformAdminGrantorConfig
+		return nil
+	case PlatformAdminGrantorUser:
+		*s = PlatformAdminGrantorUser
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type PlatformAdminInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformAdminInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformAdminInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformAdminInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformAdminInvalid) GetDetails() OptPlatformAdminInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformAdminInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformAdminInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformAdminInvalid) SetDetails(val OptPlatformAdminInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformAdminInvalidDetails map[string]jx.Raw
+
+func (s *PlatformAdminInvalidDetails) init() PlatformAdminInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PlatformAdminNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformAdminNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformAdminNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformAdminNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformAdminNotFound) GetDetails() OptPlatformAdminNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformAdminNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformAdminNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformAdminNotFound) SetDetails(val OptPlatformAdminNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformAdminNotFoundDetails map[string]jx.Raw
+
+func (s *PlatformAdminNotFoundDetails) init() PlatformAdminNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PlatformAdminUserNotActive struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformAdminUserNotActiveDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformAdminUserNotActive) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformAdminUserNotActive) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformAdminUserNotActive) GetDetails() OptPlatformAdminUserNotActiveDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformAdminUserNotActive) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformAdminUserNotActive) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformAdminUserNotActive) SetDetails(val OptPlatformAdminUserNotActiveDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformAdminUserNotActiveDetails map[string]jx.Raw
+
+func (s *PlatformAdminUserNotActiveDetails) init() PlatformAdminUserNotActiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PlatformAdminUserNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformAdminUserNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformAdminUserNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformAdminUserNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformAdminUserNotFound) GetDetails() OptPlatformAdminUserNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformAdminUserNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformAdminUserNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformAdminUserNotFound) SetDetails(val OptPlatformAdminUserNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformAdminUserNotFoundDetails map[string]jx.Raw
+
+func (s *PlatformAdminUserNotFoundDetails) init() PlatformAdminUserNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PlatformPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformPermissionDenied) GetDetails() OptPlatformPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformPermissionDenied) SetDetails(val OptPlatformPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformPermissionDeniedDetails map[string]jx.Raw
+
+func (s *PlatformPermissionDeniedDetails) init() PlatformPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // Merged schema.
 // Ref: #
@@ -104655,6 +106381,59 @@ func (s *ReqInvalidDetails) init() ReqInvalidDetails {
 
 // Merged schema.
 // Ref: #
+type ReqNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptReqNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ReqNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ReqNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ReqNotFound) GetDetails() OptReqNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ReqNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ReqNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ReqNotFound) SetDetails(val OptReqNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ReqNotFoundDetails map[string]jx.Raw
+
+func (s *ReqNotFoundDetails) init() ReqNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type RequestAPIEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -106978,6 +108757,7 @@ type RevokeUserConsentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 RevokeUserConsentsForbiddenType
 	AuthProjectMismatch  AuthProjectMismatch
+	AuthSignInRequired   AuthSignInRequired
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -106988,6 +108768,7 @@ type RevokeUserConsentsForbiddenType string
 // Possible values for RevokeUserConsentsForbiddenType.
 const (
 	AuthProjectMismatchRevokeUserConsentsForbidden  RevokeUserConsentsForbiddenType = "auth.project_mismatch"
+	AuthSignInRequiredRevokeUserConsentsForbidden   RevokeUserConsentsForbiddenType = "auth.sign_in_required"
 	UserPermissionDeniedRevokeUserConsentsForbidden RevokeUserConsentsForbiddenType = "user.permission_denied"
 	UserRootProtectedRevokeUserConsentsForbidden    RevokeUserConsentsForbiddenType = "user.root_protected"
 )
@@ -106995,6 +108776,11 @@ const (
 // IsAuthProjectMismatch reports whether RevokeUserConsentsForbidden is AuthProjectMismatch.
 func (s RevokeUserConsentsForbidden) IsAuthProjectMismatch() bool {
 	return s.Type == AuthProjectMismatchRevokeUserConsentsForbidden
+}
+
+// IsAuthSignInRequired reports whether RevokeUserConsentsForbidden is AuthSignInRequired.
+func (s RevokeUserConsentsForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredRevokeUserConsentsForbidden
 }
 
 // IsUserPermissionDenied reports whether RevokeUserConsentsForbidden is UserPermissionDenied.
@@ -107025,6 +108811,27 @@ func (s RevokeUserConsentsForbidden) GetAuthProjectMismatch() (v AuthProjectMism
 func NewAuthProjectMismatchRevokeUserConsentsForbidden(v AuthProjectMismatch) RevokeUserConsentsForbidden {
 	var s RevokeUserConsentsForbidden
 	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthSignInRequired sets RevokeUserConsentsForbidden to AuthSignInRequired.
+func (s *RevokeUserConsentsForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredRevokeUserConsentsForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if RevokeUserConsentsForbidden is AuthSignInRequired.
+func (s RevokeUserConsentsForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredRevokeUserConsentsForbidden returns new RevokeUserConsentsForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredRevokeUserConsentsForbidden(v AuthSignInRequired) RevokeUserConsentsForbidden {
+	var s RevokeUserConsentsForbidden
+	s.SetAuthSignInRequired(v)
 	return s
 }
 
@@ -108533,6 +110340,12 @@ type RoleAssignmentPayload struct {
 	PrincipalType OptString `json:"principal_type"`
 	PrincipalID   OptString `json:"principal_id"`
 	Role          OptString `json:"role"`
+	// The type of object the role is on, such as `project`, `team` or `platform` for the built-in roles,
+	// or an object type of the project's own role catalog. Absent on events recorded before it was added.
+	Resource OptString `json:"resource"`
+	// The team the role is limited to: a role on a team, or a project role held through that team. Absent
+	// when the role is not limited to a team.
+	TeamID OptString `json:"team_id"`
 }
 
 // GetPrincipalType returns the value of PrincipalType.
@@ -108550,6 +110363,16 @@ func (s *RoleAssignmentPayload) GetRole() OptString {
 	return s.Role
 }
 
+// GetResource returns the value of Resource.
+func (s *RoleAssignmentPayload) GetResource() OptString {
+	return s.Resource
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentPayload) GetTeamID() OptString {
+	return s.TeamID
+}
+
 // SetPrincipalType sets the value of PrincipalType.
 func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
 	s.PrincipalType = val
@@ -108563,6 +110386,16 @@ func (s *RoleAssignmentPayload) SetPrincipalID(val OptString) {
 // SetRole sets the value of Role.
 func (s *RoleAssignmentPayload) SetRole(val OptString) {
 	s.Role = val
+}
+
+// SetResource sets the value of Resource.
+func (s *RoleAssignmentPayload) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentPayload) SetTeamID(val OptString) {
+	s.TeamID = val
 }
 
 // Merged schema.
@@ -112162,6 +113995,7 @@ func (*ServiceUnavailableResponse) createDeploymentRes()                        
 func (*ServiceUnavailableResponse) createFlowRes()                              {}
 func (*ServiceUnavailableResponse) createInvitationRes()                        {}
 func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()             {}
+func (*ServiceUnavailableResponse) createPlatformAdminRes()                     {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptRes()               {}
@@ -112184,13 +114018,13 @@ func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()           
 func (*ServiceUnavailableResponse) createUserRes()                              {}
 func (*ServiceUnavailableResponse) deactivatePlatformTeamRes()                  {}
 func (*ServiceUnavailableResponse) deactivateTeamRes()                          {}
+func (*ServiceUnavailableResponse) deletePlatformAdminRes()                     {}
 func (*ServiceUnavailableResponse) deletePlatformTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) deletePlatformTeamRoleRes()                  {}
 func (*ServiceUnavailableResponse) deletePlatformUserRes()                      {}
 func (*ServiceUnavailableResponse) deletePlatformVariableRes()                  {}
 func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()                    {}
 func (*ServiceUnavailableResponse) deleteTeamMembershipRes()                    {}
-func (*ServiceUnavailableResponse) deleteTeamRoleRes()                          {}
 func (*ServiceUnavailableResponse) deleteUserRes()                              {}
 func (*ServiceUnavailableResponse) deleteVariableRes()                          {}
 func (*ServiceUnavailableResponse) evaluatePlatformPolicyRes()                  {}
@@ -112252,7 +114086,6 @@ func (*ServiceUnavailableResponse) getRoleAssignmentRes()                       
 func (*ServiceUnavailableResponse) getSchemaRes()                               {}
 func (*ServiceUnavailableResponse) getSessionRes()                              {}
 func (*ServiceUnavailableResponse) getTeamRes()                                 {}
-func (*ServiceUnavailableResponse) getTeamRoleRes()                             {}
 func (*ServiceUnavailableResponse) getUserPasswordStateRes()                    {}
 func (*ServiceUnavailableResponse) getUserRes()                                 {}
 func (*ServiceUnavailableResponse) getVariableRes()                             {}
@@ -112275,6 +114108,7 @@ func (*ServiceUnavailableResponse) listMyPlatformTeamsRes()                     
 func (*ServiceUnavailableResponse) listMyProjectsRes()                          {}
 func (*ServiceUnavailableResponse) listMySessionsRes()                          {}
 func (*ServiceUnavailableResponse) listMyTeamsRes()                             {}
+func (*ServiceUnavailableResponse) listPlatformAdminsRes()                      {}
 func (*ServiceUnavailableResponse) listPlatformBrandingRes()                    {}
 func (*ServiceUnavailableResponse) listPlatformDeploymentVariablesRes()         {}
 func (*ServiceUnavailableResponse) listPlatformDeploymentsRes()                 {}
@@ -112355,7 +114189,6 @@ func (*ServiceUnavailableResponse) searchRes()                                  
 func (*ServiceUnavailableResponse) setPlatformTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}
 func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
-func (*ServiceUnavailableResponse) setTeamRoleRes()                             {}
 func (*ServiceUnavailableResponse) setUserPasswordRes()                         {}
 func (*ServiceUnavailableResponse) setVariablesRes()                            {}
 func (*ServiceUnavailableResponse) submitFlowStepRes()                          {}
@@ -114910,404 +116743,378 @@ func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
 func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
 func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
 
-// SetPlatformUserPasswordNoContent is response for SetPlatformUserPassword operation.
-type SetPlatformUserPasswordNoContent struct{}
-
-func (*SetPlatformUserPasswordNoContent) setPlatformUserPasswordRes() {}
-
-// SetTeamRoleBadRequest represents sum type.
-type SetTeamRoleBadRequest struct {
+// SetPlatformTeamRoleBadRequest represents sum type.
+type SetPlatformTeamRoleBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type       SetTeamRoleBadRequestType
+	Type       SetPlatformTeamRoleBadRequestType
 	EvtInvalid EvtInvalid
 	ReqInvalid ReqInvalid
 }
 
-// SetTeamRoleBadRequestType is oneOf type of SetTeamRoleBadRequest.
-type SetTeamRoleBadRequestType string
+// SetPlatformTeamRoleBadRequestType is oneOf type of SetPlatformTeamRoleBadRequest.
+type SetPlatformTeamRoleBadRequestType string
 
-// Possible values for SetTeamRoleBadRequestType.
+// Possible values for SetPlatformTeamRoleBadRequestType.
 const (
-	EvtInvalidSetTeamRoleBadRequest SetTeamRoleBadRequestType = "evt.invalid"
-	ReqInvalidSetTeamRoleBadRequest SetTeamRoleBadRequestType = "req.invalid"
+	EvtInvalidSetPlatformTeamRoleBadRequest SetPlatformTeamRoleBadRequestType = "evt.invalid"
+	ReqInvalidSetPlatformTeamRoleBadRequest SetPlatformTeamRoleBadRequestType = "req.invalid"
 )
 
-// IsEvtInvalid reports whether SetTeamRoleBadRequest is EvtInvalid.
-func (s SetTeamRoleBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidSetTeamRoleBadRequest }
+// IsEvtInvalid reports whether SetPlatformTeamRoleBadRequest is EvtInvalid.
+func (s SetPlatformTeamRoleBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidSetPlatformTeamRoleBadRequest
+}
 
-// IsReqInvalid reports whether SetTeamRoleBadRequest is ReqInvalid.
-func (s SetTeamRoleBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidSetTeamRoleBadRequest }
+// IsReqInvalid reports whether SetPlatformTeamRoleBadRequest is ReqInvalid.
+func (s SetPlatformTeamRoleBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidSetPlatformTeamRoleBadRequest
+}
 
-// SetEvtInvalid sets SetTeamRoleBadRequest to EvtInvalid.
-func (s *SetTeamRoleBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidSetTeamRoleBadRequest
+// SetEvtInvalid sets SetPlatformTeamRoleBadRequest to EvtInvalid.
+func (s *SetPlatformTeamRoleBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidSetPlatformTeamRoleBadRequest
 	s.EvtInvalid = v
 }
 
-// GetEvtInvalid returns EvtInvalid and true boolean if SetTeamRoleBadRequest is EvtInvalid.
-func (s SetTeamRoleBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+// GetEvtInvalid returns EvtInvalid and true boolean if SetPlatformTeamRoleBadRequest is EvtInvalid.
+func (s SetPlatformTeamRoleBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 	if !s.IsEvtInvalid() {
 		return v, false
 	}
 	return s.EvtInvalid, true
 }
 
-// NewEvtInvalidSetTeamRoleBadRequest returns new SetTeamRoleBadRequest from EvtInvalid.
-func NewEvtInvalidSetTeamRoleBadRequest(v EvtInvalid) SetTeamRoleBadRequest {
-	var s SetTeamRoleBadRequest
+// NewEvtInvalidSetPlatformTeamRoleBadRequest returns new SetPlatformTeamRoleBadRequest from EvtInvalid.
+func NewEvtInvalidSetPlatformTeamRoleBadRequest(v EvtInvalid) SetPlatformTeamRoleBadRequest {
+	var s SetPlatformTeamRoleBadRequest
 	s.SetEvtInvalid(v)
 	return s
 }
 
-// SetReqInvalid sets SetTeamRoleBadRequest to ReqInvalid.
-func (s *SetTeamRoleBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidSetTeamRoleBadRequest
+// SetReqInvalid sets SetPlatformTeamRoleBadRequest to ReqInvalid.
+func (s *SetPlatformTeamRoleBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidSetPlatformTeamRoleBadRequest
 	s.ReqInvalid = v
 }
 
-// GetReqInvalid returns ReqInvalid and true boolean if SetTeamRoleBadRequest is ReqInvalid.
-func (s SetTeamRoleBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+// GetReqInvalid returns ReqInvalid and true boolean if SetPlatformTeamRoleBadRequest is ReqInvalid.
+func (s SetPlatformTeamRoleBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
 	if !s.IsReqInvalid() {
 		return v, false
 	}
 	return s.ReqInvalid, true
 }
 
-// NewReqInvalidSetTeamRoleBadRequest returns new SetTeamRoleBadRequest from ReqInvalid.
-func NewReqInvalidSetTeamRoleBadRequest(v ReqInvalid) SetTeamRoleBadRequest {
-	var s SetTeamRoleBadRequest
+// NewReqInvalidSetPlatformTeamRoleBadRequest returns new SetPlatformTeamRoleBadRequest from ReqInvalid.
+func NewReqInvalidSetPlatformTeamRoleBadRequest(v ReqInvalid) SetPlatformTeamRoleBadRequest {
+	var s SetPlatformTeamRoleBadRequest
 	s.SetReqInvalid(v)
 	return s
 }
 
-func (*SetTeamRoleBadRequest) setPlatformTeamRoleRes() {}
-func (*SetTeamRoleBadRequest) setTeamRoleRes()         {}
+func (*SetPlatformTeamRoleBadRequest) setPlatformTeamRoleRes() {}
 
-// SetTeamRoleConflict represents sum type.
-type SetTeamRoleConflict struct {
+// SetPlatformTeamRoleConflict represents sum type.
+type SetPlatformTeamRoleConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              SetTeamRoleConflictType
+	Type              SetPlatformTeamRoleConflictType
 	ProjLastOwner     ProjLastOwner
 	TeamLastAdmin     TeamLastAdmin
 	TeamUserNotActive TeamUserNotActive
 }
 
-// SetTeamRoleConflictType is oneOf type of SetTeamRoleConflict.
-type SetTeamRoleConflictType string
+// SetPlatformTeamRoleConflictType is oneOf type of SetPlatformTeamRoleConflict.
+type SetPlatformTeamRoleConflictType string
 
-// Possible values for SetTeamRoleConflictType.
+// Possible values for SetPlatformTeamRoleConflictType.
 const (
-	ProjLastOwnerSetTeamRoleConflict     SetTeamRoleConflictType = "proj.last_owner"
-	TeamLastAdminSetTeamRoleConflict     SetTeamRoleConflictType = "team.last_admin"
-	TeamUserNotActiveSetTeamRoleConflict SetTeamRoleConflictType = "team.user_not_active"
+	ProjLastOwnerSetPlatformTeamRoleConflict     SetPlatformTeamRoleConflictType = "proj.last_owner"
+	TeamLastAdminSetPlatformTeamRoleConflict     SetPlatformTeamRoleConflictType = "team.last_admin"
+	TeamUserNotActiveSetPlatformTeamRoleConflict SetPlatformTeamRoleConflictType = "team.user_not_active"
 )
 
-// IsProjLastOwner reports whether SetTeamRoleConflict is ProjLastOwner.
-func (s SetTeamRoleConflict) IsProjLastOwner() bool {
-	return s.Type == ProjLastOwnerSetTeamRoleConflict
+// IsProjLastOwner reports whether SetPlatformTeamRoleConflict is ProjLastOwner.
+func (s SetPlatformTeamRoleConflict) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerSetPlatformTeamRoleConflict
 }
 
-// IsTeamLastAdmin reports whether SetTeamRoleConflict is TeamLastAdmin.
-func (s SetTeamRoleConflict) IsTeamLastAdmin() bool {
-	return s.Type == TeamLastAdminSetTeamRoleConflict
+// IsTeamLastAdmin reports whether SetPlatformTeamRoleConflict is TeamLastAdmin.
+func (s SetPlatformTeamRoleConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminSetPlatformTeamRoleConflict
 }
 
-// IsTeamUserNotActive reports whether SetTeamRoleConflict is TeamUserNotActive.
-func (s SetTeamRoleConflict) IsTeamUserNotActive() bool {
-	return s.Type == TeamUserNotActiveSetTeamRoleConflict
+// IsTeamUserNotActive reports whether SetPlatformTeamRoleConflict is TeamUserNotActive.
+func (s SetPlatformTeamRoleConflict) IsTeamUserNotActive() bool {
+	return s.Type == TeamUserNotActiveSetPlatformTeamRoleConflict
 }
 
-// SetProjLastOwner sets SetTeamRoleConflict to ProjLastOwner.
-func (s *SetTeamRoleConflict) SetProjLastOwner(v ProjLastOwner) {
-	s.Type = ProjLastOwnerSetTeamRoleConflict
+// SetProjLastOwner sets SetPlatformTeamRoleConflict to ProjLastOwner.
+func (s *SetPlatformTeamRoleConflict) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerSetPlatformTeamRoleConflict
 	s.ProjLastOwner = v
 }
 
-// GetProjLastOwner returns ProjLastOwner and true boolean if SetTeamRoleConflict is ProjLastOwner.
-func (s SetTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+// GetProjLastOwner returns ProjLastOwner and true boolean if SetPlatformTeamRoleConflict is ProjLastOwner.
+func (s SetPlatformTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 	if !s.IsProjLastOwner() {
 		return v, false
 	}
 	return s.ProjLastOwner, true
 }
 
-// NewProjLastOwnerSetTeamRoleConflict returns new SetTeamRoleConflict from ProjLastOwner.
-func NewProjLastOwnerSetTeamRoleConflict(v ProjLastOwner) SetTeamRoleConflict {
-	var s SetTeamRoleConflict
+// NewProjLastOwnerSetPlatformTeamRoleConflict returns new SetPlatformTeamRoleConflict from ProjLastOwner.
+func NewProjLastOwnerSetPlatformTeamRoleConflict(v ProjLastOwner) SetPlatformTeamRoleConflict {
+	var s SetPlatformTeamRoleConflict
 	s.SetProjLastOwner(v)
 	return s
 }
 
-// SetTeamLastAdmin sets SetTeamRoleConflict to TeamLastAdmin.
-func (s *SetTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
-	s.Type = TeamLastAdminSetTeamRoleConflict
+// SetTeamLastAdmin sets SetPlatformTeamRoleConflict to TeamLastAdmin.
+func (s *SetPlatformTeamRoleConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminSetPlatformTeamRoleConflict
 	s.TeamLastAdmin = v
 }
 
-// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SetTeamRoleConflict is TeamLastAdmin.
-func (s SetTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SetPlatformTeamRoleConflict is TeamLastAdmin.
+func (s SetPlatformTeamRoleConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
 	if !s.IsTeamLastAdmin() {
 		return v, false
 	}
 	return s.TeamLastAdmin, true
 }
 
-// NewTeamLastAdminSetTeamRoleConflict returns new SetTeamRoleConflict from TeamLastAdmin.
-func NewTeamLastAdminSetTeamRoleConflict(v TeamLastAdmin) SetTeamRoleConflict {
-	var s SetTeamRoleConflict
+// NewTeamLastAdminSetPlatformTeamRoleConflict returns new SetPlatformTeamRoleConflict from TeamLastAdmin.
+func NewTeamLastAdminSetPlatformTeamRoleConflict(v TeamLastAdmin) SetPlatformTeamRoleConflict {
+	var s SetPlatformTeamRoleConflict
 	s.SetTeamLastAdmin(v)
 	return s
 }
 
-// SetTeamUserNotActive sets SetTeamRoleConflict to TeamUserNotActive.
-func (s *SetTeamRoleConflict) SetTeamUserNotActive(v TeamUserNotActive) {
-	s.Type = TeamUserNotActiveSetTeamRoleConflict
+// SetTeamUserNotActive sets SetPlatformTeamRoleConflict to TeamUserNotActive.
+func (s *SetPlatformTeamRoleConflict) SetTeamUserNotActive(v TeamUserNotActive) {
+	s.Type = TeamUserNotActiveSetPlatformTeamRoleConflict
 	s.TeamUserNotActive = v
 }
 
-// GetTeamUserNotActive returns TeamUserNotActive and true boolean if SetTeamRoleConflict is TeamUserNotActive.
-func (s SetTeamRoleConflict) GetTeamUserNotActive() (v TeamUserNotActive, ok bool) {
+// GetTeamUserNotActive returns TeamUserNotActive and true boolean if SetPlatformTeamRoleConflict is TeamUserNotActive.
+func (s SetPlatformTeamRoleConflict) GetTeamUserNotActive() (v TeamUserNotActive, ok bool) {
 	if !s.IsTeamUserNotActive() {
 		return v, false
 	}
 	return s.TeamUserNotActive, true
 }
 
-// NewTeamUserNotActiveSetTeamRoleConflict returns new SetTeamRoleConflict from TeamUserNotActive.
-func NewTeamUserNotActiveSetTeamRoleConflict(v TeamUserNotActive) SetTeamRoleConflict {
-	var s SetTeamRoleConflict
+// NewTeamUserNotActiveSetPlatformTeamRoleConflict returns new SetPlatformTeamRoleConflict from TeamUserNotActive.
+func NewTeamUserNotActiveSetPlatformTeamRoleConflict(v TeamUserNotActive) SetPlatformTeamRoleConflict {
+	var s SetPlatformTeamRoleConflict
 	s.SetTeamUserNotActive(v)
 	return s
 }
 
-func (*SetTeamRoleConflict) setPlatformTeamRoleRes() {}
-func (*SetTeamRoleConflict) setTeamRoleRes()         {}
+func (*SetPlatformTeamRoleConflict) setPlatformTeamRoleRes() {}
 
-// SetTeamRoleForbidden represents sum type.
-type SetTeamRoleForbidden struct {
+// SetPlatformTeamRoleForbidden represents sum type.
+type SetPlatformTeamRoleForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  SetTeamRoleForbiddenType
+	Type                  SetPlatformTeamRoleForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
 
-// SetTeamRoleForbiddenType is oneOf type of SetTeamRoleForbidden.
-type SetTeamRoleForbiddenType string
+// SetPlatformTeamRoleForbiddenType is oneOf type of SetPlatformTeamRoleForbidden.
+type SetPlatformTeamRoleForbiddenType string
 
-// Possible values for SetTeamRoleForbiddenType.
+// Possible values for SetPlatformTeamRoleForbiddenType.
 const (
-	AuthCsrfInvalidSetTeamRoleForbidden       SetTeamRoleForbiddenType = "auth.csrf_invalid"
-	AuthProjectMismatchSetTeamRoleForbidden   SetTeamRoleForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientSetTeamRoleForbidden SetTeamRoleForbiddenType = "auth.scope_insufficient"
-	TeamPermissionDeniedSetTeamRoleForbidden  SetTeamRoleForbiddenType = "team.permission_denied"
+	AuthCsrfInvalidSetPlatformTeamRoleForbidden       SetPlatformTeamRoleForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientSetPlatformTeamRoleForbidden SetPlatformTeamRoleForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedSetPlatformTeamRoleForbidden  SetPlatformTeamRoleForbiddenType = "team.permission_denied"
 )
 
-// IsAuthCsrfInvalid reports whether SetTeamRoleForbidden is AuthCsrfInvalid.
-func (s SetTeamRoleForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidSetTeamRoleForbidden
+// IsAuthCsrfInvalid reports whether SetPlatformTeamRoleForbidden is AuthCsrfInvalid.
+func (s SetPlatformTeamRoleForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidSetPlatformTeamRoleForbidden
 }
 
-// IsAuthProjectMismatch reports whether SetTeamRoleForbidden is AuthProjectMismatch.
-func (s SetTeamRoleForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchSetTeamRoleForbidden
+// IsAuthScopeInsufficient reports whether SetPlatformTeamRoleForbidden is AuthScopeInsufficient.
+func (s SetPlatformTeamRoleForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSetPlatformTeamRoleForbidden
 }
 
-// IsAuthScopeInsufficient reports whether SetTeamRoleForbidden is AuthScopeInsufficient.
-func (s SetTeamRoleForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientSetTeamRoleForbidden
+// IsTeamPermissionDenied reports whether SetPlatformTeamRoleForbidden is TeamPermissionDenied.
+func (s SetPlatformTeamRoleForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedSetPlatformTeamRoleForbidden
 }
 
-// IsTeamPermissionDenied reports whether SetTeamRoleForbidden is TeamPermissionDenied.
-func (s SetTeamRoleForbidden) IsTeamPermissionDenied() bool {
-	return s.Type == TeamPermissionDeniedSetTeamRoleForbidden
-}
-
-// SetAuthCsrfInvalid sets SetTeamRoleForbidden to AuthCsrfInvalid.
-func (s *SetTeamRoleForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidSetTeamRoleForbidden
+// SetAuthCsrfInvalid sets SetPlatformTeamRoleForbidden to AuthCsrfInvalid.
+func (s *SetPlatformTeamRoleForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidSetPlatformTeamRoleForbidden
 	s.AuthCsrfInvalid = v
 }
 
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SetTeamRoleForbidden is AuthCsrfInvalid.
-func (s SetTeamRoleForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SetPlatformTeamRoleForbidden is AuthCsrfInvalid.
+func (s SetPlatformTeamRoleForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 	if !s.IsAuthCsrfInvalid() {
 		return v, false
 	}
 	return s.AuthCsrfInvalid, true
 }
 
-// NewAuthCsrfInvalidSetTeamRoleForbidden returns new SetTeamRoleForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidSetTeamRoleForbidden(v AuthCsrfInvalid) SetTeamRoleForbidden {
-	var s SetTeamRoleForbidden
+// NewAuthCsrfInvalidSetPlatformTeamRoleForbidden returns new SetPlatformTeamRoleForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidSetPlatformTeamRoleForbidden(v AuthCsrfInvalid) SetPlatformTeamRoleForbidden {
+	var s SetPlatformTeamRoleForbidden
 	s.SetAuthCsrfInvalid(v)
 	return s
 }
 
-// SetAuthProjectMismatch sets SetTeamRoleForbidden to AuthProjectMismatch.
-func (s *SetTeamRoleForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchSetTeamRoleForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetTeamRoleForbidden is AuthProjectMismatch.
-func (s SetTeamRoleForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchSetTeamRoleForbidden returns new SetTeamRoleForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchSetTeamRoleForbidden(v AuthProjectMismatch) SetTeamRoleForbidden {
-	var s SetTeamRoleForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets SetTeamRoleForbidden to AuthScopeInsufficient.
-func (s *SetTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientSetTeamRoleForbidden
+// SetAuthScopeInsufficient sets SetPlatformTeamRoleForbidden to AuthScopeInsufficient.
+func (s *SetPlatformTeamRoleForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSetPlatformTeamRoleForbidden
 	s.AuthScopeInsufficient = v
 }
 
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetTeamRoleForbidden is AuthScopeInsufficient.
-func (s SetTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetPlatformTeamRoleForbidden is AuthScopeInsufficient.
+func (s SetPlatformTeamRoleForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
 	if !s.IsAuthScopeInsufficient() {
 		return v, false
 	}
 	return s.AuthScopeInsufficient, true
 }
 
-// NewAuthScopeInsufficientSetTeamRoleForbidden returns new SetTeamRoleForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientSetTeamRoleForbidden(v AuthScopeInsufficient) SetTeamRoleForbidden {
-	var s SetTeamRoleForbidden
+// NewAuthScopeInsufficientSetPlatformTeamRoleForbidden returns new SetPlatformTeamRoleForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSetPlatformTeamRoleForbidden(v AuthScopeInsufficient) SetPlatformTeamRoleForbidden {
+	var s SetPlatformTeamRoleForbidden
 	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
-// SetTeamPermissionDenied sets SetTeamRoleForbidden to TeamPermissionDenied.
-func (s *SetTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
-	s.Type = TeamPermissionDeniedSetTeamRoleForbidden
+// SetTeamPermissionDenied sets SetPlatformTeamRoleForbidden to TeamPermissionDenied.
+func (s *SetPlatformTeamRoleForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedSetPlatformTeamRoleForbidden
 	s.TeamPermissionDenied = v
 }
 
-// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if SetTeamRoleForbidden is TeamPermissionDenied.
-func (s SetTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if SetPlatformTeamRoleForbidden is TeamPermissionDenied.
+func (s SetPlatformTeamRoleForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
 	if !s.IsTeamPermissionDenied() {
 		return v, false
 	}
 	return s.TeamPermissionDenied, true
 }
 
-// NewTeamPermissionDeniedSetTeamRoleForbidden returns new SetTeamRoleForbidden from TeamPermissionDenied.
-func NewTeamPermissionDeniedSetTeamRoleForbidden(v TeamPermissionDenied) SetTeamRoleForbidden {
-	var s SetTeamRoleForbidden
+// NewTeamPermissionDeniedSetPlatformTeamRoleForbidden returns new SetPlatformTeamRoleForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedSetPlatformTeamRoleForbidden(v TeamPermissionDenied) SetPlatformTeamRoleForbidden {
+	var s SetPlatformTeamRoleForbidden
 	s.SetTeamPermissionDenied(v)
 	return s
 }
 
-func (*SetTeamRoleForbidden) setPlatformTeamRoleRes() {}
-func (*SetTeamRoleForbidden) setTeamRoleRes()         {}
+func (*SetPlatformTeamRoleForbidden) setPlatformTeamRoleRes() {}
 
-// SetTeamRoleNotFound represents sum type.
-type SetTeamRoleNotFound struct {
+// SetPlatformTeamRoleNotFound represents sum type.
+type SetPlatformTeamRoleNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type               SetTeamRoleNotFoundType
+	Type               SetPlatformTeamRoleNotFoundType
 	TeamMemberNotFound TeamMemberNotFound
 	TeamTeamNotFound   TeamTeamNotFound
 	UserNotFound       UserNotFound
 }
 
-// SetTeamRoleNotFoundType is oneOf type of SetTeamRoleNotFound.
-type SetTeamRoleNotFoundType string
+// SetPlatformTeamRoleNotFoundType is oneOf type of SetPlatformTeamRoleNotFound.
+type SetPlatformTeamRoleNotFoundType string
 
-// Possible values for SetTeamRoleNotFoundType.
+// Possible values for SetPlatformTeamRoleNotFoundType.
 const (
-	TeamMemberNotFoundSetTeamRoleNotFound SetTeamRoleNotFoundType = "team.member_not_found"
-	TeamTeamNotFoundSetTeamRoleNotFound   SetTeamRoleNotFoundType = "team.team_not_found"
-	UserNotFoundSetTeamRoleNotFound       SetTeamRoleNotFoundType = "user.not_found"
+	TeamMemberNotFoundSetPlatformTeamRoleNotFound SetPlatformTeamRoleNotFoundType = "team.member_not_found"
+	TeamTeamNotFoundSetPlatformTeamRoleNotFound   SetPlatformTeamRoleNotFoundType = "team.team_not_found"
+	UserNotFoundSetPlatformTeamRoleNotFound       SetPlatformTeamRoleNotFoundType = "user.not_found"
 )
 
-// IsTeamMemberNotFound reports whether SetTeamRoleNotFound is TeamMemberNotFound.
-func (s SetTeamRoleNotFound) IsTeamMemberNotFound() bool {
-	return s.Type == TeamMemberNotFoundSetTeamRoleNotFound
+// IsTeamMemberNotFound reports whether SetPlatformTeamRoleNotFound is TeamMemberNotFound.
+func (s SetPlatformTeamRoleNotFound) IsTeamMemberNotFound() bool {
+	return s.Type == TeamMemberNotFoundSetPlatformTeamRoleNotFound
 }
 
-// IsTeamTeamNotFound reports whether SetTeamRoleNotFound is TeamTeamNotFound.
-func (s SetTeamRoleNotFound) IsTeamTeamNotFound() bool {
-	return s.Type == TeamTeamNotFoundSetTeamRoleNotFound
+// IsTeamTeamNotFound reports whether SetPlatformTeamRoleNotFound is TeamTeamNotFound.
+func (s SetPlatformTeamRoleNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundSetPlatformTeamRoleNotFound
 }
 
-// IsUserNotFound reports whether SetTeamRoleNotFound is UserNotFound.
-func (s SetTeamRoleNotFound) IsUserNotFound() bool { return s.Type == UserNotFoundSetTeamRoleNotFound }
+// IsUserNotFound reports whether SetPlatformTeamRoleNotFound is UserNotFound.
+func (s SetPlatformTeamRoleNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundSetPlatformTeamRoleNotFound
+}
 
-// SetTeamMemberNotFound sets SetTeamRoleNotFound to TeamMemberNotFound.
-func (s *SetTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
-	s.Type = TeamMemberNotFoundSetTeamRoleNotFound
+// SetTeamMemberNotFound sets SetPlatformTeamRoleNotFound to TeamMemberNotFound.
+func (s *SetPlatformTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
+	s.Type = TeamMemberNotFoundSetPlatformTeamRoleNotFound
 	s.TeamMemberNotFound = v
 }
 
-// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if SetTeamRoleNotFound is TeamMemberNotFound.
-func (s SetTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
+// GetTeamMemberNotFound returns TeamMemberNotFound and true boolean if SetPlatformTeamRoleNotFound is TeamMemberNotFound.
+func (s SetPlatformTeamRoleNotFound) GetTeamMemberNotFound() (v TeamMemberNotFound, ok bool) {
 	if !s.IsTeamMemberNotFound() {
 		return v, false
 	}
 	return s.TeamMemberNotFound, true
 }
 
-// NewTeamMemberNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from TeamMemberNotFound.
-func NewTeamMemberNotFoundSetTeamRoleNotFound(v TeamMemberNotFound) SetTeamRoleNotFound {
-	var s SetTeamRoleNotFound
+// NewTeamMemberNotFoundSetPlatformTeamRoleNotFound returns new SetPlatformTeamRoleNotFound from TeamMemberNotFound.
+func NewTeamMemberNotFoundSetPlatformTeamRoleNotFound(v TeamMemberNotFound) SetPlatformTeamRoleNotFound {
+	var s SetPlatformTeamRoleNotFound
 	s.SetTeamMemberNotFound(v)
 	return s
 }
 
-// SetTeamTeamNotFound sets SetTeamRoleNotFound to TeamTeamNotFound.
-func (s *SetTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
-	s.Type = TeamTeamNotFoundSetTeamRoleNotFound
+// SetTeamTeamNotFound sets SetPlatformTeamRoleNotFound to TeamTeamNotFound.
+func (s *SetPlatformTeamRoleNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundSetPlatformTeamRoleNotFound
 	s.TeamTeamNotFound = v
 }
 
-// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if SetTeamRoleNotFound is TeamTeamNotFound.
-func (s SetTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if SetPlatformTeamRoleNotFound is TeamTeamNotFound.
+func (s SetPlatformTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
 	if !s.IsTeamTeamNotFound() {
 		return v, false
 	}
 	return s.TeamTeamNotFound, true
 }
 
-// NewTeamTeamNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from TeamTeamNotFound.
-func NewTeamTeamNotFoundSetTeamRoleNotFound(v TeamTeamNotFound) SetTeamRoleNotFound {
-	var s SetTeamRoleNotFound
+// NewTeamTeamNotFoundSetPlatformTeamRoleNotFound returns new SetPlatformTeamRoleNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundSetPlatformTeamRoleNotFound(v TeamTeamNotFound) SetPlatformTeamRoleNotFound {
+	var s SetPlatformTeamRoleNotFound
 	s.SetTeamTeamNotFound(v)
 	return s
 }
 
-// SetUserNotFound sets SetTeamRoleNotFound to UserNotFound.
-func (s *SetTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
-	s.Type = UserNotFoundSetTeamRoleNotFound
+// SetUserNotFound sets SetPlatformTeamRoleNotFound to UserNotFound.
+func (s *SetPlatformTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundSetPlatformTeamRoleNotFound
 	s.UserNotFound = v
 }
 
-// GetUserNotFound returns UserNotFound and true boolean if SetTeamRoleNotFound is UserNotFound.
-func (s SetTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+// GetUserNotFound returns UserNotFound and true boolean if SetPlatformTeamRoleNotFound is UserNotFound.
+func (s SetPlatformTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
 	if !s.IsUserNotFound() {
 		return v, false
 	}
 	return s.UserNotFound, true
 }
 
-// NewUserNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from UserNotFound.
-func NewUserNotFoundSetTeamRoleNotFound(v UserNotFound) SetTeamRoleNotFound {
-	var s SetTeamRoleNotFound
+// NewUserNotFoundSetPlatformTeamRoleNotFound returns new SetPlatformTeamRoleNotFound from UserNotFound.
+func NewUserNotFoundSetPlatformTeamRoleNotFound(v UserNotFound) SetPlatformTeamRoleNotFound {
+	var s SetPlatformTeamRoleNotFound
 	s.SetUserNotFound(v)
 	return s
 }
 
-func (*SetTeamRoleNotFound) setPlatformTeamRoleRes() {}
-func (*SetTeamRoleNotFound) setTeamRoleRes()         {}
+func (*SetPlatformTeamRoleNotFound) setPlatformTeamRoleRes() {}
+
+// SetPlatformUserPasswordNoContent is response for SetPlatformUserPassword operation.
+type SetPlatformUserPasswordNoContent struct{}
+
+func (*SetPlatformUserPasswordNoContent) setPlatformUserPasswordRes() {}
 
 // Ref: #
 type SetTeamRoleRequest struct {
@@ -115640,10 +117447,12 @@ func (*SetUserPasswordConflict) setUserPasswordRes()         {}
 type SetUserPasswordForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  SetUserPasswordForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjOriginNotAllowed  ProjOriginNotAllowed
 	ProjPreviewNotLive    ProjPreviewNotLive
+	AuthSignInRequired    AuthSignInRequired
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
 }
@@ -115653,13 +117462,20 @@ type SetUserPasswordForbiddenType string
 
 // Possible values for SetUserPasswordForbiddenType.
 const (
+	AuthCsrfInvalidSetUserPasswordForbidden       SetUserPasswordForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchSetUserPasswordForbidden   SetUserPasswordForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientSetUserPasswordForbidden SetUserPasswordForbiddenType = "auth.scope_insufficient"
 	ProjOriginNotAllowedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
+	AuthSignInRequiredSetUserPasswordForbidden    SetUserPasswordForbiddenType = "auth.sign_in_required"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
 	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
 )
+
+// IsAuthCsrfInvalid reports whether SetUserPasswordForbidden is AuthCsrfInvalid.
+func (s SetUserPasswordForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidSetUserPasswordForbidden
+}
 
 // IsAuthProjectMismatch reports whether SetUserPasswordForbidden is AuthProjectMismatch.
 func (s SetUserPasswordForbidden) IsAuthProjectMismatch() bool {
@@ -115681,6 +117497,11 @@ func (s SetUserPasswordForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveSetUserPasswordForbidden
 }
 
+// IsAuthSignInRequired reports whether SetUserPasswordForbidden is AuthSignInRequired.
+func (s SetUserPasswordForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredSetUserPasswordForbidden
+}
+
 // IsUserPermissionDenied reports whether SetUserPasswordForbidden is UserPermissionDenied.
 func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedSetUserPasswordForbidden
@@ -115689,6 +117510,27 @@ func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
 func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSetUserPasswordForbidden
+}
+
+// SetAuthCsrfInvalid sets SetUserPasswordForbidden to AuthCsrfInvalid.
+func (s *SetUserPasswordForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidSetUserPasswordForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SetUserPasswordForbidden is AuthCsrfInvalid.
+func (s SetUserPasswordForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidSetUserPasswordForbidden returns new SetUserPasswordForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidSetUserPasswordForbidden(v AuthCsrfInvalid) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets SetUserPasswordForbidden to AuthProjectMismatch.
@@ -115772,6 +117614,27 @@ func (s SetUserPasswordForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive,
 func NewProjPreviewNotLiveSetUserPasswordForbidden(v ProjPreviewNotLive) SetUserPasswordForbidden {
 	var s SetUserPasswordForbidden
 	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetAuthSignInRequired sets SetUserPasswordForbidden to AuthSignInRequired.
+func (s *SetUserPasswordForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredSetUserPasswordForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if SetUserPasswordForbidden is AuthSignInRequired.
+func (s SetUserPasswordForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredSetUserPasswordForbidden returns new SetUserPasswordForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredSetUserPasswordForbidden(v AuthSignInRequired) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetAuthSignInRequired(v)
 	return s
 }
 
@@ -120326,9 +122189,7 @@ func (s *TeamRole) SetCreatedAt(val time.Time) {
 }
 
 func (*TeamRole) getPlatformTeamRoleRes() {}
-func (*TeamRole) getTeamRoleRes()         {}
 func (*TeamRole) setPlatformTeamRoleRes() {}
-func (*TeamRole) setTeamRoleRes()         {}
 
 // A role on a team: `admin` manages the team and its roles and administers every project the team
 // holds, `editor` changes those projects, `viewer` reads them.
@@ -121529,6 +123390,7 @@ func (*UnauthorizedResponse) createAuthAttemptRes()                       {}
 func (*UnauthorizedResponse) createDeploymentRes()                        {}
 func (*UnauthorizedResponse) createInvitationRes()                        {}
 func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()             {}
+func (*UnauthorizedResponse) createPlatformAdminRes()                     {}
 func (*UnauthorizedResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*UnauthorizedResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*UnauthorizedResponse) createPlatformAuthAttemptRes()               {}
@@ -121550,13 +123412,13 @@ func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()           {}
 func (*UnauthorizedResponse) createUserRes()                              {}
 func (*UnauthorizedResponse) deactivatePlatformTeamRes()                  {}
 func (*UnauthorizedResponse) deactivateTeamRes()                          {}
+func (*UnauthorizedResponse) deletePlatformAdminRes()                     {}
 func (*UnauthorizedResponse) deletePlatformTeamMembershipRes()            {}
 func (*UnauthorizedResponse) deletePlatformTeamRoleRes()                  {}
 func (*UnauthorizedResponse) deletePlatformUserRes()                      {}
 func (*UnauthorizedResponse) deletePlatformVariableRes()                  {}
 func (*UnauthorizedResponse) deleteRoleAssignmentRes()                    {}
 func (*UnauthorizedResponse) deleteTeamMembershipRes()                    {}
-func (*UnauthorizedResponse) deleteTeamRoleRes()                          {}
 func (*UnauthorizedResponse) deleteUserRes()                              {}
 func (*UnauthorizedResponse) deleteVariableRes()                          {}
 func (*UnauthorizedResponse) evaluatePlatformPolicyRes()                  {}
@@ -121608,7 +123470,6 @@ func (*UnauthorizedResponse) getRoleAssignmentRes()                       {}
 func (*UnauthorizedResponse) getSchemaRes()                               {}
 func (*UnauthorizedResponse) getSessionRes()                              {}
 func (*UnauthorizedResponse) getTeamRes()                                 {}
-func (*UnauthorizedResponse) getTeamRoleRes()                             {}
 func (*UnauthorizedResponse) getUserPasswordStateRes()                    {}
 func (*UnauthorizedResponse) getUserRes()                                 {}
 func (*UnauthorizedResponse) getVariableRes()                             {}
@@ -121620,6 +123481,7 @@ func (*UnauthorizedResponse) listFlowDefinitionsRes()                     {}
 func (*UnauthorizedResponse) listIdpRevisionsRes()                        {}
 func (*UnauthorizedResponse) listInvitationsRes()                         {}
 func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()              {}
+func (*UnauthorizedResponse) listPlatformAdminsRes()                      {}
 func (*UnauthorizedResponse) listPlatformBrandingRes()                    {}
 func (*UnauthorizedResponse) listPlatformDeploymentVariablesRes()         {}
 func (*UnauthorizedResponse) listPlatformDeploymentsRes()                 {}
@@ -121693,7 +123555,6 @@ func (*UnauthorizedResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*UnauthorizedResponse) setPlatformTeamRoleRes()                     {}
 func (*UnauthorizedResponse) setPlatformUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setPlatformVariablesRes()                    {}
-func (*UnauthorizedResponse) setTeamRoleRes()                             {}
 func (*UnauthorizedResponse) setUserPasswordRes()                         {}
 func (*UnauthorizedResponse) setVariablesRes()                            {}
 func (*UnauthorizedResponse) updateMyPasswordRes()                        {}
@@ -127953,6 +129814,15 @@ type UserTeam struct {
 	Name string `json:"name"`
 	// The user's participation state on this team. Memberships the user was removed from are not returned.
 	MembershipStatus UserTeamMembershipStatus `json:"membership_status"`
+	// Whether the team is the user's personal team: the team their first sign-in made for them, which
+	// holds what they create and claim. Only a platform admin adds anyone else to it. It holds whatever
+	// the membership's status.
+	Personal bool `json:"personal"`
+	// The role the user holds on this team, absent when they hold none. It is reported whatever the
+	// membership's status, so a client deciding what the user may do on the team also checks
+	// `membership_status`. Only the team lists (`listUserTeams`, `listMyTeams`) carry it; the teams a user
+	// read embeds with `expand: ["teams"]` leave it out.
+	Role OptTeamRoleName `json:"role"`
 	// The time when the user joined this team.
 	CreatedAt time.Time `json:"created_at"`
 	// The time when this membership was last changed.
@@ -127972,6 +129842,16 @@ func (s *UserTeam) GetName() string {
 // GetMembershipStatus returns the value of MembershipStatus.
 func (s *UserTeam) GetMembershipStatus() UserTeamMembershipStatus {
 	return s.MembershipStatus
+}
+
+// GetPersonal returns the value of Personal.
+func (s *UserTeam) GetPersonal() bool {
+	return s.Personal
+}
+
+// GetRole returns the value of Role.
+func (s *UserTeam) GetRole() OptTeamRoleName {
+	return s.Role
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -127997,6 +129877,16 @@ func (s *UserTeam) SetName(val string) {
 // SetMembershipStatus sets the value of MembershipStatus.
 func (s *UserTeam) SetMembershipStatus(val UserTeamMembershipStatus) {
 	s.MembershipStatus = val
+}
+
+// SetPersonal sets the value of Personal.
+func (s *UserTeam) SetPersonal(val bool) {
+	s.Personal = val
+}
+
+// SetRole sets the value of Role.
+func (s *UserTeam) SetRole(val OptTeamRoleName) {
+	s.Role = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.

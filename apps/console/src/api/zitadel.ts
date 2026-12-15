@@ -3,6 +3,8 @@ import { configureZitadel, getClient } from "@zitadel/api/config";
 
 import { SessionCsrf } from "@/auth/csrf";
 
+import { platformPaths } from "./platform-paths";
+
 /**
  * Console SDK configuration (Console ADR 0002).
  *
@@ -71,6 +73,7 @@ export const csrf = new SessionCsrf(apiOrigin);
 
 /**
  * Typed Zitadel API client: the project's client (base URL, no client-held
- * token), sending through {@link csrf}.
+ * token), sending through {@link csrf}, with the platform project's requests
+ * on the platform's own paths ({@link platformPaths}).
  */
-export const api = createZitadelApi(getClient(project).with({ fetch: csrf.fetch }));
+export const api = createZitadelApi(getClient(project).with({ fetch: platformPaths(csrf.fetch) }));

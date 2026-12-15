@@ -154,27 +154,27 @@ func importFile(
 				return err
 			}
 			// Membership gives nothing (ADR 099 §1). A bootstrap user named on
-			// a team is the one its operator set it up for, such as the local
-			// admin `zitadel start` creates, so the user administers the team,
-			// as the migration to team roles made every existing member.
-			admin := domain.NewTeamAdminAssignment(createUser.ProjectID, *participationTeamID, createUser.ID)
-			if err := tx.Statements().CreateAuthzAssignment(ctx, admin); err != nil {
-				return fmt.Errorf("make user admin of team %q: %w", *participationTeamID, err)
-			}
-			if err := audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
-				Type:       domain.EventTypeRoleAssignmentCreated,
-				Category:   domain.EventCategoryAdmin,
-				ProjectID:  admin.ProjectID,
-				EntityType: "authz_assignment",
-				EntityID:   admin.ID,
-				UserID:     admin.PrincipalUserID(),
-				Payload: domain.RoleAssignmentCreatedPayload{
-					PrincipalType: admin.PrincipalType.String(),
-					PrincipalID:   admin.PrincipalID,
-					Role:          admin.Relation,
-				},
-			}); err != nil {
-				return err
+			// a team of the platform is the one its operator set it up for,
+			// such as the local admin `zitadel start` creates, so the user
+			// administers the team, as the migration to team roles made every
+			// existing member. A customer project's team is one of its tenants
+			// and holds no team roles.
+			if createUser.ProjectID == domain.PlatformProjectID {
+				admin := domain.NewTeamAdminAssignment(createUser.ProjectID, *participationTeamID, createUser.ID)
+				if err := tx.Statements().CreateAuthzAssignment(ctx, admin); err != nil {
+					return fmt.Errorf("make user admin of team %q: %w", *participationTeamID, err)
+				}
+				if err := audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
+					Type:       domain.EventTypeRoleAssignmentCreated,
+					Category:   domain.EventCategoryAdmin,
+					ProjectID:  admin.ProjectID,
+					EntityType: "authz_assignment",
+					EntityID:   admin.ID,
+					UserID:     admin.PrincipalUserID(),
+					Payload:    domain.NewRoleAssignmentCreatedPayload(admin),
+				}); err != nil {
+					return err
+				}
 			}
 		}
 		pwSet := &domain.SetUserPassword{

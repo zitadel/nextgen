@@ -87,7 +87,7 @@ type ProjectService interface {
 	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
 
 	// ListEveryProject lists every project of the deployment for a session
-	// user the caller has established is a platform operator (ADR 075 §6),
+	// user the caller has established is a platform admin (ADR 075 §6),
 	// who can act on all of them. The session-user refusal, order and paging
 	// are ListAuthorized's, so a page token from one continues the other.
 	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
@@ -356,11 +356,7 @@ func emitRoleAssignmentCreated(ctx context.Context, stmts EventStatements, a *do
 		UserID:     a.PrincipalUserID(),
 		ActorID:    actorID,
 		ActorType:  actorType,
-		Payload: domain.RoleAssignmentCreatedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Role:          a.Relation,
-		},
+		Payload:    domain.NewRoleAssignmentCreatedPayload(a),
 	})
 }
 
@@ -656,7 +652,8 @@ type ListAuthorizedProjectsRequest struct {
 	Limit     int
 	PageToken string
 	// ExcludeProjectID leaves one project out of the listing: the reserved
-	// platform project when the caller asked for `exclude_platform` (D42).
+	// platform project, which a person reaches at /platform, never as a
+	// project.
 	// Applied with the authorization and the name search, so paging stays
 	// whole. Empty excludes nothing.
 	ExcludeProjectID string

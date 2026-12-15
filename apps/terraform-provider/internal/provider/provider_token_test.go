@@ -62,6 +62,18 @@ func TestTokenIsPersonal(t *testing.T) {
 			wantErr: true, wantCalls: 1,
 		},
 		{
+			name:  "a project secret on a server with no platform project",
+			token: "t", status: http.StatusNotFound,
+			body:      `{"code":"req.not_found","message":"This server has no platform project."}`,
+			wantCalls: 1,
+		},
+		{
+			name:  "a personal access token on a server with no platform project",
+			token: "zpat_given", status: http.StatusNotFound,
+			body:    `{"code":"req.not_found","message":"This server has no platform project."}`,
+			wantErr: true, wantCalls: 1,
+		},
+		{
 			name:  "a server that cannot tell",
 			token: "t", status: http.StatusServiceUnavailable,
 			body:    `{"code":"svc.unavailable","message":"try again"}`,

@@ -718,7 +718,7 @@ func TestInvitationRedeem(t *testing.T) {
 				return "editor"
 			}},
 			{"operating the deployment", api.InvitationProjectMemberPayloadRoleViewer, func(t *testing.T, userID, _ string) string {
-				grantPlatformOperator(t, userID)
+				grantPlatformAdmin(t, userID)
 				return "admin"
 			}},
 		} {

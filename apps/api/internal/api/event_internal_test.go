@@ -39,7 +39,7 @@ func TestEventsAccessRow(t *testing.T) {
 // The events gate's question about an unclaimed project (ADR 049 §4) reads
 // only for a session homed in the platform project, and marks an operator's
 // read on the request's events (ADR 075 §5).
-func TestEventsPlatformOperator(t *testing.T) {
+func TestEventsPlatformAdmin(t *testing.T) {
 	t.Parallel()
 
 	request := func(t *testing.T, scope ScopeContext) context.Context {
@@ -52,7 +52,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 		h, _ := operatorHandler(t, new(true))
 		ctx := request(t, operatorScope)
 
-		operator, err := h.eventsPlatformOperator(ctx)
+		operator, err := h.eventsPlatformAdmin(ctx)
 		require.NoError(t, err)
 		assert.True(t, operator)
 		assert.NotNil(t, audit.AuthorizationFromContext(ctx))
@@ -63,7 +63,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 		h, _ := operatorHandler(t, new(false))
 		ctx := request(t, operatorScope)
 
-		operator, err := h.eventsPlatformOperator(ctx)
+		operator, err := h.eventsPlatformAdmin(ctx)
 		require.NoError(t, err)
 		assert.False(t, operator)
 		assert.Nil(t, audit.AuthorizationFromContext(ctx))
@@ -87,7 +87,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 			t.Parallel()
 			h, _ := operatorHandler(t, nil)
 
-			operator, err := h.eventsPlatformOperator(request(t, scope))
+			operator, err := h.eventsPlatformAdmin(request(t, scope))
 			require.NoError(t, err)
 			assert.False(t, operator)
 		})

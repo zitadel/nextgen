@@ -204,7 +204,7 @@ type phases struct {
 	migrate bool
 	// seed writes what the configuration asks the database to hold: the
 	// platform project and the release the server ships for it, the bootstrap
-	// users, and the platform operators.
+	// users, and the platform admins.
 	seed bool
 	// serve listens for requests; without it the run ends once it has seeded.
 	serve bool
@@ -692,7 +692,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	defer pinger.Close()
 
 	// The same platform project the handler resolves: sessions homed there
-	// can reach the platform operator path (ADR 075).
+	// can reach the platform admin path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
@@ -1247,7 +1247,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// opts in (#605).
 	v.SetDefault("platform.project_id", "")
 	v.SetDefault("platform.bootstrap_project", false)
-	// Empty: nobody is a platform operator (ADR 075).
+	// Empty: nobody is a platform admin (ADR 075).
 	v.SetDefault("platform.operators", []string{})
 	// Empty: the deployment has no root account (ADR 098).
 	v.SetDefault("platform.root_user_id", "")

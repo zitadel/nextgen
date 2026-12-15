@@ -56,7 +56,7 @@ func TestCoverCheck(t *testing.T) {
 	platformAdmin := platformSessionCookie(t, adminID)
 
 	operatorID := platformUser(t)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	operator := platformSessionCookie(t, operatorID)
 
 	owner := platformSessionCookie(t, ownerID)

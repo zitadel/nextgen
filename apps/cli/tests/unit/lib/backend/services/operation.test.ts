@@ -509,6 +509,10 @@ describe("Operation.all", () => {
       "createUserPasskeyRegistration",
       "completeUserPasskeyRegistration",
       "listMyPasskeys",
+      "listPlatformUserPasskeys",
+      "createPlatformUserPasskeyRegistration",
+      "completePlatformUserPasskeyRegistration",
+      "listMyPlatformPasskeys",
     ]);
   });
 

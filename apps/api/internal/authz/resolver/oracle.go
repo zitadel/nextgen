@@ -107,11 +107,11 @@ func (g *Graph) OracleList(projectID, principalHomeProjectID string, principalTy
 }
 
 // OracleListParams applies OracleList, widened to every row of the kind for a
-// platform operator (ADR 075 §3), then the sk_team_ team constraint, which the
+// platform admin (ADR 075 §3), then the sk_team_ team constraint, which the
 // SQL applies to both halves of the list predicate.
 func (g *Graph) OracleListParams(p domain.AuthzListObjectsParams) []string {
 	var ids []string
-	if p.PlatformOperatorEligible() && g.OraclePlatformOperator(p.PlatformCheckParams()) {
+	if p.PlatformAdminEligible() && g.OraclePlatformAdmin(p.PlatformCheckParams()) {
 		ids = g.resourceIDs(p.ProjectID, p.ResourceKind)
 	} else {
 		ids = g.OracleList(p.ProjectID, p.HomeProjectID(), p.PrincipalType, p.PrincipalID, p.ResourceKind, p.ObjectType, p.Relation)
@@ -157,11 +157,11 @@ func (g *Graph) listedObjectInConstraintTeam(p domain.AuthzListObjectsParams, id
 	}
 }
 
-// OraclePlatformOperator mirrors CheckPlatformOperator (ADR 075 §3): a
+// OraclePlatformAdmin mirrors CheckPlatformAdmin (ADR 075 §3): a
 // tuple-to-userset edge on the implied platform tupleset whose relation closes
 // to the checked one, a direct, active user assignment in the platform project
 // that closes to the edge's source, and the user active there.
-func (g *Graph) OraclePlatformOperator(p domain.AuthzPlatformCheckParams) bool {
+func (g *Graph) OraclePlatformAdmin(p domain.AuthzPlatformCheckParams) bool {
 	if !g.ActiveUsers[UserKey{ProjectID: p.PlatformProjectID, UserID: p.UserID}] {
 		return false
 	}
@@ -207,7 +207,7 @@ func (g *Graph) OracleSessionCheck(p domain.AuthzCheckParams) bool {
 	if g.OracleCheckParams(admin) {
 		return true
 	}
-	return admin.PlatformOperatorEligible() && g.OraclePlatformOperator(admin.PlatformCheckParams())
+	return admin.PlatformAdminEligible() && g.OraclePlatformAdmin(admin.PlatformCheckParams())
 }
 
 // resourceIDs lists every resource of kind in the project, once each.
