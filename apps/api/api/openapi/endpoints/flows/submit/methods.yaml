@@ -69,6 +69,16 @@ post:
     reference with no variable behind it, re-renders the step with
     `error.sso_unavailable`.
 
+    The release the flow started under can hold an `authentication` policy,
+    for example with `mfa_enabled`. When an action would complete the flow
+    and the verified checks do not meet that policy, the response is the
+    step of the action with `error.unmet_authentication_requirements` and no
+    `handoff_token`. The user then verifies another check, such as a passkey
+    after a password, or repeats a passkey with user verification. A step
+    that asks for the identifier continues on a new auth attempt, so the
+    user identifies again there. The refusal is recorded as a
+    `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
+
     Reuses the deployment sealed into the flow's cookie at `createFlow`; it
     does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.

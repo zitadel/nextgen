@@ -7816,6 +7816,194 @@ func (s *AttStaleChallengeDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *AttUnmetAuthenticationRequirements) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AttUnmetAuthenticationRequirements) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAttUnmetAuthenticationRequirements = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes AttUnmetAuthenticationRequirements from json.
+func (s *AttUnmetAuthenticationRequirements) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AttUnmetAuthenticationRequirements to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AttUnmetAuthenticationRequirements")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAttUnmetAuthenticationRequirements) {
+					name = jsonFieldsNameOfAttUnmetAuthenticationRequirements[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AttUnmetAuthenticationRequirements) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AttUnmetAuthenticationRequirements) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s AttUnmetAuthenticationRequirementsDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s AttUnmetAuthenticationRequirementsDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes AttUnmetAuthenticationRequirementsDetails from json.
+func (s *AttUnmetAuthenticationRequirementsDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AttUnmetAuthenticationRequirementsDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AttUnmetAuthenticationRequirementsDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AttUnmetAuthenticationRequirementsDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AttUnmetAuthenticationRequirementsDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes AttemptID as json.
 func (s AttemptID) Encode(e *jx.Encoder) {
 	unwrapped := string(s)
@@ -35824,6 +36012,22 @@ func (s CreateAuthAttemptHandoffConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -35859,6 +36063,9 @@ func (s *CreateAuthAttemptHandoffConflict) Decode(d *jx.Decoder) error {
 				case "att.not_completed":
 					s.Type = AttNotCompletedCreateAuthAttemptHandoffConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -35883,6 +36090,10 @@ func (s *CreateAuthAttemptHandoffConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttNotCompletedCreateAuthAttemptHandoffConflict:
 		if err := s.AttNotCompleted.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -113053,6 +113264,40 @@ func (s *OptAttStaleChallengeDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes AttUnmetAuthenticationRequirementsDetails as json.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AttUnmetAuthenticationRequirementsDetails from json.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAttUnmetAuthenticationRequirementsDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(AttUnmetAuthenticationRequirementsDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAttUnmetAuthenticationRequirementsDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAttUnmetAuthenticationRequirementsDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes AttemptID as json.
 func (o OptAttemptID) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -176834,6 +177079,22 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsSubmitFlowStepConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowRestartRequiredSubmitFlowStepConflict:
 		e.FieldStart("code")
 		e.Str("flow.restart_required")
@@ -176987,6 +177248,9 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeSubmitFlowStepConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
+					found = true
 				case "flow.restart_required":
 					s.Type = FlowRestartRequiredSubmitFlowStepConflict
 					found = true
@@ -177040,6 +177304,10 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeSubmitFlowStepConflict:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsSubmitFlowStepConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	case FlowRestartRequiredSubmitFlowStepConflict:

@@ -1240,8 +1240,15 @@ Two more policies are ones `project create` does not write: `authentication`
 (`mfa_enabled`: `true` or `false`) and `factor_enrollment`
 (`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
 2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
-carries both and the release pins them, but no sign-in and no enrollment
-evaluates them yet, so deploying them changes neither.
+carries both and the release pins them. With `mfa_enabled: true` a sign-in
+completes only with a password and a passkey, or a passkey that verified the
+user. With a password alone, a passkey without user verification or an
+external sign-in alone, the flow stays on its step with
+`error.unmet_authentication_requirements`, and the handoff of an auth attempt
+returns `409` with `att.unmet_authentication_requirements`. A sign-in follows
+the policy of the release it started under. A token refresh and a session
+read do not evaluate `authentication` yet, and no enrollment evaluates
+`factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for
 `factor_enrollment`. An authentication case has no `input`: it names an
 `operation` (`auth.attempt.hand_off`, `token.refresh` or `session.read`) and
@@ -1250,7 +1257,9 @@ states the checks in `facts.completed_factors`, each
 `"payload": {"method": "passkey", "credential_id": "…", "user_verified": true}`.
 With `mfa_enabled: true` a password and a passkey together are allowed, and so
 is a passkey with `user_verified: true`. Anything else is refused with the
-violation `mfa` and no `code`.
+violation `mfa`, and for `auth.attempt.hand_off` with the `code`
+`att.unmet_authentication_requirements` when the checks hold a password, a
+passkey or an `sso` check.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables

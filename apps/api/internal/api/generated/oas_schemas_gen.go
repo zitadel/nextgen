@@ -3882,6 +3882,59 @@ func (s *AttStaleChallengeDetails) init() AttStaleChallengeDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type AttUnmetAuthenticationRequirements struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAttUnmetAuthenticationRequirementsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AttUnmetAuthenticationRequirements) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AttUnmetAuthenticationRequirements) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AttUnmetAuthenticationRequirements) GetDetails() OptAttUnmetAuthenticationRequirementsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AttUnmetAuthenticationRequirements) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AttUnmetAuthenticationRequirements) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AttUnmetAuthenticationRequirements) SetDetails(val OptAttUnmetAuthenticationRequirementsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AttUnmetAuthenticationRequirementsDetails map[string]jx.Raw
+
+func (s *AttUnmetAuthenticationRequirementsDetails) init() AttUnmetAuthenticationRequirementsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type AttemptID string
 
 // Merged schema.
@@ -4880,7 +4933,9 @@ type AuthAttemptResponse struct {
 	ProjectID ProjectID `json:"project_id"`
 	// Overall state of the authentication attempt:
 	//
-	//  - `in_progress`: factors are still being collected; continue issuing challenges.
+	//  - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
+	//    stays `in_progress` while its verified factors do not meet the `authentication` policy of the
+	//    release it was created under.
 	//  - `completed`: all required factors have been verified; the attempt is ready for handoff.
 	//  - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 	//    continued.
@@ -5020,7 +5075,9 @@ func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
-//   - `in_progress`: factors are still being collected; continue issuing challenges.
+//   - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
+//     stays `in_progress` while its verified factors do not meet the `authentication` policy of the
+//     release it was created under.
 //   - `completed`: all required factors have been verified; the attempt is ready for handoff.
 //   - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 //     continued.
@@ -21917,10 +21974,11 @@ func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes() {}
 // CreateAuthAttemptHandoffConflict represents sum type.
 type CreateAuthAttemptHandoffConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                CreateAuthAttemptHandoffConflictType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
-	AttNotCompleted     AttNotCompleted
+	Type                               CreateAuthAttemptHandoffConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 }
 
 // CreateAuthAttemptHandoffConflictType is oneOf type of CreateAuthAttemptHandoffConflict.
@@ -21928,9 +21986,10 @@ type CreateAuthAttemptHandoffConflictType string
 
 // Possible values for CreateAuthAttemptHandoffConflictType.
 const (
-	AttAlreadyHandedOffCreateAuthAttemptHandoffConflict CreateAuthAttemptHandoffConflictType = "att.already_handed_off"
-	AttInvalidStateCreateAuthAttemptHandoffConflict     CreateAuthAttemptHandoffConflictType = "att.invalid_state"
-	AttNotCompletedCreateAuthAttemptHandoffConflict     CreateAuthAttemptHandoffConflictType = "att.not_completed"
+	AttAlreadyHandedOffCreateAuthAttemptHandoffConflict                CreateAuthAttemptHandoffConflictType = "att.already_handed_off"
+	AttInvalidStateCreateAuthAttemptHandoffConflict                    CreateAuthAttemptHandoffConflictType = "att.invalid_state"
+	AttNotCompletedCreateAuthAttemptHandoffConflict                    CreateAuthAttemptHandoffConflictType = "att.not_completed"
+	AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict CreateAuthAttemptHandoffConflictType = "att.unmet_authentication_requirements"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateAuthAttemptHandoffConflict is AttAlreadyHandedOff.
@@ -21946,6 +22005,11 @@ func (s CreateAuthAttemptHandoffConflict) IsAttInvalidState() bool {
 // IsAttNotCompleted reports whether CreateAuthAttemptHandoffConflict is AttNotCompleted.
 func (s CreateAuthAttemptHandoffConflict) IsAttNotCompleted() bool {
 	return s.Type == AttNotCompletedCreateAuthAttemptHandoffConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateAuthAttemptHandoffConflict is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptHandoffConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict
 }
 
 // SetAttAlreadyHandedOff sets CreateAuthAttemptHandoffConflict to AttAlreadyHandedOff.
@@ -22008,6 +22072,27 @@ func (s CreateAuthAttemptHandoffConflict) GetAttNotCompleted() (v AttNotComplete
 func NewAttNotCompletedCreateAuthAttemptHandoffConflict(v AttNotCompleted) CreateAuthAttemptHandoffConflict {
 	var s CreateAuthAttemptHandoffConflict
 	s.SetAttNotCompleted(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CreateAuthAttemptHandoffConflict to AttUnmetAuthenticationRequirements.
+func (s *CreateAuthAttemptHandoffConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateAuthAttemptHandoffConflict is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptHandoffConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict returns new CreateAuthAttemptHandoffConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffConflict(v AttUnmetAuthenticationRequirements) CreateAuthAttemptHandoffConflict {
+	var s CreateAuthAttemptHandoffConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -33441,8 +33526,9 @@ type EvaluatePolicyResponse struct {
 	Code OptString `json:"code"`
 	// Every failed rule keyed by name, with the value of the setting it reads, for example
 	// `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
-	// `details.violations`. The `authentication` policy sets it without a `code`, for example
-	// `{"mfa": true}`.
+	// `details.violations`. For the `authentication` policy it is `{"mfa": true}`, with a `code` only for
+	// the operation `auth.attempt.hand_off` and only when `facts` has a password, a passkey or an external
+	// sign-in.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
 }
 
@@ -33480,8 +33566,9 @@ func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
-// `details.violations`. The `authentication` policy sets it without a `code`, for example
-// `{"mfa": true}`.
+// `details.violations`. For the `authentication` policy it is `{"mfa": true}`, with a `code` only for
+// the operation `auth.attempt.hand_off` and only when `facts` has a password, a passkey or an external
+// sign-in.
 type EvaluatePolicyResponseViolations map[string]jx.Raw
 
 func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolations {
@@ -62553,6 +62640,52 @@ func (o OptAttStaleChallengeDetails) Get() (v AttStaleChallengeDetails, ok bool)
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAttStaleChallengeDetails) Or(d AttStaleChallengeDetails) AttStaleChallengeDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAttUnmetAuthenticationRequirementsDetails returns new OptAttUnmetAuthenticationRequirementsDetails with value set to v.
+func NewOptAttUnmetAuthenticationRequirementsDetails(v AttUnmetAuthenticationRequirementsDetails) OptAttUnmetAuthenticationRequirementsDetails {
+	return OptAttUnmetAuthenticationRequirementsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttUnmetAuthenticationRequirementsDetails is optional AttUnmetAuthenticationRequirementsDetails.
+type OptAttUnmetAuthenticationRequirementsDetails struct {
+	Value AttUnmetAuthenticationRequirementsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAttUnmetAuthenticationRequirementsDetails was set.
+func (o OptAttUnmetAuthenticationRequirementsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) Reset() {
+	var v AttUnmetAuthenticationRequirementsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) SetTo(v AttUnmetAuthenticationRequirementsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Get() (v AttUnmetAuthenticationRequirementsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Or(d AttUnmetAuthenticationRequirementsDetails) AttUnmetAuthenticationRequirementsDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -110944,19 +111077,20 @@ func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
 // SubmitFlowStepConflict represents sum type.
 type SubmitFlowStepConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                      SubmitFlowStepConflictType
-	AttAlreadyHandedOff       AttAlreadyHandedOff
-	AttInvalidState           AttInvalidState
-	AttNotCompleted           AttNotCompleted
-	AttProofRejected          AttProofRejected
-	AttStaleChallenge         AttStaleChallenge
-	FlowRestartRequired       FlowRestartRequired
-	FlowSSOUserSchemaMismatch FlowSSOUserSchemaMismatch
-	ProjLastOwner             ProjLastOwner
-	RelNotDeployed            RelNotDeployed
-	RelRevoked                RelRevoked
-	UserAlreadyExists         UserAlreadyExists
-	UserConflict              UserConflict
+	Type                               SubmitFlowStepConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttProofRejected                   AttProofRejected
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	FlowRestartRequired                FlowRestartRequired
+	FlowSSOUserSchemaMismatch          FlowSSOUserSchemaMismatch
+	ProjLastOwner                      ProjLastOwner
+	RelNotDeployed                     RelNotDeployed
+	RelRevoked                         RelRevoked
+	UserAlreadyExists                  UserAlreadyExists
+	UserConflict                       UserConflict
 }
 
 // SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
@@ -110964,18 +111098,19 @@ type SubmitFlowStepConflictType string
 
 // Possible values for SubmitFlowStepConflictType.
 const (
-	AttAlreadyHandedOffSubmitFlowStepConflict       SubmitFlowStepConflictType = "att.already_handed_off"
-	AttInvalidStateSubmitFlowStepConflict           SubmitFlowStepConflictType = "att.invalid_state"
-	AttNotCompletedSubmitFlowStepConflict           SubmitFlowStepConflictType = "att.not_completed"
-	AttProofRejectedSubmitFlowStepConflict          SubmitFlowStepConflictType = "att.proof_rejected"
-	AttStaleChallengeSubmitFlowStepConflict         SubmitFlowStepConflictType = "att.stale_challenge"
-	FlowRestartRequiredSubmitFlowStepConflict       SubmitFlowStepConflictType = "flow.restart_required"
-	FlowSSOUserSchemaMismatchSubmitFlowStepConflict SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
-	ProjLastOwnerSubmitFlowStepConflict             SubmitFlowStepConflictType = "proj.last_owner"
-	RelNotDeployedSubmitFlowStepConflict            SubmitFlowStepConflictType = "rel.not_deployed"
-	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
-	UserAlreadyExistsSubmitFlowStepConflict         SubmitFlowStepConflictType = "user.already_exists"
-	UserConflictSubmitFlowStepConflict              SubmitFlowStepConflictType = "user.conflict"
+	AttAlreadyHandedOffSubmitFlowStepConflict                SubmitFlowStepConflictType = "att.already_handed_off"
+	AttInvalidStateSubmitFlowStepConflict                    SubmitFlowStepConflictType = "att.invalid_state"
+	AttNotCompletedSubmitFlowStepConflict                    SubmitFlowStepConflictType = "att.not_completed"
+	AttProofRejectedSubmitFlowStepConflict                   SubmitFlowStepConflictType = "att.proof_rejected"
+	AttStaleChallengeSubmitFlowStepConflict                  SubmitFlowStepConflictType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsSubmitFlowStepConflict SubmitFlowStepConflictType = "att.unmet_authentication_requirements"
+	FlowRestartRequiredSubmitFlowStepConflict                SubmitFlowStepConflictType = "flow.restart_required"
+	FlowSSOUserSchemaMismatchSubmitFlowStepConflict          SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
+	ProjLastOwnerSubmitFlowStepConflict                      SubmitFlowStepConflictType = "proj.last_owner"
+	RelNotDeployedSubmitFlowStepConflict                     SubmitFlowStepConflictType = "rel.not_deployed"
+	RelRevokedSubmitFlowStepConflict                         SubmitFlowStepConflictType = "rel.revoked"
+	UserAlreadyExistsSubmitFlowStepConflict                  SubmitFlowStepConflictType = "user.already_exists"
+	UserConflictSubmitFlowStepConflict                       SubmitFlowStepConflictType = "user.conflict"
 )
 
 // IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
@@ -111001,6 +111136,11 @@ func (s SubmitFlowStepConflict) IsAttProofRejected() bool {
 // IsAttStaleChallenge reports whether SubmitFlowStepConflict is AttStaleChallenge.
 func (s SubmitFlowStepConflict) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeSubmitFlowStepConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether SubmitFlowStepConflict is AttUnmetAuthenticationRequirements.
+func (s SubmitFlowStepConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
 }
 
 // IsFlowRestartRequired reports whether SubmitFlowStepConflict is FlowRestartRequired.
@@ -111140,6 +111280,27 @@ func (s SubmitFlowStepConflict) GetAttStaleChallenge() (v AttStaleChallenge, ok 
 func NewAttStaleChallengeSubmitFlowStepConflict(v AttStaleChallenge) SubmitFlowStepConflict {
 	var s SubmitFlowStepConflict
 	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets SubmitFlowStepConflict to AttUnmetAuthenticationRequirements.
+func (s *SubmitFlowStepConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if SubmitFlowStepConflict is AttUnmetAuthenticationRequirements.
+func (s SubmitFlowStepConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsSubmitFlowStepConflict(v AttUnmetAuthenticationRequirements) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
