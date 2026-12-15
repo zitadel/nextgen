@@ -482,6 +482,10 @@ func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *dom
 	ctx, end := startSpan(ctx, "AuthAttemptService.CheckRequirements")
 	defer end(&err)
 
+	// Every call decides afresh: a denial an earlier evaluation set on the
+	// same attempt would otherwise make it look incomplete and skip this one,
+	// and with it the decision a refusing caller records.
+	attempt.RequirementsUnmet = false
 	// Only an attempt that would complete has a decision to report, so an
 	// attempt in progress costs no read. A handed-off attempt passed the
 	// evaluation of its handoff.
@@ -509,7 +513,9 @@ type requestAttemptCacheKey struct{}
 // FlowService.Submit call so Usable -> IssueChallenge -> VerifyProof -> Handoff
 // reuse the same attempt instead of re-reading it from the database on each
 // call. Only FlowService.Submit attaches it to ctx; every direct write or error
-// invalidates it.
+// invalidates it. The cached attempt mirrors the stored row: a caller that only
+// reports on it evaluates a copy, so no request-local decision leaks into the
+// calls after it.
 type requestAttemptCache struct {
 	projectID string
 	attemptID string

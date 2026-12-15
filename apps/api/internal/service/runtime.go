@@ -52,8 +52,7 @@ func (res *RuntimeResolution) logAttrs() []any {
 
 // RuntimeResolver answers which release serves a public request of a project.
 type RuntimeResolver struct {
-	v2Pool   *DB
-	releases ReleaseService
+	v2Pool *DB
 	// ownOrigins are the deployment's console hosts, normalized. A project
 	// that does not list one is served the newest primary deployment when
 	// opening a flow.
@@ -64,7 +63,7 @@ type RuntimeResolver struct {
 // NewRuntimeResolver builds the resolver. ownOrigins are the origins the
 // deployment's console runs on, normalized here as a request's origin is;
 // one that is blank or not an origin names none.
-func NewRuntimeResolver(v2Pool *DB, releases ReleaseService, ownOrigins ...string) *RuntimeResolver {
+func NewRuntimeResolver(v2Pool *DB, ownOrigins ...string) *RuntimeResolver {
 	var origins []string
 	for _, origin := range ownOrigins {
 		normalized, err := domain.NormalizeOrigin(origin)
@@ -72,7 +71,7 @@ func NewRuntimeResolver(v2Pool *DB, releases ReleaseService, ownOrigins ...strin
 			origins = append(origins, normalized)
 		}
 	}
-	return &RuntimeResolver{v2Pool: v2Pool, releases: releases, ownOrigins: origins, now: time.Now}
+	return &RuntimeResolver{v2Pool: v2Pool, ownOrigins: origins, now: time.Now}
 }
 
 // Resolve walks the three layers: the gate refuses an origin no pattern
