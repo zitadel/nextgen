@@ -1,7 +1,8 @@
 # Drops data of the Cloud Run previews (cloud-preview.yml), and nothing
 # else does:
 #
-# - "reset", by hand: one pull request's preview starts over. Its branch's
+# - "reset", by hand: one pull request's preview, named by its number or
+#   branch, starts over. Its branch's
 #   database is dropped and the service rolls a new revision, which creates,
 #   migrates and seeds a fresh one. Needs write access to run.
 # - "sweep", daily or by hand: drops every database of a branch that heads
@@ -24,8 +25,8 @@ on:
         type: choice
         options: [reset, sweep]
         default: reset
-      pr:
-        description: "reset: the pull request number"
+      preview:
+        description: "reset: the pull request's number or branch"
         type: string
         default: ""
       drop:
@@ -36,7 +37,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: cloud-preview-${{ inputs.task == 'reset' && inputs.pr || 'sweep' }}
+  group: cloud-preview-maintenance-${{ inputs.task == 'reset' && inputs.preview || 'sweep' }}
   cancel-in-progress: false
 
 env:
@@ -58,19 +59,26 @@ jobs:
       pull-requests: read
       id-token: write
     env:
-      PR: ${{ inputs.pr }}
+      PREVIEW: ${{ inputs.preview }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Find the pull request's branch
+      # A number names the pull request; anything else the branch of an
+      # open one.
+      - name: Find the pull request
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$PR" in ''|*[!0-9]*) echo "::error::pr must be a pull request number"; exit 64 ;; esac
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
-            --jq '"BRANCH=\(.head.ref)\nHEAD_REPO=\(.head.repo.full_name)"' >>"$GITHUB_ENV"
+          set -euo pipefail
+          case "$PREVIEW" in
+            '') echo "::error::name the preview: a pull request number or branch"; exit 64 ;;
+            *[!0-9]*) query="repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${PREVIEW}" ;;
+            *) query="repos/$GITHUB_REPOSITORY/pulls/$PREVIEW" ;;
+          esac
+          gh api "$query" --jq '[.] | flatten | if length == 1 then .[0] else error("no single open pull request") end
+            | "PR=\(.number)\nBRANCH=\(.head.ref)\nHEAD_REPO=\(.head.repo.full_name)"' >>"$GITHUB_ENV"
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
