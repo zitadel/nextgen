@@ -825,6 +825,43 @@ describe("SsoGenerator.withProvider", () => {
     });
   });
 
+  describe("with a password-passkey flow whose register-sso submits to passkey by hand", () => {
+    it("reports no step when a second provider is enabled", () => {
+      const moved = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "register-sso", (step) => {
+        return {
+          ...step,
+          transitions: { ...objectAt(step, "transitions"), submit: { target: "passkey" } },
+        };
+      });
+
+      const edit = new SsoGenerator(aFlow(moved)).withProvider(ACME, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([]);
+    });
+  });
+
+  describe("with a partly moved flow whose conflict step was written without passkey", () => {
+    it("offers a second provider on the conflict step", () => {
+      const before = new SsoGenerator(aFlow(ENABLED_ENDING_ON_DONE)).withProvider(GOOGLE, {
+        password: true,
+        passkey: false,
+      }).document;
+      const moved = withStep(before, "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "passkey" },
+          },
+        };
+      });
+
+      const { document } = new SsoGenerator(aFlow(moved)).withProvider(ACME, BOTH_METHODS);
+
+      expect(stepsIn(document)["sso-conflict"]?.sso_providers).toEqual([GOOGLE, ACME]);
+    });
+  });
+
   describe("with a password-passkey flow whose registration was removed", () => {
     it("routes a provider sign-in to the passkey step", () => {
       const retargeted = withStep(PASSWORD_PASSKEY, "register", (step) => {
