@@ -254,6 +254,8 @@ type userService struct {
 	// tokenProjectID is the project whose people hold personal access
 	// tokens (ADR 095 §1). A password set there ends them; empty ends none.
 	tokenProjectID string
+	// now is the service clock, which decides how recent a sign-in is.
+	now func() time.Time
 }
 
 // UserServiceOption configures what NewUserService builds.
@@ -290,6 +292,7 @@ func NewUserService(
 		passwords:    passwords,
 		refs:         refs,
 		builtinBases: builtinBases,
+		now:          time.Now,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -1257,6 +1260,7 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		UserID:        userID,
 		SessionID:     input.Self.SessionID(),
 		FirstPassword: verifiedPasswordID == "",
+		Now:           s.now(),
 	}
 	others := &endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()}
 	return s.ApplyActions(ctx, session, set, others)
@@ -1869,6 +1873,8 @@ type ownSessionForPasswordAction struct {
 	UserID        string
 	SessionID     string
 	FirstPassword bool
+	// Now is the time the sign-in recency is judged at.
+	Now time.Time
 }
 
 // Prepare implements [UserAction]; there is nothing to do outside the
@@ -1887,7 +1893,7 @@ func (a *ownSessionForPasswordAction) Apply(ctx context.Context, stmts AllStatem
 		return signInReadFault(err, "failed to lock the user's sign-in methods")
 	}
 	if a.FirstPassword {
-		return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID)
+		return requireRecentSignIn(ctx, stmts, a.ProjectID, a.UserID, a.SessionID, a.Now)
 	}
 	session, err := stmts.GetSessionByID(ctx, a.ProjectID, a.SessionID)
 	if errors.Is(err, domain.ErrSessionNotFound()) {

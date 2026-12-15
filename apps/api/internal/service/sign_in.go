@@ -56,9 +56,9 @@ func signInShortfall(ctx context.Context, stmts AllStatements, projectID, userID
 // requireRecentSignIn refuses a change to a person's own account unless the
 // session that asks signed in recently, and with their current password: a
 // session someone else got hold of has no recent sign-in, so a stolen cookie
-// cannot change how the person signs in.
-func requireRecentSignIn(ctx context.Context, stmts AllStatements, projectID, userID, sessionID string) error {
-	reason, err := signInShortfall(ctx, stmts, projectID, userID, sessionID, true, time.Now())
+// cannot change how the person signs in. now is the service clock.
+func requireRecentSignIn(ctx context.Context, stmts AllStatements, projectID, userID, sessionID string, now time.Time) error {
+	reason, err := signInShortfall(ctx, stmts, projectID, userID, sessionID, true, now)
 	if err != nil {
 		return err
 	}

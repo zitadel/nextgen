@@ -130,17 +130,35 @@ func TestRequireRecentSignIn(t *testing.T) {
 	t.Parallel()
 
 	owner := "user_1"
-	stale := time.Now().Add(-domain.PersonalAccessTokenSignInWindow - time.Minute)
+	signedInAt := time.Date(2026, time.December, 15, 14, 0, 0, 0, time.UTC)
 	stmts := fakeShortfallStatements{
 		session: &domain.Session{
 			ID:        "sess_1",
 			ProjectID: "proj_1",
 			UserID:    &owner,
-			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(stale)},
+			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(signedInAt)},
 		},
-		password: &domain.UserPassword{ID: "pw_1", CreatedAt: stale.Add(-time.Hour)},
+		password: &domain.UserPassword{ID: "pw_1", CreatedAt: signedInAt.Add(-time.Hour)},
 	}
 
-	err := requireRecentSignIn(t.Context(), stmts, "proj_1", owner, "sess_1")
-	assert.ErrorIs(t, err, domain.ErrUserSignInRequired())
+	tests := []struct {
+		name    string
+		elapsed time.Duration
+		refused bool
+	}{
+		{name: "14:59 after the sign-in holds", elapsed: 14*time.Minute + 59*time.Second},
+		{name: "15:00 after the sign-in still holds, the window is inclusive", elapsed: domain.PersonalAccessTokenSignInWindow},
+		{name: "15:01 after the sign-in is refused", elapsed: domain.PersonalAccessTokenSignInWindow + time.Second, refused: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := requireRecentSignIn(t.Context(), stmts, "proj_1", owner, "sess_1", signedInAt.Add(tt.elapsed))
+			if tt.refused {
+				assert.ErrorIs(t, err, domain.ErrUserSignInRequired())
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
