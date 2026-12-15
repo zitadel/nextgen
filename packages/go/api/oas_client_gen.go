@@ -928,11 +928,9 @@ type Invoker interface {
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 	// none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
-	// deployment that serves the request, turns password sign-in on; a UI hides its password section when
-	// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
-	// in front of the app forwards. A request with neither reads the project's newest primary deployment.
-	// A project with no primary deployment reads it as `true`. An origin with nothing deployed to it is
-	// refused with `rel.not_deployed`.
+	// project's newest primary deployment, turns password sign-in on; a UI hides its password section when
+	// it is `false`. The `Origin` the request sends does not pick the deployment. A project with no
+	// primary deployment reads it as `true`.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -2237,9 +2235,9 @@ type Invoker interface {
 	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
 	// A refusal answers `user.password_policy_violation`.
 	//
-	// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
-	// the request is refused with `user.password_disabled` before the current password is checked and
-	// nothing changes.
+	// When the user's schema turns password sign-in off in the project's newest primary deployment, the
+	// request is refused with `user.password_disabled` before the current password is checked and nothing
+	// changes.
 	//
 	// Setting it emits `auth.factor.password.set`. For a person of the platform project, whose people hold
 	// personal access tokens, it also ends their personal access tokens, as `setUserPassword`
@@ -2259,7 +2257,8 @@ type Invoker interface {
 	// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 	// `GET /sessions/me/csrf` returns.
 	//
-	// The policy is the one in the release that serves the caller's `Origin`.
+	// The policy is the one in the project's newest primary deployment. A project with no primary
+	// deployment refuses the change with `rel.no_default`.
 	//
 	// The root account is managed by configuration only, so the request is refused with
 	// `user.root_protected`, whoever asks.
@@ -9482,11 +9481,9 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned. `enabled` says whether the user's schema, in the
-// deployment that serves the request, turns password sign-in on; a UI hides its password section when
-// it is `false`. The request is served the deployment of the `Origin` it sends, or of the host a proxy
-// in front of the app forwards. A request with neither reads the project's newest primary deployment.
-// A project with no primary deployment reads it as `true`. An origin with nothing deployed to it is
-// refused with `rel.not_deployed`.
+// project's newest primary deployment, turns password sign-in on; a UI hides its password section when
+// it is `false`. The `Origin` the request sends does not pick the deployment. A project with no
+// primary deployment reads it as `true`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -23209,9 +23206,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // because the user sets their own, the policy's `history_depth` also refuses a recently used password.
 // A refusal answers `user.password_policy_violation`.
 //
-// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
-// the request is refused with `user.password_disabled` before the current password is checked and
-// nothing changes.
+// When the user's schema turns password sign-in off in the project's newest primary deployment, the
+// request is refused with `user.password_disabled` before the current password is checked and nothing
+// changes.
 //
 // Setting it emits `auth.factor.password.set`. For a person of the platform project, whose people hold
 // personal access tokens, it also ends their personal access tokens, as `setUserPassword`
@@ -23231,7 +23228,8 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
 // `GET /sessions/me/csrf` returns.
 //
-// The policy is the one in the release that serves the caller's `Origin`.
+// The policy is the one in the project's newest primary deployment. A project with no primary
+// deployment refuses the change with `rel.no_default`.
 //
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.

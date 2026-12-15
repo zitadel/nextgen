@@ -45441,9 +45441,8 @@ func (*GetLiveOK) getLiveRes() {}
 // GetMyPasswordStateConflict represents sum type.
 type GetMyPasswordStateConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           GetMyPasswordStateConflictType
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
+	Type       GetMyPasswordStateConflictType
+	RelRevoked RelRevoked
 }
 
 // GetMyPasswordStateConflictType is oneOf type of GetMyPasswordStateConflict.
@@ -45451,39 +45450,12 @@ type GetMyPasswordStateConflictType string
 
 // Possible values for GetMyPasswordStateConflictType.
 const (
-	RelNotDeployedGetMyPasswordStateConflict GetMyPasswordStateConflictType = "rel.not_deployed"
-	RelRevokedGetMyPasswordStateConflict     GetMyPasswordStateConflictType = "rel.revoked"
+	RelRevokedGetMyPasswordStateConflict GetMyPasswordStateConflictType = "rel.revoked"
 )
-
-// IsRelNotDeployed reports whether GetMyPasswordStateConflict is RelNotDeployed.
-func (s GetMyPasswordStateConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedGetMyPasswordStateConflict
-}
 
 // IsRelRevoked reports whether GetMyPasswordStateConflict is RelRevoked.
 func (s GetMyPasswordStateConflict) IsRelRevoked() bool {
 	return s.Type == RelRevokedGetMyPasswordStateConflict
-}
-
-// SetRelNotDeployed sets GetMyPasswordStateConflict to RelNotDeployed.
-func (s *GetMyPasswordStateConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedGetMyPasswordStateConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if GetMyPasswordStateConflict is RelNotDeployed.
-func (s GetMyPasswordStateConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedGetMyPasswordStateConflict returns new GetMyPasswordStateConflict from RelNotDeployed.
-func NewRelNotDeployedGetMyPasswordStateConflict(v RelNotDeployed) GetMyPasswordStateConflict {
-	var s GetMyPasswordStateConflict
-	s.SetRelNotDeployed(v)
-	return s
 }
 
 // SetRelRevoked sets GetMyPasswordStateConflict to RelRevoked.
@@ -45514,8 +45486,6 @@ type GetMyPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyPasswordStateForbiddenType
 	AuthScopeInsufficient AuthScopeInsufficient
-	ProjOriginNotAllowed  ProjOriginNotAllowed
-	ProjPreviewNotLive    ProjPreviewNotLive
 	SessProjectMismatch   SessProjectMismatch
 }
 
@@ -45525,24 +45495,12 @@ type GetMyPasswordStateForbiddenType string
 // Possible values for GetMyPasswordStateForbiddenType.
 const (
 	AuthScopeInsufficientGetMyPasswordStateForbidden GetMyPasswordStateForbiddenType = "auth.scope_insufficient"
-	ProjOriginNotAllowedGetMyPasswordStateForbidden  GetMyPasswordStateForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveGetMyPasswordStateForbidden    GetMyPasswordStateForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchGetMyPasswordStateForbidden   GetMyPasswordStateForbiddenType = "sess.project_mismatch"
 )
 
 // IsAuthScopeInsufficient reports whether GetMyPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetMyPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetMyPasswordStateForbidden
-}
-
-// IsProjOriginNotAllowed reports whether GetMyPasswordStateForbidden is ProjOriginNotAllowed.
-func (s GetMyPasswordStateForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedGetMyPasswordStateForbidden
-}
-
-// IsProjPreviewNotLive reports whether GetMyPasswordStateForbidden is ProjPreviewNotLive.
-func (s GetMyPasswordStateForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveGetMyPasswordStateForbidden
 }
 
 // IsSessProjectMismatch reports whether GetMyPasswordStateForbidden is SessProjectMismatch.
@@ -45568,48 +45526,6 @@ func (s GetMyPasswordStateForbidden) GetAuthScopeInsufficient() (v AuthScopeInsu
 func NewAuthScopeInsufficientGetMyPasswordStateForbidden(v AuthScopeInsufficient) GetMyPasswordStateForbidden {
 	var s GetMyPasswordStateForbidden
 	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets GetMyPasswordStateForbidden to ProjOriginNotAllowed.
-func (s *GetMyPasswordStateForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedGetMyPasswordStateForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if GetMyPasswordStateForbidden is ProjOriginNotAllowed.
-func (s GetMyPasswordStateForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedGetMyPasswordStateForbidden returns new GetMyPasswordStateForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedGetMyPasswordStateForbidden(v ProjOriginNotAllowed) GetMyPasswordStateForbidden {
-	var s GetMyPasswordStateForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets GetMyPasswordStateForbidden to ProjPreviewNotLive.
-func (s *GetMyPasswordStateForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveGetMyPasswordStateForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if GetMyPasswordStateForbidden is ProjPreviewNotLive.
-func (s GetMyPasswordStateForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveGetMyPasswordStateForbidden returns new GetMyPasswordStateForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveGetMyPasswordStateForbidden(v ProjPreviewNotLive) GetMyPasswordStateForbidden {
-	var s GetMyPasswordStateForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 
@@ -115460,11 +115376,10 @@ func (*UpdateMyPasswordBadRequest) updateMyPasswordRes() {}
 // UpdateMyPasswordConflict represents sum type.
 type UpdateMyPasswordConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           UpdateMyPasswordConflictType
-	RelNoDefault   RelNoDefault
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
-	UserConflict   UserConflict
+	Type         UpdateMyPasswordConflictType
+	RelNoDefault RelNoDefault
+	RelRevoked   RelRevoked
+	UserConflict UserConflict
 }
 
 // UpdateMyPasswordConflictType is oneOf type of UpdateMyPasswordConflict.
@@ -115472,20 +115387,14 @@ type UpdateMyPasswordConflictType string
 
 // Possible values for UpdateMyPasswordConflictType.
 const (
-	RelNoDefaultUpdateMyPasswordConflict   UpdateMyPasswordConflictType = "rel.no_default"
-	RelNotDeployedUpdateMyPasswordConflict UpdateMyPasswordConflictType = "rel.not_deployed"
-	RelRevokedUpdateMyPasswordConflict     UpdateMyPasswordConflictType = "rel.revoked"
-	UserConflictUpdateMyPasswordConflict   UpdateMyPasswordConflictType = "user.conflict"
+	RelNoDefaultUpdateMyPasswordConflict UpdateMyPasswordConflictType = "rel.no_default"
+	RelRevokedUpdateMyPasswordConflict   UpdateMyPasswordConflictType = "rel.revoked"
+	UserConflictUpdateMyPasswordConflict UpdateMyPasswordConflictType = "user.conflict"
 )
 
 // IsRelNoDefault reports whether UpdateMyPasswordConflict is RelNoDefault.
 func (s UpdateMyPasswordConflict) IsRelNoDefault() bool {
 	return s.Type == RelNoDefaultUpdateMyPasswordConflict
-}
-
-// IsRelNotDeployed reports whether UpdateMyPasswordConflict is RelNotDeployed.
-func (s UpdateMyPasswordConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedUpdateMyPasswordConflict
 }
 
 // IsRelRevoked reports whether UpdateMyPasswordConflict is RelRevoked.
@@ -115516,27 +115425,6 @@ func (s UpdateMyPasswordConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
 func NewRelNoDefaultUpdateMyPasswordConflict(v RelNoDefault) UpdateMyPasswordConflict {
 	var s UpdateMyPasswordConflict
 	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets UpdateMyPasswordConflict to RelNotDeployed.
-func (s *UpdateMyPasswordConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedUpdateMyPasswordConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if UpdateMyPasswordConflict is RelNotDeployed.
-func (s UpdateMyPasswordConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedUpdateMyPasswordConflict returns new UpdateMyPasswordConflict from RelNotDeployed.
-func NewRelNotDeployedUpdateMyPasswordConflict(v RelNotDeployed) UpdateMyPasswordConflict {
-	var s UpdateMyPasswordConflict
-	s.SetRelNotDeployed(v)
 	return s
 }
 
@@ -115589,8 +115477,6 @@ type UpdateMyPasswordForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 UpdateMyPasswordForbiddenType
 	AuthCsrfInvalid      AuthCsrfInvalid
-	ProjOriginNotAllowed ProjOriginNotAllowed
-	ProjPreviewNotLive   ProjPreviewNotLive
 	SessProjectMismatch  SessProjectMismatch
 	UserPasswordDisabled UserPasswordDisabled
 	UserRootProtected    UserRootProtected
@@ -115603,8 +115489,6 @@ type UpdateMyPasswordForbiddenType string
 // Possible values for UpdateMyPasswordForbiddenType.
 const (
 	AuthCsrfInvalidUpdateMyPasswordForbidden      UpdateMyPasswordForbiddenType = "auth.csrf_invalid"
-	ProjOriginNotAllowedUpdateMyPasswordForbidden UpdateMyPasswordForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveUpdateMyPasswordForbidden   UpdateMyPasswordForbiddenType = "proj.preview_not_live"
 	SessProjectMismatchUpdateMyPasswordForbidden  UpdateMyPasswordForbiddenType = "sess.project_mismatch"
 	UserPasswordDisabledUpdateMyPasswordForbidden UpdateMyPasswordForbiddenType = "user.password_disabled"
 	UserRootProtectedUpdateMyPasswordForbidden    UpdateMyPasswordForbiddenType = "user.root_protected"
@@ -115614,16 +115498,6 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateMyPasswordForbidden is AuthCsrfInvalid.
 func (s UpdateMyPasswordForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateMyPasswordForbidden
-}
-
-// IsProjOriginNotAllowed reports whether UpdateMyPasswordForbidden is ProjOriginNotAllowed.
-func (s UpdateMyPasswordForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedUpdateMyPasswordForbidden
-}
-
-// IsProjPreviewNotLive reports whether UpdateMyPasswordForbidden is ProjPreviewNotLive.
-func (s UpdateMyPasswordForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveUpdateMyPasswordForbidden
 }
 
 // IsSessProjectMismatch reports whether UpdateMyPasswordForbidden is SessProjectMismatch.
@@ -115664,48 +115538,6 @@ func (s UpdateMyPasswordForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidUpdateMyPasswordForbidden(v AuthCsrfInvalid) UpdateMyPasswordForbidden {
 	var s UpdateMyPasswordForbidden
 	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets UpdateMyPasswordForbidden to ProjOriginNotAllowed.
-func (s *UpdateMyPasswordForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedUpdateMyPasswordForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if UpdateMyPasswordForbidden is ProjOriginNotAllowed.
-func (s UpdateMyPasswordForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedUpdateMyPasswordForbidden returns new UpdateMyPasswordForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedUpdateMyPasswordForbidden(v ProjOriginNotAllowed) UpdateMyPasswordForbidden {
-	var s UpdateMyPasswordForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets UpdateMyPasswordForbidden to ProjPreviewNotLive.
-func (s *UpdateMyPasswordForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveUpdateMyPasswordForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if UpdateMyPasswordForbidden is ProjPreviewNotLive.
-func (s UpdateMyPasswordForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveUpdateMyPasswordForbidden returns new UpdateMyPasswordForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveUpdateMyPasswordForbidden(v ProjPreviewNotLive) UpdateMyPasswordForbidden {
-	var s UpdateMyPasswordForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 

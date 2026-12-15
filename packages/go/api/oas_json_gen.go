@@ -83431,22 +83431,6 @@ func (s GetMyPasswordStateConflict) Encode(e *jx.Encoder) {
 
 func (s GetMyPasswordStateConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case RelNotDeployedGetMyPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.not_deployed")
-		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case RelRevokedGetMyPasswordStateConflict:
 		e.FieldStart("code")
 		e.Str("rel.revoked")
@@ -83489,9 +83473,6 @@ func (s *GetMyPasswordStateConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedGetMyPasswordStateConflict
-					found = true
 				case "rel.revoked":
 					s.Type = RelRevokedGetMyPasswordStateConflict
 					found = true
@@ -83509,10 +83490,6 @@ func (s *GetMyPasswordStateConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case RelNotDeployedGetMyPasswordStateConflict:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
-			return err
-		}
 	case RelRevokedGetMyPasswordStateConflict:
 		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
@@ -83550,38 +83527,6 @@ func (s GetMyPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjOriginNotAllowedGetMyPasswordStateForbidden:
-		e.FieldStart("code")
-		e.Str("proj.origin_not_allowed")
-		{
-			s := s.ProjOriginNotAllowed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPreviewNotLiveGetMyPasswordStateForbidden:
-		e.FieldStart("code")
-		e.Str("proj.preview_not_live")
-		{
-			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -83638,12 +83583,6 @@ func (s *GetMyPasswordStateForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetMyPasswordStateForbidden
 					found = true
-				case "proj.origin_not_allowed":
-					s.Type = ProjOriginNotAllowedGetMyPasswordStateForbidden
-					found = true
-				case "proj.preview_not_live":
-					s.Type = ProjPreviewNotLiveGetMyPasswordStateForbidden
-					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchGetMyPasswordStateForbidden
 					found = true
@@ -83663,14 +83602,6 @@ func (s *GetMyPasswordStateForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthScopeInsufficientGetMyPasswordStateForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
-	case ProjOriginNotAllowedGetMyPasswordStateForbidden:
-		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
-			return err
-		}
-	case ProjPreviewNotLiveGetMyPasswordStateForbidden:
-		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchGetMyPasswordStateForbidden:
@@ -184356,22 +184287,6 @@ func (s UpdateMyPasswordConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNotDeployedUpdateMyPasswordConflict:
-		e.FieldStart("code")
-		e.Str("rel.not_deployed")
-		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case RelRevokedUpdateMyPasswordConflict:
 		e.FieldStart("code")
 		e.Str("rel.revoked")
@@ -184433,9 +184348,6 @@ func (s *UpdateMyPasswordConflict) Decode(d *jx.Decoder) error {
 				case "rel.no_default":
 					s.Type = RelNoDefaultUpdateMyPasswordConflict
 					found = true
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedUpdateMyPasswordConflict
-					found = true
 				case "rel.revoked":
 					s.Type = RelRevokedUpdateMyPasswordConflict
 					found = true
@@ -184458,10 +184370,6 @@ func (s *UpdateMyPasswordConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case RelNoDefaultUpdateMyPasswordConflict:
 		if err := s.RelNoDefault.Decode(d); err != nil {
-			return err
-		}
-	case RelNotDeployedUpdateMyPasswordConflict:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
 			return err
 		}
 	case RelRevokedUpdateMyPasswordConflict:
@@ -184505,38 +184413,6 @@ func (s UpdateMyPasswordForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.csrf_invalid")
 		{
 			s := s.AuthCsrfInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjOriginNotAllowedUpdateMyPasswordForbidden:
-		e.FieldStart("code")
-		e.Str("proj.origin_not_allowed")
-		{
-			s := s.ProjOriginNotAllowed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPreviewNotLiveUpdateMyPasswordForbidden:
-		e.FieldStart("code")
-		e.Str("proj.preview_not_live")
-		{
-			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -184641,12 +184517,6 @@ func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateMyPasswordForbidden
 					found = true
-				case "proj.origin_not_allowed":
-					s.Type = ProjOriginNotAllowedUpdateMyPasswordForbidden
-					found = true
-				case "proj.preview_not_live":
-					s.Type = ProjPreviewNotLiveUpdateMyPasswordForbidden
-					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchUpdateMyPasswordForbidden
 					found = true
@@ -184675,14 +184545,6 @@ func (s *UpdateMyPasswordForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateMyPasswordForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
-			return err
-		}
-	case ProjOriginNotAllowedUpdateMyPasswordForbidden:
-		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
-			return err
-		}
-	case ProjPreviewNotLiveUpdateMyPasswordForbidden:
-		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchUpdateMyPasswordForbidden:

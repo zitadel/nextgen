@@ -370,8 +370,8 @@ type GetMyPasswordStateParams struct {
 	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
 	// its cookie.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
-	// Standard browser `Origin` header. Selects the deployment whose schema says if password sign-in is
-	// on. Browsers send it on cross-origin requests.
+	// Standard browser `Origin` header. Accepted for compatibility; it does not select the deployment,
+	// which is the project's newest primary deployment.
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
@@ -1341,8 +1341,8 @@ type UpdateMyPasswordParams struct {
 	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
 	// its cookie.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
-	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
-	// send it automatically.
+	// Standard browser `Origin` header. Accepted for compatibility; it does not select the deployment,
+	// which is the project's newest primary deployment.
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
