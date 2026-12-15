@@ -672,7 +672,7 @@ func TestASignInWrittenWithItsPasswordCreatesAPersonalAccessToken(t *testing.T) 
 			return err
 		}
 		for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {
-			if _, err := tx.Statements().SetAuthAttemptFactor(ctx, platform.ID, attempt.ID, factor); err != nil {
+			if _, err := tx.Statements().SetAuthAttemptFactor(ctx, platform.ID, attempt.ID, factor, userID); err != nil {
 				return err
 			}
 		}
