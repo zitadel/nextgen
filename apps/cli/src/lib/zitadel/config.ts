@@ -35,7 +35,6 @@ import { APPLICATION_RULES } from "@/lib/zitadel/rules/applications";
 import { CONTRACT_RULES } from "@/lib/zitadel/rules/contracts";
 import { ENVIRONMENT_RULES } from "@/lib/zitadel/rules/environment";
 import { FLOW_RULES } from "@/lib/zitadel/rules/flows";
-import { MfaRoutes } from "@/lib/zitadel/rules/mfa-routes";
 import { SSO_RULES } from "@/lib/zitadel/rules/sso";
 import type { Issue, ValidationContext } from "@/lib/zitadel/rules/types";
 import { Schemas } from "@/lib/zitadel/resources/schemas";
@@ -788,15 +787,6 @@ export class ZitadelConfig {
     return this.read.filter((file) => {
       return !held.has(file.path);
     });
-  }
-
-  /**
-   * The sign-in routes that check no passkey while `mfa_enabled` is required.
-   *
-   * @returns One warning per flow that has such a route.
-   */
-  get mfaWarnings(): readonly string[] {
-    return new MfaRoutes(this).warnings;
   }
 
   /**

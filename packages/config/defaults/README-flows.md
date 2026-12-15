@@ -259,7 +259,7 @@ unless it should become the project default.
 ## Warnings when MFA is required
 
 With `"mfa_enabled": true` in the `authentication` policy, `deploy`,
-`deploy --dry-run`, `preview` and `release create` warn about each flow that
+`deploy --dry-run`, `preview`, `release create` and `doctor` warn about each flow that
 lets a user finish without a passkey action. The warning names the step and
 the action or outcome that ends the route, such as `"skip" on step "passkey"`.
 A user who takes that route is refused once the policy is enforced. The

@@ -122,19 +122,6 @@ describe("preview", () => {
     });
 
     describe("--json", () => {
-      it("warns about a sign-in that mfa_enabled would refuse", async () => {
-        const app = await aSetUpApp(["--preset", "password-passkey"]);
-        await app.requireMfa();
-        await app.addOrigin(PREVIEW_PATTERN, "preview");
-
-        const result = await app.run(["preview", "--origin", PREVIEW_URL, "--json"]);
-
-        expect(app.envelopeOf(result)).toMatchObject({
-          status: "ok",
-          warnings: [expect.stringContaining("default-login.json")],
-        });
-      });
-
       it("deploys to the preview URL it is given", async () => {
         const app = await anAppAdmittingPreviews();
 

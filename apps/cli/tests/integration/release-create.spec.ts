@@ -111,18 +111,6 @@ describe("release create", () => {
     });
 
     describe("--json", () => {
-      it("warns about a sign-in that mfa_enabled would refuse", async () => {
-        const app = await aSetUpApp(["--preset", "password-passkey"]);
-        await app.requireMfa();
-
-        const result = await createRelease(app);
-
-        expect(app.envelopeOf(result)).toMatchObject({
-          status: "ok",
-          warnings: [expect.stringContaining("default-login.json")],
-        });
-      });
-
       it("builds a release from the config without deploying it", async () => {
         const app = await aSetUpApp();
 

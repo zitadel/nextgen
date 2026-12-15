@@ -1,6 +1,5 @@
 import { basename } from "node:path";
 
-import { AUTHENTICATION_POLICY_NAME } from "@/lib/zitadel/resources/policies/types";
 import type { BrokenFile } from "@/lib/zitadel/resources/broken";
 import { Change } from "@/lib/zitadel/change";
 import { Collection } from "@/lib/zitadel/resources/collection";
@@ -88,21 +87,6 @@ export class Policies extends Collection<Policy> {
       return policy;
     }
     return undefined;
-  }
-
-  /**
-   * Whether the authentication policy requires more than one factor.
-   *
-   * @returns True when it sets `mfa_enabled`.
-   */
-  get requiresMfa(): boolean {
-    return this.all.some((policy) => {
-      return (
-        policy.name === AUTHENTICATION_POLICY_NAME &&
-        "mfa_enabled" in policy.config &&
-        policy.config.mfa_enabled === true
-      );
-    });
   }
 
   /**

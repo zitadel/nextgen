@@ -46,15 +46,6 @@ export class Step {
   }
 
   /**
-   * Whether the flow ends at the step.
-   *
-   * @returns True when it declares `complete`.
-   */
-  get isTerminal(): boolean {
-    return this.value.complete !== undefined;
-  }
-
-  /**
    * The providers `sso_providers` lists.
    *
    * @returns The slugs, in order; none when the step lists none.
@@ -97,15 +88,6 @@ export class Step {
    */
   get createsUserFromSso(): boolean {
     return this.value.on_success === "create_user_with_sso";
-  }
-
-  /**
-   * Whether leaving this step creates the user, from a form or a provider.
-   *
-   * @returns True when `on_success` creates one.
-   */
-  get createsUser(): boolean {
-    return this.value.on_success === "create_user" || this.createsUserFromSso;
   }
 
   /**

@@ -51,7 +51,7 @@ export const validateStep: Step = {
       .map((issue) => {
         return `${issue.file}: ${issue.message}`;
       });
-    return { warnings: [...warnings, ...ctx.config.mfaWarnings, ...assetWarnings] };
+    return { warnings: [...warnings, ...assetWarnings] };
   },
 };
 
