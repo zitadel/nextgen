@@ -395,22 +395,17 @@ func VerifyPasskeyRegistration(challenge *PasskeyRegistrationChallenge, attestat
 	}, nil
 }
 
-// PasskeyNameMaxLength is the longest name a passkey can be renamed to, in
-// characters. Registration does not apply it.
-const PasskeyNameMaxLength = 64
-
-// NormalizePasskeyName is the rule of a passkey rename: the name
-// without its surrounding spaces, which is 1 to [PasskeyNameMaxLength]
-// characters long. A blank name, a longer one, or one with a control character
-// is refused.
+// NormalizePasskeyName is the rule of a passkey rename: the name without its
+// surrounding spaces. As at registration, its length has no limit. A blank name,
+// or one with a control character, is refused.
 //
 // @param name the name as the caller sent it.
-// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank, too
-// long or holds a control character.
+// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank or
+// holds a control character.
 func NormalizePasskeyName(name string) (string, error) {
 	trimmed := strings.TrimSpace(name)
-	if trimmed == "" || utf8.RuneCountInString(trimmed) > PasskeyNameMaxLength {
-		return "", ErrRequestInvalid().WithMessage("The passkey name must be 1 to 64 characters, not blank.")
+	if trimmed == "" {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not be blank.")
 	}
 	if !utf8.ValidString(trimmed) || strings.ContainsFunc(trimmed, unicode.IsControl) {
 		return "", ErrRequestInvalid().WithMessage("The passkey name must not contain control characters.")
