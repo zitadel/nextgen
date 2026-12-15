@@ -1088,6 +1088,21 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   the provider, `data.next_actions` says to delete the file before deploying
   and to `variable rm` its variables once that deploy is live, in that order.
 
+In a flow from the `password-passkey` preset, `sso enable` sends a provider
+sign-in to a passkey step, because a provider alone is one factor:
+
+| The user | Step and outcome | Goes to |
+| --- | --- | --- |
+| Signs in with the provider | `sso_authenticated` on `identifier`, `password`, `register` and `sso-conflict` | `passkey` |
+| Matched an existing account and entered its password | `submit` on `sso-conflict` | `passkey` |
+| Is new and completed `register-sso` | `submit` on `register-sso` | `register-passkey` |
+| Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
+
+The `passkey` action on `identifier` stays on `done`. Any other flow, and a
+flow whose provider sign-ins already end on `done` with none on `passkey`,
+ends every provider sign-in on `done`. In a flow with a `passkey` step, a
+warning in `data.notices` names each route that still ends without it.
+
 Every `auth-method` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept
 or still needs doing, such as the files `sso disable` keeps. The text output
@@ -1260,6 +1275,12 @@ is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
+With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
+`release create` add a `warnings` entry, and `doctor` reports one, per flow with
+a transition that ends it without a passkey action, naming each such step and
+action or outcome. The command still succeeds. Only that last transition is
+checked, so an earlier passkey still counts: a user who has not used one by then
+is refused once the policy is enforced.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables

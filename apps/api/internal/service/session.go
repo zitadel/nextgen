@@ -96,14 +96,13 @@ func (s *sessionService) Create(ctx context.Context, input CreateSessionInput) (
 		if err := tx.Statements().CreateSession(ctx, session); err != nil {
 			return err
 		}
-		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
-			return err
-		}
+		specs := make([]audit.EmitSpec, 0, 2)
+		specs = append(specs, sessionEstablishedSpec(session))
 		// CreateSession mints a session token; emit the peer when TokenID is set.
 		if session.TokenID != "" {
-			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "")
+			specs = append(specs, authTokenIssuedSpec(session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""))
 		}
-		return nil
+		return audit.EmitBatch(ctx, tx.Statements(), specs...)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -136,9 +135,10 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		// them alike.
 		audit.BindFlow(ctx, session.FlowID)
 		audit.JoinCorrelation(ctx, session.CorrelationID)
+		specs := make([]audit.EmitSpec, 0, 3)
 		if revokedTokenID != "" {
 			sid := session.ID
-			if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			specs = append(specs, audit.EmitSpec{
 				Type:       domain.EventTypeAuthTokenRevoked,
 				Category:   domain.EventCategoryAuth,
 				ProjectID:  session.ProjectID,
@@ -147,20 +147,14 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 				UserID:     stringValue(session.UserID),
 				SessionID:  &sid,
 				Payload:    domain.AuthTokenRevokedPayload{},
-			}); err != nil {
-				return err
-			}
+			})
 		}
-		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
-			return err
-		}
+		specs = append(specs, sessionEstablishedSpec(session))
 		if session.TokenID != "" {
 			// Session mint uses empty scopes today; pass through honestly.
-			if err := emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""); err != nil {
-				return err
-			}
+			specs = append(specs, authTokenIssuedSpec(session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""))
 		}
-		return nil
+		return audit.EmitBatch(ctx, tx.Statements(), specs...)
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrSessionExchangeConflict()) || errors.Is(err, domain.ErrSessionInvalidHandoffToken()) {
@@ -486,13 +480,13 @@ func emitSessionEnded(ctx context.Context, stmts AllStatements, projectID, userI
 	})
 }
 
-func emitSessionEstablished(ctx context.Context, stmts EventStatements, session *domain.Session) error {
+func sessionEstablishedSpec(session *domain.Session) audit.EmitSpec {
 	payload := domain.SessionEstablishedPayload{}
 	if session.UserID != nil {
 		payload.UserID = *session.UserID
 	}
 	sid := session.ID
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	return audit.EmitSpec{
 		Type:       domain.EventTypeSessionEstablished,
 		Category:   domain.EventCategorySession,
 		ProjectID:  session.ProjectID,
@@ -501,13 +495,13 @@ func emitSessionEstablished(ctx context.Context, stmts EventStatements, session 
 		UserID:     payload.UserID,
 		SessionID:  &sid,
 		Payload:    payload,
-	})
+	}
 }
 
 // The minted token is the event's entity; token_id stays the credential the
 // request presented, if any. clientID is the client that redeemed an
 // authorization code, or empty.
-func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) error {
+func authTokenIssuedSpec(projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) audit.EmitSpec {
 	spec := audit.EmitSpec{
 		Type:       domain.EventTypeAuthTokenIssued,
 		Category:   domain.EventCategoryAuth,
@@ -524,7 +518,11 @@ func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, 
 		actorType := domain.EventActorTypeHuman
 		spec.ActorType = &actorType
 	}
-	return audit.Emit(ctx, stmts, spec)
+	return spec
+}
+
+func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) error {
+	return audit.Emit(ctx, stmts, authTokenIssuedSpec(projectID, tokenID, sessionID, userID, scopes, clientID))
 }
 
 // stringValue is what p points to; empty for nil.
