@@ -65,7 +65,7 @@ func TestListSchemasPagination(t *testing.T) {
 	}
 
 	// The whole result fits in one page, so no cursor is emitted.
-	full := listSchemas(t, api.ListSchemasParams{})
+	full := listSchemas(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID)})
 	require.Len(t, full.Schemas, 3)
 	assert.False(t, full.NextPageToken.IsSet(), "the whole result fits in one page")
 	wantIDs := make([]string, 0, len(full.Schemas))
@@ -80,6 +80,7 @@ func TestListSchemasPagination(t *testing.T) {
 	var pageToken api.OptPageToken
 	for range len(wantIDs) {
 		page := listSchemas(t, api.ListSchemasParams{
+			ProjectID: api.ProjectID(project.ID),
 			Limit:     api.NewOptLimit(1),
 			PageToken: pageToken,
 		})
@@ -193,10 +194,11 @@ func TestListSchemasRevisions(t *testing.T) {
 	latestParam := api.NewOptListSchemasRevisions(api.ListSchemasRevisionsLatest)
 
 	t.Run("all is the default and keeps every revision", func(t *testing.T) {
-		got := ids(list(t, api.ListSchemasParams{ObjectType: api.NewOptString(consumer)}))
+		got := ids(list(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID), ObjectType: api.NewOptString(consumer)}))
 		assert.Equal(t, []string{consumerV2, consumerV1}, got, "newest first")
 
 		explicit := ids(list(t, api.ListSchemasParams{
+			ProjectID:  api.ProjectID(project.ID),
 			ObjectType: api.NewOptString(consumer),
 			Revisions:  api.NewOptListSchemasRevisions(api.ListSchemasRevisionsAll),
 		}))
@@ -204,7 +206,7 @@ func TestListSchemasRevisions(t *testing.T) {
 	})
 
 	t.Run("latest keeps one revision per object type", func(t *testing.T) {
-		got := ids(list(t, api.ListSchemasParams{Revisions: latestParam}))
+		got := ids(list(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID), Revisions: latestParam}))
 		assert.Contains(t, got, consumerV2)
 		assert.Contains(t, got, businessV1)
 		assert.NotContains(t, got, consumerV1, "a superseded revision is not current")
@@ -215,6 +217,7 @@ func TestListSchemasRevisions(t *testing.T) {
 
 	t.Run("latest narrows to one schema when an object type is given", func(t *testing.T) {
 		got := ids(list(t, api.ListSchemasParams{
+			ProjectID:  api.ProjectID(project.ID),
 			ObjectType: api.NewOptString(consumer),
 			Revisions:  latestParam,
 		}))
@@ -227,6 +230,7 @@ func TestListSchemasRevisions(t *testing.T) {
 		for pages := 0; ; pages++ {
 			require.Less(t, pages, 20, "paging did not terminate")
 			page := list(t, api.ListSchemasParams{
+				ProjectID: api.ProjectID(project.ID),
 				Revisions: latestParam,
 				Limit:     api.NewOptLimit(1),
 				PageToken: pageToken,
@@ -247,7 +251,7 @@ func TestListSchemasRevisions(t *testing.T) {
 	// Both modes sort by the same columns, so the keyset predicate alone cannot
 	// tell that the row set underneath it changed. The token carries the mode.
 	t.Run("a token from the other mode is rejected", func(t *testing.T) {
-		first := list(t, api.ListSchemasParams{Limit: api.NewOptLimit(1)})
+		first := list(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID), Limit: api.NewOptLimit(1)})
 		token, ok := first.NextPageToken.Get()
 		require.True(t, ok, "a full page carries a cursor")
 

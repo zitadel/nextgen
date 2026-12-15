@@ -83,7 +83,7 @@ const NOT_FOUND = () =>
 function stubLookup(answer: () => Response = () => HttpResponse.json(lookup())) {
   const tokens: unknown[] = [];
   server.use(
-    http.post(`${API}/invitations/lookup`, async ({ request }) => {
+    http.post(`${API}/platform/invitations/lookup`, async ({ request }) => {
       tokens.push(((await request.json()) as { token?: unknown }).token);
       return answer();
     }),
@@ -95,7 +95,7 @@ function stubLookup(answer: () => Response = () => HttpResponse.json(lookup())) 
 function stubVerb(verb: "accept" | "reject", answer: () => Response) {
   const tokens: unknown[] = [];
   server.use(
-    http.post(`${API}/invitations/${verb}`, async ({ request }) => {
+    http.post(`${API}/platform/invitations/${verb}`, async ({ request }) => {
       tokens.push(((await request.json()) as { token?: unknown }).token);
       return answer();
     }),
@@ -231,7 +231,7 @@ describe("invitation page", () => {
     let finishAccept: () => void = () => undefined;
     stubVerb("accept", () => NOT_FOUND());
     server.use(
-      http.post(`${API}/invitations/accept`, async () => {
+      http.post(`${API}/platform/invitations/accept`, async () => {
         await new Promise<void>((resolve) => (finishAccept = resolve));
         return NOT_FOUND();
       }),

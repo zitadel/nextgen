@@ -1,6 +1,7 @@
 post:
   operationId: createInvitation
   x-zitadel-cli: invitation create
+  x-zitadel-availability: project
   x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
@@ -36,7 +37,7 @@ post:
         - role_assignment.create
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:
@@ -115,6 +116,7 @@ post:
 get:
   operationId: listInvitations
   x-zitadel-cli: invitation list
+  x-zitadel-availability: project
   summary: List invitations
   description: |
     Lists a project's invitations, newest first, in any status, paginated with
@@ -135,7 +137,7 @@ get:
         - role_assignment.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: status

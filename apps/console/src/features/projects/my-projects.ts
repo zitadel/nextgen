@@ -1,5 +1,4 @@
 import { api } from "@/api/zitadel";
-import { consoleSessionProject } from "@/auth/session";
 import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
@@ -24,7 +23,7 @@ const CUSTOMER_PROJECTS = { exclude_platform: true } as const;
  * person's projects.
  */
 export const listMyProjectsCached = sessionCached(
-  () => api.listMyProjects({ ...CUSTOMER_PROJECTS, ...consoleSessionProject() }),
+  () => api.listMyProjects(CUSTOMER_PROJECTS),
   15_000,
 );
 
@@ -61,7 +60,6 @@ export async function searchMyProjects(nameContains: string, limit: number): Pro
     name_contains: nameContains,
     limit,
     ...CUSTOMER_PROJECTS,
-    ...consoleSessionProject(),
   });
   return page.projects.map(toProjectRef);
 }
@@ -114,7 +112,6 @@ export async function listProjectsPage(q: string | undefined, pageToken?: string
     order: NEWEST_FIRST,
     name_contains: q,
     ...CUSTOMER_PROJECTS,
-    ...consoleSessionProject(),
   });
   return { projects: page.projects, nextPageToken: page.next_page_token ?? undefined, q };
 }

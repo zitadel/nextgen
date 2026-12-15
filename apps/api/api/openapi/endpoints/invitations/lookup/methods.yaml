@@ -1,5 +1,6 @@
 post:
   operationId: lookupInvitation
+  x-zitadel-availability: platform
   x-zitadel-self: true
   x-zitadel-read-only: true
   summary: Look up an invitation by token

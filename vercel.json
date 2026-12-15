@@ -283,7 +283,7 @@
       }
     },
     {
-      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|role_assignments|idps|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
+      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|role_assignments|idps|platform|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
       "destination": {
         "service": "server"
       }

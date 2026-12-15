@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
+import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { CONFIRM_CONTENT, CONFIRM_TITLE } from "@/components/confirm-dialog";
 import { FormError } from "@/components/form-error";
 import { DIALOG_FOOTER } from "@/components/notice-dialog";
@@ -119,6 +120,7 @@ function DeleteUserForm({
   onDeleted: () => void | Promise<void>;
   onClose: () => void;
 }) {
+  const projectId = useRequiredProjectScope();
   const confirmId = useId();
   const [confirmation, setConfirmation] = useState("");
   const confirmed = confirmation === CONFIRM_WORD;
@@ -126,7 +128,7 @@ function DeleteUserForm({
   // Kept open on failure: the operator has already typed the confirmation, and
   // closing would discard both that and the reason it failed.
   const remove = useSubmit(async () => {
-    await api.deleteUser(userId);
+    await api.deleteUser(projectId, userId);
     // Raised before the dialog closes, from the root-mounted toaster, so it
     // outlives this subtree — the caller may navigate away on `onDeleted`.
     toast.success(`${name} deleted`);

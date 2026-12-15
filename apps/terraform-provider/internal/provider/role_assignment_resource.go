@@ -140,11 +140,20 @@ func (r *roleAssignmentResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
+	projectID := r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	assignment, err := successResponse[*api.RoleAssignment](r.data.client.GetRoleAssignment(ctx, api.GetRoleAssignmentParams{
-		ProjectID:        api.ProjectID(state.ProjectID.ValueString()),
+		ProjectID:        api.ProjectID(projectID),
 		RoleAssignmentID: state.ID.ValueString(),
 	}))
-	if gone, err := r.data.objectGone(ctx, state.ProjectID.ValueString(), err); gone {
+	if legacy && isNotFound(err) {
+		resp.Diagnostics.AddError("Cannot read the role assignment", notInAssumedProject(err, projectID).Error())
+		return
+	}
+	if gone, err := r.data.objectGone(ctx, projectID, err); gone {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -173,8 +182,8 @@ func (r *roleAssignmentResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *roleAssignmentResource) Update(context.Context, resource.UpdateRequest, *resource.UpdateResponse) {
-	// Every attribute requires replacement.
+func (r *roleAssignmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	recordPlannedProjectID(ctx, req, resp)
 }
 
 func (r *roleAssignmentResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -184,11 +193,21 @@ func (r *roleAssignmentResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
+	projectID := r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	_, err := successResponse[*api.DeleteRoleAssignmentNoContent](r.data.client.DeleteRoleAssignment(ctx, api.DeleteRoleAssignmentParams{
-		ProjectID:        api.ProjectID(state.ProjectID.ValueString()),
+		ProjectID:        api.ProjectID(projectID),
 		RoleAssignmentID: state.ID.ValueString(),
 	}))
-	if gone, err := r.data.objectGone(ctx, state.ProjectID.ValueString(), err); !gone && err != nil {
+	if legacy && isNotFound(err) {
+		// A state with no project: the assignment may be in another project.
+		resp.Diagnostics.AddError("Cannot delete the role assignment", notInAssumedProject(err, projectID).Error())
+		return
+	}
+	if gone, err := r.data.objectGone(ctx, projectID, err); !gone && err != nil {
 		resp.Diagnostics.AddError("Cannot delete the role assignment", err.Error())
 	}
 }

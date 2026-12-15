@@ -1,6 +1,7 @@
 post:
   operationId: createUser
   x-zitadel-cli: user create
+  x-zitadel-availability: both
   summary: Create a user
   description: |
     Creates a user whose attributes satisfy the user schema named in the request.
@@ -28,7 +29,7 @@ post:
         - user.write
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     # Declared here rather than shared: `team_id` is the team parameter across
     # the API, but what it does is the resource's own business. On a user it is
     # membership, and saying so is the whole point of spelling it out locally.

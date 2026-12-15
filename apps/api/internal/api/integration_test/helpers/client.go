@@ -5,6 +5,7 @@ package helpers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -56,6 +57,19 @@ var _ api.SecuritySource = (*FakeSecuritySource)(nil)
 type ApiClient struct {
 	*api.Client
 	securitySource *FakeSecuritySource
+	// project is the project whose secret the client sends, for a helper
+	// that calls on whatever project its client is bound to.
+	project api.ProjectID
+}
+
+// ProjectID is the project whose secret the client sends: the path a helper
+// names when it calls on its client's own project. It fails the test when the
+// client holds no project's secret, since every project operation names its
+// project in the path.
+func (c *ApiClient) ProjectID(t testing.TB) api.ProjectID {
+	t.Helper()
+	require.NotEmpty(t, c.project, "the client holds no project's secret, so name the project")
+	return c.project
 }
 
 // NewApiClient is a client for the API on the server at origin, under its
@@ -64,9 +78,11 @@ func NewApiClient(
 	origin string,
 ) (*ApiClient, error) {
 	securitySource := &FakeSecuritySource{}
+	// The platform project's operations go to /platform, as api.New's own
+	// client sends them.
 	c, err := api.New(origin, securitySource,
 		//egress:allow integration-test client talking to the server under test
-		api.WithClient(&http.Client{Transport: browserTransport{source: securitySource}}))
+		api.WithClient(api.PlatformClient(&http.Client{Transport: browserTransport{source: securitySource}})))
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +90,13 @@ func NewApiClient(
 		Client:         c,
 		securitySource: securitySource,
 	}, nil
+}
+
+// SetProjectToken sends token, the secret of project, and names project in
+// the paths of the operations a helper calls on its client's own project.
+func (c *ApiClient) SetProjectToken(project api.ProjectID, token string) {
+	c.project = project
+	c.SetToken(token)
 }
 
 func (c *ApiClient) SetToken(token string) {
@@ -104,6 +127,15 @@ type browserTransport struct {
 }
 
 func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	// A call for a harness's platform project goes to its /platform path, as
+	// the console and the CLI send it: the platform is not a project path.
+	if use, ok := PlatformPath(req.URL.EscapedPath()); ok {
+		req = req.Clone(req.Context())
+		req.URL.Path, req.URL.RawPath = use, ""
+		if unescaped, err := url.PathUnescape(use); err == nil && unescaped != use {
+			req.URL.Path, req.URL.RawPath = unescaped, use
+		}
+	}
 	switch req.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 	default:
@@ -153,6 +185,7 @@ func (h *Harness) SetProjectSecretOnApiClient(t testing.TB, client *ApiClient, p
 	t.Helper()
 
 	client.SetToken(h.ProjectSecret(t, project))
+	client.project = api.ProjectID(project.ID)
 }
 
 // SetScopedTokenOnApiClient mints a bearer with exactly the given scopes.
@@ -168,6 +201,7 @@ func (h *Harness) SetScopedTokenOnApiClient(t testing.TB, client *ApiClient, pro
 	require.NoError(t, err)
 
 	client.SetToken(secret)
+	client.project = api.ProjectID(project.ID)
 }
 
 func (h *Harness) SetPreviewSecretOnApiClient(t testing.TB, client *ApiClient, project *domain.Project) {
@@ -178,4 +212,5 @@ func (h *Harness) SetPreviewSecretOnApiClient(t testing.TB, client *ApiClient, p
 	require.NoError(t, err)
 
 	client.SetToken(secret)
+	client.project = api.ProjectID(project.ID)
 }

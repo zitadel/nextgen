@@ -17,6 +17,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = (*teamMembershipResource)(nil)
 	_ resource.ResourceWithImportState = (*teamMembershipResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*teamMembershipResource)(nil)
 )
 
 func newTeamMembershipResource() resource.Resource {
@@ -28,8 +29,9 @@ type teamMembershipResource struct {
 }
 
 type teamMembershipResourceModel struct {
-	TeamID types.String `tfsdk:"team_id"`
-	UserID types.String `tfsdk:"user_id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	TeamID    types.String `tfsdk:"team_id"`
+	UserID    types.String `tfsdk:"user_id"`
 }
 
 func (r *teamMembershipResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -42,6 +44,7 @@ func (r *teamMembershipResource) Schema(_ context.Context, _ resource.SchemaRequ
 			"the team holds. Destroying the membership removes the user from the team and removes their role assignments " +
 			"that are limited to it.",
 		Attributes: map[string]schema.Attribute{
+			"project_id": projectIDAttribute(),
 			"team_id": schema.StringAttribute{
 				MarkdownDescription: "The team.",
 				Required:            true,
@@ -60,16 +63,25 @@ func (r *teamMembershipResource) Configure(_ context.Context, req resource.Confi
 	r.data = configuredProviderData(req.ProviderData, &resp.Diagnostics)
 }
 
+func (r *teamMembershipResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	r.data.planDefaultProjectID(ctx, req, resp)
+}
+
 func (r *teamMembershipResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan teamMembershipResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	projectID := r.data.projectIDOrDefault(plan.ProjectID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	plan.ProjectID = types.StringValue(projectID)
 
 	_, err := successResponse[*api.TeamMembership](r.data.client.CreateTeamMembership(ctx,
 		&api.CreateTeamMembershipRequest{UserID: api.UserID(plan.UserID.ValueString())},
-		api.CreateTeamMembershipParams{TeamID: api.TeamID(plan.TeamID.ValueString())}))
+		api.CreateTeamMembershipParams{ProjectID: api.ProjectID(projectID), TeamID: api.TeamID(plan.TeamID.ValueString())}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot add the user to the team", err.Error())
 		return
@@ -86,17 +98,28 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
+	projectID := api.ProjectID(r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics))
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	_, err := successResponse[*api.User](r.data.client.GetUser(ctx, api.GetUserParams{
-		UserID: api.UserID(state.UserID.ValueString()),
-		TeamID: api.NewOptTeamID(api.TeamID(state.TeamID.ValueString())),
+		ProjectID: projectID,
+		UserID:    api.UserID(state.UserID.ValueString()),
+		TeamID:    api.NewOptTeamID(api.TeamID(state.TeamID.ValueString())),
 	}))
 	if err == nil {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		return
+	}
+	if legacy && isNotFound(err) {
+		resp.Diagnostics.AddError("Cannot read the team membership", notInAssumedProject(err, string(projectID)).Error())
 		return
 	}
 	// The API also answers not found when the credential cannot see the
 	// team: only forget the membership when the team can still be read.
 	if isNotFound(err) {
-		_, teamErr := successResponse[*api.TeamResponse](r.data.client.GetTeam(ctx, api.GetTeamParams{TeamID: api.TeamID(state.TeamID.ValueString())}))
+		_, teamErr := successResponse[*api.TeamResponse](r.data.client.GetTeam(ctx, api.GetTeamParams{ProjectID: projectID, TeamID: api.TeamID(state.TeamID.ValueString())}))
 		if teamErr == nil {
 			resp.State.RemoveResource(ctx)
 			return
@@ -107,8 +130,8 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.AddError("Cannot read the team membership", err.Error())
 }
 
-func (r *teamMembershipResource) Update(context.Context, resource.UpdateRequest, *resource.UpdateResponse) {
-	// Every attribute requires replacement.
+func (r *teamMembershipResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	recordPlannedProjectID(ctx, req, resp)
 }
 
 func (r *teamMembershipResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -118,10 +141,33 @@ func (r *teamMembershipResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
+	projectID := r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if legacy {
+		// Removing a user who is no member answers 204, so a state with no
+		// project would forget a membership of another project: check that
+		// the provider's project holds it first.
+		_, err := successResponse[*api.User](r.data.client.GetUser(ctx, api.GetUserParams{
+			ProjectID: api.ProjectID(projectID),
+			UserID:    api.UserID(state.UserID.ValueString()),
+			TeamID:    api.NewOptTeamID(api.TeamID(state.TeamID.ValueString())),
+		}))
+		if isNotFound(err) {
+			err = notInAssumedProject(err, projectID)
+		}
+		if err != nil {
+			resp.Diagnostics.AddError("Cannot remove the user from the team", err.Error())
+			return
+		}
+	}
 	_, err := successResponse[*api.DeleteTeamMembershipNoContent](r.data.client.DeleteTeamMembership(ctx,
 		api.DeleteTeamMembershipParams{
-			TeamID: api.TeamID(state.TeamID.ValueString()),
-			UserID: api.UserID(state.UserID.ValueString()),
+			ProjectID: api.ProjectID(projectID),
+			TeamID:    api.TeamID(state.TeamID.ValueString()),
+			UserID:    api.UserID(state.UserID.ValueString()),
 		}))
 	if err != nil {
 		// Removing a user who is no member answers 204: an error is the
@@ -130,13 +176,14 @@ func (r *teamMembershipResource) Delete(ctx context.Context, req resource.Delete
 	}
 }
 
-// ImportState takes `<team_id>:<user_id>`.
+// ImportState takes `<project_id>:<team_id>:<user_id>`.
 func (r *teamMembershipResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	teamID, userID, ok := strings.Cut(req.ID, ":")
-	if !ok || teamID == "" || userID == "" {
-		resp.Diagnostics.AddError("Invalid import ID", "Expected <team_id>:<user_id>, got "+req.ID)
+	parts := strings.Split(req.ID, ":")
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		resp.Diagnostics.AddError("Invalid import ID", "Expected <project_id>:<team_id>:<user_id>, got "+req.ID)
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("team_id"), teamID)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("user_id"), userID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("project_id"), parts[0])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("team_id"), parts[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("user_id"), parts[2])...)
 }

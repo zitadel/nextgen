@@ -1,6 +1,7 @@
 post:
   operationId: createTeam
   x-zitadel-cli: team create
+  x-zitadel-availability: both
   summary: Create a team
   description: |
     Creates a team in the project, with a name no other team in the project has.
@@ -15,7 +16,7 @@ post:
         - team.write
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:

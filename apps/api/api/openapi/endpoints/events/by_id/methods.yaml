@@ -1,6 +1,7 @@
 get:
   operationId: getEvent
   x-zitadel-cli: event get
+  x-zitadel-availability: both
   summary: Get an event by ID
   # Events are not registered in resource_scope_index, so the query must carry
   # the project scope (ADR 049).
@@ -23,7 +24,7 @@ get:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/event-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The event.

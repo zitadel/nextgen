@@ -1,6 +1,7 @@
 post:
   operationId: createTeamMembership
   x-zitadel-cli: team member add
+  x-zitadel-availability: both
   summary: Create a team membership
   description: |
     Adds an existing user of the team's project to the team as an active member.
@@ -34,6 +35,7 @@ post:
   tags:
     - Teams
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/team-id-path.yaml
   security:
     - oauth2:

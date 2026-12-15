@@ -4,14 +4,18 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../../../components/schemas/errors/auth-project_mismatch.yaml'
         - $ref: '../../../../../../components/schemas/errors/user-permission_denied.yaml'
         - $ref: '../../../../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
+          auth.project_mismatch: '../../../../../../components/schemas/errors/auth-project_mismatch.yaml'
           user.permission_denied: '../../../../../../components/schemas/errors/user-permission_denied.yaml'
           user.root_protected: '../../../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
+      auth.project_mismatch:
+        $ref: '../../../../../../components/examples/errors/auth-project_mismatch.yaml'
       user.permission_denied:
         $ref: '../../../../../../components/examples/errors/user-permission_denied.yaml'
       user.root_protected:

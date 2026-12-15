@@ -150,7 +150,7 @@ export function InvitationActions({
           action={removal.action}
           fallback={removal.fallback}
           onConfirm={async () => {
-            await api.cancelInvitation(invitation.id, { project_id: projectId });
+            await api.cancelInvitation(projectId, invitation.id);
             // Only a link that still worked was cancelled; the rest were
             // already dead and removing them is housekeeping.
             if (cancels) {

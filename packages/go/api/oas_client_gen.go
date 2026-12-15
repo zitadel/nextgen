@@ -43,7 +43,7 @@ type Invoker interface {
 	// tokens, with the `role_assignment.create` scope, since acceptance ends in a role assignment. A
 	// project secret names no person and is never taken.
 	//
-	// POST /invitations/accept
+	// POST /platform/invitations/accept
 	AcceptInvitation(ctx context.Context, request *InvitationTokenRequest) (AcceptInvitationRes, error)
 	// AddProjectOrigin invokes addProjectOrigin operation.
 	//
@@ -101,7 +101,7 @@ type Invoker interface {
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 	// (`POST /deployments`).
 	//
-	// POST /releases/build
+	// POST /projects/{project_id}/releases/build
 	BuildRelease(ctx context.Context, request *BuildReleaseRequest, params BuildReleaseParams) (BuildReleaseRes, error)
 	// CancelInvitation invokes cancelInvitation operation.
 	//
@@ -112,7 +112,7 @@ type Invoker interface {
 	// Cancelling needs the same project `admin` check as `createRoleAssignment`
 	// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
 	//
-	// DELETE /invitations/{invitation_id}
+	// DELETE /projects/{project_id}/invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
 	// CompleteProjectClaim invokes completeProjectClaim operation.
 	//
@@ -154,7 +154,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// POST /users/{user_id}/passkeys/registrations/{registration_id}
+	// POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}
 	CompleteUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (CompleteUserPasskeyRegistrationRes, error)
 	// CreateAuthAttempt invokes createAuthAttempt operation.
 	//
@@ -187,8 +187,8 @@ type Invoker interface {
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 	// `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 	//
-	// POST /auth_attempts
-	CreateAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest) (CreateAuthAttemptRes, error)
+	// POST /projects/{project_id}/auth_attempts
+	CreateAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest, params CreateAuthAttemptParams) (CreateAuthAttemptRes, error)
 	// CreateAuthAttemptChallenge invokes createAuthAttemptChallenge operation.
 	//
 	// Issues a challenge, a request to prove one factor, within an authentication attempt.
@@ -198,7 +198,7 @@ type Invoker interface {
 	// the proof with `verifyAuthAttemptChallenge`
 	// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
 	//
-	// POST /auth_attempts/{attempt_id}/challenges
+	// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges
 	CreateAuthAttemptChallenge(ctx context.Context, request *IssueChallengeRequest, params CreateAuthAttemptChallengeParams) (CreateAuthAttemptChallengeRes, error)
 	// CreateAuthAttemptHandoff invokes createAuthAttemptHandoff operation.
 	//
@@ -226,7 +226,7 @@ type Invoker interface {
 	// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 	// that `zitadel deploy` publishes.
 	//
-	// POST /auth_attempts/{attempt_id}/handoff
+	// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 	CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error)
 	// CreateDeployment invokes createDeployment operation.
 	//
@@ -276,7 +276,7 @@ type Invoker interface {
 	//    build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 	//    returns the same revoked release.
 	//
-	// POST /deployments
+	// POST /projects/{project_id}/deployments
 	CreateDeployment(ctx context.Context, request *CreateDeploymentRequest, params CreateDeploymentParams) (CreateDeploymentRes, error)
 	// CreateFlow invokes createFlow operation.
 	//
@@ -328,7 +328,7 @@ type Invoker interface {
 	// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 	// `auth_request_id`.
 	//
-	// POST /flows
+	// POST /projects/{project_id}/flows
 	CreateFlow(ctx context.Context, request *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error)
 	// CreateInvitation invokes createInvitation operation.
 	//
@@ -353,7 +353,7 @@ type Invoker interface {
 	// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
 	// the original's. Cookie requests follow that scheme's CSRF rules.
 	//
-	// POST /invitations
+	// POST /projects/{project_id}/invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
 	// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
 	//
@@ -379,7 +379,7 @@ type Invoker interface {
 	// requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 	// hash of its secret. Records an `auth.token.issued` event.
 	//
-	// POST /users/me/personal_access_tokens
+	// POST /platform/users/me/personal_access_tokens
 	CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreateProject invokes createProject operation.
 	//
@@ -463,7 +463,7 @@ type Invoker interface {
 	// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 	// (`POST /deployments`) to make the release live.
 	//
-	// POST /releases
+	// POST /projects/{project_id}/releases
 	CreateRelease(ctx context.Context, request *CreateReleaseRequest, params CreateReleaseParams) (CreateReleaseRes, error)
 	// CreateRoleAssignment invokes createRoleAssignment operation.
 	//
@@ -493,7 +493,7 @@ type Invoker interface {
 	// session caller is authorized as the signed-in person against the target project, even when the
 	// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
 	//
-	// POST /role_assignments
+	// POST /projects/{project_id}/role_assignments
 	CreateRoleAssignment(ctx context.Context, request *CreateRoleAssignmentRequest, params CreateRoleAssignmentParams) (CreateRoleAssignmentRes, error)
 	// CreateSession invokes createSession operation.
 	//
@@ -522,8 +522,8 @@ type Invoker interface {
 	// Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 	// lifetime when a completing authentication attempt writes the first authentication factor.
 	//
-	// POST /sessions
-	CreateSession(ctx context.Context, request *CreateSessionRequest) (CreateSessionRes, error)
+	// POST /projects/{project_id}/sessions
+	CreateSession(ctx context.Context, request *CreateSessionRequest, params CreateSessionParams) (CreateSessionRes, error)
 	// CreateTeam invokes createTeam operation.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
@@ -531,7 +531,7 @@ type Invoker interface {
 	// A team groups users inside a project and can represent a customer. A taken name is refused with
 	// `409 team.already_exists`: choose another name. The new team has no members yet.
 	//
-	// POST /teams
+	// POST /projects/{project_id}/teams
 	CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
 	// CreateTeamMembership invokes createTeamMembership operation.
 	//
@@ -560,7 +560,7 @@ type Invoker interface {
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	//
-	// POST /teams/{team_id}/memberships
+	// POST /projects/{project_id}/teams/{team_id}/memberships
 	CreateTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreateTeamMembershipParams) (CreateTeamMembershipRes, error)
 	// CreateUser invokes createUser operation.
 	//
@@ -581,7 +581,7 @@ type Invoker interface {
 	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 	// `operators_only`.
 	//
-	// POST /users
+	// POST /projects/{project_id}/users
 	CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
 	// CreateUserPasskeyRegistration invokes createUserPasskeyRegistration operation.
 	//
@@ -605,7 +605,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// POST /users/{user_id}/passkeys/registrations
+	// POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 	CreateUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
 	// DeactivateTeam invokes deactivateTeam operation.
 	//
@@ -632,7 +632,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// DELETE /teams/{team_id}
+	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
 	// DeleteRoleAssignment invokes deleteRoleAssignment operation.
 	//
@@ -645,7 +645,7 @@ type Invoker interface {
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
 	//
-	// DELETE /role_assignments/{role_assignment_id}
+	// DELETE /projects/{project_id}/role_assignments/{role_assignment_id}
 	DeleteRoleAssignment(ctx context.Context, params DeleteRoleAssignmentParams) (DeleteRoleAssignmentRes, error)
 	// DeleteTeamMembership invokes deleteTeamMembership operation.
 	//
@@ -671,7 +671,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// DELETE /teams/{team_id}/memberships/{user_id}
+	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
 	// DeleteUser invokes deleteUser operation.
 	//
@@ -695,7 +695,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// DELETE /users/{user_id}
+	// DELETE /projects/{project_id}/users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
 	// DeleteVariable invokes deleteVariable operation.
 	//
@@ -707,7 +707,7 @@ type Invoker interface {
 	// request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 	// (`PATCH /variables`).
 	//
-	// DELETE /variables/{variable_name}
+	// DELETE /projects/{project_id}/variables/{variable_name}
 	DeleteVariable(ctx context.Context, params DeleteVariableParams) (DeleteVariableRes, error)
 	// EvaluatePolicy invokes evaluatePolicy operation.
 	//
@@ -739,7 +739,7 @@ type Invoker interface {
 	//
 	// The caller needs read access to the project in `project_id`.
 	//
-	// POST /policies/evaluate
+	// POST /projects/{project_id}/policies/evaluate
 	EvaluatePolicy(ctx context.Context, request EvaluatePolicyRequest, params EvaluatePolicyParams) (EvaluatePolicyRes, error)
 	// ExchangeHandoff invokes exchangeHandoff operation.
 	//
@@ -771,7 +771,7 @@ type Invoker interface {
 	// `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 	// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
 	//
-	// POST /sessions/exchange
+	// POST /projects/{project_id}/sessions/exchange
 	ExchangeHandoff(ctx context.Context, request *ExchangeRequest, params ExchangeHandoffParams) (ExchangeHandoffRes, error)
 	// GetApplication invokes getApplication operation.
 	//
@@ -781,7 +781,7 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
-	// GET /applications/{application_id}
+	// GET /projects/{project_id}/applications/{application_id}
 	GetApplication(ctx context.Context, params GetApplicationParams) (GetApplicationRes, error)
 	// GetApplicationRevision invokes getApplicationRevision operation.
 	//
@@ -792,7 +792,7 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
-	// GET /applications/revisions/{revision_id}
+	// GET /projects/{project_id}/applications/revisions/{revision_id}
 	GetApplicationRevision(ctx context.Context, params GetApplicationRevisionParams) (GetApplicationRevisionRes, error)
 	// GetAuthAttempt invokes getAuthAttempt operation.
 	//
@@ -804,14 +804,14 @@ type Invoker interface {
 	// Use it to poll during long-running factor verifications, for example waiting for a federated
 	// identity provider (IdP) callback or a device flow.
 	//
-	// GET /auth_attempts/{attempt_id}
+	// GET /projects/{project_id}/auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
 	// GetBranding invokes getBranding operation.
 	//
 	// Returns one branding revision, including its stored configuration. Pass the `id` that
 	// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
 	//
-	// GET /branding/{branding_id}
+	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
 	// GetDelegation invokes getDelegation operation.
 	//
@@ -820,7 +820,7 @@ type Invoker interface {
 	// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 	// `delegation.read` scope and the admin role on the project.
 	//
-	// GET /delegations/{delegation_id}
+	// GET /projects/{project_id}/delegations/{delegation_id}
 	GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error)
 	// GetDeployment invokes getDeployment operation.
 	//
@@ -834,7 +834,7 @@ type Invoker interface {
 	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 	// deployments in projects the caller cannot read.
 	//
-	// GET /deployments/{deployment_id}
+	// GET /projects/{project_id}/deployments/{deployment_id}
 	GetDeployment(ctx context.Context, params GetDeploymentParams) (GetDeploymentRes, error)
 	// GetEvent invokes getEvent operation.
 	//
@@ -848,14 +848,14 @@ type Invoker interface {
 	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
-	// GET /events/{event_id}
+	// GET /projects/{project_id}/events/{event_id}
 	GetEvent(ctx context.Context, params GetEventParams) (GetEventRes, error)
 	// GetFlowDefinition invokes getFlowDefinition operation.
 	//
 	// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 	// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
 	//
-	// GET /flow_definitions/{flow_definition_id}
+	// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 	GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (GetFlowDefinitionRes, error)
 	// GetFlowStep invokes getFlowStep operation.
 	//
@@ -882,7 +882,7 @@ type Invoker interface {
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
 	//
-	// GET /flows/{flow_id}
+	// GET /projects/{project_id}/flows/{flow_id}
 	GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error)
 	// GetIdp invokes getIdp operation.
 	//
@@ -891,7 +891,7 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
-	// GET /idps/{idp_id}
+	// GET /projects/{project_id}/idps/{idp_id}
 	GetIdp(ctx context.Context, params GetIdpParams) (GetIdpRes, error)
 	// GetIdpRevision invokes getIdpRevision operation.
 	//
@@ -900,7 +900,7 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
-	// GET /idps/revisions/{revision_id}
+	// GET /projects/{project_id}/idps/revisions/{revision_id}
 	GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (GetIdpRevisionRes, error)
 	// GetInvitation invokes getInvitation operation.
 	//
@@ -910,7 +910,7 @@ type Invoker interface {
 	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
 	// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
 	//
-	// GET /invitations/{invitation_id}
+	// GET /projects/{project_id}/invitations/{invitation_id}
 	GetInvitation(ctx context.Context, params GetInvitationParams) (GetInvitationRes, error)
 	// GetLive invokes getLive operation.
 	//
@@ -933,7 +933,7 @@ type Invoker interface {
 	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/password
+	// GET /projects/{project_id}/users/me/password
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMySession invokes getMySession operation.
 	//
@@ -947,7 +947,7 @@ type Invoker interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
-	// GET /sessions/me
+	// GET /projects/{project_id}/sessions/me
 	GetMySession(ctx context.Context, params GetMySessionParams) (GetMySessionRes, error)
 	// GetMySessionCsrfToken invokes getMySessionCsrfToken operation.
 	//
@@ -959,7 +959,7 @@ type Invoker interface {
 	//
 	// With `project_id`, the token is returned only when the session belongs to that project.
 	//
-	// GET /sessions/me/csrf
+	// GET /projects/{project_id}/sessions/me/csrf
 	GetMySessionCsrfToken(ctx context.Context, params GetMySessionCsrfTokenParams) (GetMySessionCsrfTokenRes, error)
 	// GetMyUser invokes getMyUser operation.
 	//
@@ -973,7 +973,7 @@ type Invoker interface {
 	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me
+	// GET /projects/{project_id}/users/me
 	GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error)
 	// GetMyUserSchema invokes getMyUserSchema operation.
 	//
@@ -984,7 +984,7 @@ type Invoker interface {
 	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/schema
+	// GET /projects/{project_id}/users/me/schema
 	GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error)
 	// GetOAuthSettings invokes getOAuthSettings operation.
 	//
@@ -995,7 +995,7 @@ type Invoker interface {
 	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 	// on its own: put `oauth` in the bundle that `buildRelease` takes.
 	//
-	// GET /oauth_settings/{oauth_settings_id}
+	// GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
 	// GetPolicy invokes getPolicy operation.
 	//
@@ -1007,7 +1007,7 @@ type Invoker interface {
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
 	//
-	// GET /policies/{policy_id}
+	// GET /projects/{project_id}/policies/{policy_id}
 	GetPolicy(ctx context.Context, params GetPolicyParams) (GetPolicyRes, error)
 	// GetPolicyRevision invokes getPolicyRevision operation.
 	//
@@ -1019,7 +1019,7 @@ type Invoker interface {
 	// The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 	// exactly as an unknown ID does.
 	//
-	// GET /policies/revisions/{revision_id}
+	// GET /projects/{project_id}/policies/revisions/{revision_id}
 	GetPolicyRevision(ctx context.Context, params GetPolicyRevisionParams) (GetPolicyRevisionRes, error)
 	// GetProject invokes getProject operation.
 	//
@@ -1099,7 +1099,7 @@ type Invoker interface {
 	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 	// releases in projects the caller cannot read.
 	//
-	// GET /releases/{release_id}
+	// GET /projects/{project_id}/releases/{release_id}
 	GetRelease(ctx context.Context, params GetReleaseParams) (GetReleaseRes, error)
 	// GetRoleAssignment invokes getRoleAssignment operation.
 	//
@@ -1119,7 +1119,7 @@ type Invoker interface {
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
 	//
-	// GET /role_assignments/{role_assignment_id}
+	// GET /projects/{project_id}/role_assignments/{role_assignment_id}
 	GetRoleAssignment(ctx context.Context, params GetRoleAssignmentParams) (GetRoleAssignmentRes, error)
 	// GetSchema invokes getSchema operation.
 	//
@@ -1132,7 +1132,7 @@ type Invoker interface {
 	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
 	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 	//
-	// GET /schemas/{schema_id}
+	// GET /projects/{project_id}/schemas/{schema_id}
 	GetSchema(ctx context.Context, params GetSchemaParams) (GetSchemaRes, error)
 	// GetSession invokes getSession operation.
 	//
@@ -1147,7 +1147,7 @@ type Invoker interface {
 	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
 	// viewer or an editor of the project is refused.
 	//
-	// GET /sessions/{session_id}
+	// GET /projects/{project_id}/sessions/{session_id}
 	GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error)
 	// GetTeam invokes getTeam operation.
 	//
@@ -1155,7 +1155,7 @@ type Invoker interface {
 	//
 	// A deactivated team is still returned, with status `deactivated`.
 	//
-	// GET /teams/{team_id}
+	// GET /projects/{project_id}/teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
 	// GetUser invokes getUser operation.
 	//
@@ -1163,14 +1163,14 @@ type Invoker interface {
 	//
 	// With `team_id`, the user is returned only while they are an active member of that team.
 	//
-	// GET /users/{user_id}
+	// GET /projects/{project_id}/users/{user_id}
 	GetUser(ctx context.Context, params GetUserParams) (GetUserRes, error)
 	// GetUserPasswordState invokes getUserPasswordState operation.
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
 	//
-	// GET /users/{user_id}/password
+	// GET /projects/{project_id}/users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
 	// GetVariable invokes getVariable operation.
 	//
@@ -1181,7 +1181,7 @@ type Invoker interface {
 	// name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 	// (`PATCH /variables`). A secret reads back as `{"secret": true}`.
 	//
-	// GET /variables/{variable_name}
+	// GET /projects/{project_id}/variables/{variable_name}
 	GetVariable(ctx context.Context, params GetVariableParams) (GetVariableRes, error)
 	// ListBranding invokes listBranding operation.
 	//
@@ -1194,7 +1194,7 @@ type Invoker interface {
 	// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 	// that a release pins for `kind: branding`.
 	//
-	// GET /branding
+	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
 	// ListDeploymentVariables invokes listDeploymentVariables operation.
 	//
@@ -1204,7 +1204,7 @@ type Invoker interface {
 	// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 	// (`GET /deployments`) returns.
 	//
-	// GET /deployments/{deployment_id}/variables
+	// GET /projects/{project_id}/deployments/{deployment_id}/variables
 	ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (ListDeploymentVariablesRes, error)
 	// ListDeployments invokes listDeployments operation.
 	//
@@ -1231,7 +1231,7 @@ type Invoker interface {
 	// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 	// does not change the ordering or the page tokens.
 	//
-	// GET /deployments
+	// GET /projects/{project_id}/deployments
 	ListDeployments(ctx context.Context, params ListDeploymentsParams) (ListDeploymentsRes, error)
 	// ListEvents invokes listEvents operation.
 	//
@@ -1262,7 +1262,7 @@ type Invoker interface {
 	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
-	// GET /events
+	// GET /projects/{project_id}/events
 	ListEvents(ctx context.Context, params ListEventsParams) (ListEventsRes, error)
 	// ListFlowDefinitions invokes listFlowDefinitions operation.
 	//
@@ -1273,7 +1273,7 @@ type Invoker interface {
 	// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 	// flow.
 	//
-	// GET /flow_definitions
+	// GET /projects/{project_id}/flow_definitions
 	ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error)
 	// ListIdpRevisions invokes listIdpRevisions operation.
 	//
@@ -1282,7 +1282,7 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
-	// GET /idps/{idp_id}/revisions
+	// GET /projects/{project_id}/idps/{idp_id}/revisions
 	ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (ListIdpRevisionsRes, error)
 	// ListInvitations invokes listInvitations operation.
 	//
@@ -1295,7 +1295,7 @@ type Invoker interface {
 	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
 	// (`POST /role_assignments`).
 	//
-	// GET /invitations
+	// GET /projects/{project_id}/invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
 	// ListMyConsents invokes listMyConsents operation.
 	//
@@ -1312,7 +1312,7 @@ type Invoker interface {
 	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/consents
+	// GET /projects/{project_id}/users/me/consents
 	ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error)
 	// ListMyIdentityLinks invokes listMyIdentityLinks operation.
 	//
@@ -1324,7 +1324,7 @@ type Invoker interface {
 	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/identity_links
+	// GET /projects/{project_id}/users/me/identity_links
 	ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error)
 	// ListMyPasskeys invokes listMyPasskeys operation.
 	//
@@ -1337,7 +1337,7 @@ type Invoker interface {
 	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/passkeys
+	// GET /projects/{project_id}/users/me/passkeys
 	ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error)
 	// ListMyPersonalAccessTokens invokes listMyPersonalAccessTokens operation.
 	//
@@ -1347,7 +1347,7 @@ type Invoker interface {
 	// Authenticate with a console session cookie, an access token issued for the person, or one of their
 	// personal access tokens; a token needs the scope `personal_access_token.read`.
 	//
-	// GET /users/me/personal_access_tokens
+	// GET /platform/users/me/personal_access_tokens
 	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyProjects invokes listMyProjects operation.
 	//
@@ -1364,8 +1364,8 @@ type Invoker interface {
 	// the server together with the roles, so it reaches every project the user can act on, however many
 	// there are, and pages like the full list.
 	//
-	// With `project_id`, the projects are listed only when the session belongs to that project. It names
-	// the project the session was signed in to, not one to list.
+	// Only a session or token of the platform project reads the list: a session signed in to a customer
+	// project is refused, as it belongs to that project's users, not to the platform's.
 	//
 	// With `exclude_platform`, the deployment's reserved platform project is left out: the project the
 	// console signs in to, which holds the console's accounts rather than an application's users. A
@@ -1374,7 +1374,7 @@ type Invoker interface {
 	// A token issued for the person reads the projects too, when it carries `project.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/projects
+	// GET /platform/users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
 	// ListMySessions invokes listMySessions operation.
 	//
@@ -1391,7 +1391,7 @@ type Invoker interface {
 	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/sessions
+	// GET /projects/{project_id}/users/me/sessions
 	ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error)
 	// ListMyTeams invokes listMyTeams operation.
 	//
@@ -1402,7 +1402,7 @@ type Invoker interface {
 	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /users/me/teams
+	// GET /projects/{project_id}/users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
 	// ListPolicies invokes listPolicies operation.
 	//
@@ -1414,7 +1414,7 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
-	// GET /policies
+	// GET /projects/{project_id}/policies
 	ListPolicies(ctx context.Context, params ListPoliciesParams) (ListPoliciesRes, error)
 	// ListPolicyRevisions invokes listPolicyRevisions operation.
 	//
@@ -1427,7 +1427,7 @@ type Invoker interface {
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
 	//
-	// GET /policies/{policy_id}/revisions
+	// GET /projects/{project_id}/policies/{policy_id}/revisions
 	ListPolicyRevisions(ctx context.Context, params ListPolicyRevisionsParams) (ListPolicyRevisionsRes, error)
 	// ListProjectMembers invokes listProjectMembers operation.
 	//
@@ -1491,7 +1491,7 @@ type Invoker interface {
 	// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 	// only, so use the matched entry's `id` there.
 	//
-	// GET /releases
+	// GET /projects/{project_id}/releases
 	ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error)
 	// ListSchemas invokes listSchemas operation.
 	//
@@ -1500,14 +1500,14 @@ type Invoker interface {
 	//
 	// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
-	// GET /schemas
+	// GET /projects/{project_id}/schemas
 	ListSchemas(ctx context.Context, params ListSchemasParams) (ListSchemasRes, error)
 	// ListUserIdentityLinks invokes listUserIdentityLinks operation.
 	//
 	// Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 	// subject and claims, the data it asserts about the account, are never returned.
 	//
-	// GET /users/{user_id}/identity_links
+	// GET /projects/{project_id}/users/{user_id}/identity_links
 	ListUserIdentityLinks(ctx context.Context, params ListUserIdentityLinksParams) (ListUserIdentityLinksRes, error)
 	// ListUserPasskeys invokes listUserPasskeys operation.
 	//
@@ -1516,7 +1516,7 @@ type Invoker interface {
 	//
 	// Each passkey carries its ID, its name and when it was registered, never the credential itself.
 	//
-	// GET /users/{user_id}/passkeys
+	// GET /projects/{project_id}/users/{user_id}/passkeys
 	ListUserPasskeys(ctx context.Context, params ListUserPasskeysParams) (ListUserPasskeysRes, error)
 	// ListUserTeams invokes listUserTeams operation.
 	//
@@ -1527,7 +1527,7 @@ type Invoker interface {
 	// lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 	// the user was removed from are not returned.
 	//
-	// GET /users/{user_id}/teams
+	// GET /projects/{project_id}/users/{user_id}/teams
 	ListUserTeams(ctx context.Context, params ListUserTeamsParams) (ListUserTeamsRes, error)
 	// ListVariables invokes listVariables operation.
 	//
@@ -1537,7 +1537,7 @@ type Invoker interface {
 	// Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 	// without disclosing it.
 	//
-	// GET /variables
+	// GET /projects/{project_id}/variables
 	ListVariables(ctx context.Context, params ListVariablesParams) (ListVariablesRes, error)
 	// LookupInvitation invokes lookupInvitation operation.
 	//
@@ -1553,7 +1553,7 @@ type Invoker interface {
 	// `role_assignment.read` scope. A project secret names no person and is never taken. Lookup is a read:
 	// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 	//
-	// POST /invitations/lookup
+	// POST /platform/invitations/lookup
 	LookupInvitation(ctx context.Context, request *InvitationTokenRequest) (LookupInvitationRes, error)
 	// PublishApplication invokes publishApplication operation.
 	//
@@ -1586,7 +1586,7 @@ type Invoker interface {
 	// If the document is refused, no change is stored and an existing application keeps its current
 	// revision.
 	//
-	// POST /applications
+	// POST /projects/{project_id}/applications
 	PublishApplication(ctx context.Context, request *CreateApplicationRequest, params PublishApplicationParams) (PublishApplicationRes, error)
 	// PublishBranding invokes publishBranding operation.
 	//
@@ -1600,7 +1600,7 @@ type Invoker interface {
 	// `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 	// runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 	//
-	// POST /branding
+	// POST /projects/{project_id}/branding
 	PublishBranding(ctx context.Context, request *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
 	// PublishFlowDefinition invokes publishFlowDefinition operation.
 	//
@@ -1620,8 +1620,8 @@ type Invoker interface {
 	//
 	// [flow definition]: /docs/concepts/flows-and-schemas
 	//
-	// POST /flow_definitions
-	PublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishFlowDefinitionRes, error)
+	// POST /projects/{project_id}/flow_definitions
+	PublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error)
 	// PublishIdp invokes publishIdp operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
@@ -1664,7 +1664,7 @@ type Invoker interface {
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
-	// POST /idps
+	// POST /projects/{project_id}/idps
 	PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPolicy invokes publishPolicy operation.
 	//
@@ -1688,7 +1688,7 @@ type Invoker interface {
 	//
 	// A setting left out is off, and `{}` switches every rule off; there are no defaults.
 	//
-	// POST /policies
+	// POST /projects/{project_id}/policies
 	PublishPolicy(ctx context.Context, request PublishPolicyRequest, params PublishPolicyParams) (PublishPolicyRes, error)
 	// PublishSchema invokes publishSchema operation.
 	//
@@ -1705,7 +1705,7 @@ type Invoker interface {
 	// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 	// project is refused; pick another or omit it.
 	//
-	// POST /schemas
+	// POST /projects/{project_id}/schemas
 	PublishSchema(ctx context.Context, request PublishSchemaReq, params PublishSchemaParams) (PublishSchemaRes, error)
 	// QueryApplications invokes queryApplications operation.
 	//
@@ -1721,7 +1721,7 @@ type Invoker interface {
 	// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 	// reference from its file, which names the variable holding the secret.
 	//
-	// POST /applications/query
+	// POST /projects/{project_id}/applications/query
 	QueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
 	// QueryDelegations invokes queryDelegations operation.
 	//
@@ -1735,14 +1735,14 @@ type Invoker interface {
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
-	// POST /delegations/query
+	// POST /projects/{project_id}/delegations/query
 	QueryDelegations(ctx context.Context, request *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
 	// QueryIdps invokes queryIdps operation.
 	//
 	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 	// cursor. Each identity provider appears once, with its newest revision.
 	//
-	// POST /idps/query
+	// POST /projects/{project_id}/idps/query
 	QueryIdps(ctx context.Context, request *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error)
 	// QueryProjects invokes queryProjects operation.
 	//
@@ -1771,7 +1771,7 @@ type Invoker interface {
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
 	//
-	// POST /role_assignments/query
+	// POST /projects/{project_id}/role_assignments/query
 	QueryRoleAssignments(ctx context.Context, request *QueryRoleAssignmentsRequest, params QueryRoleAssignmentsParams) (QueryRoleAssignmentsRes, error)
 	// QuerySessions invokes querySessions operation.
 	//
@@ -1781,22 +1781,19 @@ type Invoker interface {
 	// `session.read` scope and the admin role on the project: each session records the IP and user agent
 	// its user signed in from, so a viewer or an editor is refused.
 	//
-	// POST /sessions/query
+	// POST /projects/{project_id}/sessions/query
 	QuerySessions(ctx context.Context, request *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error)
 	// QueryTeams invokes queryTeams operation.
 	//
 	// Returns a page of a project's teams.
 	//
-	// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-	// project to list; without it, the credential's own project is listed.
+	// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 	//
-	// POST /teams/query
+	// POST /projects/{project_id}/teams/query
 	QueryTeams(ctx context.Context, request *QueryTeamsRequest, params QueryTeamsParams) (QueryTeamsRes, error)
 	// QueryUsers invokes queryUsers operation.
 	//
 	// Returns the users of a project, paginated with a cursor.
-	//
-	// `project_id` names the project to list; without it, the credential's own project is listed.
 	//
 	// Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 	// Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).
@@ -1806,7 +1803,7 @@ type Invoker interface {
 	// carries no scopes: it may do both when it may read the whole project, and gets
 	// `403 user.permission_denied` otherwise.
 	//
-	// POST /users/query
+	// POST /projects/{project_id}/users/query
 	QueryUsers(ctx context.Context, request *QueryUsersRequest, params QueryUsersParams) (QueryUsersRes, error)
 	// RejectInvitation invokes rejectInvitation operation.
 	//
@@ -1821,7 +1818,7 @@ type Invoker interface {
 	// personal access tokens, with the `role_assignment.create` scope, the scope of answering an
 	// invitation either way. A project secret names no person and is never taken.
 	//
-	// POST /invitations/reject
+	// POST /platform/invitations/reject
 	RejectInvitation(ctx context.Context, request *InvitationTokenRequest) (RejectInvitationRes, error)
 	// RemoveProjectOrigin invokes removeProjectOrigin operation.
 	//
@@ -1858,7 +1855,7 @@ type Invoker interface {
 	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 	// `delegation.delete` scope and the admin role on the project.
 	//
-	// POST /delegations/{delegation_id}/revoke
+	// POST /projects/{project_id}/delegations/{delegation_id}/revoke
 	RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (RevokeDelegationRes, error)
 	// RevokeMyConsent invokes revokeMyConsent operation.
 	//
@@ -1875,7 +1872,7 @@ type Invoker interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 	// consent: a token issued to a client does not, as it does not end a session either.
 	//
-	// DELETE /users/me/consents/{consent_id}
+	// DELETE /projects/{project_id}/users/me/consents/{consent_id}
 	RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error)
 	// RevokeMyConsents invokes revokeMyConsents operation.
 	//
@@ -1893,7 +1890,7 @@ type Invoker interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 	// a token issued to a client does not.
 	//
-	// DELETE /users/me/consents
+	// DELETE /projects/{project_id}/users/me/consents
 	RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (RevokeMyConsentsRes, error)
 	// RevokeMyPersonalAccessToken invokes revokeMyPersonalAccessToken operation.
 	//
@@ -1905,7 +1902,7 @@ type Invoker interface {
 	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 	//
-	// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+	// DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}
 	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMySession invokes revokeMySession operation.
 	//
@@ -1919,7 +1916,7 @@ type Invoker interface {
 	// With `project_id`, only a session of that project is revoked. A session of another project is left
 	// alone, and so is its cookie.
 	//
-	// DELETE /sessions/me
+	// DELETE /projects/{project_id}/sessions/me
 	RevokeMySession(ctx context.Context, params RevokeMySessionParams) (RevokeMySessionRes, error)
 	// RevokeRelease invokes revokeRelease operation.
 	//
@@ -1944,7 +1941,7 @@ type Invoker interface {
 	// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 	// another project answers not found exactly as an unknown ID does.
 	//
-	// POST /releases/{release_id}/revoke
+	// POST /projects/{project_id}/releases/{release_id}/revoke
 	RevokeRelease(ctx context.Context, params RevokeReleaseParams) (RevokeReleaseRes, error)
 	// RevokeSession invokes revokeSession operation.
 	//
@@ -1958,7 +1955,7 @@ type Invoker interface {
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
-	// DELETE /sessions/{session_id}
+	// DELETE /projects/{project_id}/sessions/{session_id}
 	RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error)
 	// RevokeUserConsents invokes revokeUserConsents operation.
 	//
@@ -1986,7 +1983,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// DELETE /users/{user_id}/consents
+	// DELETE /projects/{project_id}/users/{user_id}/consents
 	RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (RevokeUserConsentsRes, error)
 	// RollbackDeployment invokes rollbackDeployment operation.
 	//
@@ -2024,7 +2021,7 @@ type Invoker interface {
 	//  - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 	//    a deployment of a release that is not revoked.
 	//
-	// POST /deployments/{deployment_id}/rollback
+	// POST /projects/{project_id}/deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
 	// RotateApplicationClientSecret invokes rotateApplicationClientSecret operation.
 	//
@@ -2054,7 +2051,7 @@ type Invoker interface {
 	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
 	// project in `project_id`.
 	//
-	// POST /applications/{application_id}/client_secret/rotate
+	// POST /projects/{project_id}/applications/{application_id}/client_secret/rotate
 	RotateApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// Search invokes search operation.
 	//
@@ -2102,7 +2099,7 @@ type Invoker interface {
 	// How text is matched and ranked can change, and later versions can match more of a resource. Treat
 	// the results as suggestions; to filter by an exact rule, use the type's own list.
 	//
-	// POST /search
+	// POST /platform/search
 	Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error)
 	// SetUserPassword invokes setUserPassword operation.
 	//
@@ -2148,7 +2145,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// PUT /users/{user_id}/password
+	// PUT /projects/{project_id}/users/{user_id}/password
 	SetUserPassword(ctx context.Context, request *SetUserPasswordRequest, params SetUserPasswordParams) (SetUserPasswordRes, error)
 	// SetVariables invokes setVariables operation.
 	//
@@ -2171,7 +2168,7 @@ type Invoker interface {
 	// Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 	// The value never appears in either.
 	//
-	// PATCH /variables
+	// PATCH /projects/{project_id}/variables
 	SetVariables(ctx context.Context, request UpdateVariablesRequest, params SetVariablesParams) (SetVariablesRes, error)
 	// SubmitFlowStep invokes submitFlowStep operation.
 	//
@@ -2242,7 +2239,7 @@ type Invoker interface {
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
 	//
-	// POST /flows/{flow_id}/submit
+	// POST /projects/{project_id}/flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
@@ -2254,7 +2251,7 @@ type Invoker interface {
 	// A token issued for the person, or one of their personal access tokens, updates them as their session
 	// does, with the `user.write` scope.
 	//
-	// PATCH /users/me
+	// PATCH /projects/{project_id}/users/me
 	UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdateProject invokes updateProject operation.
 	//
@@ -2276,7 +2273,7 @@ type Invoker interface {
 	// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 	// within the project, and a taken name answers `409`: choose another name.
 	//
-	// PATCH /teams/{team_id}
+	// PATCH /projects/{project_id}/teams/{team_id}
 	UpdateTeam(ctx context.Context, request *UpdateTeamRequest, params UpdateTeamParams) (UpdateTeamRes, error)
 	// UpdateUser invokes updateUser operation.
 	//
@@ -2308,7 +2305,7 @@ type Invoker interface {
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
-	// PATCH /users/{user_id}
+	// PATCH /projects/{project_id}/users/{user_id}
 	UpdateUser(ctx context.Context, request *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error)
 	// VerifyAuthAttemptChallenge invokes verifyAuthAttemptChallenge operation.
 	//
@@ -2328,7 +2325,7 @@ type Invoker interface {
 	// A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 	// retry limit: you can retry until the attempt expires.
 	//
-	// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
+	// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error)
 }
 
@@ -2387,7 +2384,7 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 // tokens, with the `role_assignment.create` scope, since acceptance ends in a role assignment. A
 // project secret names no person and is never taken.
 //
-// POST /invitations/accept
+// POST /platform/invitations/accept
 func (c *Client) AcceptInvitation(ctx context.Context, request *InvitationTokenRequest) (AcceptInvitationRes, error) {
 	res, err := c.sendAcceptInvitation(ctx, request)
 	return res, err
@@ -2406,7 +2403,7 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("acceptInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/invitations/accept"),
+		semconv.URLTemplateKey.String("/platform/invitations/accept"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -2440,7 +2437,7 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/invitations/accept"
+	pathParts[0] = "/platform/invitations/accept"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -2729,7 +2726,7 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`).
 //
-// POST /releases/build
+// POST /projects/{project_id}/releases/build
 func (c *Client) BuildRelease(ctx context.Context, request *BuildReleaseRequest, params BuildReleaseParams) (BuildReleaseRes, error) {
 	res, err := c.sendBuildRelease(ctx, request, params)
 	return res, err
@@ -2748,7 +2745,7 @@ func (c *Client) sendBuildRelease(ctx context.Context, request *BuildReleaseRequ
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("buildRelease"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/releases/build"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/releases/build"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -2781,30 +2778,31 @@ func (c *Client) sendBuildRelease(ctx context.Context, request *BuildReleaseRequ
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/releases/build"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/releases/build"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -2880,7 +2878,7 @@ func (c *Client) sendBuildRelease(ctx context.Context, request *BuildReleaseRequ
 // Cancelling needs the same project `admin` check as `createRoleAssignment`
 // (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /invitations/{invitation_id}
+// DELETE /projects/{project_id}/invitations/{invitation_id}
 func (c *Client) CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error) {
 	res, err := c.sendCancelInvitation(ctx, params)
 	return res, err
@@ -2890,7 +2888,7 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("cancelInvitation"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/invitations/{invitation_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/invitations/{invitation_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -2923,8 +2921,30 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/invitations/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/invitations/"
 	{
 		// Encode "invitation_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -2944,30 +2964,9 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
@@ -3222,7 +3221,7 @@ func (c *Client) sendCompleteProjectClaim(ctx context.Context, request *Complete
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// POST /users/{user_id}/passkeys/registrations/{registration_id}
+// POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) CompleteUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (CompleteUserPasskeyRegistrationRes, error) {
@@ -3234,7 +3233,7 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeUserPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/users/{user_id}/passkeys/registrations/{registration_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -3267,8 +3266,30 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/users/"
+	var pathParts [6]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -3288,9 +3309,9 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/passkeys/registrations/"
+	pathParts[4] = "/passkeys/registrations/"
 	{
 		// Encode "registration_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -3307,7 +3328,7 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[3] = encoded
+		pathParts[5] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -3407,13 +3428,13 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 // `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 //
-// POST /auth_attempts
-func (c *Client) CreateAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest) (CreateAuthAttemptRes, error) {
-	res, err := c.sendCreateAuthAttempt(ctx, request)
+// POST /projects/{project_id}/auth_attempts
+func (c *Client) CreateAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest, params CreateAuthAttemptParams) (CreateAuthAttemptRes, error) {
+	res, err := c.sendCreateAuthAttempt(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendCreateAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest) (res CreateAuthAttemptRes, err error) {
+func (c *Client) sendCreateAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest, params CreateAuthAttemptParams) (res CreateAuthAttemptRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -3426,7 +3447,7 @@ func (c *Client) sendCreateAuthAttempt(ctx context.Context, request *CreateAuthA
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createAuthAttempt"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/auth_attempts"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/auth_attempts"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -3459,8 +3480,30 @@ func (c *Client) sendCreateAuthAttempt(ctx context.Context, request *CreateAuthA
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/auth_attempts"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/auth_attempts"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -3537,7 +3580,7 @@ func (c *Client) sendCreateAuthAttempt(ctx context.Context, request *CreateAuthA
 // the proof with `verifyAuthAttemptChallenge`
 // (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
 //
-// POST /auth_attempts/{attempt_id}/challenges
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges
 func (c *Client) CreateAuthAttemptChallenge(ctx context.Context, request *IssueChallengeRequest, params CreateAuthAttemptChallengeParams) (CreateAuthAttemptChallengeRes, error) {
 	res, err := c.sendCreateAuthAttemptChallenge(ctx, request, params)
 	return res, err
@@ -3556,7 +3599,7 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createAuthAttemptChallenge"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/auth_attempts/{attempt_id}/challenges"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/auth_attempts/{attempt_id}/challenges"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -3589,8 +3632,30 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/auth_attempts/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/auth_attempts/"
 	{
 		// Encode "attempt_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -3610,9 +3675,9 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/challenges"
+	pathParts[4] = "/challenges"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -3706,7 +3771,7 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 // A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 // that `zitadel deploy` publishes.
 //
-// POST /auth_attempts/{attempt_id}/handoff
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 func (c *Client) CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error) {
 	res, err := c.sendCreateAuthAttemptHandoff(ctx, params)
 	return res, err
@@ -3716,7 +3781,7 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createAuthAttemptHandoff"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/auth_attempts/{attempt_id}/handoff"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/auth_attempts/{attempt_id}/handoff"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -3749,8 +3814,30 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/auth_attempts/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/auth_attempts/"
 	{
 		// Encode "attempt_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -3770,9 +3857,9 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/handoff"
+	pathParts[4] = "/handoff"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -3902,7 +3989,7 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 //     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 //     returns the same revoked release.
 //
-// POST /deployments
+// POST /projects/{project_id}/deployments
 func (c *Client) CreateDeployment(ctx context.Context, request *CreateDeploymentRequest, params CreateDeploymentParams) (CreateDeploymentRes, error) {
 	res, err := c.sendCreateDeployment(ctx, request, params)
 	return res, err
@@ -3921,7 +4008,7 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createDeployment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/deployments"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/deployments"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -3954,30 +4041,31 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/deployments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/deployments"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -4106,7 +4194,7 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 // `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 // `auth_request_id`.
 //
-// POST /flows
+// POST /projects/{project_id}/flows
 func (c *Client) CreateFlow(ctx context.Context, request *CreateFlowRequest, params CreateFlowParams) (CreateFlowRes, error) {
 	res, err := c.sendCreateFlow(ctx, request, params)
 	return res, err
@@ -4125,7 +4213,7 @@ func (c *Client) sendCreateFlow(ctx context.Context, request *CreateFlowRequest,
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createFlow"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/flows"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flows"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -4158,8 +4246,30 @@ func (c *Client) sendCreateFlow(ctx context.Context, request *CreateFlowRequest,
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/flows"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flows"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -4234,7 +4344,7 @@ func (c *Client) sendCreateFlow(ctx context.Context, request *CreateFlowRequest,
 // the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
 // the original's. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /invitations
+// POST /projects/{project_id}/invitations
 func (c *Client) CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error) {
 	res, err := c.sendCreateInvitation(ctx, request, params)
 	return res, err
@@ -4253,7 +4363,7 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/invitations"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/invitations"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -4286,30 +4396,31 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/invitations"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/invitations"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -4412,7 +4523,7 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 // requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 // hash of its secret. Records an `auth.token.issued` event.
 //
-// POST /users/me/personal_access_tokens
+// POST /platform/users/me/personal_access_tokens
 func (c *Client) CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error) {
 	res, err := c.sendCreateMyPersonalAccessToken(ctx, request)
 	return res, err
@@ -4431,7 +4542,7 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createMyPersonalAccessToken"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/users/me/personal_access_tokens"),
+		semconv.URLTemplateKey.String("/platform/users/me/personal_access_tokens"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -4465,7 +4576,7 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/users/me/personal_access_tokens"
+	pathParts[0] = "/platform/users/me/personal_access_tokens"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -4876,7 +4987,7 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 // Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`) to make the release live.
 //
-// POST /releases
+// POST /projects/{project_id}/releases
 func (c *Client) CreateRelease(ctx context.Context, request *CreateReleaseRequest, params CreateReleaseParams) (CreateReleaseRes, error) {
 	res, err := c.sendCreateRelease(ctx, request, params)
 	return res, err
@@ -4895,7 +5006,7 @@ func (c *Client) sendCreateRelease(ctx context.Context, request *CreateReleaseRe
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createRelease"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/releases"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/releases"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -4928,30 +5039,31 @@ func (c *Client) sendCreateRelease(ctx context.Context, request *CreateReleaseRe
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/releases"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/releases"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -5046,7 +5158,7 @@ func (c *Client) sendCreateRelease(ctx context.Context, request *CreateReleaseRe
 // session caller is authorized as the signed-in person against the target project, even when the
 // session belongs to another project. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /role_assignments
+// POST /projects/{project_id}/role_assignments
 func (c *Client) CreateRoleAssignment(ctx context.Context, request *CreateRoleAssignmentRequest, params CreateRoleAssignmentParams) (CreateRoleAssignmentRes, error) {
 	res, err := c.sendCreateRoleAssignment(ctx, request, params)
 	return res, err
@@ -5065,7 +5177,7 @@ func (c *Client) sendCreateRoleAssignment(ctx context.Context, request *CreateRo
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createRoleAssignment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/role_assignments"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/role_assignments"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -5098,30 +5210,31 @@ func (c *Client) sendCreateRoleAssignment(ctx context.Context, request *CreateRo
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/role_assignments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/role_assignments"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -5227,26 +5340,17 @@ func (c *Client) sendCreateRoleAssignment(ctx context.Context, request *CreateRo
 // Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 // lifetime when a completing authentication attempt writes the first authentication factor.
 //
-// POST /sessions
-func (c *Client) CreateSession(ctx context.Context, request *CreateSessionRequest) (CreateSessionRes, error) {
-	res, err := c.sendCreateSession(ctx, request)
+// POST /projects/{project_id}/sessions
+func (c *Client) CreateSession(ctx context.Context, request *CreateSessionRequest, params CreateSessionParams) (CreateSessionRes, error) {
+	res, err := c.sendCreateSession(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRequest) (res CreateSessionRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
+func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRequest, params CreateSessionParams) (res CreateSessionRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createSession"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/sessions"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -5279,8 +5383,30 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/sessions"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sessions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -5355,7 +5481,7 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
 //
-// POST /teams
+// POST /projects/{project_id}/teams
 func (c *Client) CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error) {
 	res, err := c.sendCreateTeam(ctx, request, params)
 	return res, err
@@ -5374,7 +5500,7 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createTeam"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/teams"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -5407,30 +5533,31 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/teams"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/teams"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -5533,7 +5660,7 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 // request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 // project is that project's to manage.
 //
-// POST /teams/{team_id}/memberships
+// POST /projects/{project_id}/teams/{team_id}/memberships
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 // [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
@@ -5555,7 +5682,7 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createTeamMembership"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/teams/{team_id}/memberships"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}/memberships"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -5588,8 +5715,30 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/teams/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/teams/"
 	{
 		// Encode "team_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -5609,9 +5758,9 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/memberships"
+	pathParts[4] = "/memberships"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -5710,7 +5859,7 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 // owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 // `operators_only`.
 //
-// POST /users
+// POST /projects/{project_id}/users
 func (c *Client) CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error) {
 	res, err := c.sendCreateUser(ctx, request, params)
 	return res, err
@@ -5729,7 +5878,7 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createUser"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/users"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -5762,29 +5911,34 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/users"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "team_id" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -5924,7 +6078,7 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// POST /users/{user_id}/passkeys/registrations
+// POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) CreateUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error) {
@@ -5945,7 +6099,7 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createUserPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/users/{user_id}/passkeys/registrations"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/passkeys/registrations"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -5978,8 +6132,30 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -5999,9 +6175,9 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/passkeys/registrations"
+	pathParts[4] = "/passkeys/registrations"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -6092,7 +6268,7 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
-// DELETE /teams/{team_id}
+// DELETE /projects/{project_id}/teams/{team_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error) {
@@ -6104,7 +6280,7 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deactivateTeam"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/teams/{team_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -6137,8 +6313,30 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/teams/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/teams/"
 	{
 		// Encode "team_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -6158,7 +6356,7 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -6235,7 +6433,7 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// DELETE /role_assignments/{role_assignment_id}
+// DELETE /projects/{project_id}/role_assignments/{role_assignment_id}
 func (c *Client) DeleteRoleAssignment(ctx context.Context, params DeleteRoleAssignmentParams) (DeleteRoleAssignmentRes, error) {
 	res, err := c.sendDeleteRoleAssignment(ctx, params)
 	return res, err
@@ -6245,7 +6443,7 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteRoleAssignment"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/role_assignments/{role_assignment_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/role_assignments/{role_assignment_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -6278,8 +6476,30 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/role_assignments/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/role_assignments/"
 	{
 		// Encode "role_assignment_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -6296,30 +6516,9 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
@@ -6417,7 +6616,7 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 // an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
-// DELETE /teams/{team_id}/memberships/{user_id}
+// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error) {
@@ -6429,7 +6628,7 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteTeamMembership"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/teams/{team_id}/memberships/{user_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -6462,8 +6661,30 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/teams/"
+	var pathParts [6]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/teams/"
 	{
 		// Encode "team_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -6483,9 +6704,9 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/memberships/"
+	pathParts[4] = "/memberships/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -6505,7 +6726,7 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[3] = encoded
+		pathParts[5] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -6603,7 +6824,7 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// DELETE /users/{user_id}
+// DELETE /projects/{project_id}/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error) {
@@ -6615,7 +6836,7 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteUser"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/users/{user_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -6648,8 +6869,30 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/users/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -6669,7 +6912,7 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -6757,7 +7000,7 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 // request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 // (`PATCH /variables`).
 //
-// DELETE /variables/{variable_name}
+// DELETE /projects/{project_id}/variables/{variable_name}
 func (c *Client) DeleteVariable(ctx context.Context, params DeleteVariableParams) (DeleteVariableRes, error) {
 	res, err := c.sendDeleteVariable(ctx, params)
 	return res, err
@@ -6767,7 +7010,7 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteVariable"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/variables/{variable_name}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/variables/{variable_name}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -6800,8 +7043,30 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/variables/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/variables/"
 	{
 		// Encode "variable_name" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -6821,29 +7086,12 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
 	{
 		// Encode "kind" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -6955,7 +7203,7 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 //
 // The caller needs read access to the project in `project_id`.
 //
-// POST /policies/evaluate
+// POST /projects/{project_id}/policies/evaluate
 func (c *Client) EvaluatePolicy(ctx context.Context, request EvaluatePolicyRequest, params EvaluatePolicyParams) (EvaluatePolicyRes, error) {
 	res, err := c.sendEvaluatePolicy(ctx, request, params)
 	return res, err
@@ -6974,7 +7222,7 @@ func (c *Client) sendEvaluatePolicy(ctx context.Context, request EvaluatePolicyR
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("evaluatePolicy"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/policies/evaluate"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/policies/evaluate"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7007,30 +7255,31 @@ func (c *Client) sendEvaluatePolicy(ctx context.Context, request EvaluatePolicyR
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/policies/evaluate"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/policies/evaluate"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -7139,7 +7388,7 @@ func (c *Client) sendEvaluatePolicy(ctx context.Context, request EvaluatePolicyR
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 // run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
 //
-// POST /sessions/exchange
+// POST /projects/{project_id}/sessions/exchange
 func (c *Client) ExchangeHandoff(ctx context.Context, request *ExchangeRequest, params ExchangeHandoffParams) (ExchangeHandoffRes, error) {
 	res, err := c.sendExchangeHandoff(ctx, request, params)
 	return res, err
@@ -7149,7 +7398,7 @@ func (c *Client) sendExchangeHandoff(ctx context.Context, request *ExchangeReque
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("exchangeHandoff"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/sessions/exchange"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/exchange"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7182,30 +7431,31 @@ func (c *Client) sendExchangeHandoff(ctx context.Context, request *ExchangeReque
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/sessions/exchange"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/sessions/exchange"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -7297,7 +7547,7 @@ func (c *Client) sendExchangeHandoff(ctx context.Context, request *ExchangeReque
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /applications/{application_id}
+// GET /projects/{project_id}/applications/{application_id}
 func (c *Client) GetApplication(ctx context.Context, params GetApplicationParams) (GetApplicationRes, error) {
 	res, err := c.sendGetApplication(ctx, params)
 	return res, err
@@ -7307,7 +7557,7 @@ func (c *Client) sendGetApplication(ctx context.Context, params GetApplicationPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getApplication"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/applications/{application_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/applications/{application_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7340,8 +7590,30 @@ func (c *Client) sendGetApplication(ctx context.Context, params GetApplicationPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/applications/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/applications/"
 	{
 		// Encode "application_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -7358,30 +7630,9 @@ func (c *Client) sendGetApplication(ctx context.Context, params GetApplicationPa
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -7466,7 +7717,7 @@ func (c *Client) sendGetApplication(ctx context.Context, params GetApplicationPa
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /applications/revisions/{revision_id}
+// GET /projects/{project_id}/applications/revisions/{revision_id}
 func (c *Client) GetApplicationRevision(ctx context.Context, params GetApplicationRevisionParams) (GetApplicationRevisionRes, error) {
 	res, err := c.sendGetApplicationRevision(ctx, params)
 	return res, err
@@ -7476,7 +7727,7 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getApplicationRevision"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/applications/revisions/{revision_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/applications/revisions/{revision_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7509,8 +7760,30 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/applications/revisions/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/applications/revisions/"
 	{
 		// Encode "revision_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -7530,30 +7803,9 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -7639,7 +7891,7 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
 //
-// GET /auth_attempts/{attempt_id}
+// GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (c *Client) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error) {
 	res, err := c.sendGetAuthAttempt(ctx, params)
 	return res, err
@@ -7649,7 +7901,7 @@ func (c *Client) sendGetAuthAttempt(ctx context.Context, params GetAuthAttemptPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getAuthAttempt"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/auth_attempts/{attempt_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/auth_attempts/{attempt_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7682,8 +7934,30 @@ func (c *Client) sendGetAuthAttempt(ctx context.Context, params GetAuthAttemptPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/auth_attempts/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/auth_attempts/"
 	{
 		// Encode "attempt_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -7703,7 +7977,7 @@ func (c *Client) sendGetAuthAttempt(ctx context.Context, params GetAuthAttemptPa
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -7774,7 +8048,7 @@ func (c *Client) sendGetAuthAttempt(ctx context.Context, params GetAuthAttemptPa
 // Returns one branding revision, including its stored configuration. Pass the `id` that
 // `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
 //
-// GET /branding/{branding_id}
+// GET /projects/{project_id}/branding/{branding_id}
 func (c *Client) GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error) {
 	res, err := c.sendGetBranding(ctx, params)
 	return res, err
@@ -7784,7 +8058,7 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getBranding"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/branding/{branding_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/branding/{branding_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7817,8 +8091,30 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/branding/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/branding/"
 	{
 		// Encode "branding_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -7835,7 +8131,7 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -7920,7 +8216,7 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 // Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 // `delegation.read` scope and the admin role on the project.
 //
-// GET /delegations/{delegation_id}
+// GET /projects/{project_id}/delegations/{delegation_id}
 func (c *Client) GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error) {
 	res, err := c.sendGetDelegation(ctx, params)
 	return res, err
@@ -7930,7 +8226,7 @@ func (c *Client) sendGetDelegation(ctx context.Context, params GetDelegationPara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getDelegation"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/delegations/{delegation_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/delegations/{delegation_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7963,8 +8259,30 @@ func (c *Client) sendGetDelegation(ctx context.Context, params GetDelegationPara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/delegations/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/delegations/"
 	{
 		// Encode "delegation_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -7984,30 +8302,9 @@ func (c *Client) sendGetDelegation(ctx context.Context, params GetDelegationPara
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -8083,7 +8380,7 @@ func (c *Client) sendGetDelegation(ctx context.Context, params GetDelegationPara
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // deployments in projects the caller cannot read.
 //
-// GET /deployments/{deployment_id}
+// GET /projects/{project_id}/deployments/{deployment_id}
 func (c *Client) GetDeployment(ctx context.Context, params GetDeploymentParams) (GetDeploymentRes, error) {
 	res, err := c.sendGetDeployment(ctx, params)
 	return res, err
@@ -8093,7 +8390,7 @@ func (c *Client) sendGetDeployment(ctx context.Context, params GetDeploymentPara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getDeployment"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/deployments/{deployment_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/deployments/{deployment_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -8126,8 +8423,30 @@ func (c *Client) sendGetDeployment(ctx context.Context, params GetDeploymentPara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/deployments/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/deployments/"
 	{
 		// Encode "deployment_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -8147,30 +8466,9 @@ func (c *Client) sendGetDeployment(ctx context.Context, params GetDeploymentPara
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -8258,7 +8556,7 @@ func (c *Client) sendGetDeployment(ctx context.Context, params GetDeploymentPara
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
-// GET /events/{event_id}
+// GET /projects/{project_id}/events/{event_id}
 func (c *Client) GetEvent(ctx context.Context, params GetEventParams) (GetEventRes, error) {
 	res, err := c.sendGetEvent(ctx, params)
 	return res, err
@@ -8268,7 +8566,7 @@ func (c *Client) sendGetEvent(ctx context.Context, params GetEventParams) (res G
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getEvent"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/events/{event_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/events/{event_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -8301,8 +8599,30 @@ func (c *Client) sendGetEvent(ctx context.Context, params GetEventParams) (res G
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/events/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/events/"
 	{
 		// Encode "event_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -8319,30 +8639,9 @@ func (c *Client) sendGetEvent(ctx context.Context, params GetEventParams) (res G
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -8423,7 +8722,7 @@ func (c *Client) sendGetEvent(ctx context.Context, params GetEventParams) (res G
 // Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
 //
-// GET /flow_definitions/{flow_definition_id}
+// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 func (c *Client) GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (GetFlowDefinitionRes, error) {
 	res, err := c.sendGetFlowDefinition(ctx, params)
 	return res, err
@@ -8433,7 +8732,7 @@ func (c *Client) sendGetFlowDefinition(ctx context.Context, params GetFlowDefini
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getFlowDefinition"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/flow_definitions/{flow_definition_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flow_definitions/{flow_definition_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -8466,8 +8765,30 @@ func (c *Client) sendGetFlowDefinition(ctx context.Context, params GetFlowDefini
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/flow_definitions/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flow_definitions/"
 	{
 		// Encode "flow_definition_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -8484,7 +8805,7 @@ func (c *Client) sendGetFlowDefinition(ctx context.Context, params GetFlowDefini
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -8587,7 +8908,7 @@ func (c *Client) sendGetFlowDefinition(ctx context.Context, params GetFlowDefini
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
-// GET /flows/{flow_id}
+// GET /projects/{project_id}/flows/{flow_id}
 func (c *Client) GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error) {
 	res, err := c.sendGetFlowStep(ctx, params)
 	return res, err
@@ -8597,7 +8918,7 @@ func (c *Client) sendGetFlowStep(ctx context.Context, params GetFlowStepParams) 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getFlowStep"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/flows/{flow_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flows/{flow_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -8630,8 +8951,30 @@ func (c *Client) sendGetFlowStep(ctx context.Context, params GetFlowStepParams) 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/flows/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flows/"
 	{
 		// Encode "flow_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -8648,7 +8991,7 @@ func (c *Client) sendGetFlowStep(ctx context.Context, params GetFlowStepParams) 
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -8688,7 +9031,7 @@ func (c *Client) sendGetFlowStep(ctx context.Context, params GetFlowStepParams) 
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/{idp_id}
+// GET /projects/{project_id}/idps/{idp_id}
 func (c *Client) GetIdp(ctx context.Context, params GetIdpParams) (GetIdpRes, error) {
 	res, err := c.sendGetIdp(ctx, params)
 	return res, err
@@ -8698,7 +9041,7 @@ func (c *Client) sendGetIdp(ctx context.Context, params GetIdpParams) (res GetId
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getIdp"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/idps/{idp_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/idps/{idp_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -8731,8 +9074,30 @@ func (c *Client) sendGetIdp(ctx context.Context, params GetIdpParams) (res GetId
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/idps/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/idps/"
 	{
 		// Encode "idp_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -8749,30 +9114,9 @@ func (c *Client) sendGetIdp(ctx context.Context, params GetIdpParams) (res GetId
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -8855,7 +9199,7 @@ func (c *Client) sendGetIdp(ctx context.Context, params GetIdpParams) (res GetId
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/revisions/{revision_id}
+// GET /projects/{project_id}/idps/revisions/{revision_id}
 func (c *Client) GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (GetIdpRevisionRes, error) {
 	res, err := c.sendGetIdpRevision(ctx, params)
 	return res, err
@@ -8865,7 +9209,7 @@ func (c *Client) sendGetIdpRevision(ctx context.Context, params GetIdpRevisionPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getIdpRevision"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/idps/revisions/{revision_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/idps/revisions/{revision_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -8898,8 +9242,30 @@ func (c *Client) sendGetIdpRevision(ctx context.Context, params GetIdpRevisionPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/idps/revisions/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/idps/revisions/"
 	{
 		// Encode "revision_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -8916,30 +9282,9 @@ func (c *Client) sendGetIdpRevision(ctx context.Context, params GetIdpRevisionPa
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -9023,7 +9368,7 @@ func (c *Client) sendGetIdpRevision(ctx context.Context, params GetIdpRevisionPa
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
 // `admin` check as `createRoleAssignment` (`POST /role_assignments`).
 //
-// GET /invitations/{invitation_id}
+// GET /projects/{project_id}/invitations/{invitation_id}
 func (c *Client) GetInvitation(ctx context.Context, params GetInvitationParams) (GetInvitationRes, error) {
 	res, err := c.sendGetInvitation(ctx, params)
 	return res, err
@@ -9033,7 +9378,7 @@ func (c *Client) sendGetInvitation(ctx context.Context, params GetInvitationPara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getInvitation"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/invitations/{invitation_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/invitations/{invitation_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -9066,8 +9411,30 @@ func (c *Client) sendGetInvitation(ctx context.Context, params GetInvitationPara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/invitations/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/invitations/"
 	{
 		// Encode "invitation_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -9087,30 +9454,9 @@ func (c *Client) sendGetInvitation(ctx context.Context, params GetInvitationPara
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -9281,7 +9627,7 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/password
+// GET /projects/{project_id}/users/me/password
 func (c *Client) GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error) {
 	res, err := c.sendGetMyPasswordState(ctx, params)
 	return res, err
@@ -9291,7 +9637,7 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyPasswordState"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/password"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/password"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -9324,33 +9670,31 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/password"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/users/me/password"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -9438,7 +9782,7 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// GET /sessions/me
+// GET /projects/{project_id}/sessions/me
 func (c *Client) GetMySession(ctx context.Context, params GetMySessionParams) (GetMySessionRes, error) {
 	res, err := c.sendGetMySession(ctx, params)
 	return res, err
@@ -9448,7 +9792,7 @@ func (c *Client) sendGetMySession(ctx context.Context, params GetMySessionParams
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMySession"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/sessions/me"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/me"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -9481,33 +9825,31 @@ func (c *Client) sendGetMySession(ctx context.Context, params GetMySessionParams
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/sessions/me"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/sessions/me"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -9581,7 +9923,7 @@ func (c *Client) sendGetMySession(ctx context.Context, params GetMySessionParams
 //
 // With `project_id`, the token is returned only when the session belongs to that project.
 //
-// GET /sessions/me/csrf
+// GET /projects/{project_id}/sessions/me/csrf
 func (c *Client) GetMySessionCsrfToken(ctx context.Context, params GetMySessionCsrfTokenParams) (GetMySessionCsrfTokenRes, error) {
 	res, err := c.sendGetMySessionCsrfToken(ctx, params)
 	return res, err
@@ -9591,7 +9933,7 @@ func (c *Client) sendGetMySessionCsrfToken(ctx context.Context, params GetMySess
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMySessionCsrfToken"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/sessions/me/csrf"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/me/csrf"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -9624,33 +9966,31 @@ func (c *Client) sendGetMySessionCsrfToken(ctx context.Context, params GetMySess
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/sessions/me/csrf"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/sessions/me/csrf"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -9726,7 +10066,7 @@ func (c *Client) sendGetMySessionCsrfToken(ctx context.Context, params GetMySess
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me
+// GET /projects/{project_id}/users/me
 func (c *Client) GetMyUser(ctx context.Context, params GetMyUserParams) (GetMyUserRes, error) {
 	res, err := c.sendGetMyUser(ctx, params)
 	return res, err
@@ -9736,7 +10076,7 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyUser"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -9769,33 +10109,31 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/users/me"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -9880,7 +10218,7 @@ func (c *Client) sendGetMyUser(ctx context.Context, params GetMyUserParams) (res
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/schema
+// GET /projects/{project_id}/users/me/schema
 func (c *Client) GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (GetMyUserSchemaRes, error) {
 	res, err := c.sendGetMyUserSchema(ctx, params)
 	return res, err
@@ -9890,7 +10228,7 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyUserSchema"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/schema"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/schema"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -9923,33 +10261,31 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/schema"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/users/me/schema"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -10034,7 +10370,7 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 // A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 // on its own: put `oauth` in the bundle that `buildRelease` takes.
 //
-// GET /oauth_settings/{oauth_settings_id}
+// GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 func (c *Client) GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error) {
 	res, err := c.sendGetOAuthSettings(ctx, params)
 	return res, err
@@ -10044,7 +10380,7 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getOAuthSettings"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/oauth_settings/{oauth_settings_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/oauth_settings/{oauth_settings_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -10077,8 +10413,30 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/oauth_settings/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/oauth_settings/"
 	{
 		// Encode "oauth_settings_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -10095,7 +10453,7 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -10183,7 +10541,7 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/{policy_id}
+// GET /projects/{project_id}/policies/{policy_id}
 func (c *Client) GetPolicy(ctx context.Context, params GetPolicyParams) (GetPolicyRes, error) {
 	res, err := c.sendGetPolicy(ctx, params)
 	return res, err
@@ -10193,7 +10551,7 @@ func (c *Client) sendGetPolicy(ctx context.Context, params GetPolicyParams) (res
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getPolicy"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/policies/{policy_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/policies/{policy_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -10226,8 +10584,30 @@ func (c *Client) sendGetPolicy(ctx context.Context, params GetPolicyParams) (res
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/policies/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/policies/"
 	{
 		// Encode "policy_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -10247,30 +10627,9 @@ func (c *Client) sendGetPolicy(ctx context.Context, params GetPolicyParams) (res
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -10356,7 +10715,7 @@ func (c *Client) sendGetPolicy(ctx context.Context, params GetPolicyParams) (res
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/revisions/{revision_id}
+// GET /projects/{project_id}/policies/revisions/{revision_id}
 func (c *Client) GetPolicyRevision(ctx context.Context, params GetPolicyRevisionParams) (GetPolicyRevisionRes, error) {
 	res, err := c.sendGetPolicyRevision(ctx, params)
 	return res, err
@@ -10366,7 +10725,7 @@ func (c *Client) sendGetPolicyRevision(ctx context.Context, params GetPolicyRevi
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getPolicyRevision"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/policies/revisions/{revision_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/policies/revisions/{revision_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -10399,8 +10758,30 @@ func (c *Client) sendGetPolicyRevision(ctx context.Context, params GetPolicyRevi
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/policies/revisions/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/policies/revisions/"
 	{
 		// Encode "revision_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -10420,30 +10801,9 @@ func (c *Client) sendGetPolicyRevision(ctx context.Context, params GetPolicyRevi
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -11078,7 +11438,7 @@ func (c *Client) sendGetReady(ctx context.Context) (res GetReadyRes, err error) 
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // releases in projects the caller cannot read.
 //
-// GET /releases/{release_id}
+// GET /projects/{project_id}/releases/{release_id}
 func (c *Client) GetRelease(ctx context.Context, params GetReleaseParams) (GetReleaseRes, error) {
 	res, err := c.sendGetRelease(ctx, params)
 	return res, err
@@ -11088,7 +11448,7 @@ func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (r
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getRelease"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/releases/{release_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/releases/{release_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -11121,8 +11481,30 @@ func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (r
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/releases/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/releases/"
 	{
 		// Encode "release_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -11142,30 +11524,9 @@ func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (r
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -11259,7 +11620,7 @@ func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (r
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// GET /role_assignments/{role_assignment_id}
+// GET /projects/{project_id}/role_assignments/{role_assignment_id}
 func (c *Client) GetRoleAssignment(ctx context.Context, params GetRoleAssignmentParams) (GetRoleAssignmentRes, error) {
 	res, err := c.sendGetRoleAssignment(ctx, params)
 	return res, err
@@ -11269,7 +11630,7 @@ func (c *Client) sendGetRoleAssignment(ctx context.Context, params GetRoleAssign
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getRoleAssignment"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/role_assignments/{role_assignment_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/role_assignments/{role_assignment_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -11302,8 +11663,30 @@ func (c *Client) sendGetRoleAssignment(ctx context.Context, params GetRoleAssign
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/role_assignments/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/role_assignments/"
 	{
 		// Encode "role_assignment_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -11320,29 +11703,12 @@ func (c *Client) sendGetRoleAssignment(ctx context.Context, params GetRoleAssign
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
 	{
 		// Encode "expand" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -11456,7 +11822,7 @@ func (c *Client) sendGetRoleAssignment(ctx context.Context, params GetRoleAssign
 // with `project_id`; without it, the ID is resolved in the credential's own project when it is
 // ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 //
-// GET /schemas/{schema_id}
+// GET /projects/{project_id}/schemas/{schema_id}
 func (c *Client) GetSchema(ctx context.Context, params GetSchemaParams) (GetSchemaRes, error) {
 	res, err := c.sendGetSchema(ctx, params)
 	return res, err
@@ -11466,7 +11832,7 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getSchema"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/schemas/{schema_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/schemas/{schema_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -11499,8 +11865,30 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/schemas/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/schemas/"
 	{
 		// Encode "schema_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -11517,7 +11905,7 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -11533,26 +11921,6 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.TeamID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -11652,7 +12020,7 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 // A session is read by its own user, by an admin of its project and by the deployment's operators. A
 // viewer or an editor of the project is refused.
 //
-// GET /sessions/{session_id}
+// GET /projects/{project_id}/sessions/{session_id}
 func (c *Client) GetSession(ctx context.Context, params GetSessionParams) (GetSessionRes, error) {
 	res, err := c.sendGetSession(ctx, params)
 	return res, err
@@ -11662,7 +12030,7 @@ func (c *Client) sendGetSession(ctx context.Context, params GetSessionParams) (r
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getSession"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/sessions/{session_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/{session_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -11695,8 +12063,30 @@ func (c *Client) sendGetSession(ctx context.Context, params GetSessionParams) (r
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/sessions/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sessions/"
 	{
 		// Encode "session_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -11716,7 +12106,7 @@ func (c *Client) sendGetSession(ctx context.Context, params GetSessionParams) (r
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -11788,7 +12178,7 @@ func (c *Client) sendGetSession(ctx context.Context, params GetSessionParams) (r
 //
 // A deactivated team is still returned, with status `deactivated`.
 //
-// GET /teams/{team_id}
+// GET /projects/{project_id}/teams/{team_id}
 func (c *Client) GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error) {
 	res, err := c.sendGetTeam(ctx, params)
 	return res, err
@@ -11798,7 +12188,7 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getTeam"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/teams/{team_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -11831,8 +12221,30 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/teams/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/teams/"
 	{
 		// Encode "team_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -11852,7 +12264,7 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -11936,7 +12348,7 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 //
 // With `team_id`, the user is returned only while they are an active member of that team.
 //
-// GET /users/{user_id}
+// GET /projects/{project_id}/users/{user_id}
 func (c *Client) GetUser(ctx context.Context, params GetUserParams) (GetUserRes, error) {
 	res, err := c.sendGetUser(ctx, params)
 	return res, err
@@ -11946,7 +12358,7 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getUser"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/{user_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -11979,8 +12391,30 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/users/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -12000,7 +12434,7 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -12107,7 +12541,7 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
 //
-// GET /users/{user_id}/password
+// GET /projects/{project_id}/users/{user_id}/password
 func (c *Client) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error) {
 	res, err := c.sendGetUserPasswordState(ctx, params)
 	return res, err
@@ -12117,7 +12551,7 @@ func (c *Client) sendGetUserPasswordState(ctx context.Context, params GetUserPas
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getUserPasswordState"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/{user_id}/password"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/password"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -12150,8 +12584,30 @@ func (c *Client) sendGetUserPasswordState(ctx context.Context, params GetUserPas
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -12171,9 +12627,9 @@ func (c *Client) sendGetUserPasswordState(ctx context.Context, params GetUserPas
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/password"
+	pathParts[4] = "/password"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -12259,7 +12715,7 @@ func (c *Client) sendGetUserPasswordState(ctx context.Context, params GetUserPas
 // name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 // (`PATCH /variables`). A secret reads back as `{"secret": true}`.
 //
-// GET /variables/{variable_name}
+// GET /projects/{project_id}/variables/{variable_name}
 func (c *Client) GetVariable(ctx context.Context, params GetVariableParams) (GetVariableRes, error) {
 	res, err := c.sendGetVariable(ctx, params)
 	return res, err
@@ -12269,7 +12725,7 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getVariable"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/variables/{variable_name}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/variables/{variable_name}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -12302,8 +12758,30 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/variables/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/variables/"
 	{
 		// Encode "variable_name" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -12323,29 +12801,12 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
 	{
 		// Encode "kind" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -12450,7 +12911,7 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 // The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 // that a release pins for `kind: branding`.
 //
-// GET /branding
+// GET /projects/{project_id}/branding
 func (c *Client) ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error) {
 	res, err := c.sendListBranding(ctx, params)
 	return res, err
@@ -12460,7 +12921,7 @@ func (c *Client) sendListBranding(ctx context.Context, params ListBrandingParams
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listBranding"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/branding"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/branding"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -12493,29 +12954,34 @@ func (c *Client) sendListBranding(ctx context.Context, params ListBrandingParams
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/branding"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/branding"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "limit" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -12640,7 +13106,7 @@ func (c *Client) sendListBranding(ctx context.Context, params ListBrandingParams
 // Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 // (`GET /deployments`) returns.
 //
-// GET /deployments/{deployment_id}/variables
+// GET /projects/{project_id}/deployments/{deployment_id}/variables
 func (c *Client) ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (ListDeploymentVariablesRes, error) {
 	res, err := c.sendListDeploymentVariables(ctx, params)
 	return res, err
@@ -12650,7 +13116,7 @@ func (c *Client) sendListDeploymentVariables(ctx context.Context, params ListDep
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listDeploymentVariables"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/deployments/{deployment_id}/variables"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/deployments/{deployment_id}/variables"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -12683,8 +13149,30 @@ func (c *Client) sendListDeploymentVariables(ctx context.Context, params ListDep
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/deployments/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/deployments/"
 	{
 		// Encode "deployment_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -12704,31 +13192,10 @@ func (c *Client) sendListDeploymentVariables(ctx context.Context, params ListDep
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/variables"
+	pathParts[4] = "/variables"
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
@@ -12817,7 +13284,7 @@ func (c *Client) sendListDeploymentVariables(ctx context.Context, params ListDep
 // `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 // does not change the ordering or the page tokens.
 //
-// GET /deployments
+// GET /projects/{project_id}/deployments
 func (c *Client) ListDeployments(ctx context.Context, params ListDeploymentsParams) (ListDeploymentsRes, error) {
 	res, err := c.sendListDeployments(ctx, params)
 	return res, err
@@ -12827,7 +13294,7 @@ func (c *Client) sendListDeployments(ctx context.Context, params ListDeployments
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listDeployments"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/deployments"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/deployments"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -12860,29 +13327,34 @@ func (c *Client) sendListDeployments(ctx context.Context, params ListDeployments
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/deployments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/deployments"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "origin" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -13111,7 +13583,7 @@ func (c *Client) sendListDeployments(ctx context.Context, params ListDeployments
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
-// GET /events
+// GET /projects/{project_id}/events
 func (c *Client) ListEvents(ctx context.Context, params ListEventsParams) (ListEventsRes, error) {
 	res, err := c.sendListEvents(ctx, params)
 	return res, err
@@ -13121,7 +13593,7 @@ func (c *Client) sendListEvents(ctx context.Context, params ListEventsParams) (r
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listEvents"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/events"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/events"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -13154,29 +13626,34 @@ func (c *Client) sendListEvents(ctx context.Context, params ListEventsParams) (r
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/events"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/events"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "category" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -13644,7 +14121,7 @@ func (c *Client) sendListEvents(ctx context.Context, params ListEventsParams) (r
 // (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 // flow.
 //
-// GET /flow_definitions
+// GET /projects/{project_id}/flow_definitions
 func (c *Client) ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error) {
 	res, err := c.sendListFlowDefinitions(ctx, params)
 	return res, err
@@ -13654,7 +14131,7 @@ func (c *Client) sendListFlowDefinitions(ctx context.Context, params ListFlowDef
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listFlowDefinitions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/flow_definitions"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flow_definitions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -13687,8 +14164,30 @@ func (c *Client) sendListFlowDefinitions(ctx context.Context, params ListFlowDef
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/flow_definitions"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flow_definitions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -13727,23 +14226,6 @@ func (c *Client) sendListFlowDefinitions(ctx context.Context, params ListFlowDef
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
 				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
 		}); err != nil {
@@ -13910,7 +14392,7 @@ func (c *Client) sendListFlowDefinitions(ctx context.Context, params ListFlowDef
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/{idp_id}/revisions
+// GET /projects/{project_id}/idps/{idp_id}/revisions
 func (c *Client) ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (ListIdpRevisionsRes, error) {
 	res, err := c.sendListIdpRevisions(ctx, params)
 	return res, err
@@ -13920,7 +14402,7 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listIdpRevisions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/idps/{idp_id}/revisions"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/idps/{idp_id}/revisions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -13953,8 +14435,30 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/idps/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/idps/"
 	{
 		// Encode "idp_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -13971,30 +14475,13 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/revisions"
+	pathParts[4] = "/revisions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
 	{
 		// Encode "limit" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -14110,7 +14597,7 @@ func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisio
 // cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
 // (`POST /role_assignments`).
 //
-// GET /invitations
+// GET /projects/{project_id}/invitations
 func (c *Client) ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error) {
 	res, err := c.sendListInvitations(ctx, params)
 	return res, err
@@ -14120,7 +14607,7 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listInvitations"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/invitations"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/invitations"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -14153,29 +14640,34 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/invitations"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/invitations"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "limit" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -14376,7 +14868,7 @@ func (c *Client) sendListInvitations(ctx context.Context, params ListInvitations
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/consents
+// GET /projects/{project_id}/users/me/consents
 func (c *Client) ListMyConsents(ctx context.Context, params ListMyConsentsParams) (ListMyConsentsRes, error) {
 	res, err := c.sendListMyConsents(ctx, params)
 	return res, err
@@ -14386,7 +14878,7 @@ func (c *Client) sendListMyConsents(ctx context.Context, params ListMyConsentsPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyConsents"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/consents"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/consents"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -14419,8 +14911,30 @@ func (c *Client) sendListMyConsents(ctx context.Context, params ListMyConsentsPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/consents"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/consents"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -14455,26 +14969,6 @@ func (c *Client) sendListMyConsents(ctx context.Context, params ListMyConsentsPa
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -14571,7 +15065,7 @@ func (c *Client) sendListMyConsents(ctx context.Context, params ListMyConsentsPa
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/identity_links
+// GET /projects/{project_id}/users/me/identity_links
 func (c *Client) ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (ListMyIdentityLinksRes, error) {
 	res, err := c.sendListMyIdentityLinks(ctx, params)
 	return res, err
@@ -14581,7 +15075,7 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyIdentityLinks"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/identity_links"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/identity_links"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -14614,8 +15108,30 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/identity_links"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/identity_links"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -14650,26 +15166,6 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -14767,7 +15263,7 @@ func (c *Client) sendListMyIdentityLinks(ctx context.Context, params ListMyIdent
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/passkeys
+// GET /projects/{project_id}/users/me/passkeys
 func (c *Client) ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (ListMyPasskeysRes, error) {
 	res, err := c.sendListMyPasskeys(ctx, params)
 	return res, err
@@ -14777,7 +15273,7 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPasskeys"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/passkeys"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/passkeys"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -14810,8 +15306,30 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/passkeys"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/passkeys"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -14846,26 +15364,6 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -14960,7 +15458,7 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 // Authenticate with a console session cookie, an access token issued for the person, or one of their
 // personal access tokens; a token needs the scope `personal_access_token.read`.
 //
-// GET /users/me/personal_access_tokens
+// GET /platform/users/me/personal_access_tokens
 func (c *Client) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error) {
 	res, err := c.sendListMyPersonalAccessTokens(ctx, params)
 	return res, err
@@ -14970,7 +15468,7 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPersonalAccessTokens"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/personal_access_tokens"),
+		semconv.URLTemplateKey.String("/platform/users/me/personal_access_tokens"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -15004,7 +15502,7 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/users/me/personal_access_tokens"
+	pathParts[0] = "/platform/users/me/personal_access_tokens"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -15140,8 +15638,8 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 // the server together with the roles, so it reaches every project the user can act on, however many
 // there are, and pages like the full list.
 //
-// With `project_id`, the projects are listed only when the session belongs to that project. It names
-// the project the session was signed in to, not one to list.
+// Only a session or token of the platform project reads the list: a session signed in to a customer
+// project is refused, as it belongs to that project's users, not to the platform's.
 //
 // With `exclude_platform`, the deployment's reserved platform project is left out: the project the
 // console signs in to, which holds the console's accounts rather than an application's users. A
@@ -15150,7 +15648,7 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/projects
+// GET /platform/users/me/projects
 func (c *Client) ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error) {
 	res, err := c.sendListMyProjects(ctx, params)
 	return res, err
@@ -15160,7 +15658,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyProjects"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/projects"),
+		semconv.URLTemplateKey.String("/platform/users/me/projects"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -15194,7 +15692,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/users/me/projects"
+	pathParts[0] = "/platform/users/me/projects"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -15284,26 +15782,6 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ExcludePlatform.Get(); ok {
 				return e.EncodeValue(conv.BoolToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
 			}
 			return nil
 		}); err != nil {
@@ -15401,7 +15879,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/sessions
+// GET /projects/{project_id}/users/me/sessions
 func (c *Client) ListMySessions(ctx context.Context, params ListMySessionsParams) (ListMySessionsRes, error) {
 	res, err := c.sendListMySessions(ctx, params)
 	return res, err
@@ -15411,7 +15889,7 @@ func (c *Client) sendListMySessions(ctx context.Context, params ListMySessionsPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMySessions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/sessions"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/sessions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -15444,8 +15922,30 @@ func (c *Client) sendListMySessions(ctx context.Context, params ListMySessionsPa
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/sessions"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/sessions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -15480,26 +15980,6 @@ func (c *Client) sendListMySessions(ctx context.Context, params ListMySessionsPa
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -15595,7 +16075,7 @@ func (c *Client) sendListMySessions(ctx context.Context, params ListMySessionsPa
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/teams
+// GET /projects/{project_id}/users/me/teams
 func (c *Client) ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error) {
 	res, err := c.sendListMyTeams(ctx, params)
 	return res, err
@@ -15605,7 +16085,7 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyTeams"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/me/teams"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/teams"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -15638,8 +16118,30 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/teams"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/teams"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -15674,26 +16176,6 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -15790,7 +16272,7 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /policies
+// GET /projects/{project_id}/policies
 func (c *Client) ListPolicies(ctx context.Context, params ListPoliciesParams) (ListPoliciesRes, error) {
 	res, err := c.sendListPolicies(ctx, params)
 	return res, err
@@ -15800,7 +16282,7 @@ func (c *Client) sendListPolicies(ctx context.Context, params ListPoliciesParams
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listPolicies"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/policies"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/policies"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -15833,29 +16315,34 @@ func (c *Client) sendListPolicies(ctx context.Context, params ListPoliciesParams
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/policies"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/policies"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "limit" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -16000,7 +16487,7 @@ func (c *Client) sendListPolicies(ctx context.Context, params ListPoliciesParams
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/{policy_id}/revisions
+// GET /projects/{project_id}/policies/{policy_id}/revisions
 func (c *Client) ListPolicyRevisions(ctx context.Context, params ListPolicyRevisionsParams) (ListPolicyRevisionsRes, error) {
 	res, err := c.sendListPolicyRevisions(ctx, params)
 	return res, err
@@ -16010,7 +16497,7 @@ func (c *Client) sendListPolicyRevisions(ctx context.Context, params ListPolicyR
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listPolicyRevisions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/policies/{policy_id}/revisions"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/policies/{policy_id}/revisions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -16043,8 +16530,30 @@ func (c *Client) sendListPolicyRevisions(ctx context.Context, params ListPolicyR
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/policies/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/policies/"
 	{
 		// Encode "policy_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -16064,30 +16573,13 @@ func (c *Client) sendListPolicyRevisions(ctx context.Context, params ListPolicyR
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/revisions"
+	pathParts[4] = "/revisions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
 	{
 		// Encode "limit" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -16641,7 +17133,7 @@ func (c *Client) sendListProjectPreviews(ctx context.Context, params ListProject
 // entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 // only, so use the matched entry's `id` there.
 //
-// GET /releases
+// GET /projects/{project_id}/releases
 func (c *Client) ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error) {
 	res, err := c.sendListReleases(ctx, params)
 	return res, err
@@ -16651,7 +17143,7 @@ func (c *Client) sendListReleases(ctx context.Context, params ListReleasesParams
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listReleases"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/releases"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/releases"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -16684,29 +17176,34 @@ func (c *Client) sendListReleases(ctx context.Context, params ListReleasesParams
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/releases"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/releases"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "content_hash" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -16850,7 +17347,7 @@ func (c *Client) sendListReleases(ctx context.Context, params ListReleasesParams
 //
 // A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
 //
-// GET /schemas
+// GET /projects/{project_id}/schemas
 func (c *Client) ListSchemas(ctx context.Context, params ListSchemasParams) (ListSchemasRes, error) {
 	res, err := c.sendListSchemas(ctx, params)
 	return res, err
@@ -16860,7 +17357,7 @@ func (c *Client) sendListSchemas(ctx context.Context, params ListSchemasParams) 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listSchemas"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/schemas"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/schemas"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -16893,29 +17390,34 @@ func (c *Client) sendListSchemas(ctx context.Context, params ListSchemasParams) 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/schemas"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/schemas"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "limit" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -17114,7 +17616,7 @@ func (c *Client) sendListSchemas(ctx context.Context, params ListSchemasParams) 
 // Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 // subject and claims, the data it asserts about the account, are never returned.
 //
-// GET /users/{user_id}/identity_links
+// GET /projects/{project_id}/users/{user_id}/identity_links
 func (c *Client) ListUserIdentityLinks(ctx context.Context, params ListUserIdentityLinksParams) (ListUserIdentityLinksRes, error) {
 	res, err := c.sendListUserIdentityLinks(ctx, params)
 	return res, err
@@ -17124,7 +17626,7 @@ func (c *Client) sendListUserIdentityLinks(ctx context.Context, params ListUserI
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listUserIdentityLinks"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/{user_id}/identity_links"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/identity_links"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -17157,8 +17659,30 @@ func (c *Client) sendListUserIdentityLinks(ctx context.Context, params ListUserI
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -17178,9 +17702,9 @@ func (c *Client) sendListUserIdentityLinks(ctx context.Context, params ListUserI
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/identity_links"
+	pathParts[4] = "/identity_links"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -17308,7 +17832,7 @@ func (c *Client) sendListUserIdentityLinks(ctx context.Context, params ListUserI
 //
 // Each passkey carries its ID, its name and when it was registered, never the credential itself.
 //
-// GET /users/{user_id}/passkeys
+// GET /projects/{project_id}/users/{user_id}/passkeys
 func (c *Client) ListUserPasskeys(ctx context.Context, params ListUserPasskeysParams) (ListUserPasskeysRes, error) {
 	res, err := c.sendListUserPasskeys(ctx, params)
 	return res, err
@@ -17318,7 +17842,7 @@ func (c *Client) sendListUserPasskeys(ctx context.Context, params ListUserPasske
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listUserPasskeys"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/{user_id}/passkeys"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/passkeys"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -17351,8 +17875,30 @@ func (c *Client) sendListUserPasskeys(ctx context.Context, params ListUserPasske
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -17372,9 +17918,9 @@ func (c *Client) sendListUserPasskeys(ctx context.Context, params ListUserPasske
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/passkeys"
+	pathParts[4] = "/passkeys"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -17504,7 +18050,7 @@ func (c *Client) sendListUserPasskeys(ctx context.Context, params ListUserPasske
 // lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 // the user was removed from are not returned.
 //
-// GET /users/{user_id}/teams
+// GET /projects/{project_id}/users/{user_id}/teams
 func (c *Client) ListUserTeams(ctx context.Context, params ListUserTeamsParams) (ListUserTeamsRes, error) {
 	res, err := c.sendListUserTeams(ctx, params)
 	return res, err
@@ -17514,7 +18060,7 @@ func (c *Client) sendListUserTeams(ctx context.Context, params ListUserTeamsPara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listUserTeams"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/users/{user_id}/teams"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/teams"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -17547,8 +18093,30 @@ func (c *Client) sendListUserTeams(ctx context.Context, params ListUserTeamsPara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -17568,9 +18136,9 @@ func (c *Client) sendListUserTeams(ctx context.Context, params ListUserTeamsPara
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/teams"
+	pathParts[4] = "/teams"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -17699,7 +18267,7 @@ func (c *Client) sendListUserTeams(ctx context.Context, params ListUserTeamsPara
 // Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 // without disclosing it.
 //
-// GET /variables
+// GET /projects/{project_id}/variables
 func (c *Client) ListVariables(ctx context.Context, params ListVariablesParams) (ListVariablesRes, error) {
 	res, err := c.sendListVariables(ctx, params)
 	return res, err
@@ -17709,7 +18277,7 @@ func (c *Client) sendListVariables(ctx context.Context, params ListVariablesPara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listVariables"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/variables"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/variables"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -17742,29 +18310,34 @@ func (c *Client) sendListVariables(ctx context.Context, params ListVariablesPara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/variables"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/variables"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "kind" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -17872,7 +18445,7 @@ func (c *Client) sendListVariables(ctx context.Context, params ListVariablesPara
 // `role_assignment.read` scope. A project secret names no person and is never taken. Lookup is a read:
 // same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
-// POST /invitations/lookup
+// POST /platform/invitations/lookup
 func (c *Client) LookupInvitation(ctx context.Context, request *InvitationTokenRequest) (LookupInvitationRes, error) {
 	res, err := c.sendLookupInvitation(ctx, request)
 	return res, err
@@ -17891,7 +18464,7 @@ func (c *Client) sendLookupInvitation(ctx context.Context, request *InvitationTo
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("lookupInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/invitations/lookup"),
+		semconv.URLTemplateKey.String("/platform/invitations/lookup"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -17925,7 +18498,7 @@ func (c *Client) sendLookupInvitation(ctx context.Context, request *InvitationTo
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/invitations/lookup"
+	pathParts[0] = "/platform/invitations/lookup"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -18036,7 +18609,7 @@ func (c *Client) sendLookupInvitation(ctx context.Context, request *InvitationTo
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.
 //
-// POST /applications
+// POST /projects/{project_id}/applications
 func (c *Client) PublishApplication(ctx context.Context, request *CreateApplicationRequest, params PublishApplicationParams) (PublishApplicationRes, error) {
 	res, err := c.sendPublishApplication(ctx, request, params)
 	return res, err
@@ -18055,7 +18628,7 @@ func (c *Client) sendPublishApplication(ctx context.Context, request *CreateAppl
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishApplication"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/applications"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/applications"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -18088,30 +18661,31 @@ func (c *Client) sendPublishApplication(ctx context.Context, request *CreateAppl
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/applications"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/applications"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -18207,7 +18781,7 @@ func (c *Client) sendPublishApplication(ctx context.Context, request *CreateAppl
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 // runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 //
-// POST /branding
+// POST /projects/{project_id}/branding
 func (c *Client) PublishBranding(ctx context.Context, request *Branding, params PublishBrandingParams) (PublishBrandingRes, error) {
 	res, err := c.sendPublishBranding(ctx, request, params)
 	return res, err
@@ -18226,7 +18800,7 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishBranding"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/branding"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/branding"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -18259,30 +18833,31 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/branding"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/branding"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -18367,13 +18942,13 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
-// POST /flow_definitions
-func (c *Client) PublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishFlowDefinitionRes, error) {
-	res, err := c.sendPublishFlowDefinition(ctx, request)
+// POST /projects/{project_id}/flow_definitions
+func (c *Client) PublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error) {
+	res, err := c.sendPublishFlowDefinition(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (res PublishFlowDefinitionRes, err error) {
+func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (res PublishFlowDefinitionRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -18386,7 +18961,7 @@ func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateF
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishFlowDefinition"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/flow_definitions"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flow_definitions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -18419,8 +18994,30 @@ func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateF
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/flow_definitions"
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flow_definitions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -18530,7 +19127,7 @@ func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateF
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
-// POST /idps
+// POST /projects/{project_id}/idps
 func (c *Client) PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error) {
 	res, err := c.sendPublishIdp(ctx, request, params)
 	return res, err
@@ -18549,7 +19146,7 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishIdp"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/idps"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/idps"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -18582,30 +19179,31 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/idps"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/idps"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -18694,7 +19292,7 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 //
 // A setting left out is off, and `{}` switches every rule off; there are no defaults.
 //
-// POST /policies
+// POST /projects/{project_id}/policies
 func (c *Client) PublishPolicy(ctx context.Context, request PublishPolicyRequest, params PublishPolicyParams) (PublishPolicyRes, error) {
 	res, err := c.sendPublishPolicy(ctx, request, params)
 	return res, err
@@ -18713,7 +19311,7 @@ func (c *Client) sendPublishPolicy(ctx context.Context, request PublishPolicyReq
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishPolicy"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/policies"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/policies"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -18746,30 +19344,31 @@ func (c *Client) sendPublishPolicy(ctx context.Context, request PublishPolicyReq
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/policies"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/policies"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -18851,7 +19450,7 @@ func (c *Client) sendPublishPolicy(ctx context.Context, request PublishPolicyReq
 // be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 // project is refused; pick another or omit it.
 //
-// POST /schemas
+// POST /projects/{project_id}/schemas
 func (c *Client) PublishSchema(ctx context.Context, request PublishSchemaReq, params PublishSchemaParams) (PublishSchemaRes, error) {
 	res, err := c.sendPublishSchema(ctx, request, params)
 	return res, err
@@ -18870,7 +19469,7 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishSchema"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/schemas"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/schemas"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -18903,29 +19502,34 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/schemas"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/schemas"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "team_id" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -19027,7 +19631,7 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 // `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 // reference from its file, which names the variable holding the secret.
 //
-// POST /applications/query
+// POST /projects/{project_id}/applications/query
 func (c *Client) QueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error) {
 	res, err := c.sendQueryApplications(ctx, request, params)
 	return res, err
@@ -19046,7 +19650,7 @@ func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplic
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryApplications"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/applications/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/applications/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -19079,30 +19683,31 @@ func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplic
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/applications/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/applications/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -19193,7 +19798,7 @@ func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplic
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
-// POST /delegations/query
+// POST /projects/{project_id}/delegations/query
 func (c *Client) QueryDelegations(ctx context.Context, request *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error) {
 	res, err := c.sendQueryDelegations(ctx, request, params)
 	return res, err
@@ -19212,7 +19817,7 @@ func (c *Client) sendQueryDelegations(ctx context.Context, request *QueryDelegat
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryDelegations"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/delegations/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/delegations/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -19245,30 +19850,31 @@ func (c *Client) sendQueryDelegations(ctx context.Context, request *QueryDelegat
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/delegations/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/delegations/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -19340,7 +19946,7 @@ func (c *Client) sendQueryDelegations(ctx context.Context, request *QueryDelegat
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 // cursor. Each identity provider appears once, with its newest revision.
 //
-// POST /idps/query
+// POST /projects/{project_id}/idps/query
 func (c *Client) QueryIdps(ctx context.Context, request *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error) {
 	res, err := c.sendQueryIdps(ctx, request, params)
 	return res, err
@@ -19359,7 +19965,7 @@ func (c *Client) sendQueryIdps(ctx context.Context, request *QueryIdpsRequest, p
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryIdps"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/idps/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/idps/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -19392,30 +19998,31 @@ func (c *Client) sendQueryIdps(ctx context.Context, request *QueryIdpsRequest, p
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/idps/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/idps/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -19640,7 +20247,7 @@ func (c *Client) sendQueryProjects(ctx context.Context, request *QueryProjectsRe
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// POST /role_assignments/query
+// POST /projects/{project_id}/role_assignments/query
 func (c *Client) QueryRoleAssignments(ctx context.Context, request *QueryRoleAssignmentsRequest, params QueryRoleAssignmentsParams) (QueryRoleAssignmentsRes, error) {
 	res, err := c.sendQueryRoleAssignments(ctx, request, params)
 	return res, err
@@ -19659,7 +20266,7 @@ func (c *Client) sendQueryRoleAssignments(ctx context.Context, request *QueryRol
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryRoleAssignments"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/role_assignments/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/role_assignments/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -19692,30 +20299,31 @@ func (c *Client) sendQueryRoleAssignments(ctx context.Context, request *QueryRol
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/role_assignments/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/role_assignments/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -19802,7 +20410,7 @@ func (c *Client) sendQueryRoleAssignments(ctx context.Context, request *QueryRol
 // `session.read` scope and the admin role on the project: each session records the IP and user agent
 // its user signed in from, so a viewer or an editor is refused.
 //
-// POST /sessions/query
+// POST /projects/{project_id}/sessions/query
 func (c *Client) QuerySessions(ctx context.Context, request *QuerySessionsRequest, params QuerySessionsParams) (QuerySessionsRes, error) {
 	res, err := c.sendQuerySessions(ctx, request, params)
 	return res, err
@@ -19821,7 +20429,7 @@ func (c *Client) sendQuerySessions(ctx context.Context, request *QuerySessionsRe
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("querySessions"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/sessions/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -19854,30 +20462,31 @@ func (c *Client) sendQuerySessions(ctx context.Context, request *QuerySessionsRe
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/sessions/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/sessions/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -19948,10 +20557,9 @@ func (c *Client) sendQuerySessions(ctx context.Context, request *QuerySessionsRe
 //
 // Returns a page of a project's teams.
 //
-// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-// project to list; without it, the credential's own project is listed.
+// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 //
-// POST /teams/query
+// POST /projects/{project_id}/teams/query
 func (c *Client) QueryTeams(ctx context.Context, request *QueryTeamsRequest, params QueryTeamsParams) (QueryTeamsRes, error) {
 	res, err := c.sendQueryTeams(ctx, request, params)
 	return res, err
@@ -19970,7 +20578,7 @@ func (c *Client) sendQueryTeams(ctx context.Context, request *QueryTeamsRequest,
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryTeams"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/teams/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -20003,33 +20611,31 @@ func (c *Client) sendQueryTeams(ctx context.Context, request *QueryTeamsRequest,
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/teams/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/teams/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -20112,8 +20718,6 @@ func (c *Client) sendQueryTeams(ctx context.Context, request *QueryTeamsRequest,
 //
 // Returns the users of a project, paginated with a cursor.
 //
-// `project_id` names the project to list; without it, the credential's own project is listed.
-//
 // Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 // Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).
 //
@@ -20122,7 +20726,7 @@ func (c *Client) sendQueryTeams(ctx context.Context, request *QueryTeamsRequest,
 // carries no scopes: it may do both when it may read the whole project, and gets
 // `403 user.permission_denied` otherwise.
 //
-// POST /users/query
+// POST /projects/{project_id}/users/query
 func (c *Client) QueryUsers(ctx context.Context, request *QueryUsersRequest, params QueryUsersParams) (QueryUsersRes, error) {
 	res, err := c.sendQueryUsers(ctx, request, params)
 	return res, err
@@ -20141,7 +20745,7 @@ func (c *Client) sendQueryUsers(ctx context.Context, request *QueryUsersRequest,
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryUsers"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/users/query"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/query"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -20174,33 +20778,31 @@ func (c *Client) sendQueryUsers(ctx context.Context, request *QueryUsersRequest,
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/users/query"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -20292,7 +20894,7 @@ func (c *Client) sendQueryUsers(ctx context.Context, request *QueryUsersRequest,
 // personal access tokens, with the `role_assignment.create` scope, the scope of answering an
 // invitation either way. A project secret names no person and is never taken.
 //
-// POST /invitations/reject
+// POST /platform/invitations/reject
 func (c *Client) RejectInvitation(ctx context.Context, request *InvitationTokenRequest) (RejectInvitationRes, error) {
 	res, err := c.sendRejectInvitation(ctx, request)
 	return res, err
@@ -20311,7 +20913,7 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rejectInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/invitations/reject"),
+		semconv.URLTemplateKey.String("/platform/invitations/reject"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -20345,7 +20947,7 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/invitations/reject"
+	pathParts[0] = "/platform/invitations/reject"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -20745,7 +21347,7 @@ func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePr
 // and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 // `delegation.delete` scope and the admin role on the project.
 //
-// POST /delegations/{delegation_id}/revoke
+// POST /projects/{project_id}/delegations/{delegation_id}/revoke
 func (c *Client) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (RevokeDelegationRes, error) {
 	res, err := c.sendRevokeDelegation(ctx, params)
 	return res, err
@@ -20755,7 +21357,7 @@ func (c *Client) sendRevokeDelegation(ctx context.Context, params RevokeDelegati
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeDelegation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/delegations/{delegation_id}/revoke"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/delegations/{delegation_id}/revoke"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -20788,8 +21390,30 @@ func (c *Client) sendRevokeDelegation(ctx context.Context, params RevokeDelegati
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/delegations/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/delegations/"
 	{
 		// Encode "delegation_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -20809,31 +21433,10 @@ func (c *Client) sendRevokeDelegation(ctx context.Context, params RevokeDelegati
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/revoke"
+	pathParts[4] = "/revoke"
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -20912,7 +21515,7 @@ func (c *Client) sendRevokeDelegation(ctx context.Context, params RevokeDelegati
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
 //
-// DELETE /users/me/consents/{consent_id}
+// DELETE /projects/{project_id}/users/me/consents/{consent_id}
 func (c *Client) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (RevokeMyConsentRes, error) {
 	res, err := c.sendRevokeMyConsent(ctx, params)
 	return res, err
@@ -20922,7 +21525,7 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyConsent"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/users/me/consents/{consent_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/consents/{consent_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -20955,8 +21558,30 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/users/me/consents/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/consents/"
 	{
 		// Encode "consent_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -20976,33 +21601,9 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
@@ -21082,7 +21683,7 @@ func (c *Client) sendRevokeMyConsent(ctx context.Context, params RevokeMyConsent
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
 //
-// DELETE /users/me/consents
+// DELETE /projects/{project_id}/users/me/consents
 func (c *Client) RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (RevokeMyConsentsRes, error) {
 	res, err := c.sendRevokeMyConsents(ctx, params)
 	return res, err
@@ -21092,7 +21693,7 @@ func (c *Client) sendRevokeMyConsents(ctx context.Context, params RevokeMyConsen
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyConsents"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/users/me/consents"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/consents"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -21125,33 +21726,31 @@ func (c *Client) sendRevokeMyConsents(ctx context.Context, params RevokeMyConsen
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me/consents"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/users/me/consents"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
@@ -21225,7 +21824,7 @@ func (c *Client) sendRevokeMyConsents(ctx context.Context, params RevokeMyConsen
 // `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 // exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+// DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}
 func (c *Client) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error) {
 	res, err := c.sendRevokeMyPersonalAccessToken(ctx, params)
 	return res, err
@@ -21235,7 +21834,7 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyPersonalAccessToken"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/users/me/personal_access_tokens/{personal_access_token_id}"),
+		semconv.URLTemplateKey.String("/platform/users/me/personal_access_tokens/{personal_access_token_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -21269,7 +21868,7 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [2]string
-	pathParts[0] = "/users/me/personal_access_tokens/"
+	pathParts[0] = "/platform/users/me/personal_access_tokens/"
 	{
 		// Encode "personal_access_token_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -21379,7 +21978,7 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 // With `project_id`, only a session of that project is revoked. A session of another project is left
 // alone, and so is its cookie.
 //
-// DELETE /sessions/me
+// DELETE /projects/{project_id}/sessions/me
 func (c *Client) RevokeMySession(ctx context.Context, params RevokeMySessionParams) (RevokeMySessionRes, error) {
 	res, err := c.sendRevokeMySession(ctx, params)
 	return res, err
@@ -21389,7 +21988,7 @@ func (c *Client) sendRevokeMySession(ctx context.Context, params RevokeMySession
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMySession"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/sessions/me"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/me"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -21422,33 +22021,31 @@ func (c *Client) sendRevokeMySession(ctx context.Context, params RevokeMySession
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/sessions/me"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/sessions/me"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
@@ -21535,7 +22132,7 @@ func (c *Client) sendRevokeMySession(ctx context.Context, params RevokeMySession
 // The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 // another project answers not found exactly as an unknown ID does.
 //
-// POST /releases/{release_id}/revoke
+// POST /projects/{project_id}/releases/{release_id}/revoke
 func (c *Client) RevokeRelease(ctx context.Context, params RevokeReleaseParams) (RevokeReleaseRes, error) {
 	res, err := c.sendRevokeRelease(ctx, params)
 	return res, err
@@ -21545,7 +22142,7 @@ func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleasePara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeRelease"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/releases/{release_id}/revoke"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/releases/{release_id}/revoke"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -21578,8 +22175,30 @@ func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleasePara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/releases/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/releases/"
 	{
 		// Encode "release_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -21599,31 +22218,10 @@ func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleasePara
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/revoke"
+	pathParts[4] = "/revoke"
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -21711,7 +22309,7 @@ func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleasePara
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
 //
-// DELETE /sessions/{session_id}
+// DELETE /projects/{project_id}/sessions/{session_id}
 func (c *Client) RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error) {
 	res, err := c.sendRevokeSession(ctx, params)
 	return res, err
@@ -21721,7 +22319,7 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeSession"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/sessions/{session_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sessions/{session_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -21754,8 +22352,30 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/sessions/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sessions/"
 	{
 		// Encode "session_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -21775,7 +22395,7 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -21865,7 +22485,7 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 // `target_holds_more`. On the reserved platform project only an operator may call it for another user
 // (reason `operators_only`).
 //
-// DELETE /users/{user_id}/consents
+// DELETE /projects/{project_id}/users/{user_id}/consents
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (RevokeUserConsentsRes, error) {
@@ -21877,7 +22497,7 @@ func (c *Client) sendRevokeUserConsents(ctx context.Context, params RevokeUserCo
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeUserConsents"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/users/{user_id}/consents"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/consents"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -21910,8 +22530,30 @@ func (c *Client) sendRevokeUserConsents(ctx context.Context, params RevokeUserCo
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -21931,9 +22573,9 @@ func (c *Client) sendRevokeUserConsents(ctx context.Context, params RevokeUserCo
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/consents"
+	pathParts[4] = "/consents"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -22034,7 +22676,7 @@ func (c *Client) sendRevokeUserConsents(ctx context.Context, params RevokeUserCo
 //   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 //     a deployment of a release that is not revoked.
 //
-// POST /deployments/{deployment_id}/rollback
+// POST /projects/{project_id}/deployments/{deployment_id}/rollback
 func (c *Client) RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error) {
 	res, err := c.sendRollbackDeployment(ctx, request, params)
 	return res, err
@@ -22060,7 +22702,7 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rollbackDeployment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/deployments/{deployment_id}/rollback"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/deployments/{deployment_id}/rollback"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -22093,8 +22735,30 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/deployments/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/deployments/"
 	{
 		// Encode "deployment_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -22114,31 +22778,10 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/rollback"
+	pathParts[4] = "/rollback"
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -22245,7 +22888,7 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 // client holds no secret and is refused with `app.invalid`. The application is looked up in the
 // project in `project_id`.
 //
-// POST /applications/{application_id}/client_secret/rotate
+// POST /projects/{project_id}/applications/{application_id}/client_secret/rotate
 func (c *Client) RotateApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error) {
 	res, err := c.sendRotateApplicationClientSecret(ctx, request, params)
 	return res, err
@@ -22264,7 +22907,7 @@ func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rotateApplicationClientSecret"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/applications/{application_id}/client_secret/rotate"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/applications/{application_id}/client_secret/rotate"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -22297,8 +22940,30 @@ func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/applications/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/applications/"
 	{
 		// Encode "application_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -22315,31 +22980,10 @@ func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request 
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/client_secret/rotate"
+	pathParts[4] = "/client_secret/rotate"
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -22452,7 +23096,7 @@ func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request 
 // How text is matched and ranked can change, and later versions can match more of a resource. Treat
 // the results as suggestions; to filter by an exact rule, use the type's own list.
 //
-// POST /search
+// POST /platform/search
 func (c *Client) Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error) {
 	res, err := c.sendSearch(ctx, request, params)
 	return res, err
@@ -22471,7 +23115,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("search"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/search"),
+		semconv.URLTemplateKey.String("/platform/search"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -22505,7 +23149,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/search"
+	pathParts[0] = "/platform/search"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -22651,7 +23295,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
 //
-// PUT /users/{user_id}/password
+// PUT /projects/{project_id}/users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) SetUserPassword(ctx context.Context, request *SetUserPasswordRequest, params SetUserPasswordParams) (SetUserPasswordRes, error) {
@@ -22663,7 +23307,7 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("setUserPassword"),
 		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.URLTemplateKey.String("/users/{user_id}/password"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/password"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -22696,8 +23340,30 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/users/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -22717,9 +23383,9 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/password"
+	pathParts[4] = "/password"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -22825,7 +23491,7 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 // Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 // The value never appears in either.
 //
-// PATCH /variables
+// PATCH /projects/{project_id}/variables
 func (c *Client) SetVariables(ctx context.Context, request UpdateVariablesRequest, params SetVariablesParams) (SetVariablesRes, error) {
 	res, err := c.sendSetVariables(ctx, request, params)
 	return res, err
@@ -22844,7 +23510,7 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("setVariables"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.URLTemplateKey.String("/variables"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/variables"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -22877,29 +23543,34 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/variables"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
 			if unwrapped := string(params.ProjectID); true {
 				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
+	pathParts[2] = "/variables"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
 	{
 		// Encode "kind" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -23053,7 +23724,7 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
-// POST /flows/{flow_id}/submit
+// POST /projects/{project_id}/flows/{flow_id}/submit
 func (c *Client) SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error) {
 	res, err := c.sendSubmitFlowStep(ctx, request, params)
 	return res, err
@@ -23072,7 +23743,7 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("submitFlowStep"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/flows/{flow_id}/submit"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flows/{flow_id}/submit"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -23105,8 +23776,30 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/flows/"
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flows/"
 	{
 		// Encode "flow_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -23123,9 +23816,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/submit"
+	pathParts[4] = "/submit"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -23187,7 +23880,7 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
 //
-// PATCH /users/me
+// PATCH /projects/{project_id}/users/me
 func (c *Client) UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error) {
 	res, err := c.sendUpdateMyUser(ctx, request, params)
 	return res, err
@@ -23206,7 +23899,7 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateMyUser"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.URLTemplateKey.String("/users/me"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -23239,33 +23932,31 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/users/me"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
 	{
 		// Encode "project_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "project_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ProjectID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
 			}
 			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
 		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
 	}
-	u.RawQuery = q.Values().Encode()
+	pathParts[2] = "/users/me"
+	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "PATCH", u)
@@ -23516,7 +24207,7 @@ func (c *Client) sendUpdateProject(ctx context.Context, request *PatchProjectReq
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 // within the project, and a taken name answers `409`: choose another name.
 //
-// PATCH /teams/{team_id}
+// PATCH /projects/{project_id}/teams/{team_id}
 func (c *Client) UpdateTeam(ctx context.Context, request *UpdateTeamRequest, params UpdateTeamParams) (UpdateTeamRes, error) {
 	res, err := c.sendUpdateTeam(ctx, request, params)
 	return res, err
@@ -23535,7 +24226,7 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateTeam"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.URLTemplateKey.String("/teams/{team_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/teams/{team_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -23568,8 +24259,30 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/teams/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/teams/"
 	{
 		// Encode "team_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -23589,7 +24302,7 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -23698,7 +24411,7 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 // `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 // dry run answers the same.
 //
-// PATCH /users/{user_id}
+// PATCH /projects/{project_id}/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (c *Client) UpdateUser(ctx context.Context, request *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error) {
@@ -23719,7 +24432,7 @@ func (c *Client) sendUpdateUser(ctx context.Context, request *PatchUserRequest, 
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateUser"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.URLTemplateKey.String("/users/{user_id}"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -23752,8 +24465,30 @@ func (c *Client) sendUpdateUser(ctx context.Context, request *PatchUserRequest, 
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/users/"
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
 	{
 		// Encode "user_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -23773,7 +24508,7 @@ func (c *Client) sendUpdateUser(ctx context.Context, request *PatchUserRequest, 
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
@@ -23872,7 +24607,7 @@ func (c *Client) sendUpdateUser(ctx context.Context, request *PatchUserRequest, 
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
 //
-// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (c *Client) VerifyAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error) {
 	res, err := c.sendVerifyAuthAttemptChallenge(ctx, request, params)
 	return res, err
@@ -23882,7 +24617,7 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("verifyAuthAttemptChallenge"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -23915,8 +24650,30 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
-	pathParts[0] = "/auth_attempts/"
+	var pathParts [7]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/auth_attempts/"
 	{
 		// Encode "attempt_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -23936,9 +24693,9 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[1] = encoded
+		pathParts[3] = encoded
 	}
-	pathParts[2] = "/challenges/"
+	pathParts[4] = "/challenges/"
 	{
 		// Encode "challenge_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -23958,9 +24715,9 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 		if err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
-		pathParts[3] = encoded
+		pathParts[5] = encoded
 	}
-	pathParts[4] = "/verify"
+	pathParts[6] = "/verify"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"

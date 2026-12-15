@@ -21,7 +21,7 @@ func TestTeamMembership(t *testing.T) {
 	f := newLastOwnerFixture(t)
 	team := createLastOwnerTeam(t, f.platform.ID)
 	cleanupPlatformTeam(t, f.platform.ID, team.ID)
-	addTeamMember(t, f.platformClient, team.ID, platformMember(t, f.platform.ID))
+	addTeamMember(t, f.platformClient, f.platform.ID, team.ID, platformMember(t, f.platform.ID))
 	harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
 	userID := platformMember(t, f.platform.ID)
@@ -40,20 +40,20 @@ func TestTeamMembership(t *testing.T) {
 	// The team owns the customer's project now, so a member is added by one
 	// of its members or an operator, not by the platform project's admins
 	// (ADR 094 §7).
-	added := addTeamMember(t, f.operatorClient, team.ID, userID)
+	added := addTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.Equal(t, team.ID, added.TeamID)
 	assert.Equal(t, userID, added.UserID)
 	assert.Equal(t, api.TeamMembershipStatusActive, added.Status)
 	assert.True(t, readsProject(t), "a member of the owning team reads the project")
 
-	again := addTeamMember(t, f.operatorClient, team.ID, userID)
+	again := addTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.Equal(t, added, again, "adding an active member changes nothing")
 
-	removeTeamMember(t, f.operatorClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.False(t, readsProject(t), "a removed member no longer reads the project")
-	removeTeamMember(t, f.operatorClient, team.ID, userID)
+	removeTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 
-	readded := addTeamMember(t, f.operatorClient, team.ID, userID)
+	readded := addTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.Equal(t, added.CreatedAt, readded.CreatedAt, "adding the user again keeps created_at")
 	assert.True(t, readsProject(t))
 }
@@ -67,20 +67,20 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		team := createLastOwnerTeam(t, f.platform.ID)
 		cleanupPlatformTeam(t, f.platform.ID, team.ID)
 		userID := platformMember(t, f.platform.ID)
-		addTeamMember(t, f.platformClient, team.ID, userID)
-		deactivated, err := f.platformClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
+		addTeamMember(t, f.platformClient, f.platform.ID, team.ID, userID)
+		deactivated, err := f.platformClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: f.platformClient.ProjectID(t), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeactivateTeamNoContent{}, deactivated, helpers.MustMarshal(t, deactivated))
 
 		resp, err := f.platformClient.CreateTeamMembership(t.Context(),
 			&api.CreateTeamMembershipRequest{UserID: api.UserID(platformMember(t, f.platform.ID))},
-			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
+			api.CreateTeamMembershipParams{ProjectID: f.platformClient.ProjectID(t), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		notFound, ok := resp.(*api.CreateTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 
-		removeTeamMember(t, f.platformClient, team.ID, userID)
+		removeTeamMember(t, f.platformClient, f.platform.ID, team.ID, userID)
 	})
 
 	t.Run("a user of another project is not found", func(t *testing.T) {
@@ -92,13 +92,13 @@ func TestTeamMembershipRefusals(t *testing.T) {
 
 		added, err := f.platformClient.CreateTeamMembership(t.Context(),
 			&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
-			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
+			api.CreateTeamMembershipParams{ProjectID: f.platformClient.ProjectID(t), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		addNotFound, ok := added.(*api.CreateTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, added))
 		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(addNotFound.Type))
 
-		removed, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		removed, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: f.platformClient.ProjectID(t), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		removeNotFound, ok := removed.(*api.DeleteTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, removed))
@@ -115,7 +115,7 @@ func TestTeamMembershipRefusals(t *testing.T) {
 
 		resp, err := f.platformClient.CreateTeamMembership(t.Context(),
 			&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
-			api.CreateTeamMembershipParams{TeamID: api.TeamID(team.ID)})
+			api.CreateTeamMembershipParams{ProjectID: f.platformClient.ProjectID(t), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.CreateTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -123,20 +123,20 @@ func TestTeamMembershipRefusals(t *testing.T) {
 	})
 }
 
-func addTeamMember(t *testing.T, client *helpers.ApiClient, teamID, userID string) *api.TeamMembership {
+func addTeamMember(t *testing.T, client *helpers.ApiClient, projectID, teamID, userID string) *api.TeamMembership {
 	t.Helper()
 	resp, err := client.CreateTeamMembership(t.Context(),
 		&api.CreateTeamMembershipRequest{UserID: api.UserID(userID)},
-		api.CreateTeamMembershipParams{TeamID: api.TeamID(teamID)})
+		api.CreateTeamMembershipParams{ProjectID: api.ProjectID(projectID), TeamID: api.TeamID(teamID)})
 	require.NoError(t, err)
 	membership, ok := resp.(*api.TeamMembership)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
 	return membership
 }
 
-func removeTeamMember(t *testing.T, client *helpers.ApiClient, teamID, userID string) {
+func removeTeamMember(t *testing.T, client *helpers.ApiClient, projectID, teamID, userID string) {
 	t.Helper()
-	resp, err := client.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(teamID), UserID: api.UserID(userID)})
+	resp, err := client.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(projectID), TeamID: api.TeamID(teamID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.DeleteTeamMembershipNoContent{}, resp, helpers.MustMarshal(t, resp))
 }

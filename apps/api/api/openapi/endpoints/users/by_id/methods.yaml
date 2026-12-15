@@ -1,6 +1,7 @@
 get:
   operationId: getUser
   x-zitadel-cli: user get
+  x-zitadel-availability: both
   summary: Get a user by ID
   description: |
     Returns a user by ID, with the attributes its schema defines.
@@ -10,6 +11,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     # Declared here rather than shared: `team_id` is the team parameter across
     # the API, but what it does is the resource's own business. On a user it is
     # membership, and saying so is the whole point of spelling it out locally.
@@ -76,6 +78,7 @@ get:
 patch:
   operationId: updateUser
   x-zitadel-cli: user update
+  x-zitadel-availability: both
   summary: Update a user by ID
   description: |
     Partially updates a user's schema-defined attributes, and optionally
@@ -111,6 +114,7 @@ patch:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/user-id.yaml
   security:
     - oauth2:
@@ -183,6 +187,7 @@ patch:
 delete:
     operationId: deleteUser
     x-zitadel-cli: user delete
+    x-zitadel-availability: both
     summary: Delete a user by ID
     description: |
       Deletes a user, removes them from every team they belong to, and revokes
@@ -209,6 +214,7 @@ delete:
     tags:
       - Users
     parameters:
+      - $ref: ../../../components/parameters/project-id-path.yaml
       - $ref: ../../../components/parameters/user-id.yaml
     security:
       - oauth2:

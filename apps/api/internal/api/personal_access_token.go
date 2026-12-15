@@ -27,7 +27,7 @@ func (h *Handler) CreateMyPersonalAccessToken(ctx context.Context, req *api.Crea
 	if presented, ok := sessionTokenFromContext(ctx); ok && presented.Type == domain.TokenTypePersonalAccessToken {
 		return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
 	}
-	self, err := requireSelf(ctx, api.OptProjectID{})
+	self, err := requireSelf(ctx, "")
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (h *Handler) CreateMyPersonalAccessToken(ctx context.Context, req *api.Crea
 // belongs to: their Console session, an access token issued for them, or one
 // of their PATs.
 func (h *Handler) ListMyPersonalAccessTokens(ctx context.Context, params api.ListMyPersonalAccessTokensParams) (api.ListMyPersonalAccessTokensRes, error) {
-	self, err := requireSelf(ctx, api.OptProjectID{})
+	self, err := requireSelf(ctx, "")
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (h *Handler) ListMyPersonalAccessTokens(ctx context.Context, params api.Lis
 // RevokeMyPersonalAccessToken revokes one of the caller's own PATs, which may
 // be the one the request presents.
 func (h *Handler) RevokeMyPersonalAccessToken(ctx context.Context, params api.RevokeMyPersonalAccessTokenParams) (api.RevokeMyPersonalAccessTokenRes, error) {
-	self, err := requireSelf(ctx, api.OptProjectID{})
+	self, err := requireSelf(ctx, "")
 	if err != nil {
 		return nil, err
 	}

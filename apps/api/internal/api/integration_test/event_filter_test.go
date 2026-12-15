@@ -108,38 +108,39 @@ func TestListEventsByRequestAndResourceType(t *testing.T) {
 		want   []string
 	}{
 		"one operation, every class": {
-			params: api.ListEventsParams{OperationID: []string{"createUser"}},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), OperationID: []string{"createUser"}},
 			want:   []string{conflictAgain, failed, conflict, created},
 		},
 		"one operation, failed": {
 			params: api.ListEventsParams{
+				ProjectID:   api.ProjectID(project.ID),
 				OperationID: []string{"createUser"},
 				StatusClass: classes(api.ListEventsStatusClassItem4xx, api.ListEventsStatusClassItem5xx),
 			},
 			want: []string{conflictAgain, failed, conflict},
 		},
 		"several operations": {
-			params: api.ListEventsParams{OperationID: []string{"listUsers", "getMyUser"}},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), OperationID: []string{"listUsers", "getMyUser"}},
 			want:   []string{redirected, listed},
 		},
 		"failed requests, whatever the operation": {
-			params: api.ListEventsParams{StatusClass: classes(api.ListEventsStatusClassItem4xx, api.ListEventsStatusClassItem5xx)},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), StatusClass: classes(api.ListEventsStatusClassItem4xx, api.ListEventsStatusClassItem5xx)},
 			want:   []string{conflictAgain, unrouted, failed, conflict},
 		},
 		"one class": {
-			params: api.ListEventsParams{StatusClass: classes(api.ListEventsStatusClassItem3xx)},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), StatusClass: classes(api.ListEventsStatusClassItem3xx)},
 			want:   []string{redirected},
 		},
 		"one resource type, every category": {
-			params: api.ListEventsParams{EntityType: api.NewOptString("widget")},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), EntityType: api.NewOptString("widget")},
 			want:   []string{widgetSignIn, widgetMade},
 		},
 		"one resource type in one category": {
-			params: api.ListEventsParams{EntityType: api.NewOptString("widget"), Category: []api.ListEventsCategoryItem{api.ListEventsCategoryItemAuth}},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), EntityType: api.NewOptString("widget"), Category: []api.ListEventsCategoryItem{api.ListEventsCategoryItemAuth}},
 			want:   []string{widgetSignIn},
 		},
 		"an operation beside a type it is not": {
-			params: api.ListEventsParams{OperationID: []string{"createUser"}, EventType: []string{string(domain.EventTypeUserCreated)}},
+			params: api.ListEventsParams{ProjectID: api.ProjectID(project.ID), OperationID: []string{"createUser"}, EventType: []string{string(domain.EventTypeUserCreated)}},
 			want:   nil,
 		},
 	} {
@@ -149,7 +150,7 @@ func TestListEventsByRequestAndResourceType(t *testing.T) {
 	}
 
 	t.Run("an unknown status class is refused", func(t *testing.T) {
-		status, body := cookieRequest(t, nil, "GET", "/events?project_id="+project.ID+"&status_class=6xx", "",
+		status, body := cookieRequest(t, nil, "GET", "/projects/"+project.ID+"/events"+"?status_class=6xx", "",
 			map[string]string{"Authorization": "Bearer " + harness.ProjectSecret(t, project)})
 		assert.Equal(t, 400, status, body)
 	})

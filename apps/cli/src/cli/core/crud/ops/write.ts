@@ -13,7 +13,7 @@ import type { Admitted, BaseCommand, Facts } from "@/cli/core/base";
 import { Destructive } from "@/cli/core/destructive";
 import { Previewable } from "@/cli/core/previewable";
 import { resourceBody } from "@/cli/core/crud/resource-body";
-import { article, dryRunResult, idArg, idName } from "@/cli/core/crud/shared";
+import { article, dryRunResult, idArg, idName, spoken } from "@/cli/core/crud/shared";
 import type {
   CreateSpec,
   Json,
@@ -139,7 +139,7 @@ const describeWrite = <
   const document = documentSchemaOf(spec.schema, spec.root);
   const example =
     spec.example ?? (flagsAloneMayBeIncomplete(fields) ? undefined : fieldExample(fields));
-  const command = `<%= config.bin %> ${topic} ${verb}${verb === "update" ? " <id>" : ""}`;
+  const command = `<%= config.bin %> ${spoken(topic)} ${verb}${verb === "update" ? " <id>" : ""}`;
 
   return {
     description:
@@ -246,7 +246,7 @@ abstract class WriteOperation extends Previewable(ResourceCommand) {
     if (!givesBody(flags, fields)) {
       throw refusalError(
         NEEDS_BODY_REFUSAL,
-        { command: `${topic} ${this.verb}` },
+        { command: `${spoken(topic)} ${this.verb}` },
         { help: helpOf(`${topic}:${this.verb}`) },
       );
     }

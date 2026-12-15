@@ -161,19 +161,3 @@ export function injectMyAccessTokens(options?: ZitadelResourceOptions["myAccessT
 export function injectMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
   return bindResource("injectMyTeams", "myTeams", options);
 }
-
-/**
- * Reads the projects the signed-in user can access for an app's own UI.
- *
- * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * the shared `listMyProjects` store. The first component that uses it asks the server, and every
- * component on the page shares that one read, so several components cause one request.
- *
- * It must run in an injection context.
- *
- * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as signals, and `refresh`.
- */
-export function injectMyProjects(options?: ZitadelResourceOptions["myProjects"]) {
-  return bindResource("injectMyProjects", "myProjects", options);
-}

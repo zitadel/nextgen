@@ -376,7 +376,7 @@ export function usePlatformMock(): PlatformMock {
 
   const holdUsers = (matching: Record<string, unknown>[], elsewhere: Record<string, unknown>[]) => {
     server.use(
-      http.post("*/users/query", async ({ request }) => {
+      http.post("*/projects/:project_id/users/query", async ({ request }) => {
         // Held to the API's own request schema, as the real server holds it, so a
         // filter shape the API would refuse fails the spec instead of passing.
         const query = QueryUsersBody.safeParse(await request.json());
@@ -410,7 +410,7 @@ export function usePlatformMock(): PlatformMock {
 
   const refuseReleases = (resources: readonly Record<string, unknown>[]) => {
     server.use(
-      http.post("*/releases/build", () =>
+      http.post("*/projects/:project_id/releases/build", () =>
         HttpResponse.json(
           { code: "rel.invalid", message: "release: invalid", details: { resources } },
           { status: 400 },
@@ -438,7 +438,7 @@ export function usePlatformMock(): PlatformMock {
         [{ id: "user_2", schema: "https://schemas.test/employee.json", attributes: {} }],
       );
       server.use(
-        http.get("*/users/:id/identity_links", () =>
+        http.get("*/projects/:project_id/users/:id/identity_links", () =>
           HttpResponse.json({
             identity_links: [
               { id: "link_1", connection_id: "idp_1", created_at: "2026-01-01T00:00:00Z" },
@@ -451,7 +451,7 @@ export function usePlatformMock(): PlatformMock {
     holdsAUserWhoseLinksCannotBeRead() {
       holdUsers([], [{ id: "user_2", schema: "sch_2", attributes: {} }]);
       server.use(
-        http.get("*/users/:id/identity_links", () =>
+        http.get("*/projects/:project_id/users/:id/identity_links", () =>
           HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
         ),
       );
@@ -459,7 +459,7 @@ export function usePlatformMock(): PlatformMock {
 
     cannotQueryUsers() {
       server.use(
-        http.post("*/users/query", () =>
+        http.post("*/projects/:project_id/users/query", () =>
           HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
         ),
       );
@@ -489,10 +489,10 @@ export function usePlatformMock(): PlatformMock {
         policy.policy === "sign_up";
       // A handler that answers nothing leaves the request to the platform's own.
       server.use(
-        http.post("*/policies/evaluate", async ({ request }) => {
+        http.post("*/projects/:project_id/policies/evaluate", async ({ request }) => {
           return isSignupPolicy(await request.clone().json()) ? unknownOperation() : undefined;
         }),
-        http.post("*/releases/build", async ({ request }) => {
+        http.post("*/projects/:project_id/releases/build", async ({ request }) => {
           const body = z
             .object({ bundle: z.object({ policies: z.array(z.unknown()).optional() }) })
             .safeParse(await request.clone().json());
@@ -591,10 +591,10 @@ export function usePlatformMock(): PlatformMock {
         };
       };
       server.use(
-        http.post("*/deployments", () => {
+        http.post("*/projects/:project_id/deployments", () => {
           return HttpResponse.json(deployment("dep_hostile"), { status: 201 });
         }),
-        http.get("*/deployments/:deploymentId", ({ params }) => {
+        http.get("*/projects/:project_id/deployments/:deploymentId", ({ params }) => {
           return HttpResponse.json(deployment(String(params.deploymentId)));
         }),
         // The list too, so what a resolve reads carries the origin as surely
@@ -602,7 +602,7 @@ export function usePlatformMock(): PlatformMock {
         // already holds, so a read of the deployment it names still answers,
         // and the newest of them because that is what the live list answers:
         // the snapshot is already sorted newest first.
-        http.get("*/deployments", () => {
+        http.get("*/projects/:project_id/deployments", () => {
           return HttpResponse.json({
             deployments: snapshotPlatformStore()
               .deploymentIds.slice(0, 1)
@@ -619,7 +619,7 @@ export function usePlatformMock(): PlatformMock {
     buildsAReleaseWithAHostileHash() {
       const hash = `sha256\u001b[2Jwiped:${"a".repeat(64)}`;
       server.use(
-        http.post("*/releases/build", () => {
+        http.post("*/projects/:project_id/releases/build", () => {
           return HttpResponse.json({
             id: "rel_1",
             project_id: "proj_1",
@@ -635,7 +635,7 @@ export function usePlatformMock(): PlatformMock {
     revokesAHostileReleaseId() {
       const id = "rel-\u001b[2Jwiped";
       server.use(
-        http.post("*/releases/:releaseId/revoke", () => {
+        http.post("*/projects/:project_id/releases/:releaseId/revoke", () => {
           return HttpResponse.json({
             id,
             content_hash: "sha256:hostile",
@@ -649,7 +649,7 @@ export function usePlatformMock(): PlatformMock {
     refusesRevokeNamingAHostileOrigin() {
       const origin = "https://evil\u001b[2Jwiped.example.com";
       server.use(
-        http.post("*/releases/:releaseId/revoke", () => {
+        http.post("*/projects/:project_id/releases/:releaseId/revoke", () => {
           return HttpResponse.json(
             {
               code: "rel.in_use",
@@ -666,7 +666,7 @@ export function usePlatformMock(): PlatformMock {
     pagesWithAHostileCursor() {
       const cursor = "cur-\u001b[2Jwiped";
       server.use(
-        http.post("*/users/query", () => {
+        http.post("*/projects/:project_id/users/query", () => {
           return HttpResponse.json({
             users: [{ id: "usr_1", attributes: {} }],
             next_page_token: cursor,
@@ -730,7 +730,7 @@ export function usePlatformMock(): PlatformMock {
     racesTheNextDeploy() {
       server.use(
         http.post(
-          "*/deployments",
+          "*/projects/:project_id/deployments",
           () =>
             HttpResponse.json(
               {
@@ -753,15 +753,15 @@ export function usePlatformMock(): PlatformMock {
         );
       };
       server.use(
-        http.get("*/deployments/:deploymentId/variables", refuse),
-        http.get("*/variables", refuse),
-        http.get("*/variables/:name", refuse),
+        http.get("*/projects/:project_id/deployments/:deploymentId/variables", refuse),
+        http.get("*/projects/:project_id/variables", refuse),
+        http.get("*/projects/:project_id/variables/:name", refuse),
       );
     },
 
     cannotListVariables() {
       server.use(
-        http.get("*/variables", () =>
+        http.get("*/projects/:project_id/variables", () =>
           HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
         ),
       );
@@ -777,7 +777,7 @@ export function usePlatformMock(): PlatformMock {
 
     cannotReadConnections() {
       server.use(
-        http.get("*/idps/:id", () =>
+        http.get("*/projects/:project_id/idps/:id", () =>
           HttpResponse.json({ code: "unavailable", message: "down" }, { status: 503 }),
         ),
       );
@@ -794,16 +794,16 @@ export function usePlatformMock(): PlatformMock {
         client_id: "https://cli.example/\u001b[2Jwiped",
       };
       server.use(
-        http.post("*/users/me/personal_access_tokens", () => {
+        http.post("*/platform/users/me/personal_access_tokens", () => {
           return HttpResponse.json(
             { ...token, token: "zpat_hostile_\u001b[2Jwiped" },
             { status: 201 },
           );
         }),
-        http.get("*/users/me/personal_access_tokens", () => {
+        http.get("*/platform/users/me/personal_access_tokens", () => {
           return HttpResponse.json({ personal_access_tokens: [token], next_page_token: null });
         }),
-        http.delete("*/users/me/personal_access_tokens/:id", () => {
+        http.delete("*/platform/users/me/personal_access_tokens/:id", () => {
           return new HttpResponse(null, { status: 204 });
         }),
       );
@@ -813,7 +813,7 @@ export function usePlatformMock(): PlatformMock {
     mintsAHostileInvitation() {
       const link = "https://console.example.com/invitations/accept#token=\u001b[2Jwiped";
       server.use(
-        http.post("*/invitations", () => {
+        http.post("*/projects/:project_id/invitations", () => {
           return HttpResponse.json(
             { ...hostileInvitation("inv-\u001b[2Jwiped", null), link },
             { status: 201 },
@@ -827,13 +827,13 @@ export function usePlatformMock(): PlatformMock {
       const name = "Ada\u001b[2Jwiped";
       const invitation = hostileInvitation("inv_hostile", { name });
       server.use(
-        http.get("*/invitations", () => {
+        http.get("*/projects/:project_id/invitations", () => {
           return HttpResponse.json({ invitations: [invitation], next_page_token: null });
         }),
-        http.get("*/invitations/:id", () => {
+        http.get("*/projects/:project_id/invitations/:id", () => {
           return HttpResponse.json(invitation);
         }),
-        http.delete("*/invitations/:id", () => {
+        http.delete("*/projects/:project_id/invitations/:id", () => {
           return new HttpResponse(null, { status: 204 });
         }),
       );
@@ -880,7 +880,7 @@ export function usePlatformMock(): PlatformMock {
     capturesBrandingPublishes() {
       const published: JsonObject[] = [];
       server.use(
-        http.post("*/branding", async ({ request }) => {
+        http.post("*/projects/:project_id/branding", async ({ request }) => {
           const body = toJsonObject(await request.json(), "The branding publish");
           published.push(body);
           return HttpResponse.json(
@@ -888,7 +888,7 @@ export function usePlatformMock(): PlatformMock {
             { status: 201 },
           );
         }),
-        http.get("*/branding/:id", ({ params }) =>
+        http.get("*/projects/:project_id/branding/:id", ({ params }) =>
           HttpResponse.json({
             id: params.id,
             created_at: "2026-08-04T00:00:00.000Z",
@@ -912,7 +912,7 @@ export function usePlatformMock(): PlatformMock {
     capturesRollbacks() {
       const requests: JsonObject[] = [];
       server.use(
-        http.post("*/deployments/:id/rollback", async ({ request }) => {
+        http.post("*/projects/:project_id/deployments/:id/rollback", async ({ request }) => {
           const text = await request.clone().text();
           requests.push(text === "" ? {} : toJsonObject(JSON.parse(text), "The rollback request"));
           return undefined;

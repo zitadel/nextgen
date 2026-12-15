@@ -1,6 +1,7 @@
 post:
   operationId: queryRoleAssignments
   x-zitadel-cli: role-assignment list
+  x-zitadel-availability: project
   x-zitadel-read-only: true
   summary: Query role assignments
   # Role assignments are not in `resource_scope_index`, so the project scope is required
@@ -32,7 +33,7 @@ post:
         - role_assignment.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the role assignments of a project.
     required: true

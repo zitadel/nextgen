@@ -1,5 +1,6 @@
 post:
   operationId: acceptInvitation
+  x-zitadel-availability: platform
   x-zitadel-self: true
   summary: Accept an invitation
   description: |

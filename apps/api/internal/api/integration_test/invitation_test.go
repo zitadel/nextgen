@@ -542,8 +542,9 @@ func TestInvitationRedeem(t *testing.T) {
 			return api.InvitationProjectMember{}, false
 		}
 		item, ok := listed(t, api.ListInvitationsParams{
-			Status: []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusRejected},
-			Expand: []api.InvitationExpand{api.InvitationExpandInviter},
+			ProjectID: api.ProjectID(projectID),
+			Status:    []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusRejected},
+			Expand:    []api.InvitationExpand{api.InvitationExpandInviter},
 		})
 		require.True(t, ok, "a rejected invitation matches pending or rejected")
 		assert.Equal(t, "Jane Doe", item.Metadata.Value.Name)
@@ -554,10 +555,10 @@ func TestInvitationRedeem(t *testing.T) {
 		assert.Equal(t, api.UserID(ownerID), inviter.UserID)
 		assert.NotEmpty(t, inviter.Identifier.Value)
 
-		item, ok = listed(t, api.ListInvitationsParams{Status: []api.InvitationStatus{api.InvitationStatusRejected}})
+		item, ok = listed(t, api.ListInvitationsParams{ProjectID: api.ProjectID(projectID), Status: []api.InvitationStatus{api.InvitationStatusRejected}})
 		require.True(t, ok)
 		assert.False(t, item.Inviter.Set, "inviter is omitted unless expanded")
-		_, ok = listed(t, api.ListInvitationsParams{Status: []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusAccepted}})
+		_, ok = listed(t, api.ListInvitationsParams{ProjectID: api.ProjectID(projectID), Status: []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusAccepted}})
 		assert.False(t, ok, "a rejected invitation matches neither pending nor accepted")
 
 		// The administrator removes the declined invitation, and its metadata with it.

@@ -24,6 +24,7 @@ import type { Suggested } from "@/lib/suggestion";
 import { json, prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Runtime } from "@/lib/runtime";
+import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import { Promptable } from "@/cli/core/promptable";
 import { Destructive } from "@/cli/core/destructive";
 import { ChangeCommand } from "@/cli/commands/bases";
@@ -538,7 +539,7 @@ export default class Api extends Telemetered(
    * the project secret connects as every project command that takes
    * `--project` does: with the folder's secret for its own project, else as
    * you, signed in with `zitadel login`, on the project `--project` names
-   * or, for a read, the folder's or your home project. It is refused, naming
+   * or, for a read, the folder's, never the platform unasked. It is refused, naming
    * the variable, when neither is there: the secret is never sent to a server
    * its project did not name. One that reads the person signed in goes as you
    * to the server the environment names, else the cloud, and is refused when
@@ -587,7 +588,9 @@ export default class Api extends Telemetered(
     this.ui.ranAgainst(projectId, server);
     return {
       server,
-      projectId,
+      // A person's account is the platform's, so a call that reads the
+      // person goes to the platform's path (`/platform/users/me`).
+      projectId: operation.auth === "person" ? PLATFORM_PROJECT_ID : projectId,
       client: createZitadelClient({
         userAgent: Runtime.current().userAgent(),
         baseUrl: server,
@@ -600,7 +603,7 @@ export default class Api extends Telemetered(
 
   /**
    * Whether this call changes the project: what the operation it calls does,
-   * so a read may act as you on the folder's or your home project, and a
+   * so a read may act as you on the folder's project, and a
    * change only on the one `--project` names.
    *
    * @returns Whether the operation changes anything.

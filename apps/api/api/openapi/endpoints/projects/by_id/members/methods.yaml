@@ -1,5 +1,6 @@
 get:
   operationId: listProjectMembers
+  x-zitadel-availability: project
   x-zitadel-agent-note: >-
     The people who run the deployment, its platform operators, can act on
     every project and are not listed.

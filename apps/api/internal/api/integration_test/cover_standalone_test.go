@@ -65,13 +65,13 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	require.NoError(t, patch.UnmarshalJSON([]byte(helpers.MustMarshal(t, map[string]any{
 		"attributes": map[string]any{"email": "re-identified-" + helpers.RandString(6) + "@example.com"},
 	}))))
-	patched, err := homeClient.UpdateUser(t.Context(), patch, api.UpdateUserParams{UserID: api.UserID(userID)})
+	patched, err := homeClient.UpdateUser(t.Context(), patch, api.UpdateUserParams{ProjectID: api.ProjectID(home.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	_, ok = patched.(*api.User)
 	assert.True(t, ok, "the home project re-identifies its user: %s", helpers.MustMarshal(t, patched))
 
 	set, err := homeClient.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
-		api.SetUserPasswordParams{UserID: api.UserID(userID)})
+		api.SetUserPasswordParams{ProjectID: api.ProjectID(home.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	if _, forbidden := set.(*api.SetUserPasswordForbidden); forbidden {
 		// The project has no deployment, so the password policy is not
@@ -79,7 +79,7 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 		assert.Fail(t, "the home project resets its user's password", helpers.MustMarshal(t, set))
 	}
 
-	deleted, err := homeClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+	deleted, err := homeClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(home.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	_, ok = deleted.(*api.DeleteUserNoContent)
 	assert.True(t, ok, "the home project deletes its user: %s", helpers.MustMarshal(t, deleted))

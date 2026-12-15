@@ -1,5 +1,6 @@
 get:
   operationId: getUserPasswordState
+  x-zitadel-availability: both
   summary: Get a user's password state
   description: |
     Returns when the user's current password was set, and leaves `set_at` out
@@ -8,6 +9,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
   security:
     - oauth2:
@@ -46,6 +48,7 @@ get:
             $ref: ../../../../components/error-details.yaml
 put:
   operationId: setUserPassword
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   x-zitadel-takes-secret: true
   summary: Set a user's password
@@ -100,6 +103,7 @@ put:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
     - name: Origin
       in: header

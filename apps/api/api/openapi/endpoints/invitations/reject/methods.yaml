@@ -1,5 +1,6 @@
 post:
   operationId: rejectInvitation
+  x-zitadel-availability: platform
   x-zitadel-self: true
   summary: Reject an invitation
   description: |

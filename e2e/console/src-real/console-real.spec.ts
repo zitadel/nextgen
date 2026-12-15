@@ -67,7 +67,9 @@ test("searches the projects on the server", async ({ page, zitadel, seed }) => {
 
   const searched = page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return url.pathname === "/api/v1/users/me/projects" && url.searchParams.has("name_contains");
+    return (
+      url.pathname === "/api/v1/platform/users/me/projects" && url.searchParams.has("name_contains")
+    );
   });
   await page.goto(`/projects?q=${encodeURIComponent(needle)}`);
   expect(new URL((await searched).url()).searchParams.get("name_contains")).toBe(needle);
@@ -132,7 +134,7 @@ test("keeps the project credential out of browser requests and resources", async
   // request carries no bearer — and the proxy adding one on the way through
   // must not show up here either.
   const responsePromise = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/v1/users/me/projects",
+    (response) => new URL(response.url()).pathname === "/api/v1/platform/users/me/projects",
   );
 
   await page.goto("/projects");
@@ -260,15 +262,12 @@ test("lists a team's role assignment as the team's own row, and revokes it from 
   const operator = await seed.user();
   const projectId = zitadel.handle.projectId;
   const team = await withErrorBody(
-    zitadel.api.createTeam({ name: uniqueName("granted-team") }, { project_id: projectId }),
+    zitadel.api.createTeam(projectId, { name: uniqueName("granted-team") }),
   );
   let assignmentId: string | undefined;
   try {
     const assignment = await withErrorBody(
-      zitadel.api.createRoleAssignment(
-        { team: { team_id: team.id }, role: "admin" },
-        { project_id: projectId },
-      ),
+      zitadel.api.createRoleAssignment(projectId, { team: { team_id: team.id }, role: "admin" }),
     );
     // The create answers 201 with the role assignment; its id is what the teardown revokes.
     if (assignment && typeof assignment === "object" && "id" in assignment)
@@ -302,9 +301,7 @@ test("lists a team's role assignment as the team's own row, and revokes it from 
     // and `DELETE /teams/{id}` leaves the team's role assignments behind, which would
     // come back as an id-only team row on later runs.
     if (assignmentId)
-      await zitadel.api
-        .deleteRoleAssignment(assignmentId, { project_id: projectId })
-        .catch(() => undefined);
-    await zitadel.api.deactivateTeam(team.id).catch(() => undefined);
+      await zitadel.api.deleteRoleAssignment(projectId, assignmentId).catch(() => undefined);
+    await zitadel.api.deactivateTeam(projectId, team.id).catch(() => undefined);
   }
 });

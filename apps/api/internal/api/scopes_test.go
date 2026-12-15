@@ -205,10 +205,12 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 				OperationID string                `json:"operationId"`
 				Plane       string                `json:"x-zitadel-plane"`
 				SecretOnly  bool                  `json:"x-zitadel-secret-only"`
+				PlatformOf  string                `json:"x-zitadel-platform-of"`
 				Security    []map[string][]string `json:"security"`
 				Responses   map[string]reference  `json:"responses"`
 			}
-			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+			// A /platform twin is served by its project operation.
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" || operation.PlatformOf != "" {
 				continue
 			}
 			if !slices.ContainsFunc(operation.Security, func(requirement map[string][]string) bool {

@@ -35,7 +35,7 @@ export function aStepContext(fields: StepContextOverrides = {}): StepContext {
     deployments: new DeploymentService(client, PROJECT_ID),
     variables: new VariableService(client, PROJECT_ID),
     schemas: new SchemaService(client, PROJECT_ID),
-    users: new UserService(client),
+    users: new UserService(client, PROJECT_ID),
     env: {},
     mode: "deploy",
     dryRun: false,

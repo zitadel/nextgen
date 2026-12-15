@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 
 /**
  * The API playground sends only reads with the reader's session, and those only
@@ -22,8 +22,12 @@ interface Sent {
 const ada: Reader = { user_id: "usr_docs_ada", display: "Ada from the docs tests" };
 const grace: Reader = { user_id: "usr_docs_grace", display: "Grace from the docs tests" };
 
+/** The project the playground's requests name, the spec's example. */
+const example = "proj_01KWH1P4MYS7F0N9WD3P2E4YM5";
+
 /** The API's paths these tests send to; the stub answers each of them. */
-const stubbed = /^\/api\/v1\/(?:sessions\/me|teams(?:\/query)?|users\/me|role_assignments\/[^/]+)$/;
+const stubbed =
+  /^\/api\/v1\/(?:platform\/sessions\/me|projects\/[^/]+\/(?:teams(?:\/query)?|users(?:\/me|\/query)|role_assignments\/[^/]+))$/;
 
 /**
  * Answers the session reads as `reader()` says, and records every other
@@ -45,7 +49,7 @@ async function stubSession(
       const request = route.request();
       const method = request.method();
       const path = new URL(request.url()).pathname;
-      if (method === "GET" && path === "/api/v1/sessions/me") {
+      if (method === "GET" && path === "/api/v1/platform/sessions/me") {
         reads += 1;
         if (!stall || reads === 1) await route.fulfill({ json: { user: reader() } });
       } else {
@@ -56,6 +60,14 @@ async function stubSession(
     },
   );
   return { sent, sessionReads: () => reads };
+}
+
+/**
+ * The playground's field for the path's project. Fumadocs shows a path
+ * parameter twice, in the URL and in the parameter list; this is the list's.
+ */
+function projectField(playground: Locator): Locator {
+  return playground.locator('[id="_path._project_id"]');
 }
 
 /** Opens an operation's playground. */
@@ -84,13 +96,13 @@ test("a read goes out with the session: a GET and a POST …/query", async ({
       operation: "users/getMyUser",
       title: "Get my user information",
       method: "GET",
-      path: "/api/v1/users/me",
+      path: `/api/v1/projects/${example}/users/me`,
     },
     {
       operation: "teams/queryTeams",
       title: "Query teams",
       method: "POST",
-      path: "/api/v1/teams/query",
+      path: `/api/v1/projects/${example}/teams/query`,
     },
   ];
   for (const { operation, title, method, path } of reads) {
@@ -144,7 +156,13 @@ test("a request with a bearer token goes as it is", async ({ page, context, base
   await send.click();
   await expect
     .poll(() => sent)
-    .toEqual([{ method: "POST", path: "/api/v1/teams", authorization: "Bearer docs-test-secret" }]);
+    .toEqual([
+      {
+        method: "POST",
+        path: `/api/v1/projects/${example}/teams`,
+        authorization: "Bearer docs-test-secret",
+      },
+    ]);
   // The playground did not even ask whose session it is.
   expect(sessionReads()).toBe(1);
 });
@@ -168,7 +186,9 @@ test("the playground sends nothing as another account than the one it shows", as
 
   // Sent again, it goes as the account the page now shows.
   await send.click();
-  await expect.poll(() => sent).toEqual([{ method: "POST", path: "/api/v1/teams/query" }]);
+  await expect
+    .poll(() => sent)
+    .toEqual([{ method: "POST", path: `/api/v1/projects/${example}/teams/query` }]);
 });
 
 test("a session lookup that never answers ends with the playground's timeout", async ({
@@ -191,46 +211,30 @@ test("a session lookup that never answers ends with the playground's timeout", a
   expect(sent).toEqual([]);
 });
 
-test("optional project scope starts unset and can be set and unset explicitly", async ({
+test("the request's project is the one in its path, which the reader can change", async ({
   page,
   context,
   baseURL,
 }) => {
-  await stubSession(context, baseURL!, () => ada);
-  const origin = new URL(baseURL!).origin;
-  const projects: (string | null)[] = [];
-  await context.route(
-    (url) => url.origin === origin && url.pathname === "/api/v1/users/query",
-    async (route) => {
-      projects.push(new URL(route.request().url()).searchParams.get("project_id"));
-      await route.fulfill({ json: { users: [] } });
-    },
-  );
-
-  await page.goto("/docs/reference/api/users/queryUsers");
-  await page.getByRole("button", { name: "Try in Playground" }).click();
-  const playground = page.getByRole("dialog", { name: "Query users" });
-  await expect(playground.getByText("Sent with your session", { exact: false })).toContainText(
-    ada.display,
-  );
-  const project = playground.getByRole("textbox", { name: "project_id", exact: true });
+  const { sent } = await stubSession(context, baseURL!, () => ada);
+  const { playground, note, send } = await openPlayground(page, "users/queryUsers", "Query users");
+  await expect(note).toContainText(ada.display);
+  const project = projectField(playground);
   const sample = playground.locator("pre").filter({ hasText: "@zitadel/api/" });
-  const send = playground.getByRole("button", { name: /^Send/ });
 
-  await expect(project).toHaveValue("");
-  await expect(sample).toContainText("api.queryUsers({})");
+  await expect(project).toHaveValue(example);
+  await expect(sample).toContainText(`api.queryUsers("${example}"`);
   await send.click();
-  await expect.poll(() => projects).toEqual([null]);
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({ method: "POST", path: `/api/v1/projects/${example}/users/query` });
 
   await project.fill("proj_docs_target");
-  await expect(sample).toContainText('project_id: "proj_docs_target"');
+  await expect(sample).toContainText('api.queryUsers("proj_docs_target"');
   await send.click();
-  await expect.poll(() => projects).toEqual([null, "proj_docs_target"]);
-
-  await playground.getByRole("button", { name: "Unset", exact: true }).click();
-  await expect(sample).toContainText("api.queryUsers({})");
-  await send.click();
-  await expect.poll(() => projects).toEqual([null, "proj_docs_target", null]);
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({ method: "POST", path: "/api/v1/projects/proj_docs_target/users/query" });
 });
 
 for (const operation of [
@@ -263,11 +267,9 @@ for (const operation of [
     // A session-authenticated write must show how to obtain and send CSRF.
     if (operation.id === "createTeam") {
       await expect(sample).toContainText('headers.set("X-Zitadel-CSRF", csrf_token)');
-      await expect(sample).toContainText("session.getMySessionCsrfToken()");
+      await expect(sample).toContainText("session.getMySessionCsrfToken(");
       // Required project parameters still start with their documented example.
-      await expect(
-        playground.getByRole("textbox", { name: "project_id", exact: true }),
-      ).toHaveValue("proj_01KWH1P4MYS7F0N9WD3P2E4YM5");
+      await expect(projectField(playground)).toHaveValue(example);
     } else {
       await expect(sample).not.toContainText("csrf_token");
     }
@@ -303,7 +305,7 @@ test("a signed-out reader's sample starts with project-secret authentication", a
 }) => {
   const origin = new URL(baseURL!).origin;
   await context.route(
-    (url) => url.origin === origin && url.pathname === "/api/v1/sessions/me",
+    (url) => url.origin === origin && url.pathname === "/api/v1/platform/sessions/me",
     (route) => route.fulfill({ status: 401, json: { code: "auth.unauthorized" } }),
   );
   await page.goto("/docs/reference/api/users/queryUsers");
@@ -314,7 +316,7 @@ test("a signed-out reader's sample starts with project-secret authentication", a
   ).toBeVisible();
   const sample = playground.locator("pre").filter({ hasText: "@zitadel/api/" });
   await expect(sample).toContainText("token: process.env.ZITADEL_PROJECT_SECRET!");
-  await expect(sample).toContainText("api.queryUsers({})");
+  await expect(sample).toContainText(`api.queryUsers("${example}"`);
 
   await playground
     .getByRole("combobox")

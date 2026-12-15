@@ -26,7 +26,7 @@ describe.skipIf(!serverBinary)("startLocalZitadel (real instance)", () => {
       expect(alice.id).not.toBe(bob.id);
       expect(alice.email).not.toBe(bob.email);
 
-      const { users } = await zitadel.api.queryUsers({});
+      const { users } = await zitadel.api.queryUsers(zitadel.handle.projectId, {});
       const ids = users.map((user) => user.id);
       expect(ids).toContain(alice.id);
       expect(ids).toContain(bob.id);

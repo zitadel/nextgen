@@ -58,7 +58,7 @@ describe("OperationService.call", () => {
   it("sends the project secret as the bearer and the body as JSON", async ({ server }) => {
     const seen: { authorization: string | null; type: string | null; body: unknown }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams`, async ({ request }) => {
         seen.push({
           authorization: request.headers.get("authorization"),
           type: request.headers.get("content-type"),
@@ -99,7 +99,10 @@ describe("OperationService.call", () => {
 
   it("answers no body for a response without one", async ({ server }) => {
     server.use(
-      http.delete(`${SERVER}/api/v1/teams/team_1`, () => new HttpResponse(null, { status: 204 })),
+      http.delete(
+        `${SERVER}/api/v1/projects/:projectId/teams/team_1`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
 
     await expect(
@@ -112,11 +115,13 @@ describe("OperationService.call", () => {
 
   it("sends a merge patch with a null", async ({ server }) => {
     server.use(
-      http.patch(`${SERVER}/api/v1/variables`, () => HttpResponse.json({ variables: [] })),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/variables`, () =>
+        HttpResponse.json({ variables: [] }),
+      ),
     );
 
     await expect(
-      send(SERVER, "s", requestFor("setVariables", ["FOO:=null", "project_id=proj_1"]), signal),
+      send(SERVER, "s", requestFor("setVariables", ["FOO:=null"]), signal),
     ).resolves.toEqual({ status: 200, body: { variables: [] } });
   });
 
@@ -147,7 +152,7 @@ describe("OperationService.call", () => {
     server,
   }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/teams/team_1`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/teams/team_1`, () =>
         HttpResponse.json({ name: "\u001b[2Jwiped" }),
       ),
     );
@@ -162,7 +167,7 @@ describe("OperationService.call", () => {
 
   it("fails a refusal as the error the CLI maps to an exit code", async ({ server }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/teams/team_1`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/teams/team_1`, () =>
         HttpResponse.json(
           { code: "team.not_found", message: "no \u001b[31mteam" },
           { status: 404 },
@@ -184,7 +189,7 @@ describe("OperationService.call", () => {
 describe("OperationService.callAll", () => {
   it("follows a cursor the query carries and gathers every page", async ({ server }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_1/passkeys`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1/passkeys`, ({ request }) => {
         const { items, next } = pageAt(new URL(request.url).searchParams.get("page_token"));
         return HttpResponse.json({ passkeys: items, next_page_token: next });
       }),
@@ -202,7 +207,7 @@ describe("OperationService.callAll", () => {
 
   it("follows a cursor the body carries", async ({ server }) => {
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, async ({ request }) => {
         const body = (await request.json()) as { page_token?: string };
         const { items, next } = pageAt(body.page_token ?? null);
         return HttpResponse.json({ users: items, next_page_token: next });
@@ -216,7 +221,7 @@ describe("OperationService.callAll", () => {
 
   it("refuses a page without its list, carrying the response", async ({ server }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_1/passkeys`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1/passkeys`, () =>
         HttpResponse.json({ next_page_token: "" }),
       ),
     );
@@ -231,7 +236,7 @@ describe("OperationService.callAll", () => {
 
   it("starts from the page the caller named in the query", async ({ server }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_1/passkeys`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1/passkeys`, ({ request }) => {
         const { items, next } = pageAt(new URL(request.url).searchParams.get("page_token"));
         return HttpResponse.json({ passkeys: items, next_page_token: next });
       }),
@@ -250,7 +255,7 @@ describe("OperationService.callAll", () => {
   it("starts from the page the caller named in the body", async ({ server }) => {
     server.use(
       http.post<never, { page_token?: string }>(
-        `${SERVER}/api/v1/users/query`,
+        `${SERVER}/api/v1/projects/:projectId/users/query`,
         async ({ request }) => {
           const body = await request.json();
           const { items, next } = pageAt(body.page_token ?? null);
@@ -274,7 +279,7 @@ describe("OperationService.callAll", () => {
   }) => {
     const asked: (string | null)[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_1/passkeys`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1/passkeys`, ({ request }) => {
         const token = new URL(request.url).searchParams.get("page_token");
         asked.push(token);
         return HttpResponse.json(
@@ -302,7 +307,7 @@ describe("OperationService.callAll", () => {
     server,
   }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_1/passkeys`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1/passkeys`, () =>
         HttpResponse.json({ note: "\u001b[2J", passkeys: ["a"], next_page_token: "" }),
       ),
     );
@@ -321,7 +326,7 @@ describe("OperationService.callAll", () => {
 
   it("keeps two fields of the last page whose names escape alike apart", async ({ server }) => {
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_1/passkeys`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1/passkeys`, () =>
         HttpResponse.json({ "\u001bk": 1, "\\x1bk": 2, passkeys: ["a"], next_page_token: "" }),
       ),
     );
@@ -405,47 +410,50 @@ describe("Operation.named", () => {
 
   it("refuses a method that is not the operation's", () => {
     expect(() => Operation.named("queryUsers", "GET")).toThrow(
-      "queryUsers is POST /users/query, not GET",
+      "queryUsers is POST /projects/{project_id}/users/query, not GET",
     );
   });
 
   it("finds an operation by a path, reading its parameters from it", () => {
-    const target = Operation.named("/users/user_1/passkeys");
+    const target = Operation.named("/projects/p_1/users/user_1/passkeys");
 
     expect(target.operation.id).toBe("listUserPasskeys");
-    expect(target.pathValues).toEqual({ user_id: "user_1" });
+    expect(target.pathValues).toEqual({ project_id: "p_1", user_id: "user_1" });
   });
 
   it("decodes an escaped path segment", () => {
-    expect(Operation.named("/variables/MY%20VAR").pathValues).toEqual({ variable_name: "MY VAR" });
+    expect(Operation.named("/projects/p_1/variables/MY%20VAR").pathValues).toEqual({
+      project_id: "p_1",
+      variable_name: "MY VAR",
+    });
   });
 
   it("keeps a path's query string apart", () => {
-    const target = Operation.named("/events?category=auth&category=session");
+    const target = Operation.named("/projects/p_1/events?category=auth&category=session");
 
     expect(target.operation.id).toBe("listEvents");
     expect(target.query.getAll("category")).toEqual(["auth", "session"]);
   });
 
   it("prefers the template whose segments are spelled out", () => {
-    expect(Operation.named("/users/me").operation.id).toBe("getMyUser");
+    expect(Operation.named("/projects/p_1/users/me").operation.id).toBe("getMyUser");
   });
 
   it("takes a path's only method without -X", () => {
-    expect(Operation.named("/users/query").operation.id).toBe("queryUsers");
+    expect(Operation.named("/projects/p_1/users/query").operation.id).toBe("queryUsers");
   });
 
   it("takes GET among a path's methods without -X", () => {
-    expect(Operation.named("/users/user_1").operation.id).toBe("getUser");
+    expect(Operation.named("/projects/p_1/users/user_1").operation.id).toBe("getUser");
   });
 
   it("takes the method -X names", () => {
-    expect(Operation.named("/users/user_1", "DELETE").operation.id).toBe("deleteUser");
+    expect(Operation.named("/projects/p_1/users/user_1", "DELETE").operation.id).toBe("deleteUser");
   });
 
   it("asks for -X where a path has several methods and no GET", () => {
-    expect(() => Operation.named("/variables", "PUT")).toThrow(
-      "/variables takes GET, PATCH, not PUT",
+    expect(() => Operation.named("/projects/p_1/variables", "PUT")).toThrow(
+      "/projects/{project_id}/variables takes GET, PATCH, not PUT",
     );
   });
 
@@ -456,7 +464,7 @@ describe("Operation.named", () => {
   });
 
   it("ignores a trailing slash", () => {
-    expect(Operation.named("/users/query/").operation.id).toBe("queryUsers");
+    expect(Operation.named("/projects/p_1/users/query/").operation.id).toBe("queryUsers");
   });
 });
 
@@ -487,6 +495,7 @@ describe("Operation.uncallable", () => {
 describe("Operation.pathParameters", () => {
   it("lists the parameters in the order the path has them", () => {
     expect(operationById("completeUserPasskeyRegistration").pathParameters).toEqual([
+      "project_id",
       "user_id",
       "registration_id",
     ]);

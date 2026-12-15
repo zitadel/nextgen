@@ -1,6 +1,7 @@
 import { API_PREFIX, apiBaseUrl } from "./base-url";
 import { ApiError, HttpClientError, HttpServerError, statusErrors } from "./api-error";
 import type { ZitadelClient } from "./client";
+import { platformPath } from "./platform";
 
 export * from "./api-error";
 
@@ -59,7 +60,8 @@ export type RequestPolicy = Readonly<{
  * client and nowhere else, so two clients never share a setting:
  *
  * - the URL — the client's base URL, then the API prefix (ADR 077), then the
- *   operation's path;
+ *   operation's path, the platform project's on the platform's own
+ *   ({@link platformPath});
  * - bearer auth and the `User-Agent`, from the client;
  * - the client's `onRequest`, before anything is sent: what it throws stops
  *   the request;
@@ -82,7 +84,7 @@ export type RequestPolicy = Readonly<{
  */
 export function customFetch(client: ZitadelClient, operation: string) {
   return async <T>(path: string, options: RequestInit): Promise<T> => {
-    const url = `${apiBaseUrl(client.baseUrl)}${path}`;
+    const url = `${apiBaseUrl(client.baseUrl)}${platformPath(path)}`;
     const policy = { signal: client.signal, timeoutMs: client.timeoutMs, fetch: client.fetch };
     const headers = new Headers(options.headers);
     if (client.userAgent !== undefined) {

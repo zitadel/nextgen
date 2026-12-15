@@ -28,7 +28,7 @@ describe("deployment rollback", () => {
     // A deploy that lands after the history was read shows up only in a later
     // live read; the guard must still name the deployment the decision undid.
     server.use(
-      http.get(`${SERVER}/api/v1/deployments`, ({ request }) =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, ({ request }) =>
         new URL(request.url).searchParams.get("live") === "true"
           ? HttpResponse.json({
               deployments: [
@@ -48,15 +48,18 @@ describe("deployment rollback", () => {
     );
     const guards: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/deployments/:id/rollback`, async ({ request }) => {
-        const text = await request.clone().text();
-        guards.push(
-          text === ""
-            ? undefined
-            : (JSON.parse(text) as Record<string, unknown>).expected_deployment_id,
-        );
-        return undefined;
-      }),
+      http.post(
+        `${SERVER}/api/v1/projects/:projectId/deployments/:id/rollback`,
+        async ({ request }) => {
+          const text = await request.clone().text();
+          guards.push(
+            text === ""
+              ? undefined
+              : (JSON.parse(text) as Record<string, unknown>).expected_deployment_id,
+          );
+          return undefined;
+        },
+      ),
     );
 
     await runCliForTest([
@@ -84,7 +87,7 @@ describe("deployment rollback", () => {
       deployed_at: deployedAt,
     });
     server.use(
-      http.get(`${SERVER}/api/v1/deployments`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, ({ request }) => {
         const query = new URL(request.url).searchParams;
         if (query.get("live") === "true") {
           return undefined;
@@ -104,7 +107,7 @@ describe("deployment rollback", () => {
     );
     const targets: string[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/deployments/:id/rollback`, ({ params }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/deployments/:id/rollback`, ({ params }) => {
         targets.push(String(params.id));
         return undefined;
       }),
@@ -130,7 +133,7 @@ describe("deployment rollback", () => {
     const guards: unknown[] = [];
     server.use(
       http.post<{ id: string }, { expected_deployment_id?: string }>(
-        `${SERVER}/api/v1/deployments/:id/rollback`,
+        `${SERVER}/api/v1/projects/:projectId/deployments/:id/rollback`,
         async ({ request }) => {
           const body = await request.clone().json();
           guards.push(body.expected_deployment_id);
@@ -196,7 +199,7 @@ describe("deployment rollback", () => {
   it("warns rather than fails when the restored release cannot be read", async () => {
     const { cwd } = await twoDeploys();
     server.use(
-      http.get(`${SERVER}/api/v1/releases/:id`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/releases/:id`, () =>
         HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
       ),
     );
@@ -225,7 +228,7 @@ describe("deployment rollback", () => {
   it("leaves the origin check out when it cannot run", async () => {
     const { cwd } = await twoDeploys();
     server.use(
-      http.get(`${SERVER}/api/v1/deployments/:id`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/deployments/:id`, () =>
         HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
       ),
     );

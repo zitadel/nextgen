@@ -65,7 +65,7 @@ func TestPlatformProjectSignsInFromTheConsole(t *testing.T) {
 	var opened api.FlowResponse
 	require.NoError(t, opened.UnmarshalJSON(body), string(body))
 
-	resp, body = submitFlow(t, opened.ID, flowCookie(t, resp), helpers.ConsoleOrigin)
+	resp, body = submitFlow(t, domain.PlatformProjectID, opened.ID, flowCookie(t, resp), helpers.ConsoleOrigin)
 	assert.Less(t, resp.StatusCode, http.StatusBadRequest, string(body))
 	var answered api.FlowResponse
 	require.NoError(t, answered.UnmarshalJSON(body), string(body))

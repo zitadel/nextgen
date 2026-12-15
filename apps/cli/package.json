@@ -141,6 +141,18 @@
       },
       "api": {
         "description": "Call any operation of the Zitadel API."
+      },
+      "platform": {
+        "description": "Manage the people who sign in to Zitadel, their teams and sessions."
+      },
+      "platform:user": {
+        "description": "Create and manage the platform's users."
+      },
+      "platform:team": {
+        "description": "Create and manage the platform's teams."
+      },
+      "platform:session": {
+        "description": "View and revoke the platform's sessions."
       }
     }
   },

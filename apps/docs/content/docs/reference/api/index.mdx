@@ -26,6 +26,12 @@ The API lives under `/api/v1` on the server's origin, and an operation's path fo
 
 `project create` writes the server your app uses to `.env.local` as `ZITADEL_URL`, its origin without the prefix, which the SDKs and the samples on these pages read.
 
+### The project in the path
+
+An operation on a project names it in its path: `GET /projects/{project_id}/users` lists that project's users, `POST /projects/{project_id}/flows` starts a sign-in in it. A project secret acts only on its own project; a path that names another one answers `403` with `auth.project_mismatch`. A few operations act on no one project: `POST /projects` creates one, `POST /projects/query` lists those you can manage.
+
+The platform, the project whose users are the people who sign in to the Console, has a tree of its own, `/platform`. An operation that works on any project, the platform included, is also served there with the platform as its project: `GET /platform/users` lists the platform's users, `GET /platform/sessions/me` is a person's Console session. Its reference is the project operation's page; the API's clients call it through the same method with `proj_platform` as the project. Operations only the platform has live only there, such as `GET /platform/users/me/projects`, the projects a person can act on, and `POST /platform/search`. `/projects/proj_platform/…` answers `404`.
+
 The health probes stay at the root of the origin, `/livez` and `/readyz`, where orchestrators look for them; they answer under `/api/v1` too. The OpenAPI document for that deployment is `GET /api/v1/openapi.json`.
 
 Until 1.0.0 the server also answers every operation at its path without the prefix, `https://preview.zitadel.com/projects` for one. Such a response carries a `Deprecation` header ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)) with the date the prefix shipped, and a `Link` with `rel="deprecation"` to this section. Move a client that still calls those paths to the prefix: from 1.0.0 they answer `404` with `req.not_found`.
@@ -50,7 +56,7 @@ The document declares this scheme as OAuth 2.0, with authorization-code and clie
 
 The session cookie, `__Host-zitadel_session`, authenticates a signed-in user's requests from the browser. The server sets it when a session is created or a handoff is exchanged ([Sessions](/docs/reference/api/sessions)); an app sends it through the [SDK proxy](/docs/sdks/proxy) on its own origin. Over plain http to a loopback host, such as `http://localhost:8080`, the server sets it as `zitadel_session`, without the prefix and `Secure`, so that Safari keeps it, and reads that name there too. A program sends `__Host-zitadel_session` over any transport.
 
-A request the cookie authenticates that changes something must come from the same origin and carry the session's CSRF token, from `GET /sessions/me/csrf`, in the `X-Zitadel-CSRF` header. `GET` requests and the `POST …/query` reads need no token. A missing or invalid cookie answers `401` with the code `auth.unauthorized`, a failed CSRF check `403` with `auth.csrf_invalid`.
+A request the cookie authenticates that changes something must come from the same origin and carry the session's CSRF token, from `GET …/sessions/me/csrf` (`/platform/sessions/me/csrf` for the Console's session), in the `X-Zitadel-CSRF` header. `GET` requests and the `POST …/query` reads need no token. A missing or invalid cookie answers `401` with the code `auth.unauthorized`, a failed CSRF check `403` with `auth.csrf_invalid`.
 
 When a request to an operation that accepts both schemes carries a valid bearer token, the token is its credential and the cookie is not read.
 
