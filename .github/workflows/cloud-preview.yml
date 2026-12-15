@@ -178,12 +178,15 @@ jobs:
           probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
           otlp="OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"
           # A deploy changes the containers it names and keeps the others,
-          # so containers of an older layout go explicitly.
+          # and a container of the first, single-container layout has no
+          # name to remove it by: such a service is deleted and made anew.
+          # Its database stays.
           stale="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json 2>/dev/null |
-            jq -r '[.spec.template.spec.containers[].name] - ["router", "server", "cloud-functions", "docs", "website", "otel"] | join(",")' || true)"
-          remove=()
-          if [ -n "$stale" ]; then remove=(--remove-containers="$stale"); fi
-          gcloud run deploy "$SERVICE" --quiet "${remove[@]}" \
+            jq -r '[.spec.template.spec.containers[] | .name // ""] - ["router", "server", "cloud-functions", "docs", "website", "otel"] | length' || echo 0)"
+          if [ -n "$stale" ] && [ "$stale" != 0 ]; then
+            gcloud run services delete "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet
+          fi
+          gcloud run deploy "$SERVICE" --quiet \
             --project="$PROJECT" --region="$REGION" \
             --service-account="$RUN_SA" \
             --add-cloudsql-instances="$SQL_INSTANCE" \
