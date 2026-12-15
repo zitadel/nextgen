@@ -226,8 +226,10 @@ its card below 576px rather than squeezing the cells. The card is a
 
 Two things are deliberately **not** shared, because the designs genuinely differ:
 
-- **Column widths.** The column a row is known by takes the spare width
-  (`RESOURCE_CELL_LEAD` on Users and Projects, the Name column on Teams); an
+- **Column widths.** The rules are in
+  [UI-01](../../../docs/design/console/ui-patterns/01-tables-and-resource-lists.md#5-variants--exceptions);
+  each screen applies them. The identifying column is `RESOURCE_CELL_LEAD` on
+  Users and Projects and the Name column on Teams; an
   ID column is 200px and cuts its id in the middle (`ResourceIdCell`). Teams fixes Status and Created at 248px and its menu column at 112px.
   The Users table takes the properties a viewer
   pins, so it has no fixed grid to share, and bounds its width (D23): the
