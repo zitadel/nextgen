@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -100,35 +99,16 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		return WithScopeContext(t.Context(), scope)
 	}
 
-	t.Run("an admin who is no operator is refused where an operator is named", func(t *testing.T) {
+	// The platform project has no admins of its own (ADR 099 §3), so nobody
+	// stands in for a platform admin, whatever the configuration names.
+	t.Run("an admin who is no platform admin is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
-		f.handler.WithPlatformOperatorsNamed(true)
 		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
 		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		assert.Contains(t, err.Error(), "platform.root_user_id", "the refusal says where a deployment names one")
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
-	})
-
-	t.Run("where the configuration names no operator, the admin stands in under the cover check", func(t *testing.T) {
-		t.Parallel()
-		f := newGateFixture(t, true)
-		f.handler.platformProjectID = domain.PlatformProjectID
-		f.handler.WithPlatformOperatorsNamed(false)
-		f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), domain.PlatformProjectID, "user_customer", gomock.Any()).
-			Return(&database.ListResult[*domain.Project]{}, nil)
-		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer"),
-			"a customer who holds nothing is covered by the stand-in")
-	})
-
-	// Only cmd/server tells the handler today. A handler built without it,
-	// as a future constructor might be, must not widen access.
-	t.Run("a handler the configuration never told gives the admin no stand-in", func(t *testing.T) {
-		t.Parallel()
-		f := newGateFixture(t, true)
-		f.handler.platformProjectID = domain.PlatformProjectID
-		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
-		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
 	})
 
 	t.Run("a user's own account is theirs", func(t *testing.T) {
@@ -162,20 +142,17 @@ func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
 
-	// No stand-in (ADR 094 §7): where the configuration names no operator the
-	// admin is refused all the same, and told how to name one.
-	t.Run("an admin does not stand in where no operator is named", func(t *testing.T) {
+	// No stand-in (ADR 099 §3): the refusal says where a deployment names
+	// its platform admins.
+	t.Run("the refusal says how to name a platform admin", func(t *testing.T) {
 		t.Parallel()
-		for named, says := range map[bool]bool{true: false, false: true} {
-			f := newGateFixture(t, true)
-			f.handler.platformProjectID = domain.PlatformProjectID
-			f.handler.WithPlatformOperatorsNamed(named)
-			err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
-			assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
-			var de domain.Error
-			require.True(t, errors.As(err, &de))
-			assert.Equal(t, says, strings.Contains(de.Message, "platform.operators"), "operators named: %v", named)
-		}
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		var de domain.Error
+		require.True(t, errors.As(err, &de))
+		assert.Contains(t, de.Message, "platform.root_user_id")
 	})
 
 	t.Run("an operator creates one", func(t *testing.T) {
@@ -254,7 +231,6 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		// The gate's admin Check allows: the caller administers the team's project.
 		f := newGateFixture(t, true, true)
 		f.handler.platformProjectID = contractTarget
-		f.handler.WithPlatformOperatorsNamed(true)
 		f.stmts.rsi[teamID] = domain.ResourceScope{ResourceID: teamID, ResourceKind: domain.ResourceKindTeam, ProjectID: contractTarget}
 		mock := f.stmts.MockAllStatements.EXPECT()
 		mock.ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, teamID).Return(grants, nil).AnyTimes()
@@ -392,22 +368,19 @@ func TestCoverWalkIsChunkedAndStopsEarly(t *testing.T) {
 	assert.Equal(t, 3, targetAsked, "the target is asked only about proj_23, the one project the caller holds less than admin on: at viewer, admin and editor")
 }
 
-// TestCoverBoundSaysHowToNameAnOperator holds the bound's refusal where the
-// deployment names no operator: only an operator acts on a target beyond the
-// bound, so the refusal says how to name one, the configuration's to do.
+// TestCoverBoundSaysHowToNameAnOperator holds the bound's refusal: only a
+// platform admin acts on a target beyond the bound, so the refusal says
+// where a deployment names one, the configuration's to do.
 func TestCoverBoundSaysHowToNameAnOperator(t *testing.T) {
 	t.Parallel()
 	var held heldRoles
 	for i := range coverLimit + 1 {
 		held.hold(fmt.Sprintf("proj_%03d", i), viewer)
 	}
-	for named, says := range map[bool]bool{true: false, false: true} {
-		f := newGateFixture(t, true)
-		f.handler.WithPlatformOperatorsNamed(named)
-		err := f.handler.requireCovers(t.Context(), nil, nil, ScopeContext{}, teamAccess, held)
-		assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalOperatorsOnly)
-		var de domain.Error
-		require.True(t, errors.As(err, &de))
-		assert.Equal(t, says, strings.Contains(de.Message, "platform.operators"), "operators named: %v", named)
-	}
+	f := newGateFixture(t, true)
+	err := f.handler.requireCovers(t.Context(), nil, nil, ScopeContext{}, teamAccess, held)
+	assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalOperatorsOnly)
+	var de domain.Error
+	require.True(t, errors.As(err, &de))
+	assert.Contains(t, de.Message, "platform.root_user_id")
 }

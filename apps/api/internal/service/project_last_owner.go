@@ -23,22 +23,9 @@ import (
 // before the write that drops the membership. For a removal from one team,
 // call it after the read that shows the membership, so it counts that member.
 func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID, teamID string) error {
-	owned, err := stmts.ListProjectsOwnedThroughMember(ctx, userID, teamID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to check project owners")
-	}
-	if len(owned) == 0 {
-		return nil
-	}
-	slices.Sort(owned)
-	owned = slices.Compact(owned)
-	for _, projectID := range owned {
-		if err := stmts.LockProject(ctx, projectID); err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				continue
-			}
-			return domain.ErrInternal(err).WithMessage("failed to check project owners")
-		}
+	owned, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID)
+	if err != nil || owned == 0 {
+		return err
 	}
 	losing, err := stmts.ListProjectsLosingLastOwner(ctx, userID, teamID)
 	if err != nil {
@@ -54,4 +41,26 @@ func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID,
 
 func projectLastOwnerMessage(projectIDs []string) string {
 	return "This user is the last active admin of the team that holds " + strings.Join(projectIDs, ", ") + ". Make another member the team's admin, then try again."
+}
+
+// lockProjectsOwnedThroughMember locks, in project id order, the rows of the
+// projects whose owning team (teamID, or any for "") has userID as an active
+// member, and returns how many it found. A caller that takes a membership row
+// lock calls it first, the order [ensureProjectOwnerRemains] gives a removal.
+func lockProjectsOwnedThroughMember(ctx context.Context, stmts AllStatements, userID, teamID string) (int, error) {
+	owned, err := stmts.ListProjectsOwnedThroughMember(ctx, userID, teamID)
+	if err != nil {
+		return 0, domain.ErrInternal(err).WithMessage("failed to check project owners")
+	}
+	slices.Sort(owned)
+	owned = slices.Compact(owned)
+	for _, projectID := range owned {
+		if err := stmts.LockProject(ctx, projectID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				continue
+			}
+			return 0, domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+	}
+	return len(owned), nil
 }

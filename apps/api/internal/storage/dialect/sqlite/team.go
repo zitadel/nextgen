@@ -37,6 +37,22 @@ RETURNING id, project_id, catalog_id,
           grantor_type, grantor_id, delegation_id,
           expires_at, revoked_at, created_at, updated_at`
 
+	// revokeOwnedUsersTeamRolesStmt revokes what the users whose lifecycle
+	// the team owns hold on the other teams of the project, as their
+	// memberships there end with the team (deactivateOwnedUsersMembershipsStmt):
+	// removing a member takes what is scoped to the team from them too.
+	revokeOwnedUsersTeamRolesStmt = `
+UPDATE authz_assignments
+SET revoked_at = ?, updated_at = ?
+WHERE project_id = ? AND principal_type = 'user' AND scope_kind = 'team'
+  AND revoked_at IS NULL
+  AND principal_id IN (SELECT id FROM users WHERE project_id = ? AND lifecycle_owner_team_id = ?)
+RETURNING id, project_id, catalog_id,
+          principal_type, principal_id, object_type, relation,
+          scope_kind, scope_team_id, scope_resource_id,
+          grantor_type, grantor_id, delegation_id,
+          expires_at, revoked_at, created_at, updated_at`
+
 	deactivateTeamMembershipsStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
 WHERE project_id = ? AND team_id = ? AND status <> ?
 RETURNING team_id, user_id`
@@ -240,6 +256,15 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 		if err != nil {
 			return wrapError(err)
 		}
+		roles, err = tx.Query(ctx, revokeOwnedUsersTeamRolesStmt, now, now, projectID, projectID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		owned, err := collectRows(roles, scanAuthzAssignment)
+		if err != nil {
+			return wrapError(err)
+		}
+		changed.RevokedRoles = append(changed.RevokedRoles, owned...)
 		deactivation = changed
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return edges.DeleteAuthzMembershipEdgesForTeamDeactivate(ctx, projectID, id)

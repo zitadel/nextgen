@@ -1137,6 +1137,22 @@ type Handler interface {
 	//
 	// DELETE /platform/teams/{team_id}/memberships/{user_id}
 	DeletePlatformTeamMembership(ctx context.Context, params DeletePlatformTeamMembershipParams) (DeletePlatformTeamMembershipRes, error)
+	// DeletePlatformTeamRole implements deletePlatformTeamRole operation.
+	//
+	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
+	// ([ADR 099] §2).
+	//
+	// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
+	// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
+	// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+	//
+	// The platform's own `deleteTeamRole`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// DELETE /platform/teams/{team_id}/memberships/{user_id}/role
+	DeletePlatformTeamRole(ctx context.Context, params DeletePlatformTeamRoleParams) (DeletePlatformTeamRoleRes, error)
 	// DeletePlatformUser implements deletePlatformUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
@@ -1218,6 +1234,19 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 	DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (DeleteTeamMembershipRes, error)
+	// DeleteTeamRole implements deleteTeamRole operation.
+	//
+	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
+	// ([ADR 099] §2).
+	//
+	// The caller needs what `setTeamRole` needs. The request is idempotent: a member who holds no role
+	// answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking `admin`
+	// from the last active admin of a team that holds a project answers `409 proj.last_owner`.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
+	DeleteTeamRole(ctx context.Context, params DeleteTeamRoleParams) (DeleteTeamRoleRes, error)
 	// DeleteUser implements deleteUser operation.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
@@ -1976,6 +2005,21 @@ type Handler interface {
 	//
 	// GET /platform/teams/{team_id}
 	GetPlatformTeam(ctx context.Context, params GetPlatformTeamParams) (GetPlatformTeamRes, error)
+	// GetPlatformTeamRole implements getPlatformTeamRole operation.
+	//
+	// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
+	// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+	// `404 team.member_not_found`.
+	//
+	// The caller needs to read the team.
+	//
+	// The platform's own `getTeamRole`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// GET /platform/teams/{team_id}/memberships/{user_id}/role
+	GetPlatformTeamRole(ctx context.Context, params GetPlatformTeamRoleParams) (GetPlatformTeamRoleRes, error)
 	// GetPlatformUser implements getPlatformUser operation.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
@@ -2172,6 +2216,18 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
+	// GetTeamRole implements getTeamRole operation.
+	//
+	// Returns the role a member holds on a team, or `404 team.role_not_found` when they hold none:
+	// membership alone gives nothing ([ADR 099] §2). A user who is no active member of the team answers
+	// `404 team.member_not_found`.
+	//
+	// The caller needs to read the team.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// GET /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
+	GetTeamRole(ctx context.Context, params GetTeamRoleParams) (GetTeamRoleRes, error)
 	// GetUser implements getUser operation.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
@@ -3957,6 +4013,31 @@ type Handler interface {
 	//
 	// POST /platform/search
 	Search(ctx context.Context, req *SearchRequest, params SearchParams) (SearchRes, error)
+	// SetPlatformTeamRole implements setPlatformTeamRole operation.
+	//
+	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
+	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+	//
+	// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
+	// On the deployment's platform project, a team that holds a project is changed by its admins and
+	// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
+	//
+	// The request is idempotent: setting the role a member holds answers `200` with it and changes
+	// nothing. A change revokes the old role assignment and makes a new one, with a
+	// `role_assignment.deleted` and a `role_assignment.created` event.
+	//
+	// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
+	// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
+	// project answers `409 proj.last_owner`, which names those projects: make another member the team's
+	// admin first.
+	//
+	// The platform's own `setTeamRole`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// PUT /platform/teams/{team_id}/memberships/{user_id}/role
+	SetPlatformTeamRole(ctx context.Context, req *SetTeamRoleRequest, params SetPlatformTeamRoleParams) (SetPlatformTeamRoleRes, error)
 	// SetPlatformUserPassword implements setPlatformUserPassword operation.
 	//
 	// Sets a user's password, hashed with the project's current password hashing policy.
@@ -4032,6 +4113,28 @@ type Handler interface {
 	//
 	// PATCH /platform/variables
 	SetPlatformVariables(ctx context.Context, req UpdateVariablesRequest, params SetPlatformVariablesParams) (SetPlatformVariablesRes, error)
+	// SetTeamRole implements setTeamRole operation.
+	//
+	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
+	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+	//
+	// The caller needs the `admin` role on the team or on the team's project. A platform admin holds both.
+	// On the deployment's platform project, a team that holds a project is changed by its admins and
+	// platform admins only (`403 team.permission_denied`, reason `team_admins_only`).
+	//
+	// The request is idempotent: setting the role a member holds answers `200` with it and changes
+	// nothing. A change revokes the old role assignment and makes a new one, with a
+	// `role_assignment.deleted` and a `role_assignment.created` event.
+	//
+	// A user who is not an active member of the team answers `404 team.member_not_found`: add them with
+	// `createTeamMembership` first. Taking `admin` from the last active admin of a team that holds a
+	// project answers `409 proj.last_owner`, which names those projects: make another member the team's
+	// admin first.
+	//
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// PUT /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role
+	SetTeamRole(ctx context.Context, req *SetTeamRoleRequest, params SetTeamRoleParams) (SetTeamRoleRes, error)
 	// SetUserPassword implements setUserPassword operation.
 	//
 	// Sets a user's password, hashed with the project's current password hashing policy.

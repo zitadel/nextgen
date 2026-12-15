@@ -249,6 +249,10 @@ type DeletePlatformTeamMembershipRes interface {
 	deletePlatformTeamMembershipRes()
 }
 
+type DeletePlatformTeamRoleRes interface {
+	deletePlatformTeamRoleRes()
+}
+
 type DeletePlatformUserRes interface {
 	deletePlatformUserRes()
 }
@@ -263,6 +267,10 @@ type DeleteRoleAssignmentRes interface {
 
 type DeleteTeamMembershipRes interface {
 	deleteTeamMembershipRes()
+}
+
+type DeleteTeamRoleRes interface {
+	deleteTeamRoleRes()
 }
 
 type DeleteUserRes interface {
@@ -485,6 +493,10 @@ type GetPlatformTeamRes interface {
 	getPlatformTeamRes()
 }
 
+type GetPlatformTeamRoleRes interface {
+	getPlatformTeamRoleRes()
+}
+
 type GetPlatformUserPasswordStateRes interface {
 	getPlatformUserPasswordStateRes()
 }
@@ -539,6 +551,10 @@ type GetSessionRes interface {
 
 type GetTeamRes interface {
 	getTeamRes()
+}
+
+type GetTeamRoleRes interface {
+	getTeamRoleRes()
 }
 
 type GetUserPasswordStateRes interface {
@@ -1045,12 +1061,20 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
+type SetPlatformTeamRoleRes interface {
+	setPlatformTeamRoleRes()
+}
+
 type SetPlatformUserPasswordRes interface {
 	setPlatformUserPasswordRes()
 }
 
 type SetPlatformVariablesRes interface {
 	setPlatformVariablesRes()
+}
+
+type SetTeamRoleRes interface {
+	setTeamRoleRes()
 }
 
 type SetUserPasswordRes interface {

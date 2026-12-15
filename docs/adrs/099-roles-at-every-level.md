@@ -195,7 +195,17 @@ Nothing enforces it in a customer's model.
    `ValidateAssignment` refusing platform-project assignments and the
    `operatorNamed()` stand-ins, whose removal rewrites the bootstrap and the
    tests that seed platform-project admins; and an operation that gives
-   team roles, which today only creating a team and sign-up do.
+   team roles, which today only creating a team and sign-up do: `GET`, `PUT`
+   and `DELETE /teams/{team_id}/memberships/{user_id}/role`, one role per
+   member, under the rule that adds a member. The platform project's secret
+   holds no admin row, and refusals that only a platform admin passes say
+   where a deployment names one (`platform.root_user_id`,
+   `platform.operators`); a server that names none warns at start. The
+   refusal keys on the reserved id `proj_platform`, the only id a platform
+   project has. 2b migrates once: role assignments on the platform project
+   object are revoked. A user that a bootstrap user file puts on a team is
+   made its admin when the file creates the user; an import that finds the
+   user already there leaves their roles alone.
 3. With ADR 098's platform admin API: the operator names in code, paths
    (`platform_admin`), sources and refusal codes.
 4. Role assignments on main: `/grants` → `/role_assignments`, `relation` →

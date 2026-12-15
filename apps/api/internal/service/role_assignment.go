@@ -80,6 +80,11 @@ func (s *RoleAssignmentService) Create(ctx context.Context, input CreateRoleAssi
 	if err := validateCreateRoleAssignment(input); err != nil {
 		return nil, err
 	}
+	// Refused before the identifier is resolved, so the answer says nothing
+	// about whether the address matched.
+	if input.ProjectID == domain.PlatformProjectID {
+		return nil, errPlatformProjectRoleAssignment()
+	}
 	// An unclaimed project has no owner who may share it (ADR 053 §2, ADR 054 §4 amendments).
 	// The platform project assigning on itself and servers without a platform project are unaffected.
 	claimed, err := projectIsClaimedOrExempt(ctx, s.v2Pool.Statements(), s.platformProjectID, input.ProjectID)
@@ -157,6 +162,9 @@ func (s *RoleAssignmentService) commitRoleAssignment(ctx context.Context, input 
 }
 
 func (s *RoleAssignmentService) writeRoleAssignment(ctx context.Context, stmts AllStatements, input CreateRoleAssignmentInput, principalType domain.AuthzPrincipalType, principalID string) (*domain.AuthzAssignment, error) {
+	if input.ProjectID == domain.PlatformProjectID {
+		return nil, errPlatformProjectRoleAssignment()
+	}
 	// Waits out an accept's read-then-write in WriteUserGrant, which holds
 	// this lock, so the two never race on the unique binding.
 	if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
@@ -197,6 +205,9 @@ func (s *RoleAssignmentService) WriteUserGrant(ctx context.Context, stmts AllSta
 	if _, ok := allowedRoleAssignmentRelations[relation]; !ok {
 		return domain.ErrRoleAssignmentInvalid().WithDetails("role must be viewer, editor, or admin")
 	}
+	if projectID == domain.PlatformProjectID {
+		return errPlatformProjectRoleAssignment()
+	}
 	// The same active, platform-homed principal check as Create.
 	home, err := s.resolvePrincipalHome(ctx, stmts, domain.AuthzPrincipalTypeUser, userID)
 	if err != nil {
@@ -225,6 +236,12 @@ func (s *RoleAssignmentService) WriteUserGrant(ctx context.Context, stmts AllSta
 	// No active role assignment left: write a permanent one and emit role_assignment.created.
 	_, err = s.writeRoleAssignment(ctx, stmts, CreateRoleAssignmentInput{ProjectID: projectID, Relation: relation}, domain.AuthzPrincipalTypeUser, userID)
 	return err
+}
+
+// errPlatformProjectRoleAssignment refuses a role on the platform project,
+// which has none of its own: its admins are the platform admins (ADR 099).
+func errPlatformProjectRoleAssignment() error {
+	return domain.ErrRoleAssignmentInvalid().WithMessage("the platform project has no roles of its own; give a platform role instead")
 }
 
 func mapRoleAssignmentWriteError(err error) error {

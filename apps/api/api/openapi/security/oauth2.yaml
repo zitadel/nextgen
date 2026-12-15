@@ -18,6 +18,7 @@ flows:
       team.delete: Permission to delete teams
       team_membership.read: Permission to read team memberships
       team_membership.create: Permission to add users to teams
+      team_membership.write: Permission to change the roles of team members
       team_membership.delete: Permission to remove members from teams
       flow_definition.read: Permission to read flow definitions
       flow_definition.write: Permission to create and manage flow definitions
@@ -83,6 +84,7 @@ flows:
       team.delete: Permission to delete teams
       team_membership.read: Permission to read team memberships
       team_membership.create: Permission to add users to teams
+      team_membership.write: Permission to change the roles of team members
       team_membership.delete: Permission to remove members from teams
       flow_definition.read: Permission to read flow definitions
       flow_definition.write: Permission to create and manage flow definitions

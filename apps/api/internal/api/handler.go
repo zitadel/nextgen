@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"sync/atomic"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -51,11 +50,6 @@ type Handler struct {
 	// one. Empty means the deployment has none, so claim/complete rejects every
 	// session.
 	platformProjectID string
-	// platformOperatorsNamed says platform.operators names an operator (ADR
-	// 075 §4). Where it names none, the platform project's admins stand in
-	// where ADR 094 asks for an operator (see WithPlatformOperatorsNamed).
-	// Nil counts as named, so a handler built without it grants no stand-in.
-	platformOperatorsNamed *atomic.Bool
 	// root is the deployment's root account (see WithRootAccount); the zero
 	// value is none.
 	root domain.RootAccount
@@ -144,20 +138,6 @@ func (h *Handler) WithPersonalTeamEnsurer(e service.PersonalTeamEnsurer) *Handle
 // chainable shape as WithPersonalTeamEnsurer, for the same reason.
 func (h *Handler) WithBuiltinSchemaBases(bases domain.BuiltinSchemaBases) *Handler {
 	h.builtinBases = bases
-	return h
-}
-
-// WithPlatformOperatorsNamed records whether the deployment's configuration
-// names a platform operator (platform.operators, ADR 075 §4). The stand-in
-// ADR 094 gives a deployment without one asks the configuration, the root of
-// trust, not whether an operator's grant happens to be live: an operator who
-// is listed but not yet seeded, or whose account was deleted, does not make
-// the platform project's admins operators.
-func (h *Handler) WithPlatformOperatorsNamed(named bool) *Handler {
-	if h.platformOperatorsNamed == nil {
-		h.platformOperatorsNamed = new(atomic.Bool)
-	}
-	h.platformOperatorsNamed.Store(named)
 	return h
 }
 

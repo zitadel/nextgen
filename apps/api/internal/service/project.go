@@ -243,12 +243,16 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 			return err
 		}
 
-		asgn := domain.NewSKProjProjectSetupAssignment(project.ID)
-		if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
-		}
-		if err := emitRoleAssignmentCreated(ctx, tx.Statements(), asgn, nil, nil); err != nil {
-			return err
+		// The platform project has no roles of its own (ADR 099 §3) and
+		// mints no secret (ADR 053 §9), so its secret holds no admin row.
+		if project.ID != domain.PlatformProjectID {
+			asgn := domain.NewSKProjProjectSetupAssignment(project.ID)
+			if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
+				return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
+			}
+			if err := emitRoleAssignmentCreated(ctx, tx.Statements(), asgn, nil, nil); err != nil {
+				return err
+			}
 		}
 		if own != nil {
 			if err := own(ctx, tx.Statements(), project); err != nil {

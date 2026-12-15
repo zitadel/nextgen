@@ -65,6 +65,39 @@ func TestValidateAssignment_PlatformShape(t *testing.T) {
 	assert.ErrorIs(t, authz.ValidateAssignment(scoped), authz.ErrPlatformAssignmentShape)
 }
 
+// TestValidateAssignment_PlatformProjectHasNoRoles holds ADR 099 §3: nobody
+// is given a role on the platform project, nor does a team hold it; its
+// admins are the platform admins. Platform roles and team roles, which live
+// in the platform project's rows, stay.
+func TestValidateAssignment_PlatformProjectHasNoRoles(t *testing.T) {
+	t.Parallel()
+
+	for _, relation := range []string{domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer} {
+		a := &domain.AuthzAssignment{
+			ProjectID:     domain.PlatformProjectID,
+			CatalogID:     domain.SystemCatalogID,
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_1",
+			ObjectType:    "project",
+			Relation:      relation,
+		}
+		a.ApplyScope(domain.NewProjectAssignmentScope())
+		assert.ErrorIs(t, authz.ValidateAssignment(a), authz.ErrPlatformProjectAssignment, relation)
+		a.ApplyScope(domain.NewTeamAssignmentScope("team_1"))
+		assert.ErrorIs(t, authz.ValidateAssignment(a), authz.ErrPlatformProjectAssignment, "%s scoped to a team", relation)
+
+		other := *a
+		other.ProjectID = "proj_other"
+		require.NoError(t, authz.ValidateAssignment(&other), "another project keeps its roles")
+	}
+
+	holds := domain.NewClaimTeamAssignment(domain.PlatformProjectID, "team_1")
+	assert.ErrorIs(t, authz.ValidateAssignment(holds), authz.ErrPlatformProjectAssignment, "no team holds the platform project")
+
+	require.NoError(t, authz.ValidateAssignment(domain.NewPlatformOperatorAssignment(domain.PlatformProjectID, "user_op")))
+	require.NoError(t, authz.ValidateAssignment(domain.NewTeamAdminAssignment(domain.PlatformProjectID, "team_1", "user_1")))
+}
+
 // TestValidateAssignment_SessionsAreNeverAssigned holds escalation path 7 of
 // ADR 094: nobody grants themselves session#reader on another user's session,
 // and no assignment names a tupleset the resolver reads from a row.

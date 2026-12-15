@@ -293,6 +293,8 @@ paths:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
   /projects/{project_id}/teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
+  /projects/{project_id}/teams/{team_id}/memberships/{user_id}/role:
+    $ref: endpoints/teams/by_id/memberships/by_id/role/methods.yaml
   /platform/search:
     $ref: endpoints/search/methods.yaml
   /projects/{project_id}/branding:
@@ -472,6 +474,8 @@ paths:
     $ref: endpoints/platform/teams/by_id/memberships/methods.yaml
   /platform/teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/platform/teams/by_id/memberships/by_id/methods.yaml
+  /platform/teams/{team_id}/memberships/{user_id}/role:
+    $ref: endpoints/platform/teams/by_id/memberships/by_id/role/methods.yaml
   /platform/branding:
     $ref: endpoints/platform/branding/methods.yaml
   /platform/branding/{branding_id}:

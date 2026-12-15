@@ -43,12 +43,22 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 	return teamResponse(team), nil
 }
 
+// requireTeamRead gates reading a team: the project's roles, or, on the
+// platform, an active membership of the team (orPlatformTeamMember). Reading
+// a member's role on the team asks the same, so whoever reads the team reads
+// its roles too.
+func (h *Handler) requireTeamRead(ctx context.Context, teamID string) (string, error) {
+	projectID, err := h.requireResourceAccess(ctx, teamID, teamAccess, opRead)
+	if err == nil {
+		return projectID, nil
+	}
+	return h.orPlatformTeamMember(ctx, teamID, err)
+}
+
 func (h *Handler) GetTeam(ctx context.Context, params api.GetTeamParams) (api.GetTeamRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opRead)
+	projectID, err := h.requireTeamRead(ctx, string(params.TeamID))
 	if err != nil {
-		if projectID, err = h.orPlatformTeamMember(ctx, string(params.TeamID), err); err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 	team, err := h.teamService.Get(ctx, projectID, string(params.TeamID))
 	if err != nil {
@@ -213,11 +223,15 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamProjectNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
+	case domain.ErrTeamMemberNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, err)
+	case domain.ErrTeamRoleNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrTeamUserNotActive().Code:
+	case domain.ErrTeamUserNotActive().Code, domain.ErrTeamLastAdmin().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	// Conflict, not forbidden: the caller has the permission, the team's
 	// current state is what refuses.
@@ -225,5 +239,71 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)
+	}
+}
+
+// GetTeamRole reads a member's role on a team: reading the team is enough.
+func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams) (api.GetTeamRoleRes, error) {
+	projectID, err := h.requireTeamRead(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	role, err := h.teamService.GetRole(ctx, projectID, string(params.TeamID), string(params.UserID))
+	if err != nil {
+		return nil, err
+	}
+	return teamRoleResponse(role), nil
+}
+
+// SetTeamRole is held to the team rule adding a member is held to: a role on
+// the team holds on every project the team holds, so a team admin or a
+// platform admin gives it (ADR 099 §2). The owner of a personal team keeps
+// admin on it: a lesser role for them is refused unless a platform admin
+// asks, since a personal team holds what its owner creates and claims.
+func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetTeamRoleParams) (api.SetTeamRoleRes, error) {
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	if string(req.Role) != domain.ProjectRoleAdmin {
+		if err := h.refusePersonalTeamStepDown(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+			return nil, err
+		}
+	}
+	role, err := h.teamService.SetRole(ctx, projectID, string(params.TeamID), string(params.UserID), string(req.Role))
+	if err != nil {
+		return nil, err
+	}
+	return teamRoleResponse(role), nil
+}
+
+// DeleteTeamRole takes a member's role on a team away, held as SetTeamRole is.
+// Like SetTeamRole to a lesser role, it never takes admin from the owner of a
+// personal team: only a platform admin does.
+func (h *Handler) DeleteTeamRole(ctx context.Context, params api.DeleteTeamRoleParams) (api.DeleteTeamRoleRes, error) {
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refusePersonalTeamStepDown(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+		return nil, err
+	}
+	if err := h.teamService.RemoveRole(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+		return nil, err
+	}
+	return &api.DeleteTeamRoleNoContent{}, nil
+}
+
+func teamRoleResponse(a *domain.AuthzAssignment) *api.TeamRole {
+	teamID := ""
+	if a.ScopeTeamID != nil {
+		teamID = *a.ScopeTeamID
+	}
+	return &api.TeamRole{
+		TeamID:           teamID,
+		UserID:           a.PrincipalID,
+		Role:             api.TeamRoleName(a.Relation),
+		RoleAssignmentID: a.ID,
+		CreatedAt:        a.CreatedAt,
 	}
 }
