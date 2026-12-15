@@ -22,6 +22,7 @@
 # databases of closed pull requests after 3 days.
 #
 # Fork and Dependabot pull requests get no token, so no preview.
+# (Lifecycle test: this line only exists on a throwaway pull request.)
 name: cloud-preview
 
 on:
