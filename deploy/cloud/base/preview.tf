@@ -9,7 +9,7 @@ resource "google_project_service" "preview" {
     "run.googleapis.com",
     "secretmanager.googleapis.com",
     "sqladmin.googleapis.com",
-    "telemetry.googleapis.com", # OTLP from the previews' collector sidecar
+    "telemetry.googleapis.com", # the containers' OTLP export
   ])
 
   project            = local.preview.id
@@ -31,8 +31,7 @@ resource "google_project_iam_member" "preview_run" {
     "roles/cloudsql.client",
     # The preview project holds preview secrets only.
     "roles/secretmanager.secretAccessor",
-    # The collector sidecar (deploy/cloud/otel) writes spans, metrics and
-    # logs through the Telemetry API.
+    # Each container sends its spans and metrics straight to Google.
     "roles/cloudtrace.agent",
     "roles/monitoring.metricWriter",
     "roles/logging.logWriter",

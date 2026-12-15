@@ -10,9 +10,8 @@
 #                     migrates and seeds before it serves
 #   cloud-functions,  the Next.js apps as standalone servers
 #   docs, website     (deploy/cloud/web)
-#   otel              the OpenTelemetry collector (deploy/cloud/otel): the
-#                     others send it OTLP, it writes Cloud Trace, Cloud
-#                     Monitoring and Cloud Logging
+#
+# Each container sends its own spans to Google, as staging's services do.
 #
 # Vercel previews stay the merge gate while this runs beside them.
 #
@@ -181,7 +180,6 @@ jobs:
             echo "${name}=${image}@${digest}" >>"$GITHUB_OUTPUT"
           }
           push server deploy/cloud/image
-          push otel deploy/cloud/otel
           for app in cloud-functions docs website; do
             push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
           done
@@ -190,8 +188,8 @@ jobs:
       # server gets it as its public base and console origin. Scales from
       # zero to one instance. The containers share the instance's network:
       # each listens on a port of its own on localhost, and only the
-      # router's (8080) takes requests from outside. The collector starts
-      # first, the router last, once the others answer their startup probes.
+      # router's (8080) takes requests from outside. The router starts last,
+      # once the others answer their startup probes.
       - name: Deploy
         id: deploy
         env:
@@ -199,7 +197,6 @@ jobs:
           FUNCTIONS_IMAGE: ${{ steps.image.outputs.cloud-functions }}
           DOCS_IMAGE: ${{ steps.image.outputs.docs }}
           WEBSITE_IMAGE: ${{ steps.image.outputs.website }}
-          OTEL_IMAGE: ${{ steps.image.outputs.otel }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           url="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
@@ -207,20 +204,15 @@ jobs:
           probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
           # Every container's telemetry names the pull request, its branch
           # and its commit (OpenTelemetry's vcs.* resource attributes), so
-          # Cloud Trace, Monitoring and Logging filter by PR.
+          # Cloud Trace and Monitoring filter by PR. The project is where
+          # each container files its spans, with no collector in between
+          # (apps/*/instrumentation.ts, the router's setupTelemetry); the
+          # server is told to use its Google exporters, as on staging.
           attrs="vcs.change.id=${PR},vcs.ref.head.name=${BRANCH},vcs.ref.head.revision=${COMMIT},vcs.repository.url.full=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-          otel="OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318~OTEL_RESOURCE_ATTRIBUTES=${attrs}"
+          telemetry="GOOGLE_CLOUD_PROJECT=${PROJECT}~OTEL_RESOURCE_ATTRIBUTES=${attrs}"
+          google="NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}"
           # The variables are separated by ~ (^~^), which no URL here and
           # no git branch name holds: their values hold commas.
-          # A deploy changes the containers it names and keeps the others,
-          # and a container of the first, single-container layout has no
-          # name to remove it by: such a service is deleted and made anew.
-          # Its database stays.
-          stale="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json 2>/dev/null |
-            jq -r '[.spec.template.spec.containers[] | .name // ""] - ["router", "server", "cloud-functions", "docs", "website", "otel"] | length' || echo 0)"
-          if [ -n "$stale" ] && [ "$stale" != 0 ]; then
-            gcloud run services delete "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet
-          fi
           gcloud run deploy "$SERVICE" --quiet \
             --project="$PROJECT" --region="$REGION" \
             --service-account="$RUN_SA" \
@@ -232,28 +224,21 @@ jobs:
             --labels="pr=${PR},commit=${COMMIT:0:12}" \
             --container=router --image="$SERVER_IMAGE" --command=nextgen-router \
               --port=8080 --cpu=0.5 --memory=256Mi \
-              --depends-on=server,cloud-functions,docs,website,otel \
-              --set-env-vars="^~^${otel}~ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
+              --depends-on=server,cloud-functions,docs,website \
+              --set-env-vars="^~^${telemetry}~ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
             --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
-              --depends-on=otel \
               --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
-              --set-env-vars="^~^PORT=8081~${otel}~GOOGLE_CLOUD_PROJECT=${PROJECT}~NEXTGEN_ENV=preview~CLOUD_MIGRATE_ON_START=1~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-env-vars="^~^PORT=8081~${telemetry}~${google}~NEXTGEN_ENV=preview~CLOUD_MIGRATE_ON_START=1~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
               --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
             --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
-              --depends-on=otel \
               --startup-probe="tcpSocket.port=5180,${probe}" \
-              --set-env-vars="^~^PORT=5180~${otel}~NEXTGEN_ENV=preview~CLOUD_ZITADEL_URL=http://127.0.0.1:8081~WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180~WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
+              --set-env-vars="^~^PORT=5180~${telemetry}~NEXTGEN_ENV=preview~CLOUD_ZITADEL_URL=http://127.0.0.1:8081~WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180~WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
             --container=docs --image="$DOCS_IMAGE" --cpu=0.5 --memory=512Mi \
-              --depends-on=otel \
               --startup-probe="tcpSocket.port=3003,${probe}" \
-              --set-env-vars="^~^PORT=3003~NEXTGEN_ENV=preview~${otel}" \
+              --set-env-vars="^~^PORT=3003~NEXTGEN_ENV=preview~${telemetry}" \
             --container=website --image="$WEBSITE_IMAGE" --cpu=0.5 --memory=512Mi \
-              --depends-on=otel \
               --startup-probe="tcpSocket.port=3004,${probe}" \
-              --set-env-vars="^~^PORT=3004~NEXTGEN_ENV=preview~${otel}" \
-            --container=otel --image="$OTEL_IMAGE" --cpu=0.5 --memory=256Mi \
-              --startup-probe="httpGet.path=/,httpGet.port=13133,${probe}" \
-              --set-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT}"
+              --set-env-vars="^~^PORT=3004~NEXTGEN_ENV=preview~${telemetry}"
 
       - name: Check the preview
         env:
