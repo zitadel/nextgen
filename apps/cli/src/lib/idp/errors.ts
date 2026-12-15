@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why a provider or a custom connection was refused, as the CLI words it. Each
- * reason has one wording in `src/cli/core/error-support/idp.ts`, so a new one
+ * reason has one wording in `src/cli/core/error-support.ts`, so a new one
  * cannot be added without it.
  */
 export type IdpReason =

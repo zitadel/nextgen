@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why a publish is refused before anything is sent, as the CLI words it. Each
- * reason has one wording in `src/cli/core/error-support/publish.ts`.
+ * reason has one wording in `src/cli/core/error-support.ts`.
  */
 export type PublishReason =
   | "publish-release-body-invalid"

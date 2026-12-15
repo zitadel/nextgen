@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why the sync state cannot be used, as the CLI words it. Each reason has one
- * wording in `src/cli/core/error-support/sync.ts`.
+ * wording in `src/cli/core/error-support.ts`.
  */
 export type SyncStateReason = "sync-state-unreadable";
 

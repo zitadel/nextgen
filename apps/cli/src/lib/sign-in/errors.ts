@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why a sign-in failed, as the CLI words it. Each reason has one wording in
- * `src/cli/core/error-support/sign-in.ts`, so a new one cannot be added without
+ * `src/cli/core/error-support.ts`, so a new one cannot be added without
  * it.
  */
 export type SignInReason =

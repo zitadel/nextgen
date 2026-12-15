@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why a project's files fail, as the CLI words it. Each reason has one wording
- * in `src/cli/core/error-support/project.ts`, so a new one cannot be added
+ * in `src/cli/core/error-support.ts`, so a new one cannot be added
  * without it.
  */
 export type ProjectReason =

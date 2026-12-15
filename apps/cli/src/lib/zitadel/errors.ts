@@ -8,7 +8,7 @@ import type { JsonObject } from "@/lib/zitadel/types";
 
 /**
  * Why a configuration failed, as the CLI words it. Each reason has one wording
- * in `src/cli/core/error-support/zitadel.ts`, so a new one cannot be added
+ * in `src/cli/core/error-support.ts`, so a new one cannot be added
  * without it.
  */
 export type ConfigReason =

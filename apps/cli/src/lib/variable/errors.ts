@@ -2,7 +2,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
 
 /**
  * Why a typed value is refused for a variable, as the CLI words it. Each reason
- * has one wording in `src/cli/core/error-support/variable.ts`.
+ * has one wording in `src/cli/core/error-support.ts`.
  */
 export type VariableViewReason =
   | "variable-not-boolean"

@@ -3,11 +3,11 @@ import type { Parsed } from "@zitadel/config/idp";
 
 import { previewVerdict } from "@/cli/commands/preview";
 import { type Variable, VariableService, VariableWrite } from "@/lib/backend";
-import { errorMessage, ZitadelError } from "@/lib/errors";
+import { errorMessage, toZitadelError, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
-import { VARIABLE_WORDINGS } from "@/cli/core/error-support/variable";
+import { wordedError } from "@/cli/core/error-support";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Tabulatable } from "@/cli/core/tabulatable";
 import { readingFrom, type SuggestInput, WHAT_CHANGED } from "@/lib/suggestion";
@@ -282,7 +282,7 @@ export default class VariableSet extends Telemetered(Tabulatable(Promptable(Chan
 
         return {
           ok: false,
-          problem: `${parsed.problem} ${VARIABLE_WORDINGS[parsed.error.reason].hint}`,
+          problem: `${parsed.problem} ${toZitadelError(wordedError(parsed.error, "")).hint}`,
         };
       },
     };

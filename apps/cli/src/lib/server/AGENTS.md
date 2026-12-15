@@ -95,7 +95,7 @@ name or an address.
 
 Every failure of the package is a `LocalServerError`: a `kind`, a code, a
 message and the facts behind it, never a hint or a next command. The commands
-say what to do about each kind (`src/cli/core/error-support/local-server.ts`,
+say what to do about each kind (`src/cli/core/error-support.ts`,
 applied by `BaseCommand`), and `start` words its own refusals from the
 lifecycle's errors (`DockerUnavailableError`, `PortInUseError`,
 `NoFreePortError`, `ServerStartError`, `ServerStopError`, all subclasses) in
