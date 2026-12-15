@@ -1062,7 +1062,7 @@
       "get": {
         "operationId": "getUserPasswordState",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, and a primary release that was\nrevoked answers `409` with `rel.revoked`.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, and is true when there is no\nprimary deployment or its release was revoked.\n",
         "tags": [
           "Users"
         ],
@@ -17181,46 +17181,6 @@
           "enabled"
         ]
       },
-      "proj-origin_not_allowed": {
-        "description": "The request origin is not an origin of this project\n\nError code: proj.origin_not_allowed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.origin_not_allowed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "proj-preview_not_live": {
-        "description": "No live preview for this origin; run zitadel preview on this branch\n\nError code: proj.preview_not_live\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.preview_not_live"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "proj-not_found": {
         "description": "Project not found\n\nError code: proj.not_found\n",
         "allOf": [
@@ -17253,6 +17213,79 @@
               "code": {
                 "type": "string",
                 "const": "rel.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revoked": {
+        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revoked"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "set-user-password-request": {
+        "type": "object",
+        "description": "The request body for setting the user's password.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The new password for the user."
+          }
+        }
+      },
+      "proj-origin_not_allowed": {
+        "description": "The request origin is not an origin of this project\n\nError code: proj.origin_not_allowed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.origin_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-preview_not_live": {
+        "description": "No live preview for this origin; run zitadel preview on this branch\n\nError code: proj.preview_not_live\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.preview_not_live"
               }
             },
             "required": [
@@ -17300,39 +17333,6 @@
             ]
           }
         ]
-      },
-      "rel-revoked": {
-        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revoked"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "set-user-password-request": {
-        "type": "object",
-        "description": "The request body for setting the user's password.",
-        "required": [
-          "password"
-        ],
-        "properties": {
-          "password": {
-            "type": "string",
-            "description": "The new password for the user."
-          }
-        }
       },
       "list-user-teams-response": {
         "type": "object",
@@ -32471,20 +32471,6 @@
           "message": "The challenge is stale or was re-issued."
         }
       },
-      "proj-origin_not_allowed": {
-        "summary": "proj.origin_not_allowed",
-        "value": {
-          "code": "proj.origin_not_allowed",
-          "message": "the request origin is not an origin of this project"
-        }
-      },
-      "proj-preview_not_live": {
-        "summary": "proj.preview_not_live",
-        "value": {
-          "code": "proj.preview_not_live",
-          "message": "no live preview for this origin; run zitadel preview on this branch"
-        }
-      },
       "proj-not_found": {
         "summary": "proj.not_found",
         "value": {
@@ -32499,6 +32485,27 @@
           "message": "release: not found"
         }
       },
+      "rel-revoked": {
+        "summary": "rel.revoked",
+        "value": {
+          "code": "rel.revoked",
+          "message": "the release this attempt runs on was revoked"
+        }
+      },
+      "proj-origin_not_allowed": {
+        "summary": "proj.origin_not_allowed",
+        "value": {
+          "code": "proj.origin_not_allowed",
+          "message": "the request origin is not an origin of this project"
+        }
+      },
+      "proj-preview_not_live": {
+        "summary": "proj.preview_not_live",
+        "value": {
+          "code": "proj.preview_not_live",
+          "message": "no live preview for this origin; run zitadel preview on this branch"
+        }
+      },
       "rel-no_default": {
         "summary": "rel.no_default",
         "value": {
@@ -32511,13 +32518,6 @@
         "value": {
           "code": "rel.not_deployed",
           "message": "nothing is deployed to this origin"
-        }
-      },
-      "rel-revoked": {
-        "summary": "rel.revoked",
-        "value": {
-          "code": "rel.revoked",
-          "message": "the release this attempt runs on was revoked"
         }
       },
       "sess-project_mismatch": {
@@ -34706,12 +34706,6 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/proj-origin_not_allowed"
-                },
-                {
-                  "$ref": "#/components/schemas/proj-preview_not_live"
-                },
-                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 }
               ],
@@ -34719,8 +34713,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
               }
@@ -34728,12 +34720,6 @@
             "examples": {
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
-              },
-              "proj.origin_not_allowed": {
-                "$ref": "#/components/examples/proj-origin_not_allowed"
-              },
-              "proj.preview_not_live": {
-                "$ref": "#/components/examples/proj-preview_not_live"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -34788,31 +34774,17 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/rel-no_default"
-                },
-                {
-                  "$ref": "#/components/schemas/rel-not_deployed"
-                },
-                {
                   "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "rel.no_default": "#/components/schemas/rel-no_default",
-                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
             },
             "examples": {
-              "rel.no_default": {
-                "$ref": "#/components/examples/rel-no_default"
-              },
-              "rel.not_deployed": {
-                "$ref": "#/components/examples/rel-not_deployed"
-              },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"
               }

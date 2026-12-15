@@ -1155,8 +1155,8 @@ type Invoker interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-	// `enabled` is read from the project's newest primary deployment, and a primary release that was
-	// revoked answers `409` with `rel.revoked`.
+	// `enabled` is read from the project's newest primary deployment, and is true when there is no primary
+	// deployment or its release was revoked.
 	//
 	// GET /users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -12128,8 +12128,8 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-// `enabled` is read from the project's newest primary deployment, and a primary release that was
-// revoked answers `409` with `rel.revoked`.
+// `enabled` is read from the project's newest primary deployment, and is true when there is no primary
+// deployment or its release was revoked.
 //
 // GET /users/{user_id}/password
 func (c *Client) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error) {

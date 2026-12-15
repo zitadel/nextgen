@@ -12748,8 +12748,8 @@ func (s *Server) handleGetUserRequest(args [1]string, argsEscaped bool, w http.R
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-// `enabled` is read from the project's newest primary deployment, and a primary release that was
-// revoked answers `409` with `rel.revoked`.
+// `enabled` is read from the project's newest primary deployment, and is true when there is no primary
+// deployment or its release was revoked.
 //
 // GET /users/{user_id}/password
 func (s *Server) handleGetUserPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

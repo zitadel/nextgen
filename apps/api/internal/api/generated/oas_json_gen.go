@@ -86348,38 +86348,6 @@ func (s GetUserPasswordStateConflict) Encode(e *jx.Encoder) {
 
 func (s GetUserPasswordStateConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case RelNoDefaultGetUserPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.no_default")
-		{
-			s := s.RelNoDefault
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotDeployedGetUserPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.not_deployed")
-		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case RelRevokedGetUserPasswordStateConflict:
 		e.FieldStart("code")
 		e.Str("rel.revoked")
@@ -86422,12 +86390,6 @@ func (s *GetUserPasswordStateConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "rel.no_default":
-					s.Type = RelNoDefaultGetUserPasswordStateConflict
-					found = true
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedGetUserPasswordStateConflict
-					found = true
 				case "rel.revoked":
 					s.Type = RelRevokedGetUserPasswordStateConflict
 					found = true
@@ -86445,14 +86407,6 @@ func (s *GetUserPasswordStateConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case RelNoDefaultGetUserPasswordStateConflict:
-		if err := s.RelNoDefault.Decode(d); err != nil {
-			return err
-		}
-	case RelNotDeployedGetUserPasswordStateConflict:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
-			return err
-		}
 	case RelRevokedGetUserPasswordStateConflict:
 		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
@@ -86490,38 +86444,6 @@ func (s GetUserPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjOriginNotAllowedGetUserPasswordStateForbidden:
-		e.FieldStart("code")
-		e.Str("proj.origin_not_allowed")
-		{
-			s := s.ProjOriginNotAllowed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPreviewNotLiveGetUserPasswordStateForbidden:
-		e.FieldStart("code")
-		e.Str("proj.preview_not_live")
-		{
-			s := s.ProjPreviewNotLive
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -86578,12 +86500,6 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetUserPasswordStateForbidden
 					found = true
-				case "proj.origin_not_allowed":
-					s.Type = ProjOriginNotAllowedGetUserPasswordStateForbidden
-					found = true
-				case "proj.preview_not_live":
-					s.Type = ProjPreviewNotLiveGetUserPasswordStateForbidden
-					found = true
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedGetUserPasswordStateForbidden
 					found = true
@@ -86603,14 +86519,6 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthScopeInsufficientGetUserPasswordStateForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
-			return err
-		}
-	case ProjOriginNotAllowedGetUserPasswordStateForbidden:
-		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
-			return err
-		}
-	case ProjPreviewNotLiveGetUserPasswordStateForbidden:
-		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
 			return err
 		}
 	case UserPermissionDeniedGetUserPasswordStateForbidden:

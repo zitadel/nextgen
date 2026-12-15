@@ -47297,10 +47297,8 @@ func (*GetUserNotFound) getUserRes() {}
 // GetUserPasswordStateConflict represents sum type.
 type GetUserPasswordStateConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           GetUserPasswordStateConflictType
-	RelNoDefault   RelNoDefault
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
+	Type       GetUserPasswordStateConflictType
+	RelRevoked RelRevoked
 }
 
 // GetUserPasswordStateConflictType is oneOf type of GetUserPasswordStateConflict.
@@ -47308,66 +47306,12 @@ type GetUserPasswordStateConflictType string
 
 // Possible values for GetUserPasswordStateConflictType.
 const (
-	RelNoDefaultGetUserPasswordStateConflict   GetUserPasswordStateConflictType = "rel.no_default"
-	RelNotDeployedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.not_deployed"
-	RelRevokedGetUserPasswordStateConflict     GetUserPasswordStateConflictType = "rel.revoked"
+	RelRevokedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.revoked"
 )
-
-// IsRelNoDefault reports whether GetUserPasswordStateConflict is RelNoDefault.
-func (s GetUserPasswordStateConflict) IsRelNoDefault() bool {
-	return s.Type == RelNoDefaultGetUserPasswordStateConflict
-}
-
-// IsRelNotDeployed reports whether GetUserPasswordStateConflict is RelNotDeployed.
-func (s GetUserPasswordStateConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedGetUserPasswordStateConflict
-}
 
 // IsRelRevoked reports whether GetUserPasswordStateConflict is RelRevoked.
 func (s GetUserPasswordStateConflict) IsRelRevoked() bool {
 	return s.Type == RelRevokedGetUserPasswordStateConflict
-}
-
-// SetRelNoDefault sets GetUserPasswordStateConflict to RelNoDefault.
-func (s *GetUserPasswordStateConflict) SetRelNoDefault(v RelNoDefault) {
-	s.Type = RelNoDefaultGetUserPasswordStateConflict
-	s.RelNoDefault = v
-}
-
-// GetRelNoDefault returns RelNoDefault and true boolean if GetUserPasswordStateConflict is RelNoDefault.
-func (s GetUserPasswordStateConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
-	if !s.IsRelNoDefault() {
-		return v, false
-	}
-	return s.RelNoDefault, true
-}
-
-// NewRelNoDefaultGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelNoDefault.
-func NewRelNoDefaultGetUserPasswordStateConflict(v RelNoDefault) GetUserPasswordStateConflict {
-	var s GetUserPasswordStateConflict
-	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets GetUserPasswordStateConflict to RelNotDeployed.
-func (s *GetUserPasswordStateConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedGetUserPasswordStateConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if GetUserPasswordStateConflict is RelNotDeployed.
-func (s GetUserPasswordStateConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelNotDeployed.
-func NewRelNotDeployedGetUserPasswordStateConflict(v RelNotDeployed) GetUserPasswordStateConflict {
-	var s GetUserPasswordStateConflict
-	s.SetRelNotDeployed(v)
-	return s
 }
 
 // SetRelRevoked sets GetUserPasswordStateConflict to RelRevoked.
@@ -47398,8 +47342,6 @@ type GetUserPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetUserPasswordStateForbiddenType
 	AuthScopeInsufficient AuthScopeInsufficient
-	ProjOriginNotAllowed  ProjOriginNotAllowed
-	ProjPreviewNotLive    ProjPreviewNotLive
 	UserPermissionDenied  UserPermissionDenied
 }
 
@@ -47409,24 +47351,12 @@ type GetUserPasswordStateForbiddenType string
 // Possible values for GetUserPasswordStateForbiddenType.
 const (
 	AuthScopeInsufficientGetUserPasswordStateForbidden GetUserPasswordStateForbiddenType = "auth.scope_insufficient"
-	ProjOriginNotAllowedGetUserPasswordStateForbidden  GetUserPasswordStateForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveGetUserPasswordStateForbidden    GetUserPasswordStateForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedGetUserPasswordStateForbidden  GetUserPasswordStateForbiddenType = "user.permission_denied"
 )
 
 // IsAuthScopeInsufficient reports whether GetUserPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetUserPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetUserPasswordStateForbidden
-}
-
-// IsProjOriginNotAllowed reports whether GetUserPasswordStateForbidden is ProjOriginNotAllowed.
-func (s GetUserPasswordStateForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedGetUserPasswordStateForbidden
-}
-
-// IsProjPreviewNotLive reports whether GetUserPasswordStateForbidden is ProjPreviewNotLive.
-func (s GetUserPasswordStateForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveGetUserPasswordStateForbidden
 }
 
 // IsUserPermissionDenied reports whether GetUserPasswordStateForbidden is UserPermissionDenied.
@@ -47452,48 +47382,6 @@ func (s GetUserPasswordStateForbidden) GetAuthScopeInsufficient() (v AuthScopeIn
 func NewAuthScopeInsufficientGetUserPasswordStateForbidden(v AuthScopeInsufficient) GetUserPasswordStateForbidden {
 	var s GetUserPasswordStateForbidden
 	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets GetUserPasswordStateForbidden to ProjOriginNotAllowed.
-func (s *GetUserPasswordStateForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedGetUserPasswordStateForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if GetUserPasswordStateForbidden is ProjOriginNotAllowed.
-func (s GetUserPasswordStateForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedGetUserPasswordStateForbidden returns new GetUserPasswordStateForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedGetUserPasswordStateForbidden(v ProjOriginNotAllowed) GetUserPasswordStateForbidden {
-	var s GetUserPasswordStateForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets GetUserPasswordStateForbidden to ProjPreviewNotLive.
-func (s *GetUserPasswordStateForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveGetUserPasswordStateForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if GetUserPasswordStateForbidden is ProjPreviewNotLive.
-func (s GetUserPasswordStateForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveGetUserPasswordStateForbidden returns new GetUserPasswordStateForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveGetUserPasswordStateForbidden(v ProjPreviewNotLive) GetUserPasswordStateForbidden {
-	var s GetUserPasswordStateForbidden
-	s.SetProjPreviewNotLive(v)
 	return s
 }
 
