@@ -73,92 +73,6 @@ type Wordings<Reason extends string, Raised extends ZitadelLibError = ZitadelLib
 const DRY_RUN = [{ id: "deploy", flags: { dryRun: true } }] as const;
 
 /**
- * The names a platform error envelope lists under `key`, if any: the dotted
- * field paths it blames (`fields`), or what it reports missing (`missing`).
- *
- * The envelope nests them under `details`, and the server wraps its own
- * `details` map in the response's `details` field, so the names arrive at
- * `body.details.details.<key>`. Both depths are read: the extra wrapper is
- * the serialiser's doing rather than part of the contract, and a reader that
- * insisted on it would go silent the day it goes away.
- */
-function listedInDetails(
-  body: unknown,
-  key: "fields" | "missing",
-  seen = new Set<string>(),
-  depth = 0,
-): string[] {
-  if (depth >= 4 || !isObject(body)) {
-    return [...seen];
-  }
-  const listed = (body as Record<string, unknown>)[key];
-  if (Array.isArray(listed)) {
-    for (const name of listed) {
-      if (typeof name === "string" && name !== "") {
-        seen.add(name);
-      }
-    }
-  }
-
-  return listedInDetails((body as { details?: unknown }).details, key, seen, depth + 1);
-}
-
-/**
- * The resources a refusal names, one line each: `<kind> <handle>: <message>`.
- * A rejected release carries the reason per schema or flow under
- * `details.resources`, and the top-level message only says the release was
- * invalid, so without these lines the reason shows only in `--json`. A flow
- * keeps its reason in the resource's own `details.details`, behind a generic
- * message, so that text is appended when the message does not already hold it.
- * A connection names what it refused there too, as a list: the fields an
- * `idp.field_immutable` blames, or the endpoints an `idp.endpoints_partial`
- * reports missing. Those are appended the same way.
- */
-function rejectedResources(body: unknown, depth = 0): readonly string[] {
-  if (depth >= 4 || !isObject(body)) {
-    return [];
-  }
-  const listed = (body as Record<string, unknown>).resources;
-  if (Array.isArray(listed)) {
-    return listed.flatMap((item) => {
-      return resourceLine(item) ?? [];
-    });
-  }
-  return rejectedResources((body as { details?: unknown }).details, depth + 1);
-}
-
-/**
- * One resource a refusal names, as a line.
- *
- * @param item - The resource as the body lists it.
- * @returns `<kind> <handle>: <message>`, or nothing when it says none.
- */
-function resourceLine(item: unknown): string | undefined {
-  if (!isObject(item)) {
-    return undefined;
-  }
-  const { kind, handle, message, details } = item as Record<string, unknown>;
-  const reason = typeof message === "string" ? message : "";
-  const nested = isObject(details) ? (details as Record<string, unknown>).details : undefined;
-  const detail =
-    typeof nested === "string"
-      ? nested
-      : [...listedInDetails(details, "fields"), ...listedInDetails(details, "missing")].join(", ");
-  const text =
-    detail === "" || reason.includes(detail) ? reason : [reason, detail].filter(Boolean).join(": ");
-  if (text === "") {
-    return undefined;
-  }
-  const subject = [kind, handle]
-    .filter((part) => {
-      return typeof part === "string" && part !== "";
-    })
-    .join(" ");
-
-  return subject === "" ? text : `${subject}: ${text}`;
-}
-
-/**
  * What the CLI says of every reason a lib error states, one row each. A reason
  * with no row fails typecheck, and a reason with two rows fails typecheck too.
  */
@@ -229,9 +143,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Edit the connection file to change its client id, or run the command without one to reuse it.",
   },
   "connection-exists": {
-    hint:
-      "A connection file is yours to keep, so it is never replaced or removed. " +
-      "Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
+    hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
   },
   "directory-in-the-way": {
     hint: "Remove {file}, which is a directory where a file is expected, then run the command again.",
@@ -253,6 +165,24 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "duplicate-handle": {
     hint: "Remove or fix all but one of them, then run the command again.",
   },
+  EACCES: {
+    hint: "Check file permissions or run with the right user.",
+  },
+  EALIAS: {
+    hint: "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
+  },
+  EEXIST: {
+    hint: "A file already exists. Use --force to overwrite or remove it first.",
+  },
+  ELINK: {
+    hint: "Replace the link the message names with a real file or folder inside the project, then run the command again.",
+  },
+  ELOOP: {
+    hint: "Replace one of the links the message names with a real file or folder, then run the command again.",
+  },
+  ENOENT: {
+    hint: "A required file or directory is missing.",
+  },
   "env-unreadable": {
     hint: "The file {path} exists but could not be read; fix its permissions or remove it.",
   },
@@ -261,19 +191,20 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "--env picks the .env.<name>.local files; --env-file names one file outright.",
   },
   "environment-name-invalid": {
-    hint:
-      "The {source} environment name may use only letters, digits, dot, dash and underscore, " +
-      'may not contain "..", and may not be `local` or end in `.local`. ' +
-      "Pass a safe --env or set ZITADEL_ENV.",
+    hint: 'The {source} environment name may use only letters, digits, dot, dash and underscore, may not contain "..", and may not be `local` or end in `.local`. Pass a safe --env or set ZITADEL_ENV.',
   },
   "environment-server-invalid": {
     hint: `Fix or remove ZITADEL_URL in {source}; it must be a URL such as ${SERVER}.`,
   },
   "environment-variable-missing": environmentVariableMissing,
+  EOUTSIDE: {
+    hint: "Name a path inside the project; the CLI does not read or write outside it.",
+  },
+  EPERM: {
+    hint: "Check file permissions or run with the right user.",
+  },
   "external-schema": {
-    hint:
-      "Its sign-in methods live in the schema at its url, which the server fetches. " +
-      "Edit x-auth-methods there instead.",
+    hint: "Its sign-in methods live in the schema at its url, which the server fetches. Edit x-auth-methods there instead.",
   },
   "file-blocked": {
     hint: "Remove {blocker}, which is a file where a directory is needed, then run the command again.",
@@ -306,9 +237,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "json-not-object": {},
   "method-in-use": methodInUse,
   "no-flow-for-schema": {
-    hint:
-      "The provider is offered by a flow, and none of the files under .zitadel/flows/ " +
-      "names this schema. Check that the flow's user_schema names the schema's objectType.",
+    hint: "The provider is offered by a flow, and none of the files under .zitadel/flows/ names this schema. Check that the flow's user_schema names the schema's objectType.",
   },
   "no-free-port": {
     hint: "Free a port, or pick one with `zitadel start --port <port>`.",
@@ -345,9 +274,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     next: [suggestedCommandOf(PM.named("npm").add([`${CliPackage.NAME}@latest`]))],
   },
   "password-needs-identifier": {
-    hint:
-      "A password is checked against the user found by the schema's identifier. " +
-      'Set "x-identifier" to the property users sign in with, e.g. "email", then run the command again.',
+    hint: 'A password is checked against the user found by the schema\'s identifier. Set "x-identifier" to the property users sign in with, e.g. "email", then run the command again.',
   },
   "password-policy-invalid": {
     hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from an empty one.",
@@ -407,9 +334,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Use the file's full name, with no trailing dot or space and no `:`.",
   },
   "reference-outside-project": {
-    hint:
-      "Keep referenced files inside the project, next to the file that references them; " +
-      "a symlink on the way must resolve inside the project too.",
+    hint: "Keep referenced files inside the project, next to the file that references them; a symlink on the way must resolve inside the project too.",
   },
   "reference-secret": {
     hint: "Reference a file that holds no secret, because a deploy uploads what it names.",
@@ -475,9 +400,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from the default.",
   },
   "slug-taken": {
-    hint:
-      "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. " +
-      "Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
+    hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
   },
   "slug-taken-by-file": slugTakenByFile,
   "slug-taken-elsewhere": {
@@ -502,9 +425,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Use a whole number followed by s, m, h or d, e.g. 7d, 12h or 90m.",
   },
   "uneditable-region": {
-    hint:
-      "This command edits that region, and it is not the shape it edits. " +
-      "Fix it against the dialect in .zitadel/meta/, then run the command again.",
+    hint: "This command edits that region, and it is not the shape it edits. Fix it against the dialect in .zitadel/meta/, then run the command again.",
   },
   "unusable-setting": {
     hint: "Fix it in that file, or choose another slug.",
@@ -521,7 +442,10 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Store it as a string, which keeps every digit.",
   },
   "wizard-definition-invalid": {},
-} satisfies Wordings<BackendKind | BackendReason, BackendError> &
+} satisfies Wordings<
+  "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM"
+> &
+  Wordings<BackendKind | BackendReason, BackendError> &
   Wordings<ConfigReason, ConfigError> &
   Wordings<EnvironmentReason, EnvironmentError> &
   Wordings<IdpReason, IdpError> &
@@ -538,6 +462,26 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     | VariableViewReason
     | "wizard-definition-invalid"
   >;
+
+/**
+ * The advice for an `admin-malformed` failure: the file is removed before the
+ * reset, because a reset keeps it and the server would hold the old password.
+ *
+ * @param error - The error.
+ * @returns The advice.
+ */
+function adminMalformed(error: LocalServerError): Advice {
+  const path = error.details.path;
+
+  return {
+    hint: "Delete {path} and run `zitadel reset --force`, then `zitadel start`. Both are needed: reset keeps the file, and deleting it alone leaves the server holding the old password.",
+    next: [
+      ...(typeof path === "string" ? [shellCommand("rm", Cmd.quote(path))] : []),
+      { id: "reset", flags: { force: true } },
+      { id: "start" },
+    ],
+  };
+}
 
 /**
  * The advice for a `backend-operation-unknown` failure, from the facts the error carries.
@@ -673,6 +617,37 @@ function idpSettingNeedsCustom(error: IdpError): Advice {
       remainder: new Intl.PluralRules("en").select(flags.length) === "one" ? "it" : "them",
     },
   };
+}
+
+/**
+ * The names a platform error envelope lists under `key`, if any: the dotted
+ * field paths it blames (`fields`), or what it reports missing (`missing`).
+ *
+ * The envelope nests them under `details`, and the server wraps its own
+ * `details` map in the response's `details` field, so the names arrive at
+ * `body.details.details.<key>`. Both depths are read: the extra wrapper is
+ * the serialiser's doing rather than part of the contract, and a reader that
+ * insisted on it would go silent the day it goes away.
+ */
+function listedInDetails(
+  body: unknown,
+  key: "fields" | "missing",
+  seen = new Set<string>(),
+  depth = 0,
+): string[] {
+  if (depth >= 4 || !isObject(body)) {
+    return [...seen];
+  }
+  const listed = (body as Record<string, unknown>)[key];
+  if (Array.isArray(listed)) {
+    for (const name of listed) {
+      if (typeof name === "string" && name !== "") {
+        seen.add(name);
+      }
+    }
+  }
+
+  return listedInDetails((body as { details?: unknown }).details, key, seen, depth + 1);
 }
 
 /**
@@ -864,6 +839,61 @@ function publishValidationFailed(error: PublishError): Advice {
 }
 
 /**
+ * The resources a refusal names, one line each: `<kind> <handle>: <message>`.
+ * A rejected release carries the reason per schema or flow under
+ * `details.resources`, and the top-level message only says the release was
+ * invalid, so without these lines the reason shows only in `--json`. A flow
+ * keeps its reason in the resource's own `details.details`, behind a generic
+ * message, so that text is appended when the message does not already hold it.
+ * A connection names what it refused there too, as a list: the fields an
+ * `idp.field_immutable` blames, or the endpoints an `idp.endpoints_partial`
+ * reports missing. Those are appended the same way.
+ */
+function rejectedResources(body: unknown, depth = 0): readonly string[] {
+  if (depth >= 4 || !isObject(body)) {
+    return [];
+  }
+  const listed = (body as Record<string, unknown>).resources;
+  if (Array.isArray(listed)) {
+    return listed.flatMap((item) => {
+      return resourceLine(item) ?? [];
+    });
+  }
+  return rejectedResources((body as { details?: unknown }).details, depth + 1);
+}
+
+/**
+ * One resource a refusal names, as a line.
+ *
+ * @param item - The resource as the body lists it.
+ * @returns `<kind> <handle>: <message>`, or nothing when it says none.
+ */
+function resourceLine(item: unknown): string | undefined {
+  if (!isObject(item)) {
+    return undefined;
+  }
+  const { kind, handle, message, details } = item as Record<string, unknown>;
+  const reason = typeof message === "string" ? message : "";
+  const nested = isObject(details) ? (details as Record<string, unknown>).details : undefined;
+  const detail =
+    typeof nested === "string"
+      ? nested
+      : [...listedInDetails(details, "fields"), ...listedInDetails(details, "missing")].join(", ");
+  const text =
+    detail === "" || reason.includes(detail) ? reason : [reason, detail].filter(Boolean).join(": ");
+  if (text === "") {
+    return undefined;
+  }
+  const subject = [kind, handle]
+    .filter((part) => {
+      return typeof part === "string" && part !== "";
+    })
+    .join(" ");
+
+  return subject === "" ? text : `${subject}: ${text}`;
+}
+
+/**
  * The advice for a `slug-taken-by-file` failure, from the facts the error carries.
  *
  * @param error - The error.
@@ -877,50 +907,6 @@ function slugTakenByFile(error: ConfigError): Advice {
         : "Rename or remove that file, or choose another slug, then run the command again.",
   };
 }
-
-/**
- * The advice for an `admin-malformed` failure: the file is removed before the
- * reset, because a reset keeps it and the server would hold the old password.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function adminMalformed(error: LocalServerError): Advice {
-  const path = error.details.path;
-
-  return {
-    hint: "Delete {path} and run `zitadel reset --force`, then `zitadel start`. Both are needed: reset keeps the file, and deleting it alone leaves the server holding the old password.",
-    next: [
-      ...(typeof path === "string" ? [shellCommand("rm", Cmd.quote(path))] : []),
-      { id: "reset", flags: { force: true } },
-      { id: "start" },
-    ],
-  };
-}
-
-/**
- * What the CLI says of a failed file operation, by the errno the system, or
- * the folder the CLI reads and writes through, gave it. A code with no entry
- * is reported as it states itself.
- */
-const ERRNO_WORDINGS: Readonly<Record<string, Advice>> = {
-  EACCES: { hint: "Check file permissions or run with the right user." },
-  EPERM: { hint: "Check file permissions or run with the right user." },
-  EEXIST: { hint: "A file already exists. Use --force to overwrite or remove it first." },
-  ENOENT: { hint: "A required file or directory is missing." },
-  ELINK: {
-    hint: "Replace the link the message names with a real file or folder inside the project, then run the command again.",
-  },
-  ELOOP: {
-    hint: "Replace one of the links the message names with a real file or folder, then run the command again.",
-  },
-  EALIAS: {
-    hint: "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
-  },
-  EOUTSIDE: {
-    hint: "Name a path inside the project; the CLI does not read or write outside it.",
-  },
-};
 
 /**
  * What to say of a failure of the local server: the server package names what
@@ -1047,9 +1033,9 @@ export function wordedError(error: unknown, cwd: string): unknown {
     });
   }
   if (error instanceof Error && "code" in error && typeof error.code === "string") {
-    const advice = ERRNO_WORDINGS[error.code];
+    const advice = WORDINGS[error.code];
 
-    return advice === undefined ? error : advised(toZitadelError(error), advice, {});
+    return typeof advice === "object" ? advised(toZitadelError(error), advice, {}) : error;
   }
 
   return error;
