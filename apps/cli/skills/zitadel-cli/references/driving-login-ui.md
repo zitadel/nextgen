@@ -100,8 +100,9 @@ in `<policy>.test.json` (`.zitadel/meta/policy-test.json`): each names an
 operation would look up (`self_service`, `history_matches`), and the expected
 decision (`allowed`, optionally `code` and exactly the `violations`). A case
 of `authentication.test.json` has an `operation` and
-`facts.completed_factors` instead of an `input`, and no sign-in evaluates
-that policy yet. For the other policies the
+`facts.completed_factors` instead of an `input`. A sign-in that does not
+meet that policy stays on its step with
+`error.unmet_authentication_requirements`. For the other policies the
 decision and rules hold in the login too; `code` is the API's answer, and a
 flow shows each rule as `error.x-auth-methods#password_<rule>` instead.
 `policy test [policy]` evaluates every case on the server against the

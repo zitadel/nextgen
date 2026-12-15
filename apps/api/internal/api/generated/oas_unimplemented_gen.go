@@ -216,6 +216,13 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 // exchange. Call this after every required factor is verified and the attempt is in `completed` state.
 // Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
 //
+// The release the attempt was created under can hold an `authentication` policy, for example with
+// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
+// such as a passkey after a password, then call again. The refusal is recorded as a
+// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+// best-effort, and it is not recorded when the server records no denied decisions.
+//
 // Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
 // within 60 seconds to receive the session and its `session_token`. The handoff token is:
 //
@@ -779,7 +786,11 @@ func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVar
 // included. `facts` states what the operation would look up at runtime, such as whether the candidate
 // matches one of the user's kept passwords. The `authentication` policy has no `input`: the request
 // names the operation in `operation` and states the completed checks in `facts`. Its refusal has
-// `violations` and no `code`.
+// `violations`. It has the `code` `att.unmet_authentication_requirements` for the operation
+// `auth.attempt.hand_off` only, and only when `facts` has a password, a passkey or an external
+// sign-in: a token refresh and a session read are not refused yet, and a handoff without one of these
+// checks returns `att.not_completed`, whatever the policy decides. `allowed` is the decision of the
+// policy alone, so it can be `true` for such a handoff.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
 // `violations` are what an API call answers. A login flow shows the same rules as field errors on the
@@ -951,6 +962,10 @@ func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlo
 // or one carrying a passkey registration that creates its user. Reuses challenges with more than a
 // minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 // returns the updated cookie; fetch the step again to obtain its puzzle.
+//
+// A render that resolves an external sign-in can complete the flow. When the release's
+// `authentication` policy does not allow that, the response is the step with
+// `error.unmet_authentication_requirements` and no `handoff_token`, as `submitFlowStep` describes.
 //
 // The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
 // A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
@@ -2544,6 +2559,14 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // reference has it filled from the project's variables. A provider the server cannot start a sign-in
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
+//
+// The release the flow started under can hold an `authentication` policy, for example with
+// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
+// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
+// repeats a passkey with user verification. A step that asks for the identifier continues on a new
+// auth attempt, so the user identifies again there. The refusal is recorded as a
+// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 //
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with

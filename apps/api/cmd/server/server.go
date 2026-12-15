@@ -368,13 +368,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
-	authAttemptSvc := service.NewAuthAttemptService(
-		serviceDBPool,
-		sessionResolver,
-		userLookup,
-		projectHashers,
-		passwordHasher,
-	)
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
@@ -494,6 +487,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	authenticationPolicy, err := service.NewAuthenticationPolicy(policyGates, domain.OperationAuthAttemptHandOff)
+	if err != nil {
+		return err
+	}
+	authAttemptSvc := service.NewAuthAttemptService(
+		serviceDBPool,
+		sessionResolver,
+		userLookup,
+		projectHashers,
+		passwordHasher,
+		authenticationPolicy,
+	)
 	// Personal access tokens belong to the people of the reserved platform
 	// project (ADR 095 §1), so a password set there ends them, whether or
 	// not the server still serves any: a token made while they were on must
