@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // The membership gate on POST /users/query keys off this, so a field that reads
@@ -173,6 +174,64 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 			})
 		}
 	})
+}
+
+// An administrator still reads a user's password state when the release of the
+// newest primary deployment is revoked, since a revoked release turns nothing
+// off.
+func TestGetUserPasswordState_RevokedRelease(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().LookupResourceScopeInProject(gomock.Any(), domain.ResourceKindUser, "proj_1", "user_1").
+		Return(&domain.ResourceScope{ResourceID: "user_1", ResourceKind: domain.ResourceKindUser, ProjectID: "proj_1"}, nil)
+	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Deployment]{
+		Items: []*domain.Deployment{{ID: "dep_1", ProjectID: "proj_1", ReleaseID: "rel_1"}},
+	}, nil)
+	releases := servicemocks.NewMockReleaseService(ctrl)
+	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{ProjectID: "proj_1", ID: "rel_1", RevokedAt: new(time.Now())}, nil)
+	db := service.NewPool(pool)
+	setAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	h := Handler{
+		pool:        db,
+		runtime:     service.NewRuntimeResolver(db, releases),
+		userService: passwordStateUsers{setAt: setAt},
+	}
+	ctx := WithScopeContext(t.Context(), ScopeContext{
+		ProjectID:     "proj_1",
+		Scope:         []string{"project.write"},
+		PrincipalType: domain.AuthzPrincipalTypeSKProj,
+		PrincipalID:   "proj_1",
+	})
+
+	resp, err := h.GetUserPasswordState(ctx, api.GetUserPasswordStateParams{UserID: "user_1"})
+	if err != nil {
+		t.Fatalf("GetUserPasswordState: %v", err)
+	}
+	state, ok := resp.(*api.UserPasswordState)
+	if !ok {
+		t.Fatalf("GetUserPasswordState() = %T, want *api.UserPasswordState", resp)
+	}
+	if !state.Enabled || !state.SetAt.Value.Equal(setAt) {
+		t.Fatalf("GetUserPasswordState() = %+v, want enabled and set at %s", state, setAt)
+	}
+}
+
+// passwordStateUsers answers the two reads of a password state.
+type passwordStateUsers struct {
+	service.UserService
+	setAt time.Time
+}
+
+func (s passwordStateUsers) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
+	return &s.setAt, nil
+}
+
+func (s passwordStateUsers) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return true, nil
 }
 
 func queryUsersHandler(t *testing.T, allowed, foothold bool, users *stubQueryUsersService) Handler {
