@@ -48,11 +48,15 @@ jobs:
     if: >-
       github.event_name == 'issue_comment'
       && github.event.issue.pull_request
+      && github.event.comment.user.type == 'User'
       && startsWith(github.event.comment.body, '/reset-preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # cloud-preview.yml's group: a reset waits for a running deploy of the
+    # pull request rather than dropping its database mid-migration, and a
+    # push cancels a running reset (the deploy migrates and seeds anyway).
     concurrency:
-      group: cloud-preview-reset-${{ github.event.issue.number }}
+      group: cloud-preview-${{ github.event.issue.number }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -61,12 +65,12 @@ jobs:
     env:
       PR: ${{ github.event.issue.number }}
       COMMENT_ID: ${{ github.event.comment.id }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       # read and triage come back as "read", maintain as "write".
       - name: Check the commenter may reset
         env:
           COMMENTER: ${{ github.event.comment.user.login }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$COMMENTER/permission" --jq .permission)"
@@ -74,14 +78,16 @@ jobs:
             admin | write) ;;
             *) echo "::error::$COMMENTER has $permission access; resetting a preview needs write"; exit 1 ;;
           esac
-          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes >/dev/null
           echo "ALLOWED=1" >>"$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes >/dev/null
 
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Find the pull request's branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
             --jq '"BRANCH=\(.head.ref)\nHEAD_REPO=\(.head.repo.full_name)"' >>"$GITHUB_ENV"
@@ -95,11 +101,13 @@ jobs:
       # new revision's start creates the database again.
       - name: Drop the database and restart the preview
         run: |
+          set -euo pipefail
           [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::#$PR comes from a fork and has no preview"; exit 1; }
           service="pr-${PR}"
           # The server's image, which the router runs too.
-          image="$(gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" --format=json |
-            jq -r '.spec.template.spec.containers[] | select(.name == "server") | .image')"
+          image="$(gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" --format=json 2>/dev/null |
+            jq -r '.spec.template.spec.containers[] | select(.name == "server") | .image')" || true
+          [ -n "$image" ] || { echo "::error::#$PR has no preview to reset (not deployed yet, or closed)"; exit 1; }
           .github/scripts/cloud-preview-job.sh "reset-${service}" "$image" drop-preview -- "$BRANCH"
           gcloud run services update "$service" --quiet --project="$PROJECT" --region="$REGION" \
             --container=server --update-env-vars="PREVIEW_RESET_AT=$(date -u +%Y%m%dT%H%M%SZ)"
@@ -109,6 +117,7 @@ jobs:
         if: always()
         env:
           OUTCOME: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # A refused commenter gets a reaction only, so nobody can make the
           # bot write comments.
