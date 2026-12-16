@@ -9467,6 +9467,19 @@
             },
             {
               "kind": "field",
+              "name": "onSignedOut",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads the identity again after an SDK's `signOut()`, which fires `zitadel-signout` on the\ndocument itself. A sign-out from an element fires on that element and is not handled here.",
+              "parameters": [
+                {
+                  "description": "The `zitadel-signout` event.",
+                  "name": "event"
+                }
+              ]
+            },
+            {
+              "kind": "field",
               "name": "host",
               "type": {
                 "text": "ReactiveControllerHost & HTMLElement"

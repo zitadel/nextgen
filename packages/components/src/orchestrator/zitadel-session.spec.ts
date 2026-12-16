@@ -423,6 +423,17 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("drops the identity in place once signOut() ends the session on this page", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
   it("drops the heading once another tab signs out", async () => {
     const element = mount();
     await flush(element);

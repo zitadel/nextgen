@@ -99,6 +99,18 @@ export class SessionController implements ReactiveController {
   };
 
   /**
+   * Reads the identity again after an SDK's `signOut()`, which fires `zitadel-signout` on the
+   * document itself. A sign-out from an element fires on that element and is not handled here.
+   *
+   * @param event - The `zitadel-signout` event.
+   */
+  private readonly onSignedOut = (event: Event): void => {
+    if (event.target === document) {
+      this.onSessionChanged();
+    }
+  };
+
+  /**
    * The element the controller reads the session for.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
@@ -139,6 +151,7 @@ export class SessionController implements ReactiveController {
   hostConnected(): void {
     this.startRead();
     document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.addEventListener("zitadel-signout", this.onSignedOut);
   }
 
   /**
@@ -149,6 +162,7 @@ export class SessionController implements ReactiveController {
     this.currentRead?.abort();
     this.currentRead = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.removeEventListener("zitadel-signout", this.onSignedOut);
   }
 
   /**
