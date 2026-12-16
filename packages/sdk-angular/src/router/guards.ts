@@ -5,7 +5,7 @@ import {
   Location,
   LocationStrategy,
 } from "@angular/common";
-import { inject, PLATFORM_ID } from "@angular/core";
+import { ErrorHandler, inject, PLATFORM_ID } from "@angular/core";
 import {
   type CanActivateChildFn,
   type CanActivateFn,
@@ -23,7 +23,7 @@ import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
  * @param state - The router state the navigation is going to.
  * @returns Whether the navigation may continue, or where it goes instead.
  */
-type Guard = (state: RouterStateSnapshot) => Promise<true | RedirectCommand>;
+type Guard = (state: RouterStateSnapshot) => Promise<boolean | RedirectCommand>;
 
 /**
  * Gives a guard the call shape of both router hooks, which pass the state second.
@@ -221,7 +221,9 @@ export interface ZitadelSignedOutOptions {
  * URL instead.
  * The redirect leaves the history entry to the router, so Back returns to the page the visitor
  * came from. A sign-in route that is itself behind this guard, directly or through a route's
- * `redirectTo`, fails the navigation with an error instead of opening. When the read
+ * `redirectTo`, does not open: the guard cancels the navigation and reports the mistake to
+ * Angular's `ErrorHandler`. It does not throw there, because the router leaves the error of a
+ * navigation that follows a redirect as an unhandled promise rejection. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
  * unknown session is never treated as signed out, and a visitor who was signed in before the reads
  * started to fail keeps the route. Handle it with the router's
@@ -238,8 +240,8 @@ export interface ZitadelSignedOutOptions {
  *
  * @param options - Where the sign-in route is.
  * @returns A guard for `canActivate` or `canActivateChild`.
- * @throws {Error} When the session stays unknown after a second read, when the sign-in route is
- *   behind this guard, on a server, and with hash routing.
+ * @throws {Error} When the session stays unknown after a second read, on a server, and with hash
+ *   routing.
  * @example
  * ```ts
  * import type { Routes } from "@angular/router";
@@ -268,6 +270,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     const router = inject(Router);
     const location = inject(Location);
     const document = inject(DOCUMENT);
+    const errors = inject(ErrorHandler);
     const before = redirectsSoFar(router);
     const snapshot = await answer(inject(ZitadelSessionService), (status) => {
       return status === "unauthenticated" && !before.signedOut;
@@ -277,9 +280,12 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     }
     if (snapshot.status === "unauthenticated" && !snapshot.error) {
       if (before.guards.has(guard)) {
-        throw new Error(
-          `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${state.url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
+        errors.handleError(
+          new Error(
+            `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${state.url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
+          ),
         );
+        return false;
       }
       const login = router.parseUrl(loginPath);
       const target = new UrlTree(

@@ -294,7 +294,7 @@ provideRouter(
 );
 ```
 
-Keep the sign-in route outside the routes that `signedIn()` guards, or the navigation fails with an error that says so.
+Keep the sign-in route outside the routes that `signedIn()` guards, or the guard cancels the navigation and reports the mistake to Angular's `ErrorHandler`.
 
 If the app renders on the server, it needs Angular's server routing to use `signedIn()`. Give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error:
 

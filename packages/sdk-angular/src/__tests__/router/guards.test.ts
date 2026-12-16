@@ -1,5 +1,5 @@
 import { APP_BASE_HREF } from "@angular/common";
-import { Component, inject, type Provider } from "@angular/core";
+import { Component, ErrorHandler, inject, type Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
   NavigationEnd,
@@ -298,14 +298,42 @@ describe("a guard whose redirect comes back to it", () => {
     return router.url;
   }
 
+  /**
+   * Navigates to `url` in an app with these routes.
+   *
+   * @returns Whether the router opened a page, and what the app's error handler was given.
+   */
+  async function refused(routes: Routes, url: string) {
+    const reported: unknown[] = [];
+    const handler: ErrorHandler = {
+      handleError: (error: unknown) => {
+        reported.push(error);
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: ErrorHandler, useValue: handler }],
+    });
+    const opened = await TestBed.inject(Router).navigateByUrl(url);
+    return { opened, reported };
+  }
+
+  const behindTheGuard = {
+    opened: false,
+    reported: [
+      expect.objectContaining({
+        message: expect.stringMatching(/the sign-in route is behind this guard/),
+      }),
+    ],
+  };
+
   it.each(["/login", "/login?next=%2Fprofile"])(
     "signedIn() fails on a sign-in route behind it, at %s",
     async (url) => {
       await answeredWith(null);
 
       await expect(
-        open([{ path: "login", component: Page, canActivate: [signedIn()] }], url),
-      ).rejects.toThrow(/the sign-in route is behind this guard/);
+        refused([{ path: "login", component: Page, canActivate: [signedIn()] }], url),
+      ).resolves.toEqual(behindTheGuard);
     },
   );
 
@@ -313,33 +341,33 @@ describe("a guard whose redirect comes back to it", () => {
     await answeredWith(null);
 
     await expect(
-      open([{ path: ":workspace", component: Page, canActivate: [signedIn()] }], "/acme"),
-    ).rejects.toThrow(/the sign-in route is behind this guard/);
+      refused([{ path: ":workspace", component: Page, canActivate: [signedIn()] }], "/acme"),
+    ).resolves.toEqual(behindTheGuard);
   });
 
   it("signedIn() does not open the guarded page when loginPath differs only in its query", async () => {
     await answeredWith(null);
 
     await expect(
-      open(
+      refused(
         [{ path: "", component: Page, canActivate: [signedIn({ loginPath: "/?login=1" })] }],
         "/",
       ),
-    ).rejects.toThrow(/the sign-in route is behind this guard/);
+    ).resolves.toEqual(behindTheGuard);
   });
 
   it("signedIn() stops when a catch-all route sends loginPath back to a guarded page", async () => {
     await answeredWith(null);
 
     await expect(
-      open(
+      refused(
         [
           { path: "dashboard", component: Page, canActivate: [signedIn()] },
           { path: "**", redirectTo: "dashboard" },
         ],
         "/dashboard",
       ),
-    ).rejects.toThrow(/the sign-in route is behind this guard/);
+    ).resolves.toEqual(behindTheGuard);
   });
 
   it("signedOut() opens its page when a route redirects redirectTo back to it", async () => {
