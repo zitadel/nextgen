@@ -113,7 +113,7 @@ func TestProjectService_Create(t *testing.T) {
 			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
 				statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, p *domain.Project) error {
-						p.ID = "proj_generated"
+						p.ID = "proj_local_generated"
 						return nil
 					},
 				)
@@ -125,9 +125,19 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, a *domain.AuthzAssignment) error {
 						assert.Equal(t, domain.AuthzPrincipalTypeSKProj, a.PrincipalType)
-						assert.Equal(t, "proj_generated", a.PrincipalID)
+						assert.Equal(t, "proj_local_generated", a.PrincipalID)
 						assert.Equal(t, "project", a.ObjectType)
 						assert.Equal(t, "admin", a.Relation)
+						return nil
+					},
+				)
+				statements.EXPECT().PutProjectRegistryEntry(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, e *domain.ProjectRegistryEntry) error {
+						assert.Equal(t, "proj_local_generated", e.ProjectID)
+						assert.Equal(t, "local", e.CellID)
+						assert.Equal(t, "test", e.Name)
+						assert.Empty(t, e.HoldingTeamID, "a project created without a team is unclaimed")
+						assert.Nil(t, e.ClaimedAt)
 						return nil
 					},
 				)
@@ -147,7 +157,7 @@ func TestProjectService_Create(t *testing.T) {
 			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
 				statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, p *domain.Project) error {
-						p.ID = "proj_generated"
+						p.ID = "proj_local_generated"
 						return nil
 					},
 				)
@@ -157,6 +167,12 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
 				statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
+				statements.EXPECT().PutProjectRegistryEntry(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, e *domain.ProjectRegistryEntry) error {
+						assert.Equal(t, []string{"https://*-acme.vercel.app", "https://*--acme.netlify.app"}, e.Origins)
+						return nil
+					},
+				)
 				statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
 				statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 			},
@@ -172,7 +188,7 @@ func TestProjectService_Create(t *testing.T) {
 			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
 				statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, p *domain.Project) error {
-						p.ID = "proj_generated"
+						p.ID = "proj_local_generated"
 						return nil
 					},
 				)
@@ -182,6 +198,7 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
 				statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
+				statements.EXPECT().PutProjectRegistryEntry(gomock.Any(), gomock.Any())
 				// No schema/flow-definition seeding when seedDefaults is false.
 				statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).Times(0)
 				statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any()).Times(0)
@@ -303,6 +320,7 @@ func TestProjectService_Update(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				// The update reads the whole project back, owning team included.
 				s.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
+				s.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
 					Return(&domain.Project{
 						ID:           "proj_aaa",
@@ -334,6 +352,7 @@ func TestProjectService_Update(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				// The update reads the whole project back, owning team included.
 				s.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
+				s.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
 					Return(&domain.Project{ID: "proj_aaa", Name: "updated project name"}, nil)
 			},
@@ -423,6 +442,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 		statements.EXPECT().SetProjectPasswordHashPolicy(gomock.Any(), "proj_aaa", want).Return(nil)
 		// No UpdateProject: the caller named no name, so nothing renames. The
 		// row is read instead, so the answer carries the project as it stands.
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
 			Return(&domain.Project{ID: "proj_aaa", Name: "kept", PasswordHashPolicy: want}, nil)
 
@@ -442,6 +462,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 		var cleared *domain.PasswordHashPolicy
 
 		statements.EXPECT().SetProjectPasswordHashPolicy(gomock.Any(), "proj_aaa", nil).Return(nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
 			Return(&domain.Project{ID: "proj_aaa", Name: "kept"}, nil)
 
@@ -466,6 +487,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 			statements.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil),
 			statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
 				Return(&domain.Project{ID: "proj_aaa", Name: "renamed", PasswordHashPolicy: want}, nil),
+			statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", "renamed", gomock.Any(), gomock.Any()).Return(nil),
 		)
 
 		got, err := svc.Update(t.Context(), service.UpdateProjectRequest{
@@ -484,6 +506,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 		// No SetProjectPasswordHashPolicy: a rename must not clear a policy.
 		statements.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
 			Return(&domain.Project{ID: "proj_aaa", Name: "renamed"}, nil)
 
@@ -570,6 +593,7 @@ func TestProjectService_Delete(t *testing.T) {
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().DeleteProjectByID(gomock.Any(), "proj_aaa").Return(true, nil)
+				s.EXPECT().DeleteProjectRegistryEntry(gomock.Any(), "proj_aaa").Return(true, nil)
 			},
 		},
 		{
@@ -577,7 +601,7 @@ func TestProjectService_Delete(t *testing.T) {
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().DeleteProjectByID(gomock.Any(), "proj_aaa").Return(false, nil)
-				// InsertEvent must not be required.
+				// Neither InsertEvent nor the registry's delete is required.
 			},
 		},
 		{

@@ -259,6 +259,9 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 				return err
 			}
 		}
+		if err := registerProject(ctx, tx.Statements(), project); err != nil {
+			return err
+		}
 
 		if !seedDefaults {
 			return emitProjectCreated(ctx, tx.Statements(), project)
@@ -288,6 +291,40 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")
 	}
 	return project, nil
+}
+
+// registerProject records a new project in the registry of projects (ADR 103
+// §1), in the transaction that writes it: its cell, read from its id, and the
+// team that holds it from the start, if any. The platform project belongs to
+// no cell and has no entry.
+func registerProject(ctx context.Context, stmts ProjectRegistryStatements, project *domain.Project) error {
+	if project.ID == domain.PlatformProjectID {
+		return nil
+	}
+	entry, err := domain.NewProjectRegistryEntry(project)
+	if err != nil {
+		return err
+	}
+	if project.OwningTeamID != "" {
+		claimedAt := project.CreatedAt
+		entry.HoldingTeamID, entry.ClaimedAt = project.OwningTeamID, &claimedAt
+	}
+	if err := stmts.PutProjectRegistryEntry(ctx, entry); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to record the project in the registry of projects")
+	}
+	return nil
+}
+
+// updateRegisteredProject carries a stored project's name and origins into its
+// entry in the registry of projects.
+func updateRegisteredProject(ctx context.Context, stmts ProjectRegistryStatements, project *domain.Project) error {
+	if project.ID == domain.PlatformProjectID {
+		return nil
+	}
+	if err := stmts.UpdateProjectRegistrySummary(ctx, project.ID, project.Name, domain.OriginPatterns(project.Origins), project.UpdatedAt); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to update the project in the registry of projects")
+	}
+	return nil
 }
 
 func (s *projectService) createDefaultUserSchemas(ctx context.Context, stmts AllStatements, projectID string) (*domain.JSONSchema, error) {
@@ -516,6 +553,9 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 			return err
 		}
 		*project = *updated
+		if err := updateRegisteredProject(ctx, tx.Statements(), project); err != nil {
+			return err
+		}
 		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req))
 	})
 	if err != nil {
@@ -805,6 +845,9 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 		}
 		if !changed {
 			return nil
+		}
+		if _, err := tx.Statements().DeleteProjectRegistryEntry(ctx, id); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to remove the project from the registry of projects")
 		}
 		// Emit after confirmed delete: events.project_id is not an FK (audit
 		// must outlive the project row).

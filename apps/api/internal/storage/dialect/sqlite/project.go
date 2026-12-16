@@ -47,15 +47,20 @@ FROM project_origins o WHERE o.project_id = projects.id), '[]')`
 	lockProjectStmt = `SELECT id FROM projects WHERE id = ?`
 )
 
-type projectStatements struct{ statement }
+type projectStatements struct {
+	statement
+	// cell is the cell the ids of new projects name. Empty, no project id
+	// is minted.
+	cell string
+}
 
-func newProjectStatements(client queryExecutor) projectStatements {
-	return projectStatements{client: client}
+func newProjectStatements(client queryExecutor, cell string) projectStatements {
+	return projectStatements{statement: statement{client: client}, cell: cell}
 }
 
 // CreateProject implements [service.ProjectStatements].
 func (ps projectStatements) CreateProject(ctx context.Context, project *domain.Project) error {
-	if err := ensureManagedID(&project.ID, domain.PrefixProject); err != nil {
+	if err := ensureProjectID(&project.ID, ps.cell); err != nil {
 		return err
 	}
 	policy, err := storageproject.MarshalPasswordHashPolicy(project.PasswordHashPolicy)

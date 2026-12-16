@@ -32,14 +32,14 @@ func TestEndpointFactoryFor(t *testing.T) {
 	}{
 		{
 			name:   "customer issuer through the SDK proxy",
-			issuer: Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "https://app.example.com/__nextgen/oauth/proj_123")},
+			issuer: Issuer{ProjectID: "proj_local_123", URL: mustParseURL(t, "https://app.example.com/__nextgen/oauth/proj_local_123")},
 			want: EndpointURLs{
-				Authorization: "https://app.example.com/__nextgen/oauth/proj_123/authorize",
-				EndSession:    "https://app.example.com/__nextgen/oauth/proj_123/end_session",
-				Token:         "https://api.example.com/zitadel/oauth/proj_123/token",
-				Revocation:    "https://api.example.com/zitadel/oauth/proj_123/revoke",
-				JWKS:          "https://api.example.com/zitadel/oauth/proj_123/jwks",
-				Userinfo:      "https://api.example.com/zitadel/oauth/proj_123/userinfo",
+				Authorization: "https://app.example.com/__nextgen/oauth/proj_local_123/authorize",
+				EndSession:    "https://app.example.com/__nextgen/oauth/proj_local_123/end_session",
+				Token:         "https://api.example.com/zitadel/oauth/proj_local_123/token",
+				Revocation:    "https://api.example.com/zitadel/oauth/proj_local_123/revoke",
+				JWKS:          "https://api.example.com/zitadel/oauth/proj_local_123/jwks",
+				Userinfo:      "https://api.example.com/zitadel/oauth/proj_local_123/userinfo",
 			},
 		},
 		{
@@ -56,14 +56,14 @@ func TestEndpointFactoryFor(t *testing.T) {
 		},
 		{
 			name:   "loopback issuer",
-			issuer: Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "http://localhost:3000/oauth/proj_123")},
+			issuer: Issuer{ProjectID: "proj_local_123", URL: mustParseURL(t, "http://localhost:3000/oauth/proj_local_123")},
 			want: EndpointURLs{
-				Authorization: "http://localhost:3000/oauth/proj_123/authorize",
-				EndSession:    "http://localhost:3000/oauth/proj_123/end_session",
-				Token:         "https://api.example.com/zitadel/oauth/proj_123/token",
-				Revocation:    "https://api.example.com/zitadel/oauth/proj_123/revoke",
-				JWKS:          "https://api.example.com/zitadel/oauth/proj_123/jwks",
-				Userinfo:      "https://api.example.com/zitadel/oauth/proj_123/userinfo",
+				Authorization: "http://localhost:3000/oauth/proj_local_123/authorize",
+				EndSession:    "http://localhost:3000/oauth/proj_local_123/end_session",
+				Token:         "https://api.example.com/zitadel/oauth/proj_local_123/token",
+				Revocation:    "https://api.example.com/zitadel/oauth/proj_local_123/revoke",
+				JWKS:          "https://api.example.com/zitadel/oauth/proj_local_123/jwks",
+				Userinfo:      "https://api.example.com/zitadel/oauth/proj_local_123/userinfo",
 			},
 		},
 	} {

@@ -252,3 +252,36 @@ func TestLoadConfigConsoleAnalyticsIsOnUnlessTurnedOff(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, cfg.Console.Analytics.Enabled)
 }
+
+// ADR 103 §11: every server has a cell, `all` included, and `local` is the
+// one it takes when NEXTGEN_CELL_ID names none.
+func TestLoadConfigCellID(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, domain.DefaultCellID, cfg.Cell.ID)
+
+	t.Setenv("NEXTGEN_CELL_ID", "eu1")
+	cfg, err = readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, "eu1", cfg.Cell.ID)
+
+	for _, invalid := range []string{"eu_1", "EU1", "1eu", "e", "a-cell", "averyveryverylongcell"} {
+		t.Setenv("NEXTGEN_CELL_ID", invalid)
+		_, err = readConfig(configPath)
+		require.ErrorContains(t, err, "NEXTGEN_CELL_ID", invalid)
+	}
+}
+
+func TestCellConfigValidate(t *testing.T) {
+	t.Parallel()
+	for _, valid := range []string{"local", "eu1", "us1", "ab", "a234567890123456"} {
+		require.NoError(t, CellConfig{ID: valid}.Validate(), valid)
+	}
+	for _, invalid := range []string{"", "a", "a2345678901234567", "eu_1", "Eu1", "1eu", "eu-1", "eu 1"} {
+		require.Error(t, CellConfig{ID: invalid}.Validate(), invalid)
+	}
+}

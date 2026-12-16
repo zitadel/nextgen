@@ -27,19 +27,19 @@ func TestOPEndpointsCarryTheTenant(t *testing.T) {
 
 	// The token endpoint parses the form before any method runs, so the
 	// library's own error shows the request reached it with the path intact.
-	rec := send(t, mux, http.MethodPost, "/oauth/proj_123/token", "api.example.com", https)
+	rec := send(t, mux, http.MethodPost, "/oauth/proj_local_123/token", "api.example.com", https)
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 	assert.Contains(t, rec.Body.String(), "grant_type missing")
 	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "the OP handler answers, not the root")
-	assert.Equal(t, []admitCall{{ProjectID: "proj_123", Origin: "https://api.example.com"}}, admitted.calls)
+	assert.Equal(t, []admitCall{{ProjectID: "proj_local_123", Origin: "https://api.example.com"}}, admitted.calls)
 
 	// An endpoint not implemented yet answers the unimplemented server's 404.
-	rec = send(t, mux, http.MethodGet, "/oauth/proj_123/end_session", "api.example.com", https)
+	rec = send(t, mux, http.MethodGet, "/oauth/proj_local_123/end_session", "api.example.com", https)
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 	assert.Contains(t, rec.Body.String(), "not implemented")
 
 	// A path under the prefix that is no endpoint is the library's 404.
-	rec = send(t, mux, http.MethodGet, "/oauth/proj_123/nope", "api.example.com", https)
+	rec = send(t, mux, http.MethodGet, "/oauth/proj_local_123/nope", "api.example.com", https)
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 	assert.Empty(t, rec.Header().Get("X-Test-Handler"))
 }
@@ -60,7 +60,7 @@ func TestOPEndpointsContinueWithoutAnIssuer(t *testing.T) {
 	// endpoint: the method decides what no issuer means.
 	refused := &admission{err: domain.ErrOriginNotFound()}
 	mux = newMux(t, Config{Admission: refused})
-	rec = send(t, mux, http.MethodPost, "/oauth/proj_123/token", "api.example.com", https)
+	rec = send(t, mux, http.MethodPost, "/oauth/proj_local_123/token", "api.example.com", https)
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 	assert.Contains(t, rec.Body.String(), "grant_type missing")
 	require.Len(t, refused.calls, 1)

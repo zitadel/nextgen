@@ -231,6 +231,14 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, team.ID, grant.PrincipalID)
 
+	// The registry of projects records the team that holds it, in the same
+	// transaction (ADR 103 §11).
+	entry, err := harness.EnsureServiceDB(t).Statements().GetProjectRegistryEntry(t.Context(), project.ID)
+	require.NoError(t, err)
+	assert.Equal(t, team.ID, entry.HoldingTeamID)
+	require.NotNil(t, entry.ClaimedAt)
+	assert.WithinDuration(t, completed.ClaimedAt, *entry.ClaimedAt, time.Second)
+
 	// The claim is one chain, which the challenge holds: the CLI's init and
 	// polls with the project secret, and the completion from a browser with
 	// a platform session. The grant the completion wrote is in it.

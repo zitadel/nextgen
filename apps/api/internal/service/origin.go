@@ -48,6 +48,9 @@ func (s *projectService) AddOrigin(ctx context.Context, projectID string, origin
 		}
 		if inserted {
 			stored = origin
+			if err := s.updateRegisteredOrigins(ctx, tx.Statements(), projectID); err != nil {
+				return err
+			}
 			return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 				Type:       domain.EventTypeOriginAdded,
 				Category:   domain.EventCategoryEntity,
@@ -128,6 +131,9 @@ func (s *projectService) RemoveOrigin(ctx context.Context, projectID, pattern st
 		if !deleted {
 			return nil
 		}
+		if err := s.updateRegisteredOrigins(ctx, tx.Statements(), projectID); err != nil {
+			return err
+		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeOriginRemoved,
 			Category:   domain.EventCategoryEntity,
@@ -140,4 +146,17 @@ func (s *projectService) RemoveOrigin(ctx context.Context, projectID, pattern st
 			},
 		})
 	})
+}
+
+// updateRegisteredOrigins carries the project's origins, as they stand in the
+// transaction, into its entry in the registry of projects (ADR 103 §1).
+func (s *projectService) updateRegisteredOrigins(ctx context.Context, stmts AllStatements, projectID string) error {
+	if projectID == domain.PlatformProjectID {
+		return nil
+	}
+	project, err := stmts.GetProjectByID(ctx, projectID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the project for the registry of projects")
+	}
+	return updateRegisteredProject(ctx, stmts, project)
 }

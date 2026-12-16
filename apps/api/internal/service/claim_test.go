@@ -241,6 +241,8 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 			a.CreatedAt = time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
 			return nil
 		})
+	// The registry of projects records the team that holds it now.
+	stmts.EXPECT().ClaimProjectRegistryEntry(gomock.Any(), "proj_1", "team_1", time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)).Return(nil)
 	var granted, completed *domain.Event
 	gomock.InOrder(
 		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
@@ -486,6 +488,7 @@ func TestClaimService_Complete(t *testing.T) {
 						a.CreatedAt = claimedAt
 						return nil
 					})
+				s.EXPECT().ClaimProjectRegistryEntry(gomock.Any(), "proj_1", teamID, claimedAt).Return(nil)
 			},
 			want: &service.ClaimCompleteResult{ProjectID: "proj_1", TeamID: teamID, ClaimedAt: claimedAt},
 		},

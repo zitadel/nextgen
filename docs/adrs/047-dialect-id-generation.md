@@ -49,7 +49,7 @@ the dialect generator is the only mint path, not that create always overwrites.
 
 | Resource | Prefix |
 |---|---|
-| project | `proj` |
+| project | `proj_<cell>`, the server's cell ([ADR 103 §11](103-cells-ask-the-platform-who-is-calling.md#11-amendment-2026-12-16-what-the-prototype-builds)): `proj_<cell>_<ulid>` |
 | team | `team` |
 | user | `user` |
 | branding | `brnd` |

@@ -42,11 +42,11 @@ func (s settings) Get(context.Context, Issuer) (Settings, error) {
 var enabled = settings{settings: Settings{Enabled: true}}
 
 // admitsDocuments is a ClientDocumentAdmission over a fixed set of projects.
-// It fails for proj_fail.
+// It fails for proj_local_fail.
 type admitsDocuments map[string]bool
 
 func (a admitsDocuments) AdmitsClientDocuments(_ context.Context, projectID string) (bool, error) {
-	if projectID == "proj_fail" {
+	if projectID == "proj_local_fail" {
 		return false, errors.New("boom")
 	}
 	return a[projectID], nil
@@ -125,31 +125,31 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 	admitted := &admission{}
 	mux := newMux(t, Config{Admission: admitted})
 
-	rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", https)
+	rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", https)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Contains(t, rec.Header().Get("Content-Type"), "application/json")
 	assert.JSONEq(t, `{
-		"issuer": "https://app.example.com/oauth/proj_123",
-		"authorization_endpoint": "https://app.example.com/oauth/proj_123/authorize",
-		"token_endpoint": "https://api.example.com/oauth/proj_123/token",
-		"jwks_uri": "https://api.example.com/oauth/proj_123/jwks",
+		"issuer": "https://app.example.com/oauth/proj_local_123",
+		"authorization_endpoint": "https://app.example.com/oauth/proj_local_123/authorize",
+		"token_endpoint": "https://api.example.com/oauth/proj_local_123/token",
+		"jwks_uri": "https://api.example.com/oauth/proj_local_123/jwks",
 		"scopes_supported": ["offline_access"],
 		"response_types_supported": ["code"],
 		"response_modes_supported": ["query"],
 		"grant_types_supported": ["authorization_code", "refresh_token"],
 		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"code_challenge_methods_supported": ["S256"],
-		"revocation_endpoint": "https://api.example.com/oauth/proj_123/revoke",
+		"revocation_endpoint": "https://api.example.com/oauth/proj_local_123/revoke",
 		"revocation_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"authorization_response_iss_parameter_supported": true
 	}`, rec.Body.String())
 	assertNoStore(t, rec)
-	assert.Equal(t, []admitCall{{ProjectID: "proj_123", Origin: "https://app.example.com"}}, admitted.calls)
+	assert.Equal(t, []admitCall{{ProjectID: "proj_local_123", Origin: "https://app.example.com"}}, admitted.calls)
 }
 
 // Through the SDK proxy the client fetched the RFC 8414 form of the issuer
-// https://app.example.com/__nextgen/oauth/proj_123:
-// /.well-known/oauth-authorization-server/__nextgen/oauth/proj_123 on the
+// https://app.example.com/__nextgen/oauth/proj_local_123:
+// /.well-known/oauth-authorization-server/__nextgen/oauth/proj_local_123 on the
 // app. The SDK forwards that as the request below, with the proxy prefix
 // moved to X-Forwarded-Prefix. The issuer and the authorization endpoint
 // carry the prefix; the token endpoint does not, because the client calls
@@ -158,14 +158,14 @@ func TestMetadataIssuerThroughTheSDKProxy(t *testing.T) {
 	t.Parallel()
 	mux := newMux(t, Config{})
 
-	rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "api.internal:8080", proxied)
+	rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "api.internal:8080", proxied)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	var doc map[string]any
 	require.NoError(t, decodeJSON(rec.Body.String(), &doc))
-	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_123", doc["issuer"])
-	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_123/authorize", doc["authorization_endpoint"])
-	assert.Equal(t, "https://api.example.com/oauth/proj_123/token", doc["token_endpoint"])
-	assert.Equal(t, "https://api.example.com/oauth/proj_123/jwks", doc["jwks_uri"])
+	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_local_123", doc["issuer"])
+	assert.Equal(t, "https://app.example.com/__nextgen/oauth/proj_local_123/authorize", doc["authorization_endpoint"])
+	assert.Equal(t, "https://api.example.com/oauth/proj_local_123/token", doc["token_endpoint"])
+	assert.Equal(t, "https://api.example.com/oauth/proj_local_123/jwks", doc["jwks_uri"])
 }
 
 // Of the three well-known forms, only the RFC 8414 one answers: OpenID
@@ -176,12 +176,12 @@ func TestMetadataWellKnownForms(t *testing.T) {
 	mux := newMux(t, Config{})
 
 	for path, want := range map[string]int{
-		metadataPath + "/oauth/proj_123":                   http.StatusOK,
-		"/.well-known/openid-configuration/oauth/proj_123": http.StatusNotFound,
-		"/oauth/proj_123/.well-known/openid-configuration": http.StatusNotFound,
-		metadataPath + "/other/proj_123":                   http.StatusNotFound,
-		metadataPath + "/oauth/proj_123/more":              http.StatusNotFound,
-		"/.well-known/something-else":                      http.StatusNotFound,
+		metadataPath + "/oauth/proj_local_123":                   http.StatusOK,
+		"/.well-known/openid-configuration/oauth/proj_local_123": http.StatusNotFound,
+		"/oauth/proj_local_123/.well-known/openid-configuration": http.StatusNotFound,
+		metadataPath + "/other/proj_local_123":                   http.StatusNotFound,
+		metadataPath + "/oauth/proj_local_123/more":              http.StatusNotFound,
+		"/.well-known/something-else":                            http.StatusNotFound,
 	} {
 		rec := send(t, mux, http.MethodGet, path, "app.example.com", https)
 		assert.Equal(t, want, rec.Code, path)
@@ -199,17 +199,17 @@ func TestMetadataRefusals(t *testing.T) {
 	t.Run("forged prefix", func(t *testing.T) {
 		t.Parallel()
 		forged := map[string]string{"X-Forwarded-Proto": "https", "X-Forwarded-Prefix": "/evil"}
-		assertNoMetadata(t, send(t, newMux(t, Config{}), http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", forged))
+		assertNoMetadata(t, send(t, newMux(t, Config{}), http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", forged))
 	})
 	t.Run("admission refused", func(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{Admission: &admission{err: domain.ErrOriginNotFound()}})
-		assertNoMetadata(t, send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", https))
+		assertNoMetadata(t, send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", https))
 	})
 	t.Run("oauth not enabled", func(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{Settings: settings{}})
-		assertNoMetadata(t, send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", https))
+		assertNoMetadata(t, send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", https))
 	})
 	t.Run("tenant is not a project", func(t *testing.T) {
 		t.Parallel()
@@ -218,14 +218,14 @@ func TestMetadataRefusals(t *testing.T) {
 	t.Run("admission could not decide", func(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{Admission: &admission{err: domain.ErrInternal(nil)}})
-		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", https)
+		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", https)
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 		assertNoStore(t, rec)
 	})
 	t.Run("settings could not be read", func(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{Settings: settings{err: domain.ErrUnavailable()}})
-		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", https)
+		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", https)
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 		assertNoStore(t, rec)
 	})
@@ -281,8 +281,8 @@ func TestMetadataEmptyTenant(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{PlatformEnabled: true, ClientDocuments: admitsDocuments{domain.PlatformProjectID: true}})
 		for path, want := range map[string]any{
-			metadataPath + "/oauth":          true,
-			metadataPath + "/oauth/proj_123": nil,
+			metadataPath + "/oauth":                true,
+			metadataPath + "/oauth/proj_local_123": nil,
 		} {
 			host := "api.example.com"
 			if want == nil {
@@ -298,7 +298,7 @@ func TestMetadataEmptyTenant(t *testing.T) {
 	t.Run("where the admission cannot be read", func(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{PlatformEnabled: true, ClientDocuments: admitsDocuments{}})
-		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_fail", "app.example.com", https)
+		rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_fail", "app.example.com", https)
 		assert.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
 	})
 	t.Run("with an API whose scopes cannot be read", func(t *testing.T) {
@@ -328,7 +328,7 @@ func TestMetadataCORS(t *testing.T) {
 	mux := newMux(t, Config{})
 	origin := map[string]string{"X-Forwarded-Proto": "https", "Origin": "https://spa.example.com"}
 
-	rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_123", "app.example.com", origin)
+	rec := send(t, mux, http.MethodGet, metadataPath+"/oauth/proj_local_123", "app.example.com", origin)
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"))
 	assert.Empty(t, rec.Header().Get("Access-Control-Allow-Credentials"))
@@ -339,7 +339,7 @@ func TestMetadataCORS(t *testing.T) {
 		"Access-Control-Request-Method":  http.MethodGet,
 		"Access-Control-Request-Headers": "authorization",
 	}
-	rec = send(t, mux, http.MethodOptions, metadataPath+"/oauth/proj_123", "app.example.com", preflight)
+	rec = send(t, mux, http.MethodOptions, metadataPath+"/oauth/proj_local_123", "app.example.com", preflight)
 	assert.Equal(t, http.StatusNoContent, rec.Code)
 	assert.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"))
 	assert.Contains(t, strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers")), "authorization")

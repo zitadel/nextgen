@@ -30,7 +30,7 @@ func (p *projects) Get(context.Context, string, service.ProjectQueryOptions) (*d
 var ownOrigins = []string{"https://api.example.com", "https://console.example.com"}
 
 func appProject() *domain.Project {
-	return &domain.Project{ID: "proj_app", Origins: []domain.Origin{
+	return &domain.Project{ID: "proj_local_app", Origins: []domain.Origin{
 		{Pattern: "https://app.example.com", Kind: domain.OriginKindPrimary},
 		{Pattern: "http://localhost:3000", Kind: domain.OriginKindPrimary},
 		{Pattern: "https://*.preview.example.com", Kind: domain.OriginKindPreview},
@@ -64,7 +64,7 @@ func TestProjectAdmissionAdmitsListedPrimariesOnly(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			reader := &projects{project: appProject()}
-			err := NewProjectAdmission(reader, ownOrigins).Admit(t.Context(), "proj_app", tt.origin)
+			err := NewProjectAdmission(reader, ownOrigins).Admit(t.Context(), "proj_local_app", tt.origin)
 			if tt.want == nil {
 				assert.NoError(t, err)
 				return
@@ -81,7 +81,7 @@ func TestProjectAdmissionRefusesOwnOriginsWithoutReading(t *testing.T) {
 	t.Parallel()
 	for _, origin := range ownOrigins {
 		reader := &projects{project: appProject()}
-		err := NewProjectAdmission(reader, ownOrigins).Admit(t.Context(), "proj_app", origin)
+		err := NewProjectAdmission(reader, ownOrigins).Admit(t.Context(), "proj_local_app", origin)
 		assert.ErrorIs(t, err, domain.ErrOriginNotFound(), origin)
 		assert.Zero(t, reader.calls, origin)
 	}
@@ -108,7 +108,7 @@ func TestProjectAdmissionProjectErrors(t *testing.T) {
 	t.Run("unknown project is no", func(t *testing.T) {
 		t.Parallel()
 		for _, readErr := range []error{new(database.NoRowFoundError), domain.ErrProjectNotFound()} {
-			err := NewProjectAdmission(&projects{err: readErr}, ownOrigins).Admit(t.Context(), "proj_gone", "https://app.example.com")
+			err := NewProjectAdmission(&projects{err: readErr}, ownOrigins).Admit(t.Context(), "proj_local_gone", "https://app.example.com")
 			assert.ErrorIs(t, err, domain.ErrProjectNotFound())
 			assert.False(t, domain.IsServerFault(err))
 		}
@@ -116,14 +116,14 @@ func TestProjectAdmissionProjectErrors(t *testing.T) {
 
 	t.Run("a fault stays a fault", func(t *testing.T) {
 		t.Parallel()
-		err := NewProjectAdmission(&projects{err: domain.ErrUnavailable()}, ownOrigins).Admit(t.Context(), "proj_app", "https://app.example.com")
+		err := NewProjectAdmission(&projects{err: domain.ErrUnavailable()}, ownOrigins).Admit(t.Context(), "proj_local_app", "https://app.example.com")
 		assert.ErrorIs(t, err, domain.ErrUnavailable())
 		assert.True(t, domain.IsServerFault(err))
 	})
 
 	t.Run("an unclassified error is a fault", func(t *testing.T) {
 		t.Parallel()
-		err := NewProjectAdmission(&projects{err: errors.New("connection reset")}, ownOrigins).Admit(t.Context(), "proj_app", "https://app.example.com")
+		err := NewProjectAdmission(&projects{err: errors.New("connection reset")}, ownOrigins).Admit(t.Context(), "proj_local_app", "https://app.example.com")
 		require.Error(t, err)
 		assert.True(t, domain.IsServerFault(err))
 	})
