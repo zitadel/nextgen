@@ -2,6 +2,7 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter } from '@angular/router';
 import { provideZitadel } from '@zitadel/sdk-angular';
 import { routes } from './app.routes';
+// zitadel-ng.cjs writes this module from .env.local before the app builds.
 import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from './zitadel-project';
 
 export const appConfig: ApplicationConfig = {

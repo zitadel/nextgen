@@ -59,14 +59,14 @@ const project = configureZitadel({ projectId: '…', proxyPath: '/__nextgen' });
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
 })
 export class OtherLoginPage {
   project = project;
 }
 ```
 
-`<zitadel-auth-logout postSignOutUrl="/login" />` works the same way.
+`<zitadel-auth-logout [project]="project" postSignOutUrl="/login" />` works the same way.
 
 `<zitadel-auth-login>` also takes `resumeFlowId`, an existing flow to resume instead of starting a new one; unset, `null` or `""` falls back to the `flow` query parameter.
 

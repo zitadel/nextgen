@@ -57,8 +57,8 @@ describe("provideZitadel()", () => {
   it("lets injectSession read the project without an option", async () => {
     TestBed.configureTestingModule({ providers: [provideZitadel({ projectId: PROJECT_ID })] });
     applySession(SIGNED_IN);
-    await sessionStore().refresh();
     await render(ProvidedName);
+    await sessionStore().refresh();
 
     await waitFor(() => {
       expect(screen.getByTestId("name").textContent).toBe("Bob");
