@@ -1,4 +1,6 @@
-import { component$ } from "@qwik.dev/core";
+import { component$, useSignal, useTask$ } from "@qwik.dev/core";
+import { applySession } from "@zitadel/api-mock";
+import { sessionStore } from "@zitadel/sdk-core/session";
 import {
   NESTED_CONTENT,
   SIGNED_IN_CONTENT,
@@ -43,6 +45,52 @@ export const SessionComponentsHarness = component$((props: { beside?: string }) 
           </ZitadelSignedOut>
         </tbody>
       </table>
+    </>
+  );
+});
+
+/**
+ * Signs a user in after the components before it rendered and before their visible tasks run: a
+ * client render waits for this task first.
+ */
+const LateSignIn = component$(() => {
+  useTask$(async () => {
+    applySession({ project_id: "session-components", user_id: "user-1" });
+    await sessionStore().refresh();
+  });
+  return null;
+});
+
+/**
+ * A page that shows both session components, then removes them, then shows them again while the
+ * session changes. Each click on its button moves to the next of the three.
+ *
+ * The components leave through a render of the page, as they do in an app, so Qwik runs the cleanup
+ * of their visible tasks.
+ */
+export const SessionChangesWhileMountingHarness = component$(() => {
+  const step = useSignal(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick$={() => {
+          step.value += 1;
+        }}
+      >
+        next
+      </button>
+      {step.value === 1 ? null : (
+        <>
+          <ZitadelSignedIn>
+            <p>{SIGNED_IN_CONTENT}</p>
+          </ZitadelSignedIn>
+          <ZitadelSignedOut>
+            <p>{SIGNED_OUT_CONTENT}</p>
+          </ZitadelSignedOut>
+          {step.value === 2 ? <LateSignIn /> : null}
+        </>
+      )}
     </>
   );
 });

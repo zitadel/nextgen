@@ -61,10 +61,11 @@ describe("a server render of the session components with an app's children", () 
   it.each(["Profile", "Admin", "inner", "painted", "Sign in"])(
     "completes, and leaves %s out of the HTML",
     async (content) => {
-      const { html } = await renderToString(<SessionChildrenHarness />, {
+      const { html } = await renderToString(<SessionChildrenHarness beside={RENDERED_CONTENT} />, {
         containerTagName: "div",
       });
 
+      expect(html).toContain(RENDERED_CONTENT);
       expect(html).not.toContain(content);
     },
   );

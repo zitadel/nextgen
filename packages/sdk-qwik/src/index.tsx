@@ -20,6 +20,7 @@ import "@zitadel/components";
 import {
   component$,
   createSignal,
+  isServer,
   useSignal,
   useVisibleTask$,
   type QRL,
@@ -652,17 +653,28 @@ const pageGate = createSignal<ReturnType<typeof sessionGate>>(null);
  * `rendered` is the signal that the last render read. On a resumed page that is a signal of the
  * server render, so writing it is what renders the page's component in the browser for the first
  * time.
+ *
+ * `shown` is the answer that the last render used. {@link pageGate} is stale while no session
+ * component is mounted, so it can already hold the new answer, and writing that renders nothing: the
+ * signal is triggered instead.
  */
 const SessionConnector = component$(
-  (props: { rendered: Signal<ReturnType<typeof sessionGate>> }) => {
+  (props: {
+    rendered: Signal<ReturnType<typeof sessionGate>>;
+    shown: ReturnType<typeof sessionGate>;
+  }) => {
     // biome-ignore lint/correctness/noQwikUseVisibleTask: the session is read in the browser only, and a resumed page ran its first render on the server, where no task runs.
     useVisibleTask$(
       ({ cleanup }) => {
         cleanup(
           sessionStore().subscribe((snapshot) => {
             const gate = sessionGate(snapshot);
+            const unnoticed = pageGate.value === gate && props.shown !== gate;
             props.rendered.value = gate;
             pageGate.value = gate;
+            if (unnoticed) {
+              pageGate.trigger();
+            }
           }),
         );
       },
@@ -684,16 +696,15 @@ const SessionConnector = component$(
  * renders nothing on a resumed page.
  */
 const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?: JSXOutput }) => {
-  const onServer = typeof window === "undefined";
   // A signal of its own on the server: the module's one would collect subscribers across requests.
-  const rendered = onServer ? createSignal<ReturnType<typeof sessionGate>>(null) : pageGate;
+  const rendered = isServer ? createSignal<ReturnType<typeof sessionGate>>(null) : pageGate;
   const written = rendered.value;
   // In the browser the store answers, because the signal is stale while no session component is mounted.
-  const gate = onServer ? written : sessionGate(sessionStore().getSnapshot());
+  const gate = isServer ? written : sessionGate(sessionStore().getSnapshot());
   const content = gate === props.gate ? props.children : null;
   return (
     <>
-      <SessionConnector rendered={rendered} />
+      <SessionConnector rendered={rendered} shown={gate} />
       {content}
     </>
   );
@@ -709,8 +720,11 @@ const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * Qwik writes the content of a `<Slot />` of your own component into the page source while it is not
- * shown.
+ * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
+ * is not shown, and a slotted table row is visible there.
+ *
+ * Qwik renders the component that you write it in again in the browser, so that component must not
+ * need a value that exists only on the server, such as one from `useServerData`.
  *
  * @example
  * ```tsx
@@ -738,8 +752,11 @@ export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * Qwik writes the content of a `<Slot />` of your own component into the page source while it is not
- * shown.
+ * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
+ * is not shown, and a slotted table row is visible there.
+ *
+ * Qwik renders the component that you write it in again in the browser, so that component must not
+ * need a value that exists only on the server, such as one from `useServerData`.
  *
  * @example
  * ```tsx

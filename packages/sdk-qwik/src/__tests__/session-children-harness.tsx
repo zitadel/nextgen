@@ -23,10 +23,11 @@ const MembersArea = component$(() => {
 /**
  * The kinds of children an app puts inside the session components.
  */
-export const SessionChildrenHarness = component$(() => {
+export const SessionChildrenHarness = component$((props: { beside?: string }) => {
   useStylesScoped$(".styled { color: rgb(255, 0, 0); }");
   return (
     <>
+      {props.beside}
       <ZitadelSignedIn>
         <a href="/profile" data-testid="function-component">
           <Icon />
