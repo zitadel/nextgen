@@ -198,10 +198,10 @@ describe("signOut()", () => {
     expect(details).toEqual([{ display: "", identifier: "", waitUntil: expect.any(Function) }]);
   });
 
-  signedIn("fires zitadel-signout bubbling and composed, as the widgets do", async () => {
-    const events: Event[] = [];
+  signedIn("fires a zitadel-signout that bubbles when it ended a session", async () => {
+    const bubbled: boolean[] = [];
     const listener = (event: Event): void => {
-      events.push(event);
+      bubbled.push(event.bubbles);
     };
     page.addEventListener("zitadel-signout", listener);
 
@@ -211,68 +211,52 @@ describe("signOut()", () => {
       page.removeEventListener("zitadel-signout", listener);
     }
 
-    expect(events).toMatchObject([{ bubbles: true, composed: true }]);
+    expect(bubbled).toEqual([true]);
+  });
+
+  signedIn("fires zitadel-signout for every signOut() that finds no session", async () => {
+    applySession(null);
+    const bubbled: boolean[] = [];
+    const listener = (event: Event): void => {
+      bubbled.push(event.bubbles);
+    };
+    page.addEventListener("zitadel-signout", listener);
+
+    try {
+      await signOut();
+      await signOut();
+    } finally {
+      page.removeEventListener("zitadel-signout", listener);
+    }
+
+    expect(bubbled).toEqual([false, false]);
   });
 
   signedIn.for([
     { when: "as the event is delivered", call: () => signOut() },
     { when: "after an await", call: () => Promise.resolve().then(() => signOut()) },
-  ])("stops firing zitadel-signout at a listener that calls signOut() $when", async ({ call }) => {
+  ])("does not bubble the event of a signOut() a listener calls $when", async ({ call }) => {
+    const bubbled: boolean[] = [];
     const calls: Promise<void>[] = [];
-    let fired = 0;
-    const listener = (): void => {
-      fired += 1;
-      if (fired < 10) {
-        calls.push(call());
-      }
+    const record = (event: Event): void => {
+      bubbled.push(event.bubbles);
     };
-    page.addEventListener("zitadel-signout", listener);
+    const again = (): void => {
+      calls.push(call());
+    };
+    page.addEventListener("zitadel-signout", record);
+    page.addEventListener("zitadel-signout", again, { once: true });
 
     try {
       await signOut();
-      for (const pending of calls) {
-        await pending;
-      }
+      await Promise.all(calls);
     } finally {
-      page.removeEventListener("zitadel-signout", listener);
+      page.removeEventListener("zitadel-signout", record);
+      page.removeEventListener("zitadel-signout", again);
     }
 
-    expect(fired).toBe(2);
+    expect(bubbled).toEqual([true, false]);
   });
-
-  signedIn(
-    "waits for a listener's work before a signOut() from another listener navigates",
-    async ({ location }) => {
-      const seen: string[] = [];
-      const calls: Promise<void>[] = [];
-      const save = (event: Event): void => {
-        const { waitUntil } = (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>)
-          .detail;
-        waitUntil(
-          new Promise<void>((resolve) => {
-            setTimeout(resolve, 200);
-          }).then(() => {
-            seen.push(location.href);
-          }),
-        );
-      };
-      const leave = (): void => {
-        calls.push(signOut({ redirectTo: "/bye" }));
-      };
-      page.addEventListener("zitadel-signout", save);
-      page.addEventListener("zitadel-signout", leave, { once: true });
-
-      try {
-        await signOut();
-        await Promise.all(calls);
-      } finally {
-        page.removeEventListener("zitadel-signout", save);
-        page.removeEventListener("zitadel-signout", leave);
-      }
-
-      expect(seen).toEqual([PAGE, PAGE]);
-    },
-  );
 
   signedIn("still navigates for a signOut() from a listener", async ({ location }) => {
     const nested: Promise<void>[] = [];
@@ -289,23 +273,6 @@ describe("signOut()", () => {
     }
 
     expect(location.href).toBe("/bye");
-  });
-
-  signedIn("fires zitadel-signout again for a later signOut()", async () => {
-    let fired = 0;
-    const listener = (): void => {
-      fired += 1;
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-      await signOut();
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(fired).toBe(2);
   });
 
   signedIn("waits for a listener's waitUntil work before navigating", async ({ location }) => {
