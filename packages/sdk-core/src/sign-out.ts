@@ -58,11 +58,18 @@ async function revokeSession(project: ZitadelProject): Promise<boolean> {
 }
 
 /**
+ * Whether `zitadel-signout` is being delivered to its listeners right now. A `signOut()` that one of
+ * them calls does not fire the event again, or it would call itself for as long as the page is open.
+ */
+let dispatching = false;
+
+/**
  * Fires `zitadel-signout` on the document, and waits up to two seconds for the work its listeners
  * pass to `detail.waitUntil()`.
  */
 async function dispatchSignOut(): Promise<void> {
   const pending: unknown[] = [];
+  dispatching = true;
   document.dispatchEvent(
     new CustomEvent("zitadel-signout", {
       bubbles: true,
@@ -76,6 +83,7 @@ async function dispatchSignOut(): Promise<void> {
       },
     }),
   );
+  dispatching = false;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     Promise.allSettled(pending),
@@ -126,7 +134,8 @@ function tellOtherTabs(): void {
  * to `detail.waitUntil()`. The session hooks and the widgets on the page read the session again on
  * that event. The `display` and `identifier` of the event are empty.
  *
- * A user who is already signed out counts as success. It runs in the browser only.
+ * A user who is already signed out counts as success. It runs in the browser only. Called from a
+ * `zitadel-signout` listener, as the event is delivered, it does not fire the event again.
  *
  * @param options - Where to go once signed out.
  * @returns Once the session is revoked and any navigation has started.
@@ -144,6 +153,7 @@ function tellOtherTabs(): void {
  * ```
  */
 export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void> {
+  const fromListener = dispatching;
   if (!onPage()) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NO_BROWSER",
@@ -181,7 +191,9 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   if (revoked) {
     tellOtherTabs();
   }
-  await dispatchSignOut();
+  if (!fromListener) {
+    await dispatchSignOut();
+  }
 
   if (redirectTo) {
     window.location.href = redirectTo;

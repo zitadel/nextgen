@@ -86,26 +86,36 @@ const withTab = signedIn.extend<{ heard: () => Promise<unknown[]> }>({
  * `withTab` on a page that has the components: their broadcast sits in its slot, posting on a
  * channel of its own, which records what reaches it.
  */
-const withComponents = withTab.extend<{ pageHeard: unknown[] }>({
+const withComponents = withTab.extend<{ pageHeard: () => Promise<unknown[]> }>({
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
   pageHeard: async ({}, use) => {
     const slot = Symbol.for("@zitadel/components/session-broadcast");
     const channel = new BroadcastChannel("zitadel-session");
+    const marker = new BroadcastChannel("zitadel-session");
     const messages: unknown[] = [];
-    channel.addEventListener("message", (event) => {
-      const data = (event as MessageEvent<unknown>).data;
-      if (data !== "end") {
-        messages.push(data);
-      }
+    const done = new Promise<void>((resolve) => {
+      channel.addEventListener("message", (event) => {
+        const data = (event as MessageEvent<unknown>).data;
+        if (data === "page-end") {
+          resolve();
+        } else if (data !== "end") {
+          messages.push(data);
+        }
+      });
     });
     Reflect.set(globalThis, slot, {
       announce: (change: string) => {
         channel.postMessage({ change });
       },
     });
-    await use(messages);
+    await use(async () => {
+      marker.postMessage("page-end");
+      await done;
+      return messages;
+    });
     Reflect.deleteProperty(globalThis, slot);
     channel.close();
+    marker.close();
   },
 });
 
@@ -204,6 +214,61 @@ describe("signOut()", () => {
     expect(events).toMatchObject([{ bubbles: true, composed: true }]);
   });
 
+  signedIn("does not fire zitadel-signout again for a signOut() from its listener", async () => {
+    const nested: Promise<void>[] = [];
+    let fired = 0;
+    const listener = (): void => {
+      fired += 1;
+      if (fired === 1) {
+        nested.push(signOut());
+      }
+    };
+    page.addEventListener("zitadel-signout", listener);
+
+    try {
+      await signOut();
+      await Promise.all(nested);
+    } finally {
+      page.removeEventListener("zitadel-signout", listener);
+    }
+
+    expect(fired).toBe(1);
+  });
+
+  signedIn("still navigates for a signOut() from a listener", async ({ location }) => {
+    const nested: Promise<void>[] = [];
+    const listener = (): void => {
+      nested.push(signOut({ redirectTo: "/bye" }));
+    };
+    page.addEventListener("zitadel-signout", listener, { once: true });
+
+    try {
+      await signOut();
+      await Promise.all(nested);
+    } finally {
+      page.removeEventListener("zitadel-signout", listener);
+    }
+
+    expect(location.href).toBe("/bye");
+  });
+
+  signedIn("fires zitadel-signout again for a later signOut()", async () => {
+    let fired = 0;
+    const listener = (): void => {
+      fired += 1;
+    };
+    page.addEventListener("zitadel-signout", listener);
+
+    try {
+      await signOut();
+      await signOut();
+    } finally {
+      page.removeEventListener("zitadel-signout", listener);
+    }
+
+    expect(fired).toBe(2);
+  });
+
   signedIn("waits for a listener's waitUntil work before navigating", async ({ location }) => {
     const seen: string[] = [];
     const listener = (event: Event): void => {
@@ -270,11 +335,10 @@ describe("signOut()", () => {
 
   withComponents(
     "does not reach the components' own channel, so this tab reads once",
-    async ({ heard, pageHeard }) => {
+    async ({ pageHeard }) => {
       await signOut();
-      await heard();
 
-      expect(pageHeard).toEqual([]);
+      expect(await pageHeard()).toEqual([]);
     },
   );
 
