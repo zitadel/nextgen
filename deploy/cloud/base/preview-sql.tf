@@ -86,7 +86,7 @@ resource "google_sql_database_instance" "preview" {
 }
 
 # The `migrator` login, which creates and drops the per-branch databases, is
-# made by set-preview-db-password.sh: Cloud SQL refuses a Postgres user
+# made by set-secrets.sh preview: Cloud SQL refuses a Postgres user
 # without a password, and a password here would sit in the state.
 
 # The instance's own account calls Vertex AI for google_ml_integration.

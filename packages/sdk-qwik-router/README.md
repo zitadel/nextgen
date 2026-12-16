@@ -48,7 +48,7 @@ them explicitly only to override that.
 The handler runs on every request and does three things in one pass:
 
 1. **Proxies** `/__nextgen/*` requests to the auth backend. The project secret
-   is attached as the bearer only on the `POST /sessions/exchange` handoff, and
+   is attached as the bearer only on the `POST /projects/{project_id}/sessions/exchange` handoff, and
    never reaches the browser.
 2. **Verifies** the session JWT via JWKS using the Web Crypto API and stores the
    result on `requestEvent.sharedMap`.

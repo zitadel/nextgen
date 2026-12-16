@@ -82,6 +82,10 @@ const flagDisableMasterKeyGeneration = "disable-master-key-generation"
 // by hand has no deploy step that seeded its database.
 const flagSeed = "seed"
 
+// flagRequireSchema makes a start fail on a database that lacks a migration
+// the build ships, instead of serving queries the schema cannot answer.
+const flagRequireSchema = "require-schema"
+
 // clientDocumentCacheSize is how many client metadata documents the server
 // keeps. Each is a client that signs people in, of which a deployment sees a
 // handful; the bound is for the URLs anyone can make it fetch.
@@ -113,7 +117,7 @@ const consoleRuntimeCacheTTL = 30 * time.Second
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
-	var applyMigrations bool
+	var applyMigrations, requireSchema bool
 	seedAtStart := true
 
 	runServer := func(cmd *cobra.Command, _ []string) error {
@@ -128,7 +132,7 @@ func NewCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return run(cmd.Context(), cfg, userFiles, phases{migrate: applyMigrations, seed: seedAtStart, serve: true})
+		return run(cmd.Context(), cfg, userFiles, phases{migrate: applyMigrations, requireSchema: requireSchema, seed: seedAtStart, serve: true})
 	}
 
 	root := &cobra.Command{
@@ -139,7 +143,7 @@ func NewCommand() *cobra.Command {
 		RunE:          runServer,
 	}
 	root.PersistentFlags().StringVarP(&configPath, "config", "c", "", "Path to YAML configuration file")
-	addServerFlags(root, &applyMigrations, &seedAtStart, &userFiles)
+	addServerFlags(root, &applyMigrations, &requireSchema, &seedAtStart, &userFiles)
 
 	serverCmd := &cobra.Command{
 		Use:           "server",
@@ -149,7 +153,7 @@ func NewCommand() *cobra.Command {
 		SilenceErrors: true,
 		RunE:          runServer,
 	}
-	addServerFlags(serverCmd, &applyMigrations, &seedAtStart, &userFiles)
+	addServerFlags(serverCmd, &applyMigrations, &requireSchema, &seedAtStart, &userFiles)
 
 	root.AddCommand(serverCmd)
 	root.AddCommand(newMigrateCommand(&configPath))
@@ -187,8 +191,10 @@ func noArguments(_ *cobra.Command, args []string) error {
 	return fmt.Errorf("unexpected argument %q: this command takes no arguments, and a boolean flag takes its value after \"=\" (--flag=false)", args[0])
 }
 
-func addServerFlags(cmd *cobra.Command, applyMigrations, seedAtStart *bool, userFiles *[]string) {
+func addServerFlags(cmd *cobra.Command, applyMigrations, requireSchema, seedAtStart *bool, userFiles *[]string) {
 	cmd.Flags().BoolVar(applyMigrations, "migrate", false, "Apply database migrations before serving")
+	cmd.Flags().BoolVar(requireSchema, flagRequireSchema, false,
+		"Fail the start when the database lacks a migration this build ships; for a deployment whose release job migrates before the server rolls (with --migrate, the server migrates instead)")
 	cmd.Flags().BoolVar(seedAtStart, flagSeed, true, "Seed the database before serving; false for a server whose deployment ran the seed command")
 	cmd.Flags().StringArrayVar(userFiles, "user-file", nil, "Bootstrap user JSON file (repeatable)")
 	cmd.Flags().Bool(flagDisableMasterKeyGeneration, false,
@@ -202,6 +208,12 @@ func addServerFlags(cmd *cobra.Command, applyMigrations, seedAtStart *bool, user
 type phases struct {
 	// migrate applies the database migrations.
 	migrate bool
+	// requireSchema refuses to start on a database that lacks a migration
+	// this build ships. A deployment that migrates in a release job before
+	// it rolls the server sets it: a server that started anyway would run
+	// queries against tables and columns that are not there yet, while the
+	// previous revision, which the failed start leaves serving, is fine.
+	requireSchema bool
 	// seed writes what the configuration asks the database to hold: the
 	// platform project and the release the server ships for it, the bootstrap
 	// users, and the platform admins.
@@ -261,6 +273,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	pool, err := startDatabase(ctx, cfg, do.migrate)
 	if err != nil {
 		return err
+	}
+	if do.requireSchema && !do.migrate {
+		if err := pool.CheckSchema(ctx); err != nil {
+			_ = pool.Close(ctx)
+			return fmt.Errorf("check the database schema: %w", err)
+		}
 	}
 	sfs.Add(func(ctx context.Context) error {
 		if err := pool.Close(ctx); err != nil {

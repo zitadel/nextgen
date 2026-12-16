@@ -54,6 +54,15 @@
 // scripts/run-cloud.mjs) has no build step, so it seeds when it starts, and
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
+// Off Vercel, NEXTGEN_ENV (preview or production) names the deployment
+// instead of VERCEL_ENV, and the launcher runs in a long-lived container
+// (Cloud Run): the image's start script runs `launcher migrate` and
+// `launcher seed` before the server, the server embeds the console at
+// /console, and without CRON_SECRET the server purges and drains its jobs
+// itself while the container runs. Any NEXTGEN_ENV other than preview gets
+// production's rules. Such a deployment names its own URL
+// (NEXTGEN_SERVER_PUBLIC_BASE, NEXTGEN_SERVER_CONSOLE_ORIGINS).
+//
 // `launcher drop-preview` removes preview databases from the preview cluster:
 // a closed pull request's branch's, or every one no deployment stamped for a
 // while (.github/workflows/preview-cleanup.yml).
@@ -185,7 +194,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if deploymentEnv() != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -211,7 +220,7 @@ func runMigrate(extra []string) error {
 // would otherwise each store the platform's schema and deploy a release of
 // their own. A local run has no build step and seeds when it starts.
 func runSeed() error {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
 		return nil
@@ -494,7 +503,31 @@ func productionBranch() string {
 	return "main"
 }
 
-// deployed reports whether the process runs in a Vercel deployment, where a
+// containerEnvVar names the deployment of a launcher that runs in a
+// long-lived container (Cloud Run) rather than as a Vercel function.
+const containerEnvVar = "NEXTGEN_ENV"
+
+// deploymentEnv is the deployment the process runs in: "production",
+// "preview", or "" for a local run. In a container NEXTGEN_ENV names it, and
+// any value but preview means production: a typo must not turn production's
+// guards off. On Vercel it is VERCEL_ENV.
+func deploymentEnv() string {
+	if env := os.Getenv(containerEnvVar); env != "" {
+		if env == "preview" {
+			return env
+		}
+		return "production"
+	}
+	return os.Getenv("VERCEL_ENV")
+}
+
+// inContainer reports whether the launcher runs in a long-lived container
+// (NEXTGEN_ENV is set) rather than as a Vercel function or a local run.
+func inContainer() bool {
+	return os.Getenv(containerEnvVar) != ""
+}
+
+// deployed reports whether the process runs in a deployment, where a
 // missing database URL is a misconfiguration and not a local run that may
 // fall back to the server's SQLite default.
 func deployed(env string) bool {
@@ -535,7 +568,7 @@ func vercelDefaults() error {
 // URL of the deployment's database (deploymentDatabase). A local run migrates
 // whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if deployed(env) {
 		target, preview, err := deploymentDatabase(env)
@@ -676,8 +709,10 @@ func parseServing(env string) (*serving, error) {
 
 	// Without it a deployment would never purge or drain jobs: the cron jobs
 	// are the only callers, and the server refuses a call without the secret.
+	// A container runs between requests too, so without the secret its
+	// server purges and drains jobs itself.
 	s.cronSecret = os.Getenv("CRON_SECRET")
-	if s.cronSecret == "" && deployed(env) {
+	if s.cronSecret == "" && deployed(env) && !inContainer() {
 		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
@@ -710,7 +745,7 @@ type rendered struct {
 // the environment once they are on disk or parsed, so the server process does
 // not carry them.
 func render() (*rendered, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
 		return nil, err
@@ -753,13 +788,24 @@ func render() (*rendered, error) {
 	// which reuses its connections, so the server never closes an idle one:
 	// an instance wakes from a pause with its idle timer long expired, and a
 	// POST the proxy sent on the connection the server then closed was a 502.
-	for key, value := range map[string]string{
+	shape := map[string]string{
 		"NEXTGEN_SERVER_ADDRESS":           ":" + port,
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":   "false",
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
-	} {
+	}
+	// A container serves the console it embeds, at the path the cloud's
+	// console build is made for, and keeps the server's own request IDs and
+	// idle timeout: no Vercel proxy sits in front of it.
+	if inContainer() {
+		shape = map[string]string{
+			"NEXTGEN_SERVER_ADDRESS":         ":" + port,
+			"NEXTGEN_SERVER_CONSOLE_ENABLED": "true",
+			"NEXTGEN_SERVER_CONSOLE_PATH":    consolePath,
+		}
+	}
+	for key, value := range shape {
 		if err := os.Setenv(key, value); err != nil {
 			return nil, err
 		}
@@ -767,9 +813,17 @@ func render() (*rendered, error) {
 	// Defaults: what makes this deployment a hosted cloud rather than a
 	// self-hosted standalone server. The console signs into the platform
 	// project instead of whichever project was created first.
+	// Cloud Logging reads a container's JSON lines by its own field names:
+	// gcp writes severity and message, and the trace and span a line was
+	// logged in, so a log line links to its trace. Vercel's log view reads
+	// plain JSON.
+	logFormat := "json"
+	if inContainer() {
+		logFormat = "gcp"
+	}
 	for key, value := range map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
-		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
+		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": logFormat,
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
 		// The bootstrap admin is the root account: the last-resort platform
 		// admin, which configuration alone manages (ADR 098 §2).
@@ -846,8 +900,18 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if err := vercelDefaults(); err != nil {
-			return nil, err
+		if inContainer() {
+			// Something migrated before this container serves: the start
+			// script on a preview, the release job on staging and
+			// production. A server on a database without its migrations
+			// fails its start, and Cloud Run keeps the previous revision
+			// serving. A Vercel function skips the check: its build
+			// migrated, and a cold start pays for every round trip.
+			args = append(args, "--require-schema")
+		} else {
+			if err := vercelDefaults(); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if r.dsn == "" {
