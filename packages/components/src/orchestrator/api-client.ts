@@ -50,9 +50,9 @@ import type {
   GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
-import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import { SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import type { SessionProject } from "@zitadel/api/runtime/session-end";
+import { projectIdOf, type SessionProject } from "@zitadel/api/runtime/session-end";
 import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
 const apiRequestInit: RequestInit = { credentials: "include" };
@@ -69,17 +69,6 @@ export type { SessionProject };
 
 /** A flow call's project: a project's id, or the handle that may say it is the platform. */
 export type FlowProject = string | SessionProject;
-
-/**
- * The project's id when `project` is a project's, or `undefined` for the
- * platform, whose operations are its own and name no project.
- */
-function projectIdOf(project: FlowProject): string | undefined {
-  if (typeof project === "string") {
-    return project;
-  }
-  return project.platform ? undefined : project.projectId;
-}
 
 export async function startFlow(
   client: ZitadelClient,

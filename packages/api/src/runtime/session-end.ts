@@ -29,6 +29,17 @@ const apiRequestInit: RequestInit = { credentials: "include" };
 export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>;
 
 /**
+ * The project's id when `project` is a project's, or `undefined` for the
+ * platform, whose operations are its own and name no project.
+ */
+export function projectIdOf(project: string | SessionProject): string | undefined {
+  if (typeof project === "string") {
+    return project;
+  }
+  return project.platform ? undefined : project.projectId;
+}
+
+/**
  * Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)
  * with credentials. The
  * server deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.
