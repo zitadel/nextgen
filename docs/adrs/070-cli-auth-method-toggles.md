@@ -51,7 +51,7 @@ Every command also takes these flags:
 | ----------------- | -------------------------------------------------------------------------- |
 | `--schema <name>` | The user schema to change. Needed only when the project has more than one. |
 | `--dry-run`       | Shows what would change, without changing anything.                        |
-| `--force`         | `disable` commands only: allows removing the last way to sign in (§3).     |
+| `--force`         | `disable` and `remove` only: allow removing the last way to sign in (§3).  |
 
 The provider is `connection add`'s argument: a catalog name (`google`,
 `claude`, `chatgpt`), or `oidc` for any other OpenID Connect provider, which

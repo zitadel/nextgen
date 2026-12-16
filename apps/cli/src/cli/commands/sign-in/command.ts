@@ -467,15 +467,15 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
   };
 
   /**
-   * Which sign-in method the command changes, taken from its name, and that it
-   * ran on its own.
+   * Which sign-in method the command changes, taken from its name (`sso` for
+   * a connection), and that it ran on its own.
    *
    * @returns The facts, with the layers below.
    */
   protected override describe(): Facts {
     return {
       ...super.describe(),
-      method: this.id?.split(":")[1],
+      method: this.id?.startsWith("connection:") ? "sso" : this.id?.split(":")[1],
       entry_point: "standalone",
     };
   }
@@ -775,6 +775,12 @@ export abstract class SignInMethodDisableCommand extends Destructive(
   "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
 ) {
   /**
+   * The verb the command asks and reports with: `disable` for a method,
+   * `remove` for a connection taken off the login.
+   */
+  protected readonly turnsOff: "disable" | "remove" = "disable";
+
+  /**
    * Make a change that may leave the schema with no way to sign in, as a dry
    * run: it asks nobody and writes nothing, so there is nothing to confirm,
    * and it shows the change as `--force` would make it. It still refuses where
@@ -847,8 +853,8 @@ export abstract class SignInMethodDisableCommand extends Destructive(
       }
       const { question, retry, refusal } = await this.refusalOf(error, target);
       const consent = await this.consent({
-        verb: "disable",
-        name: `disable ${error.disabling}, the last way to sign in to ${error.schema}`,
+        verb: this.turnsOff,
+        name: `${this.turnsOff} ${error.disabling}, the last way to sign in to ${error.schema}`,
         message: question,
         retry,
         refuse: () => {
@@ -881,7 +887,8 @@ export abstract class SignInMethodDisableCommand extends Destructive(
    * @returns The question, the re-run and the refusal.
    */
   private async refusalOf(error: NoSignInLeftError, target: SchemaTarget) {
-    const question = `Disable ${error.disabling} anyway? Nobody will be able to sign in to ${error.schema}.`;
+    const verb = this.turnsOff === "remove" ? "Remove" : "Disable";
+    const question = `${verb} ${error.disabling} anyway? Nobody will be able to sign in to ${error.schema}.`;
     const retry = await this.rerun<{
       schema: Interfaces.OptionFlag<string | undefined>;
       force: Interfaces.BooleanFlag<boolean>;

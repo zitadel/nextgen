@@ -17,14 +17,14 @@ import { dryRunResult } from "@/cli/core/crud/shared";
  */
 const NAME_PROVIDER_REFUSAL = {
   message: "Name the provider to remove",
-  hint: "Name it after remove, e.g. zitadel connection remove {example}. {schema} offers: {offered}.",
+  hint: "Name it after remove, as in `zitadel connection remove {example}`. {schema} offers: {offered}.",
 } as const satisfies Refusal;
 
 /**
  * `zitadel connection remove` — remove one provider from a schema
  * and from the login flows that run against it.
  *
- * The connection file and its published credentials are kept, so enabling the
+ * The connection file and its published credentials are kept, so adding the
  * provider again does not ask for them, and the server cannot delete a
  * connection yet anyway. The routes and steps `connection add` added
  * stay in the flows too. The result says what was kept and how to remove what
@@ -43,9 +43,11 @@ function named(value: string | undefined): string | undefined {
 
 export default class ConnectionRemove extends SignInMethodDisableCommand {
   static override description =
-    "Take a connection off the login. Its file and credentials are kept, so adding it again asks for nothing.";
+    "Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for nothing.";
   static override group = CommandGroups.signIn;
   static override groupOrder = 1;
+
+  protected override readonly turnsOff = "remove";
 
   static override examples = [
     "<%= config.bin %> connection remove google",
@@ -155,7 +157,7 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
       return config.connections.disable(schema, provider, options);
     });
     if (confirmed === undefined) {
-      return this.cancelled("disable", [
+      return this.cancelled(this.turnsOff, [
         escapeControlCharacters(
           `${schema.path} is unchanged, so ${provider} is still offered to ${schema.name}.`,
         ),

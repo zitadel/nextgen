@@ -738,18 +738,18 @@ FLAGS
       --client-id=<value>     Client id of the application registered with the provider.
       --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
       --debug                 Debug logging.
-      --display-name=<value>  Name shown on the custom connection's sign-in button.
+      --display-name=<value>  With oidc: name shown on the connection's sign-in button.
       --dry-run               Preview without mutating files or the platform.
       --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
                               read from the current directory, not from --cwd. Cannot be combined with --env.
       --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                               positional arguments go under "args". Only the global flags may stand beside it.
-      --issuer=<value>        Issuer URL of the custom provider. Its endpoints are found by OIDC discovery.
+      --issuer=<value>        With oidc: issuer URL of the provider. Its endpoints are found by OIDC discovery.
       --schema=<value>        User schema to change, by file name or objectType. Required when the project has more than
                               one.
-      --scopes=<value>        Scopes the custom connection requests, separated by spaces or commas. Must include openid.
-                              Default: openid profile email.
-      --slug=<value>          Name of the custom connection. Schemas and flows refer to it by this.
+      --scopes=<value>        With oidc: scopes the connection requests, separated by spaces or commas. Must include
+                              openid. Default: openid profile email.
+      --slug=<value>          With oidc: name of the connection. Schemas and flows refer to it by this.
       --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
@@ -972,7 +972,7 @@ EXAMPLES
 
 ## `zitadel connection remove [PROVIDER]`
 
-Take a connection off the login. Its file and credentials are kept, so adding it again asks for nothing.
+Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for nothing.
 
 ```
 USAGE
@@ -1000,7 +1000,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Take a connection off the login. Its file and credentials are kept, so adding it again asks for nothing.
+  Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for
+  nothing.
 
 EXAMPLES
   $ zitadel connection remove google
@@ -1980,9 +1981,9 @@ DESCRIPTION
 
   The browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the
   CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it:
-  personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read
-  in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform
-  commands, such as platform user list, act as you on the platform's own users, teams and sessions.
+  personal-access-token, and api and the resource commands, such as connection create, on the project --project names. A
+  read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The
+  platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.
 
 EXAMPLES
   $ zitadel login

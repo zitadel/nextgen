@@ -220,9 +220,9 @@ export class Connections extends Collection<Connection> {
    *
    * @remarks
    * The schema no longer lists it, and no flow that runs against the schema
-   * offers it. The connection file stays, so enabling the provider again does
+   * offers it. The connection file stays, so adding the provider again does
    * not ask for its credentials, and so do the steps the provider's sign-in
-   * used. Disabling a provider again is a no-op.
+   * used. Removing a provider again is a no-op.
    *
    * @param schema - The schema.
    * @param slug - The provider, as typed: a typo is refused, not guessed at.
@@ -503,7 +503,7 @@ export class Connections extends Collection<Connection> {
       {
         severity: "info",
         message:
-          `${kept} stay, so enabling ${slug} again does not ask for its credentials. ` +
+          `${kept} stay, so adding ${slug} again does not ask for its credentials. ` +
           "Deploys publish the connection until you delete the file; the server keeps it either way, " +
           "as deleting a connection is not supported yet.",
       },
@@ -744,7 +744,7 @@ export class Connections extends Collection<Connection> {
    *
    * @remarks
    * A connection with no `oidc` block leaves both to the variables its slug
-   * derives, which is where enabling it publishes them.
+   * derives, which is where adding it publishes them.
    *
    * @param connection - The connection.
    * @returns The variables, client id first; none for a credential held as a

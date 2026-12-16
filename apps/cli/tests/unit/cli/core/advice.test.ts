@@ -451,7 +451,7 @@ describe("idp", () => {
         reason: "idp-setting-needs-custom",
         details: { flags: ["--issuer"], provider: "<provider>" },
       }),
-      hint: "Add {provider} custom, or remove it.",
+      hint: "It only applies to connection add oidc; remove it.",
     },
     {
       reason: "idp-provider-unknown",
@@ -495,7 +495,9 @@ describe("idp", () => {
         details: { flags: ["--issuer", "--scopes"], provider: "<provider>" },
       });
 
-      expect(adviceOf(error)).toMatchObject({ hint: "Add {provider} custom, or remove them." });
+      expect(adviceOf(error)).toMatchObject({
+        hint: "They only apply to connection add oidc; remove them.",
+      });
     });
   });
 });

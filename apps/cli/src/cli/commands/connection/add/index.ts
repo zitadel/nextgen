@@ -47,7 +47,7 @@ import { WriteFiles } from "./steps/write-files";
  */
 const PROVIDER_IS_NAMED_REFUSAL = {
   message: "Name the provider to add",
-  hint: `Name it after add, e.g. zitadel connection add ${IDP_PROVIDERS[0]}.`,
+  hint: `Name it after add, as in \`zitadel connection add ${IDP_PROVIDERS[0]}\`.`,
 } as const satisfies Refusal;
 
 /**
@@ -95,23 +95,24 @@ export default class ConnectionAdd extends SignInMethodCommand {
         { blankAsValue: true },
       ),
     })({
-      description: "Name of the custom connection. Schemas and flows refer to it by this.",
+      description: "With oidc: name of the connection. Schemas and flows refer to it by this.",
     }),
     "display-name": Flags.custom<string>({
       parse: accepts(parseDisplayName, { blankAsValue: true }),
     })({
-      description: "Name shown on the custom connection's sign-in button.",
+      description: "With oidc: name shown on the connection's sign-in button.",
     }),
     issuer: Flags.custom<string>({
       parse: accepts(parseIssuer, { blankAsValue: true }),
     })({
-      description: "Issuer URL of the custom provider. Its endpoints are found by OIDC discovery.",
+      description:
+        "With oidc: issuer URL of the provider. Its endpoints are found by OIDC discovery.",
     }),
     scopes: Flags.custom<string>({
       parse: accepts(parseScopes, { blankAsValue: true }),
     })({
       description:
-        "Scopes the custom connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
+        "With oidc: scopes the connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
     }),
     "client-id": Flags.custom<ClientId>({
       parse: parses(parseClientId, {

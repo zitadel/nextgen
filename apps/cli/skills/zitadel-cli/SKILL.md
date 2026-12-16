@@ -1127,6 +1127,13 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   the provider, `data.next_actions` says to delete the file before deploying
   and to `variable rm` its variables once that deploy is live, in that order.
 
+`connection add` and `connection remove` edit the project's files and go live
+with `deploy`; use them to offer a provider on the login. `connection list`,
+`connection get` and `connection create` are resource commands that read and
+write connections on the server directly and touch no schema or flow;
+`connection create` takes the client secret only as a `${{ NAME }}` variable
+reference.
+
 In a flow from the `password-passkey` preset, `connection add` sends a provider
 sign-in to a passkey step, because a provider alone is one factor:
 

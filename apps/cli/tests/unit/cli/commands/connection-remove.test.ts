@@ -111,7 +111,7 @@ const GITHUB_CONNECTION = {
  */
 const CONNECTION_KEPT =
   ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, " +
-  "so enabling google again does not ask for its credentials. Deploys publish the connection until " +
+  "so adding google again does not ask for its credentials. Deploys publish the connection until " +
   "you delete the file; the server keeps it either way, as deleting a connection is not supported yet.";
 
 /**

@@ -49,7 +49,8 @@ function promptFor(overrides: Partial<PromptRun> = {}): CredentialPrompt {
         "1.0.0",
       )({
         id: "connection:add",
-        flags: { provider: "google", clientId },
+        args: { provider: "google" },
+        flags: { clientId },
       });
 
       return piped ? pipedFrom("CLIENT_SECRET", command) : command;

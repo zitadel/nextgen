@@ -67,7 +67,7 @@ const HOSTILE_PROVIDER = "go\u001b[31mgle";
 /**
  * What the command asks before it removes the last way to sign in.
  */
-const QUESTION = "Disable google anyway? Nobody will be able to sign in to default-human-user.";
+const QUESTION = "Remove google anyway? Nobody will be able to sign in to default-human-user.";
 
 /**
  * What the command warns when it left the schema with no way to sign in.
@@ -95,7 +95,7 @@ const STEPS_STAY_NOTICE = {
 const GOOGLE_STAYS_NOTICE = {
   severity: "info",
   message:
-    ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so enabling google again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
+    ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so adding google again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
 };
 
 /**
@@ -104,7 +104,7 @@ const GOOGLE_STAYS_NOTICE = {
 const ACME_STAYS_NOTICE = {
   severity: "info",
   message:
-    ".zitadel/idps/acme-sso.json and the project variables ACME_SSO_CLIENT_ID and ACME_SSO_CLIENT_SECRET stay, so enabling acme-sso again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
+    ".zitadel/idps/acme-sso.json and the project variables ACME_SSO_CLIENT_ID and ACME_SSO_CLIENT_SECRET stay, so adding acme-sso again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
 };
 
 /**
@@ -336,7 +336,7 @@ describe("connection remove", () => {
           source: "",
           code: "E_VALIDATION",
           message: "Name the provider to remove",
-          hint: "Name it after remove, e.g. zitadel connection remove google. default-human-user offers: google.",
+          hint: `Name it after remove, as in ${expectedPublicCliCommand("connection remove google")}. default-human-user offers: google.`,
         });
       });
 

@@ -238,7 +238,7 @@ describe("SignInMethodCommand", () => {
       });
 
       expect(talk.asked()).toEqual([
-        "Disable google anyway? Nobody will be able to sign in to default-human-user.",
+        "Remove google anyway? Nobody will be able to sign in to default-human-user.",
       ]);
     });
   });
@@ -317,7 +317,7 @@ describe("SignInMethodCommand", () => {
         return ConnectionRemove.run(googleDisable(cwd), CONFIG);
       });
 
-      expect(result).toMatchObject({ status: "skipped", reason: "disable-cancelled" });
+      expect(result).toMatchObject({ status: "skipped", reason: "remove-cancelled" });
     });
 
     it("says the schema is unchanged", async ({ dir }) => {

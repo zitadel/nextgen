@@ -607,7 +607,7 @@ describe("resources", () => {
           source: MOCK_SERVER_URL,
           status: "ok",
           data: {
-            title: expect.stringMatching(/^Created identity provider connection idp_/),
+            title: expect.stringMatching(/^Created connection idp_/),
             id: expect.stringMatching(/^idp_/),
             revision_id: expect.stringMatching(/^idprev_/),
             slug: "acme-sso",

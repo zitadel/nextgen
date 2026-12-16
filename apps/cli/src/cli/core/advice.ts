@@ -263,10 +263,10 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Fix {flag} and run the command again.",
   },
   "idp-setting-needs-custom": {
-    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove it.`,
+    hint: `It only applies to connection add ${CUSTOM_PROVIDER}; remove it.`,
   },
   "idp-settings-need-custom": {
-    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove them.`,
+    hint: `They only apply to connection add ${CUSTOM_PROVIDER}; remove them.`,
   },
   "invalid-handle": {
     hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",

@@ -2181,7 +2181,7 @@
     {
       "id": "login",
       "group": "Users and access",
-      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as connection create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.",
       "args": [],
       "flags": [
         {
@@ -2399,22 +2399,22 @@
       "flags": [
         {
           "name": "slug",
-          "description": "Name of the custom connection. Schemas and flows refer to it by this.",
+          "description": "With oidc: name of the connection. Schemas and flows refer to it by this.",
           "type": "option"
         },
         {
           "name": "display-name",
-          "description": "Name shown on the custom connection's sign-in button.",
+          "description": "With oidc: name shown on the connection's sign-in button.",
           "type": "option"
         },
         {
           "name": "issuer",
-          "description": "Issuer URL of the custom provider. Its endpoints are found by OIDC discovery.",
+          "description": "With oidc: issuer URL of the provider. Its endpoints are found by OIDC discovery.",
           "type": "option"
         },
         {
           "name": "scopes",
-          "description": "Scopes the custom connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
+          "description": "With oidc: scopes the connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
           "type": "option"
         },
         {
@@ -2471,7 +2471,7 @@
     {
       "id": "connection remove",
       "group": "Sign-in",
-      "description": "Take a connection off the login. Its file and credentials are kept, so adding it again asks for nothing.",
+      "description": "Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for nothing.",
       "args": [
         {
           "name": "provider",
