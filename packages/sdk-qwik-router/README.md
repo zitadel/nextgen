@@ -265,7 +265,9 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
-Qwik writes the content of a `<Slot />` of your own component into the page source while it is not shown.
+Do not put a `<Slot />` inside either component: Qwik writes the slotted content into the page source while it is not shown, and a slotted table row is visible there.
+
+Qwik renders the component that you write them in again in the browser, so that component must not need a value that exists only on the server, such as one from `useServerData`.
 
 ## Reading the signed-in user in components
 

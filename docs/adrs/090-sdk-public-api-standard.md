@@ -251,7 +251,9 @@ their content only while the status is `authenticated`, or only while it is
 and have no fallback: an app that renders `loading` or `error` uses the session
 hook. Each one renders with its framework's own conditional over the session
 hook, and asks `sessionGate` of `@zitadel/sdk-core/session` which of the two is
-shown, so no SDK compares the status itself. They are for display only, because
+shown, so no SDK compares the status itself. Qwik's read `sessionStore` directly
+instead of the hook: they are plain functions, which cannot call a hook, because
+a `component$` would serialize their children or move them into a `<Slot />`. They are for display only, because
 a framework may send content that is not shown to the browser. The
 meta-framework SDKs re-export them on `./components`; TanStack Start needs no
 client-only wrapper for them, because they render no custom element.

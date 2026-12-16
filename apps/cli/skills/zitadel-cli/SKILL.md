@@ -54,10 +54,6 @@ passes. Each of `doctor`'s `data.checks` has a `category`: `versions`,
 `local_server`, `project`, `credentials` or `environment`.
 The CLI requires Node.js 24+.
 
-The app's framework must be at or above a minimum version: Next.js 15.2.3,
-React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-rc.6.
-Newer major versions are not refused.
-
 The skills that add sign-in to an app's code (zitadel-add-login and one per
 SDK) are served by the Zitadel MCP server as `skill://` resources, so an agent
 connected to it always reads the ones that match the server.
