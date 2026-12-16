@@ -1,3 +1,4 @@
+import { createApplication } from "@angular/platform-browser";
 import { TestBed } from "@angular/core/testing";
 import {
   NESTED_CONTENT,
@@ -19,7 +20,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { Input, ChangeDetectionStrategy, Component } from "@angular/core";
+import { Input, ChangeDetectionStrategy, Component, createComponent } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
@@ -85,16 +86,24 @@ describeSessionComponents({
   store: sessionStore,
   mount: async () => {
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
-    const { fixture } = await render(SessionComponents);
+    const app = await createApplication();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const component = createComponent(SessionComponents, {
+      environmentInjector: app.injector,
+      hostElement: host,
+    });
+    app.attachView(component.hostView);
+    app.tick();
     return {
-      root: fixture.nativeElement,
+      root: host,
       text: () => {
-        fixture.detectChanges();
-        return fixture.nativeElement.textContent ?? "";
+        app.tick();
+        return host.textContent ?? "";
       },
       unmount: () => {
-        fixture.destroy();
-        TestBed.resetTestingModule();
+        app.destroy();
+        host.remove();
       },
     };
   },

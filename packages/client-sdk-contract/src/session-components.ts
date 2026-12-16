@@ -204,6 +204,27 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
       },
     );
 
+    test("switch every mounted copy, each its own root, when the session changes", async () => {
+      applySession(session);
+      await store().refresh();
+      const pages = [await mount(), await mount()];
+      const shown = () => {
+        return pages.map((page) => {
+          return page.text();
+        });
+      };
+      await vi.waitFor(() => {
+        expect(shown()).toEqual([SIGNED_IN_CONTENT, SIGNED_IN_CONTENT]);
+      });
+
+      applySession(null);
+      await store().refresh();
+
+      await vi.waitFor(() => {
+        expect(shown()).toEqual([SIGNED_OUT_CONTENT, SIGNED_OUT_CONTENT]);
+      });
+    });
+
     test("switch to the signed-in content on zitadel-session-changed", async () => {
       applySession(null);
       await store().refresh();
