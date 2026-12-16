@@ -1,3 +1,4 @@
+import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 import { expect, SESSION_COOKIE_NAME, test } from "@zitadel/testing/playwright";
 
 /**
@@ -22,7 +23,8 @@ test("an authenticatedPage starts on a protected route without visiting login", 
   // future vitest surface builds on, proven without a browser in the loop.
   // /sessions/me authenticates via the session cookie (the SDK middleware's
   // own headless pattern), so send the token the way a cookie would carry it.
-  const me = await fetch(`${zitadel.handle.baseUrl}/sessions/me`, {
+  const { baseUrl, projectId } = zitadel.handle;
+  const me = await fetch(`${apiBaseUrl(baseUrl)}/projects/${projectId}/sessions/me`, {
     headers: { cookie: `${SESSION_COOKIE_NAME}=${session.sessionToken}` },
   });
   expect(me.status).toBe(200);

@@ -131,7 +131,7 @@ func TestListMyProjects(t *testing.T) {
 		assert.Empty(t, listMyProjects(t, sessionClientForUser(t, userID), api.ListMyProjectsParams{}).Projects)
 	})
 
-	t.Run("deactivating the team drops its grants", func(t *testing.T) {
+	t.Run("deactivating the team drops what its roles gave", func(t *testing.T) {
 		t.Parallel()
 
 		// The granting team must not own the user's lifecycle: deactivating an
@@ -145,6 +145,8 @@ func TestListMyProjects(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, stmts.UpsertAuthzMembershipEdge(t.Context(),
 			domain.NewUserTeamMembershipEdge(platform.ID, granting.ID, userID)))
+		// Membership alone gives nothing on the team's projects (ADR 099 §2).
+		harness.SeedTeamRole(t, platform.ID, granting.ID, userID, domain.ProjectRoleViewer)
 
 		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 		require.NoError(t, err)
@@ -191,7 +193,7 @@ func TestListMyProjects(t *testing.T) {
 		assert.False(t, page2.NextPageToken.Set, helpers.MustMarshal(t, page2))
 	})
 
-	// The storage half of `exclude_platform` (D42): the excluded project is left
+	// The storage half of leaving the platform out: the excluded project is left
 	// out with the grants and the name search, so a page is never short a row.
 	t.Run("an excluded project is left out of the page", func(t *testing.T) {
 		t.Parallel()
@@ -269,9 +271,9 @@ func TestListMyProjects(t *testing.T) {
 				PageToken: api.NewOptPageToken(page1.NextPageToken.Value),
 			})
 			require.NoError(t, err, name)
-			bad, ok := resp.(*api.ListMyProjectsBadRequest)
+			bad, ok := resp.(*api.BadRequestResponse)
 			require.True(t, ok, "%s: %s", name, helpers.MustMarshal(t, resp))
-			assert.Equal(t, api.ErrorCode("req.invalid"), bad.Code, name)
+			assert.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(bad.Type), name)
 		}
 	})
 
@@ -334,6 +336,6 @@ func getMyProjectsRaw(t *testing.T, sessionToken string) (int, *api.ErrorDetails
 	if sessionToken != "" {
 		cookie = &http.Cookie{Name: "__Host-zitadel_session", Value: sessionToken}
 	}
-	status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me/projects", "", nil)
+	status, body := cookieRequest(t, cookie, http.MethodGet, "/platform/users/me/projects", "", nil)
 	return status, helpers.MustUnmarshal[api.ErrorDetails](t, []byte(body))
 }

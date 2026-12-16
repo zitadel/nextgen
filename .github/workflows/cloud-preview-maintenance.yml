@@ -1,0 +1,144 @@
+# Drops data of the Cloud Run previews (cloud-preview.yml), and nothing
+# else does:
+#
+# - "reset", by hand: one pull request's preview, named by its number or
+#   branch, starts over. Its branch's
+#   database is dropped and the service rolls a new revision, which creates,
+#   migrates and seeds a fresh one. Needs write access to run.
+# - "sweep", daily or by hand: drops every database of a branch that heads
+#   no open pull request and no deployment stamped for 3 days, and every one
+#   no deployment stamped for 30 days, as preview-cleanup.yml does on
+#   PlanetScale. A manual sweep only lists them unless told to drop.
+#
+# The runner cannot reach the database, so the launcher runs as a one-off
+# Cloud Run job on a preview image, and computes a branch's database name as
+# the preview did.
+name: cloud-preview-maintenance
+
+on:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to do
+        type: choice
+        options: [reset, sweep]
+        default: reset
+      preview:
+        description: "reset: the pull request's number or branch"
+        type: string
+        default: ""
+      drop:
+        description: "sweep: drop the idle databases (unset: only list them)"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: cloud-preview-maintenance-${{ inputs.task == 'reset' && inputs.preview || 'sweep' }}
+  cancel-in-progress: false
+
+env:
+  PROJECT: zitadel-cloud-preview
+  REGION: europe-west3
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
+  SQL_INSTANCE: zitadel-cloud-preview:europe-west3:preview
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-preview-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+  RUN_SA: preview-run@zitadel-cloud-preview.iam.gserviceaccount.com
+
+jobs:
+  reset:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'reset'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    env:
+      PREVIEW: ${{ inputs.preview }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # A number names the pull request; anything else the branch of an
+      # open one.
+      - name: Find the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$PREVIEW" in
+            '') echo "::error::name the preview: a pull request number or branch"; exit 64 ;;
+            *[!0-9]*) query="repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${PREVIEW}" ;;
+            *) query="repos/$GITHUB_REPOSITORY/pulls/$PREVIEW" ;;
+          esac
+          gh api "$query" --jq '[.] | flatten | if length == 1 then .[0] else error("no single open pull request") end
+            | "PR=\(.number)\nBRANCH=\(.head.ref)\nHEAD_REPO=\(.head.repo.full_name)"' >>"$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # The drop ends the running revision's connections (WITH (FORCE)); the
+      # new revision's start creates the database again.
+      - name: Drop the database and restart the preview
+        run: |
+          [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::#$PR comes from a fork and has no preview"; exit 1; }
+          service="pr-${PR}"
+          # The server's image, which the router runs too.
+          image="$(gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" --format=json |
+            jq -r '.spec.template.spec.containers[] | select(.name == "server") | .image')"
+          .github/scripts/cloud-preview-job.sh "reset-${service}" "$image" drop-preview -- "$BRANCH"
+          gcloud run services update "$service" --quiet --project="$PROJECT" --region="$REGION" \
+            --container=server --update-env-vars="PREVIEW_RESET_AT=$(date -u +%Y%m%dT%H%M%SZ)"
+          echo "### Preview #$PR reset" >>"$GITHUB_STEP_SUMMARY"
+
+  sweep:
+    if: github.event_name == 'schedule' || inputs.task == 'sweep'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Forks' branch names too: keeping a database too long is the safe
+      # mistake. The launcher refuses an empty list.
+      - name: List the open pull requests' branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : >"$RUNNER_TEMP/open-branches"
+          for page in $(seq 1 50); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100&page=$page" --jq '.[].head.ref' \
+              | tee -a "$RUNNER_TEMP/open-branches" | wc -l)
+            if [ "$count" -lt 100 ]; then break; fi
+          done
+          echo "$(sort -u "$RUNNER_TEMP/open-branches" | wc -l) open pull request branches"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      - name: Drop idle preview databases
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.drop && '--dry-run' || '' }}
+        run: |
+          image="$(gcloud artifacts docker images list "${REGISTRY}/server" \
+            --sort-by=~UPDATE_TIME --limit=1 --format='value(format("{0}@{1}",package,version))')"
+          [ -n "$image" ] || { echo "no preview image yet: nothing to sweep"; exit 0; }
+          OPEN_BRANCHES_FILE="$RUNNER_TEMP/open-branches" .github/scripts/cloud-preview-job.sh \
+            sweep-previews "$image" drop-preview $DRY_RUN \
+            --idle-days 30 --open-branches /tmp/open-branches --closed-idle-days 3

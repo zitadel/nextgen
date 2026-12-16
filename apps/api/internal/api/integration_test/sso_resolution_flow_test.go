@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descope/virtualwebauthn"
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -44,9 +45,8 @@ func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoRes
 	created := f.create(t, connection)
 	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(defaultSchemaURL()),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -69,7 +69,7 @@ type ssoFlow struct {
 // along with its id.
 func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) ssoFlow {
 	t.Helper()
-	req := &api.CreateFlowRequest{ProjectID: f.projectID(), Purpose: api.CreateFlowRequestPurposeLogin}
+	req := &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeLogin}
 	if session != nil {
 		req.SessionID = api.NewOptString(session.ID)
 		req.SessionToken = api.NewOptSessionProofToken(api.SessionProofToken(harness.SessionToken(t, session)))
@@ -78,7 +78,7 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 		req.FlowDefinitionName = api.NewOptString(f.definitionName)
 	}
 	deployPrimary(t, string(f.projectID()))
-	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{})
+	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	created := resp.(*api.FlowResponseHeaders)
@@ -92,7 +92,7 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 
 func (f *ssoResolutionFixture) getStep(t *testing.T, flow ssoFlow) api.GetFlowStepRes {
 	t.Helper()
-	resp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), api.GetFlowStepParams{FlowID: flow.id})
+	resp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), api.GetFlowStepParams{ProjectID: f.client.ProjectID(t), FlowID: flow.id})
 	require.NoError(t, err)
 	return resp
 }
@@ -161,9 +161,8 @@ func (f *ssoResolutionFixture) useRevisionedSchema(t *testing.T) string {
 	definition := ssoLoginFlowDefinition(ssoRevisionedObjectType)
 	definition.Name = "sso-revisioned-login"
 	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: definition,
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	f.definitionName = definition.Name
@@ -290,6 +289,135 @@ func TestSSOResolutionExistingLinkRoutesAuthenticated(t *testing.T) {
 	assert.Equal(t, before.Attributes, after.Attributes, "resolution does not touch the user")
 }
 
+// Under mfa_enabled an external sign-in alone is refused. On a passkey step
+// a passkey enrolled without user verification is refused too, and one
+// enrolled with it completes (#3478, rows 5, 11 and 12).
+func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
+	for name, tc := range map[string]struct {
+		// target is the step sso_authenticated goes to.
+		target       string
+		userVerified bool
+		// noIdentifier takes the fields off the first step.
+		noIdentifier bool
+	}{
+		"a passkey enrolled with user verification completes":     {target: "passkey", userVerified: true},
+		"a passkey enrolled without user verification is refused": {target: "passkey"},
+		// The render that resolves the sign-in is the refused action. The
+		// step asks for the identifier, so the flow goes on with a new attempt.
+		"a sign-in that targets the last step is refused on the render": {target: "done"},
+		// The step keeps the user and the attempt, and the next render does
+		// not try the handoff again.
+		"a refusal on a render without an identifier field is recorded once": {target: "done", noIdentifier: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+			publishMFAEnabled(t, f.project)
+			// The preset's login flow, with the provider on its first step.
+			def := passwordPasskeyFlow(t)
+			def.Name = "sso-login"
+			def.Steps[0].SSOProviders = []string{"google"}
+			if tc.noIdentifier {
+				def.Steps[0].Fields = nil
+			}
+			def.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString(tc.target)}
+			published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: def}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
+			require.NoError(t, err)
+			require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
+			f.definitionName = def.Name
+
+			const userID, email = "user_ssomfa01", "sso-mfa@example.com"
+			createAttemptUser(t, f.project, f.team, defaultSchemaURL(), userID, map[string]string{"email": email})
+			f.link(t, f.connection.ID, "sub-1", userID)
+			flow := f.startFlow(t, nil)
+			parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-1", emailClaims(), map[string]bool{"email": true})
+
+			resp := f.getStep(t, flow)
+			require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+			resolved := resp.(*api.FlowResponseHeaders)
+			flow.zflow = mustExtractZflow(t, resolved.SetCookie)
+
+			origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
+			submit := func(t *testing.T, req *api.FlowSubmitRequest) api.FlowResponse {
+				t.Helper()
+				resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), req,
+					api.SubmitFlowStepParams{ProjectID: f.projectID(), FlowID: flow.id, Origin: api.NewOptURI(*origin)})
+				require.NoError(t, err)
+				// A step error is a 400 that holds the step.
+				if bad, ok := resp.(*api.SubmitFlowStepBadRequestHeaders); ok {
+					flow.zflow = mustExtractZflow(t, bad.SetCookie)
+					return badRequestStep(t, resp)
+				}
+				require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+				ok := resp.(*api.FlowResponseHeaders)
+				// The terminal response clears the cookie.
+				if !ok.Response.HandoffToken.Set {
+					flow.zflow = mustExtractZflow(t, ok.SetCookie)
+				}
+				return ok.Response
+			}
+			requireRefused := func(t *testing.T, step api.FlowResponse, denials int) {
+				t.Helper()
+				assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, step.Step.Error.Or(""))
+				assert.False(t, step.HandoffToken.Set, "a refused flow returns no handoff token")
+				recorded := policyDenials(t, f.project.ID)
+				require.Len(t, recorded, denials)
+				require.NotNil(t, recorded[0].UserID)
+				assert.Equal(t, userID, *recorded[0].UserID)
+			}
+
+			if tc.noIdentifier {
+				requireRefused(t, resolved.Response, 1)
+				again := f.getStep(t, flow)
+				require.IsType(t, &api.FlowResponseHeaders{}, again, helpers.MustMarshal(t, again))
+				assert.False(t, again.(*api.FlowResponseHeaders).Response.HandoffToken.Set)
+				assert.Len(t, policyDenials(t, f.project.ID), 1)
+				return
+			}
+			if tc.target == "done" {
+				assert.Equal(t, "identifier", resolved.Response.Step.Name)
+				requireRefused(t, resolved.Response, 1)
+				identified := submit(t, &api.FlowSubmitRequest{
+					Action: "submit",
+					Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"email": jx.Raw(`"` + email + `"`)}),
+				})
+				assert.Equal(t, "password", identified.Step.Name)
+				assert.Len(t, policyDenials(t, f.project.ID), 1)
+				return
+			}
+			require.Equal(t, "passkey", resolved.Response.Step.Name)
+			skipped := submit(t, &api.FlowSubmitRequest{Action: "skip"})
+			assert.Equal(t, "passkey", skipped.Step.Name)
+			requireRefused(t, skipped, 1)
+
+			issued := submit(t, &api.FlowSubmitRequest{Action: "passkey_register"})
+			require.True(t, issued.Step.Challenge.Set && issued.Step.Challenge.Value.Options.Set, helpers.MustMarshal(t, issued))
+			options, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, issued.Step.Challenge.Value.Options.Value))
+			require.NoError(t, err)
+			rp := virtualwebauthn.RelyingParty{ID: origin.Hostname(), Name: origin.Hostname(), Origin: origin.String()}
+			authenticator := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserNotVerified: !tc.userVerified})
+			var proof api.FlowSubmitRequestChallengeResponseProof
+			require.NoError(t, json.Unmarshal([]byte(virtualwebauthn.CreateAttestationResponse(rp,
+				authenticator, virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *options)), &proof))
+			enrolled := submit(t, &api.FlowSubmitRequest{
+				Action: "passkey_register",
+				ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
+					ChallengeID: issued.Step.Challenge.Value.ChallengeID,
+					Method:      api.NewOptString("passkey_register"),
+					Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
+				}),
+			})
+			if !tc.userVerified {
+				assert.Equal(t, "passkey", enrolled.Step.Name)
+				requireRefused(t, enrolled, 2)
+				return
+			}
+			assert.Equal(t, "done", enrolled.Step.Name)
+			assert.True(t, enrolled.HandoffToken.Set, "expected a handoff token")
+			assert.Len(t, policyDenials(t, f.project.ID), 1)
+		})
+	}
+}
+
 // A submit with the cookie from before the handoff restarts the flow too, so
 // the login UI starts over instead of showing the startup error.
 func TestSSOResolutionSubmitAfterHandoffReturns409(t *testing.T) {
@@ -305,10 +433,10 @@ func TestSSOResolutionSubmitAfterHandoffReturns409(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"alice@example.com"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flow.id})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id})
 	require.NoError(t, err)
-	require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
-	assert.Equal(t, "flow.restart_required", string(resp.(*api.ErrorDetails).Code))
+	require.IsType(t, &api.SubmitFlowStepConflict{}, resp, helpers.MustMarshal(t, resp))
+	assert.Equal(t, "flow.restart_required", string(resp.(*api.SubmitFlowStepConflict).Type))
 }
 
 func TestSSOResolutionLaterRevisionResolvesSameLink(t *testing.T) {

@@ -38,12 +38,7 @@ export class IdpService extends ApiService {
    * @returns Every connection the project has, each at its newest revision.
    */
   async list(): Promise<readonly IdpSummary[]> {
-    return this.client.queryIdps.all(
-      {},
-      {
-        project_id: this.projectId,
-      },
-    );
+    return this.client.queryIdps.all(this.projectId, {});
   }
 
   /**

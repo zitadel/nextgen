@@ -37,9 +37,9 @@ import (
 // there is no outer row here to correlate to. The shared piece is the edge match
 // itself, which is where the home-project rule lives.
 //
-// No relation filter on any arm: any project-scoped grant makes the project
-// reachable for whoever holds it, the owning-team grant (relation 'team')
-// included.
+// A project-scoped grant of any role makes the project reachable for whoever
+// holds it. The project's team (relation 'team') is not one: membership of
+// it gives nothing (ADR 099 §2), a role on it does (fourth arm).
 func WriteAuthorizedProjectIDs(w ArgWriter, env Env, homeProjectID, userID string) {
 	writeActiveProjectGrant(w, env)
 	writeDirectPrincipal(w, "a", domain.AuthzPrincipalTypeUser.String(), userID)
@@ -52,6 +52,7 @@ UNION ALL
 
 	writeActiveProjectGrant(w, env)
 	w.WriteString(`a.principal_type = 'team'
+          AND a.relation <> 'team'
           AND a.principal_id IN (
         SELECT e.set_id
         FROM `)
@@ -65,6 +66,62 @@ UNION ALL
 `)
 
 	writeAuthorizedProjectIDsTTU(w, env, homeProjectID, userID)
+	w.WriteString(`
+UNION ALL
+`)
+	writeAuthorizedProjectIDsTeamRoles(w, env, homeProjectID, userID)
+}
+
+// writeAuthorizedProjectIDsTeamRoles is the fourth arm: a role on a team
+// (ADR 099 §1), held in the team's own project (the home project), that
+// closes to the source relation of a tuple-to-userset edge borrowing from the
+// project's team (project.team). It is the arm writeTeamRoleExists answers
+// for CheckAuthz, walked from the user's assignment to the projects.
+func writeAuthorizedProjectIDsTeamRoles(w ArgWriter, env Env, homeProjectID, userID string) {
+	w.WriteString(`SELECT ts.project_id
+        FROM `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` tr
+        JOIN `)
+	writeTable(w, env, "authz_relation_closure")
+	w.WriteString(` c
+          ON  c.catalog_id       = tr.catalog_id
+          AND c.from_object_type = tr.object_type
+          AND c.from_relation    = tr.relation
+        JOIN `)
+	writeTable(w, env, "authz_expression_edges")
+	w.WriteString(` edge
+          ON  edge.catalog_id         = tr.catalog_id
+          AND edge.kind               = 'tuple_to_userset'
+          AND edge.object_type        = 'project'
+          AND edge.source_object_type = c.to_object_type
+          AND edge.source_relation    = c.to_relation
+        JOIN `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` ts
+          ON  ts.catalog_id     = tr.catalog_id
+          AND ts.object_type    = edge.tupleset_object_type
+          AND ts.relation       = edge.tupleset_relation
+          AND ts.principal_type = 'team'
+          AND ts.principal_id   = tr.scope_team_id
+          AND ts.revoked_at IS NULL
+          AND `)
+	writeExpiresActive(w, env, "ts")
+	w.WriteString(`
+        WHERE tr.catalog_id = (`)
+	WriteActiveSystemCatalogID(w, env)
+	w.WriteString(`)
+          AND tr.project_id = `)
+	w.WriteArg(homeProjectID)
+	w.WriteString(`
+          AND tr.object_type = 'team'
+          AND tr.scope_kind = 'team'
+          AND tr.revoked_at IS NULL
+          AND `)
+	writeExpiresActive(w, env, "tr")
+	w.WriteString(`
+          AND `)
+	writeDirectPrincipal(w, "tr", domain.AuthzPrincipalTypeUser.String(), userID)
 }
 
 // writeAuthorizedProjectIDsTTU is the third arm: the bounded tuple-to-userset

@@ -17,7 +17,7 @@ The Qwik Router SDK (`@zitadel/sdk-qwik-router`) is an `onRequest` plugin, a Qwi
 ## Prerequisites
 
 - Node.js 24 or newer. Run `node --version` to check.
-- Qwik 2 (`@qwik.dev/core` and `@qwik.dev/router` `^2.0.0-beta.45`).
+- Qwik 2 (`@qwik.dev/core` and `@qwik.dev/router` `^2.0.0-rc.6`).
 - A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:5173 --public-prefix PUBLIC_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
 - The URL, project ID and project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and `PUBLIC_ZITADEL_PROJECT_ID`.
 
@@ -82,7 +82,7 @@ export default component$(() => (
 
 ## Read the signed-in user's data on the server
 
-`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()`, `teams()` and `projects()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that the plugin verified. A method rejects when Zitadel refuses the read or cannot be reached.
+`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()` and `teams()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that the plugin verified. A method rejects when Zitadel refuses the read or cannot be reached.
 
 ```ts
 import { routeLoader$ } from "@qwik.dev/router";
@@ -121,7 +121,31 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyPasswordState`](/docs/sdks/qwik-router/hooks/use-my-password-state) reads the password state of the signed-in user.
 - [`useMyAccessTokens`](/docs/sdks/qwik-router/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/qwik-router/hooks/use-my-teams) reads the teams the signed-in user belongs to.
-- [`useMyProjects`](/docs/sdks/qwik-router/hooks/use-my-projects) reads the projects the signed-in user can act on.
+
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, the framework rejects the proxy path `/__nextgen`, because it lies outside the base. Serve the proxy under the base instead: set `proxyPath` to `/base/__nextgen` in the request handler and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `postSignInUrl` and `postSignOutUrl`. The two `proxyPath` values must match.
+
+Without a base path:
+
+```ts
+createZitadelOnRequest({
+  protectedRoutes: ["/admin"],
+  loginPath: "/login",
+});
+```
+
+Under `/base`:
+
+```ts
+createZitadelOnRequest({
+  proxyPath: "/base/__nextgen",
+  protectedRoutes: ["/base/admin"],
+  loginPath: "/base/login",
+});
+
+configureZitadel({ projectId: "<project id>", proxyPath: "/base/__nextgen" });
+```
 
 The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
 

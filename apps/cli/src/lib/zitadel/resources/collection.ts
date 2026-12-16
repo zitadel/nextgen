@@ -241,7 +241,7 @@ export abstract class PinnedCollection<T extends Pinned> extends Collection<T> {
       throw new ConflictError(
         `${new Intl.ListFormat("en", { type: "conjunction" }).format(paths)} both hold ${handle}`,
         {
-          hint: "Remove or fix all but one of them, then run the command again.",
+          reason: "duplicate-handle",
           details: { handle, paths },
         },
       );

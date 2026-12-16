@@ -1,5 +1,6 @@
 post:
   operationId: lookupInvitation
+  x-zitadel-availability: platform
   x-zitadel-self: true
   x-zitadel-read-only: true
   summary: Look up an invitation by token
@@ -15,14 +16,14 @@ post:
     or finished token answers the same opaque `404`. Authenticate as a
     platform-project user: with their session cookie (`sessionCookie`), or
     with a token issued for them or one of their personal access tokens, with
-    the `grant.read` scope. A project secret names no person and is never
+    the `role_assignment.read` scope. A project secret names no person and is never
     taken. Lookup is a read: same-origin cookie requests need no
     `X-Zitadel-CSRF` token (accept and reject still do).
   tags:
     - Invitations
   security:
     - oauth2:
-        - grant.read
+        - role_assignment.read
     - sessionCookie: []
   requestBody:
     required: true
@@ -38,22 +39,25 @@ post:
           schema:
             $ref: invitation-lookup-response.yaml
     '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
       description: The request body was not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/lookupInvitation-not-found.yaml
       description: Unknown or finished invitation token.
+    '403':
+      $ref: errors/lookupInvitation-forbidden.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: lookupInvitation-error-response.yaml

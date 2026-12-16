@@ -1,12 +1,10 @@
 export { AdminSession } from "./admin-session";
 export {
   DockerUnavailableError,
-  NoFreePortError,
   PortInUseError,
-  ServerStartError,
-  ServerStopError,
 } from "./local/internal/lifecycle";
 export { LocalServerError } from "./local";
+export { ServerUrlError } from "./url-error";
 export type { LocalServerErrorKind } from "./local";
 export { DestroyPermit } from "./local/destroy-permit";
 

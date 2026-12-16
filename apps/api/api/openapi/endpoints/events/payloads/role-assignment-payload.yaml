@@ -1,0 +1,21 @@
+title: RoleAssignmentPayload
+type: object
+description: Payload for `role_assignment.created` and `role_assignment.deleted` events.
+properties:
+  principal_type:
+    type: string
+  principal_id:
+    type: string
+  role:
+    type: string
+  resource:
+    type: string
+    description: |
+      The type of object the role is on, such as `project`, `team` or
+      `platform` for the built-in roles, or an object type of the project's
+      own role catalog. Absent on events recorded before it was added.
+  team_id:
+    type: string
+    description: |
+      The team the role is limited to: a role on a team, or a project role
+      held through that team. Absent when the role is not limited to a team.

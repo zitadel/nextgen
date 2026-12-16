@@ -126,7 +126,7 @@ func (f idpFixture) queryOK(t *testing.T, req *api.QueryIdpsRequest) *api.QueryI
 func (f idpFixture) postRaw(t *testing.T, body string) (int, api.ErrorDetails) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/idps?project_id="+url.QueryEscape(f.project.ID),
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(f.project.ID)+"/idps",
 		strings.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -202,8 +202,8 @@ func TestCreateIdp(t *testing.T) {
 		changed.SubjectClaim = api.NewOptString("oid")
 
 		resp := f.put(t, changed)
-		require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.PublishIdpBadRequest)
+		require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.ErrorDetails)
 		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionFieldImmutable(nil).Code), body.Code)
 		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
 
@@ -291,8 +291,8 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	for name, slug := range map[string]string{"create": "fresh", "revise": existing.Slug} {
 		t.Run(name, func(t *testing.T) {
 			resp := f.put(t, partial(slug))
-			require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.PublishIdpBadRequest)
+			require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+			body := resp.(*api.ErrorDetails)
 			assert.Equal(t, api.ErrorCode(domain.ErrIDPEndpointsPartial(nil).Code), body.Code)
 			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(body.Details.Value["details"]))
 		})
@@ -443,28 +443,26 @@ func TestIdpAccess(t *testing.T) {
 	owner := newIdpFixture(t)
 	connection := owner.create(t, helpers.OIDCConnection("google"))
 
-	t.Run("a caller without access to the project gets 404 everywhere", func(t *testing.T) {
+	t.Run("another project's secret on the project's path is refused before any lookup", func(t *testing.T) {
 		outsider := newIdpFixture(t)
 		// The outsider's own secret, pointed at the owner's project.
 		outsider.project = owner.project
 
-		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, outsider.put(t, helpers.OIDCConnection("intruder")), notFound)
-		assertAuthzError(t, outsider.get(t, connection.ID), notFound)
-		assertAuthzError(t, outsider.getRevision(t, connection.RevisionID), notFound)
-		assertAuthzError(t, outsider.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
-		assertAuthzError(t, outsider.query(t, &api.QueryIdpsRequest{}), notFound)
+		assertProjectMismatch(t, outsider.put(t, helpers.OIDCConnection("intruder")))
+		assertProjectMismatch(t, outsider.get(t, connection.ID))
+		assertProjectMismatch(t, outsider.getRevision(t, connection.RevisionID))
+		assertProjectMismatch(t, outsider.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}))
+		assertProjectMismatch(t, outsider.query(t, &api.QueryIdpsRequest{}))
 	})
 
-	t.Run("the owner's secret naming another project gets 404", func(t *testing.T) {
-		// The secret may read the connection, but the route is scoped to the
-		// project the caller names, and the connection is not in it.
+	t.Run("the owner's secret naming another project is refused", func(t *testing.T) {
+		// The secret may read the connection, but the path names another
+		// project, which the secret is not for.
 		named := owner
 		named.project = newIdpFixture(t).project
 
-		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, named.get(t, connection.ID), notFound)
-		assertAuthzError(t, named.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
+		assertProjectMismatch(t, named.get(t, connection.ID))
+		assertProjectMismatch(t, named.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}))
 	})
 
 	t.Run("a viewer reads but cannot write", func(t *testing.T) {
@@ -477,7 +475,7 @@ func TestIdpAccess(t *testing.T) {
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
 		require.IsType(t, &api.PublishIdpForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), denied.(*api.PublishIdpForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishIdpForbidden).Type))
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {

@@ -33,7 +33,7 @@ change needs a changeset, and the whole train versions together.
   `./components` entry (kind `widgets`); never remove, narrow or "deduplicate" it
   ([why](../docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk)).
 - **Re-export widgets by name, never `export *`;** TanStack Start wraps the
-  three components so they mount in the browser only.
+  three widgets so they mount in the browser only.
 - **Keep the UI SDK a runtime `dependency` of its framework SDK,** built first,
   and out of `./server` and `./client`, which load on edge runtimes.
 - **Change `./components` in the same change** that adds or removes a widget name
@@ -162,11 +162,18 @@ shared cases once" above).
   and README. Every other widget SDK carries the early-event case in `sdk-core`'s contract spec,
   and `LAZY_CALLBACK_SDKS` there names the exception.
 
+- **Render `ZitadelSignedIn`/`ZitadelSignedOut` children bare,** with no wrapper element and no
+  CSS hiding: a wrapper breaks tables and lists, and hidden widgets still run.
+- **Keep Qwik's session components plain functions that return their children,** never a
+  `component$`; the reason is on `SessionContent` in `sdk-qwik/src/index.tsx`.
+
 ### Naming hooks and reads
 
 A browser hook inside a component is `use<Resource>` in React, Vue, Qwik, Solid and Svelte,
 and `inject<Resource>` in Angular, with the same resource word everywhere.
 
+- Reading state is a hook; doing something is a plain function (`signIn`, `signOut`), defined once in
+  `sdk-core/session` and re-exported by every UI SDK and widget entry. Never add a hook for an action.
 - Outside a component, browser code uses `sessionStore` or `userStore`, which every
   UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
 - A server read runs only on the server: the session read is `getAuth`, and the

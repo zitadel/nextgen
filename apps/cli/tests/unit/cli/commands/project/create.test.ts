@@ -66,7 +66,7 @@ function aServerCreatingProjects(
         { status: 201 },
       );
     }),
-    http.post("*/api/v1/policies/evaluate", () => {
+    http.post("*/api/v1/projects/:projectId/policies/evaluate", () => {
       return refusesSignupPolicy
         ? HttpResponse.json(
             { code: "req.invalid", message: "the request is invalid" },
@@ -225,19 +225,19 @@ function hostingThePlatform(server: SetupServer): void {
 function signingInTheAdmin(server: SetupServer, { failing = false } = {}): void {
   const base = LOCAL_SERVER_IPV4;
   server.use(
-    http.post(`${base}/api/v1/auth_attempts`, () => {
+    http.post(`${base}/api/v1/platform/auth_attempts`, () => {
       return HttpResponse.json({ attempt_id: "att_1" }, { status: 201 });
     }),
-    http.post(`${base}/api/v1/auth_attempts/:attempt/challenges`, () => {
+    http.post(`${base}/api/v1/platform/auth_attempts/:attempt/challenges`, () => {
       return HttpResponse.json({ challenge_id: "ch_1" }, { status: 201 });
     }),
-    http.post(`${base}/api/v1/auth_attempts/:attempt/challenges/:challenge/verify`, () => {
+    http.post(`${base}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`, () => {
       return HttpResponse.json({ attempt_id: "att_1" });
     }),
-    http.post(`${base}/api/v1/auth_attempts/:attempt/handoff`, () => {
+    http.post(`${base}/api/v1/platform/auth_attempts/:attempt/handoff`, () => {
       return HttpResponse.json({ handoff_token: "handoff_1" });
     }),
-    http.post(`${base}/api/v1/sessions/exchange`, () => {
+    http.post(`${base}/api/v1/platform/sessions/exchange`, () => {
       return new HttpResponse(null, {
         headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },
       });
@@ -247,7 +247,7 @@ function signingInTheAdmin(server: SetupServer, { failing = false } = {}): void 
         ? HttpResponse.json({ code: "internal", message: "claim unavailable" }, { status: 500 })
         : HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
     }),
-    http.get(`${base}/api/v1/sessions/me/csrf`, () => {
+    http.get(`${base}/api/v1/platform/sessions/me/csrf`, () => {
       return HttpResponse.json({ csrf_token: "csrf_admin" });
     }),
     http.post(`${base}/api/v1/projects/:projectId/claim/complete`, ({ request }) => {

@@ -277,7 +277,7 @@ func TestRequestEventMiddleware_CarriesTheAuthorizationMark(t *testing.T) {
 			ac.ProjectID = "proj_platform"
 		}
 		MarkAuthorization(r.Context(), domain.EventAuthorizationMetadata{
-			Path:               domain.EventAuthorizationPathPlatformOperator,
+			Path:               domain.EventAuthorizationPathPlatformAdmin,
 			ActorHomeProjectID: "proj_platform",
 		})
 		w.WriteHeader(http.StatusOK)
@@ -295,7 +295,7 @@ func TestRequestEventMiddleware_CarriesTheAuthorizationMark(t *testing.T) {
 	require.NoError(t, json.Unmarshal(ins.events[0].Metadata, &meta))
 	require.NotNil(t, meta.Client)
 	require.NotNil(t, meta.Authorization)
-	assert.Equal(t, domain.EventAuthorizationPathPlatformOperator, meta.Authorization.Path)
+	assert.Equal(t, domain.EventAuthorizationPathPlatformAdmin, meta.Authorization.Path)
 	assert.Equal(t, "proj_platform", meta.Authorization.ActorHomeProjectID)
 }
 

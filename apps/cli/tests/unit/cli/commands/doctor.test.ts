@@ -1189,6 +1189,47 @@ describe("advisoryForWarnings", () => {
   });
 });
 
+describe("failureAdvice when a failed check carries a hint", () => {
+  const SUGGEST = aSuggest({}, "1.0.0");
+  const hinted = {
+    name: "schema",
+    status: "fail" as const,
+    message: "human-user.json cannot be read (EACCES)",
+    code: "E_AUTH" as const,
+    hint: "Check that the file is readable, then run the command again.",
+  };
+  const rerun = Spelling.at("1.0.0").command("doctor");
+  const repair = Spelling.at("1.0.0").command("doctor --fix");
+
+  it.each([
+    ["no other check failed", [], [rerun]],
+    [
+      "a project check with no hint also failed",
+      [{ name: "gitignore", status: "fail" as const, message: ".gitignore was not found" }],
+      [repair, rerun],
+    ],
+    [
+      "the environment check also failed",
+      [{ name: "environment", status: "fail" as const, message: "not reachable" }],
+      [rerun],
+    ],
+  ])("suggests the right commands when %s", (_situation, others, expected) => {
+    const advice = failureAdvice(
+      [...others, hinted],
+      "image",
+      8080,
+      SUGGEST,
+      aSuggestWords(),
+      againIn(SUGGEST),
+    );
+
+    expect(advice).toEqual({
+      hint: hinted.hint,
+      nextCommands: expected,
+    });
+  });
+});
+
 describe("failureAdvice for a runtime found in a parent directory", () => {
   const SUGGEST = aSuggest({}, "1.0.0");
   const SUGGEST_WORDS = aSuggestWords();

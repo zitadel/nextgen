@@ -1,4 +1,4 @@
-import { apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { InvNotFoundError, InvPermissionDeniedError } from "@zitadel/api/generated/errors";
 
 import { trackEvent } from "@/addon/analytics";
 import { api } from "@/api/zitadel";
@@ -27,25 +27,21 @@ export type InvitationsRead =
   | { error: string };
 
 /**
- * The server's refusals of the list for anyone who is not an admin of the
- * project: `inv.permission_denied` for a role that is too weak, and
- * `inv.not_found` where the caller's access does not reach the project's
- * invitations at all (a narrower grant). A list names no invitation, so its
- * `not_found` can mean nothing else.
- */
-const LIST_DENIED = new Set(["inv.permission_denied", "inv.not_found"]);
-
-/**
  * The page's first read, with a failure as a value: the Members tab stays
  * readable beside it. The effective permissions are not readable yet (console
  * ADR 0004 §5), so the refusal of this read is what says the viewer is no
- * admin.
+ * admin: `inv.permission_denied` for a role that is too weak, and
+ * `inv.not_found` where the caller's access does not reach the project's
+ * invitations at all (a narrower grant). A list names no invitation, so its
+ * `not_found` can mean nothing else.
  */
 export async function readInvitationsForPage(projectId: string): Promise<InvitationsRead> {
   try {
     return await readInvitations(projectId);
   } catch (cause) {
-    if (LIST_DENIED.has(apiErrorCode(cause) ?? "")) return { denied: true };
+    if (cause instanceof InvPermissionDeniedError || cause instanceof InvNotFoundError) {
+      return { denied: true };
+    }
     return { error: describeError(cause, "The invitations could not be read.") };
   }
 }
@@ -65,8 +61,7 @@ export async function readInvitations(
   projectId: string,
   pageToken?: string,
 ): Promise<{ invitations: Invitation[]; nextPageToken?: string }> {
-  const page = await api.listInvitations({
-    project_id: projectId,
+  const page = await api.listInvitations(projectId, {
     limit: LIST_PAGE_SIZE,
     status: LISTED,
     expand: ["inviter"],
@@ -83,28 +78,25 @@ export async function readInvitations(
 export async function createProjectInvitation(
   projectId: string,
   invitation: {
-    relation: ProjectRelation;
+    role: ProjectRelation;
     /** Who the link is for, as a note to the administrators. */
     name?: string;
     /** The invitation this one replaces. */
     replaces?: string;
   },
 ): Promise<CreatedInvitation> {
-  const { relation, name, replaces } = invitation;
-  const created = await api.createInvitation(
-    {
-      type: "project_member",
-      project_member: { relation },
-      ...(name ? { metadata: { name } } : {}),
-      ...(replaces ? { replaces_invitation_id: replaces } : {}),
-    },
-    { project_id: projectId },
-  );
+  const { role, name, replaces } = invitation;
+  const created = await api.createInvitation(projectId, {
+    type: "project_member",
+    project_member: { role },
+    ...(name ? { metadata: { name } } : {}),
+    ...(replaces ? { replaces_invitation_id: replaces } : {}),
+  });
   trackEvent("invitation_created", {
     role: analyticsRole(created),
     invitation_journey_id: created.journey_id,
   });
-  return { relation, link: created.link };
+  return { role, link: created.link };
 }
 
 /**

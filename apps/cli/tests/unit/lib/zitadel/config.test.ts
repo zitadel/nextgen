@@ -854,7 +854,8 @@ describe("ZitadelConfig.scaffold", () => {
 
       expect(error).toBeInstanceOf(ConflictError);
       expect(error).toMatchObject({
-        hint: expect.stringContaining("Choose another slug for this connection"),
+        reason: "slug-taken",
+        details: { file: ".zitadel/idps/acme.json", slug: "acme" },
       });
     });
   });

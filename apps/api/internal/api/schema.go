@@ -50,7 +50,7 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 }
 
 func (h *Handler) GetSchema(ctx context.Context, params api.GetSchemaParams) (api.GetSchemaRes, error) {
-	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID.Value), params.SchemaID, schemaAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.SchemaID, schemaAccess, opRead)
 	if err != nil {
 		return nil, err
 	}

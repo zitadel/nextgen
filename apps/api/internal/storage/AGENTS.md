@@ -11,6 +11,11 @@ the one-database rule `stmttest` runs under.
   not a production peer to PostgreSQL.
 - Dialects (pool, migrations, statements) live under `dialect/`. `testdb`
   brings up Postgres for integration tests (testcontainers or an env DSN).
+- A Postgres migration runs while the previous server still serves: add a
+  new file, never edit one on main; expand only, and mark a contract step
+  `-- contract: unused since <commit> <why>`
+  ([rules](../../../../deploy/cloud/release/README.md#migrations); CI runs
+  `scripts/check-migrations.mjs`).
 - List a new package with `postgres_integration` or `sqlite_integration` tests
   in `test:postgres` or `test:sqlite`; `TestDatabaseLanesListEveryTaggedPackage` fails otherwise.
 
@@ -43,8 +48,9 @@ built with, a pool client or an open transaction.
 - A single SQL string, even a CTE or upsert touching many tables, is already
   atomic: do not wrap it.
 - Never call `pool.Transaction` from a statement. `withTransaction` opens a
-  transaction or joins the outer one (a Postgres savepoint); `pool.Transaction`
-  would take another Postgres connection.
+  transaction or joins the outer one; `pool.Transaction` would take another
+  Postgres connection. Use Postgres' `withSavepoint` only where a caller
+  catches a failed statement and keeps using the outer transaction.
 - Inside a transaction callback, keep the cause in the chain:
   `fmt.Errorf("...: %w", err)`, `fmt.Errorf("%w: %w", sentinel, err)`, or
   `domain.Err…(err)` / `.WithParent(err)`. `%v`, or a bare `domain.Err…()`

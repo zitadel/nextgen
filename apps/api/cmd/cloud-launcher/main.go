@@ -54,9 +54,18 @@
 // scripts/run-cloud.mjs) has no build step, so it seeds when it starts, and
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
+// Off Vercel, NEXTGEN_ENV (preview or production) names the deployment
+// instead of VERCEL_ENV, and the launcher runs in a long-lived container
+// (Cloud Run): the image's start script runs `launcher migrate` and
+// `launcher seed` before the server, the server embeds the console at
+// /console, and without CRON_SECRET the server purges and drains its jobs
+// itself while the container runs. Any NEXTGEN_ENV other than preview gets
+// production's rules. Such a deployment names its own URL
+// (NEXTGEN_SERVER_PUBLIC_BASE, NEXTGEN_SERVER_CONSOLE_ORIGINS).
+//
 // `launcher drop-preview` removes preview databases from the preview cluster:
-// a merged branch's, or every one no deployment stamped for a while
-// (.github/workflows/preview-cleanup.yml).
+// a closed pull request's branch's, or every one no deployment stamped for a
+// while (.github/workflows/preview-cleanup.yml).
 package main
 
 import (
@@ -185,7 +194,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if deploymentEnv() != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -211,7 +220,7 @@ func runMigrate(extra []string) error {
 // would otherwise each store the platform's schema and deploy a release of
 // their own. A local run has no build step and seeds when it starts.
 func runSeed() error {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
 		return nil
@@ -294,18 +303,23 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 	return append([]string{"seed", "--config", r.configPath}, admin...), cleanup, nil
 }
 
-const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> | [--] <branch>...)"
+const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> [--open-branches <file> --closed-idle-days <m>] | [--] <branch>...)"
 
 // runDropPreview drops preview databases for
 // .github/workflows/preview-cleanup.yml: each named branch's, once its pull
-// request has merged, or with --idle-days every one whose stamp is older than
-// that. It connects through the URL a preview build migrates through and
+// request has closed, or with --idle-days every one whose stamp is older than
+// that. With --open-branches, a file naming the head branch of every open
+// pull request one per line, a database whose branch is not named there
+// goes after --closed-idle-days instead: its pull request closed, or it never
+// had one. It connects through the URL a preview build migrates through and
 // computes a branch's name as the build does, so the two never disagree. It
 // only ever drops a preview_* database, which the production cluster has
 // none of. --dry-run lists what it would drop instead.
 func runDropPreview(args []string) error {
 	flags := flag.NewFlagSet("drop-preview", flag.ContinueOnError)
 	idleDays := flags.Int("idle-days", 0, "drop every preview database no deployment stamped for this many days")
+	openBranchesFile := flags.String("open-branches", "", "file naming the head branch of each open pull request, one per line")
+	closedIdleDays := flags.Int("closed-idle-days", 0, "with --open-branches: drop a database of a branch not named there after this many days")
 	dryRun := flags.Bool("dry-run", false, "list what would be dropped and drop nothing")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("%w; %s", err, dropPreviewUsage)
@@ -314,31 +328,23 @@ func runDropPreview(args []string) error {
 	if *idleDays < 0 || (*idleDays > 0) == (len(refs) > 0) {
 		return errors.New(dropPreviewUsage)
 	}
+	if (*openBranchesFile != "") != (*closedIdleDays != 0) || *closedIdleDays < 0 || *closedIdleDays > *idleDays {
+		return fmt.Errorf("--open-branches and --closed-idle-days go together, with an idle sweep, and closed branches wait no longer than open ones; %s", dropPreviewUsage)
+	}
+	var openBranches map[string]bool
+	if *openBranchesFile != "" {
+		var err error
+		if openBranches, err = readOpenBranches(*openBranchesFile); err != nil {
+			return err
+		}
+	}
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if dsn == "" {
 		return fmt.Errorf("%s must name the preview cluster's base database", migratorDatabaseURLVar)
 	}
 
-	var names []string
-	// Zero for named branches, which go whatever their stamp says.
-	var idleBefore time.Time
-	if *idleDays > 0 {
-		databases, err := listDatabases(context.Background(), dsn)
-		if err != nil {
-			return err
-		}
-		idleBefore = time.Now().Add(-time.Duration(*idleDays) * 24 * time.Hour)
-		idle, undated := idlePreviewDatabases(databases, idleBefore)
-		for _, name := range undated {
-			fmt.Fprintf(os.Stderr, "launcher: keeping preview database %s: its stamp says no deployment time\n", name)
-		}
-		for _, db := range idle {
-			fmt.Fprintf(os.Stderr, "launcher: preview database %s of %s last deployed %s\n",
-				db.name, db.branch, db.deployedAt.Format(time.RFC3339))
-			names = append(names, db.name)
-		}
-		fmt.Fprintf(os.Stderr, "launcher: %d of %d preview databases idle for over %d days\n", len(idle), len(databases), *idleDays)
-	} else {
+	if len(refs) > 0 {
+		var names []string
 		for _, ref := range refs {
 			name, err := previewDatabaseName(ref)
 			if err != nil {
@@ -346,16 +352,104 @@ func runDropPreview(args []string) error {
 			}
 			names = append(names, name)
 		}
+		if *dryRun {
+			reportWouldDrop(names)
+			return nil
+		}
+		// Zero cutoff: a closed branch's database goes whatever its stamp says.
+		return dropDatabase(context.Background(), dsn, time.Time{}, names...)
+	}
+
+	databases, err := listDatabases(context.Background(), dsn)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	idleBefore := now.Add(-time.Duration(*idleDays) * 24 * time.Hour)
+	// Each group is dropped against its own cutoff: the drop reads every
+	// stamp again under the lock a deployment holds while it stamps, and
+	// keeps one stamped after this cutoff.
+	type group struct {
+		cutoff time.Time
+		names  []string
+	}
+	groups := []*group{{cutoff: idleBefore}}
+	open, closed := databases, []previewDatabase(nil)
+	if openBranches != nil {
+		open, closed = splitByOpenBranch(databases, openBranches)
+		groups = append(groups, &group{cutoff: now.Add(-time.Duration(*closedIdleDays) * 24 * time.Hour)})
+	}
+	report := func(databases []previewDatabase, g *group, what string, days int) {
+		idle, undated := idlePreviewDatabases(databases, g.cutoff)
+		for _, name := range undated {
+			fmt.Fprintf(os.Stderr, "launcher: keeping preview database %s: its stamp says no deployment time\n", name)
+		}
+		for _, db := range idle {
+			fmt.Fprintf(os.Stderr, "launcher: preview database %s of %s last deployed %s\n",
+				db.name, db.branch, db.deployedAt.Format(time.RFC3339))
+			g.names = append(g.names, db.name)
+		}
+		fmt.Fprintf(os.Stderr, "launcher: %d of %d preview databases %sidle for over %d days\n", len(idle), len(databases), what, days)
+	}
+	if openBranches == nil {
+		report(open, groups[0], "", *idleDays)
+	} else {
+		report(open, groups[0], "of open pull requests ", *idleDays)
+		report(closed, groups[1], "without an open pull request ", *closedIdleDays)
 	}
 	if *dryRun {
-		for _, name := range names {
-			fmt.Fprintf(os.Stderr, "launcher: would drop preview database %s\n", name)
+		for _, g := range groups {
+			reportWouldDrop(g.names)
 		}
 		return nil
 	}
-	// The list above is a snapshot; the drop reads each stamp again under the
-	// lock a deployment holds while it stamps.
-	return dropDatabase(context.Background(), dsn, idleBefore, names...)
+	var errs []error
+	for _, g := range groups {
+		if len(g.names) > 0 {
+			errs = append(errs, dropDatabase(context.Background(), dsn, g.cutoff, g.names...))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func reportWouldDrop(names []string) {
+	for _, name := range names {
+		fmt.Fprintf(os.Stderr, "launcher: would drop preview database %s\n", name)
+	}
+}
+
+// readOpenBranches reads the file --open-branches names. It refuses an empty
+// one: a listing that failed quietly would otherwise count every branch as
+// closed, and the sweep would drop every database after the short wait.
+func readOpenBranches(path string) (map[string]bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read open branches: %w", err)
+	}
+	branches := map[string]bool{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if branch := strings.TrimSpace(line); branch != "" {
+			branches[branch] = true
+		}
+	}
+	if len(branches) == 0 {
+		return nil, fmt.Errorf("%s names no open pull request's branch; refusing to treat every preview database as closed", path)
+	}
+	return branches, nil
+}
+
+// splitByOpenBranch splits databases by whether the branch their stamp names
+// heads an open pull request. One without a readable stamp counts as open:
+// it is never dropped by age anyway.
+func splitByOpenBranch(databases []previewDatabase, openBranches map[string]bool) (open, closed []previewDatabase) {
+	for _, db := range databases {
+		if branch, _, ok := parseStamp(db.stamp); ok && !openBranches[branch] {
+			closed = append(closed, db)
+			continue
+		}
+		open = append(open, db)
+	}
+	return open, closed
 }
 
 // idlePreview is a preview database whose last deployment is older than a
@@ -409,7 +503,31 @@ func productionBranch() string {
 	return "main"
 }
 
-// deployed reports whether the process runs in a Vercel deployment, where a
+// containerEnvVar names the deployment of a launcher that runs in a
+// long-lived container (Cloud Run) rather than as a Vercel function.
+const containerEnvVar = "NEXTGEN_ENV"
+
+// deploymentEnv is the deployment the process runs in: "production",
+// "preview", or "" for a local run. In a container NEXTGEN_ENV names it, and
+// any value but preview means production: a typo must not turn production's
+// guards off. On Vercel it is VERCEL_ENV.
+func deploymentEnv() string {
+	if env := os.Getenv(containerEnvVar); env != "" {
+		if env == "preview" {
+			return env
+		}
+		return "production"
+	}
+	return os.Getenv("VERCEL_ENV")
+}
+
+// inContainer reports whether the launcher runs in a long-lived container
+// (NEXTGEN_ENV is set) rather than as a Vercel function or a local run.
+func inContainer() bool {
+	return os.Getenv(containerEnvVar) != ""
+}
+
+// deployed reports whether the process runs in a deployment, where a
 // missing database URL is a misconfiguration and not a local run that may
 // fall back to the server's SQLite default.
 func deployed(env string) bool {
@@ -450,7 +568,7 @@ func vercelDefaults() error {
 // URL of the deployment's database (deploymentDatabase). A local run migrates
 // whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if deployed(env) {
 		target, preview, err := deploymentDatabase(env)
@@ -506,8 +624,8 @@ type serving struct {
 	database string
 	// admin is the bootstrap admin document, nil when none is configured.
 	admin []byte
-	// adminID is the user id admin names, the deployment's platform operator
-	// unless NEXTGEN_PLATFORM_OPERATORS says otherwise (ADR 075).
+	// adminID is the user id admin names, the deployment's root account
+	// unless NEXTGEN_PLATFORM_ROOT_USER_ID says otherwise (ADR 098).
 	adminID string
 	// cronSecret is what the cron job that runs the audit event purge sends
 	// as its bearer token. Empty in a local run, which keeps the server's own
@@ -581,7 +699,7 @@ func parseServing(env string) (*serving, error) {
 			return nil, fmt.Errorf("BOOTSTRAP_ADMIN_USER_JSON_B64 does not decode to a bootstrap user document: %w", err)
 		}
 		// The server's import refuses a document without one too; refusing it
-		// here keeps the cloud from starting without its platform operator.
+		// here keeps the cloud from starting without its platform admin.
 		if admin.Header.ID == "" {
 			return nil, errors.New("BOOTSTRAP_ADMIN_USER_JSON_B64 names no user id (header.id)")
 		}
@@ -591,8 +709,10 @@ func parseServing(env string) (*serving, error) {
 
 	// Without it a deployment would never purge or drain jobs: the cron jobs
 	// are the only callers, and the server refuses a call without the secret.
+	// A container runs between requests too, so without the secret its
+	// server purges and drains jobs itself.
 	s.cronSecret = os.Getenv("CRON_SECRET")
-	if s.cronSecret == "" && deployed(env) {
+	if s.cronSecret == "" && deployed(env) && !inContainer() {
 		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
@@ -625,7 +745,7 @@ type rendered struct {
 // the environment once they are on disk or parsed, so the server process does
 // not carry them.
 func render() (*rendered, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
 		return nil, err
@@ -668,13 +788,24 @@ func render() (*rendered, error) {
 	// which reuses its connections, so the server never closes an idle one:
 	// an instance wakes from a pause with its idle timer long expired, and a
 	// POST the proxy sent on the connection the server then closed was a 502.
-	for key, value := range map[string]string{
+	shape := map[string]string{
 		"NEXTGEN_SERVER_ADDRESS":           ":" + port,
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":   "false",
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
-	} {
+	}
+	// A container serves the console it embeds, at the path the cloud's
+	// console build is made for, and keeps the server's own request IDs and
+	// idle timeout: no Vercel proxy sits in front of it.
+	if inContainer() {
+		shape = map[string]string{
+			"NEXTGEN_SERVER_ADDRESS":         ":" + port,
+			"NEXTGEN_SERVER_CONSOLE_ENABLED": "true",
+			"NEXTGEN_SERVER_CONSOLE_PATH":    consolePath,
+		}
+	}
+	for key, value := range shape {
 		if err := os.Setenv(key, value); err != nil {
 			return nil, err
 		}
@@ -682,13 +813,21 @@ func render() (*rendered, error) {
 	// Defaults: what makes this deployment a hosted cloud rather than a
 	// self-hosted standalone server. The console signs into the platform
 	// project instead of whichever project was created first.
+	// Cloud Logging reads a container's JSON lines by its own field names:
+	// gcp writes severity and message, and the trace and span a line was
+	// logged in, so a log line links to its trace. Vercel's log view reads
+	// plain JSON.
+	logFormat := "json"
+	if inContainer() {
+		logFormat = "gcp"
+	}
 	for key, value := range map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
-		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
+		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": logFormat,
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
-		// The bootstrap admin administers every project (ADR 075), unless
-		// the deployment names its platform operators itself.
-		"NEXTGEN_PLATFORM_OPERATORS": s.adminID,
+		// The bootstrap admin is the root account: the last-resort platform
+		// admin, which configuration alone manages (ADR 098 §2).
+		"NEXTGEN_PLATFORM_ROOT_USER_ID": s.adminID,
 		// A function runs only while it serves a request, so a request
 		// waits for its audit event to be written: a flush after the
 		// response may run minutes later, or never.
@@ -761,8 +900,18 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if err := vercelDefaults(); err != nil {
-			return nil, err
+		if inContainer() {
+			// Something migrated before this container serves: the start
+			// script on a preview, the release job on staging and
+			// production. A server on a database without its migrations
+			// fails its start, and Cloud Run keeps the previous revision
+			// serving. A Vercel function skips the check: its build
+			// migrated, and a cold start pays for every round trip.
+			args = append(args, "--require-schema")
+		} else {
+			if err := vercelDefaults(); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if r.dsn == "" {

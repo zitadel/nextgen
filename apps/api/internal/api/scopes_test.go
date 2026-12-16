@@ -167,15 +167,15 @@ func TestSecretScopes(t *testing.T) {
 	scopes, err := SecretScopes()
 	require.NoError(t, err)
 	assert.Contains(t, scopes, "application.write", "publishApplication answers with a client secret")
-	assert.Contains(t, scopes, "grant.create", "createInvitation answers with an invitation link")
+	assert.Contains(t, scopes, "role_assignment.create", "createInvitation answers with an invitation link")
 	assert.Contains(t, scopes, "user.set_password", "setUserPassword takes a password")
 	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")
 	assert.NotContains(t, scopes, "user.read")
 }
 
 // An operation that takes a person's token lists auth.scope_insufficient
-// among its errors: the security handler answers it when the token lacks a
-// scope the operation names. gen_openapi_errors cannot see which operations
+// among its errors, under the status the server answers it with: the security
+// handler answers it when the token lacks a scope the operation names. gen_openapi_errors cannot see which operations
 // take one, so every other bearer operation is marked, `x-zitadel-plane: app`
 // or `x-zitadel-secret-only`, and lists none; this ties both to the server's
 // list.
@@ -190,6 +190,7 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 			Responses map[string]struct {
 				Content map[string]struct {
 					Schema struct {
+						Ref   string      `json:"$ref"`
 						OneOf []reference `json:"oneOf"`
 					} `json:"schema"`
 				} `json:"content"`
@@ -204,10 +205,12 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 				OperationID string                `json:"operationId"`
 				Plane       string                `json:"x-zitadel-plane"`
 				SecretOnly  bool                  `json:"x-zitadel-secret-only"`
+				PlatformOf  string                `json:"x-zitadel-platform-of"`
 				Security    []map[string][]string `json:"security"`
 				Responses   map[string]reference  `json:"responses"`
 			}
-			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" {
+			// A /platform twin is served by its project operation.
+			if json.Unmarshal(raw, &operation) != nil || operation.OperationID == "" || operation.PlatformOf != "" {
 				continue
 			}
 			if !slices.ContainsFunc(operation.Security, func(requirement map[string][]string) bool {
@@ -221,11 +224,31 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 			marked := operation.Plane == "app" || operation.SecretOnly
 			assert.NotEqual(t, admitted, marked,
 				"%s: takes a person's token %v, marked app or secret-only %v; exactly one holds", operation.OperationID, admitted, marked)
-			name := strings.TrimPrefix(operation.Responses["default"].Ref, "#/components/responses/")
-			listed := slices.Contains(document.Components.Responses[name].Content["application/json"].Schema.OneOf,
-				reference{Ref: "#/components/schemas/auth-scope_insufficient"})
+			scopeInsufficient := reference{Ref: "#/components/schemas/auth-scope_insufficient"}
+			listed := false
+			for _, response := range operation.Responses {
+				name := strings.TrimPrefix(response.Ref, "#/components/responses/")
+				schema := document.Components.Responses[name].Content["application/json"].Schema
+				if schema.Ref == scopeInsufficient.Ref || slices.Contains(schema.OneOf, scopeInsufficient) {
+					listed = true
+				}
+			}
 			assert.Equal(t, admitted, listed, "%s: takes a person's token %v, lists auth.scope_insufficient %v", operation.OperationID, admitted, listed)
 		}
 	}
 	assert.NotZero(t, checked, "the check reached no operation")
+}
+
+// TestAssertionScopesLeaveOutWhoRunsTheDeployment pins ADR 098 §3: a token
+// issued on an identity assertion reads no platform admins, though a
+// person's token may.
+func TestAssertionScopesLeaveOutWhoRunsTheDeployment(t *testing.T) {
+	t.Parallel()
+	person, err := PersonScopes()
+	require.NoError(t, err)
+	assert.Contains(t, person, "platform.read")
+	asserted, err := AssertionScopes()
+	require.NoError(t, err)
+	assert.NotContains(t, asserted, "platform.read")
+	assert.NotEmpty(t, asserted)
 }
