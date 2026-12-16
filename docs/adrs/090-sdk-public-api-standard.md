@@ -391,7 +391,9 @@ These rules apply to every exported type, interface and class of every SDK,
 | `useState("nextgen-auth")` (Nuxt) and the `nextgenAuth` key of `event.locals`, `event.context` and Qwik's shared map | `"zitadel-auth"` and `zitadelAuth` |
 
 `sdk-angular` gains `getApi` and `getZitadelConfig`, and `sdk-next` gains
-`getZitadelConfig`.
+`getZitadelConfig`. `sdk-angular` also gains `provideZitadel`, the one-place setup that
+registers the project in `ApplicationConfig.providers`, so the project does not need to be
+passed to each widget; it stays a thin wrapper over `configureZitadel`.
 
 ## Consequences
 

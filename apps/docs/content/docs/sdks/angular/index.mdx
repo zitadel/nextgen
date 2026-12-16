@@ -45,28 +45,41 @@ Add the SDK to your app:
 
 ## Wire the SDK into your app
 
-Configure Zitadel once and pass the handle to the standalone component. `./zitadel-project` is the module the script in [Local development](#local-development) writes from `.env.local`:
+Register Zitadel once in `app.config.ts`, then use the standalone components without a project input. `./zitadel-project` is the module the script in [Local development](#local-development) writes from `.env.local`:
+
+```ts
+// app.config.ts
+import { ApplicationConfig } from "@angular/core";
+import { provideRouter } from "@angular/router";
+import { provideZitadel } from "@zitadel/sdk-angular";
+import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
+import { routes } from "./app.routes";
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZitadel({
+      projectId: ZITADEL_PROJECT_ID,
+      publishableKey: ZITADEL_PUBLISHABLE_KEY,
+      proxyPath: "/__nextgen",
+    }),
+    provideRouter(routes),
+  ],
+};
+```
 
 ```ts
 import { Component } from "@angular/core";
-import { ZitadelLogin, configureZitadel } from "@zitadel/sdk-angular";
-import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
-
-const project = configureZitadel({
-  projectId: ZITADEL_PROJECT_ID,
-  publishableKey: ZITADEL_PUBLISHABLE_KEY,
-  proxyPath: "/__nextgen",
-});
+import { ZitadelLogin } from "@zitadel/sdk-angular";
 
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
 })
-export class LoginPage {
-  project = project;
-}
+export class LoginPage {}
 ```
+
+`configureZitadel` still works for the one project of the page. It is write-once: a later call with another project logs a warning and returns the first handle, so use one project per app.
 
 ## Local development
 
@@ -134,8 +147,8 @@ Name it in `angular.json`, under the project's `architect.serve.options`: `"prox
 
 | Prop | Type | Default | Components | Description |
 | --- | --- | --- | --- | --- |
-| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
+| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over the project from `provideZitadel()` and over `projectId` and `proxyPath`. |
+| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | The purpose of the flow. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |
@@ -167,7 +180,7 @@ Each component event reaches the callback input in the last column. The callback
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 ## Standard HTML attributes
@@ -175,7 +188,7 @@ Each component event reaches the callback input in the last column. The callback
 The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes. Put `class`, `style`, `id`, `data-*` or `aria-*` on it, and Angular applies them to the tag, not to the underlying custom element inside it.
 
 ```html
-<zitadel-auth-login [project]="project" class="login" data-testid="login" aria-label="Sign in" />
+<zitadel-auth-login class="login" data-testid="login" aria-label="Sign in" />
 ```
 
 ## Hooks
@@ -215,13 +228,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/base/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/base/" />
 ```
 
 ## Build for production
