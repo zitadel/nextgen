@@ -403,6 +403,23 @@ describe("self-scoped stores on a page, as the signed-in user changes", () => {
     expect(teamReads(requests, 33)).toHaveLength(1);
   });
 
+  onPage("read again when the session's first answer is signed out", async ({ requests }) => {
+    configureZitadel(PROJECT);
+    applySession(null);
+    const store = selfStores.listMyTeams({ limit: 36 });
+    const session = createSessionStore({ config: () => PROJECT, events: new EventTarget() });
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+
+    const stop = followSession(session, () => [store]);
+    await session.settled();
+    await store.settled();
+    unsubscribe();
+    stop();
+
+    expect(teamReads(requests, 36)).toHaveLength(2);
+  });
+
   onPage("read again with a new store once the last subscriber has left", async ({ requests }) => {
     configureZitadel(PROJECT);
     const first = selfStores.listMyTeams({ limit: 34 });

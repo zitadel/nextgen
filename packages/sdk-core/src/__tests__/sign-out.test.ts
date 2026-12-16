@@ -34,12 +34,6 @@ describe("signOut() before configureZitadel()", () => {
     expect(location.href).toBe(PAGE);
   });
 
-  onPage("does not need configureZitadel() when project is given", async () => {
-    await expect(
-      signOut({ project: { projectId: "p1", proxyPath: "http://127.0.0.1:1" } }),
-    ).rejects.toMatchObject({ code: "E_ZITADEL_SIGN_OUT_FAILED" });
-  });
-
   it("rejects without a browser", async () => {
     await expect(signOut()).rejects.toMatchObject({ code: "E_ZITADEL_NO_BROWSER" });
   });

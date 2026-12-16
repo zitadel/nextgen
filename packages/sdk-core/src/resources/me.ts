@@ -264,8 +264,10 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
 /**
  * Makes account stores follow the signed-in user of a session store. When a settled answer names
  * another user than the previous settled answer, signed out to signed in, signed in to signed out,
- * or one user to another, every store that `stores` returns reads again. The session's first settled
- * answer only records the user, because an account store already reads on its own first subscribe,
+ * or one user to another, every store that `stores` returns reads again. A first settled answer that
+ * names a user only records it, because an account store already reads on its own first subscribe. A
+ * first answer of signed out reads again: it can be a sign-out after a session read that failed.
+ * Likewise
  * and an answer that changes only `isRefreshing` or the error names the same user and reads nothing.
  *
  * @param session - The session store to follow.
@@ -286,7 +288,7 @@ export function followSession(
     }
     const previous = seen.user;
     seen.user = user;
-    if (previous === undefined || previous === user) {
+    if (previous === user || (previous === undefined && user !== null)) {
       return;
     }
     for (const store of stores()) {

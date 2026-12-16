@@ -1,5 +1,4 @@
 import { RETURN_PATH_PARAM, safeReturnPath } from "@zitadel/api/runtime/return-path";
-import { isHttpUrl } from "@zitadel/api/runtime/session-end";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -35,12 +34,22 @@ export interface ZitadelSignInOptions {
    * The page of the app that renders `<zitadel-login>`.
    *
    * Set it to the same value as the `loginPath` of the server middleware, if the app has one. A
-   * query string of its own is kept. It must be on the app's own origin. It is used as written, so
+   * query string of its own is kept. It must be a path on the app's own origin. It is used as written, so
    * an app served under a base path includes it, as in `"/app/login"`.
    *
    * @defaultValue "/login"
    */
   loginPath?: string;
+}
+
+/**
+ * The error for an option that is not a path on the app's origin.
+ */
+function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRuntimeError {
+  return new ZitadelRuntimeError(
+    "E_ZITADEL_NAVIGATION_REFUSED",
+    `signIn() refused to navigate: ${option} must be a path on this origin, such as ${example}.`,
+  );
 }
 
 /**
@@ -55,8 +64,8 @@ export interface ZitadelSignInOptions {
  *
  * @param options - Where the login page is, and where to return to afterwards.
  * @throws `ZitadelRuntimeError` with the code `E_ZITADEL_NO_BROWSER` when called on a server, or
- * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` is not an http(s) URL on this origin or `redirectTo` is not a
- * path on this origin. Nothing is navigated then.
+ * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin.
+ * Nothing is navigated then.
  *
  * @example
  * ```ts
@@ -74,25 +83,17 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
     );
   }
 
-  const { loginPath = DEFAULT_LOGIN_PATH, redirectTo } = options;
-  if (
-    !isHttpUrl(loginPath, document.baseURI) ||
-    new URL(loginPath, document.baseURI).origin !== new URL(window.location.href).origin
-  ) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_NAVIGATION_REFUSED",
-      "signIn() refused to navigate: loginPath must be an http or https URL on this origin.",
-    );
+  const page = window.location.href;
+  const loginPath = safeReturnPath(options.loginPath || DEFAULT_LOGIN_PATH, page);
+  if (loginPath === undefined) {
+    throw refused("loginPath", "/login");
   }
 
-  const url = new URL(loginPath, document.baseURI);
-  if (redirectTo !== undefined) {
-    const path = safeReturnPath(redirectTo, window.location.href);
+  const url = new URL(loginPath, page);
+  if (options.redirectTo !== undefined) {
+    const path = safeReturnPath(options.redirectTo, page);
     if (path === undefined) {
-      throw new ZitadelRuntimeError(
-        "E_ZITADEL_NAVIGATION_REFUSED",
-        "signIn() refused to navigate: redirectTo must be a path on this origin, such as /reports.",
-      );
+      throw refused("redirectTo", "/reports");
     }
     url.searchParams.set(RETURN_PATH_PARAM, path);
   }

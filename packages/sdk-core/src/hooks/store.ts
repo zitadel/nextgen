@@ -69,46 +69,6 @@ export interface ZitadelStore<S extends ZitadelStoreSnapshot> {
 }
 
 /**
- * What `signOut()` does to the page's store once the server revoked the session.
- *
- * @internal
- */
-export interface ZitadelStoreControl<S extends ZitadelStoreSnapshot> {
-  /**
-   * Publishes an answer that is already known, without a request. Any read still running is
-   * dropped, so an answer from before the change cannot replace it.
-   *
-   * @param snapshot - The known answer.
-   */
-  readonly answer: (snapshot: S) => void;
-  /**
-   * Keeps the answer the store holds while the page navigates away: any read still running is
-   * dropped and `zitadel-signout` starts none. `refresh()` and `zitadel-session-changed` end it.
-   */
-  readonly hold: () => void;
-}
-
-/**
- * The control of each browser store, kept beside the stores so it is no part of their public shape.
- */
-const controls = new WeakMap<object, ZitadelStoreControl<never>>();
-
-/**
- * Returns the control of a store that {@link createStore} built, or `undefined` for a server store.
- *
- * @typeParam S - The snapshot the store holds.
- * @param store - The store.
- * @returns The store's control.
- *
- * @internal
- */
-export function storeControl<S extends ZitadelStoreSnapshot>(
-  store: object,
-): ZitadelStoreControl<S> | undefined {
-  return controls.get(store) as ZitadelStoreControl<S> | undefined;
-}
-
-/**
  * Where a store reads its project and hears the page's events.
  *
  * A page's store reads `configureZitadel()` and listens on `document`. A test builds a store of its
@@ -355,30 +315,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   /**
    * Whether the store has started listening for the events that change its answer.
    */
-  const lifecycle: { started: boolean; held: boolean } = { started: false, held: false };
-
-  /**
-   * Drops the read still running, so its answer is never published, and wakes its waiters.
-   */
-  function dropRead(): void {
-    reads.generation += 1;
-    reads.replaced.wake();
-    reads.replaced = replacedSignal();
-    reads.current = undefined;
-  }
-
-  /**
-   * Reads again on a session event, except on the sign-out of a page that is navigating away.
-   *
-   * @param event - The session event.
-   */
-  function onSessionEvent(event: Event): void {
-    if (event.type === "zitadel-signout" && lifecycle.held) {
-      return;
-    }
-    lifecycle.held = false;
-    read();
-  }
+  const lifecycle: { started: boolean } = { started: false };
 
   /**
    * Publishes a snapshot to every subscriber, shaped and frozen so no subscriber can change what
@@ -496,7 +433,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     lifecycle.started = true;
     if (readsOnSessionChange) {
       for (const type of sessionEvents) {
-        source.events.addEventListener(type, onSessionEvent);
+        source.events.addEventListener(type, read);
       }
     }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
@@ -511,7 +448,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     if (lifecycle.started) {
       lifecycle.started = false;
       for (const type of sessionEvents) {
-        source.events.removeEventListener(type, onSessionEvent);
+        source.events.removeEventListener(type, read);
       }
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
     }
@@ -550,7 +487,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     return newestAnswer();
   }
 
-  const store: ZitadelStore<S> = {
+  return {
     getSnapshot: () => held(),
     getServerSnapshot: () => definition.loading,
     subscribe: (listener) => {
@@ -561,7 +498,6 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     },
     refresh: () => {
       listenForChanges();
-      lifecycle.held = false;
       read();
       return newestAnswer();
     },
@@ -569,18 +505,4 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       return ensureAnswer();
     },
   };
-  const control: ZitadelStoreControl<S> = {
-    answer: (snapshot) => {
-      listenForChanges();
-      dropRead();
-      reads.awaitingProject = false;
-      publish(snapshot);
-    },
-    hold: () => {
-      lifecycle.held = true;
-      dropRead();
-    },
-  };
-  controls.set(store, control as ZitadelStoreControl<never>);
-  return store;
 }

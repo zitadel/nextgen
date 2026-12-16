@@ -46,6 +46,12 @@ describe("signIn()", () => {
     expect(location.href).toBe("https://app.example.com/login?next=%2Freports%3Ftab%3Dopen");
   });
 
+  onPage("goes to /login when loginPath is empty", ({ location }) => {
+    signIn({ loginPath: "" });
+
+    expect(location.href).toBe("https://app.example.com/login");
+  });
+
   onPage("keeps the query loginPath has of its own", ({ location }) => {
     signIn({ loginPath: "/login?theme=dark", redirectTo: "/reports" });
 
