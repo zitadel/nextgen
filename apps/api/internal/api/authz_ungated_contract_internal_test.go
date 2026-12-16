@@ -69,6 +69,8 @@ var runtimePlaneOperations = []runtimeRow{
 // management paths 404 (seen with a probe on SQLite). Whether self-service
 // should end with the user is undecided.
 var selfServiceOperations = []string{
+	"DeleteMyPasskey",
+	"UpdateMyPasskey",
 	"GetMySession",
 	"GetMySessionCsrfToken",
 	"RevokeMySession",

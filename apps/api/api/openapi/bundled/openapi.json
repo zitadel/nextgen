@@ -906,6 +906,85 @@
         }
       }
     },
+    "/projects/{project_id}/users/{user_id}/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "deleteUserPasskey",
+        "x-zitadel-availability": "both",
+        "x-zitadel-destructive": true,
+        "summary": "Delete a passkey of a user",
+        "description": "Removes one passkey of a user, so it no longer signs them in, for example\nafter a lost device. The `passkey_id` is the one `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no\nproof is needed and the user's last passkey can be removed. A passkey that\ndoes not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends all of the user's sessions and their personal access\ntokens, and deletes the user's auth attempts, so a sign-in verified before\nthe removal cannot be handed off or exchanged after it. It emits\n`auth.factor.passkey.removed` with the caller as the actor, one\n`session.deleted` per ended session, and `auth.token.revoked` for the\ntokens that ended. The browser or password manager still holds its copy of\nthe passkey.\n\nOn the platform project a platform admin removes a person's passkey only\nfrom their own console session, signed in within the last 15 minutes,\nand never with a token: otherwise the call answers\n`auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          },
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "description": "The ID of a passkey: the `id` that `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns.\n",
+            "schema": {
+              "$ref": "#/components/schemas/passkey-id"
+            },
+            "example": "upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteUserPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteUserPasskey-forbidden",
+            "description": "Client does not have the permissions to perform this action."
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteUserPasskey-not-found",
+            "description": "No user, or no passkey of the user, was found for the provided IDs."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/users/{user_id}/passkeys/registrations": {
       "post": {
         "operationId": "createUserPasskeyRegistration",
@@ -1943,6 +2022,161 @@
         }
       }
     },
+    "/projects/{project_id}/users/me/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "deleteMyPasskey",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Remove one of my passkeys",
+        "description": "Removes one passkey from the signed-in user, so it no longer signs them in.\nThe `id` is the one `listMyPasskeys` (`GET /users/me/passkeys`) returns.\n\nA user never removes their only passkey: there is no other passkey to\nverify with, whatever other ways to sign in they have. An administrator\nremoves it (`deleteUserPasskey`). The request answers\n`409 att.unmet_authentication_requirements` and changes nothing.\n\nWith `auth_attempt_id`, the request names an auth attempt on this session\nin which the user verified another of their passkeys, with user\nverification, within the last 15 minutes. The attempt is one that\n`createAuthAttempt` (`POST /auth_attempts`) returned\nfor this session's `session_id`. That call needs a project secret with\n`auth_attempt.write`, so a client that holds only the session cookie leaves\n`auth_attempt_id` out. An attempt that is missing,\nexpired, of another session or user, or that checked the passkey being\nremoved or no passkey at all, answers\n`409 att.unmet_authentication_requirements`. There is no fallback to the\nsign-in of the session.\n\nWithout `auth_attempt_id`, the session must have signed in within the last\n15 minutes, and since the user's current password was set. Otherwise the\nrequest answers `403 user.sign_in_required`: sign in again and retry.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends the user's other sessions, whichever way they signed in,\nand their personal access tokens. Applications the user connected keep\ntheir access. The session of the request stays. It also deletes the user's auth attempts, so a\nsign-in verified before the removal cannot be handed off or exchanged\nafter it. It emits `auth.factor.passkey.removed`, one `session.deleted`\nper ended session, and `auth.token.revoked` for the tokens that ended. The\nbrowser or password manager still holds its copy of the passkey.\n\nWith `project_id`, the passkey is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "name": "auth_attempt_id",
+            "in": "query",
+            "required": false,
+            "description": "The auth attempt on this session that proves the removal with a check\nof another passkey, with user verification.\n",
+            "schema": {
+              "$ref": "#/components/schemas/attempt-id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyPasskey-forbidden",
+            "description": "`user.sign_in_required`: sign in again, then repeat the request. The\n`reason` in the error's details says why: `sign_in_too_old`, the\nsession's last sign-in is longer ago than `max_age_seconds`; or\n`password_set_after_sign_in`, the session signed in before the user's\ncurrent password was set. `user.root_protected`: the user is the root\naccount. Otherwise the session belongs to a different project than\n`project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyPasskey-not-found",
+            "description": "The user has no passkey with this ID.\n"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyPasskey-conflict",
+            "description": "`att.unmet_authentication_requirements`: the passkey is the user's only\none, or the attempt that `auth_attempt_id` names does not prove the\nremoval.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMyPasskey",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "summary": "Rename one of my passkeys",
+        "description": "Changes the name of one of the signed-in user's own passkeys. The `passkey_id`\nis the one `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name\nchanges: the credential, its transports and its last-used time stay as they are.\nThe answer is the renamed passkey, as `listMyPasskeys` shows it.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found` and changes nothing. No recent sign-in is required.\n\nWith `project_id`, the passkey is renamed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nA rename emits `auth.factor.passkey.renamed`, which does not record the\nname. A name with a control character or a bidirectional control, or with no\nvisible character, is refused with `req.invalid`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-passkey-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The renamed passkey.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user-passkey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPasskey-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/users/me/password": {
       "get": {
         "operationId": "getMyPasswordState",
@@ -2036,7 +2270,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's roles at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's roles at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), when one of its owner's passkeys is removed\n(`deleteMyPasskey`, `deleteUserPasskey`), while its owner is not active,\nand when its owner is deleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -15060,6 +15294,83 @@
         "x-zitadel-platform-of": "listUserPasskeys"
       }
     },
+    "/platform/users/{user_id}/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "deletePlatformUserPasskey",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-destructive": true,
+        "summary": "Delete a passkey of a user on the platform",
+        "description": "Removes one passkey of a user, so it no longer signs them in, for example\nafter a lost device. The `passkey_id` is the one `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no\nproof is needed and the user's last passkey can be removed. A passkey that\ndoes not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends all of the user's sessions and their personal access\ntokens, and deletes the user's auth attempts, so a sign-in verified before\nthe removal cannot be handed off or exchanged after it. It emits\n`auth.factor.passkey.removed` with the caller as the actor, one\n`session.deleted` per ended session, and `auth.token.revoked` for the\ntokens that ended. The browser or password manager still holds its copy of\nthe passkey.\n\nOn the platform project a platform admin removes a person's passkey only\nfrom their own console session, signed in within the last 15 minutes,\nand never with a token: otherwise the call answers\n`auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nThe platform's own `deleteUserPasskey`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/user-id"
+          },
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "description": "The ID of a passkey: the `id` that `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns.\n",
+            "schema": {
+              "$ref": "#/components/schemas/passkey-id"
+            },
+            "example": "upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "user.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteUserPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Client was not authorized or the session is anonymous."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteUserPasskey-forbidden",
+            "description": "Client does not have the permissions to perform this action."
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteUserPasskey-not-found",
+            "description": "No user, or no passkey of the user, was found for the provided IDs."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "deleteUserPasskey"
+      }
+    },
     "/platform/users/{user_id}/passkeys/registrations": {
       "post": {
         "operationId": "createPlatformUserPasskeyRegistration",
@@ -16065,6 +16376,157 @@
           }
         },
         "x-zitadel-platform-of": "listMyPasskeys"
+      }
+    },
+    "/platform/users/me/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "deleteMyPlatformPasskey",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Remove one of my passkeys on the platform",
+        "description": "Removes one passkey from the signed-in user, so it no longer signs them in.\nThe `id` is the one `listMyPasskeys` (`GET /users/me/passkeys`) returns.\n\nA user never removes their only passkey: there is no other passkey to\nverify with, whatever other ways to sign in they have. An administrator\nremoves it (`deleteUserPasskey`). The request answers\n`409 att.unmet_authentication_requirements` and changes nothing.\n\nWith `auth_attempt_id`, the request names an auth attempt on this session\nin which the user verified another of their passkeys, with user\nverification, within the last 15 minutes. The attempt is one that\n`createAuthAttempt` (`POST /auth_attempts`) returned\nfor this session's `session_id`. That call needs a project secret with\n`auth_attempt.write`, so a client that holds only the session cookie leaves\n`auth_attempt_id` out. An attempt that is missing,\nexpired, of another session or user, or that checked the passkey being\nremoved or no passkey at all, answers\n`409 att.unmet_authentication_requirements`. There is no fallback to the\nsign-in of the session.\n\nWithout `auth_attempt_id`, the session must have signed in within the last\n15 minutes, and since the user's current password was set. Otherwise the\nrequest answers `403 user.sign_in_required`: sign in again and retry.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends the user's other sessions, whichever way they signed in,\nand their personal access tokens. Applications the user connected keep\ntheir access. The session of the request stays. It also deletes the user's auth attempts, so a\nsign-in verified before the removal cannot be handed off or exchanged\nafter it. It emits `auth.factor.passkey.removed`, one `session.deleted`\nper ended session, and `auth.token.revoked` for the tokens that ended. The\nbrowser or password manager still holds its copy of the passkey.\n\nWith `project_id`, the passkey is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `deleteMyPasskey`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "name": "auth_attempt_id",
+            "in": "query",
+            "required": false,
+            "description": "The auth attempt on this session that proves the removal with a check\nof another passkey, with user verification.\n",
+            "schema": {
+              "$ref": "#/components/schemas/attempt-id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyPasskey-forbidden",
+            "description": "`user.sign_in_required`: sign in again, then repeat the request. The\n`reason` in the error's details says why: `sign_in_too_old`, the\nsession's last sign-in is longer ago than `max_age_seconds`; or\n`password_set_after_sign_in`, the session signed in before the user's\ncurrent password was set. `user.root_protected`: the user is the root\naccount. Otherwise the session belongs to a different project than\n`project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyPasskey-not-found",
+            "description": "The user has no passkey with this ID.\n"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyPasskey-conflict",
+            "description": "`att.unmet_authentication_requirements`: the passkey is the user's only\none, or the attempt that `auth_attempt_id` names does not prove the\nremoval.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "deleteMyPasskey"
+      },
+      "patch": {
+        "operationId": "updateMyPlatformPasskey",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "summary": "Rename one of my passkeys on the platform",
+        "description": "Changes the name of one of the signed-in user's own passkeys. The `passkey_id`\nis the one `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name\nchanges: the credential, its transports and its last-used time stay as they are.\nThe answer is the renamed passkey, as `listMyPasskeys` shows it.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found` and changes nothing. No recent sign-in is required.\n\nWith `project_id`, the passkey is renamed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nA rename emits `auth.factor.passkey.renamed`, which does not record the\nname. A name with a control character or a bidirectional control, or with no\nvisible character, is refused with `req.invalid`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `updateMyPasskey`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-passkey-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The renamed passkey.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user-passkey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPasskey-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "updateMyPasskey"
       }
     },
     "/platform/users/me/password": {
@@ -26088,6 +26550,64 @@
         }
       }
     },
+    "auth.factor.passkey.removed": {
+      "post": {
+        "operationId": "authFactorPasskeyRemoved",
+        "summary": "auth.factor.passkey.removed",
+        "description": "A passkey was removed from a user.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "auth.factor.passkey.renamed": {
+      "post": {
+        "operationId": "authFactorPasskeyRenamed",
+        "summary": "auth.factor.passkey.renamed",
+        "description": "A passkey was renamed by its user.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.password.set": {
       "post": {
         "operationId": "authFactorPasswordSet",
@@ -26324,7 +26844,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password ends their personal access tokens: that event carries\nthe person's `user_id`, no `entity_id`, and a payload with the `reason`,\nthe `type` and the `count` of tokens that ended. Disconnecting one app\nnames it in `client_id`, with the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -27254,7 +27774,7 @@
       "post": {
         "operationId": "sessionDeleted",
         "summary": "session.deleted",
-        "description": "A session ended before it expired: it was revoked, or its user was\ndeleted. The payload's `reason` says which.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A session ended before it expired: it was revoked, through the API or by\nthe removal of a passkey of its user, or its user was deleted. The\npayload's `reason` says which.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -28714,6 +29234,35 @@
           }
         }
       },
+      "user-passkey": {
+        "type": "object",
+        "description": "One of the user's passkeys, without the credential itself.",
+        "required": [
+          "id",
+          "name",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier of the passkey."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the passkey."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the passkey was created."
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the passkey last signed the user in. Registering the\npasskey does not set it, only a later sign-in with it does. Absent until\nthen.\n"
+          }
+        }
+      },
       "list-user-passkeys-response": {
         "type": "object",
         "description": "Response containing the user's passkeys.",
@@ -28724,27 +29273,7 @@
           "passkeys": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "name",
-                "created_at"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "description": "The unique identifier of the passkey."
-                },
-                "name": {
-                  "type": "string",
-                  "description": "The name of the passkey."
-                },
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "The timestamp when the passkey was created."
-                }
-              }
+              "$ref": "#/components/schemas/user-passkey"
             }
           },
           "next_page_token": {
@@ -28759,6 +29288,32 @@
             ]
           }
         }
+      },
+      "passkey-id": {
+        "type": "string",
+        "pattern": "^upk_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be a passkey ID: upk_ followed by letters, digits, _ or -",
+        "example": "upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+      },
+      "user-passkey_not_found": {
+        "description": "The user has no such passkey.\n\nError code: user.passkey_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.passkey_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "begin-user-passkey-registration-request": {
         "type": "object",
@@ -29439,6 +29994,69 @@
             ]
           }
         ]
+      },
+      "attempt-id": {
+        "type": "string",
+        "pattern": "^att_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
+        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
+        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
+      },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "att-unmet_authentication_requirements": {
+        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "update-my-passkey-request": {
+        "type": "object",
+        "description": "The request body for renaming one of the signed-in user's passkeys.",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
+            "example": "Work laptop"
+          }
+        }
       },
       "personal-access-token-id": {
         "type": "string",
@@ -31177,7 +31795,7 @@
           },
           "template": {
             "type": "string",
-            "description": "Template hint for rendering (logo, colors).",
+            "description": "Template hint for rendering (logo, colors). A client's `idp_hint` that\nnames it selects this provider when no other provider on the step\nshares the template.\n",
             "example": "google"
           }
         }
@@ -31362,6 +31980,11 @@
               "$ref": "#/components/schemas/sso-provider"
             },
             "default": []
+          },
+          "sso_hint": {
+            "type": "string",
+            "description": "The `id` of the provider in `sso_providers` the authorization request\nasked to sign in with, so the page can start that sign-in at once,\nwithout waiting for a click. Set when the request carries `idp_hint`\n(Claude sends `idp_hint=claude` when a person chooses Continue with\nClaude on a connector) or `target_flow=chatgpt_siwc` (ChatGPT's\nContinue with ChatGPT), and the step offers a provider whose `id` is\nthat value, or one provider whose `template` is. Present only on the\nresponse that starts the flow, so a page that returns to the flow\noffers the usual choice. The server repeats it on every `createFlow`\nfor the same authorization request, so a custom page follows it once\nitself. The hint proves nothing about the person: the provider's\nsign-in still runs, and the consent step runs whenever the client\nneeds it (always on first use for a client such as Claude or ChatGPT).\n",
+            "example": "claude"
           },
           "challenge": {
             "type": "object",
@@ -32392,26 +33015,6 @@
           }
         ]
       },
-      "att-unmet_authentication_requirements": {
-        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "att.unmet_authentication_requirements"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flow-restart_required": {
         "description": "The flow must be restarted\n\nError code: flow.restart_required\n",
         "allOf": [
@@ -32474,13 +33077,6 @@
             "$ref": "#/components/schemas/session-proof-token"
           }
         }
-      },
-      "attempt-id": {
-        "type": "string",
-        "pattern": "^att_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
-        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
-        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
       },
       "challenge-id": {
         "type": "string",
@@ -35893,7 +36489,7 @@
               "google",
               "okta"
             ],
-            "description": "A hint for rendering the provider (logo, colors). It carries no protocol behavior: behavior comes only from the protocol blocks."
+            "description": "A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as `claude`) name the connection when one connection on the step has this template. It carries no protocol behavior: behavior comes only from the protocol blocks."
           },
           "display_name": {
             "type": "string",
@@ -40706,6 +41302,56 @@
           }
         ]
       },
+      "auth-factor-passkey-removed-event": {
+        "title": "AuthFactorPasskeyRemovedEvent",
+        "description": "An event of type auth.factor.passkey.removed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.removed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
+      "auth-factor-passkey-renamed-event": {
+        "title": "AuthFactorPasskeyRenamedEvent",
+        "description": "An event of type auth.factor.passkey.renamed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.renamed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-password-set-event": {
         "title": "AuthFactorPasswordSetEvent",
         "description": "An event of type auth.factor.password.set, with the shared event fields and its own payload.\n",
@@ -40993,19 +41639,20 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens, except that a session ended by a passkey removal names\n`passkey_removed`. When setting a person's password or removing a passkey\nended their personal access tokens, one event stands for all of them and says\nso. When a refresh grant ended because someone revoked it, `reason` says who.\n",
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
               "password_set",
+              "passkey_removed",
               "apps_disconnected",
               "app_disconnected",
               "admin_revoked",
               "client_revoked",
               "user_deleted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -42682,7 +43329,7 @@
               "revoked",
               "user_deleted"
             ],
-            "description": "Why the session ended. `revoked`: someone revoked it through the API.\n`user_deleted`: its user was deleted.\n"
+            "description": "Why the session ended. `revoked`: someone revoked it through the API, or\nremoved a passkey of its user.\n`user_deleted`: its user was deleted.\n"
           }
         }
       },
@@ -43215,6 +43862,12 @@
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
+          },
+          {
+            "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
           },
           {
@@ -43401,6 +44054,8 @@
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
+            "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
+            "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
@@ -44548,6 +45203,13 @@
           "message": "the user was modified concurrently, retry the request"
         }
       },
+      "user-passkey_not_found": {
+        "summary": "user.passkey_not_found",
+        "value": {
+          "code": "user.passkey_not_found",
+          "message": "The user has no such passkey."
+        }
+      },
       "att-invalid_request": {
         "summary": "att.invalid_request",
         "value": {
@@ -44672,6 +45334,20 @@
         "value": {
           "code": "sess.project_mismatch",
           "message": "The session belongs to a different project."
+        }
+      },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
       "tkn-pat_owner_not_platform": {
@@ -44959,13 +45635,6 @@
         "value": {
           "code": "att.not_completed",
           "message": "The auth attempt must be completed for any further action."
-        }
-      },
-      "att-unmet_authentication_requirements": {
-        "summary": "att.unmet_authentication_requirements",
-        "value": {
-          "code": "att.unmet_authentication_requirements",
-          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
       "flow-restart_required": {
@@ -46636,6 +47305,137 @@
           }
         }
       },
+      "deleteUserPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "user.invalid": "#/components/schemas/user-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteUserPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                },
+                {
+                  "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
+              },
+              "user.permission_denied": {
+                "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "deleteUserPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              },
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
+              }
+            }
+          }
+        }
+      },
       "createUserPasskeyRegistration-bad-request": {
         "description": "Bad Request",
         "content": {
@@ -47790,6 +48590,230 @@
             "examples": {
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
+                }
+              }
+            },
+            "examples": {
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
               }
             }
           }
@@ -58868,6 +59892,16 @@
           "$ref": "#/components/schemas/consent-id"
         },
         "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "passkey-id": {
+        "name": "passkey_id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of a passkey: the `id` that `listMyPasskeys`\n(`GET /users/me/passkeys`) returns.\n",
+        "schema": {
+          "$ref": "#/components/schemas/passkey-id"
+        },
+        "example": "upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },
       "personal-access-token-id": {
         "name": "personal_access_token_id",

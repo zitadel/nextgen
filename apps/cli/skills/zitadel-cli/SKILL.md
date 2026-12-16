@@ -1086,7 +1086,9 @@ than one. `--schema` takes the schema's file name or its `objectType`;
 
 - `auth-method password enable` and `auth-method password disable`
 - `auth-method passkey enable` and `auth-method passkey disable`
-- `auth-method sso enable --provider google` adds a provider. It prompts for
+- `auth-method sso enable --provider google` adds a provider; the catalog
+  also has `claude` (Sign in with Claude) and `chatgpt` (Sign in with
+  ChatGPT, for OpenAI's trial partners). It prompts for
   the client id and secret, or takes `--client-id` with the secret piped on
   stdin when non-interactive. Any other OpenID Connect provider is
   `--provider custom` with `--slug`, `--display-name`, `--issuer` and optionally
@@ -1471,8 +1473,9 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
-  After the person's password is set, their tokens stop working and `create`
-  is refused (`tkn.pat_sign_in_required`) until they sign in again: run
+  After the person's password is set, or one of their passkeys is removed,
+  their tokens stop working. If `create` is then refused
+  (`tkn.pat_sign_in_required`), they have to sign in again: run
   `zitadel login`, then create the replacement tokens.
 - `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.

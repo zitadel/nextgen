@@ -1156,6 +1156,34 @@ func encodeSubmitPlatformFlowStepRequest(
 	return nil
 }
 
+func encodeUpdateMyPasskeyRequest(
+	req *UpdateMyPasskeyRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateMyPlatformPasskeyRequest(
+	req *UpdateMyPasskeyRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeUpdateMyPlatformUserRequest(
 	req *PatchMyUserRequest,
 	r *http.Request,

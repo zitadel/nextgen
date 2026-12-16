@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -49,6 +50,11 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 
 func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID string) (bool, error) {
 	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// A passkey removal deletes the person's attempts in progress, which leaves
+	// the flow as dead as an expired attempt does.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
@@ -57,6 +63,10 @@ func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID stri
 
 func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID string) (bool, error) {
 	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// An error, not false: false skips the consent step.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}

@@ -95,6 +95,18 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		rootProtected(t, status, body)
 	})
 
+	t.Run("it does not rename its own passkeys", func(t *testing.T) {
+		t.Parallel()
+		status, body := reservedCall(t, h, root, http.MethodPatch, "/platform/users/me/passkeys/upk_"+helpers.RandString(10), `{"name":"Laptop"}`)
+		rootProtected(t, status, body)
+	})
+
+	t.Run("it does not remove its own passkeys", func(t *testing.T) {
+		t.Parallel()
+		status, body := reservedCall(t, h, root, http.MethodDelete, "/platform/users/me/passkeys/upk_"+helpers.RandString(10), "")
+		rootProtected(t, status, body)
+	})
+
 	t.Run("it holds a personal access token as any platform user does", func(t *testing.T) {
 		t.Parallel()
 		status, body := reservedCall(t, h, root, http.MethodPost, personalAccessTokens, patBody("root "+helpers.RandString(6), "user.read"))
