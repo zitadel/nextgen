@@ -41,18 +41,15 @@ export function testProject(id: string = TEST_PROJECT_ID) {
  * through the account menu. A spec about the switcher or
  * the guard overrides it with `server.use(...)`.
  *
- * `GET /projects/{id}` is defaulted because user detail's Authentication tab
- * always reads the project for activation-invite copy. The default has no
- * `invitation_login_url`, so specs about a set URL or a failed read still
- * override with `server.use(...)`. The switcher also hits this for a selection
- * the list does not carry (`app-shell`, `branding`).
+ * `GET /projects/{id}` is deliberately not defaulted: a forgotten mock must
+ * fail rather than get made-up data. Specs that open a screen that reads a
+ * project (user detail's Authentication tab, a switcher selection the list
+ * does not carry, project settings) call {@link stubProjectRead} or
+ * `server.use(...)` themselves.
  */
 const shellHandlers = [
   http.get("*/api/v1/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
-  ),
-  http.get("*/api/v1/projects/:projectId", ({ params }) =>
-    HttpResponse.json(testProject(String(params.projectId))),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
@@ -91,9 +88,10 @@ const shellHandlers = [
 export const server = setupServer(...shellHandlers);
 
 /**
- * Re-applies the default `GET /projects/{id}` answer after a spec's
- * `server.use(...)` overrides. Prefer overriding when the test cares about
- * name, origins or `invitation_login_url`.
+ * Answers `GET /projects/{id}` with {@link testProject}. Specs that open a
+ * screen that reads a project (user detail, team member row → user detail,
+ * landing deep-link) call this, or override with `server.use(...)` when they
+ * care about name, origins or `invitation_login_url`.
  */
 export function stubProjectRead() {
   server.use(
