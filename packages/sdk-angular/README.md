@@ -245,7 +245,7 @@ provideRouter(
   routes,
   withNavigationErrorHandler((error) => {
     return new RedirectCommand(
-      inject(Router).createUrlTree(['/unavailable'], { queryParams: { next: error.url } }),
+      inject(Router).createUrlTree(['/unavailable'], { queryParams: { from: error.url } }),
     );
   }),
 );

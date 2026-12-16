@@ -1,12 +1,14 @@
 import { APP_BASE_HREF } from "@angular/common";
-import { Component, type Provider } from "@angular/core";
+import { Component, inject, type Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
   NavigationEnd,
   provideRouter,
+  RedirectCommand,
   Router,
   type Routes,
   withHashLocation,
+  withNavigationErrorHandler,
 } from "@angular/router";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
@@ -14,7 +16,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { createSessionStore, sessionStore } from "@zitadel/sdk-core/session";
 import { HttpResponse, http } from "msw";
 import { commands } from "vitest/browser";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { ZITADEL_SESSION_STORE } from "../../public-api";
 import { signedIn, signedOut } from "../../router/public-api";
@@ -87,6 +89,31 @@ describe("while no read has succeeded", () => {
 
     await expect(visit("/profile")).rejects.toThrow(/could not tell whether a user is signed in/);
     expect(TestBed.inject(Router).url).toBe("/");
+  });
+
+  it("signedIn() leaves the requested URL to a navigation error handler that redirects", async ({
+    worker,
+  }) => {
+    worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(
+          [...ROUTES, { path: "unavailable", component: Page }],
+          withNavigationErrorHandler((error) => {
+            return new RedirectCommand(
+              inject(Router).createUrlTree(["/unavailable"], { queryParams: { from: error.url } }),
+            );
+          }),
+        ),
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl("/profile?tab=keys").catch(() => false);
+
+    await vi.waitFor(() => {
+      expect(router.url).toBe("/unavailable?from=%2Fprofile%3Ftab%3Dkeys");
+    });
   });
 
   it("signedOut() lets the visitor through", async ({ worker }) => {
@@ -187,6 +214,16 @@ describe("with an answer kept from before a failed read", () => {
     await sessionStore().refresh();
 
     await expect(visit("/profile")).rejects.toThrow(/could not tell whether a user is signed in/);
+  });
+
+  it("signedIn() keeps the route open for a visitor who was signed in while the reads keep failing", async ({
+    worker,
+  }) => {
+    await answeredWith(SIGNED_IN);
+    worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
+    await sessionStore().refresh();
+
+    await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
   });
 
   it("signedOut() keeps the page reachable while the reads keep failing", async ({ worker }) => {

@@ -241,8 +241,8 @@ every component that calls it gets the one shared store.
 
 Angular also exports the session and the user as `providedIn: 'root'` services, `ZitadelSessionService` and
 `ZitadelUserService`, because Angular code outside a component reads state through dependency injection, and the `ZITADEL_SESSION_STORE` injection token, which the services, guards and hooks take their store from. They bind
-the same stores, and they share one subscription per store with every `inject*` call made in an environment injection
-context (a route guard, a resolver, a root service). Its route guards `signedIn()` and `signedOut()` are on a second
+the same stores. Every `inject*` call made in one environment injection context (a route guard, a resolver, a root
+service) shares one subscription per store, which ends when that injector is destroyed. Its route guards `signedIn()` and `signedOut()` are on a second
 entry, `./router` (kind `other`), so that `@angular/router` can stay an optional peer.
 
 The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with
