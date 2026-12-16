@@ -2,6 +2,7 @@ import { describeSessionComponents } from "@zitadel/client-sdk-contract/session-
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { applySession } from "@zitadel/api-mock";
 import SessionComponentsHarness from "./SessionComponentsHarness.svelte";
+import SessionReadingHarness from "./SessionReadingHarness.svelte";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -85,6 +86,24 @@ describeSessionComponents({
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(SessionComponentsHarness, { target: host });
+    flushSync();
+    return {
+      root: host,
+      text: () => {
+        flushSync();
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        void unmount(app);
+        host.remove();
+      },
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(SessionReadingHarness, { target: host, props: { read } });
     flushSync();
     return {
       root: host,

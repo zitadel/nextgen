@@ -1,4 +1,4 @@
-import { component$, useSignal, useTask$ } from "@qwik.dev/core";
+import { component$, type NoSerialize, useSignal, useTask$ } from "@qwik.dev/core";
 import { applySession } from "@zitadel/api-mock";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import {
@@ -48,6 +48,28 @@ export const SessionComponentsHarness = component$((props: { beside?: string }) 
     </>
   );
 });
+
+/**
+ * Both session components, each around a function that reads its content through `read`.
+ */
+export const SessionReadingHarness = component$(
+  (props: { read: NoSerialize<(content: string) => string> }) => {
+    return (
+      <>
+        <ZitadelSignedIn>
+          {() => {
+            return props.read?.(SIGNED_IN_CONTENT);
+          }}
+        </ZitadelSignedIn>
+        <ZitadelSignedOut>
+          {() => {
+            return props.read?.(SIGNED_OUT_CONTENT);
+          }}
+        </ZitadelSignedOut>
+      </>
+    );
+  },
+);
 
 /**
  * Signs a user in after the components before it rendered and before their visible tasks run: a

@@ -157,6 +157,30 @@ describeSessionComponents({
       unmount,
     };
   },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { container, unmount } = render(
+      defineComponent(() => {
+        return () => {
+          return [
+            h(ZitadelSignedIn, null, () => {
+              return read(SIGNED_IN_CONTENT);
+            }),
+            h(ZitadelSignedOut, null, () => {
+              return read(SIGNED_OUT_CONTENT);
+            }),
+          ];
+        };
+      }),
+    );
+    return {
+      root: container,
+      text: () => {
+        return container.textContent ?? "";
+      },
+      unmount,
+    };
+  },
 });
 
 describeSharedConfigHelpers(sdk);

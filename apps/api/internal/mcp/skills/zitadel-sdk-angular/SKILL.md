@@ -219,7 +219,7 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   again when the registration stores a configuration for the first time. The
   README has the result fields and the statuses.
 
-- To show UI only to signed-in or only to signed-out visitors, use `*zitadelSignedIn` and `*zitadelSignedOut` (the `ZitadelSignedIn` and `ZitadelSignedOut` directives). They read the same session as `injectSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Make sure that the content also works while no user is signed in, for example with `session?.display`: some frameworks evaluate it even while it is not shown.
+- To show UI only to signed-in or only to signed-out visitors, use `*zitadelSignedIn` and `*zitadelSignedOut` (the `ZitadelSignedIn` and `ZitadelSignedOut` directives). They read the same session as `injectSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `injectUser()` function (it takes no arguments). It is the user view of the
   session: it shares the read of `injectSession`, loads the same way and never

@@ -107,7 +107,45 @@ describeSessionComponents({
       },
     };
   },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const app = await createApplication();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const component = createComponent(ReadingSessionComponents, {
+      environmentInjector: app.injector,
+      hostElement: host,
+    });
+    component.instance.read = read;
+    app.attachView(component.hostView);
+    app.tick();
+    return {
+      root: host,
+      text: () => {
+        app.tick();
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        app.destroy();
+        host.remove();
+      },
+    };
+  },
 });
+
+@Component({
+  selector: "test-session-components-reading",
+  imports: [ZitadelSignedIn, ZitadelSignedOut],
+  template: `<span *zitadelSignedIn>{{ read(signedIn) }}</span
+    ><span *zitadelSignedOut>{{ read(signedOut) }}</span>`,
+})
+class ReadingSessionComponents {
+  read = (content: string): string => {
+    return content;
+  };
+  protected readonly signedIn = SIGNED_IN_CONTENT;
+  protected readonly signedOut = SIGNED_OUT_CONTENT;
+}
 
 /**
  * A host that change detection skips unless something marks it, around content with a binding.

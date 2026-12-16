@@ -591,8 +591,8 @@ ZitadelSession.displayName = "ZitadelSession";
  * pages and data on the server.
  *
  * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
- * page. Make sure that the content also works while no user is signed in, for example with
- * `session?.display`: some frameworks evaluate it even while it is not shown.
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
  *
  * @example
  * ```tsx
@@ -607,8 +607,13 @@ ZitadelSession.displayName = "ZitadelSession";
  * }
  * ```
  */
-export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.ReactElement {
-  return <>{sessionGate(useSession()) === "signed-in" ? children : null}</>;
+export function ZitadelSignedIn({
+  children,
+}: {
+  children?: React.ReactNode | (() => React.ReactNode);
+}): React.ReactElement {
+  const shown = sessionGate(useSession()) === "signed-in";
+  return <>{shown ? (typeof children === "function" ? children() : children) : null}</>;
 }
 
 /**
@@ -622,8 +627,8 @@ export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.Re
  * pages and data on the server.
  *
  * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
- * page. Make sure that the content also works while no user is signed in, for example with
- * `session?.display`: some frameworks evaluate it even while it is not shown.
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
  *
  * @example
  * ```tsx
@@ -638,6 +643,11 @@ export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.Re
  * }
  * ```
  */
-export function ZitadelSignedOut({ children }: React.PropsWithChildren): React.ReactElement {
-  return <>{sessionGate(useSession()) === "signed-out" ? children : null}</>;
+export function ZitadelSignedOut({
+  children,
+}: {
+  children?: React.ReactNode | (() => React.ReactNode);
+}): React.ReactElement {
+  const shown = sessionGate(useSession()) === "signed-out";
+  return <>{shown ? (typeof children === "function" ? children() : children) : null}</>;
 }

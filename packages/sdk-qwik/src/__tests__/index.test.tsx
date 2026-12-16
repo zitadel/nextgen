@@ -8,6 +8,7 @@ import { sessionStore } from "@zitadel/sdk-core/session";
 import { applySession } from "@zitadel/api-mock";
 import {
   SessionChangesWhileMountingHarness,
+  SessionReadingHarness,
   SessionComponentsHarness,
 } from "./session-components-harness";
 import { it } from "@zitadel/api-mock/vitest-browser";
@@ -17,7 +18,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { $, createSignal, render, type Signal } from "@qwik.dev/core";
+import { $, createSignal, render, type Signal, noSerialize } from "@qwik.dev/core";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -144,6 +145,22 @@ describeSessionComponents({
           script.remove();
         }
         return shown.textContent ?? "";
+      },
+      unmount: () => {
+        page.cleanup();
+        host.remove();
+      },
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const page = await render(host, <SessionReadingHarness read={noSerialize(read)} />);
+    return {
+      root: host,
+      text: () => {
+        return host.textContent ?? "";
       },
       unmount: () => {
         page.cleanup();

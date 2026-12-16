@@ -695,13 +695,17 @@ const SessionConnector = component$(
  * The signal has to be read here in the body. Read inside the JSX, Qwik binds it to a node and
  * renders nothing on a resumed page.
  */
-const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?: JSXOutput }) => {
+const SessionContent = (props: {
+  gate: ReturnType<typeof sessionGate>;
+  children?: JSXOutput | (() => JSXOutput);
+}) => {
   // A signal of its own on the server: the module's one would collect subscribers across requests.
   const rendered = isServer ? createSignal<ReturnType<typeof sessionGate>>(null) : pageGate;
   const written = rendered.value;
   // In the browser the store answers, because the signal is stale while no session component is mounted.
   const gate = isServer ? written : sessionGate(sessionStore().getSnapshot());
-  const content = gate === props.gate ? props.children : null;
+  const children = gate === props.gate ? props.children : null;
+  const content = typeof children === "function" ? children() : children;
   return (
     <>
       <SessionConnector rendered={rendered} shown={gate} />
@@ -721,8 +725,8 @@ const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?
  * pages and data on the server.
  *
  * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
- * page. Make sure that the content also works while no user is signed in, for example with
- * `session?.display`: some frameworks evaluate it even while it is not shown.
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
  *
  * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
  * is not shown, and a slotted table row is visible there.
@@ -746,7 +750,7 @@ const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?
  * ));
  * ```
  */
-export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
+export const ZitadelSignedIn = (props: { children?: JSXOutput | (() => JSXOutput) }) => {
   return <SessionContent gate="signed-in">{props.children}</SessionContent>;
 };
 
@@ -761,8 +765,8 @@ export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
  * pages and data on the server.
  *
  * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
- * page. Make sure that the content also works while no user is signed in, for example with
- * `session?.display`: some frameworks evaluate it even while it is not shown.
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
  *
  * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
  * is not shown, and a slotted table row is visible there.
@@ -786,6 +790,6 @@ export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
  * ));
  * ```
  */
-export const ZitadelSignedOut = (props: { children?: JSXOutput }) => {
+export const ZitadelSignedOut = (props: { children?: JSXOutput | (() => JSXOutput) }) => {
   return <SessionContent gate="signed-out">{props.children}</SessionContent>;
 };

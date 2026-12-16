@@ -22,8 +22,8 @@ import { injectSession } from "./hooks/inject-session.js";
  * pages and data on the server.
  *
  * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
- * page. Make sure that the content also works while no user is signed in, for example with
- * `session?.display`: some frameworks evaluate it even while it is not shown.
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
  *
  * @example
  * ```ts

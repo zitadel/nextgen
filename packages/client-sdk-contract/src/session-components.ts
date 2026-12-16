@@ -42,6 +42,12 @@ export interface SessionComponentsGlue<Fixtures extends { mock: SessionReadMock 
    * while plain text still works.
    */
   mount(): Promise<MountedSessionComponents>;
+  /**
+   * Mounts `ZitadelSignedIn` around `read(SIGNED_IN_CONTENT)` and `ZitadelSignedOut` around
+   * `read(SIGNED_OUT_CONTENT)`, each written the way an app of this framework writes content that
+   * must run only while it is shown.
+   */
+  mountReading(read: (content: string) => string): Promise<MountedSessionComponents>;
 }
 
 /**
@@ -127,6 +133,28 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
         });
         expect(items).toEqual([content]);
       });
+    });
+
+    test.for([
+      { state: "a user is signed in", value: session, content: SIGNED_IN_CONTENT },
+      { state: "no user is signed in", value: null, content: SIGNED_OUT_CONTENT },
+    ])("run only the content that is shown while $state", async ({ value, content }) => {
+      applySession(value);
+      await store().refresh();
+      const reads: string[] = [];
+
+      const page = await glue.mountReading((read) => {
+        reads.push(read);
+        return read;
+      });
+      onTestFinished(() => {
+        page.unmount();
+      });
+
+      await vi.waitFor(() => {
+        expect(page.text()).toBe(content);
+      });
+      expect(new Set(reads)).toEqual(new Set([content]));
     });
 
     test("keep the signed-in content when a refresh fails", async ({ mock }) => {
