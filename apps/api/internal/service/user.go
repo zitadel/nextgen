@@ -1336,6 +1336,9 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 		return true, nil
 	}
 	objectType, err := userSchemaObjectType(ctx, stmts, input.ProjectID, user.SchemaURL)
+	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+		return true, nil
+	}
 	if err != nil {
 		return false, domain.ErrInternal(err).WithMessage("failed to get the user schema")
 	}
