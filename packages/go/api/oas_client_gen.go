@@ -1149,22 +1149,26 @@ type Invoker interface {
 	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
 	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 	//
-	// The session must have signed in within the last 15 minutes, and since the user's current password
-	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+	// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+	// `409 att.unmet_authentication_requirements` and changes nothing.
 	//
-	// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-	// password the project lets them use and no account linked through a provider their user schema
-	// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
-	// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
-	// cannot be removed even when the user has a password or a linked account, because only a passkey
-	// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-	// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
-	// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
-	// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+	// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
+	// missing, expired, of another session or user, or that checked the passkey being removed or no
+	// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
+	// sign-in of the session.
 	//
-	// Removing it ends the user's personal access tokens, as setting a password does, and emits
-	// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
-	// open. The browser or password manager still holds its copy of the passkey.
+	// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+	// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+	// again and retry.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+	// tokens, as setting a password does. The session of the request stays. It emits
+	// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
+	// the tokens that ended. The browser or password manager still holds its copy of the passkey.
 	//
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1179,22 +1183,26 @@ type Invoker interface {
 	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
 	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 	//
-	// The session must have signed in within the last 15 minutes, and since the user's current password
-	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+	// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+	// `409 att.unmet_authentication_requirements` and changes nothing.
 	//
-	// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-	// password the project lets them use and no account linked through a provider their user schema
-	// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
-	// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
-	// cannot be removed even when the user has a password or a linked account, because only a passkey
-	// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-	// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
-	// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
-	// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+	// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
+	// missing, expired, of another session or user, or that checked the passkey being removed or no
+	// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
+	// sign-in of the session.
 	//
-	// Removing it ends the user's personal access tokens, as setting a password does, and emits
-	// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
-	// open. The browser or password manager still holds its copy of the passkey.
+	// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+	// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+	// again and retry.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+	// tokens, as setting a password does. The session of the request stays. It emits
+	// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
+	// the tokens that ended. The browser or password manager still holds its copy of the passkey.
 	//
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1297,6 +1305,33 @@ type Invoker interface {
 	//
 	// DELETE /platform/users/{user_id}
 	DeletePlatformUser(ctx context.Context, params DeletePlatformUserParams) (DeletePlatformUserRes, error)
+	// DeletePlatformUserPasskey invokes deletePlatformUserPasskey operation.
+	//
+	// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+	// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends all of the user's sessions and their personal access tokens. It emits
+	// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
+	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+	// copy of the passkey.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `deleteUserPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /platform/users/{user_id}/passkeys/{passkey_id}
+	DeletePlatformUserPasskey(ctx context.Context, params DeletePlatformUserPasskeyParams) (DeletePlatformUserPasskeyRes, error)
 	// DeletePlatformVariable invokes deletePlatformVariable operation.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -1374,6 +1409,30 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
+	// DeleteUserPasskey invokes deleteUserPasskey operation.
+	//
+	// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+	// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends all of the user's sessions and their personal access tokens. It emits
+	// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
+	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+	// copy of the passkey.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}
+	DeleteUserPasskey(ctx context.Context, params DeleteUserPasskeyParams) (DeleteUserPasskeyRes, error)
 	// DeleteVariable invokes deleteVariable operation.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -11388,22 +11447,26 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
 // `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 //
-// The session must have signed in within the last 15 minutes, and since the user's current password
-// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+// `409 att.unmet_authentication_requirements` and changes nothing.
 //
-// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-// password the project lets them use and no account linked through a provider their user schema
-// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
-// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
-// cannot be removed even when the user has a password or a linked account, because only a passkey
-// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
-// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
-// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
+// missing, expired, of another session or user, or that checked the passkey being removed or no
+// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
+// sign-in of the session.
 //
-// Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
-// open. The browser or password manager still holds its copy of the passkey.
+// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+// again and retry.
+//
+// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+// tokens, as setting a password does. The session of the request stays. It emits
+// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
+// the tokens that ended. The browser or password manager still holds its copy of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -11501,6 +11564,30 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 	}
 	uri.AddPathParts(u, pathParts[:]...)
 
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "auth_attempt_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "auth_attempt_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.AuthAttemptID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
 	if err != nil {
@@ -11568,22 +11655,26 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
 // `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 //
-// The session must have signed in within the last 15 minutes, and since the user's current password
-// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+// `409 att.unmet_authentication_requirements` and changes nothing.
 //
-// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-// password the project lets them use and no account linked through a provider their user schema
-// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
-// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
-// cannot be removed even when the user has a password or a linked account, because only a passkey
-// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
-// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
-// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
+// missing, expired, of another session or user, or that checked the passkey being removed or no
+// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
+// sign-in of the session.
 //
-// Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
-// open. The browser or password manager still holds its copy of the passkey.
+// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+// again and retry.
+//
+// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+// tokens, as setting a password does. The session of the request stays. It emits
+// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
+// the tokens that ended. The browser or password manager still holds its copy of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -11661,6 +11752,30 @@ func (c *Client) sendDeleteMyPlatformPasskey(ctx context.Context, params DeleteM
 		pathParts[1] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "auth_attempt_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "auth_attempt_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.AuthAttemptID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "DELETE", u)
@@ -12407,6 +12522,183 @@ func (c *Client) sendDeletePlatformUser(ctx context.Context, params DeletePlatfo
 	return result, nil
 }
 
+// DeletePlatformUserPasskey invokes deletePlatformUserPasskey operation.
+//
+// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends all of the user's sessions and their personal access tokens. It emits
+// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
+// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+// copy of the passkey.
+//
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform admin when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `deleteUserPasskey`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
+// DELETE /platform/users/{user_id}/passkeys/{passkey_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+func (c *Client) DeletePlatformUserPasskey(ctx context.Context, params DeletePlatformUserPasskeyParams) (DeletePlatformUserPasskeyRes, error) {
+	res, err := c.sendDeletePlatformUserPasskey(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeletePlatformUserPasskey(ctx context.Context, params DeletePlatformUserPasskeyParams) (res DeletePlatformUserPasskeyRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deletePlatformUserPasskey"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/platform/users/{user_id}/passkeys/{passkey_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeletePlatformUserPasskeyOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/platform/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.UserID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/passkeys/"
+	{
+		// Encode "passkey_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "passkey_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.PasskeyID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, DeletePlatformUserPasskeyOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeletePlatformUserPasskeyResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // DeletePlatformVariable invokes deletePlatformVariable operation.
 //
 // Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -13131,6 +13423,202 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 
 	stage = "DecodeResponse"
 	result, err := decodeDeleteUserResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteUserPasskey invokes deleteUserPasskey operation.
+//
+// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends all of the user's sessions and their personal access tokens. It emits
+// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
+// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+// copy of the passkey.
+//
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform admin when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+//
+// DELETE /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+func (c *Client) DeleteUserPasskey(ctx context.Context, params DeleteUserPasskeyParams) (DeleteUserPasskeyRes, error) {
+	res, err := c.sendDeleteUserPasskey(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteUserPasskey(ctx context.Context, params DeleteUserPasskeyParams) (res DeleteUserPasskeyRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteUserPasskey"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/{user_id}/passkeys/{passkey_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteUserPasskeyOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [6]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.UserID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/passkeys/"
+	{
+		// Encode "passkey_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "passkey_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.PasskeyID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[5] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, DeleteUserPasskeyOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteUserPasskeyResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

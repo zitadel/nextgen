@@ -1250,22 +1250,26 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
 // `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 //
-// The session must have signed in within the last 15 minutes, and since the user's current password
-// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+// `409 att.unmet_authentication_requirements` and changes nothing.
 //
-// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-// password the project lets them use and no account linked through a provider their user schema
-// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
-// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
-// cannot be removed even when the user has a password or a linked account, because only a passkey
-// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
-// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
-// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
+// missing, expired, of another session or user, or that checked the passkey being removed or no
+// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
+// sign-in of the session.
 //
-// Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
-// open. The browser or password manager still holds its copy of the passkey.
+// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+// again and retry.
+//
+// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+// tokens, as setting a password does. The session of the request stays. It emits
+// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
+// the tokens that ended. The browser or password manager still holds its copy of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1283,22 +1287,26 @@ func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMy
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
 // `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 //
-// The session must have signed in within the last 15 minutes, and since the user's current password
-// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+// `409 att.unmet_authentication_requirements` and changes nothing.
 //
-// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
-// password the project lets them use and no account linked through a provider their user schema
-// enables, the request answers `409` `user.last_sign_in_method` and changes nothing. A magic link or
-// an email code does not count as a way in here. When the release sets `mfa_enabled`, the last passkey
-// cannot be removed even when the user has a password or a linked account, because only a passkey
-// meets `mfa_enabled` and no flow enrolls one for a user who has none; an administrator restores
-// access. `details.details.reason` says which: `no_way_to_sign_in` or `mfa_requires_passkey`. When the
-// user schema does not let them sign in with a passkey, the removal is allowed. A passkey that does
-// not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
+// missing, expired, of another session or user, or that checked the passkey being removed or no
+// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
+// sign-in of the session.
 //
-// Removing it ends the user's personal access tokens, as setting a password does, and emits
-// `auth.factor.passkey.removed`, plus `auth.token.revoked` when any token ended. Their sessions stay
-// open. The browser or password manager still holds its copy of the passkey.
+// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+// again and retry.
+//
+// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+// tokens, as setting a password does. The session of the request stays. It emits
+// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
+// the tokens that ended. The browser or password manager still holds its copy of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1416,6 +1424,36 @@ func (UnimplementedHandler) DeletePlatformUser(ctx context.Context, params Delet
 	return r, ht.ErrNotImplemented
 }
 
+// DeletePlatformUserPasskey implements deletePlatformUserPasskey operation.
+//
+// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends all of the user's sessions and their personal access tokens. It emits
+// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
+// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+// copy of the passkey.
+//
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform admin when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `deleteUserPasskey`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
+// DELETE /platform/users/{user_id}/passkeys/{passkey_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+func (UnimplementedHandler) DeletePlatformUserPasskey(ctx context.Context, params DeletePlatformUserPasskeyParams) (r DeletePlatformUserPasskeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeletePlatformVariable implements deletePlatformVariable operation.
 //
 // Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -1502,6 +1540,33 @@ func (UnimplementedHandler) DeleteTeamMembership(ctx context.Context, params Del
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) DeleteUser(ctx context.Context, params DeleteUserParams) (r DeleteUserRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteUserPasskey implements deleteUserPasskey operation.
+//
+// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+//
+// Removing it ends all of the user's sessions and their personal access tokens. It emits
+// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
+// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+// copy of the passkey.
+//
+// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+// platform project, the caller must also hold, on every other project, at least each role the user
+// holds there, and be a platform admin when the user is one; a caller who does not answers
+// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+//
+// DELETE /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+func (UnimplementedHandler) DeleteUserPasskey(ctx context.Context, params DeleteUserPasskeyParams) (r DeleteUserPasskeyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

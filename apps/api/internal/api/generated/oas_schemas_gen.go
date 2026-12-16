@@ -13176,17 +13176,18 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
-// When setting a person's password or removing a passkey ended their personal access tokens, one event
-// stands for all of them and says so. When a refresh grant ended because someone revoked it, `reason`
-// says who.
+// Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens,
+// except that a session ended by a passkey removal names `passkey_removed`. When setting a person's
+// password or removing a passkey ended their personal access tokens, one event stands for all of them
+// and says so. When a refresh grant ended because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
-	// `passkey_removed`: the person removed a passkey (`deleteMyPasskey`), which ended their personal
-	// access tokens. `apps_disconnected`: the person disconnected every app (`revokeMyConsents`).
-	// `app_disconnected`: the person disconnected one app (`revokeMyConsent`), whose `client_id` the event
-	// names. `admin_revoked`: an administrator disconnected every app of the person
+	// `passkey_removed`: a passkey of the person was removed (`deleteMyPasskey` or `deleteUserPasskey`),
+	// which ended their personal access tokens and their sessions, all but the one that made a
+	// `deleteMyPasskey` request. `apps_disconnected`: the person disconnected every app
+	// (`revokeMyConsents`). `app_disconnected`: the person disconnected one app (`revokeMyConsent`), whose
+	// `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 	// (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 	// endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
 	// sessions, refresh grants and personal access tokens. Absent for a token that ended otherwise.
@@ -13228,10 +13229,11 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 }
 
 // Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
-// `passkey_removed`: the person removed a passkey (`deleteMyPasskey`), which ended their personal
-// access tokens. `apps_disconnected`: the person disconnected every app (`revokeMyConsents`).
-// `app_disconnected`: the person disconnected one app (`revokeMyConsent`), whose `client_id` the event
-// names. `admin_revoked`: an administrator disconnected every app of the person
+// `passkey_removed`: a passkey of the person was removed (`deleteMyPasskey` or `deleteUserPasskey`),
+// which ended their personal access tokens and their sessions, all but the one that made a
+// `deleteMyPasskey` request. `apps_disconnected`: the person disconnected every app
+// (`revokeMyConsents`). `app_disconnected`: the person disconnected one app (`revokeMyConsent`), whose
+// `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 // (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 // endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
 // sessions, refresh grants and personal access tokens. Absent for a token that ended otherwise.
@@ -30816,9 +30818,8 @@ func (*DeleteMyPasskeyBadRequest) deleteMyPlatformPasskeyRes() {}
 // DeleteMyPasskeyConflict represents sum type.
 type DeleteMyPasskeyConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 DeleteMyPasskeyConflictType
-	RelRevoked           RelRevoked
-	UserLastSignInMethod UserLastSignInMethod
+	Type                               DeleteMyPasskeyConflictType
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 }
 
 // DeleteMyPasskeyConflictType is oneOf type of DeleteMyPasskeyConflict.
@@ -30826,59 +30827,32 @@ type DeleteMyPasskeyConflictType string
 
 // Possible values for DeleteMyPasskeyConflictType.
 const (
-	RelRevokedDeleteMyPasskeyConflict           DeleteMyPasskeyConflictType = "rel.revoked"
-	UserLastSignInMethodDeleteMyPasskeyConflict DeleteMyPasskeyConflictType = "user.last_sign_in_method"
+	AttUnmetAuthenticationRequirementsDeleteMyPasskeyConflict DeleteMyPasskeyConflictType = "att.unmet_authentication_requirements"
 )
 
-// IsRelRevoked reports whether DeleteMyPasskeyConflict is RelRevoked.
-func (s DeleteMyPasskeyConflict) IsRelRevoked() bool {
-	return s.Type == RelRevokedDeleteMyPasskeyConflict
+// IsAttUnmetAuthenticationRequirements reports whether DeleteMyPasskeyConflict is AttUnmetAuthenticationRequirements.
+func (s DeleteMyPasskeyConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsDeleteMyPasskeyConflict
 }
 
-// IsUserLastSignInMethod reports whether DeleteMyPasskeyConflict is UserLastSignInMethod.
-func (s DeleteMyPasskeyConflict) IsUserLastSignInMethod() bool {
-	return s.Type == UserLastSignInMethodDeleteMyPasskeyConflict
+// SetAttUnmetAuthenticationRequirements sets DeleteMyPasskeyConflict to AttUnmetAuthenticationRequirements.
+func (s *DeleteMyPasskeyConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsDeleteMyPasskeyConflict
+	s.AttUnmetAuthenticationRequirements = v
 }
 
-// SetRelRevoked sets DeleteMyPasskeyConflict to RelRevoked.
-func (s *DeleteMyPasskeyConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedDeleteMyPasskeyConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if DeleteMyPasskeyConflict is RelRevoked.
-func (s DeleteMyPasskeyConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if DeleteMyPasskeyConflict is AttUnmetAuthenticationRequirements.
+func (s DeleteMyPasskeyConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
 		return v, false
 	}
-	return s.RelRevoked, true
+	return s.AttUnmetAuthenticationRequirements, true
 }
 
-// NewRelRevokedDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from RelRevoked.
-func NewRelRevokedDeleteMyPasskeyConflict(v RelRevoked) DeleteMyPasskeyConflict {
+// NewAttUnmetAuthenticationRequirementsDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsDeleteMyPasskeyConflict(v AttUnmetAuthenticationRequirements) DeleteMyPasskeyConflict {
 	var s DeleteMyPasskeyConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-// SetUserLastSignInMethod sets DeleteMyPasskeyConflict to UserLastSignInMethod.
-func (s *DeleteMyPasskeyConflict) SetUserLastSignInMethod(v UserLastSignInMethod) {
-	s.Type = UserLastSignInMethodDeleteMyPasskeyConflict
-	s.UserLastSignInMethod = v
-}
-
-// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if DeleteMyPasskeyConflict is UserLastSignInMethod.
-func (s DeleteMyPasskeyConflict) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
-	if !s.IsUserLastSignInMethod() {
-		return v, false
-	}
-	return s.UserLastSignInMethod, true
-}
-
-// NewUserLastSignInMethodDeleteMyPasskeyConflict returns new DeleteMyPasskeyConflict from UserLastSignInMethod.
-func NewUserLastSignInMethodDeleteMyPasskeyConflict(v UserLastSignInMethod) DeleteMyPasskeyConflict {
-	var s DeleteMyPasskeyConflict
-	s.SetUserLastSignInMethod(v)
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -31022,9 +30996,6 @@ func (*DeleteMyPasskeyNoContent) deleteMyPasskeyRes() {}
 type DeleteMyPasskeyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                DeleteMyPasskeyNotFoundType
-	ProjNotFound        ProjNotFound
-	RelNotFound         RelNotFound
-	UserNotFound        UserNotFound
 	UserPasskeyNotFound UserPasskeyNotFound
 }
 
@@ -31033,93 +31004,12 @@ type DeleteMyPasskeyNotFoundType string
 
 // Possible values for DeleteMyPasskeyNotFoundType.
 const (
-	ProjNotFoundDeleteMyPasskeyNotFound        DeleteMyPasskeyNotFoundType = "proj.not_found"
-	RelNotFoundDeleteMyPasskeyNotFound         DeleteMyPasskeyNotFoundType = "rel.not_found"
-	UserNotFoundDeleteMyPasskeyNotFound        DeleteMyPasskeyNotFoundType = "user.not_found"
 	UserPasskeyNotFoundDeleteMyPasskeyNotFound DeleteMyPasskeyNotFoundType = "user.passkey_not_found"
 )
-
-// IsProjNotFound reports whether DeleteMyPasskeyNotFound is ProjNotFound.
-func (s DeleteMyPasskeyNotFound) IsProjNotFound() bool {
-	return s.Type == ProjNotFoundDeleteMyPasskeyNotFound
-}
-
-// IsRelNotFound reports whether DeleteMyPasskeyNotFound is RelNotFound.
-func (s DeleteMyPasskeyNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundDeleteMyPasskeyNotFound
-}
-
-// IsUserNotFound reports whether DeleteMyPasskeyNotFound is UserNotFound.
-func (s DeleteMyPasskeyNotFound) IsUserNotFound() bool {
-	return s.Type == UserNotFoundDeleteMyPasskeyNotFound
-}
 
 // IsUserPasskeyNotFound reports whether DeleteMyPasskeyNotFound is UserPasskeyNotFound.
 func (s DeleteMyPasskeyNotFound) IsUserPasskeyNotFound() bool {
 	return s.Type == UserPasskeyNotFoundDeleteMyPasskeyNotFound
-}
-
-// SetProjNotFound sets DeleteMyPasskeyNotFound to ProjNotFound.
-func (s *DeleteMyPasskeyNotFound) SetProjNotFound(v ProjNotFound) {
-	s.Type = ProjNotFoundDeleteMyPasskeyNotFound
-	s.ProjNotFound = v
-}
-
-// GetProjNotFound returns ProjNotFound and true boolean if DeleteMyPasskeyNotFound is ProjNotFound.
-func (s DeleteMyPasskeyNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
-	if !s.IsProjNotFound() {
-		return v, false
-	}
-	return s.ProjNotFound, true
-}
-
-// NewProjNotFoundDeleteMyPasskeyNotFound returns new DeleteMyPasskeyNotFound from ProjNotFound.
-func NewProjNotFoundDeleteMyPasskeyNotFound(v ProjNotFound) DeleteMyPasskeyNotFound {
-	var s DeleteMyPasskeyNotFound
-	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets DeleteMyPasskeyNotFound to RelNotFound.
-func (s *DeleteMyPasskeyNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundDeleteMyPasskeyNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if DeleteMyPasskeyNotFound is RelNotFound.
-func (s DeleteMyPasskeyNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundDeleteMyPasskeyNotFound returns new DeleteMyPasskeyNotFound from RelNotFound.
-func NewRelNotFoundDeleteMyPasskeyNotFound(v RelNotFound) DeleteMyPasskeyNotFound {
-	var s DeleteMyPasskeyNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetUserNotFound sets DeleteMyPasskeyNotFound to UserNotFound.
-func (s *DeleteMyPasskeyNotFound) SetUserNotFound(v UserNotFound) {
-	s.Type = UserNotFoundDeleteMyPasskeyNotFound
-	s.UserNotFound = v
-}
-
-// GetUserNotFound returns UserNotFound and true boolean if DeleteMyPasskeyNotFound is UserNotFound.
-func (s DeleteMyPasskeyNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
-	if !s.IsUserNotFound() {
-		return v, false
-	}
-	return s.UserNotFound, true
-}
-
-// NewUserNotFoundDeleteMyPasskeyNotFound returns new DeleteMyPasskeyNotFound from UserNotFound.
-func NewUserNotFoundDeleteMyPasskeyNotFound(v UserNotFound) DeleteMyPasskeyNotFound {
-	var s DeleteMyPasskeyNotFound
-	s.SetUserNotFound(v)
-	return s
 }
 
 // SetUserPasskeyNotFound sets DeleteMyPasskeyNotFound to UserPasskeyNotFound.
@@ -31766,6 +31656,11 @@ func (*DeletePlatformTeamRoleNotFound) deletePlatformTeamRoleRes() {}
 type DeletePlatformUserNoContent struct{}
 
 func (*DeletePlatformUserNoContent) deletePlatformUserRes() {}
+
+// DeletePlatformUserPasskeyNoContent is response for DeletePlatformUserPasskey operation.
+type DeletePlatformUserPasskeyNoContent struct{}
+
+func (*DeletePlatformUserPasskeyNoContent) deletePlatformUserPasskeyRes() {}
 
 // DeletePlatformVariableNoContent is response for DeletePlatformVariable operation.
 type DeletePlatformVariableNoContent struct{}
@@ -32733,6 +32628,339 @@ func NewUserNotFoundDeleteUserNotFound(v UserNotFound) DeleteUserNotFound {
 
 func (*DeleteUserNotFound) deletePlatformUserRes() {}
 func (*DeleteUserNotFound) deleteUserRes()         {}
+
+// DeleteUserPasskeyBadRequest represents sum type.
+type DeleteUserPasskeyBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        DeleteUserPasskeyBadRequestType
+	EvtInvalid  EvtInvalid
+	ReqInvalid  ReqInvalid
+	UserInvalid UserInvalid
+}
+
+// DeleteUserPasskeyBadRequestType is oneOf type of DeleteUserPasskeyBadRequest.
+type DeleteUserPasskeyBadRequestType string
+
+// Possible values for DeleteUserPasskeyBadRequestType.
+const (
+	EvtInvalidDeleteUserPasskeyBadRequest  DeleteUserPasskeyBadRequestType = "evt.invalid"
+	ReqInvalidDeleteUserPasskeyBadRequest  DeleteUserPasskeyBadRequestType = "req.invalid"
+	UserInvalidDeleteUserPasskeyBadRequest DeleteUserPasskeyBadRequestType = "user.invalid"
+)
+
+// IsEvtInvalid reports whether DeleteUserPasskeyBadRequest is EvtInvalid.
+func (s DeleteUserPasskeyBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteUserPasskeyBadRequest
+}
+
+// IsReqInvalid reports whether DeleteUserPasskeyBadRequest is ReqInvalid.
+func (s DeleteUserPasskeyBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteUserPasskeyBadRequest
+}
+
+// IsUserInvalid reports whether DeleteUserPasskeyBadRequest is UserInvalid.
+func (s DeleteUserPasskeyBadRequest) IsUserInvalid() bool {
+	return s.Type == UserInvalidDeleteUserPasskeyBadRequest
+}
+
+// SetEvtInvalid sets DeleteUserPasskeyBadRequest to EvtInvalid.
+func (s *DeleteUserPasskeyBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteUserPasskeyBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteUserPasskeyBadRequest is EvtInvalid.
+func (s DeleteUserPasskeyBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteUserPasskeyBadRequest returns new DeleteUserPasskeyBadRequest from EvtInvalid.
+func NewEvtInvalidDeleteUserPasskeyBadRequest(v EvtInvalid) DeleteUserPasskeyBadRequest {
+	var s DeleteUserPasskeyBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteUserPasskeyBadRequest to ReqInvalid.
+func (s *DeleteUserPasskeyBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteUserPasskeyBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteUserPasskeyBadRequest is ReqInvalid.
+func (s DeleteUserPasskeyBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteUserPasskeyBadRequest returns new DeleteUserPasskeyBadRequest from ReqInvalid.
+func NewReqInvalidDeleteUserPasskeyBadRequest(v ReqInvalid) DeleteUserPasskeyBadRequest {
+	var s DeleteUserPasskeyBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUserInvalid sets DeleteUserPasskeyBadRequest to UserInvalid.
+func (s *DeleteUserPasskeyBadRequest) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidDeleteUserPasskeyBadRequest
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if DeleteUserPasskeyBadRequest is UserInvalid.
+func (s DeleteUserPasskeyBadRequest) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidDeleteUserPasskeyBadRequest returns new DeleteUserPasskeyBadRequest from UserInvalid.
+func NewUserInvalidDeleteUserPasskeyBadRequest(v UserInvalid) DeleteUserPasskeyBadRequest {
+	var s DeleteUserPasskeyBadRequest
+	s.SetUserInvalid(v)
+	return s
+}
+
+func (*DeleteUserPasskeyBadRequest) deletePlatformUserPasskeyRes() {}
+func (*DeleteUserPasskeyBadRequest) deleteUserPasskeyRes()         {}
+
+// DeleteUserPasskeyForbidden represents sum type.
+type DeleteUserPasskeyForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  DeleteUserPasskeyForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthSignInRequired    AuthSignInRequired
+	UserPermissionDenied  UserPermissionDenied
+	UserRootProtected     UserRootProtected
+}
+
+// DeleteUserPasskeyForbiddenType is oneOf type of DeleteUserPasskeyForbidden.
+type DeleteUserPasskeyForbiddenType string
+
+// Possible values for DeleteUserPasskeyForbiddenType.
+const (
+	AuthProjectMismatchDeleteUserPasskeyForbidden   DeleteUserPasskeyForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientDeleteUserPasskeyForbidden DeleteUserPasskeyForbiddenType = "auth.scope_insufficient"
+	AuthSignInRequiredDeleteUserPasskeyForbidden    DeleteUserPasskeyForbiddenType = "auth.sign_in_required"
+	UserPermissionDeniedDeleteUserPasskeyForbidden  DeleteUserPasskeyForbiddenType = "user.permission_denied"
+	UserRootProtectedDeleteUserPasskeyForbidden     DeleteUserPasskeyForbiddenType = "user.root_protected"
+)
+
+// IsAuthProjectMismatch reports whether DeleteUserPasskeyForbidden is AuthProjectMismatch.
+func (s DeleteUserPasskeyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteUserPasskeyForbidden
+}
+
+// IsAuthScopeInsufficient reports whether DeleteUserPasskeyForbidden is AuthScopeInsufficient.
+func (s DeleteUserPasskeyForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteUserPasskeyForbidden
+}
+
+// IsAuthSignInRequired reports whether DeleteUserPasskeyForbidden is AuthSignInRequired.
+func (s DeleteUserPasskeyForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredDeleteUserPasskeyForbidden
+}
+
+// IsUserPermissionDenied reports whether DeleteUserPasskeyForbidden is UserPermissionDenied.
+func (s DeleteUserPasskeyForbidden) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedDeleteUserPasskeyForbidden
+}
+
+// IsUserRootProtected reports whether DeleteUserPasskeyForbidden is UserRootProtected.
+func (s DeleteUserPasskeyForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteUserPasskeyForbidden
+}
+
+// SetAuthProjectMismatch sets DeleteUserPasskeyForbidden to AuthProjectMismatch.
+func (s *DeleteUserPasskeyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteUserPasskeyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteUserPasskeyForbidden is AuthProjectMismatch.
+func (s DeleteUserPasskeyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteUserPasskeyForbidden returns new DeleteUserPasskeyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteUserPasskeyForbidden(v AuthProjectMismatch) DeleteUserPasskeyForbidden {
+	var s DeleteUserPasskeyForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeleteUserPasskeyForbidden to AuthScopeInsufficient.
+func (s *DeleteUserPasskeyForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteUserPasskeyForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteUserPasskeyForbidden is AuthScopeInsufficient.
+func (s DeleteUserPasskeyForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeleteUserPasskeyForbidden returns new DeleteUserPasskeyForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteUserPasskeyForbidden(v AuthScopeInsufficient) DeleteUserPasskeyForbidden {
+	var s DeleteUserPasskeyForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthSignInRequired sets DeleteUserPasskeyForbidden to AuthSignInRequired.
+func (s *DeleteUserPasskeyForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredDeleteUserPasskeyForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if DeleteUserPasskeyForbidden is AuthSignInRequired.
+func (s DeleteUserPasskeyForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredDeleteUserPasskeyForbidden returns new DeleteUserPasskeyForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredDeleteUserPasskeyForbidden(v AuthSignInRequired) DeleteUserPasskeyForbidden {
+	var s DeleteUserPasskeyForbidden
+	s.SetAuthSignInRequired(v)
+	return s
+}
+
+// SetUserPermissionDenied sets DeleteUserPasskeyForbidden to UserPermissionDenied.
+func (s *DeleteUserPasskeyForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedDeleteUserPasskeyForbidden
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if DeleteUserPasskeyForbidden is UserPermissionDenied.
+func (s DeleteUserPasskeyForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedDeleteUserPasskeyForbidden returns new DeleteUserPasskeyForbidden from UserPermissionDenied.
+func NewUserPermissionDeniedDeleteUserPasskeyForbidden(v UserPermissionDenied) DeleteUserPasskeyForbidden {
+	var s DeleteUserPasskeyForbidden
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteUserPasskeyForbidden to UserRootProtected.
+func (s *DeleteUserPasskeyForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteUserPasskeyForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteUserPasskeyForbidden is UserRootProtected.
+func (s DeleteUserPasskeyForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteUserPasskeyForbidden returns new DeleteUserPasskeyForbidden from UserRootProtected.
+func NewUserRootProtectedDeleteUserPasskeyForbidden(v UserRootProtected) DeleteUserPasskeyForbidden {
+	var s DeleteUserPasskeyForbidden
+	s.SetUserRootProtected(v)
+	return s
+}
+
+func (*DeleteUserPasskeyForbidden) deletePlatformUserPasskeyRes() {}
+func (*DeleteUserPasskeyForbidden) deleteUserPasskeyRes()         {}
+
+// DeleteUserPasskeyNoContent is response for DeleteUserPasskey operation.
+type DeleteUserPasskeyNoContent struct{}
+
+func (*DeleteUserPasskeyNoContent) deleteUserPasskeyRes() {}
+
+// DeleteUserPasskeyNotFound represents sum type.
+type DeleteUserPasskeyNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                DeleteUserPasskeyNotFoundType
+	UserNotFound        UserNotFound
+	UserPasskeyNotFound UserPasskeyNotFound
+}
+
+// DeleteUserPasskeyNotFoundType is oneOf type of DeleteUserPasskeyNotFound.
+type DeleteUserPasskeyNotFoundType string
+
+// Possible values for DeleteUserPasskeyNotFoundType.
+const (
+	UserNotFoundDeleteUserPasskeyNotFound        DeleteUserPasskeyNotFoundType = "user.not_found"
+	UserPasskeyNotFoundDeleteUserPasskeyNotFound DeleteUserPasskeyNotFoundType = "user.passkey_not_found"
+)
+
+// IsUserNotFound reports whether DeleteUserPasskeyNotFound is UserNotFound.
+func (s DeleteUserPasskeyNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundDeleteUserPasskeyNotFound
+}
+
+// IsUserPasskeyNotFound reports whether DeleteUserPasskeyNotFound is UserPasskeyNotFound.
+func (s DeleteUserPasskeyNotFound) IsUserPasskeyNotFound() bool {
+	return s.Type == UserPasskeyNotFoundDeleteUserPasskeyNotFound
+}
+
+// SetUserNotFound sets DeleteUserPasskeyNotFound to UserNotFound.
+func (s *DeleteUserPasskeyNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundDeleteUserPasskeyNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if DeleteUserPasskeyNotFound is UserNotFound.
+func (s DeleteUserPasskeyNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundDeleteUserPasskeyNotFound returns new DeleteUserPasskeyNotFound from UserNotFound.
+func NewUserNotFoundDeleteUserPasskeyNotFound(v UserNotFound) DeleteUserPasskeyNotFound {
+	var s DeleteUserPasskeyNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPasskeyNotFound sets DeleteUserPasskeyNotFound to UserPasskeyNotFound.
+func (s *DeleteUserPasskeyNotFound) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
+	s.Type = UserPasskeyNotFoundDeleteUserPasskeyNotFound
+	s.UserPasskeyNotFound = v
+}
+
+// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if DeleteUserPasskeyNotFound is UserPasskeyNotFound.
+func (s DeleteUserPasskeyNotFound) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
+	if !s.IsUserPasskeyNotFound() {
+		return v, false
+	}
+	return s.UserPasskeyNotFound, true
+}
+
+// NewUserPasskeyNotFoundDeleteUserPasskeyNotFound returns new DeleteUserPasskeyNotFound from UserPasskeyNotFound.
+func NewUserPasskeyNotFoundDeleteUserPasskeyNotFound(v UserPasskeyNotFound) DeleteUserPasskeyNotFound {
+	var s DeleteUserPasskeyNotFound
+	s.SetUserPasskeyNotFound(v)
+	return s
+}
+
+func (*DeleteUserPasskeyNotFound) deletePlatformUserPasskeyRes() {}
+func (*DeleteUserPasskeyNotFound) deleteUserPasskeyRes()         {}
 
 // DeleteVariableBadRequest represents sum type.
 type DeleteVariableBadRequest struct {
@@ -35104,10 +35332,12 @@ func (*ErrorDetailsStatusCode) deleteMyPlatformPasskeyRes()                 {}
 func (*ErrorDetailsStatusCode) deletePlatformAdminRes()                     {}
 func (*ErrorDetailsStatusCode) deletePlatformTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) deletePlatformTeamRoleRes()                  {}
+func (*ErrorDetailsStatusCode) deletePlatformUserPasskeyRes()               {}
 func (*ErrorDetailsStatusCode) deletePlatformUserRes()                      {}
 func (*ErrorDetailsStatusCode) deletePlatformVariableRes()                  {}
 func (*ErrorDetailsStatusCode) deleteRoleAssignmentRes()                    {}
 func (*ErrorDetailsStatusCode) deleteTeamMembershipRes()                    {}
+func (*ErrorDetailsStatusCode) deleteUserPasskeyRes()                       {}
 func (*ErrorDetailsStatusCode) deleteUserRes()                              {}
 func (*ErrorDetailsStatusCode) deleteVariableRes()                          {}
 func (*ErrorDetailsStatusCode) evaluatePlatformPolicyRes()                  {}
@@ -53730,10 +53960,12 @@ func (*InternalServerErrorResponse) deleteMyPlatformPasskeyRes()                
 func (*InternalServerErrorResponse) deletePlatformAdminRes()                     {}
 func (*InternalServerErrorResponse) deletePlatformTeamMembershipRes()            {}
 func (*InternalServerErrorResponse) deletePlatformTeamRoleRes()                  {}
+func (*InternalServerErrorResponse) deletePlatformUserPasskeyRes()               {}
 func (*InternalServerErrorResponse) deletePlatformUserRes()                      {}
 func (*InternalServerErrorResponse) deletePlatformVariableRes()                  {}
 func (*InternalServerErrorResponse) deleteRoleAssignmentRes()                    {}
 func (*InternalServerErrorResponse) deleteTeamMembershipRes()                    {}
+func (*InternalServerErrorResponse) deleteUserPasskeyRes()                       {}
 func (*InternalServerErrorResponse) deleteUserRes()                              {}
 func (*InternalServerErrorResponse) deleteVariableRes()                          {}
 func (*InternalServerErrorResponse) evaluatePlatformPolicyRes()                  {}
@@ -64420,10 +64652,12 @@ func (*NotImplementedResponse) deleteMyPlatformPasskeyRes()                 {}
 func (*NotImplementedResponse) deletePlatformAdminRes()                     {}
 func (*NotImplementedResponse) deletePlatformTeamMembershipRes()            {}
 func (*NotImplementedResponse) deletePlatformTeamRoleRes()                  {}
+func (*NotImplementedResponse) deletePlatformUserPasskeyRes()               {}
 func (*NotImplementedResponse) deletePlatformUserRes()                      {}
 func (*NotImplementedResponse) deletePlatformVariableRes()                  {}
 func (*NotImplementedResponse) deleteRoleAssignmentRes()                    {}
 func (*NotImplementedResponse) deleteTeamMembershipRes()                    {}
+func (*NotImplementedResponse) deleteUserPasskeyRes()                       {}
 func (*NotImplementedResponse) deleteUserRes()                              {}
 func (*NotImplementedResponse) deleteVariableRes()                          {}
 func (*NotImplementedResponse) evaluatePlatformPolicyRes()                  {}
@@ -66334,6 +66568,52 @@ func (o OptAttUnmetAuthenticationRequirementsDetails) Get() (v AttUnmetAuthentic
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAttUnmetAuthenticationRequirementsDetails) Or(d AttUnmetAuthenticationRequirementsDetails) AttUnmetAuthenticationRequirementsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAttemptID returns new OptAttemptID with value set to v.
+func NewOptAttemptID(v AttemptID) OptAttemptID {
+	return OptAttemptID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttemptID is optional AttemptID.
+type OptAttemptID struct {
+	Value AttemptID
+	Set   bool
+}
+
+// IsSet returns true if OptAttemptID was set.
+func (o OptAttemptID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttemptID) Reset() {
+	var v AttemptID
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttemptID) SetTo(v AttemptID) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttemptID) Get() (v AttemptID, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttemptID) Or(d AttemptID) AttemptID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -88826,52 +89106,6 @@ func (o OptUserInvalidDetails) Get() (v UserInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUserInvalidDetails) Or(d UserInvalidDetails) UserInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptUserLastSignInMethodDetails returns new OptUserLastSignInMethodDetails with value set to v.
-func NewOptUserLastSignInMethodDetails(v UserLastSignInMethodDetails) OptUserLastSignInMethodDetails {
-	return OptUserLastSignInMethodDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptUserLastSignInMethodDetails is optional UserLastSignInMethodDetails.
-type OptUserLastSignInMethodDetails struct {
-	Value UserLastSignInMethodDetails
-	Set   bool
-}
-
-// IsSet returns true if OptUserLastSignInMethodDetails was set.
-func (o OptUserLastSignInMethodDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptUserLastSignInMethodDetails) Reset() {
-	var v UserLastSignInMethodDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptUserLastSignInMethodDetails) SetTo(v UserLastSignInMethodDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptUserLastSignInMethodDetails) Get() (v UserLastSignInMethodDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptUserLastSignInMethodDetails) Or(d UserLastSignInMethodDetails) UserLastSignInMethodDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -114836,10 +115070,12 @@ func (*ServiceUnavailableResponse) deleteMyPlatformPasskeyRes()                 
 func (*ServiceUnavailableResponse) deletePlatformAdminRes()                     {}
 func (*ServiceUnavailableResponse) deletePlatformTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) deletePlatformTeamRoleRes()                  {}
+func (*ServiceUnavailableResponse) deletePlatformUserPasskeyRes()               {}
 func (*ServiceUnavailableResponse) deletePlatformUserRes()                      {}
 func (*ServiceUnavailableResponse) deletePlatformVariableRes()                  {}
 func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()                    {}
 func (*ServiceUnavailableResponse) deleteTeamMembershipRes()                    {}
+func (*ServiceUnavailableResponse) deleteUserPasskeyRes()                       {}
 func (*ServiceUnavailableResponse) deleteUserRes()                              {}
 func (*ServiceUnavailableResponse) deleteVariableRes()                          {}
 func (*ServiceUnavailableResponse) evaluatePlatformPolicyRes()                  {}
@@ -116024,8 +116260,8 @@ func (s *SessionDeletedEventDelegationType) UnmarshalText(data []byte) error {
 // Payload for `session.deleted` events.
 // Ref: #
 type SessionDeletedPayload struct {
-	// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-	// deleted.
+	// Why the session ended. `revoked`: someone revoked it through the API, or removed a passkey of its
+	// user. `user_deleted`: its user was deleted.
 	Reason OptSessionDeletedPayloadReason `json:"reason"`
 }
 
@@ -116039,8 +116275,8 @@ func (s *SessionDeletedPayload) SetReason(val OptSessionDeletedPayloadReason) {
 	s.Reason = val
 }
 
-// Why the session ended. `revoked`: someone revoked it through the API. `user_deleted`: its user was
-// deleted.
+// Why the session ended. `revoked`: someone revoked it through the API, or removed a passkey of its
+// user. `user_deleted`: its user was deleted.
 type SessionDeletedPayloadReason string
 
 const (
@@ -124232,10 +124468,12 @@ func (*UnauthorizedResponse) deleteMyPlatformPasskeyRes()                 {}
 func (*UnauthorizedResponse) deletePlatformAdminRes()                     {}
 func (*UnauthorizedResponse) deletePlatformTeamMembershipRes()            {}
 func (*UnauthorizedResponse) deletePlatformTeamRoleRes()                  {}
+func (*UnauthorizedResponse) deletePlatformUserPasskeyRes()               {}
 func (*UnauthorizedResponse) deletePlatformUserRes()                      {}
 func (*UnauthorizedResponse) deletePlatformVariableRes()                  {}
 func (*UnauthorizedResponse) deleteRoleAssignmentRes()                    {}
 func (*UnauthorizedResponse) deleteTeamMembershipRes()                    {}
+func (*UnauthorizedResponse) deleteUserPasskeyRes()                       {}
 func (*UnauthorizedResponse) deleteUserRes()                              {}
 func (*UnauthorizedResponse) deleteVariableRes()                          {}
 func (*UnauthorizedResponse) evaluatePlatformPolicyRes()                  {}
@@ -128979,59 +129217,6 @@ func (s *UserInvalid) SetDetails(val OptUserInvalidDetails) {
 type UserInvalidDetails map[string]jx.Raw
 
 func (s *UserInvalidDetails) init() UserInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type UserLastSignInMethod struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptUserLastSignInMethodDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *UserLastSignInMethod) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *UserLastSignInMethod) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *UserLastSignInMethod) GetDetails() OptUserLastSignInMethodDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *UserLastSignInMethod) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *UserLastSignInMethod) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *UserLastSignInMethod) SetDetails(val OptUserLastSignInMethodDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type UserLastSignInMethodDetails map[string]jx.Raw
-
-func (s *UserLastSignInMethodDetails) init() UserLastSignInMethodDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

@@ -10,36 +10,51 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// DeletePasskeyUserAction removes one of a user's passkeys on their own
-// request, unless it is the only way they can sign in or, under mfa_enabled,
-// their last passkey.
+// DeletePasskeyUserAction removes one of a user's passkeys, on the user's own
+// request or on an administrator's. A user's own removal is held to
+// [domain.CheckPasskeyRemoval], and without an attempt to a recent sign-in. An
+// administrator's is held to neither: the caller has already been authorized,
+// and may remove the last passkey.
 type DeletePasskeyUserAction struct {
 	ProjectID string
 	UserID    string
-	// SessionID is the session that asks, which must have signed in recently.
+	// SessionID is the session that asks; empty on an administrator's removal.
 	SessionID string
 	PasskeyID string
+	// AttemptID is the attempt the request names as its proof, or empty when it
+	// names none and the session must have signed in recently.
+	AttemptID string
+	// Now is the service clock the proof's window is judged at.
+	Now time.Time
 
-	methods PinnedSignIn
-	// mfaRequired is mfa_enabled of the authentication policy the release pins.
-	mfaRequired bool
+	admin bool
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
 }
 
 // NewDeletePasskeyUserAction returns the action that removes the passkey
-// passkeyID of a user, asked for by their session sessionID. methods is the set
-// of ways in the user's schema turns on, and mfaRequired is mfa_enabled of the
-// release that serves the request.
-func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID string, methods PinnedSignIn, mfaRequired bool) *DeletePasskeyUserAction {
+// passkeyID of a user, asked for by their own session sessionID, proven by the
+// attempt attemptID when it is not empty.
+func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID, attemptID string, now time.Time) *DeletePasskeyUserAction {
 	return &DeletePasskeyUserAction{
-		ProjectID:   projectID,
-		UserID:      userID,
-		SessionID:   sessionID,
-		PasskeyID:   passkeyID,
-		methods:     methods,
-		mfaRequired: mfaRequired,
+		ProjectID: projectID,
+		UserID:    userID,
+		SessionID: sessionID,
+		PasskeyID: passkeyID,
+		AttemptID: attemptID,
+		Now:       now,
+	}
+}
+
+// NewAdminDeletePasskeyUserAction returns the action that removes the passkey
+// passkeyID of a user on an administrator's request.
+func NewAdminDeletePasskeyUserAction(projectID, userID, passkeyID string) *DeletePasskeyUserAction {
+	return &DeletePasskeyUserAction{
+		ProjectID: projectID,
+		UserID:    userID,
+		PasskeyID: passkeyID,
+		admin:     true,
 	}
 }
 
@@ -54,10 +69,9 @@ func (o *DeletePasskeyUserAction) EndPersonalAccessTokensIn(projectID string) {
 // transaction.
 func (o *DeletePasskeyUserAction) Prepare(context.Context) error { return nil }
 
-// Apply implements [UserAction]. It locks the user's sign-in methods, so two
-// removals cannot each count the other's credential as the way in that stays.
-// Removing a passkey does not sign any device out. This is accepted, because
-// you can end a lost device's sessions on the Sessions screen.
+// Apply implements [UserAction]. It locks the user's sign-in methods before it
+// counts them, so two removals cannot each count the other's passkey as the one
+// that stays.
 func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	fail := func(err error) error {
 		return domain.ErrInternal(err).WithMessage("failed to remove the passkey")
@@ -65,33 +79,30 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
 		return fail(err)
 	}
-	if err := requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID); err != nil {
-		return err
-	}
-	filter := database.And(
+	userFilter := database.And(
 		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), o.ProjectID),
 		database.Equal(database.Col(domain.UserPasskeyFieldUserID), o.UserID),
+	)
+	filter := database.And(
+		userFilter,
 		database.Equal(database.Col(domain.UserPasskeyFieldID), o.PasskeyID),
 	)
 	passkey, err := stmts.GetUserPasskey(ctx, filter)
 	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrUserPasskeyNotFound()
-		}
-		return fail(err)
-	}
-	// A passkey the schema does not let the user sign in with is no way in, so
-	// removing it takes none away.
-	if o.methods.Passkey {
-		facts, err := passkeyRemovalFacts(ctx, stmts, signInMethods{
-			projectID:    o.ProjectID,
-			userID:       o.UserID,
-			PinnedSignIn: o.methods,
-		}, passkey.ID)
-		if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 			return fail(err)
 		}
-		if err := domain.CheckPasskeyRemoval(facts, domain.PasskeyRemovalRules{MFARequired: o.mfaRequired}); err != nil {
+		// A session with no recent sign-in is refused before it learns whether
+		// the passkey exists.
+		if !o.admin && o.AttemptID == "" {
+			if err := requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID); err != nil {
+				return err
+			}
+		}
+		return domain.ErrUserPasskeyNotFound()
+	}
+	if !o.admin {
+		if err := o.requireProof(ctx, stmts, passkey, userFilter); err != nil {
 			return err
 		}
 	}
@@ -116,4 +127,49 @@ func (o *DeletePasskeyUserAction) Apply(ctx context.Context, stmts AllStatements
 			FactorID: passkey.ID,
 		},
 	})
+}
+
+// requireProof holds a user's own removal of passkey to
+// [domain.CheckPasskeyRemoval], and to a recent sign-in when the request names
+// no attempt. A session that is gone proves nothing with an attempt either.
+func (o *DeletePasskeyUserAction) requireProof(ctx context.Context, stmts AllStatements, passkey *domain.UserPasskey, userFilter database.Filter[domain.UserPasskeyField]) error {
+	passkeys, err := stmts.ListUserPasskeys(ctx, &database.ListOptions[domain.UserPasskeyField]{Filter: userFilter})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the user's passkeys")
+	}
+	in := domain.PasskeyRemovalInput{
+		Now:        o.Now,
+		ProjectID:  o.ProjectID,
+		UserID:     o.UserID,
+		SessionID:  o.SessionID,
+		Removing:   passkey,
+		Passkeys:   passkeys.Items,
+		ProofNamed: o.AttemptID != "",
+	}
+	if o.AttemptID != "" {
+		session, err := stmts.GetSessionByID(ctx, o.ProjectID, o.SessionID)
+		if errors.Is(err, domain.ErrSessionNotFound()) {
+			return domain.ErrAuthAttemptUnmetAuthenticationRequirements()
+		}
+		if err != nil {
+			return signInReadFault(err, "failed to read the session of the request")
+		}
+		if session.UserID == nil || *session.UserID != o.UserID {
+			return domain.ErrAuthAttemptUnmetAuthenticationRequirements()
+		}
+		attempt, err := loadAuthAttempt(ctx, stmts, o.ProjectID, o.AttemptID)
+		if err != nil && !errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+			return signInReadFault(err, "failed to read the auth attempt of the passkey removal")
+		}
+		if err == nil {
+			in.Attempt = attempt
+		}
+	}
+	if err := domain.CheckPasskeyRemoval(in); err != nil {
+		return err
+	}
+	if o.AttemptID != "" {
+		return nil
+	}
+	return requireRecentSignIn(ctx, stmts, o.ProjectID, o.UserID, o.SessionID)
 }

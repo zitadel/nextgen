@@ -854,13 +854,10 @@ session, and the following rules apply to it:
 5. Removing a passkey requires verifying with _another_ passkey, and users with
    only one passkey need an administrator
    ([#3202](https://github.com/zitadel/nextgen/issues/3202),
-   [Open question 1](#open-questions)). The server enforces the second half
-   today: under `mfa_enabled`, `deleteMyPasskey` refuses to remove the last
-   passkey (`409 user.last_sign_in_method`, `details.details.reason`
-   `mfa_requires_passkey`), whatever other methods the user has, because no flow
-   enrolls a passkey for a user who has none. Without `mfa_enabled`, a password,
-   a linked account or another passkey lets the last passkey go
-   (`CheckPasskeyRemoval` in `internal/domain/sign_in_removal.go`).
+   [Open question 1](#open-questions)). `deleteMyPasskey`
+   refuses to remove the only passkey (`409
+   att.unmet_authentication_requirements`), with or without `mfa_enabled`, and
+   `deleteUserPasskey` lets an administrator remove it.
 6. Changing or removing a method ends all other sessions of the user, whichever
    methods they used. The session in which the user makes the change stays.
    Adding a method leaves every session as it is. A change of this kind is a
@@ -1132,10 +1129,8 @@ result for the user.
 1. **Removed or lost methods:**
    Is a lost method removed when its replacement is enrolled after recovery? Can
    a user with one passkey and another method remove that passkey after
-   verifying with it, without an admin? Today the answer is no under
-   `mfa_enabled`, while no flow can enroll a passkey for a user who has none
-   (§4.6, rule 5). Without `mfa_enabled`, a password or a linked account the
-   schema enables lets the user remove their last passkey.
+   verifying with it, without an admin? Today the answer is no
+   (§4.6, rule 5).
 2. **What an external sign-in counts for:** A trusted connection counts toward
    `mfa_enabled` only when its provider reports MFA
    ([§4.5](#45-external-sign-in), rule 2). Zitadel v4 has two settings that
@@ -1251,16 +1246,15 @@ result for the user.
    `acr` value that an authorization request asked for and does not read it
    (`RequestedACR` in `internal/domain/flow_state.go`). `assurance_levels` in
    the session is always empty (`internal/api/session.go`).
-7. **A user can remove a passkey, and the shipped checks differ from §4.6.** A
-   signed-in user removes one of their passkeys with `deleteMyPasskey`
-   (`DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}`, `DeletePasskeyUserAction` in
-   `internal/service/user_passkey_delete.go`). `setUserPassword` still
-   requires `user.write`. The removal needs a sign-in within the last 15
-   minutes (`requireRecentSignIn`), not a fresh passkey check in the same
-   attempt, refuses only the last way in, or under `mfa_enabled` the last
-   passkey (`409 user.last_sign_in_method`), and signs no device out. So rules 1, 5 and
-   6 of §4.6 are not met. A user can still add a passkey only through an
-   attempt.
+7. **A user can remove a passkey, partly as §4.6 says.** A signed-in user
+   removes one of their passkeys with `deleteMyPasskey` (`DELETE
+   /projects/{project_id}/users/me/passkeys/{passkey_id}`,
+   `DeletePasskeyUserAction` in `internal/service/user_passkey_delete.go`), and
+   the removal ends their other sessions. The proof is a check of another passkey
+   in an attempt the request names, or, when it names none, a sign-in within the
+   last 15 minutes (`requireRecentSignIn`), which rule 1 of §4.6 does not allow
+   for. `setUserPassword` still requires `user.write`. A user can still add a
+   passkey only through an attempt.
 8. **A caller with `user.write` can enroll a passkey for a user.**
    `createUserPasskeyRegistration` and `completeUserPasskeyRegistration` require
    only `user.write`, so the caller completes the registration without the

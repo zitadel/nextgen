@@ -277,6 +277,10 @@ type DeletePlatformTeamRoleRes interface {
 	deletePlatformTeamRoleRes()
 }
 
+type DeletePlatformUserPasskeyRes interface {
+	deletePlatformUserPasskeyRes()
+}
+
 type DeletePlatformUserRes interface {
 	deletePlatformUserRes()
 }
@@ -291,6 +295,10 @@ type DeleteRoleAssignmentRes interface {
 
 type DeleteTeamMembershipRes interface {
 	deleteTeamMembershipRes()
+}
+
+type DeleteUserPasskeyRes interface {
+	deleteUserPasskeyRes()
 }
 
 type DeleteUserRes interface {

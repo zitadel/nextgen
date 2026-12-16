@@ -246,6 +246,10 @@ func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteM
 	return errors.New("unexpected DeleteMyPasskey")
 }
 
+func (s *stubQueryUsersService) DeletePasskey(context.Context, service.DeletePasskeyInput) error {
+	return errors.New("unexpected DeletePasskey")
+}
+
 func (s *stubQueryUsersService) RenameMyPasskey(context.Context, service.RenameMyPasskeyInput) (*domain.UserPasskey, error) {
 	return nil, errors.New("unexpected RenameMyPasskey")
 }
@@ -271,7 +275,6 @@ func TestUserErrorResponseStatus(t *testing.T) {
 		{"a stale sign-in is forbidden", domain.ErrUserSignInRequired(), http.StatusForbidden},
 		{"the root account is forbidden", domain.ErrUserRootProtected(), http.StatusForbidden},
 		{"a missing passkey is not found", domain.ErrUserPasskeyNotFound(), http.StatusNotFound},
-		{"the last way in is a conflict", domain.ErrUserLastSignInMethod(), http.StatusConflict},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

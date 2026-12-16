@@ -4,14 +4,11 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
-	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -111,69 +108,4 @@ func releasePointers(pointers []domain.ReleasePointer) []service.CreateReleasePo
 		out[i] = service.CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID}
 	}
 	return out
-}
-
-// signInRevision publishes a revision of the default human-user schema with one
-// sign-in method switched on or off, and returns its schema URL.
-func signInRevision(t *testing.T, project *domain.Project, method string, enabled bool) string {
-	t.Helper()
-	id := "without-" + method
-	if enabled {
-		id = "with-" + method
-	}
-	return authMethodsRevision(t, project, id, map[string]any{method: map[string]any{"enabled": enabled}})
-}
-
-// authMethodsRevision publishes the default human-user schema with the given
-// x-auth-methods entries replaced, under an id of its own, and returns its URL.
-func authMethodsRevision(t *testing.T, project *domain.Project, id string, methods map[string]any) string {
-	t.Helper()
-	var doc map[string]any
-	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
-	authMethods, ok := doc["x-auth-methods"].(map[string]any)
-	require.True(t, ok, "the default human-user schema has no x-auth-methods object")
-	for name, value := range methods {
-		authMethods[name] = value
-	}
-	doc["$id"] = helpers.BuiltinSchemaBaseURL + "/" + id + ".json"
-	raw, err := json.Marshal(doc)
-	require.NoError(t, err)
-	return harness.CreateUserSchema(t, project, string(raw))
-}
-
-// deployRevision deploys a release pinning the schema revision to the primary
-// deployment.
-func deployRevision(t *testing.T, project *domain.Project, revision string) {
-	t.Helper()
-	deployPointers(t, project, []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindSchema, RevisionID: revision}})
-}
-
-// deployPointers deploys a release of the given revisions to the primary
-// deployment.
-func deployPointers(t *testing.T, project *domain.Project, pointers []service.CreateReleasePointer) {
-	t.Helper()
-	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary})
-	require.NoError(t, err)
-	release, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{
-		ProjectID: project.ID,
-		Pointers:  pointers,
-	})
-	require.NoError(t, err)
-	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
-		ProjectID: project.ID,
-		ReleaseID: release.Release.ID,
-		To:        domain.DeployToPrimary(),
-		Reason:    domain.DeploymentReasonDeploy,
-	})
-	require.NoError(t, err)
-}
-
-// deployWithout publishes the default human-user schema with the sign-in method
-// on, and a revision with it off, and deploys the one with it off. It returns the
-// revision with the method on, which the test creates its user under.
-func deployWithout(t *testing.T, project *domain.Project, method string) string {
-	t.Helper()
-	createdUnder := signInRevision(t, project, method, true)
-	deployRevision(t, project, signInRevision(t, project, method, false))
-	return createdUnder
 }

@@ -165,6 +165,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  deleteUserPasskey:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   revokeUserConsents:
     "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:

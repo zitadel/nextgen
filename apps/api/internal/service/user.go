@@ -106,6 +106,17 @@ type DeleteMyPasskeyInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
 	Self      domain.Self
 	PasskeyID string
+	// AuthAttemptID is the attempt on the caller's session that proves the
+	// removal with a check of another passkey (ADR 097 §4.6, rule 5); empty
+	// when the request names none, and the session must have signed in recently.
+	AuthAttemptID string
+}
+
+// DeletePasskeyInput is an administrator removing a passkey of a user.
+type DeletePasskeyInput struct {
+	ProjectID string
+	UserID    string
+	PasskeyID string
 }
 
 // RenameMyPasskeyInput is a user renaming one of their own passkeys.
@@ -238,9 +249,13 @@ type UserService interface {
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
-	// DeleteMyPasskey removes one of the caller's passkeys, unless it is the
-	// only way they can sign in. It needs a recent sign-in.
+	// DeleteMyPasskey removes one of the caller's passkeys, unless it is their
+	// only one, and ends their other sessions. It needs a recent sign-in, or an
+	// attempt that verifies another of their passkeys.
 	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
+	// DeletePasskey removes a passkey of a user on an administrator's request,
+	// the last one included, and ends all the user's sessions.
+	DeletePasskey(ctx context.Context, input DeletePasskeyInput) error
 	// RenameMyPasskey changes the name of one of the caller's own passkeys.
 	RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (*domain.UserPasskey, error)
 }
@@ -259,6 +274,8 @@ type userService struct {
 	// tokenProjectID is the project whose people hold personal access
 	// tokens (ADR 095 §1). A password set there ends them; empty ends none.
 	tokenProjectID string
+	// now is the service clock, which decides how recent a sign-in is.
+	now func() time.Time
 }
 
 // UserServiceOption configures what NewUserService builds.
@@ -295,6 +312,7 @@ func NewUserService(
 		passwords:    passwords,
 		refs:         refs,
 		builtinBases: builtinBases,
+		now:          time.Now,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -1217,33 +1235,29 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
-// DeleteMyPasskey implements [UserService]. The schema the release pins is
-// read before the transaction: it decides what else counts as a way in. So is
-// mfa_enabled of the release, which decides whether the last passkey may go.
+// DeleteMyPasskey implements [UserService]. The removal and the end of the
+// caller's other sessions are one transaction.
 func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.DeleteMyPasskey")
 	defer end(&err)
 
-	user, err := s.ownUser(ctx, input.Self)
-	if err != nil {
-		return err
-	}
-	methods, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
-	if err != nil {
-		return err
-	}
-	mfaRequired, err := pinnedMFAEnabled(ctx, s.v2Pool.Statements(), input.Self.ProjectID())
-	if err != nil {
-		return err
-	}
-	return s.ApplyActions(ctx, NewDeletePasskeyUserAction(
-		input.Self.ProjectID(),
-		input.Self.UserID(),
-		input.Self.SessionID(),
-		input.PasskeyID,
-		methods,
-		mfaRequired,
-	))
+	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
+	return s.ApplyActions(ctx,
+		NewDeletePasskeyUserAction(projectID, userID, input.Self.SessionID(), input.PasskeyID, input.AuthAttemptID, s.now()),
+		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID(), TokenReason: domain.AuthTokenRevokedReasonPasskeyRemoved},
+	)
+}
+
+// DeletePasskey implements [UserService]. The removal and the end of all the
+// user's sessions are one transaction.
+func (s *userService) DeletePasskey(ctx context.Context, input DeletePasskeyInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.DeletePasskey")
+	defer end(&err)
+
+	return s.ApplyActions(ctx,
+		NewAdminDeletePasskeyUserAction(input.ProjectID, input.UserID, input.PasskeyID),
+		&endOtherSessionsAction{ProjectID: input.ProjectID, UserID: input.UserID, TokenReason: domain.AuthTokenRevokedReasonPasskeyRemoved},
+	)
 }
 
 // RenameMyPasskey renames the caller's passkey by its ID, in the caller's project

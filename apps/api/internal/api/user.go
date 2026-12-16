@@ -578,7 +578,8 @@ func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyR
 }
 
 // DeleteMyPasskey removes one of the cookie's own passkeys, unless it is the
-// only way the user can sign in. It needs a recent sign-in.
+// user's only one. It needs a recent sign-in, or an auth attempt that verifies
+// another of the user's passkeys, and ends the user's other sessions.
 func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasskeyParams) (api.DeleteMyPasskeyRes, error) {
 	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
@@ -587,13 +588,10 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
-	if err != nil {
-		return nil, err
-	}
 	err = h.userService.DeleteMyPasskey(ctx, service.DeleteMyPasskeyInput{
-		Self:      self,
-		PasskeyID: string(params.PasskeyID),
+		Self:          self,
+		PasskeyID:     string(params.PasskeyID),
+		AuthAttemptID: string(params.AuthAttemptID.Or("")),
 	})
 	if err != nil {
 		return nil, err
@@ -601,24 +599,26 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	return &api.DeleteMyPasskeyNoContent{}, nil
 }
 
-// withSignInMethodsRuntime puts the project's primary deployment on the context
-// for a request that depends on the user's sign-in methods. A project with no
-// primary deployment has no release that turns one off, so the request goes on
-// without one and reads them as on.
-//
-// @param ctx the request context.
-// @param projectID the project whose release is read.
-// @returns the context to go on with.
-// @throws the resolution error, except domain.ErrReleaseNoDefault.
-func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string) (context.Context, error) {
-	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
-	if err == nil {
-		return resolved, nil
+// DeleteUserPasskey removes a passkey of another user. It only takes access
+// away, so it asks what revokeUserConsents asks: admin on the user's project
+// and the cover check (ADR 094 §4), with no own-session step (ADR 098 §3).
+func (h *Handler) DeleteUserPasskey(ctx context.Context, params api.DeleteUserPasskeyParams) (api.DeleteUserPasskeyRes, error) {
+	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite)
+	if err != nil {
+		return nil, err
 	}
-	if errors.Is(err, domain.ErrReleaseNoDefault()) {
-		return ctx, nil
+	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
+		return nil, err
 	}
-	return nil, err
+	err = h.userService.DeletePasskey(ctx, service.DeletePasskeyInput{
+		ProjectID: projectID,
+		UserID:    string(params.UserID),
+		PasskeyID: string(params.PasskeyID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteUserPasskeyNoContent{}, nil
 }
 
 // GetMyUser reads the user of the cookie's session, held to project_id when the
@@ -785,8 +785,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 			err = err.WithDetails(userAttributeFieldPaths(taken))
 		}
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserConflict().Code,
-		domain.ErrUserLastSignInMethod().Code:
+	case domain.ErrUserConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
 		// The session is still good, so no 401: an SDK clears its cookie on one.

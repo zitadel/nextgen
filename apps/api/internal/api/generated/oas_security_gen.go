@@ -166,6 +166,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeletePlatformUserOperation: []string{
 		"user.delete",
 	},
+	DeletePlatformUserPasskeyOperation: []string{
+		"user.write",
+	},
 	DeletePlatformVariableOperation: []string{
 		"variable.write",
 	},
@@ -177,6 +180,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	DeleteUserOperation: []string{
 		"user.delete",
+	},
+	DeleteUserPasskeyOperation: []string{
+		"user.write",
 	},
 	DeleteVariableOperation: []string{
 		"variable.write",

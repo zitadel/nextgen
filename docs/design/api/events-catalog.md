@@ -260,6 +260,7 @@ tracked below.
 | `CreateSession` / `ExchangeSession` (a login-flow building shell from `resolveFlowSession` via `InsertSession` writes none: it has no client-held token; the exchange records the session that matters) | `session.established` | `session` | `session` | `user_id` (secondary; empty for an anonymous `CreateSession`) |
 | Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
+| A passkey removal ended the user's sessions (`endOtherSessionsAction`; one event per session, all but the session of a user's own removal) | `session.deleted` and `auth.token.revoked` | `session` / `auth` | `session` / `token` | `reason` (`revoked`) on `session.deleted`, `reason` (`passkey_removed`) on `auth.token.revoked`; `session_id` column set |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
 | sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
@@ -310,7 +311,7 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
-| A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user removes their own passkey, or an administrator removes a passkey of a user (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID; the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog

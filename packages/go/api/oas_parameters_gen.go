@@ -286,12 +286,18 @@ type DeleteMyPasskeyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
 }
 
 // DeleteMyPlatformPasskeyParams is parameters of deleteMyPlatformPasskey operation.
 type DeleteMyPlatformPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 	PasskeyID PasskeyID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
 }
 
 // DeletePlatformAdminParams is parameters of deletePlatformAdmin operation.
@@ -326,6 +332,15 @@ type DeletePlatformUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// DeletePlatformUserPasskeyParams is parameters of deletePlatformUserPasskey operation.
+type DeletePlatformUserPasskeyParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // DeletePlatformVariableParams is parameters of deletePlatformVariable operation.
@@ -367,6 +382,18 @@ type DeleteUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// DeleteUserPasskeyParams is parameters of deleteUserPasskey operation.
+type DeleteUserPasskeyParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // DeleteVariableParams is parameters of deleteVariable operation.

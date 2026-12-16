@@ -57,11 +57,6 @@ func UserSignInRequired(reason string) Error {
 		})
 }
 
-// ErrUserLastSignInMethod refuses removing the only way the user can sign in.
-func ErrUserLastSignInMethod() Error {
-	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Add a passkey or another sign-in method first.", nil, nil)
-}
-
 // ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
 // not have, whether it never existed or belongs to someone else.
 func ErrUserPasskeyNotFound() Error {

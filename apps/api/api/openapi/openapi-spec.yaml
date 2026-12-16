@@ -205,6 +205,8 @@ paths:
     $ref: endpoints/users/by_id/identity_links/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys:
     $ref: endpoints/users/by_id/passkeys/methods.yaml
+  /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}:
+    $ref: endpoints/users/by_id/passkeys/by_id/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys/registrations:
     $ref: endpoints/users/by_id/passkeys/registrations/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}:
@@ -412,6 +414,8 @@ paths:
     $ref: endpoints/platform/users/by_id/identity_links/methods.yaml
   /platform/users/{user_id}/passkeys:
     $ref: endpoints/platform/users/by_id/passkeys/methods.yaml
+  /platform/users/{user_id}/passkeys/{passkey_id}:
+    $ref: endpoints/platform/users/by_id/passkeys/by_id/methods.yaml
   /platform/users/{user_id}/passkeys/registrations:
     $ref: endpoints/platform/users/by_id/passkeys/registrations/methods.yaml
   /platform/users/{user_id}/passkeys/registrations/{registration_id}:

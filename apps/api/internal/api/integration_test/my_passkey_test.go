@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -118,62 +119,196 @@ func TestMyPasskeys(t *testing.T) {
 		return resp
 	}
 
-	t.Run("a person removes their passkeys, all but the last", func(t *testing.T) {
-		t.Parallel()
-		userID := newUser(t)
-		client := signedIn(t, userID)
-		first := register(t, userID)
-		second := register(t, userID)
-		assert.ElementsMatch(t, []string{first, second}, remaining(t, client))
-
-		assert.IsType(t, &api.DeleteMyPasskeyNoContent{}, remove(t, client, first))
-
-		refused := remove(t, client, second)
-		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
-		assert.Equal(t, []string{second}, remaining(t, client), "the refused removal removed nothing")
-	})
-
-	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
-		t.Parallel()
-		deployed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-		require.NoError(t, err)
-		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
-			ProjectID:  deployed.ID,
-			SchemaURL:  deployWithout(t, deployed, "password"),
-			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "passkey.deployed@example.com"),
-		})
-		require.NoError(t, err)
-		require.NoError(t, harness.EnsureUserService(t).SetPassword(releaseContext(t), service.SetPasswordInput{
-			ProjectID: deployed.ID, UserID: user.ID, Password: "a-fine-long-password",
-		}))
+	// proofFor stores an attempt on session that holds checks of userID.
+	proofFor := func(t *testing.T, session *domain.Session, userID string, factors ...domain.AuthFactor) string {
+		t.Helper()
+		checks := []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}}
+		for _, factor := range factors {
+			checks = append(checks, factor.(domain.AuthCheck))
+		}
+		attempt := &domain.AuthAttempt{
+			ProjectID:  project.ID,
+			SessionID:  &session.ID,
+			TimeToLive: new(domain.AuthAttemptTTL),
+			Checks:     checks,
+		}
+		stmts := harness.EnsureServiceDB(t).Statements()
+		require.NoError(t, stmts.CreateAuthAttempt(t.Context(), attempt))
+		t.Cleanup(func() { _ = stmts.DeleteAuthAttemptByID(context.Background(), project.ID, attempt.ID) })
+		return attempt.ID
+	}
+	// registerCredential stores a passkey for userID with a credential of its own.
+	registerCredential := func(t *testing.T, userID string) (string, []byte) {
+		t.Helper()
 		id := "upk_" + helpers.RandString(10)
+		credential := []byte(helpers.RandString(24))
 		require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
 			ID:           id,
-			ProjectID:    deployed.ID,
-			UserID:       user.ID,
-			CredentialID: helpers.RandString(20),
+			ProjectID:    project.ID,
+			UserID:       userID,
+			Name:         "Passkey",
+			CredentialID: domain.EncodePasskeyCredentialID(credential),
 			PublicKey:    []byte("key"),
 			Transports:   []string{},
 		}))
-		client := clientOf(t, harness.CreateActiveSession(t, deployed.ID, user.ID))
+		return id, credential
+	}
+	// checked is a passkey check of credential, made just after the attempt
+	// that will hold it is created.
+	checked := func(credential []byte, verified bool) domain.AuthFactor {
+		factor := domain.SetAuthFactorPasskey(time.Now().Add(5 * time.Second))
+		factor.CredentialID = credential
+		factor.UserVerified = verified
+		return factor
+	}
+	removeProven := func(t *testing.T, client *helpers.ApiClient, id, attemptID string) api.DeleteMyPasskeyRes {
+		t.Helper()
+		resp, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{
+			ProjectID:     api.ProjectID(project.ID),
+			PasskeyID:     api.PasskeyID(id),
+			AuthAttemptID: api.NewOptAttemptID(api.AttemptID(attemptID)),
+		})
+		require.NoError(t, err)
+		return resp
+	}
+	requireUnmet := func(t *testing.T, resp api.DeleteMyPasskeyRes) {
+		t.Helper()
+		require.IsType(t, &api.DeleteMyPasskeyConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode(domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code), api.ErrorCode(resp.(*api.DeleteMyPasskeyConflict).Type))
+	}
 
-		refused := removeIn(t, client, deployed.ID, id)
+	t.Run("a check of another passkey with user verification removes a passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		session := harness.CreateActiveSession(t, project.ID, userID)
+		client := clientOf(t, session)
+		removed, _ := registerCredential(t, userID)
+		kept, keptCredential := registerCredential(t, userID)
 
-		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
+		resp := removeProven(t, client, removed, proofFor(t, session, userID, checked(keptCredential, true)))
+
+		assert.IsType(t, &api.DeleteMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, []string{kept}, remaining(t, client))
+	})
+
+	for name, factors := range map[string]func(removing, other []byte) []domain.AuthFactor{
+		"a check of the passkey being removed": func(removing, _ []byte) []domain.AuthFactor {
+			return []domain.AuthFactor{checked(removing, true)}
+		},
+		"a check without user verification": func(_, other []byte) []domain.AuthFactor {
+			return []domain.AuthFactor{checked(other, false)}
+		},
+		"a password check only": func(_, _ []byte) []domain.AuthFactor {
+			return []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(5 * time.Second))}
+		},
+		"no check in the attempt": func(_, _ []byte) []domain.AuthFactor {
+			return nil
+		},
+	} {
+		t.Run(name+" does not remove a passkey", func(t *testing.T) {
+			t.Parallel()
+			userID := newUser(t)
+			session := harness.CreateActiveSession(t, project.ID, userID)
+			client := clientOf(t, session)
+			removing, removingCredential := registerCredential(t, userID)
+			other, otherCredential := registerCredential(t, userID)
+
+			resp := removeProven(t, client, removing, proofFor(t, session, userID, factors(removingCredential, otherCredential)...))
+
+			requireUnmet(t, resp)
+			assert.ElementsMatch(t, []string{removing, other}, remaining(t, client))
+		})
+	}
+
+	t.Run("an attempt of another session does not remove a passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		client := signedIn(t, userID)
+		removing, _ := registerCredential(t, userID)
+		_, otherCredential := registerCredential(t, userID)
+		elsewhere := harness.CreateActiveSession(t, project.ID, userID)
+
+		requireUnmet(t, removeProven(t, client, removing, proofFor(t, elsewhere, userID, checked(otherCredential, true))))
+		assert.Contains(t, remaining(t, client), removing)
+	})
+
+	t.Run("an attempt that does not exist is not replaced by a recent sign-in", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		client := signedIn(t, userID)
+		removing, _ := registerCredential(t, userID)
+		registerCredential(t, userID)
+
+		requireUnmet(t, removeProven(t, client, removing, "att_"+helpers.RandString(12)))
+		assert.Contains(t, remaining(t, client), removing)
+	})
+
+	t.Run("without an attempt a recent sign-in removes a passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		client := signedIn(t, userID)
+		removing := register(t, userID)
+		kept := register(t, userID)
+
+		assert.IsType(t, &api.DeleteMyPasskeyNoContent{}, remove(t, client, removing))
+		assert.Equal(t, []string{kept}, remaining(t, client))
+	})
+
+	t.Run("the only passkey stays, with and without an attempt", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		session := harness.CreateActiveSession(t, project.ID, userID)
+		client := clientOf(t, session)
+		only, credential := registerCredential(t, userID)
+
+		requireUnmet(t, remove(t, client, only))
+		requireUnmet(t, removeProven(t, client, only, proofFor(t, session, userID, checked(credential, true))))
+		assert.Equal(t, []string{only}, remaining(t, client))
+	})
+
+	t.Run("a removal ends the user's other sessions and keeps its own", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		own := harness.CreateActiveSession(t, project.ID, userID)
+		other := harness.CreateActiveSession(t, project.ID, userID)
+		bystander := harness.CreateActiveSession(t, project.ID, newUser(t))
+		removing := register(t, userID)
+		register(t, userID)
+
+		assert.IsType(t, &api.DeleteMyPasskeyNoContent{}, remove(t, clientOf(t, own), removing))
+
+		stmts := harness.EnsureServiceDB(t).Statements()
+		_, err := stmts.GetSessionByID(t.Context(), project.ID, other.ID)
+		assert.ErrorIs(t, err, domain.ErrSessionNotFound())
+		_, err = stmts.GetSessionByID(t.Context(), project.ID, own.ID)
+		assert.NoError(t, err)
+		_, err = stmts.GetSessionByID(t.Context(), project.ID, bystander.ID)
+		assert.NoError(t, err)
+
+		events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
+			ProjectID:  project.ID,
+			EventTypes: []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)},
+			UserID:     userID,
+		})
+		require.NoError(t, err)
+		var types []string
+		for _, event := range events.Events {
+			types = append(types, string(event.EventType))
+		}
+		assert.ElementsMatch(t, []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)}, types)
 	})
 
 	t.Run("a session that signed in long ago cannot remove one", func(t *testing.T) {
 		t.Parallel()
 		userID := newUser(t)
 		mine := register(t, userID)
+		second := register(t, userID)
 		stale := signedInLongAgo(t, userID)
 
 		removed := remove(t, stale, mine)
 		require.IsType(t, &api.DeleteMyPasskeyForbidden{}, removed, helpers.MustMarshal(t, removed))
 		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(removed.(*api.DeleteMyPasskeyForbidden).Type))
-		assert.Equal(t, []string{mine}, remaining(t, stale), "the session stays signed in, and the passkey stays")
+		assert.ElementsMatch(t, []string{mine, second}, remaining(t, stale), "the session stays signed in, and the passkey stays")
 	})
 
 	t.Run("another person's passkey is not found", func(t *testing.T) {
@@ -301,5 +436,138 @@ func TestMyPasskeys(t *testing.T) {
 		assert.Equal(t, api.ErrorCode("sess.project_mismatch"), api.ErrorCode(removed.(*api.DeleteMyPasskeyForbidden).Type))
 
 		assert.Equal(t, before, listed(t, client)[id].Name)
+	})
+}
+
+// An administrator removes any passkey of a user, the last one included, and
+// ends every session of the user. A caller without user.write does not.
+func TestDeleteUserPasskey(t *testing.T) {
+	t.Parallel()
+
+	type fixture struct {
+		project *domain.Project
+		userID  string
+		passkey string
+		session *domain.Session
+	}
+	arrange := func(t *testing.T, project *domain.Project) fixture {
+		t.Helper()
+		schemaURL := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
+		userID := "user_admpk" + helpers.RandString(10)
+		email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  project.ID,
+			SchemaURL:  schemaURL,
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*email},
+		}))
+		id := "upk_" + helpers.RandString(10)
+		require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+			ID:           id,
+			ProjectID:    project.ID,
+			UserID:       userID,
+			CredentialID: helpers.RandString(20),
+			PublicKey:    []byte("key"),
+			Transports:   []string{},
+		}))
+		return fixture{project: project, userID: userID, passkey: id, session: harness.CreateActiveSession(t, project.ID, userID)}
+	}
+	newProject := func(t *testing.T) *domain.Project {
+		t.Helper()
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		return project
+	}
+	operatorOf := func(t *testing.T, project *domain.Project) *helpers.ApiClient {
+		t.Helper()
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, client, project)
+		return client
+	}
+	remove := func(t *testing.T, client *helpers.ApiClient, f fixture, id string) api.DeleteUserPasskeyRes {
+		t.Helper()
+		resp, err := client.DeleteUserPasskey(t.Context(), api.DeleteUserPasskeyParams{ProjectID: api.ProjectID(f.project.ID), UserID: api.UserID(f.userID), PasskeyID: api.PasskeyID(id)})
+		require.NoError(t, err)
+		return resp
+	}
+	remaining := func(t *testing.T, client *helpers.ApiClient, f fixture) []string {
+		t.Helper()
+		resp, err := client.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{ProjectID: api.ProjectID(f.project.ID), UserID: api.UserID(f.userID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListUserPasskeysResponse{}, resp, helpers.MustMarshal(t, resp))
+		var ids []string
+		for _, item := range resp.(*api.ListUserPasskeysResponse).Passkeys {
+			ids = append(ids, item.ID)
+		}
+		return ids
+	}
+
+	t.Run("the last passkey goes, with every session of the user", func(t *testing.T) {
+		t.Parallel()
+		f := arrange(t, newProject(t))
+		second := harness.CreateActiveSession(t, f.project.ID, f.userID)
+		client := operatorOf(t, f.project)
+
+		resp := remove(t, client, f, f.passkey)
+
+		require.IsType(t, &api.DeleteUserPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		assert.Empty(t, remaining(t, client, f))
+		stmts := harness.EnsureServiceDB(t).Statements()
+		for _, id := range []string{f.session.ID, second.ID} {
+			_, err := stmts.GetSessionByID(t.Context(), f.project.ID, id)
+			assert.ErrorIs(t, err, domain.ErrSessionNotFound(), id)
+		}
+		events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
+			ProjectID:  f.project.ID,
+			EventTypes: []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)},
+			UserID:     f.userID,
+		})
+		require.NoError(t, err)
+		counts := map[domain.EventType]int{}
+		for _, event := range events.Events {
+			counts[event.EventType]++
+		}
+		assert.Equal(t, 2, counts[domain.EventTypeSessionDeleted])
+		assert.Equal(t, 1, counts[domain.EventTypeAuthFactorPasskeyRemoved])
+	})
+
+	t.Run("an unknown passkey is not found", func(t *testing.T) {
+		t.Parallel()
+		f := arrange(t, newProject(t))
+
+		resp := remove(t, operatorOf(t, f.project), f, "upk_"+helpers.RandString(10))
+
+		require.IsType(t, &api.DeleteUserPasskeyNotFound{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyNotFound().Code), api.ErrorCode(resp.(*api.DeleteUserPasskeyNotFound).Type))
+	})
+
+	t.Run("mfa_enabled changes nothing", func(t *testing.T) {
+		t.Parallel()
+		project := newProject(t)
+		f := arrange(t, project)
+		publishMFAEnabled(t, project)
+		deployPrimary(t, project.ID)
+		client := operatorOf(t, project)
+
+		resp := remove(t, client, f, f.passkey)
+
+		require.IsType(t, &api.DeleteUserPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		assert.Empty(t, remaining(t, client, f))
+	})
+
+	t.Run("a token without user.write is refused, and the error names it", func(t *testing.T) {
+		t.Parallel()
+		project, operator := personOn(t, harness.SeedProjectAdmin)
+		f := arrange(t, project)
+		token := harness.AccessToken(t, operator, helpers.APIAudience, "user.read")
+
+		status, body := bearerCall(t, token, http.MethodDelete, "/projects/"+project.ID+"/users/"+f.userID+"/passkeys/"+f.passkey, "")
+
+		require.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
+		assert.Contains(t, body, "user.write")
+		assert.Equal(t, []string{f.passkey}, remaining(t, operatorOf(t, project), f))
 	})
 }

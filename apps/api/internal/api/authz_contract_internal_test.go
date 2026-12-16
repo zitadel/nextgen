@@ -170,7 +170,7 @@ const (
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
 	whySessionList          = "each session records the IP and user agent its user signed in from, so only the project's admins list them; a person lists their own with listMySessions (ADR 094 §3)"
 	whyDelegationRead       = "who acts for which user is the project's record of authority, which its admins manage"
-	whyCredentialTier       = "sets or adds another user's sign-in factor, which is account takeover by another name: admin, then the cover check (ADR 094 §4)"
+	whyCredentialTier       = "sets, adds or removes another user's sign-in factor, which is account takeover by another name: admin, then the cover check (ADR 094 §4)"
 )
 
 // gateRows is the contract table, one row per gated operation (two for an
@@ -367,6 +367,7 @@ var gateRows = []gateRow{
 	{op: "DeleteUser", cookie: true, relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserIdentityLinks", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserPasskeys", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "DeleteUserPasskey", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "SetUserPassword", cookie: true, relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
@@ -1009,7 +1010,7 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 	}
 }
 
-// credentialTierOperations set or add a credential of another user, or end
+// credentialTierOperations set, add or remove a credential of another user, or end
 // the grants the user's credentials gave apps (revokeUserConsents). Each asks
 // admin on the user's project and runs the cover check (ADR 094 §4,
 // TestCredentialTierOperationsRunTheCoverCheck), so the credential plane is no
@@ -1019,6 +1020,7 @@ var credentialTierOperations = []string{
 	"RevokeUserConsents",
 	"CreateUserPasskeyRegistration",
 	"CompleteUserPasskeyRegistration",
+	"DeleteUserPasskey",
 }
 
 // credentialTierPath matches a management route that writes another user's

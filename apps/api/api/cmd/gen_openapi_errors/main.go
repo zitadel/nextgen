@@ -1423,14 +1423,18 @@ var operationExcludedErrors = map[string][]string{
 	// domain.ErrInternal (storedUserSchemaMatches), so sch.not_found never
 	// reaches the response.
 	// The analysis follows UserAction.Apply to every action, so it also picks
-	// up the errors of removing a passkey, which no flow runs.
-	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserLastSignInMethod", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
+	// up the errors of removing a passkey and ending sessions, which no flow
+	// runs.
+	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
 	// All are consumed in the state machine's sso branch: a missing
 	// connection becomes flow.invalid_action, an unavailable provider
 	// re-renders the step with error.sso_unavailable, and a parked row that is
 	// gone renders the step again. sch.not_found is remapped as for
 	// getFlowStep.
-	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserLastSignInMethod", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
+	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
+	// An administrator's removal asks for no proof; the analysis follows
+	// DeletePasskeyUserAction.Apply into the user's own checks.
+	"deleteUserPasskey": {"domain.ErrAuthAttemptUnmetAuthenticationRequirements", "domain.ErrUserSignInRequired"},
 	// The identifier lookup of the flow path turns a bound user schema the
 	// project does not hold into domain.ErrInternal (resolveIdentifier), so
 	// sch.not_found never reaches the response.

@@ -82,6 +82,7 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/users/{user_id}/passkeys", Project: "/users/{user_id}/passkeys"},
 	{Platform: "/platform/users/{user_id}/passkeys/registrations", Project: "/users/{user_id}/passkeys/registrations"},
 	{Platform: "/platform/users/{user_id}/passkeys/registrations/{registration_id}", Project: "/users/{user_id}/passkeys/registrations/{registration_id}"},
+	{Platform: "/platform/users/{user_id}/passkeys/{passkey_id}", Project: "/users/{user_id}/passkeys/{passkey_id}"},
 	{Platform: "/platform/users/{user_id}/password", Project: "/users/{user_id}/password"},
 	{Platform: "/platform/users/{user_id}/teams", Project: "/users/{user_id}/teams"},
 	{Platform: "/platform/variables", Project: "/variables"},

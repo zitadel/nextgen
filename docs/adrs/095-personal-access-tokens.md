@@ -113,10 +113,10 @@ policy later.
   - It ends the PATs that have not expired; expired records stay for the
     purge. It records one `auth.token.revoked` for all of them (§6).
   - A person removing a passkey (`DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}`)
-    ends them the same way, with the reason `passkey_removed`. The removal
-    needs the recent sign-in of §5. It does not get the second half below:
-    a session that is still signed in, also one opened with the removed
-    passkey, can create a new PAT. This is an accepted limit for now.
+    ends them the same way, with the reason `passkey_removed`, and so does an
+    administrator's removal. The removal ends the person's sessions, all but
+    the one a person removes it in. It does not get the second half below:
+    that session can create a new PAT.
   - **No credential from before the password set creates a PAT.** Ending the
     PATs alone is undone a moment later from the same session, so the rule
     has a second half: creating one is refused, with
