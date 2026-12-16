@@ -435,7 +435,8 @@ type Handler interface {
 	//
 	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-	// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+	// (`setUserPassword`), when one of its owner's passkeys is removed (`deleteMyPasskey`,
+	// `deleteUserPasskey`), while its owner is not active, and when its owner is deleted.
 	//
 	// Authenticate with a console session cookie, or an access token issued for the person with the scope
 	// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -1123,6 +1124,85 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeleteMyPasskey implements deleteMyPasskey operation.
+	//
+	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	//
+	// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+	// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+	// `409 att.unmet_authentication_requirements` and changes nothing.
+	//
+	// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+	// another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
+	// that `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+	// needs a project secret with `auth_attempt.write`, so a client that holds only the session cookie
+	// leaves `auth_attempt_id` out. An attempt that is missing, expired, of another session or user, or
+	// that checked the passkey being removed or no passkey at all, answers
+	// `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
+	//
+	// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+	// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+	// again and retry.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+	// tokens. Applications the user connected keep their access. The session of the request stays. It also
+	// deletes the user's auth attempts, so a sign-in verified before the removal cannot be handed off or
+	// exchanged after it. It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session,
+	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+	// copy of the passkey.
+	//
+	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
+	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
+	// DeleteMyPlatformPasskey implements deleteMyPlatformPasskey operation.
+	//
+	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	//
+	// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+	// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+	// `409 att.unmet_authentication_requirements` and changes nothing.
+	//
+	// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+	// another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
+	// that `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+	// needs a project secret with `auth_attempt.write`, so a client that holds only the session cookie
+	// leaves `auth_attempt_id` out. An attempt that is missing, expired, of another session or user, or
+	// that checked the passkey being removed or no passkey at all, answers
+	// `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
+	//
+	// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+	// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+	// again and retry.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+	// tokens. Applications the user connected keep their access. The session of the request stays. It also
+	// deletes the user's auth attempts, so a sign-in verified before the removal cannot be handed off or
+	// exchanged after it. It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session,
+	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+	// copy of the passkey.
+	//
+	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `deleteMyPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// DELETE /platform/users/me/passkeys/{passkey_id}
+	DeleteMyPlatformPasskey(ctx context.Context, params DeleteMyPlatformPasskeyParams) (DeleteMyPlatformPasskeyRes, error)
 	// DeletePlatformAdmin implements deletePlatformAdmin operation.
 	//
 	// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
@@ -1213,6 +1293,38 @@ type Handler interface {
 	//
 	// DELETE /platform/users/{user_id}
 	DeletePlatformUser(ctx context.Context, params DeletePlatformUserParams) (DeletePlatformUserRes, error)
+	// DeletePlatformUserPasskey implements deletePlatformUserPasskey operation.
+	//
+	// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+	// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+	// holds its copy of the passkey.
+	//
+	// On the platform project a platform admin removes a person's passkey only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `deleteUserPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /platform/users/{user_id}/passkeys/{passkey_id}
+	DeletePlatformUserPasskey(ctx context.Context, params DeletePlatformUserPasskeyParams) (DeletePlatformUserPasskeyRes, error)
 	// DeletePlatformVariable implements deletePlatformVariable operation.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -1290,6 +1402,35 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
+	// DeleteUserPasskey implements deleteUserPasskey operation.
+	//
+	// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+	// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+	// holds its copy of the passkey.
+	//
+	// On the platform project a platform admin removes a person's passkey only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}
+	DeleteUserPasskey(ctx context.Context, params DeleteUserPasskeyParams) (DeleteUserPasskeyRes, error)
 	// DeleteVariable implements deleteVariable operation.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -4359,6 +4500,51 @@ type Handler interface {
 	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
+	// UpdateMyPasskey implements updateMyPasskey operation.
+	//
+	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+	// transports and its last-used time stay as they are. The answer is the renamed passkey, as
+	// `listMyPasskeys` shows it.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+	// and changes nothing. No recent sign-in is required.
+	//
+	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
+	// character or a bidirectional control, or with no visible character, is refused with `req.invalid`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// PATCH /projects/{project_id}/users/me/passkeys/{passkey_id}
+	UpdateMyPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error)
+	// UpdateMyPlatformPasskey implements updateMyPlatformPasskey operation.
+	//
+	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+	// transports and its last-used time stay as they are. The answer is the renamed passkey, as
+	// `listMyPasskeys` shows it.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+	// and changes nothing. No recent sign-in is required.
+	//
+	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
+	// character or a bidirectional control, or with no visible character, is refused with `req.invalid`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `updateMyPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// PATCH /platform/users/me/passkeys/{passkey_id}
+	UpdateMyPlatformPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPlatformPasskeyParams) (UpdateMyPlatformPasskeyRes, error)
 	// UpdateMyPlatformUser implements updateMyPlatformUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against

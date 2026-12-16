@@ -38,7 +38,7 @@
         "google",
         "okta"
       ],
-      "description": "A hint for rendering the provider (logo, colors). It carries no protocol behavior: behavior comes only from the protocol blocks."
+      "description": "A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as `claude`) name the connection when one connection on the step has this template. It carries no protocol behavior: behavior comes only from the protocol blocks."
     },
     "display_name": {
       "type": "string",

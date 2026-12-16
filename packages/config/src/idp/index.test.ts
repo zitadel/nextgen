@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ChatGptProvider } from "./chatgpt.js";
+import { ClaudeProvider } from "./claude.js";
 import { GoogleProvider } from "./google.js";
 import {
   idpProvider,
@@ -13,12 +15,14 @@ import {
 import { displayName, issuer, slug } from "./test-support.js";
 
 describe("the provider registry", () => {
-  it("ships google, and nothing github (deferred to #1082)", () => {
-    expect([...IDP_PROVIDERS]).toEqual(["google"]);
+  it("ships google, claude and chatgpt, and nothing github (deferred to #1082)", () => {
+    expect([...IDP_PROVIDERS]).toEqual(["google", "claude", "chatgpt"]);
   });
 
   it("resolves a slug to that provider's class", () => {
     expect(idpProvider("google")).toBeInstanceOf(GoogleProvider);
+    expect(idpProvider("claude")).toBeInstanceOf(ClaudeProvider);
+    expect(idpProvider("chatgpt")).toBeInstanceOf(ChatGptProvider);
   });
 
   it("returns the same instance every time, so nothing can be mutated apart", () => {

@@ -130,8 +130,9 @@ type AuthTokenIssuedPayload struct {
 // set ended a person's personal access tokens (ADR 095 §3) it says so: one
 // event stands for all of them, and names how many.
 type AuthTokenRevokedPayload struct {
-	// Reason is why the tokens ended: "password_set", "apps_disconnected",
-	// "app_disconnected", "admin_revoked", "client_revoked" or "user_deleted".
+	// Reason is why the tokens ended: "password_set", "passkey_removed",
+	// "apps_disconnected", "app_disconnected", "admin_revoked",
+	// "client_revoked" or "user_deleted".
 	Reason string `json:"reason,omitempty"`
 	// Type is the kind of token that ended: "personal_access_token".
 	Type string `json:"type,omitempty"`
@@ -142,6 +143,10 @@ type AuthTokenRevokedPayload struct {
 // AuthTokenRevokedReasonPasswordSet is the reason of the event that ends a
 // person's personal access tokens when their password is set.
 const AuthTokenRevokedReasonPasswordSet = "password_set"
+
+// AuthTokenRevokedReasonPasskeyRemoved is the reason of the event that ends
+// a person's personal access tokens when they remove a passkey.
+const AuthTokenRevokedReasonPasskeyRemoved = "passkey_removed"
 
 // AuthTokenRevokedReasonAppsDisconnected is the reason of the event that
 // ends a person's refresh grants when they disconnect every app at once.

@@ -25,7 +25,7 @@ takes you through the whole job and sends you here for the Angular part.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0.
 
 ## Integrate
 
@@ -195,6 +195,7 @@ Each widget event reaches the callback input in the last column, which receives 
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```html
 <zitadel-auth-login theme="light" [onFlowComplete]="track" />

@@ -122,6 +122,8 @@ var payloadByEventType = map[string]string{
 
 	"auth.factor.password.set":     "auth-factor-payload.yaml",
 	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
+	"auth.factor.passkey.removed":  "auth-factor-payload.yaml",
+	"auth.factor.passkey.renamed":  "auth-factor-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
@@ -187,13 +189,13 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
-		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
-		"ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"Those events carry the session's `session_id` and no `entity_id`, and the `reason` `passkey_removed` when a removed passkey ended the session. Setting a person's password " +
+		"or removing a passkey ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
 		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
 		"app names it in `client_id`, with the `reason` `app_disconnected`."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
-	"session.deleted": {description: "A session ended before it expired: it was revoked, or its user was deleted. " +
+	"session.deleted": {description: "A session ended before it expired: it was revoked, through the API or by the removal of a passkey of its user, or its user was deleted. " +
 		"The payload's `reason` says which."},
 	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
 		"The actor type is system."},
@@ -302,6 +304,8 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.factor.password.set":     {description: "A user's password was set."},
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
+	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
+	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +

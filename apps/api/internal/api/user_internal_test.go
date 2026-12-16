@@ -3,9 +3,12 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -242,6 +245,18 @@ func (s *stubQueryUsersService) PatchMyUser(context.Context, service.PatchMyUser
 	return nil, errors.New("unexpected PatchMyUser")
 }
 
+func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
+	return errors.New("unexpected DeleteMyPasskey")
+}
+
+func (s *stubQueryUsersService) DeletePasskey(context.Context, service.DeletePasskeyInput) error {
+	return errors.New("unexpected DeletePasskey")
+}
+
+func (s *stubQueryUsersService) RenameMyPasskey(context.Context, service.RenameMyPasskeyInput) (*domain.UserPasskey, error) {
+	return nil, errors.New("unexpected RenameMyPasskey")
+}
+
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
 	return nil, errors.New("unexpected SearchUsers")
 }
@@ -288,4 +303,96 @@ func TestWithPrimaryRuntime_ReadsWithoutAUsableRelease(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A passkey change that is refused answers with its own status, not an internal
+// error.
+func TestUserErrorResponseStatus(t *testing.T) {
+	tests := []struct {
+		name   string
+		err    domain.Error
+		status int
+	}{
+		{"a stale sign-in is forbidden", domain.ErrUserSignInRequired(), http.StatusForbidden},
+		{"the root account is forbidden", domain.ErrUserRootProtected(), http.StatusForbidden},
+		{"a missing passkey is not found", domain.ErrUserPasskeyNotFound(), http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := userErrorResponse(tt.err).StatusCode; got != tt.status {
+				t.Fatalf("userErrorResponse() status = %d, want %d", got, tt.status)
+			}
+		})
+	}
+}
+
+// renameUserService keeps the name of each rename it is asked for.
+type renameUserService struct {
+	service.UserService
+	asked []string
+}
+
+func (s *renameUserService) RenameMyPasskey(_ context.Context, input service.RenameMyPasskeyInput) (*domain.UserPasskey, error) {
+	s.asked = append(s.asked, input.Name)
+	return &domain.UserPasskey{}, nil
+}
+
+// A rename is held to the passkey name rule: the name it stores has no
+// surrounding spaces, and a blank one never reaches the service.
+func TestUpdateMyPasskey_HoldsTheNameToTheRule(t *testing.T) {
+	t.Parallel()
+
+	sid := "sess_1"
+	ctx := context.WithValue(t.Context(), sessionTokenKey{}, &domain.Token{
+		Type:      domain.TokenTypeSessionToken,
+		ProjectID: "proj_1",
+		SessionID: &sid,
+		TokenID:   "tkn_1",
+		UserID:    "user_1",
+	})
+
+	t.Run("a blank name is refused before the service", func(t *testing.T) {
+		t.Parallel()
+		users := &renameUserService{}
+
+		_, err := (&Handler{userService: users}).UpdateMyPasskey(ctx, &api.UpdateMyPasskeyRequest{Name: "   "}, api.UpdateMyPasskeyParams{})
+
+		require.ErrorIs(t, err, domain.ErrRequestInvalid())
+		assert.Empty(t, users.asked)
+	})
+
+	t.Run("the name is stored trimmed", func(t *testing.T) {
+		t.Parallel()
+		users := &renameUserService{}
+
+		_, err := (&Handler{userService: users}).UpdateMyPasskey(ctx, &api.UpdateMyPasskeyRequest{Name: "  Work laptop  "}, api.UpdateMyPasskeyParams{})
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Work laptop"}, users.asked)
+	})
+}
+
+// userPasskeyToAPI carries the last-used time of a passkey that has one, and
+// leaves it out of a passkey never used.
+func TestUserPasskeyToAPI_CarriesLastUsedAt(t *testing.T) {
+	t.Parallel()
+
+	used := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+	t.Run("a used passkey carries its last-used time", func(t *testing.T) {
+		t.Parallel()
+
+		got := userPasskeyToAPI(&domain.UserPasskey{ID: "upk_1", LastUsedAt: &used})
+
+		assert.True(t, got.LastUsedAt.IsSet())
+		assert.Equal(t, used, got.LastUsedAt.Value)
+	})
+
+	t.Run("a passkey never used leaves it out", func(t *testing.T) {
+		t.Parallel()
+
+		got := userPasskeyToAPI(&domain.UserPasskey{ID: "upk_1"})
+
+		assert.False(t, got.LastUsedAt.IsSet())
+	})
 }
