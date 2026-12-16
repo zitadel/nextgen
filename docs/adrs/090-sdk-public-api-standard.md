@@ -163,12 +163,10 @@ Rules that follow:
   `@zitadel/sdk-core/config` like every other SDK, so the constraint is gone and
   the function is the shared one: it registers the project once, and a later
   call with different values logs a warning and returns the first handle.
-- **Each framework sets up the project in its own app-wide place.** `sdk-vue` exports
-  `zitadel()`, an app plugin used as `app.use(zitadel({ projectId }))` in `main.ts`, because
-  `app.use` is where a Vue app takes app-wide configuration. `sdk-angular` exports
-  `provideZitadel()` for `ApplicationConfig.providers`. Both are thin wrappers over
-  `configureZitadel`, with its options and defaults, and both register the project synchronously
-  so the first navigation or render sees it.
+- **Vue sets up the project in its app-wide place.** `sdk-vue` exports `zitadel()`, an app
+  plugin used as `app.use(zitadel({ projectId }))` in `main.ts`, because `app.use` is where a Vue
+  app takes app-wide configuration. It is a thin wrapper over `configureZitadel`, with its options
+  and defaults, and it registers the project synchronously inside `install`.
 - **Nothing is re-exported by barrel.** An SDK names what it exports
   (`export type { … }`), never `export type *` or `export *` from another
   package. The helpers of `@zitadel/sdk-core/types` (`widgetTags`,

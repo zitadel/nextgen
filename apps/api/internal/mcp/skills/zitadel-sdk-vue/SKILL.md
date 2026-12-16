@@ -200,7 +200,7 @@ writing code, and treat it as authoritative over anything here:
 - `node_modules/@zitadel/sdk-vue/README.md` — the installed README.
 - `node_modules/@zitadel/sdk-vue/dist/index.d.ts` — the TypeScript types: the
   exact exports and every component prop. The public exports are
-  `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `configureZitadel`,
+  `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `zitadel`, `configureZitadel`,
   `getApi`, `getZitadelConfig`, the `ZitadelConfig` / `ZitadelProject` types,
   and `businessLocales`.
 

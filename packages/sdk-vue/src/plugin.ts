@@ -14,9 +14,9 @@ import type { Plugin } from "vue";
  * returns the original handle, and different values log a warning and keep the first one.
  *
  * It adds no behavior beyond the setup. It guards no route, adds no directive and renders no
- * button. Server rendering installs it on each request's app with the same options, so the
- * page-global configuration holds only the project id, proxy path, server URL and publishable key,
- * never a user. Vue installs a plugin once per app, so a second `app.use` of the same plugin
+ * button. On the server, the page-global configuration holds only the project id, proxy path,
+ * server URL and publishable key, never a user. Server markup carries the project attributes only
+ * when a component receives them as props, so a plugin-only app resolves the project in the browser. Vue installs a plugin once per app, so a second `app.use` of the same plugin
  * object does nothing.
  *
  * @param config - The project id and, optionally, the proxy path, server URL and publishable key.
