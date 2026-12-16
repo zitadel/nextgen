@@ -194,6 +194,22 @@ func TestMyPasskeys(t *testing.T) {
 		assert.Equal(t, []string{kept}, remaining(t, client))
 	})
 
+	t.Run("a real verification of another passkey in an attempt on the session removes a passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		session := harness.CreateActiveSession(t, project.ID, userID)
+		client := clientOf(t, session)
+		removed, _, _ := registerSignInPasskey(t, project.ID, userID)
+		kept, authenticator, credential := registerSignInPasskey(t, project.ID, userID)
+		attemptID, err := verifyWithPasskeyOn(t, service.CreateAuthAttemptInput{ProjectID: project.ID, SessionID: &session.ID}, userID, authenticator, credential)
+		require.NoError(t, err)
+
+		resp := removeProven(t, client, removed, attemptID)
+
+		assert.IsType(t, &api.DeleteMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, []string{kept}, remaining(t, client))
+	})
+
 	for name, factors := range map[string]func(removing, other []byte) []domain.AuthFactor{
 		"a check of the passkey being removed": func(removing, _ []byte) []domain.AuthFactor {
 			return []domain.AuthFactor{checked(removing, true)}
@@ -516,11 +532,19 @@ func TestMyPasskeys(t *testing.T) {
 // and returns that attempt's id. The error is the verification's.
 func verifyWithPasskey(t *testing.T, projectID, userID string, authenticator virtualwebauthn.Authenticator, credential virtualwebauthn.Credential) (string, error) {
 	t.Helper()
+	return verifyWithPasskeyOn(t, service.CreateAuthAttemptInput{ProjectID: projectID}, userID, authenticator, credential)
+}
+
+// verifyWithPasskeyOn is verifyWithPasskey on an attempt created from input,
+// such as one on a session.
+func verifyWithPasskeyOn(t *testing.T, input service.CreateAuthAttemptInput, userID string, authenticator virtualwebauthn.Authenticator, credential virtualwebauthn.Credential) (string, error) {
+	t.Helper()
+	projectID := input.ProjectID
 	rp := helpers.PasskeyRelyingParty
 	origin, err := url.Parse(rp.Origin)
 	require.NoError(t, err)
 	attempts := harness.EnsureAuthAttemptService(t)
-	attempt, err := attempts.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: projectID})
+	attempt, err := attempts.Create(t.Context(), input)
 	require.NoError(t, err)
 	_, err = harness.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, &domain.AuthFactorUser{UserID: userID}, userID)
 	require.NoError(t, err)

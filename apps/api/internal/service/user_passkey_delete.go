@@ -24,8 +24,6 @@ type DeletePasskeyUserAction struct {
 	// AttemptID is the attempt the request names as its proof, or empty when it
 	// names none and the session must have signed in recently.
 	AttemptID string
-	// Now is the service clock the proof's window is judged at.
-	Now time.Time
 
 	admin bool
 	// tokenProjectID is the project whose people hold personal access
@@ -36,14 +34,13 @@ type DeletePasskeyUserAction struct {
 // NewDeletePasskeyUserAction returns the action that removes the passkey
 // passkeyID of a user, asked for by their own session sessionID, proven by the
 // attempt attemptID when it is not empty.
-func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID, attemptID string, now time.Time) *DeletePasskeyUserAction {
+func NewDeletePasskeyUserAction(projectID, userID, sessionID, passkeyID, attemptID string) *DeletePasskeyUserAction {
 	return &DeletePasskeyUserAction{
 		ProjectID: projectID,
 		UserID:    userID,
 		SessionID: sessionID,
 		PasskeyID: passkeyID,
 		AttemptID: attemptID,
-		Now:       now,
 	}
 }
 
@@ -138,7 +135,7 @@ func (o *DeletePasskeyUserAction) requireProof(ctx context.Context, stmts AllSta
 		return domain.ErrInternal(err).WithMessage("failed to read the user's passkeys")
 	}
 	in := domain.PasskeyRemovalInput{
-		Now:        o.Now,
+		Now:        time.Now(),
 		ProjectID:  o.ProjectID,
 		UserID:     o.UserID,
 		SessionID:  o.SessionID,

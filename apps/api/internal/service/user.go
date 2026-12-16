@@ -274,8 +274,6 @@ type userService struct {
 	// tokenProjectID is the project whose people hold personal access
 	// tokens (ADR 095 §1). A password set there ends them; empty ends none.
 	tokenProjectID string
-	// now is the service clock, which decides how recent a sign-in is.
-	now func() time.Time
 }
 
 // UserServiceOption configures what NewUserService builds.
@@ -312,7 +310,6 @@ func NewUserService(
 		passwords:    passwords,
 		refs:         refs,
 		builtinBases: builtinBases,
-		now:          time.Now,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -1243,7 +1240,7 @@ func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskey
 
 	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
 	return s.ApplyActions(ctx,
-		NewDeletePasskeyUserAction(projectID, userID, input.Self.SessionID(), input.PasskeyID, input.AuthAttemptID, s.now()),
+		NewDeletePasskeyUserAction(projectID, userID, input.Self.SessionID(), input.PasskeyID, input.AuthAttemptID),
 		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID(), TokenReason: domain.AuthTokenRevokedReasonPasskeyRemoved},
 	)
 }

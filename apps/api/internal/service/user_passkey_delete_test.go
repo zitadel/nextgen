@@ -50,7 +50,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		}
 		return stmts
 	}
-	signedIn := func(stmts *servicemocks.MockAllStatements, ago time.Duration) {
+	sessionRead := func(stmts *servicemocks.MockAllStatements, ago time.Duration) {
 		owner := user
 		stmts.EXPECT().GetSessionByID(gomock.Any(), project, session).Return(&domain.Session{
 			ProjectID: project,
@@ -58,7 +58,10 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 			UserID:    &owner,
 			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
 		}, nil)
-		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, noRow).AnyTimes()
+	}
+	signedIn := func(stmts *servicemocks.MockAllStatements, ago time.Duration) {
+		sessionRead(stmts, ago)
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, noRow)
 	}
 	removes := func(stmts *servicemocks.MockAllStatements, times int) *[]*domain.Event {
 		events := &[]*domain.Event{}
@@ -70,13 +73,13 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		return events
 	}
 	self := func(attemptID string) *service.DeletePasskeyUserAction {
-		return service.NewDeletePasskeyUserAction(project, user, session, passkey, attemptID, time.Now())
+		return service.NewDeletePasskeyUserAction(project, user, session, passkey, attemptID)
 	}
 
 	t.Run("a sign-in outside the window is refused", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t, passkey, "upk_2")
-		signedIn(stmts, domain.PersonalAccessTokenSignInWindow+time.Minute)
+		sessionRead(stmts, domain.PersonalAccessTokenSignInWindow+time.Minute)
 
 		assert.ErrorIs(t, self("").Apply(t.Context(), stmts), domain.ErrUserSignInRequired())
 	})
@@ -114,7 +117,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 	t.Run("a named attempt that does not exist has no fallback to the sign-in", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t, passkey, "upk_2")
-		signedIn(stmts, time.Minute)
+		sessionRead(stmts, time.Minute)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), project, attempt).Return(nil, domain.ErrAuthAttemptNotFound())
 
 		assert.ErrorIs(t, self(attempt).Apply(t.Context(), stmts), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
@@ -123,7 +126,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 	t.Run("a named attempt that checks another passkey removes it without reading the sign-in", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t, passkey, "upk_2")
-		signedIn(stmts, domain.PersonalAccessTokenSignInWindow+time.Hour)
+		sessionRead(stmts, domain.PersonalAccessTokenSignInWindow+time.Hour)
 		factor := domain.SetAuthFactorPasskey(time.Now())
 		factor.UserVerified = true
 		factor.CredentialID = []byte("upk_2")
@@ -153,7 +156,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			stmts := found(t, passkey, "upk_2")
-			signedIn(stmts, time.Minute)
+			sessionRead(stmts, time.Minute)
 			factor := domain.SetAuthFactorPasskey(time.Now())
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), project, attempt).Return(&domain.AuthAttempt{
 				ID:            attempt,
@@ -187,6 +190,17 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).Return(nil, noRow)
 
 		assert.ErrorIs(t, service.NewAdminDeletePasskeyUserAction(project, user, passkey).Apply(t.Context(), stmts), domain.ErrUserPasskeyNotFound())
+	})
+
+	t.Run("a person of another project keeps their personal access tokens", func(t *testing.T) {
+		t.Parallel()
+		stmts := found(t)
+		events := removes(stmts, 1)
+
+		removal := service.NewAdminDeletePasskeyUserAction(project, user, passkey)
+		removal.EndPersonalAccessTokensIn("proj_2")
+		require.NoError(t, removal.Apply(t.Context(), stmts))
+		require.Len(t, *events, 1)
 	})
 
 	t.Run("the platform project's person loses their personal access tokens", func(t *testing.T) {
