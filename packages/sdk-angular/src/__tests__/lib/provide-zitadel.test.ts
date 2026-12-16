@@ -2,7 +2,9 @@ import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
 import { getZitadelConfig } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { Component, Injector } from "@angular/core";
+import { createApplication } from "@angular/platform-browser";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter, Router, withEnabledBlockingInitialNavigation } from "@angular/router";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
 import { describe, expect } from "vitest";
@@ -24,6 +26,9 @@ const SIGNED_IN = {
 class ProvidedName {
   protected readonly session: ZitadelSessionResult = injectSession();
 }
+
+@Component({ selector: "test-empty-route", template: "" })
+class EmptyRoute {}
 
 /**
  * `it` that resets the TestBed module and the mock session once a test ends, so no test sees another's.
@@ -56,5 +61,36 @@ describe("provideZitadel()", () => {
     await waitFor(() => {
       expect(screen.getByTestId("name").textContent).toBe("Bob");
     });
+  });
+  it("registers the project before a blocking first navigation that is listed after the router", async () => {
+    let seenAtFirstNavigation: string | undefined;
+    let ranFirstNavigation = false;
+    const app = await createApplication({
+      providers: [
+        provideRouter(
+          [
+            {
+              path: "",
+              canActivate: [
+                () => {
+                  ranFirstNavigation = true;
+                  seenAtFirstNavigation = getZitadelConfig()?.projectId;
+                  return true;
+                },
+              ],
+              component: EmptyRoute,
+            },
+          ],
+          withEnabledBlockingInitialNavigation(),
+        ),
+        provideZitadel({ projectId: PROJECT_ID }),
+      ],
+    });
+    const url = app.injector.get(Router).url;
+    app.destroy();
+
+    expect(url).toBe("/");
+    expect(ranFirstNavigation).toBe(true);
+    expect(seenAtFirstNavigation).toBe(PROJECT_ID);
   });
 });
