@@ -14,7 +14,38 @@ Peer dependencies: `vue >=3.2`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
-## Usage
+## Setup
+
+Register the project once, in `main.ts`. Every component and composable then reads it without a `project` prop or any option:
+
+```ts
+// main.ts
+import { createApp } from 'vue';
+import { zitadel } from '@zitadel/sdk-vue';
+import App from './App.vue';
+
+createApp(App)
+  .use(zitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: '/__nextgen' }))
+  .mount('#app');
+```
+
+The plugin registers the project in `app.use`, which runs before the app mounts, so `useSession()`, `useUser()` and the widgets see it from the first render. It takes the same options as `configureZitadel()` with the same defaults. The `proxyPath` defaults to `/__nextgen`.
+
+```vue
+<script setup lang="ts">
+import { ZitadelLogin } from '@zitadel/sdk-vue';
+</script>
+
+<template>
+  <ZitadelLogin purpose="login" postSignInUrl="/" />
+</template>
+```
+
+`<ZitadelLogout postSignOutUrl="/login" />` needs no project prop either.
+
+## Passing the project explicitly
+
+`configureZitadel()` returns the frozen project handle. Passing it as `:project` still works and wins over the registered project. Use it when a component needs a different project than the app's own.
 
 ```vue
 <script setup lang="ts">
