@@ -31,6 +31,7 @@ type AllStatements interface {
 	ManagedIDGenerator
 	SignupProtectionStatements
 	ProjectStatements
+	ProjectRegistryStatements
 	OriginStatements
 	FlowDefinitionStatements
 	CryptoKeyStatements
@@ -161,6 +162,29 @@ type ProjectStatements interface {
 	// locks a project and then reads it. Returns [database.NoRowFoundError]
 	// when no project carries the id.
 	LockAndGetProject(ctx context.Context, id string) (*domain.Project, error)
+}
+
+// ProjectRegistryStatements keep the registry of projects (ADR 102 §1): the
+// cell and the team that hold each project, and the summary the platform
+// shows of it. An `all` server writes an entry in the transaction that writes
+// its project. The platform project has none: it belongs to no cell.
+type ProjectRegistryStatements interface {
+	Statements
+	// PutProjectRegistryEntry records entry, replacing the project's entry
+	// when it has one.
+	PutProjectRegistryEntry(ctx context.Context, entry *domain.ProjectRegistryEntry) error
+	// GetProjectRegistryEntry returns the project's entry, or a
+	// [database.NoRowFoundError] when it has none.
+	GetProjectRegistryEntry(ctx context.Context, projectID string) (*domain.ProjectRegistryEntry, error)
+	// UpdateProjectRegistrySummary sets the name and origins of the project's
+	// entry, as of updatedAt. A project without an entry is left without one.
+	UpdateProjectRegistrySummary(ctx context.Context, projectID, name string, origins []string, updatedAt time.Time) error
+	// ClaimProjectRegistryEntry records that teamID holds the project since
+	// claimedAt. A project without an entry is left without one.
+	ClaimProjectRegistryEntry(ctx context.Context, projectID, teamID string, claimedAt time.Time) error
+	// DeleteProjectRegistryEntry removes the project's entry. deleted is false
+	// when it had none.
+	DeleteProjectRegistryEntry(ctx context.Context, projectID string) (deleted bool, err error)
 }
 
 // OriginStatements persists project origin patterns under the natural key

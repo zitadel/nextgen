@@ -75,6 +75,6 @@ func TestOAuthJWKS(t *testing.T) {
 	})
 	assert.NoError(t, verify(t, project), "with oauth off")
 
-	resp, body := getMetadata(t, "/oauth/proj_doesnotexist/jwks", nil)
+	resp, body := getMetadata(t, "/oauth/proj_local_doesnotexist/jwks", nil)
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
 }

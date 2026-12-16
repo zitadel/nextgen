@@ -50,7 +50,8 @@ func TestSeedCommandNeedsAMigratedDatabase(t *testing.T) {
 
 	cmd := NewCommand()
 	cmd.SetArgs([]string{"seed", "--config", configPath})
-	require.ErrorContains(t, cmd.Execute(), "failed to bootstrap platform project")
+	// The first step that reads the schema is binding the server's cell.
+	require.ErrorContains(t, cmd.Execute(), "bind the server's cell")
 }
 
 // The seeding wraps the platform project's keys with the master key and
@@ -129,7 +130,7 @@ func TestRunWithoutSeedingBlamesSeedingOnlyForAMissingProject(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	err = run(ctx, cfg, nil, phases{serve: true})
-	require.ErrorContains(t, err, "failed to resolve the default project")
+	require.ErrorContains(t, err, "bind the server's cell")
 	assert.NotContains(t, err.Error(), "seed command")
 }
 

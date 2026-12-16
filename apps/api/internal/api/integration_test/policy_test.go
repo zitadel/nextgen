@@ -257,7 +257,7 @@ func TestPolicies(t *testing.T) {
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
 
-		for name, projectID := range map[string]string{"another project": other.ID, "an unknown project": "proj_unknown"} {
+		for name, projectID := range map[string]string{"another project": other.ID, "an unknown project": "proj_local_unknown"} {
 			t.Run(name, func(t *testing.T) {
 				resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)

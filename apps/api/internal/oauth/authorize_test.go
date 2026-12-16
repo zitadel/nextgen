@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	authorizePath = "/oauth/proj_123/authorize"
+	authorizePath = "/oauth/proj_local_123/authorize"
 	callback      = "https://app.example.com/callback"
 	// challenge is the S256 challenge of RFC 7636 appendix B.
 	challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -138,14 +138,14 @@ func TestAuthorizeReachesTheLoginPage(t *testing.T) {
 			assert.Equal(t, wantCookies, rec.Header().Values("Set-Cookie"))
 			require.Len(t, store.stored, 1)
 			assert.Equal(t, &domain.AuthRequest{
-				ProjectID:     "proj_123",
+				ProjectID:     "proj_local_123",
 				ID:            "authreq_1",
 				ClientID:      "shop",
 				RedirectURI:   callback,
 				State:         cmp.Or(tt.wantState, "xyz"),
 				Scopes:        []string{},
 				CodeChallenge: tt.wantChallenge,
-				Issuer:        "https://app.example.com/oauth/proj_123",
+				Issuer:        "https://app.example.com/oauth/proj_local_123",
 				DeploymentID:  "dep_1",
 				ReleaseID:     "rel_1",
 			}, store.stored[0])
@@ -191,21 +191,21 @@ func TestAuthorizeAnswersACrossSitePostWithAGet(t *testing.T) {
 			host:         "app.example.com",
 			headers:      map[string]string{"X-Forwarded-Proto": "https", "Sec-Fetch-Site": "cross-site"},
 			body:         form.Encode(),
-			wantLocation: "https://app.example.com/oauth/proj_123/authorize?" + form.Encode(),
+			wantLocation: "https://app.example.com/oauth/proj_local_123/authorize?" + form.Encode(),
 		},
 		{
 			name:         "from_nowhere_it_names",
 			host:         "app.example.com",
 			headers:      map[string]string{"X-Forwarded-Proto": "https"},
 			body:         form.Encode(),
-			wantLocation: "https://app.example.com/oauth/proj_123/authorize?" + form.Encode(),
+			wantLocation: "https://app.example.com/oauth/proj_local_123/authorize?" + form.Encode(),
 		},
 		{
 			name:         "through_the_sdk_proxy",
 			host:         "internal:8080",
 			headers:      proxied,
 			body:         form.Encode(),
-			wantLocation: "https://app.example.com" + httputil.ProxyPrefix + "/oauth/proj_123/authorize?" + form.Encode(),
+			wantLocation: "https://app.example.com" + httputil.ProxyPrefix + "/oauth/proj_local_123/authorize?" + form.Encode(),
 		},
 		// The GET refuses a parameter the POST sent in its body and its query.
 		{
@@ -214,7 +214,7 @@ func TestAuthorizeAnswersACrossSitePostWithAGet(t *testing.T) {
 			headers:      map[string]string{"X-Forwarded-Proto": "https"},
 			query:        "?state=abc",
 			body:         form.Encode(),
-			wantLocation: "https://app.example.com/oauth/proj_123/authorize?client_id=shop&redirect_uri=" + url.QueryEscape(callback) + "&response_type=code&state=xyz&state=abc",
+			wantLocation: "https://app.example.com/oauth/proj_local_123/authorize?client_id=shop&redirect_uri=" + url.QueryEscape(callback) + "&response_type=code&state=xyz&state=abc",
 		},
 	}
 	for _, tt := range tests {
@@ -436,7 +436,7 @@ func TestErrorPageSentenceOnlyOnAuthorize(t *testing.T) {
 	t.Parallel()
 	mux := newMux(t, Config{Settings: deployed, Clients: shop, AuthRequests: &authRequests{}})
 
-	rec := send(t, mux, http.MethodGet, "/oauth/proj_123/token?grant_type=quoted-value", "app.example.com", browser)
+	rec := send(t, mux, http.MethodGet, "/oauth/proj_local_123/token?grant_type=quoted-value", "app.example.com", browser)
 
 	assertErrorPage(t, rec, http.StatusBadRequest)
 	assert.NotContains(t, rec.Body.String(), "quoted-value")
@@ -467,7 +467,7 @@ func TestAuthorizeLogs(t *testing.T) {
 		{name: "clients_fail", clients: failing{errors.New("boom")}, wantLevel: "ERROR", wantCause: "boom"},
 		{name: "clients_unavailable", clients: failing{domain.ErrUnavailable()}, wantLevel: "ERROR"},
 		// The library answers an endpoint that is not built with server_error and a 404.
-		{name: "endpoint_not_built", path: "/oauth/proj_123" + EndSessionPath, wantLevel: "INFO"},
+		{name: "endpoint_not_built", path: "/oauth/proj_local_123" + EndSessionPath, wantLevel: "INFO"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -668,7 +668,7 @@ func TestUserinfoRefusalNamesNoBasicChallenge(t *testing.T) {
 	t.Parallel()
 	mux := newMux(t, Config{Clients: shop, AuthRequests: &codes{}})
 
-	rec := send(t, mux, http.MethodGet, "/oauth/proj_123/userinfo", "api.example.com", nil)
+	rec := send(t, mux, http.MethodGet, "/oauth/proj_local_123/userinfo", "api.example.com", nil)
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
 	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
@@ -875,7 +875,7 @@ func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
 			assert.Equal(t, "xyz", location.Query().Get("state"))
 			wantIssuer := "https://api.example.com/oauth"
 			if tt.host == "app.example.com" {
-				wantIssuer = "https://app.example.com/oauth/proj_123"
+				wantIssuer = "https://app.example.com/oauth/proj_local_123"
 			}
 			assert.Equal(t, wantIssuer, location.Query().Get("iss"), "RFC 9207: a refusal names the issuer too")
 			assert.NotContains(t, location.Query().Get("error_description"), "billing.write", "the client's own text is not echoed")
@@ -904,7 +904,7 @@ func TestAuthorizeNamesTheIssuerInARefusal(t *testing.T) {
 	assert.Equal(t, url.Values{
 		"error":             {"invalid_request"},
 		"error_description": {"state is required"},
-		"iss":               {"https://app.example.com/oauth/proj_123"},
+		"iss":               {"https://app.example.com/oauth/proj_local_123"},
 		// What the client's own redirect URI carries stays.
 		"tenant": {"a b"},
 		"z":      {"1"},
@@ -929,7 +929,7 @@ func TestAuthorizeReplacesAnIssuerTheRedirectURICarries(t *testing.T) {
 	require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
 	answer, err := url.Parse(rec.Header().Get("Location"))
 	require.NoError(t, err)
-	assert.Equal(t, []string{"https://app.example.com/oauth/proj_123"}, answer.Query()["iss"])
+	assert.Equal(t, []string{"https://app.example.com/oauth/proj_local_123"}, answer.Query()["iss"])
 	assert.Equal(t, "a", answer.Query().Get("tenant"))
 	assert.Equal(t, "invalid_request", answer.Query().Get("error"))
 }

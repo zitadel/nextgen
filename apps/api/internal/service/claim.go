@@ -98,6 +98,7 @@ type claimStatements interface {
 	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
+	ClaimProjectRegistryEntry(ctx context.Context, projectID, teamID string, claimedAt time.Time) error
 	InsertEvent(ctx context.Context, event *domain.Event) error
 }
 
@@ -356,6 +357,11 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		asgn := domain.NewClaimTeamAssignment(projectID, team.ID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return err
+		}
+		// The registry of projects records the team that holds the project
+		// now (ADR 102 §1), in the transaction that grants it.
+		if err := stmts.ClaimProjectRegistryEntry(ctx, projectID, team.ID, asgn.CreatedAt); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to record the claim in the registry of projects")
 		}
 		// claimed_by_user_id provenance (ADR 046 §1) lives on the audit event:
 		// the grantor columns are reserved for delegations by a schema CHECK.

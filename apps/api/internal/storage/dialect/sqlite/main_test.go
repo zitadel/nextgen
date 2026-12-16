@@ -38,6 +38,9 @@ func runTests(m *testing.M) int {
 	if err := p.Migrate(context.Background()); err != nil {
 		panic(err)
 	}
+	if err := p.BindCell(context.Background(), domain.DefaultCellID); err != nil {
+		panic(err)
+	}
 	testPool = p
 	return m.Run()
 }

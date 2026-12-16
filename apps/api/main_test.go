@@ -63,5 +63,5 @@ instrumentation:
 	// a bare level=ERROR check and leave a log.Fatal, or a WARN, in main
 	// unnoticed.
 	assert.Regexp(t, `level=ERROR source=\S+/main\.go:\d+ msg="exiting with error"`, string(out), "output:\n%s", out)
-	assert.Contains(t, string(out), "failed to bootstrap platform project", "output:\n%s", out)
+	assert.Contains(t, string(out), "bind the server's cell", "output:\n%s", out)
 }

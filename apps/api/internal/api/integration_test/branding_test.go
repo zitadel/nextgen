@@ -140,7 +140,7 @@ func TestBranding(t *testing.T) {
 	t.Run("unknown project is refused, not a 500", func(t *testing.T) {
 		resp, err := client.PublishBranding(t.Context(), &api.Branding{
 			LiquidTemplate: api.NewOptString(templateRev1),
-		}, api.PublishBrandingParams{ProjectID: api.ProjectID("proj_does_not_exist")})
+		}, api.PublishBrandingParams{ProjectID: api.ProjectID("proj_local_doesnotexist")})
 		require.NoError(t, err)
 		assertProjectMismatch(t, resp)
 	})

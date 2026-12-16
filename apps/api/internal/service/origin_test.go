@@ -24,6 +24,10 @@ func TestProjectService_AddOrigin(t *testing.T) {
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 		statements.EXPECT().LockProject(gomock.Any(), project.ID).Return(nil)
 		statements.EXPECT().InsertOrigin(gomock.Any(), project.ID, origin).Return(true, nil)
+		// The registry of projects takes the project's origins as they stand.
+		statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).
+			Return(&domain.Project{ID: project.ID, Name: project.Name, Origins: []domain.Origin{origin}}, nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, project.Name, []string{origin.Pattern}, gomock.Any()).Return(nil)
 
 		got, err := svc.AddOrigin(context.Background(), project.ID, origin)
 		require.NoError(t, err)
@@ -63,6 +67,8 @@ func TestProjectService_AddOrigin(t *testing.T) {
 		wildcard := domain.Origin{Pattern: "https://*.vercel.app", Kind: domain.OriginKindPreview}
 		statements.EXPECT().LockProject(gomock.Any(), project.ID).Return(nil)
 		statements.EXPECT().InsertOrigin(gomock.Any(), project.ID, wildcard).Return(true, nil)
+		statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).Return(project, nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
 		got, err := svc.AddOrigin(context.Background(), project.ID, wildcard)
 		require.NoError(t, err)
@@ -117,6 +123,8 @@ func TestProjectService_RemoveOrigin(t *testing.T) {
 		statements.EXPECT().LockProject(gomock.Any(), project.ID).Return(nil)
 		statements.EXPECT().DeleteOriginByPattern(gomock.Any(), project.ID, origin.Pattern).
 			Return(true, &origin, nil)
+		statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).Return(project, nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, project.Name, []string{}, gomock.Any()).Return(nil)
 
 		require.NoError(t, svc.RemoveOrigin(context.Background(), project.ID, origin.Pattern))
 	})

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	v2sqlite "github.com/zitadel/nextgen/internal/storage/dialect/sqlite"
 )
 
@@ -26,6 +27,13 @@ func SQLite(ctx context.Context) (Pool, func(), error) {
 		return nil, nil, err
 	}
 	if err := pool.Migrate(ctx); err != nil {
+		_ = pool.Close(ctx)
+		stop()
+		return nil, nil, err
+	}
+	// Every test database belongs to the default cell, as an `all` server's
+	// does, so the projects tests create carry its id.
+	if err := pool.BindCell(ctx, domain.DefaultCellID); err != nil {
 		_ = pool.Close(ctx)
 		stop()
 		return nil, nil, err

@@ -57,7 +57,7 @@ func oauthPin(revisionID string) domain.ReleasePointer {
 
 func customerIssuer(t *testing.T) Issuer {
 	t.Helper()
-	return Issuer{ProjectID: "proj_app", URL: mustParseURL(t, "https://app.example.com/__nextgen/oauth/proj_app")}
+	return Issuer{ProjectID: "proj_local_app", URL: mustParseURL(t, "https://app.example.com/__nextgen/oauth/proj_local_app")}
 }
 
 func TestReleaseSettingsReadsThePinnedRevision(t *testing.T) {
@@ -68,7 +68,7 @@ func TestReleaseSettingsReadsThePinnedRevision(t *testing.T) {
 	got, err := source.Get(t.Context(), customerIssuer(t))
 	require.NoError(t, err)
 	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1", Resolution: rt.resolution}, got)
-	assert.Equal(t, []string{"proj_app|https://app.example.com"}, rt.resolved, "the deployment to the issuer's origin decides")
+	assert.Equal(t, []string{"proj_local_app|https://app.example.com"}, rt.resolved, "the deployment to the issuer's origin decides")
 }
 
 func TestReleaseSettingsPlatformUsesThePrimaryDeployment(t *testing.T) {
@@ -91,12 +91,12 @@ func TestReleaseSettingsPrimaryUsesTheNewestPrimaryDeployment(t *testing.T) {
 	rt := &runtime{resolution: resolution}
 	source := NewReleaseSettings(rt, revisions{"oauthset_on": {ID: "oauthset_on", Enabled: true}})
 
-	got, err := source.Primary(t.Context(), "proj_app")
+	got, err := source.Primary(t.Context(), "proj_local_app")
 	require.NoError(t, err)
 	assert.Equal(t, Settings{Enabled: true, DeploymentID: "dep_1", ReleaseID: "rel_1", Resolution: resolution}, got)
-	assert.Equal(t, []string{"proj_app|"}, rt.resolved)
+	assert.Equal(t, []string{"proj_local_app|"}, rt.resolved)
 
-	off, err := NewReleaseSettings(&runtime{err: domain.ErrReleaseNoDefault()}, revisions{}).Primary(t.Context(), "proj_app")
+	off, err := NewReleaseSettings(&runtime{err: domain.ErrReleaseNoDefault()}, revisions{}).Primary(t.Context(), "proj_local_app")
 	require.NoError(t, err)
 	assert.False(t, off.Enabled, "no primary deployment means off")
 }

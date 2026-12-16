@@ -52,6 +52,10 @@ func runTests(m *testing.M) int {
 		slog.Error("failed to migrate test database", "error", err)
 		return 1
 	}
+	if err := pool.BindCell(ctx, domain.DefaultCellID); err != nil {
+		slog.Error("failed to bind the test database's cell", "error", err)
+		return 1
+	}
 
 	var ok bool
 	testPool, ok = pool.(*Pool)

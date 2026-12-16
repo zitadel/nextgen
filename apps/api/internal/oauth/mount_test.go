@@ -20,14 +20,14 @@ func TestMountNamesEveryEndpoint(t *testing.T) {
 		Mount(mux, func(h http.Handler) http.Handler { return h })
 
 	for _, path := range opEndpointPaths() {
-		_, pattern := mux.Handler(httptest.NewRequest(http.MethodPost, Prefix+"/proj_123"+path, nil))
+		_, pattern := mux.Handler(httptest.NewRequest(http.MethodPost, Prefix+"/proj_local_123"+path, nil))
 		assert.Equal(t, Prefix+"/{tenant}"+path, pattern)
 		_, pattern = mux.Handler(httptest.NewRequest(http.MethodPost, Prefix+path, nil))
 		assert.Equal(t, Prefix+path, pattern)
 	}
-	_, pattern := mux.Handler(httptest.NewRequest(http.MethodGet, Prefix+"/proj_123/unknown", nil))
+	_, pattern := mux.Handler(httptest.NewRequest(http.MethodGet, Prefix+"/proj_local_123/unknown", nil))
 	assert.Equal(t, Prefix+"/", pattern)
-	_, pattern = mux.Handler(httptest.NewRequest(http.MethodGet, Prefix+"/proj_123/.well-known/openid-configuration", nil))
+	_, pattern = mux.Handler(httptest.NewRequest(http.MethodGet, Prefix+"/proj_local_123/.well-known/openid-configuration", nil))
 	assert.Equal(t, Prefix+"/{tenant}/.well-known/openid-configuration", pattern)
 }
 

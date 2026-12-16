@@ -18,6 +18,7 @@ type queryExecutor interface {
 type statements struct {
 	signupProtectionStatements
 	projectStatements
+	projectRegistryStatements
 	originStatements
 	flowDefinitionStatements
 	cryptoKeyStatements
@@ -67,11 +68,14 @@ func (s statements) Statements() service.AllStatements {
 // IsStatements implements [service.Statements].
 func (s statements) IsStatements() {}
 
-func newStatements(client queryExecutor) statements {
+// newStatements builds every statement on client. cell is the cell the ids of
+// new projects name; empty, no project id is minted.
+func newStatements(client queryExecutor, cell string) statements {
 	client = traced(client)
 	return statements{
 		signupProtectionStatements:    newSignupProtectionStatements(client),
-		projectStatements:             newProjectStatements(client),
+		projectStatements:             newProjectStatements(client, cell),
+		projectRegistryStatements:     newProjectRegistryStatements(client),
 		originStatements:              newOriginStatements(client),
 		flowDefinitionStatements:      newFlowDefinitionStatements(client),
 		cryptoKeyStatements:           newCryptoKeyStatements(client),

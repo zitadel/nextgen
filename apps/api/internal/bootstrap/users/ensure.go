@@ -38,6 +38,18 @@ func ensureProject(ctx context.Context, pool service.StatementPool, projectID st
 		if err := tx.Statements().CreateProject(ctx, project); err != nil {
 			return err
 		}
+		// A project of a cell goes into the registry of projects as one the
+		// API creates does (ADR 102 §1); the platform project, and an id that
+		// names no cell, have no entry.
+		if _, ok := domain.ProjectCell(project.ID); ok {
+			entry, err := domain.NewProjectRegistryEntry(project)
+			if err != nil {
+				return err
+			}
+			if err := tx.Statements().PutProjectRegistryEntry(ctx, entry); err != nil {
+				return err
+			}
+		}
 		return audit.EmitSystem(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeProjectCreated,
 			Category:   domain.EventCategoryEntity,

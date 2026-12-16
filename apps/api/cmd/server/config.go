@@ -52,6 +52,27 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+	// Cell names the server's cell (ADR 102 §11): NEXTGEN_CELL_ID.
+	Cell CellConfig `mapstructure:"cell"`
+}
+
+// CellConfig names the cell a server is. Every server has one, an `all`
+// server included: every project id it mints names it (proj_<cell>_<ulid>),
+// and its database remembers it from the first start on.
+type CellConfig struct {
+	// ID is the cell's id: a lowercase letter, then one to fifteen lowercase
+	// letters or digits. domain.DefaultCellID when unset. A server refuses to
+	// start on a database another cell's server started first.
+	ID string `mapstructure:"id"`
+}
+
+// Validate refuses an id that is not a cell id: `_` separates the parts of a
+// project id, so a cell id never holds one.
+func (c CellConfig) Validate() error {
+	if !domain.ValidCellID(c.ID) {
+		return fmt.Errorf("cell.id (NEXTGEN_CELL_ID) %q is not a cell id: a lowercase letter, then 1 to 15 lowercase letters or digits", c.ID)
+	}
+	return nil
 }
 
 // ConsoleConfig configures the embedded console.
@@ -328,6 +349,7 @@ func (c Config) Validate() error {
 		c.Events.Policy.Validate,
 		c.Jobs.Validate,
 		c.OAuth.Validate,
+		c.Cell.Validate,
 	} {
 		if err := validate(); err != nil {
 			return err

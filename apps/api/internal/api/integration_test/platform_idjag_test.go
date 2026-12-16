@@ -319,7 +319,7 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		error string
 	}{
 		"the API itself":              {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
-		"a customer issuer's aud":     {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
+		"a customer issuer's aud":     {set: map[string]any{"aud": issuer + "/proj_local_other"}, error: "invalid_grant"},
 		"an assertion for 10 min":     {set: map[string]any{"exp": time.Now().Add(10 * time.Minute).Unix()}, error: "invalid_grant"},
 		"another client's assertion":  {set: map[string]any{"client_id": "https://other.example/client.json"}, error: "invalid_grant"},
 		"an email no user has":        {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@" + member.domain()}, error: "access_denied"},

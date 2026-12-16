@@ -323,7 +323,7 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, err)
 			assertProjectMismatch(t, foreignResp)
 
-			missingResp, err := foreign.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID("proj_does_not_exist")})
+			missingResp, err := foreign.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID("proj_local_doesnotexist")})
 			require.NoError(t, err)
 			assertProjectMismatch(t, missingResp)
 			assert.Equal(t, helpers.MustMarshal(t, foreignResp), helpers.MustMarshal(t, missingResp),
@@ -708,9 +708,9 @@ func assertAuthzStatus(t *testing.T, resp any, wantStatus int, wantCode string) 
 
 // TestAPathProjectStandsForEveryCall pins the path as the only source of a
 // call's project. /projects/query lists projects, but a path below it names
-// "query" as its project like any other id: a project secret is refused there
-// before any lookup, and a person finds nothing, instead of either falling back
-// to the project of their credential. And a customer's secret cannot reach
+// "query" as its project like any other id. "query" names no cell, so the
+// path is refused before anything authenticates or looks it up (ADR 102),
+// instead of falling back to the project of the credential. And a customer's secret cannot reach
 // the platform through its /platform paths.
 func TestAPathProjectStandsForEveryCall(t *testing.T) {
 	t.Parallel()
@@ -726,12 +726,28 @@ func TestAPathProjectStandsForEveryCall(t *testing.T) {
 		assert.Equal(t, domain.ErrAuthProjectMismatch().Code, errorCode([]byte(body)), body)
 	}
 
+	notFound := func(t *testing.T, status int, body string) {
+		t.Helper()
+		assert.Equal(t, http.StatusNotFound, status, body)
+		assert.Equal(t, domain.ErrRequestNotFound().Code, errorCode([]byte(body)), body)
+	}
+
 	t.Run("a secret below /projects/query", func(t *testing.T) {
 		t.Parallel()
 		status, body := bearerCall(t, secret, http.MethodGet, "/projects/query/users/"+customerUserID, "")
-		mismatch(t, status, body)
+		notFound(t, status, body)
 		status, body = bearerCall(t, secret, http.MethodPost, "/projects/query/users/query", `{}`)
-		mismatch(t, status, body)
+		notFound(t, status, body)
+	})
+
+	t.Run("a secret on its project's id in another cell", func(t *testing.T) {
+		t.Parallel()
+		elsewhere := strings.Replace(customer.ID, "proj_"+domain.DefaultCellID+"_", "proj_eu1_", 1)
+		require.NotEqual(t, customer.ID, elsewhere)
+		status, body := bearerCall(t, secret, http.MethodGet, "/projects/"+elsewhere+"/users/"+customerUserID, "")
+		notFound(t, status, body)
+		status, body = bearerCall(t, secret, http.MethodGet, "/projects/"+customer.ID+"/users/"+customerUserID, "")
+		assert.Equal(t, http.StatusOK, status, body)
 	})
 
 	t.Run("a person below /projects/query", func(t *testing.T) {

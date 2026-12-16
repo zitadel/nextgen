@@ -34,6 +34,11 @@ func validateHeader(h Header) error {
 	if strings.TrimSpace(h.ProjectID) == "" {
 		return fmt.Errorf("project_id is required")
 	}
+	// A project's id names its cell (ADR 102): an id that names none is a
+	// project no server serves.
+	if _, ok := domain.ProjectCell(h.ProjectID); !ok && h.ProjectID != domain.PlatformProjectID {
+		return fmt.Errorf("project_id %q names no cell: use proj_<cell>_<id>, such as proj_%s_demo", h.ProjectID, domain.DefaultCellID)
+	}
 	if strings.TrimSpace(h.SchemaURL) == "" {
 		return fmt.Errorf("schema_url is required")
 	}

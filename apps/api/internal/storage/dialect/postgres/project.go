@@ -16,17 +16,23 @@ import (
 
 const createProjectStmt = `INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at`
 
-type projectStatements struct{ statement }
+type projectStatements struct {
+	statement
+	// cell is the cell the ids of new projects name. Empty, no project id
+	// is minted.
+	cell string
+}
 
-func newProjectStatements(client queryExecutor) projectStatements {
+func newProjectStatements(client queryExecutor, cell string) projectStatements {
 	return projectStatements{
 		client: client,
+		cell:   cell,
 	}
 }
 
 // CreateProject implements [service.ProjectStatements].
 func (ps projectStatements) CreateProject(ctx context.Context, project *domain.Project) error {
-	if err := ensureManagedID(&project.ID, domain.PrefixProject); err != nil {
+	if err := ensureProjectID(&project.ID, ps.cell); err != nil {
 		return err
 	}
 	policy, err := storageproject.MarshalPasswordHashPolicy(project.PasswordHashPolicy)

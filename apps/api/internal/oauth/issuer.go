@@ -135,7 +135,7 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 // forwarded origin, normalized, the forwarded prefix and Prefix, then the
 // project ID.
 func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
-	projectID, platform, err := tenantProject(tenant, s.platformEnabled)
+	projectID, platform, err := tenantProject(tenant, s.platformEnabled, s.cellID)
 	if err != nil {
 		return Issuer{}, err
 	}
@@ -169,7 +169,7 @@ func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
 // other tenant must be a project ID that every dialect can store, so a
 // malformed one is refused before it reaches the database. The platform
 // project's own ID is no tenant, because its issuer is Prefix itself.
-func tenantProject(tenant string, platformEnabled bool) (projectID string, platform bool, err error) {
+func tenantProject(tenant string, platformEnabled bool, cellID string) (projectID string, platform bool, err error) {
 	switch {
 	case tenant == "":
 		if !platformEnabled {
@@ -177,6 +177,11 @@ func tenantProject(tenant string, platformEnabled bool) (projectID string, platf
 		}
 		return domain.PlatformProjectID, true, nil
 	case tenant == domain.PlatformProjectID, !domain.PrefixProject.Matches(tenant), !storable(tenant):
+		return "", false, domain.ErrProjectNotFound()
+	}
+	// A project of another cell, or of none, is one this server does not
+	// hold: it is not found, as on the API's paths (ADR 102 §11).
+	if place, _ := domain.PlaceProject(tenant, cellID); place != domain.ProjectHere {
 		return "", false, domain.ErrProjectNotFound()
 	}
 	return tenant, false, nil

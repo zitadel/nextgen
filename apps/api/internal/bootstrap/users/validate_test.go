@@ -31,7 +31,7 @@ func testHasher(t *testing.T) *crypto.PasswapHasher {
 func validDocument() *users.Document {
 	return &users.Document{
 		Header: users.Header{
-			ProjectID: "proj_demo",
+			ProjectID: "proj_local_demo",
 			TeamID:    "team_demo",
 			SchemaURL: "https://schemas.test/demo.json",
 			ID:        "user_demo",
@@ -82,4 +82,25 @@ func TestValidate_nonScalarAttribute(t *testing.T) {
 	err := users.Validate(doc, testHasher(t))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "scalar")
+}
+
+// ADR 102: a seeded project's id names its cell, as a minted one does.
+func TestValidate_projectIDNamesACell(t *testing.T) {
+	for id, valid := range map[string]bool{
+		"proj_local_demo":        true,
+		"proj_eu1_demo":          true,
+		domain.PlatformProjectID: true,
+		"proj_demo":              false,
+		"proj_local_demo_admin":  false,
+		"user_local_demo":        false,
+	} {
+		doc := validDocument()
+		doc.Header.ProjectID = id
+		err := users.Validate(doc, testHasher(t))
+		if valid {
+			require.NoError(t, err, id)
+			continue
+		}
+		require.ErrorContains(t, err, "names no cell", id)
+	}
 }
