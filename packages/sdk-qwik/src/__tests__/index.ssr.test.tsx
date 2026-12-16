@@ -5,6 +5,7 @@ import {
 import { SessionComponentsHarness } from "./session-components-harness";
 import { $ } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
+import { createDocument } from "@qwik.dev/core/testing";
 import { describe, expect, it } from "vitest";
 
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
@@ -48,7 +49,11 @@ describeSessionComponentsServerRender(async () => {
   const { html } = await renderToString(<SessionComponentsHarness beside={RENDERED_CONTENT} />, {
     containerTagName: "div",
   });
-  return html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, "");
+  const document = createDocument({ html });
+  for (const script of Array.from(document.querySelectorAll("script"))) {
+    script.remove();
+  }
+  return document.body.innerHTML;
 });
 
 describeServerRenderCases(SDK, renderAttributes);
