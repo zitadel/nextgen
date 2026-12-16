@@ -1297,8 +1297,14 @@ completes only with a password and a passkey, or a passkey that verified the
 user. With a password alone, a passkey without user verification or an
 external sign-in alone, the flow stays on its step with
 `error.unmet_authentication_requirements`, and the handoff of an auth attempt
-returns `409` with `att.unmet_authentication_requirements`. A sign-in follows
-the policy of the release it started under. A token refresh and a session
+returns `409` with `att.unmet_authentication_requirements`. Such an attempt
+reads `in_progress`, and its `required_factors` lists the methods the user has
+enrolled whose check would complete it: `passkey`, `password` or both. After a
+passkey without user verification, the next passkey challenge asks for it as
+`required`. The list is empty until a password, a passkey or an external
+sign-in is verified, or taken over from the session of a step-up attempt. It is
+empty for a user who has to enroll a passkey first, which starts from a flow.
+A sign-in follows the policy of the release it started under. A token refresh and a session
 read do not evaluate `authentication` yet, and no enrollment evaluates
 `factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for

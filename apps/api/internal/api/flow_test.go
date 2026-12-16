@@ -103,6 +103,9 @@ func (stubAuthAttempt) GetByID(context.Context, string, string) (*domain.AuthAtt
 func (stubAuthAttempt) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
 	return errors.New("stub auth attempt")
 }
+func (stubAuthAttempt) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, errors.New("stub auth attempt")
+}
 func (stubAuthAttempt) IssueChallenge(context.Context, service.IssueChallengeInput) (*domain.AuthAttempt, error) {
 	return nil, errors.New("stub auth attempt")
 }

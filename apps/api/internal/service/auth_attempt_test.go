@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -1175,6 +1176,144 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 	})
 }
 
+// After a denial the session API lists the methods the user has enrolled
+// whose check would meet the policy; the rows are those of #3753.
+func TestAuthAttemptService_ListCompletingMethods(t *testing.T) {
+	const releaseID, policyRevID, userID = "rel-1", "polrev-1", "user-1"
+	pinned := &domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID},
+	}}
+	user := &domain.AuthFactorUser{UserID: userID}
+	for _, tc := range []struct {
+		name   string
+		checks []domain.AuthCheck
+		// config is the pinned policy's; empty for a release without it.
+		config string
+		// passkey and password are the methods the user has enrolled; nil
+		// when the test expects no read of them.
+		passkey, password *bool
+		wantCompleted     bool
+		want              []domain.AuthCheckType
+	}{
+		{
+			name:   "an identifier alone reads no method",
+			checks: []domain.AuthCheck{user},
+			config: `{"mfa_enabled": true}`,
+		},
+		{
+			name:     "a password lists the passkey",
+			checks:   []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			config:   `{"mfa_enabled": true}`,
+			passkey:  new(true),
+			password: new(true),
+			want:     []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:     "a password lists nothing for a user without a passkey",
+			checks:   []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			config:   `{"mfa_enabled": true}`,
+			passkey:  new(false),
+			password: new(true),
+		},
+		{
+			name:     "a passkey without user verification lists the passkey and the password",
+			checks:   []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID}},
+			config:   `{"mfa_enabled": true}`,
+			passkey:  new(true),
+			password: new(true),
+			want:     []domain.AuthCheckType{domain.AuthCheckTypePasskey, domain.AuthCheckTypePassword},
+		},
+		{
+			name:     "a passkey without user verification lists the passkey for a user without a password",
+			checks:   []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID}},
+			config:   `{"mfa_enabled": true}`,
+			passkey:  new(true),
+			password: new(false),
+			want:     []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:          "a password and a passkey complete",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPassword{}, &domain.AuthFactorPasskey{UserID: userID}},
+			config:        `{"mfa_enabled": true}`,
+			wantCompleted: true,
+		},
+		{
+			name:          "a passkey with user verification completes",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID, UserVerified: true}},
+			config:        `{"mfa_enabled": true}`,
+			wantCompleted: true,
+		},
+		{
+			name:          "a password completes when mfa_enabled is false",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			config:        `{"mfa_enabled": false}`,
+			wantCompleted: true,
+		},
+		{
+			name:          "a password completes under a release without the policy",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			wantCompleted: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			release := &domain.Release{ID: releaseID}
+			if tc.config != "" {
+				release = pinned
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+					Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(tc.config)}, nil).AnyTimes()
+			}
+			// Once for CheckRequirements, and once more to list after a denial.
+			stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(release, nil).MaxTimes(2)
+			if tc.passkey != nil {
+				var keys []*domain.UserPasskey
+				if *tc.passkey {
+					keys = []*domain.UserPasskey{{UserID: userID}}
+				}
+				expectListUserPasskeys(stmts, keys)
+			}
+			if tc.password != nil {
+				var err error
+				if !*tc.password {
+					err = database.NewNoRowFoundError(nil)
+				}
+				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{}, err)
+			}
+
+			attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: slices.Clone(tc.checks)}
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			require.NoError(t, svc.CheckRequirements(t.Context(), attempt, false))
+			methods, err := svc.ListCompletingMethods(t.Context(), attempt)
+			require.NoError(t, err)
+
+			assert.Equal(t, tc.wantCompleted, attempt.IsCompleted())
+			assert.Equal(t, tc.want, methods)
+			// The methods are tried on a copy: the response renders these checks.
+			assert.Equal(t, tc.checks, attempt.Checks)
+		})
+	}
+
+	t.Run("returns an internal error when the methods cannot be read", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(pinned, nil)
+		stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+			Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(`{"mfa_enabled": true}`)}, nil).AnyTimes()
+		expectListUserPasskeys(stmts, nil)
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, errors.New("connection reset"))
+
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, RequirementsUnmet: true,
+			Checks: []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+		}
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+
+		_, err := svc.ListCompletingMethods(t.Context(), attempt)
+		assert.ErrorIs(t, err, domain.ErrInternal(nil))
+	})
+}
+
 func TestAuthAttemptService_IssuePasskeyChallenge(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	f := newPasskeyFixture(t)
@@ -1251,14 +1390,16 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 	}
 
 	tests := []struct {
-		name          string
-		releaseID     string
-		withUser      bool
-		userSchemaURL string
-		requested     string
-		expect        []func(*mocks.MockAllStatements)
-		want          string
-		wantErr       error
+		name      string
+		releaseID string
+		withUser  bool
+		// passkeyWithoutUV adds a passkey verified without user verification.
+		passkeyWithoutUV bool
+		userSchemaURL    string
+		requested        string
+		expect           []func(*mocks.MockAllStatements)
+		want             string
+		wantErr          error
 	}{
 		{
 			name:      "no release keeps the caller's value",
@@ -1341,6 +1482,18 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			want: "preferred",
 		},
 		{
+			name:             "mfa_enabled after a passkey without user verification requires it",
+			releaseID:        releaseID,
+			withUser:         true,
+			passkeyWithoutUV: true,
+			requested:        "preferred",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) { expectListUserPasskeys(stmts, nil) },
+			},
+			want: "required",
+		},
+		{
 			name:      "mfa_enabled with a user row not found treats the schema as not known",
 			releaseID: releaseID,
 			withUser:  true,
@@ -1399,6 +1552,9 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: tt.releaseID}
 			if tt.withUser {
 				attempt.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}}
+			}
+			if tt.passkeyWithoutUV {
+				attempt.Checks = append(attempt.Checks, &domain.AuthFactorPasskey{UserID: passkeyUserID})
 			}
 			var setChallenge domain.AuthChallenge
 			stmts := mocks.NewMockAllStatements(ctrl)

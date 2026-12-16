@@ -25,7 +25,9 @@ import (
 
 // A password alone completes the attempt unless the release the attempt was
 // created under sets mfa_enabled: then the attempt stays in progress and the
-// handoff is refused and recorded (#3478, rows 1 and 9).
+// handoff is refused and recorded (#3478, rows 1 and 9). required_factors
+// lists the passkey only when the user has one, and only after the password
+// (#3753, rows 1 to 3).
 func TestAuthAttemptPasswordLogin(t *testing.T) {
 	deployMFAEnabled := func(t *testing.T, project *domain.Project) {
 		publishMFAEnabled(t, project)
@@ -36,14 +38,23 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 		// afterCreate runs once the attempt exists.
 		afterCreate func(*testing.T, *domain.Project)
 		refused     bool
+		// passkey gives the user a passkey.
+		passkey bool
+		// required is the required_factors after the password.
+		required []api.FactorMethod
 		// stepUpRefused expects an attempt for the signed-in session, created
-		// after the handoff, to be refused: it starts with that session's checks.
+		// after the handoff, to be refused: it starts with that session's checks,
+		// and lists the user's passkey from its creation.
 		stepUpRefused bool
 	}{
 		"without an authentication policy": {},
 		"with mfa_enabled":                 {publish: []func(*testing.T, *domain.Project){publishMFAEnabled}, refused: true},
+		"with mfa_enabled for a user with a passkey": {
+			publish: []func(*testing.T, *domain.Project){publishMFAEnabled}, refused: true,
+			passkey: true, required: []api.FactorMethod{api.FactorMethodPasskey},
+		},
 		// The attempt keeps the release it was created under.
-		"with mfa_enabled deployed after the attempt was created": {afterCreate: deployMFAEnabled, stepUpRefused: true},
+		"with mfa_enabled deployed after the attempt was created": {afterCreate: deployMFAEnabled, passkey: true, stepUpRefused: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			project, team := attemptProject(t, tc.publish...)
@@ -55,6 +66,9 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 			)
 			createAttemptUser(t, project, team, defaultSchemaURL(), userID, map[string]string{"email": userEmail})
 			setAttemptPassword(t, project, userID, userPass)
+			if tc.passkey {
+				harness.RegisterPasskey(t, project.ID, userID, "laptop")
+			}
 
 			client := attemptClient(t, project)
 			attemptID := newAttempt(t, client, project)
@@ -66,6 +80,7 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 			identified := verifyAttemptProof(t, client, attemptID, api.ChallengeMethodIdentifier, identifierProof(userEmail))
 			require.Contains(t, completedMethods(identified), api.FactorMethodIdentifier)
 			require.Equal(t, userID, identifiedUser(t, identified), "identified the wrong user")
+			assert.Empty(t, identified.RequiredFactors, "an identifier does not show the user's methods")
 
 			passworded := verifyAttemptProof(t, client, attemptID, api.ChallengeMethodPassword,
 				&api.VerifyChallengeRequest{
@@ -75,6 +90,8 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 			read, err := client.GetAuthAttempt(t.Context(), api.GetAuthAttemptParams{ProjectID: api.ProjectID(project.ID), AttemptID: attemptID})
 			require.NoError(t, err)
 			require.IsType(t, &api.AuthAttemptResponse{}, read, helpers.MustMarshal(t, read))
+			assert.ElementsMatch(t, tc.required, passworded.RequiredFactors)
+			assert.ElementsMatch(t, tc.required, read.(*api.AuthAttemptResponse).RequiredFactors)
 
 			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: api.ProjectID(project.ID), AttemptID: attemptID})
 			require.NoError(t, err)
@@ -100,6 +117,7 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 				require.NoError(t, err)
 				require.IsType(t, &api.AuthAttemptResponse{}, stepUp, helpers.MustMarshal(t, stepUp))
 				assert.Equal(t, api.AuthAttemptResponseStateInProgress, stepUp.(*api.AuthAttemptResponse).State)
+				assert.Equal(t, []api.FactorMethod{api.FactorMethodPasskey}, stepUp.(*api.AuthAttemptResponse).RequiredFactors)
 				stepUpHandoff, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: api.ProjectID(project.ID), AttemptID: stepUp.(*api.AuthAttemptResponse).AttemptID})
 				require.NoError(t, err)
 				stepUpRejected, ok := stepUpHandoff.(*api.CreateAuthAttemptHandoffConflict)
