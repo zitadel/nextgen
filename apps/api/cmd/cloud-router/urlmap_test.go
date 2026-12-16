@@ -77,7 +77,7 @@ func routerDecides(r *Router, backends map[string]string, path string) string {
 		}
 	}
 	for _, rule := range r.rewrites {
-		if rule.host == "" && rule.source.MatchString(path) {
+		if len(rule.has) == 0 && len(rule.methods) == 0 && rule.source.MatchString(path) {
 			return backends[rule.service]
 		}
 	}
