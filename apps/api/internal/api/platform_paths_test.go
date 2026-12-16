@@ -262,6 +262,37 @@ func TestPlatformTwinsMirrorTheirProjectOperation(t *testing.T) {
 	}
 }
 
+// TestEveryPlatformTwinHasARoute: the spec the server embeds and the server's
+// route list are written by one generator, but only the spec comes back from
+// `turbo run generate`. A twin the spec promises without a route answers 404,
+// so a route list left behind fails here: run
+// `go run ./cmd/gen_platform_paths` in apps/api/api.
+func TestEveryPlatformTwinHasARoute(t *testing.T) {
+	t.Parallel()
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
+	routed := map[string]bool{}
+	for _, route := range platformRoutes {
+		routed[route.Platform] = true
+	}
+	twins := 0
+	for path, item := range doc.Paths {
+		for _, raw := range item {
+			var op struct {
+				PlatformOf string `json:"x-zitadel-platform-of"`
+			}
+			if json.Unmarshal(raw, &op) != nil || op.PlatformOf == "" {
+				continue
+			}
+			twins++
+			assert.True(t, routed[path], "%s is in the spec and has no route", path)
+		}
+	}
+	require.NotZero(t, twins)
+}
+
 // TestToolRequestsAreServedAsTheNetworksAre: the MCP endpoint's in-process
 // requests take the same paths as the network's: a platform tool's /platform
 // path is served by the platform project's operation, and a project tool

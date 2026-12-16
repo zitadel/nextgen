@@ -540,6 +540,8 @@ paths:
     $ref: endpoints/platform/policies/by_id/revisions/methods.yaml
   /platform/policies/revisions/{revision_id}:
     $ref: endpoints/platform/policies/revisions/by_id/methods.yaml
+  /platform/configuration:
+    $ref: endpoints/platform/configuration/methods.yaml
   /platform/releases:
     $ref: endpoints/platform/releases/methods.yaml
   /platform/releases/build:

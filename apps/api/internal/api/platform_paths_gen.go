@@ -18,6 +18,7 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/auth_attempts/{attempt_id}/handoff", Project: "/auth_attempts/{attempt_id}/handoff"},
 	{Platform: "/platform/branding", Project: "/branding"},
 	{Platform: "/platform/branding/{branding_id}", Project: "/branding/{branding_id}"},
+	{Platform: "/platform/configuration", Project: "/configuration"},
 	{Platform: "/platform/delegations/query", Project: "/delegations/query"},
 	{Platform: "/platform/delegations/{delegation_id}", Project: "/delegations/{delegation_id}"},
 	{Platform: "/platform/delegations/{delegation_id}/revoke", Project: "/delegations/{delegation_id}/revoke"},
