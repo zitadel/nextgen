@@ -84,8 +84,10 @@ policy later.
 - It cannot be extended. A person replaces a PAT by creating another and
   revoking the old one.
 - A PAT also stops working when it is revoked, when its owner's password is
-  set (below), when its owner is deleted (the record goes with the user), and
-  while its owner is not `active` (suspended, deactivated, pending purge).
+  set (below), when one of its owner's passkeys is removed (the reason is
+  `passkey_removed`, §6), when its owner is deleted (the record goes with the
+  user), and while its owner is not `active` (suspended, deactivated, pending
+  purge).
 - **Setting the owner's password ends their PATs**, in the transaction that
   stores the password (decided 2026-12-02, see Risks). A person, or an
   administrator for them, sets a new password when they fear someone else
@@ -132,11 +134,11 @@ policy later.
     - A sign-in may read up to five seconds earlier than its password and
       still count: a registration writes both in one transaction, and the
       two times come from different clocks.
-    - The check runs in the transaction that stores the PAT. On SQLite and
-      Spanner a password set that commits first is then always seen. On
-      Postgres a set that commits between the check and the creation's
-      commit still lets the PAT through; closing that needs a lock on the
-      person's row that the password write waits for, and is not built.
+    - The check runs in the transaction that stores the PAT, which takes the
+      person's row lock first: the same lock a password set and a passkey
+      removal take. So a set or removal that commits first is always seen, on
+      SQLite, Spanner and Postgres alike. Postgres reads only committed data,
+      so there the lock is what closes the gap.
   - **This breaks a CI job or an agent that uses one of the person's PATs.**
     That is the price of the rule, and the same as for a revocation: the next
     call answers `401`, and the person creates a new PAT (from a session,
@@ -272,6 +274,8 @@ policy later.
   (`personal_access_token`) and `count`, the number of unexpired PATs that
   ended. So "why did the job's token stop working" is answered by one event
   beside the `auth.factor.password.set`.
+- A passkey removal that ends a person's PATs records the same single event,
+  with the reason `passkey_removed` in place of `password_set`.
 - Every event of a call made with a PAT names the owner as `actor_id`, the
   owner's kind (`human`) as `actor_type`, the PAT's id as `token_id`, and
   `pat_shared` as `delegation_type`. So "what did this PAT do" is a filter on
@@ -360,8 +364,6 @@ policy only if PATs are opened to customer projects.
   - a password set ends the person's PATs and stops every earlier
     credential from creating one; it does not end the sessions or the OAuth
     grants themselves (§9);
-  - on Postgres a creation that races a password set can still commit after
-    it (§3);
   - the rule cannot be triggered on a default deployment yet (§3);
   - **telling the owner when one is created**, by email or in the Console,
     which follows once the server sends such notices at all;

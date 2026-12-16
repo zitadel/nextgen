@@ -3421,7 +3421,8 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+// (`setUserPassword`), when one of its owner's passkeys is removed (`deleteMyPasskey`,
+// `deleteUserPasskey`), while its owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15

@@ -431,7 +431,7 @@ func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
 // ends every other session in the caller's transaction. The attempts go first,
 // so the session of an exchange that already consumed one is committed by the
 // time the sessions are read and ended.
-// It and writes auth.token.revoked and session.deleted for each one
+// It writes auth.token.revoked and session.deleted for each one
 // it ended. A session already gone records nothing, as in
 // sessionService.Delete.
 //
