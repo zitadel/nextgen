@@ -4,15 +4,17 @@ Angular components for the Zitadel sign-in UI, for client-side single-page apps.
 
 ## Main components
 
-- {@link ZitadelLogin} renders the sign-in, registration and other flows (`<zitadel-auth-login>`). Use it on your login page.
-- {@link ZitadelLogout} renders the sign-out widget (`<zitadel-auth-logout>`). Use it where a user ends their session.
-- {@link ZitadelSession} renders the signed-in "signed in as" card with a sign-out action (`<zitadel-auth-session>`). Use it after sign-in.
-- {@link injectSession} tells your own components whether a user is signed in and who, for header navigation and account menus. It returns signals. A route guard awaits {@link sessionStore}`().settled()` instead.
-- {@link configureZitadel} builds the frozen {@link ZitadelProject} handle you pass to each component through `[project]`. Call it once per app.
-- {@link getApi} and {@link getZitadelConfig} are the same functions every other SDK exports: the typed API client for a project handle, and the handle registered by {@link configureZitadel}.
+- {@link public-api!ZitadelLogin | ZitadelLogin} renders the sign-in, registration and other flows (`<zitadel-auth-login>`). Use it on your login page.
+- {@link public-api!ZitadelLogout | ZitadelLogout} renders the sign-out widget (`<zitadel-auth-logout>`). Use it where a user ends their session.
+- {@link public-api!ZitadelSession | ZitadelSession} renders the signed-in "signed in as" card with a sign-out action (`<zitadel-auth-session>`). Use it after sign-in.
+- {@link public-api!injectSession | injectSession} tells your own components whether a user is signed in and who, for header navigation and account menus. It returns signals.
+- {@link public-api!ZitadelSessionService | ZitadelSessionService} and {@link public-api!ZitadelUserService | ZitadelUserService} are the same read as injectable services, for resolvers and your own services.
+- `signedIn()` and `signedOut()`, from `@zitadel/sdk-angular/router`, are functional route guards.
+- {@link public-api!configureZitadel | configureZitadel} builds the frozen {@link public-api!ZitadelProject | ZitadelProject} handle you pass to each component through `[project]`. Call it once per app.
+- {@link public-api!getApi | getApi} and {@link public-api!getZitadelConfig | getZitadelConfig} are the same functions every other SDK exports: the typed API client for a project handle, and the handle registered by {@link public-api!configureZitadel | configureZitadel}.
 - `businessLocales` is the business copy overlay of `@zitadel/components`, re-exported so a scaffolded app can pass it as `locales` without depending on that package directly.
 
-The types for the props, the event details and the handlers are listed under the package's type aliases and interfaces, for example {@link ZitadelProject}, {@link ZitadelConfig} and {@link ZitadelFlowPurpose}. {@link ZitadelLoginProps}, {@link ZitadelLogoutProps} and {@link ZitadelSessionProps} describe each component's inputs, the event callbacks included.
+The types for the props, the event details and the handlers are listed under the package's type aliases and interfaces, for example {@link public-api!ZitadelProject | ZitadelProject}, {@link public-api!ZitadelConfig | ZitadelConfig} and {@link public-api!ZitadelFlowPurpose | ZitadelFlowPurpose}. {@link public-api!ZitadelLoginProps | ZitadelLoginProps}, {@link public-api!ZitadelLogoutProps | ZitadelLogoutProps} and {@link public-api!ZitadelSessionProps | ZitadelSessionProps} describe each component's inputs, the event callbacks included.
 
 ## How it works
 
@@ -30,4 +32,4 @@ The package loads without a DOM, because the edge build of `@zitadel/components`
 
 ## Where to go next
 
-Read the [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme) for installation, the full props and events tables and deployment notes. Start from {@link configureZitadel} and {@link ZitadelLogin}, then {@link injectSession} for your own UI.
+Read the [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme) for installation, the full props and events tables and deployment notes. Start from {@link public-api!configureZitadel | configureZitadel} and {@link public-api!ZitadelLogin | ZitadelLogin}, then {@link public-api!injectSession | injectSession} for your own UI.

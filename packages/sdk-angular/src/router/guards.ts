@@ -1,0 +1,165 @@
+import { isPlatformBrowser, Location } from "@angular/common";
+import { inject, PLATFORM_ID } from "@angular/core";
+import {
+  type CanActivateChildFn,
+  type CanActivateFn,
+  RedirectCommand,
+  Router,
+  type RouterStateSnapshot,
+} from "@angular/router";
+import { sessionStore, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+
+/**
+ * A guard that fits both `canActivate` and `canActivateChild`.
+ *
+ * @param state - The router state the navigation is going to.
+ * @returns Whether the navigation may continue, or where it goes instead.
+ */
+type Guard = (state: RouterStateSnapshot) => Promise<true | RedirectCommand>;
+
+/**
+ * Gives a guard the call shape of both router hooks, which pass the state second.
+ *
+ * @param guard - The decision, from the target state.
+ * @returns The function to list in `canActivate` or `canActivateChild`.
+ */
+function routeGuard(guard: Guard): CanActivateFn & CanActivateChildFn {
+  return (_route: unknown, state: RouterStateSnapshot) => {
+    return guard(state);
+  };
+}
+
+/**
+ * Waits for the session's answer. A failed read is kept by the store, so a navigation that finds one
+ * reads once more; otherwise one outage would block the route until a page load.
+ *
+ * @returns The answer, which is still `error` if the second read failed too.
+ */
+async function answer(): Promise<ZitadelSessionSnapshot> {
+  const store = sessionStore();
+  const snapshot = await store.settled();
+  if (snapshot.status === "error") {
+    return store.refresh();
+  }
+  return snapshot;
+}
+
+/**
+ * The options of {@link signedIn}.
+ */
+export interface ZitadelSignedInOptions {
+  /**
+   * The path of the app's sign-in route, as a router URL: without the base href. It may carry a
+   * query of its own.
+   *
+   * @defaultValue `"/login"`
+   */
+  readonly loginPath?: string;
+}
+
+/**
+ * The options of {@link signedOut}.
+ */
+export interface ZitadelSignedOutOptions {
+  /**
+   * Where a signed-in visitor goes instead, as a router URL: without the base href.
+   *
+   * @defaultValue `"/"`
+   */
+  readonly redirectTo?: string;
+}
+
+/**
+ * A route guard that lets only a signed-in visitor through.
+ *
+ * It waits for the session's answer. A signed-out visitor is redirected to
+ * {@link ZitadelSignedInOptions.loginPath} with the page they asked for in the `next` query
+ * parameter, base href included, which is where `<zitadel-auth-login>` returns after the sign-in.
+ * The redirect replaces the history entry, so Back does not bounce off the guard. When the read
+ * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
+ * unknown session is never treated as signed out. Handle it with the router's
+ * `withNavigationErrorHandler` to show your own message.
+ *
+ * It runs in the browser only, because the session is read there. In an app with server rendering,
+ * give every protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`; on a server
+ * the guard throws an error that says so. The guard decides what the router shows and protects no
+ * data: the API still authorizes every request.
+ *
+ * @param options - Where the sign-in route is.
+ * @returns A guard for `canActivate` or `canActivateChild`.
+ * @throws {Error} When the session stays unknown after a second read, and on a server.
+ * @example
+ * ```ts
+ * import type { Routes } from "@angular/router";
+ * import { signedIn } from "@zitadel/sdk-angular/router";
+ *
+ * export const routes: Routes = [
+ *   { path: "profile", component: Profile, canActivate: [signedIn()] },
+ *   { path: "admin", canActivateChild: [signedIn({ loginPath: "/sign-in" })], children: [] },
+ * ];
+ * ```
+ */
+export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & CanActivateChildFn {
+  const loginPath = options.loginPath ?? "/login";
+  return routeGuard(async (state) => {
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+      throw new Error(
+        `signedIn() cannot protect "${state.url}" during server rendering, because the session is read in the browser. Give this route renderMode: RenderMode.Client in app.routes.server.ts.`,
+      );
+    }
+    const router = inject(Router);
+    const location = inject(Location);
+    const snapshot = await answer();
+    if (snapshot.status === "authenticated") {
+      return true;
+    }
+    if (snapshot.status === "unauthenticated") {
+      const target = router.parseUrl(loginPath);
+      target.queryParams = {
+        ...target.queryParams,
+        next: location.prepareExternalUrl(state.url),
+      };
+      return new RedirectCommand(target, { replaceUrl: true });
+    }
+    throw new Error(
+      `signedIn() could not tell whether a user is signed in, so it did not open "${state.url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
+    );
+  });
+}
+
+/**
+ * A route guard for pages that only a signed-out visitor needs, such as the sign-in page.
+ *
+ * It waits for the session's answer and sends a signed-in visitor to
+ * {@link ZitadelSignedOutOptions.redirectTo}, replacing the history entry. Everyone else gets the
+ * page, including when the read fails twice and during server rendering: a sign-in page must stay
+ * reachable when nobody can tell who is signed in.
+ *
+ * @param options - Where a signed-in visitor goes.
+ * @returns A guard for `canActivate` or `canActivateChild`.
+ * @example
+ * ```ts
+ * import type { Routes } from "@angular/router";
+ * import { signedOut } from "@zitadel/sdk-angular/router";
+ *
+ * export const routes: Routes = [
+ *   { path: "login", component: Login, canActivate: [signedOut({ redirectTo: "/profile" })] },
+ * ];
+ * ```
+ */
+export function signedOut(
+  options: ZitadelSignedOutOptions = {},
+): CanActivateFn & CanActivateChildFn {
+  const redirectTo = options.redirectTo ?? "/";
+  return routeGuard(async () => {
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+      return true;
+    }
+    const router = inject(Router);
+    const snapshot = await answer();
+    if (snapshot.status === "authenticated") {
+      return new RedirectCommand(router.parseUrl(redirectTo), { replaceUrl: true });
+    }
+    return true;
+  });
+}

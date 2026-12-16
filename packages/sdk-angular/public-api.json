@@ -21,7 +21,19 @@
         "injectMySessionDetails",
         "injectMySessions",
         "injectMyTeams",
-        "injectMyUserSchema"
+        "injectMyUserSchema",
+        "ZitadelSessionService",
+        "ZitadelUserService"
+      ]
+    },
+    "./router": {
+      "source": "src/router/public-api.ts",
+      "kind": "other",
+      "extras": [
+        "signedIn",
+        "signedOut",
+        "ZitadelSignedInOptions",
+        "ZitadelSignedOutOptions"
       ]
     }
   }

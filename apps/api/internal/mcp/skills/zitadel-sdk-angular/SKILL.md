@@ -25,12 +25,12 @@ takes you through the whole job and sends you here for the Angular part.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19), and `@angular/router` `>=19`, optional, for the route guards. Requires TypeScript ≥ 5.0 (the published types use `export type *`).
 
 ## Integrate
 
 The components are **standalone** — import them directly into a component's
-`imports`. There is no NgModule, provider, or route guard to register.
+`imports`. There is no NgModule or provider to register.
 
 1. Build a project handle once with `configureZitadel(...)` and pass it to the
    components via the `[project]` input:
@@ -190,9 +190,14 @@ Each widget event reaches the callback input in the last column, which receives 
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
+- Protect a route with `signedIn()` and keep the sign-in page for signed-out
+  visitors with `signedOut()`, both from `@zitadel/sdk-angular/router`. If the app
+  renders on the server, give protected routes `renderMode: RenderMode.Client`.
+  Do not write a guard of your own.
+
 - For your own UI (navigation, account menus), read who is signed in with
-  `injectSession()` in a component (it takes no arguments). A route guard or
-  resolver is not a component: there, await `sessionStore().settled()`. Its
+  `injectSession()` in a component (it takes no arguments). In a service or a
+  resolver, inject `ZitadelSessionService` and await its `settled()`. The hook's
   `status`, `session`, `error` and `isRefreshing` are signals. It reads in the
   browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never

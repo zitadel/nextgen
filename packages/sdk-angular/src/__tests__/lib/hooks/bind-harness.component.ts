@@ -1,4 +1,6 @@
-import { Component } from "@angular/core";
+import { Component, inject } from "@angular/core";
+
+import { ZitadelSessionService } from "../../../lib/zitadel-session.service";
 
 import { injectSession } from "../../../lib/hooks/inject-session";
 import { injectUser } from "../../../lib/hooks/inject-user";
@@ -18,4 +20,12 @@ export class BindHarness {
 })
 export class UserBindHarness {
   protected readonly user: ZitadelUserResult = injectUser();
+}
+
+@Component({
+  selector: "service-harness",
+  template: `<span>{{ session.status() }}</span>`,
+})
+export class ServiceHarness {
+  protected readonly session = inject(ZitadelSessionService);
 }

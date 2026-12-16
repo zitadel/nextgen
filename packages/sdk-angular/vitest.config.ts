@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { renderServerMarkup } from "./src/__tests__/server-render.command";
+import { renderServerMarkup, runGuardOnServer } from "./src/__tests__/server-render.command";
 
 /**
  * Finishes the partially compiled Angular code in the edge project, the step
@@ -75,6 +75,7 @@ export default defineConfig({
             commands: {
               renderServer: (_context, template, bindings) =>
                 renderServerMarkup(template, bindings),
+              renderGuardedServer: (_context, guard) => runGuardOnServer(guard),
             },
           },
         },

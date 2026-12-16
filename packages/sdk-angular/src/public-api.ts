@@ -16,6 +16,8 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+export { ZitadelSessionService } from "./lib/zitadel-session.service.js";
+export { ZitadelUserService } from "./lib/zitadel-user.service.js";
 export { injectSession } from "./lib/hooks/inject-session.js";
 export type { ZitadelSessionResult } from "./lib/hooks/types.js";
 export { injectUser } from "./lib/hooks/inject-user.js";

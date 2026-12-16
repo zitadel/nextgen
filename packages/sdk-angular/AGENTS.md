@@ -12,3 +12,7 @@
   differ; change both.
 - **Minimum Angular is 19**, the first release where signal inputs are stable. Keep the peer
   ranges, the README, the cover page, the skill and the CLI's Angular floor in step.
+- **Never subscribe per call in an environment injection context.** Its `DestroyRef` lives as long
+  as the app, so guards, resolvers and root services share the bindings of `SharedResources`.
+- **`@angular/router` is an optional peer.** Import it only under `src/router/`, the
+  `./router` entry, never from the `.` entry.

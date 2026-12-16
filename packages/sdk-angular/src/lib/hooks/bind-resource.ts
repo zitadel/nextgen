@@ -1,10 +1,9 @@
 import {
   afterNextRender,
-  computed,
   DestroyRef,
+  EnvironmentInjector,
   Injector,
   inject,
-  type Signal,
   signal,
 } from "@angular/core";
 import {
@@ -16,15 +15,9 @@ import {
   type ZitadelResourceOptions,
   type ZitadelResourceSnapshots,
   type ZitadelHookLifecycle,
-  type ZitadelResourceRefresh,
 } from "@zitadel/sdk-core/session";
 
-/**
- * What the Angular binding returns: each snapshot field as a signal, and `refresh`.
- */
-type BoundResource<S> = {
-  readonly [K in keyof S]: Signal<S[K]>;
-} & ZitadelResourceRefresh<S>;
+import { type BoundResource, boundResource, SharedResources } from "./shared-resources.js";
 
 /**
  * Whether the code runs inside an injection context, where the framework's hooks work.
@@ -47,6 +40,10 @@ function inInjectionContext(): boolean {
  * server's markup, and disconnects it when the injection context is destroyed. Angular renders again
  * after a late call too, so the binding always waits for that render.
  *
+ * An environment injection context, such as a route guard, a resolver or a root service, lives as
+ * long as the application or longer than the call. Every call there gets the application's one
+ * binding of the store, so no call leaves a subscription behind.
+ *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
  * @returns The snapshot's fields as signals, and `refresh`.
@@ -56,6 +53,9 @@ function bindStore<S extends object>(
   store: ZitadelBindableStore<S>,
 ): BoundResource<S> {
   requireHookContext(hook, inInjectionContext());
+  if (inject(Injector) instanceof EnvironmentInjector) {
+    return inject(SharedResources).bind(store);
+  }
   const destroyRef = inject(DestroyRef);
   const lifecycle: ZitadelHookLifecycle = {
     mounted: false,
@@ -71,14 +71,7 @@ function bindStore<S extends object>(
   binding.attach(lifecycle, (snapshot) => {
     state.set(snapshot);
   });
-  const result = { refresh: binding.refresh } as BoundResource<S>;
-  for (const key of binding.fields) {
-    Object.defineProperty(result, key, {
-      enumerable: true,
-      value: computed(() => state()[key]),
-    });
-  }
-  return result;
+  return boundResource(state, binding.fields, binding.refresh);
 }
 
 /**

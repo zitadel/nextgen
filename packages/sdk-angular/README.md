@@ -10,7 +10,7 @@ pnpm add @zitadel/sdk-angular@latest
 
 ## Requirements
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19`, the first release where signal inputs are stable. Every prop, the event callbacks included, is a signal input (`input()`), so you bind them all with the same template syntax as any input.
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19`, the first release where signal inputs are stable. `@angular/router` `>=19` is an optional peer: only the route guards in `@zitadel/sdk-angular/router` need it. Every prop, the event callbacks included, is a signal input (`input()`), so you bind them all with the same template syntax as any input.
 
 Edge support follows Angular's own: its server rendering targets Node, and the application builder produces a bundle without Node APIs only through the experimental `ssr.platform: "neutral"` option. In an Angular 22.2.3 app built with that option and `conditions: ["workerd", "browser"]`, the three wrappers bundle, load and server-render inside the `edge-runtime` VM, each as its custom element tag with its attributes. The package's tests cover the built package in that VM with the Angular linker applied, as a consumer's build applies it: they load it without a DOM, render each widget by its tag name, and check the attributes written into the login markup and that `lang` is left out when unset. Without those `conditions` the build stops while extracting routes with `document is not defined`, because the components root then loads Lit. The builder applies `conditions` to the browser bundle too, and the edge build of `@zitadel/components` registers no elements, so that bundle does not register the widgets; the browser side of an edge deployment has not been verified.
 
@@ -96,7 +96,7 @@ The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` detai
 
 ## Reading the session in your own UI
 
-`injectSession()` reads whether a user is signed in, and who, for an app's own UI. Use it in components, for header navigation and account menus, where the stock `ZitadelSession` card is not enough. A route guard or resolver is not a component: there, await `sessionStore().settled()` instead. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`injectSession()` reads whether a user is signed in, and who, for an app's own UI. Use it in components, for header navigation and account menus, where the stock `ZitadelSession` card is not enough. In a service or a resolver, inject `ZitadelSessionService` ([below](#injectable-services)). To protect a route, use the [route guards](#protecting-routes). It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```ts
 import { Component } from '@angular/core';
@@ -120,7 +120,7 @@ export class AccountMenu {
 }
 ```
 
-Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `session`, `error` and `isRefreshing` are read-only signals.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver or a root service, every call shares one subscription that lives as long as the app. `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
 The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
@@ -158,6 +158,67 @@ export class Greeting {
   protected readonly user = injectUser();
 }
 ```
+
+## Injectable services
+
+`ZitadelSessionService` and `ZitadelUserService` are the same read as injectable services. Both are `providedIn: 'root'`, so you register nothing.
+
+```ts
+import { inject } from '@angular/core';
+import type { ResolveFn } from '@angular/router';
+import { ZitadelSessionService } from '@zitadel/sdk-angular';
+
+export const displayName: ResolveFn<string | null> = async () => {
+  const { session } = await inject(ZitadelSessionService).settled();
+  return session?.display ?? null;
+};
+```
+
+| Member | `ZitadelSessionService` | `ZitadelUserService` |
+| --- | --- | --- |
+| `status`, `error`, `isRefreshing` | read-only signals, as in the table above | the same |
+| the identity | `session` signal | `user` signal |
+| `refresh()` | reads again and resolves with the session snapshot | reads again and resolves with the user snapshot |
+| `settled()` | resolves with the newest session snapshot, and reads first if there is none | the same, with the user snapshot |
+
+Code that cannot continue on `loading` awaits `settled()`. On a server, and while a server-rendered page hydrates, the signals are `loading`.
+
+## Protecting routes
+
+The guards come from `@zitadel/sdk-angular/router`, which needs `@angular/router`.
+
+```ts
+import type { Routes } from '@angular/router';
+import { signedIn, signedOut } from '@zitadel/sdk-angular/router';
+
+export const routes: Routes = [
+  { path: 'login', component: LoginPage, canActivate: [signedOut({ redirectTo: '/profile' })] },
+  { path: 'profile', component: ProfilePage, canActivate: [signedIn()] },
+  { path: 'admin', canActivateChild: [signedIn()], children: adminRoutes },
+];
+```
+
+| Session | `signedIn({ loginPath })` | `signedOut({ redirectTo })` |
+| --- | --- | --- |
+| Signed in | Opens the route. | Redirects to `redirectTo`, `/` by default. |
+| Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there after the sign-in. | Opens the route. |
+| Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. | Opens the route. |
+
+A guard reads once more when the kept answer is a failed read, so an outage does not lock the visitor out after it ends. To show your own message for a failed navigation, use the router's `withNavigationErrorHandler`.
+
+If the app renders on the server, give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server:
+
+```ts
+import { RenderMode, type ServerRoute } from '@angular/ssr';
+
+export const serverRoutes: ServerRoute[] = [
+  { path: 'profile', renderMode: RenderMode.Client },
+  { path: 'admin/**', renderMode: RenderMode.Client },
+  { path: '**', renderMode: RenderMode.Server },
+];
+```
+
+A guard decides what the router shows. It does not protect data, so your API must still authorize each request.
 
 ## Standard HTML attributes
 

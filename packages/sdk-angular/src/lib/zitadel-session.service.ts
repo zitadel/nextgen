@@ -1,0 +1,102 @@
+import { inject, Injectable, type Signal } from "@angular/core";
+import { sessionStore, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+
+import { SharedResources } from "./hooks/shared-resources.js";
+
+/**
+ * Whether a user is signed in, and who, as an injectable service.
+ *
+ * It is provided in the root injector, so inject it in a component, a resolver, an interceptor or
+ * another service without registering anything. It reads the same store as {@link injectSession} and
+ * `sessionStore()`: the whole application shares one answer and one request. It reads the project
+ * that `configureZitadel()` set up.
+ *
+ * Every field is a read-only signal, so it works with zoneless change detection and `OnPush`. On a
+ * server, and while a server-rendered page hydrates, the status is `loading` and nothing is read.
+ * `loading` means unknown and `error` means no answer. Neither means signed out. Code that must have
+ * the answer before it decides anything awaits {@link ZitadelSessionService.settled}. To protect a
+ * route, use the `signedIn()` guard of `@zitadel/sdk-angular/router`.
+ *
+ * @example
+ * ```ts
+ * import { Component, inject } from "@angular/core";
+ * import { ZitadelSessionService } from "@zitadel/sdk-angular";
+ *
+ * @Component({
+ *   selector: "app-account-menu",
+ *   template: `@switch (session.status()) {
+ *     @case ("error") {
+ *       <span role="alert">Session unavailable</span>
+ *     }
+ *     @case ("authenticated") {
+ *       <a href="/profile">{{ session.session()?.display ?? session.session()?.identifier }}</a>
+ *     }
+ *     @case ("unauthenticated") {
+ *       <a href="/login">Sign in</a>
+ *     }
+ *   }`,
+ * })
+ * export class AccountMenu {
+ *   protected readonly session = inject(ZitadelSessionService);
+ * }
+ * ```
+ */
+@Injectable({ providedIn: "root" })
+export class ZitadelSessionService {
+  private readonly store = sessionStore();
+  private readonly bound = inject(SharedResources).bind(this.store);
+
+  /**
+   * Where the read stands.
+   */
+  readonly status: Signal<ZitadelSessionSnapshot["status"]> = this.bound.status;
+
+  /**
+   * The client-safe identity of the signed-in user, or `null` unless the status is `authenticated`.
+   */
+  readonly session: Signal<ZitadelSessionSnapshot["session"]> = this.bound.session;
+
+  /**
+   * Why the latest read failed, or `null` when it succeeded. A failed refresh keeps the earlier
+   * answer in {@link ZitadelSessionService.status} and reports the failure here.
+   */
+  readonly error: Signal<ZitadelSessionSnapshot["error"]> = this.bound.error;
+
+  /**
+   * Whether a read is running over an earlier answer.
+   */
+  readonly isRefreshing: Signal<boolean> = this.bound.isRefreshing;
+
+  /**
+   * Reads the session again and updates every reader of it.
+   *
+   * Call it after your code changes the session, for example after a sign-in that completed without
+   * a navigation. It never rejects: a failed read resolves with a snapshot whose `error` is set.
+   *
+   * @returns The snapshot of the newest read.
+   * @example
+   * ```ts
+   * await inject(ZitadelSessionService).refresh();
+   * ```
+   */
+  refresh(): Promise<ZitadelSessionSnapshot> {
+    return this.store.refresh();
+  }
+
+  /**
+   * Resolves with the newest answer once no read is running, and reads first if there is none.
+   *
+   * Use it in a resolver or any other code that cannot continue on `loading`. A failed read is an
+   * answer too and is kept, so call {@link ZitadelSessionService.refresh} to try again. On a server
+   * it resolves with `loading` at once. It never rejects.
+   *
+   * @returns The newest snapshot.
+   * @example
+   * ```ts
+   * const { status } = await inject(ZitadelSessionService).settled();
+   * ```
+   */
+  settled(): Promise<ZitadelSessionSnapshot> {
+    return this.store.settled();
+  }
+}

@@ -18,7 +18,8 @@ it and nowhere else.
 There are two families.
 
 1. **UI SDKs** (`sdk-solid`, `sdk-react`, `sdk-vue`, `sdk-svelte`, `sdk-qwik`,
-   `sdk-angular`) have one entry, `.`, of kind `ui`.
+   `sdk-angular`) have one entry, `.`, of kind `ui`. `sdk-angular` adds `./router`
+   (kind `other`) for the code that needs its optional `@angular/router` peer.
 2. **Meta-framework SDKs** (`sdk-next`, `sdk-tanstack-start`, `sdk-nuxt`,
    `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`) have a `./server`
    entry (kind `server`), a `./client` entry (kind `client`) and a
@@ -234,6 +235,12 @@ every component that calls it gets the one shared store.
 | `sdk-solid` | `useSession` | a Solid store read by property access, which must not be destructured |
 | `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
 | `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
+
+Angular also exports the session and the user as `providedIn: 'root'` services, `ZitadelSessionService` and
+`ZitadelUserService`, because Angular code outside a component reads state through dependency injection. They bind
+the same stores, and they share one subscription per store with every `inject*` call made in an environment injection
+context (a route guard, a resolver, a root service). Its route guards `signedIn()` and `signedOut()` are on a second
+entry, `./router` (kind `other`), so that `@angular/router` can stay an optional peer.
 
 The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with
 `sessionStore` and the session types, from their `./components` entry: `sdk-next` and `sdk-tanstack-start`
