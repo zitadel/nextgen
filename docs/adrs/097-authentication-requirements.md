@@ -1256,7 +1256,11 @@ result for the user.
    passkey, also not after verifying with it
    ([Open question 1](#open-questions)). `deleteUserPasskey` lets an
    administrator remove it. `setUserPassword` still requires `user.write`. A
-   user can still add a passkey only through an attempt.
+   user can still add a passkey only through an attempt. That
+   attempt accepts a copied check of any age, so a passkey enrolled by the
+   holder of a stolen session can be the proof for a removal. A sign-in whose
+   passkey verification runs at the same moment as the removal of that passkey
+   can also still finish.
 8. **A caller with `user.write` can enroll a passkey for a user.**
    `createUserPasskeyRegistration` and `completeUserPasskeyRegistration` require
    only `user.write`, so the caller completes the registration without the
