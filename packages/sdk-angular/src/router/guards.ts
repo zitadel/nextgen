@@ -1,4 +1,5 @@
 import {
+  DOCUMENT,
   HashLocationStrategy,
   isPlatformBrowser,
   Location,
@@ -53,19 +54,23 @@ async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSna
 }
 
 /**
- * The path, query and fragment of a router URL as the browser sees it, base href included.
+ * The query of the sign-in URL that brings the visitor back to a router URL.
  *
- * `Location` answers with an absolute URL in an app that has no base href, and
- * `<zitadel-auth-login>` returns only to a path. Leading slashes collapse to one, because `//host`
- * names another site.
+ * `Location` adds the base href, and answers with an absolute URL in an app that has none. Only a
+ * path on the app's own origin is a place to return to; anything else gets no `next` at all.
  *
  * @param location - The application's location.
- * @param url - The router URL.
- * @returns The path to return to after the sign-in.
+ * @param document - The application's document.
+ * @param url - The router URL the visitor asked for.
+ * @returns `next` with the path, query and fragment to return to, or nothing.
  */
-function returnPath(location: Location, url: string): string {
-  const { pathname, search, hash } = new URL(location.prepareExternalUrl(url), "http://localhost");
-  return `${pathname.replace(/^\/+/, "/")}${search}${hash}`;
+function returnQuery(location: Location, document: Document, url: string): { next?: string } {
+  const { origin } = document.location;
+  const target = new URL(location.prepareExternalUrl(url), origin);
+  if (target.origin !== origin || target.pathname.startsWith("//")) {
+    return {};
+  }
+  return { next: `${target.pathname}${target.search}${target.hash}` };
 }
 
 /**
@@ -169,6 +174,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     }
     const router = inject(Router);
     const location = inject(Location);
+    const document = inject(DOCUMENT);
     const snapshot = await answer(inject(ZitadelSessionService));
     if (snapshot.status === "authenticated") {
       return true;
@@ -177,7 +183,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
       const login = router.parseUrl(loginPath);
       const target = new UrlTree(
         login.root,
-        { ...login.queryParams, next: returnPath(location, state.url) },
+        { ...login.queryParams, ...returnQuery(location, document, state.url) },
         login.fragment,
       );
       return new RedirectCommand(target, { replaceUrl: true });
@@ -218,7 +224,7 @@ export function signedOut(
       return true;
     }
     const router = inject(Router);
-    const query = router.parseUrl(state.url).queryParamMap;
+    const query = state.root.queryParamMap;
     if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param))) {
       return true;
     }

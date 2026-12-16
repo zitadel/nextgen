@@ -166,18 +166,19 @@ describe("signedIn()", () => {
     await answeredWith(null);
 
     await expect(
-      visit("/profile", [{ provide: APP_BASE_HREF, useValue: "https://app.example" }]),
+      visit("/profile", [{ provide: APP_BASE_HREF, useValue: window.location.origin }]),
     ).resolves.toMatchObject({ url: "/login?next=%2Fprofile" });
   });
 
-  it("never puts a protocol-relative URL in next", async () => {
+  it.each([
+    { target: "a protocol-relative path", base: `${window.location.origin}//evil.example` },
+    { target: "another origin", base: "https://evil.example" },
+  ])("leaves next out when the URL to return to is $target", async ({ base }) => {
     await answeredWith(null);
 
     await expect(
-      visit("/profile", [
-        { provide: APP_BASE_HREF, useValue: "https://app.example//evil.example" },
-      ]),
-    ).resolves.toMatchObject({ url: "/login?next=%2Fevil.example%2Fprofile" });
+      visit("/profile", [{ provide: APP_BASE_HREF, useValue: base }]),
+    ).resolves.toMatchObject({ url: "/login" });
   });
 
   it("refuses hash routing, where the page to return to cannot reach the sign-in widget", async () => {
