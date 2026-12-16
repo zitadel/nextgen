@@ -25,6 +25,9 @@ x-server-env: &server-env
   NEXTGEN_SERVER_PUBLIC_BASE: http://localhost:${CELLS_PORT:-8080}
   NEXTGEN_OAUTH_ENABLED: "true"
   NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED: "true"
+  # The platform serves the console there; a cell names it in the claim
+  # links it hands out.
+  NEXTGEN_SERVER_CONSOLE_PATH: /console
 
 x-healthcheck: &healthcheck
   test: ["CMD", "/usr/local/bin/healthcheck"]
@@ -60,6 +63,8 @@ services:
     build:
       context: ../..
       dockerfile: deploy/cells/Dockerfile
+      # The build images, such as a mirror's; unset, the Dockerfile's own.
+      args: [NODE_IMAGE, GO_IMAGE]
     command: ["--migrate", "--user-file", "/state/root-user.json"]
     environment:
       <<: *server-env
@@ -68,7 +73,6 @@ services:
       NEXTGEN_PLATFORM_ROOT_USER_ID: user_root
       NEXTGEN_CELL_ID: eu1
       NEXTGEN_CELL_JURISDICTION: eu
-      NEXTGEN_SERVER_CONSOLE_PATH: /console
     volumes:
       - platform-data:/var/lib/zitadel/nextgen-data
       - state:/state:ro
