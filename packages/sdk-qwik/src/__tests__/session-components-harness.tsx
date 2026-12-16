@@ -1,0 +1,19 @@
+import { component$ } from "@qwik.dev/core";
+import {
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
+
+/**
+ * Both session components side by side, each around the content the shared cases look for.
+ */
+export const SessionComponentsHarness = component$(() => {
+  return (
+    <>
+      <ZitadelSignedIn>{SIGNED_IN_CONTENT}</ZitadelSignedIn>
+      <ZitadelSignedOut>{SIGNED_OUT_CONTENT}</ZitadelSignedOut>
+    </>
+  );
+});

@@ -23,6 +23,32 @@ export const AccountMenu = component$(() => {
 
 The result is a Qwik store. Read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
 
+## Show content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-qwik-router/components";
+
+export const Header = component$(() => (
+  <>
+    <ZitadelSignedIn>
+      <a href="/profile">Profile</a>
+    </ZitadelSignedIn>
+    <ZitadelSignedOut>
+      <a href="/login">Sign in</a>
+    </ZitadelSignedOut>
+  </>
+));
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Qwik renders the content on the server even while it is not shown, and sends it in an inert `<q:template>`, so it is in the page source.
+
 ## Setup
 
 The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/qwik-router#wire-the-sdks-into-your-app).

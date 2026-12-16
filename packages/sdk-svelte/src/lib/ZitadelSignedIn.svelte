@@ -1,0 +1,35 @@
+<script lang="ts">
+  import { sessionGate } from '@zitadel/sdk-core/session';
+  import type { Snippet } from 'svelte';
+
+  import { useSession } from './hooks/session';
+
+  let { children }: { children?: Snippet } = $props();
+
+  const session = useSession();
+</script>
+
+{#if sessionGate($session) === 'signed-in'}
+  {@render children?.()}
+{/if}
+
+<!--
+  @component
+  Shows its content only while a user is signed in, for an app's own UI.
+
+  It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+  the session is loading and when the first read failed; use `useSession` to render those states. A
+  session revoked elsewhere shows after `refresh()` or a reload.
+
+  It is for display only and is not access control: do not put private data inside it, and protect
+  pages and data on the server.
+
+  @example
+  <script lang="ts">
+    import { ZitadelSignedIn } from '@zitadel/sdk-svelte';
+  </script>
+
+  <ZitadelSignedIn>
+    <a href="/profile">Profile</a>
+  </ZitadelSignedIn>
+-->

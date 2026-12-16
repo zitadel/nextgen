@@ -227,6 +227,8 @@ Confirm names against those before writing code.
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
 
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-next/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them.
+
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-next/components` (it takes no arguments). It is the user view of
   the session: it shares the read of `useSession`, loads the same way and never

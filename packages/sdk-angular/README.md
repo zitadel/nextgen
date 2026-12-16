@@ -138,6 +138,29 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
 
+## Showing content by session
+
+`*zitadelSignedIn` shows its element only while a user is signed in, and `*zitadelSignedOut` only while no user is signed in. They are the structural directives `ZitadelSignedIn` and `ZitadelSignedOut`, and they take no inputs.
+
+```ts
+import { Component } from "@angular/core";
+import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-angular";
+
+@Component({
+  selector: "app-header",
+  imports: [ZitadelSignedIn, ZitadelSignedOut],
+  template: `
+    <a *zitadelSignedIn href="/profile">Profile</a>
+    <a *zitadelSignedOut href="/login">Sign in</a>
+  `,
+})
+export class Header {}
+```
+
+They read the same session as `injectSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `injectSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
 ## Reading the signed-in user
 
 `injectUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `injectSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in an injection context; `status`, `user`, `error` and `isRefreshing` are read-only signals, read as `user.status()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.

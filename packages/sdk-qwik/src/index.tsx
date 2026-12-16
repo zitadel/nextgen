@@ -17,7 +17,17 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import { component$, useSignal, useVisibleTask$, type QRL, type Signal } from "@qwik.dev/core";
+import {
+  component$,
+  Slot,
+  useSignal,
+  useVisibleTask$,
+  type QRL,
+  type Signal,
+} from "@qwik.dev/core";
+import { sessionGate } from "@zitadel/sdk-core/session";
+
+import { useSession } from "./hooks/session.js";
 import { standardAttributes, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
@@ -628,4 +638,64 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
       {...sessionAttrs(props)}
     />
   );
+});
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Qwik renders projected content on the server even while its `<Slot />` is not shown, and sends
+ * it in an inert `<q:template>`, so the content is in the page source.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { ZitadelSignedIn } from "@zitadel/sdk-qwik";
+ *
+ * export const Header = component$(() => (
+ *   <ZitadelSignedIn>
+ *     <a href="/profile">Profile</a>
+ *   </ZitadelSignedIn>
+ * ));
+ * ```
+ */
+export const ZitadelSignedIn = component$(() => {
+  const session = useSession();
+  return <>{sessionGate(session) === "signed-in" && <Slot />}</>;
+});
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Qwik renders projected content on the server even while its `<Slot />` is not shown, and sends
+ * it in an inert `<q:template>`, so the content is in the page source.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { ZitadelSignedOut } from "@zitadel/sdk-qwik";
+ *
+ * export const Header = component$(() => (
+ *   <ZitadelSignedOut>
+ *     <a href="/login">Sign in</a>
+ *   </ZitadelSignedOut>
+ * ));
+ * ```
+ */
+export const ZitadelSignedOut = component$(() => {
+  const session = useSession();
+  return <>{sessionGate(session) === "signed-out" && <Slot />}</>;
 });

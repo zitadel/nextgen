@@ -9,8 +9,11 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import type { JSX } from "solid-js";
+import { type JSX, type ParentProps, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { sessionGate } from "@zitadel/sdk-core/session";
+
+import { useSession } from "./hooks/session.js";
 
 import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
@@ -624,4 +627,60 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />
   );
+}
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedIn } from "@zitadel/sdk-solid";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedIn>
+ *       <a href="/profile">Profile</a>
+ *     </ZitadelSignedIn>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedIn(props: ParentProps): JSX.Element {
+  const session = useSession();
+  return <Show when={sessionGate(session) === "signed-in"}>{props.children}</Show>;
+}
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedOut } from "@zitadel/sdk-solid";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedOut>
+ *       <a href="/login">Sign in</a>
+ *     </ZitadelSignedOut>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedOut(props: ParentProps): JSX.Element {
+  const session = useSession();
+  return <Show when={sessionGate(session) === "signed-out"}>{props.children}</Show>;
 }

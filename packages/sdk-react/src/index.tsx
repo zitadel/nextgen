@@ -27,7 +27,10 @@ import {
   type ZitadelLogoutEventMap,
   type ZitadelSessionEventMap,
 } from "@zitadel/sdk-core/types";
+import { sessionGate } from "@zitadel/sdk-core/session";
 import * as React from "react";
+
+import { useSession } from "./hooks/session.js";
 /*
  * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
@@ -576,3 +579,57 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
 );
 
 ZitadelSession.displayName = "ZitadelSession";
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedIn } from "@zitadel/sdk-react";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedIn>
+ *       <a href="/profile">Profile</a>
+ *     </ZitadelSignedIn>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.ReactNode {
+  return sessionGate(useSession()) === "signed-in" ? children : null;
+}
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedOut } from "@zitadel/sdk-react";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedOut>
+ *       <a href="/login">Sign in</a>
+ *     </ZitadelSignedOut>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedOut({ children }: React.PropsWithChildren): React.ReactNode {
+  return sessionGate(useSession()) === "signed-out" ? children : null;
+}

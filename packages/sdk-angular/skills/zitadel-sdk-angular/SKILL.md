@@ -207,6 +207,7 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
 
+- To show UI only to signed-in or only to signed-out visitors, use `*zitadelSignedIn` and `*zitadelSignedOut` (the `ZitadelSignedIn` and `ZitadelSignedOut` directives). They read the same session as `injectSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them.
 - For an app's own UI that needs only who is signed in, read the user with the
   `injectUser()` function (it takes no arguments). It is the user view of the
   session: it shares the read of `injectSession`, loads the same way and never
@@ -221,7 +222,7 @@ exact names, inputs, and props, treat the installed package as authoritative:
   proxy/deployment notes.
 - The TypeScript types / exports (`node_modules/@zitadel/sdk-angular/dist/types/public-api.d.ts`)
   — the exported symbols (`ZitadelLogin`, `ZitadelLogout`,
-  `ZitadelSession`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
+  `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
   `ZitadelProject`, `businessLocales`) and every component `input()` and
   `input()`, callbacks included. Read them before using an input you are unsure of.
 

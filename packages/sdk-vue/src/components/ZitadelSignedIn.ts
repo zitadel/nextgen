@@ -1,0 +1,39 @@
+import { sessionGate } from "@zitadel/sdk-core/session";
+import { defineComponent } from "vue";
+
+import { useSession } from "../hooks/session.js";
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
+ * the session is loading and when the first read failed; use `useSession` to render those states. A
+ * session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * @example
+ * ```html
+ * <script setup lang="ts">
+ * import { ZitadelSignedIn } from "@zitadel/sdk-vue";
+ * </script>
+ *
+ * <template>
+ *   <ZitadelSignedIn>
+ *     <a href="/profile">Profile</a>
+ *   </ZitadelSignedIn>
+ * </template>
+ * ```
+ */
+const ZitadelSignedIn = defineComponent({
+  name: "ZitadelSignedIn",
+  setup(_props, { slots }) {
+    const { status } = useSession();
+    return () => {
+      return sessionGate({ status: status.value }) === "signed-in" ? slots.default?.() : null;
+    };
+  },
+});
+
+export default ZitadelSignedIn;

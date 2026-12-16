@@ -278,6 +278,27 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
 
+## Showing content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```svelte
+<script lang="ts">
+  import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-sveltekit/components";
+</script>
+
+<ZitadelSignedIn>
+  <a href="/profile">Profile</a>
+</ZitadelSignedIn>
+<ZitadelSignedOut>
+  <a href="/login">Sign in</a>
+</ZitadelSignedOut>
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
 ## Reading the signed-in user in components
 
 `useUser` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name.
