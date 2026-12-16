@@ -912,7 +912,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Delete a passkey of a user",
-        "description": "Removes one passkey of a user, so it no longer signs them in, for example\nafter a lost device. The `passkey_id` is the one `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no\nproof is needed and the user's last passkey can be removed. A passkey that\ndoes not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends all of the user's sessions and their personal access\ntokens, and deletes the user's auth attempts, so a sign-in verified before\nthe removal cannot be handed off or exchanged after it. It emits\n`auth.factor.passkey.removed` with the caller as the actor, one\n`session.deleted` per ended session, and `auth.token.revoked` for the\ntokens that ended. The browser or password manager still holds its copy of\nthe passkey.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
+        "description": "Removes one passkey of a user, so it no longer signs them in, for example\nafter a lost device. The `passkey_id` is the one `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no\nproof is needed and the user's last passkey can be removed. A passkey that\ndoes not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends all of the user's sessions and their personal access\ntokens, and deletes the user's auth attempts, so a sign-in verified before\nthe removal cannot be handed off or exchanged after it. It emits\n`auth.factor.passkey.removed` with the caller as the actor, one\n`session.deleted` per ended session, and `auth.token.revoked` for the\ntokens that ended. The browser or password manager still holds its copy of\nthe passkey.\n\nOn the platform project a platform admin removes a person's passkey only\nfrom their own console session, signed in within the last 15 minutes,\nand never with a token: otherwise the call answers\n`auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
         "tags": [
           "Users"
         ],
@@ -939,6 +939,9 @@
             "oauth2": [
               "user.write"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
@@ -15297,7 +15300,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-destructive": true,
         "summary": "Delete a passkey of a user on the platform",
-        "description": "Removes one passkey of a user, so it no longer signs them in, for example\nafter a lost device. The `passkey_id` is the one `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no\nproof is needed and the user's last passkey can be removed. A passkey that\ndoes not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends all of the user's sessions and their personal access\ntokens, and deletes the user's auth attempts, so a sign-in verified before\nthe removal cannot be handed off or exchanged after it. It emits\n`auth.factor.passkey.removed` with the caller as the actor, one\n`session.deleted` per ended session, and `auth.token.revoked` for the\ntokens that ended. The browser or password manager still holds its copy of\nthe passkey.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nThe platform's own `deleteUserPasskey`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Removes one passkey of a user, so it no longer signs them in, for example\nafter a lost device. The `passkey_id` is the one `listUserPasskeys`\n(`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no\nproof is needed and the user's last passkey can be removed. A passkey that\ndoes not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends all of the user's sessions and their personal access\ntokens, and deletes the user's auth attempts, so a sign-in verified before\nthe removal cannot be handed off or exchanged after it. It emits\n`auth.factor.passkey.removed` with the caller as the actor, one\n`session.deleted` per ended session, and `auth.token.revoked` for the\ntokens that ended. The browser or password manager still holds its copy of\nthe passkey.\n\nOn the platform project a platform admin removes a person's passkey only\nfrom their own console session, signed in within the last 15 minutes,\nand never with a token: otherwise the call answers\n`auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform admin when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only a platform admin may call it there (reason `platform_admins_only`). A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nThe platform's own `deleteUserPasskey`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -15321,6 +15324,9 @@
             "oauth2": [
               "user.write"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
@@ -47340,6 +47346,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
@@ -47358,6 +47367,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.sign_in_required": "#/components/schemas/auth-sign_in_required",
@@ -47367,6 +47377,9 @@
               }
             },
             "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
               },

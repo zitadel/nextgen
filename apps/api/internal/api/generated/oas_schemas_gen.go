@@ -32733,6 +32733,7 @@ func (*DeleteUserPasskeyBadRequest) deleteUserPasskeyRes()         {}
 type DeleteUserPasskeyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteUserPasskeyForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	AuthSignInRequired    AuthSignInRequired
@@ -32745,12 +32746,18 @@ type DeleteUserPasskeyForbiddenType string
 
 // Possible values for DeleteUserPasskeyForbiddenType.
 const (
+	AuthCsrfInvalidDeleteUserPasskeyForbidden       DeleteUserPasskeyForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchDeleteUserPasskeyForbidden   DeleteUserPasskeyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteUserPasskeyForbidden DeleteUserPasskeyForbiddenType = "auth.scope_insufficient"
 	AuthSignInRequiredDeleteUserPasskeyForbidden    DeleteUserPasskeyForbiddenType = "auth.sign_in_required"
 	UserPermissionDeniedDeleteUserPasskeyForbidden  DeleteUserPasskeyForbiddenType = "user.permission_denied"
 	UserRootProtectedDeleteUserPasskeyForbidden     DeleteUserPasskeyForbiddenType = "user.root_protected"
 )
+
+// IsAuthCsrfInvalid reports whether DeleteUserPasskeyForbidden is AuthCsrfInvalid.
+func (s DeleteUserPasskeyForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteUserPasskeyForbidden
+}
 
 // IsAuthProjectMismatch reports whether DeleteUserPasskeyForbidden is AuthProjectMismatch.
 func (s DeleteUserPasskeyForbidden) IsAuthProjectMismatch() bool {
@@ -32775,6 +32782,27 @@ func (s DeleteUserPasskeyForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether DeleteUserPasskeyForbidden is UserRootProtected.
 func (s DeleteUserPasskeyForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedDeleteUserPasskeyForbidden
+}
+
+// SetAuthCsrfInvalid sets DeleteUserPasskeyForbidden to AuthCsrfInvalid.
+func (s *DeleteUserPasskeyForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteUserPasskeyForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteUserPasskeyForbidden is AuthCsrfInvalid.
+func (s DeleteUserPasskeyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteUserPasskeyForbidden returns new DeleteUserPasskeyForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteUserPasskeyForbidden(v AuthCsrfInvalid) DeleteUserPasskeyForbidden {
+	var s DeleteUserPasskeyForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets DeleteUserPasskeyForbidden to AuthProjectMismatch.

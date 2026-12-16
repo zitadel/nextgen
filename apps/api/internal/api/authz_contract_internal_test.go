@@ -367,7 +367,7 @@ var gateRows = []gateRow{
 	{op: "DeleteUser", cookie: true, relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserIdentityLinks", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserPasskeys", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
-	{op: "DeleteUserPasskey", relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "DeleteUserPasskey", cookie: true, relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "SetUserPassword", cookie: true, relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
@@ -1034,8 +1034,8 @@ var credentialTierPath = regexp.MustCompile(`^/users/\{user_id\}/(password|passk
 
 // TestCredentialTierOperationsAskAdmin pins that every credential-tier
 // operation asks admin, and keeps the Console cookie off them but
-// setUserPassword, which ADR 098 §3's own-session class opens: the passkey
-// registrations stay on the application plane for good.
+// setUserPassword and deleteUserPasskey, which ADR 098 §3's own-session class
+// opens: the passkey registrations stay on the application plane for good.
 func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -1046,11 +1046,11 @@ func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 			continue
 		}
 		assert.Equal(t, admin, soleGateRow(t, op).relation, "%s %s: the credential tier asks admin", spec.method, spec.path)
-		// ADR 098 §3 opens setUserPassword to the Console session: a
-		// platform admin sets a platform-project user's password only from
-		// it. The passkey registrations stay on the application plane.
-		assert.Equal(t, op == "SetUserPassword", spec.schemes["sessionCookie"],
-			"%s %s: only setUserPassword takes the Console session cookie (ADR 094 §5, ADR 098 §3)", spec.method, spec.path)
+		// ADR 098 §3 opens both to the Console session: a platform admin sets
+		// a platform-project user's password, or removes their passkey, only
+		// from it. The passkey registrations stay on the application plane.
+		assert.Equal(t, op == "SetUserPassword" || op == "DeleteUserPasskey", spec.schemes["sessionCookie"],
+			"%s %s: only setUserPassword and deleteUserPasskey take the Console session cookie (ADR 094 §5, ADR 098 §3)", spec.method, spec.path)
 	}
 	for op, spec := range ops {
 		if spec.method == "GET" || !credentialTierPath.MatchString(spec.path) {

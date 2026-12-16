@@ -19,6 +19,11 @@ delete:
     tokens that ended. The browser or password manager still holds its copy of
     the passkey.
 
+    On the platform project a platform admin removes a person's passkey only
+    from their own console session, signed in within the last 15 minutes,
+    and never with a token: otherwise the call answers
+    `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+
     Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
     an admin of the user's project. For a user of the deployment's platform
     project, the caller must also hold, on every other project, at least each
@@ -46,6 +51,7 @@ delete:
   security:
     - oauth2:
         - user.write
+    - sessionCookie: []
   responses:
     '204':
       description: The passkey was removed.

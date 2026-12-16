@@ -52763,6 +52763,22 @@ func (s DeleteUserPasskeyForbidden) Encode(e *jx.Encoder) {
 
 func (s DeleteUserPasskeyForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidDeleteUserPasskeyForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchDeleteUserPasskeyForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -52869,6 +52885,9 @@ func (s *DeleteUserPasskeyForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidDeleteUserPasskeyForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchDeleteUserPasskeyForbidden
 					found = true
@@ -52898,6 +52917,10 @@ func (s *DeleteUserPasskeyForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidDeleteUserPasskeyForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchDeleteUserPasskeyForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err

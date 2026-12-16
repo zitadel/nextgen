@@ -840,3 +840,56 @@ func TestDeleteUserPasskey(t *testing.T) {
 		assert.Equal(t, []string{f.passkey}, remaining(t, operatorOf(t, project), f))
 	})
 }
+
+// A platform admin removes a person's passkey on the platform project from
+// their own recent Console session, and with no token (ADR 098 §3).
+func TestDeleteUserPasskeyOnThePlatform(t *testing.T) {
+	t.Parallel()
+	h := reservedHarness(t)
+	platform := h.EnsurePlatformProject(t)
+	stmts := h.EnsureServiceDB(t).Statements()
+
+	adminID := reservedUser(t, h)
+	named := domain.NewPlatformAdminAssignment(platform.ID, adminID)
+	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), named))
+	t.Cleanup(func() {
+		_ = stmts.RevokeAuthzAssignment(context.Background(), platform.ID, named.ID)
+	})
+
+	arrange := func(t *testing.T) string {
+		t.Helper()
+		userID := reservedUser(t, h)
+		id := "upk_" + helpers.RandString(10)
+		require.NoError(t, h.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+			ID:           id,
+			ProjectID:    platform.ID,
+			UserID:       userID,
+			CredentialID: helpers.RandString(20),
+			PublicKey:    []byte("key"),
+			Transports:   []string{},
+		}))
+		return "/platform/users/" + userID + "/passkeys/" + id
+	}
+
+	t.Run("their own recent session removes it", func(t *testing.T) {
+		t.Parallel()
+		path := arrange(t)
+		cookie := reservedCookie(t, h, adminID)
+
+		status, body := reservedCall(t, h, cookie, http.MethodDelete, path, "")
+		require.Equal(t, http.StatusNoContent, status, body)
+
+		status, body = reservedCall(t, h, cookie, http.MethodDelete, path, "")
+		assert.Equal(t, http.StatusNotFound, status, body)
+		assert.Contains(t, body, "user.passkey_not_found")
+	})
+
+	t.Run("their token does not", func(t *testing.T) {
+		t.Parallel()
+		token := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, adminID), helpers.APIAudience, "user.write")
+
+		status, body := reservedBearerCall(t, h, token, http.MethodDelete, arrange(t), "")
+		assert.Equal(t, http.StatusForbidden, status, body)
+		assert.Contains(t, body, "auth.sign_in_required")
+	})
+}

@@ -1306,6 +1306,10 @@ type Handler interface {
 	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
 	// holds its copy of the passkey.
 	//
+	// On the platform project a platform admin removes a person's passkey only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
@@ -1410,6 +1414,10 @@ type Handler interface {
 	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
 	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
 	// holds its copy of the passkey.
+	//
+	// On the platform project a platform admin removes a person's passkey only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user

@@ -10123,6 +10123,10 @@ func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped boo
 // session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
 // holds its copy of the passkey.
 //
+// On the platform project a platform admin removes a person's passkey only from their own console
+// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+//
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
@@ -10228,11 +10232,29 @@ func (s *Server) handleDeletePlatformUserPasskeyRequest(args [2]string, argsEsca
 				ctx = sctx
 			}
 		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, DeletePlatformUserPasskeyOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -11211,6 +11233,10 @@ func (s *Server) handleDeleteUserRequest(args [2]string, argsEscaped bool, w htt
 // session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
 // holds its copy of the passkey.
 //
+// On the platform project a platform admin removes a person's passkey only from their own console
+// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+//
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
@@ -11313,11 +11339,29 @@ func (s *Server) handleDeleteUserPasskeyRequest(args [3]string, argsEscaped bool
 				ctx = sctx
 			}
 		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, DeleteUserPasskeyOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
