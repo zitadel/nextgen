@@ -6289,14 +6289,6 @@
             "name": "emit",
             "module": "@zitadel/api/runtime/emit"
           }
-        },
-        {
-          "kind": "js",
-          "name": "LISTENER_WAIT_MS",
-          "declaration": {
-            "name": "LISTENER_WAIT_MS",
-            "module": "@zitadel/api/runtime/emit"
-          }
         }
       ]
     },
@@ -8904,14 +8896,6 @@
         }
       ],
       "exports": [
-        {
-          "kind": "js",
-          "name": "safeReturnPath",
-          "declaration": {
-            "name": "safeReturnPath",
-            "module": "src/orchestrator/return-path.ts"
-          }
-        },
         {
           "kind": "js",
           "name": "returnPathFromLocation",

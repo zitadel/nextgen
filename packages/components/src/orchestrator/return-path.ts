@@ -1,7 +1,5 @@
 import { RETURN_PATH_PARAM, safeReturnPath } from "@zitadel/api/runtime/return-path";
 
-export { safeReturnPath };
-
 /**
  * The path the page's `next` query parameter names, when it is a safe one to
  * return to ({@link safeReturnPath}).

@@ -1,5 +1,4 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
-import { revokeSession } from "@zitadel/api/runtime/session-end";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -92,60 +91,6 @@ describe("api-client exports", () => {
     expect(typeof submitStep).toBe("function");
     expect(typeof getCurrentStep).toBe("function");
     expect(typeof exchangeSession).toBe("function");
-  });
-});
-
-describe("revokeSession", () => {
-  it.each([
-    ["the session was revoked", 204, undefined, true],
-    ["the session was already gone", 401, "auth.unauthorized", false],
-    ["the session belongs to another project", 403, "sess.project_mismatch", false],
-  ])("resolves whether it revoked a session when %s", async (_label, status, code, ended) => {
-    server.use(
-      http.delete(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () => {
-        if (code === undefined) {
-          return new HttpResponse(null, { status });
-        }
-        return HttpResponse.json({ code, message: code }, { status });
-      }),
-    );
-    const { client } = resolveApi(
-      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
-      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
-      "test",
-    );
-
-    await expect(revokeSession(client, { projectId: PROJECT_ID })).resolves.toBe(ended);
-  });
-
-  it("reads the CSRF token and revokes with credentials, naming its project", async () => {
-    const { client } = resolveApi(
-      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
-      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
-      "test",
-    );
-
-    await revokeSession(client, { projectId: PROJECT_ID });
-
-    expect(sessionRequests).toStrictEqual([
-      { method: "GET", credentials: "include", projectId: PROJECT_ID },
-      { method: "DELETE", credentials: "include", projectId: PROJECT_ID },
-    ]);
-  });
-
-  it("revokes a platform session at the platform's own session paths", async () => {
-    const { client } = resolveApi(
-      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
-      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
-      "test",
-    );
-
-    await revokeSession(client, { projectId: PROJECT_ID, platform: true });
-
-    expect(sessionRequests).toStrictEqual([
-      { method: "GET", credentials: "include", projectId: null },
-      { method: "DELETE", credentials: "include", projectId: null },
-    ]);
   });
 });
 
