@@ -34,7 +34,7 @@ import { configureZitadel, type ZitadelConfig } from "@zitadel/sdk-core/config";
  * export const appConfig: ApplicationConfig = {
  *   providers: [
  *     provideZitadel({
- *       projectId: import.meta.env.NG_APP_ZITADEL_PROJECT_ID,
+ *       projectId: ZITADEL_PROJECT_ID,
  *       proxyPath: "/__nextgen",
  *     }),
  *   ],

@@ -79,7 +79,7 @@ import { ZitadelLogin } from "@zitadel/sdk-angular";
 export class LoginPage {}
 ```
 
-`configureZitadel` still works for an app that needs a second project. Its handle, passed as `[project]`, wins over the provided project.
+`configureZitadel` still works for the one project of the page. It is write-once: a later call with another project logs a warning and returns the first handle, so use one project per app.
 
 ## Local development
 
@@ -180,7 +180,7 @@ Each component event reaches the callback input in the last column. The callback
 `handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 ## Standard HTML attributes
@@ -188,7 +188,7 @@ Each component event reaches the callback input in the last column. The callback
 The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes. Put `class`, `style`, `id`, `data-*` or `aria-*` on it, and Angular applies them to the tag, not to the underlying custom element inside it.
 
 ```html
-<zitadel-auth-login [project]="project" class="login" data-testid="login" aria-label="Sign in" />
+<zitadel-auth-login class="login" data-testid="login" aria-label="Sign in" />
 ```
 
 ## Hooks
@@ -228,13 +228,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/base/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/base/" />
 ```
 
 ## Build for production

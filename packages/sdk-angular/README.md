@@ -48,7 +48,7 @@ export class LoginPage {}
 
 ## Passing the project explicitly
 
-`configureZitadel`, `getApi` and `getZitadelConfig` are the same functions the other SDKs export. `configureZitadel({ ... })` returns the frozen project handle, and passing it as `[project]` still works and wins over the registered project. Use it when a component needs a different project than the app's own.
+`configureZitadel`, `getApi` and `getZitadelConfig` are the same functions the other SDKs export. `configureZitadel({ ... })` returns the frozen project handle, and a second call with another project does not switch the page: `configureZitadel` is write-once, so it logs a warning and returns the first handle.
 
 ```ts
 import { Component } from '@angular/core';
@@ -59,14 +59,14 @@ const project = configureZitadel({ projectId: '…', proxyPath: '/__nextgen' });
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
 })
 export class OtherLoginPage {
   project = project;
 }
 ```
 
-`<zitadel-auth-logout [project]="project" postSignOutUrl="/login" />` works the same way.
+`<zitadel-auth-logout postSignOutUrl="/login" />` works the same way.
 
 `<zitadel-auth-login>` also takes `resumeFlowId`, an existing flow to resume instead of starting a new one; unset, `null` or `""` falls back to the `flow` query parameter.
 
@@ -111,7 +111,7 @@ Each widget event reaches your code through the callback input named in the last
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`, and the component already registers whatever your callback returns on it: an `async` callback finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Vue and Qwik SDKs. Call `waitUntil` by hand only for work your callback starts after it returns.
@@ -188,7 +188,7 @@ export class Greeting {
 The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes: put `class`, `style`, `id`, `data-*` or `aria-*` on it and Angular applies them to the tag, the host element, not to the widget inside it. A host `id` or `class` therefore never reaches the `<zitadel-login>`, `<zitadel-logout>` or `<zitadel-session>` element.
 
 ```html
-<zitadel-auth-login [project]="project" class="login" data-testid="login" aria-label="Sign in" />
+<zitadel-auth-login class="login" data-testid="login" aria-label="Sign in" />
 ```
 
 ## Server rendering
@@ -202,13 +202,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/base/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)
