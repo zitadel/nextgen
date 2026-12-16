@@ -290,6 +290,12 @@ npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the la
   get in. A property the change made required, which no step asks them for,
   is a warning. A way in that did not work before the change either leaves
   nobody to try with, so that check is not verified.
+- **Returning users, by what they hold**: the people an older
+  configuration, an import or an administrator left with less than today's
+  sign-up gives. The checks make a user for every credential state the
+  configuration can leave someone in (only a password, a password and a
+  passkey, only a passkey) and each must still get in. See
+  [Returning users](#returning-users-by-what-they-hold).
 - **The MFA floor**: with `mfa_enabled`, a sign-in that takes the skip link
   must be refused by the server for not meeting the policy
   (`error.unmet_authentication_requirements`), and every session must hold
@@ -327,7 +333,7 @@ So a pass never rests on a check that did not run. Exit code 2 means the
 command itself could not run.
 
 Every check has an id, printed beside it (`signup:password`,
-`signin:google`, `existing:password`, `mfa`). A change that means one not to
+`signin:google`, `existing:password`, `profile:password`, `mfa`). A change that means one not to
 pass, such as dropping password sign-up, accepts it by that id with
 `--accept`; the report marks it `~`, says what failed or could not be
 verified, and lists every accepted id in the JSON report's `accepted`. An
@@ -366,8 +372,62 @@ run, and `--json` for a machine-readable report. The same is available as
 `pnpm run demo:outcomes` in this package runs example changes against
 [`examples/login-outcomes/base`](examples/login-outcomes/base): a good and a
 broken version of three everyday edits, changes that look harmless and are
-not, and changes that take something away on purpose. The integration lane
-runs the same list and expects each verdict.
+not, changes that take something away on purpose, and changes that lock out
+returning users. The integration lane runs the same list and expects each
+verdict.
+
+### Returning users, by what they hold
+
+Comparing a change with the configuration just before it meets only the
+people that configuration's sign-up produces. A project also has people who
+hold less: they signed up three changes ago, came in through an import, or
+were created by an administrator. Take three changes in a row. Passwords
+only; then MFA, with a passkey everyone creates at their next sign-in; then
+that step tidied away, because by now sign-up creates the passkey. Each
+change passes against the one before it, and whoever has not signed in since
+the first is locked out by the third.
+
+So the checks also make one user per credential state, through the API and
+not through sign-up, and sign each of them in:
+
+| Check | Who | Assumed when |
+| --- | --- | --- |
+| `profile:password` | holds only a password | the user schema allows passwords |
+| `profile:password+passkey` | holds a password and a passkey | some step also lets people create a passkey |
+| `profile:passkey` | holds only a passkey | sign-up can finish without a password |
+
+A configuration does not say which of these states a project has users in,
+so they are assumed from what it allows: under `--baseline` from the
+configuration before the change, otherwise from the change itself. With a
+baseline, the same kind of person also signs in before the change, and the
+check is about the change:
+
+- They got in before and are locked out now: the check fails, and says so
+  ("could sign in before the change, and now: ...").
+- They were locked out before as well: the change did not cause it. The
+  check passes with a warning, under a title that says they are locked out.
+- They were locked out before and get in now: it passes, and says so.
+
+Without a baseline there is nothing to compare with, and a profile that
+cannot sign in fails.
+
+A step may ask a returning user for something new on the way in, such as
+creating a passkey; the walk does it and the check notes it. A profile is
+locked out when a step asks for something that person does not hold and
+offers no way to get it, and the reason names the step and what it asks for.
+
+A change that means to leave a state behind accepts it by name
+(`--accept profile:password`). With `--revert`, each profile must also get
+in after the way back (`revert:profile:<key>`).
+
+What this does not cover yet: a project whose sign-up once allowed a state
+and no longer does (passkey-only sign-up two changes ago) does not get that
+profile, because nothing in the two configurations compared says so. People
+who hold a provider link and a password are not made either, since the API
+cannot link an identity; people who come back through a provider are the
+ones who signed up under the baseline (`existing:<connection>`). And how
+many real users are in each state is something only a running project
+knows.
 
 ### In CI and for agents
 

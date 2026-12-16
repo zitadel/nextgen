@@ -1,7 +1,8 @@
 /**
  * Runs the login outcome checks on changes to one project and prints what
  * each would tell the developer or agent who made it: a good and a broken
- * version of three everyday edits, then the traps.
+ * version of three everyday edits, the traps, changes that take something
+ * away on purpose, and changes that lock out returning users.
  *
  *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/login-outcomes/demo.ts [id …]
  */
@@ -12,13 +13,13 @@ import { join } from "node:path";
 import { bootLocalServer } from "../../src/lifecycle";
 import { runOutcomeChecks } from "../../src/outcomes/checks";
 import { formatReport } from "../../src/outcomes/report";
-import { base, intent, scenarios, traps, type Scenario } from "./scenarios";
+import { base, intent, returning, scenarios, traps, type Scenario } from "./scenarios";
 
 const only = process.argv.slice(2);
 const server = await bootLocalServer();
 const summary: string[] = [];
 try {
-  for (const scenario of [...scenarios, ...traps, ...intent].filter(
+  for (const scenario of [...scenarios, ...traps, ...intent, ...returning].filter(
     (candidate) => only.length === 0 || only.includes(candidate.id),
   )) {
     const report = await run(scenario, server.baseUrl);
@@ -46,7 +47,7 @@ async function run(scenario: Scenario, baseUrl: string) {
     await scenario.edit(dir);
     return await runOutcomeChecks({
       configDir: dir,
-      baselineDir: before,
+      baselineDir: scenario.alone ? undefined : before,
       baseUrl,
       accept: scenario.accept,
       revert: scenario.revert,

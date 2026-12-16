@@ -7,6 +7,7 @@ import {
   base,
   expectedVerdict,
   intent,
+  returning,
   scenarios,
   traps,
   type Scenario,
@@ -29,13 +30,17 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
     await server?.stop();
   });
 
-  it.each([...scenarios, ...traps, ...intent])("$id: $change", async (scenario) => {
+  it.each([...scenarios, ...traps, ...intent, ...returning])("$id: $change", async (scenario) => {
     const report = await run(scenario, server.baseUrl);
     const titles = (status: CheckStatus) =>
       report.results.filter((result) => result.status === status).map((result) => result.title);
     expectTitles(titles("failed"), scenario.fails);
     expectTitles(titles("unverified"), scenario.unverified ?? []);
     expect([...report.accepted].sort()).toEqual([...(scenario.accepted ?? [])].sort());
+    const warned = report.results
+      .filter((result) => result.status === "passed" && result.warnings.length > 0)
+      .map((result) => result.id);
+    expect(warned).toEqual(expect.arrayContaining(scenario.warns ?? []));
     expect(report.verdict).toBe(expectedVerdict(scenario));
   });
 });
@@ -58,7 +63,7 @@ async function run(scenario: Scenario, baseUrl: string) {
     await scenario.edit(dir);
     return await runOutcomeChecks({
       configDir: dir,
-      baselineDir: before,
+      baselineDir: scenario.alone ? undefined : before,
       baseUrl,
       accept: scenario.accept,
       revert: scenario.revert,

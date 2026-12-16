@@ -24,6 +24,20 @@ export class Persona {
     this.email = `${label}-${tag}@outcome.example.com`;
   }
 
+  /** Whether they have a password to type: one they chose on a step, or were given. */
+  hasPassword(): boolean {
+    return this.password !== undefined;
+  }
+
+  /**
+   * Give them a password no step asked for, as an import or an administrator
+   * would: at least `minLength` long. Returns it, to store on their account.
+   */
+  givePassword(minLength?: number): string {
+    this.password = makePassword(minLength, this.shortestPassword);
+    return this.password;
+  }
+
   /**
    * The value this persona submits for `field`. The first call fixes it, so a
    * later step that asks again gets the same answer.
@@ -73,6 +87,22 @@ function fieldKey(name: string): string {
 /** Whether a field asks for a secret only the person holds, such as a password. */
 export function isCredentialField(field: FlowField): boolean {
   return field.type === "password" || fieldKey(field.name) === "password";
+}
+
+/**
+ * Whether a field asks for the password the person already has, as a sign-in
+ * does, and not for one to choose. The server says which with the field's
+ * autofill token; without one, a sign-in checks and anything else chooses.
+ */
+export function asksForHeldPassword(field: FlowField, purpose: string): boolean {
+  if (!isCredentialField(field)) {
+    return false;
+  }
+  const tokens = field.autocomplete?.split(/\s+/) ?? [];
+  if (tokens.includes("current-password")) {
+    return true;
+  }
+  return !tokens.includes("new-password") && purpose === "login";
 }
 
 /** A valid value for a field, from the rules the server sends with it. */

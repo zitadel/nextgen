@@ -10,6 +10,12 @@ export interface FlowField {
   required?: boolean;
   value?: unknown;
   read_only?: boolean;
+  /**
+   * The autofill tokens the server puts on the field. On a password field,
+   * `current-password` means the value is checked against the one the person
+   * has, and `new-password` that it becomes theirs.
+   */
+  autocomplete?: string;
   validation?: {
     format?: string;
     min_length?: number;

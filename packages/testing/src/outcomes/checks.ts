@@ -7,6 +7,15 @@ import type { DriverTarget, FlowField } from "./driver";
 import { IdpDouble } from "./idp";
 import { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
 import {
+  comparedWithBefore,
+  deriveProfiles,
+  signUpWithoutPassword,
+  waysIn,
+  type CredentialMethods,
+  type FlowShape,
+  type Profile,
+} from "./profiles";
+import {
   factorTypes,
   acceptedBy,
   judgeClaim,
@@ -51,6 +60,7 @@ export type CheckGroup =
   | "apply"
   | "new"
   | "existing"
+  | "profiles"
   | "security"
   | "removed"
   | "declared"
@@ -60,7 +70,8 @@ export interface CheckResult {
   /**
    * Stable name of the check, for `accept` and for `require` in
    * `.zitadel/checks.json`: `signup:password`, `signin:google`,
-   * `existing:password`, `mfa`, `connection-off:google`, …
+   * `existing:password`, `profile:password+passkey`, `mfa`,
+   * `connection-off:google`, …
    */
   id: string;
   group: CheckGroup;
@@ -105,12 +116,21 @@ interface ConfigFacts {
   required: Set<string>;
   connections: ConnectionInfo[];
   mfa: boolean;
+  /** The credentials a user can come to hold under this configuration. */
+  methods: CredentialMethods;
+  /** The `objectType` of the schema people sign in with. */
+  userType?: string;
+  /** The property people identify themselves with. */
+  identifier?: string;
+  /** The shortest password the policy allows, when it sets one. */
+  passwordMinLength?: number;
 }
 
 interface SchemaProperty {
   type?: string;
   format?: string;
   enum?: unknown[];
+  const?: unknown;
   minLength?: number;
   maxLength?: number;
 }
@@ -238,6 +258,17 @@ interface Member {
   facts: ConfigFacts;
 }
 
+/** A profile, and the people made through the API to hold what it says. */
+interface ProfileSubject {
+  profile: Profile;
+  /** The one who signs in under the change; nothing has touched them until then. */
+  person?: Person;
+  /** How another person who holds the same fared before the change. */
+  before?: JourneyResult;
+  /** Why they could not be made. */
+  failure?: string;
+}
+
 /**
  * Every walk, on one throwaway project: people sign up under the baseline,
  * the change is applied and everyone tries, and with `revert` the baseline
@@ -254,6 +285,8 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
     // Ways in that did not work before the change either: nobody to check with.
     const uncovered: { key: string; how: string; journey: JourneyResult }[] = [];
     let before: ConfigFacts | undefined;
+    const facts = await readFacts(options.configDir);
+    let subjects: ProfileSubject[] = [];
 
     if (options.baselineDir) {
       before = await readFacts(options.baselineDir);
@@ -300,13 +333,22 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
           uncovered.push({ key: connection.slug, how: `with ${connection.slug}`, journey });
         }
       }
+      // Returning users by what they hold, whatever sign-up gives today. They
+      // are made before the change, as the people they stand for were; one of
+      // each kind tries the configuration before the change, another is kept
+      // untouched for the change.
+      subjects = await seedProfiles(project, idp, before, origin, { tryBefore: true });
     }
 
-    const facts = await readFacts(options.configDir);
     const applied = await apply(project, options.configDir, idp, "the change", "apply:change");
     results.push(applied);
     if (applied.status !== "passed") {
       return results;
+    }
+    if (!before) {
+      // Nothing to make them under before the change: they hold what this
+      // configuration lets a user hold.
+      subjects = await seedProfiles(project, idp, facts, origin, { tryBefore: false });
     }
     const newcomers: Member[] = [];
 
@@ -321,7 +363,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         "A new person can sign up with a password",
         signUp,
         facts,
-        { method: "password" },
+        { ways: ["password"] },
       ),
     );
     if (signUp.ok) {
@@ -331,7 +373,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
       results.push(
         await judge(project.target, "signin:password", "new", "…and sign in again", again, facts, {
           sameUser: newcomer.userId,
-          method: "password",
+          ways: waysIn(newcomer.holds()),
         }),
       );
     }
@@ -349,7 +391,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
           `A new person can sign up with ${connection.slug}`,
           first,
           facts,
-          { method: "sso", claims: { connection, sent: intent.sso?.claims ?? {} } },
+          { ways: ["sso"], claims: { connection, sent: intent.sso?.claims ?? {} } },
         ),
       );
       if (first.ok) {
@@ -370,7 +412,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
             `…and sign in again with ${connection.slug}`,
             again,
             facts,
-            { sameUser: person.userId, method: "sso" },
+            { sameUser: person.userId, ways: ["sso"] },
           ),
         );
       }
@@ -399,6 +441,11 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         notes: [],
         warnings: [],
       });
+    }
+
+    // Returning users by what they hold.
+    for (const subject of subjects) {
+      results.push(await profileCheck(project.target, idp, subject, facts, before !== undefined));
     }
 
     // The floor: with MFA on, nobody gets a session on one factor.
@@ -461,6 +508,22 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
           }),
         );
       }
+      for (const subject of subjects) {
+        const { profile, person } = subject;
+        if (person) {
+          const journey = await walk(project.target, person, { purpose: "login" }, idp);
+          const result = await judge(
+            project.target,
+            `revert:profile:${profile.key}`,
+            "revert",
+            `Someone who holds ${profile.phrase} still gets in after a revert`,
+            journey,
+            before,
+            { sameUser: person.userId, ways: waysIn(person.holds()) },
+          );
+          results.push(againstBefore(result, subject, "is locked out after a revert, as before"));
+        }
+      }
       for (const member of newcomers) {
         const result = await signInAgain(project.target, idp, member, before, {
           id: `revert:new:${member.key}`,
@@ -506,8 +569,138 @@ async function signInAgain(
   const journey = await walk(target, member.person, intent, idp);
   return judge(target, check.id, check.group, check.title, journey, facts, {
     sameUser: member.person.userId,
-    method: member.connection ? "sso" : "password",
+    // Whatever they hold by now is theirs to get in with: someone who made a
+    // passkey at sign-up may use it where a step offers that first.
+    ways: member.connection ? ["sso"] : waysIn(member.person.holds()),
   });
+}
+
+/**
+ * Make the people each profile stands for, through the API, under the
+ * configuration just applied. A profile whose person cannot be made is kept,
+ * with the reason, so its check says it was not verified.
+ */
+async function seedProfiles(
+  project: CheckProject,
+  idp: IdpDouble,
+  facts: ConfigFacts,
+  origin: string,
+  options: { tryBefore: boolean },
+): Promise<ProfileSubject[]> {
+  const subjects: ProfileSubject[] = [];
+  for (const profile of deriveProfiles(facts.methods)) {
+    const subject: ProfileSubject = { profile };
+    subjects.push(subject);
+    const make = async (label: string): Promise<Person> => {
+      const person = new Person(`${label}-${profile.key.replace("+", "-")}`, origin);
+      if (!facts.userType) {
+        throw new Error("no schema under .zitadel/schemas declares x-auth-methods");
+      }
+      await project.seed(person, profile.holds, {
+        userType: facts.userType,
+        attributes: attributesFor(person, facts),
+        passwordMinLength: facts.passwordMinLength,
+      });
+      return person;
+    };
+    try {
+      if (options.tryBefore) {
+        const earlier = await make("held");
+        subject.before = await walk(project.target, earlier, { purpose: "login" }, idp);
+      }
+      subject.person = await make("holds");
+    } catch (error) {
+      subject.failure = error instanceof Error ? error.message : String(error);
+    }
+  }
+  return subjects;
+}
+
+/** Someone who holds what a profile says signs in under the change. */
+async function profileCheck(
+  target: DriverTarget,
+  idp: IdpDouble,
+  subject: ProfileSubject,
+  facts: ConfigFacts,
+  baseline: boolean,
+): Promise<CheckResult> {
+  const { profile, person } = subject;
+  const id = `profile:${profile.key}`;
+  const title = `Someone who holds ${profile.phrase} can ${baseline ? "still " : ""}sign in`;
+  if (!person) {
+    return {
+      id,
+      group: "profiles",
+      title,
+      status: "unverified",
+      trail: [],
+      reason: `could not make someone who holds ${profile.phrase} through the API (${subject.failure ?? "no reason given"}), so there is no one to try it with`,
+      notes: [],
+      warnings: [],
+    };
+  }
+  const journey = await walk(target, person, { purpose: "login" }, idp);
+  const result = await judge(target, id, "profiles", title, journey, facts, {
+    sameUser: person.userId,
+    ways: waysIn(profile.holds),
+  });
+  return againstBefore(result, subject, `is locked out, as before the change`);
+}
+
+/** Read a profile's result against how the same kind of person fared before the change. */
+function againstBefore(
+  result: CheckResult,
+  subject: ProfileSubject,
+  lockedOut: string,
+): CheckResult {
+  const compared = comparedWithBefore(result, subject.before);
+  result.status = compared.status;
+  result.reason = compared.reason;
+  if (compared.note) {
+    result.notes.push(compared.note);
+  }
+  if (compared.warning) {
+    result.warnings.push(compared.warning);
+  }
+  if (compared.lockedOutBefore) {
+    result.title = `Someone who holds ${subject.profile.phrase} ${lockedOut}`;
+  }
+  return result;
+}
+
+/**
+ * The properties a user made through the API gets: the identifier and what
+ * the schema requires, each valid for its definition. The person keeps them,
+ * so a step that asks for one later gets the same answer.
+ */
+function attributesFor(person: Person, facts: ConfigFacts): Record<string, unknown> {
+  const names = new Set(facts.required);
+  if (facts.identifier) {
+    names.add(facts.identifier);
+  }
+  const attributes: Record<string, unknown> = {};
+  for (const name of names) {
+    const definition = facts.properties.get(name) ?? {};
+    attributes[name] = person.valueFor({
+      name,
+      type:
+        definition.format === "email"
+          ? "email"
+          : definition.type === "boolean"
+            ? "checkbox"
+            : definition.type === "number" || definition.type === "integer"
+              ? "number"
+              : "text",
+      validation: {
+        format: definition.format,
+        enum: definition.enum,
+        const: definition.const,
+        min_length: definition.minLength,
+        max_length: definition.maxLength,
+      },
+    });
+  }
+  return attributes;
 }
 
 async function apply(
@@ -545,10 +738,16 @@ async function apply(
 
 interface Expectations {
   sameUser?: string;
-  /** How this person meant to get in; the session must hold it. */
-  method?: "password" | "sso";
+  /** The ways this person has of getting in; the session must hold one of them. */
+  ways?: string[];
   claims?: { connection: ConnectionInfo; sent: Record<string, unknown> };
 }
+
+const WAY_NAMES: Record<string, string> = {
+  password: "a password",
+  passkey: "a passkey",
+  sso: "their provider",
+};
 
 /**
  * Turn a walk into a verdict: signed in, as the right user, with enough
@@ -584,9 +783,9 @@ async function judge(
     );
   }
   const methods = methodsOf(journey.factors);
-  if (expect.method && !methods.includes(expect.method)) {
+  if (expect.ways && !expect.ways.some((way) => methods.includes(way))) {
     problems.push(
-      `meant to get in with ${expect.method === "sso" ? "their provider" : "a password"}, but the session holds ${methods.join(" + ") || "no factor"}`,
+      `meant to get in with ${expect.ways.map((way) => WAY_NAMES[way] ?? way).join(" or ")}, but the session holds ${methods.join(" + ") || "no factor"}`,
     );
   }
   if (facts.mfa && factorTypes(journey.factors) < 2) {
@@ -598,7 +797,7 @@ async function judge(
       const message = `the user has no "${name}", which the schema now requires`;
       // Someone from before the change got in; that no step asks them for
       // the new property is worth knowing, not a lockout.
-      if (group === "existing") {
+      if (group === "existing" || group === "profiles") {
         result.warnings.push(`${message}, and no step of the sign-in asks for it`);
       } else {
         problems.push(message);
@@ -629,6 +828,16 @@ async function judge(
     result.reason = problems.join("; ");
   } else {
     result.notes.unshift(`signed in with ${methods.join(" + ")}`);
+    // What a returning user had to add to their account to get in.
+    if (group === "existing" || group === "profiles") {
+      for (const credential of journey.enrolled) {
+        result.notes.push(
+          credential === "passkey"
+            ? "created a passkey on the way in"
+            : "chose a password on the way in",
+        );
+      }
+    }
   }
   return result;
 }
@@ -786,31 +995,72 @@ function providerValue(property: string, definition: SchemaProperty, person: Per
 async function readFacts(configDir: string): Promise<ConfigFacts> {
   const properties = new Map<string, SchemaProperty>();
   const required = new Set<string>();
-  const schemaDir = join(configDir, ".zitadel", "schemas");
-  for (const file of (await readdir(schemaDir).catch(() => [] as string[])).filter((n) =>
-    n.endsWith(".json"),
-  )) {
-    const schema = JSON.parse(await readFile(join(schemaDir, file), "utf8")) as {
-      properties?: Record<string, SchemaProperty>;
-      required?: string[];
-    };
+  const enabled = { password: false, passkey: false };
+  let userType: string | undefined;
+  let identifier: string | undefined;
+  for (const schema of await readJsonFiles<{
+    properties?: Record<string, SchemaProperty>;
+    required?: string[];
+    objectType?: string;
+    "x-identifier"?: string;
+    "x-auth-methods"?: Record<string, { enabled?: boolean } | undefined>;
+  }>(join(configDir, ".zitadel", "schemas"))) {
     for (const [name, definition] of Object.entries(schema.properties ?? {})) {
       properties.set(name, definition);
     }
     for (const name of schema.required ?? []) {
       required.add(name);
     }
+    const methods = schema["x-auth-methods"];
+    if (methods) {
+      userType ??= schema.objectType;
+      identifier ??= schema["x-identifier"];
+      enabled.password ||= methods.password?.enabled === true;
+      enabled.passkey ||= methods.passkey?.enabled === true;
+    }
   }
-  let mfa = false;
-  try {
-    const policy = JSON.parse(
-      await readFile(join(configDir, ".zitadel", "policies", "authentication.json"), "utf8"),
-    ) as { config?: { mfa_enabled?: boolean } };
-    mfa = policy.config?.mfa_enabled === true;
-  } catch {
-    mfa = false;
-  }
-  return { properties, required, connections: await readConnections(configDir), mfa };
+  // A passkey is something a user can come to hold only where a step lets
+  // them create one; the default schema enables passkeys for every project.
+  const flows = await readJsonFiles<FlowShape>(join(configDir, ".zitadel", "flows"));
+  const createsPasskeys = flows.some((flow) =>
+    (flow.steps ?? []).some((step) =>
+      (step.actions ?? []).some((action) => action.kind === "passkey_register"),
+    ),
+  );
+  const policy = async <T>(name: string): Promise<T | undefined> => {
+    try {
+      const file = join(configDir, ".zitadel", "policies", `${name}.json`);
+      return (JSON.parse(await readFile(file, "utf8")) as { config?: T }).config;
+    } catch {
+      return undefined;
+    }
+  };
+  const authentication = await policy<{ mfa_enabled?: boolean }>("authentication");
+  const password = await policy<{ min_length?: number }>("password");
+  return {
+    properties,
+    required,
+    connections: await readConnections(configDir),
+    mfa: authentication?.mfa_enabled === true,
+    methods: {
+      password: enabled.password,
+      passkey: enabled.passkey && createsPasskeys,
+      passkeyAlone: !enabled.password || flows.some(signUpWithoutPassword),
+    },
+    userType,
+    identifier,
+    passwordMinLength: password?.min_length,
+  };
+}
+
+/** Every `.json` file of a folder, parsed; none when the folder is missing. */
+async function readJsonFiles<T>(dir: string): Promise<T[]> {
+  const files = (await readdir(dir).catch(() => [] as string[])).filter((name) =>
+    name.endsWith(".json"),
+  );
+  return Promise.all(
+    files.map(async (file) => JSON.parse(await readFile(join(dir, file), "utf8")) as T),
+  );
 }
 
 async function readAttributes(

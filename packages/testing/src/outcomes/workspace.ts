@@ -7,6 +7,7 @@ import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import { runCli, tail } from "../cli";
 import type { DriverTarget } from "./driver";
 import { IdpDouble } from "./idp";
+import type { Holds, Person } from "./journey";
 
 /**
  * A throwaway project on the instance under test, holding a copy of the
@@ -97,6 +98,49 @@ export class CheckProject {
       throw new ApplyError(label, describeDeployFailure(result.stdout, result.stderr));
     }
     return deployWarnings(result.stdout);
+  }
+
+  /**
+   * Create a user who holds exactly `holds`, through the API and not through
+   * a sign-up: the state an import, an administrator or a sign-up under an
+   * older configuration leaves someone in. `userType` is the `objectType` of
+   * the schema people sign in with; the newest revision of it takes the user.
+   */
+  async seed(
+    person: Person,
+    holds: Holds,
+    user: { userType: string; attributes: Record<string, unknown>; passwordMinLength?: number },
+  ): Promise<void> {
+    const { projectId, origin } = this.target;
+    const api = createZitadelApi(
+      new ZitadelClient({ baseUrl: this.target.baseUrl, token: this.target.projectSecret }),
+    );
+    const schemas = await api.listSchemas.all(projectId);
+    const schema = schemas.find((candidate) => candidate.schema.objectType === user.userType);
+    if (!schema) {
+      throw new Error(`the project has no user schema of type "${user.userType}"`);
+    }
+    const { id } = await api.createUser(projectId, {
+      schema: schema.id,
+      attributes: user.attributes,
+    });
+    if (holds.password) {
+      await api.setUserPassword(projectId, id, {
+        password: person.givePassword(user.passwordMinLength),
+      });
+    }
+    if (holds.passkey) {
+      // The relying party a browser on the app's origin would name.
+      const ceremony = await api.createUserPasskeyRegistration(projectId, id, {
+        rp_id: new URL(origin).hostname,
+        rp_origins: [origin],
+        username: person.email,
+      });
+      await api.completeUserPasskeyRegistration(projectId, id, ceremony.registration_id, {
+        attestation: person.authenticator.create(ceremony.options),
+      });
+    }
+    person.userId = id;
   }
 
   async dispose(): Promise<void> {

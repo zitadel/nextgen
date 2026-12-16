@@ -12,9 +12,15 @@ import {
 import type { IdpDouble } from "./idp";
 import { solveSignupPow } from "./pow";
 import type { SessionFactor } from "./rules";
-import { isCredentialField, Persona } from "./values";
+import { asksForHeldPassword, isCredentialField, Persona } from "./values";
 
 const MAX_HOPS = 14;
+
+/** A credential a person can hold and a step can ask for. */
+export type Credential = "password" | "passkey";
+
+/** What a person can prove themselves with at one moment. */
+export type Holds = Record<Credential, boolean>;
 
 /** A person the checks act as, with a software passkey of their own. */
 export class Person extends Persona {
@@ -27,6 +33,11 @@ export class Person extends Persona {
     super(label, options);
     this.authenticator = new SoftwareAuthenticator(origin);
   }
+
+  /** What they hold right now: it grows when a step has them create a passkey or choose a password. */
+  holds(): Holds {
+    return { password: this.hasPassword(), passkey: this.authenticator.hasCredential() };
+  }
 }
 
 export interface JourneyIntent {
@@ -37,27 +48,52 @@ export interface JourneyIntent {
   sso?: { slug: string; claims: Record<string, unknown> };
 }
 
+/** The step a walk could not get past, as the person saw it. */
+export interface StuckStep {
+  step: string;
+  /** What the step offered. */
+  offers: { name: string; kind: string }[];
+  /** What the step asked for that the person does not have. */
+  lacks: Credential[];
+  /** The server's reason, when it refused what the person did. */
+  error?: string;
+}
+
 export interface JourneyResult {
   ok: boolean;
   /** Step names in the order the person saw them, with the action taken. */
   trail: string[];
   failure?: string;
+  /**
+   * How a walk that is not `ok` stopped. `refused`: the server said no, on a
+   * step or when the flow was started. `stuck`: a step offered nothing this
+   * person can do, or the flow ended without a session. `broken`: anything
+   * else, such as a server error, which says nothing about the person.
+   */
+  stopped?: "refused" | "stuck" | "broken";
+  /** Whether the person got a session, even one that is not what they came for. */
+  signedIn: boolean;
   userId?: string;
   /** What the session holds, as the handoff exchange reports it. */
   factors: SessionFactor[];
   /** Fields the person had to type, by the step that asked: prefilled ones excluded. */
   asked: Map<string, string>;
+  /** What the person came to hold on the way: a passkey they created, a password they chose. */
+  enrolled: Credential[];
   /** The step whose skip link the person took, when `skipSecondFactor` found one. */
   skippedAt?: string;
   /** The step that refused to let the person on, and the server's reason. */
   refusal?: { step: string; error: string };
+  /** Where the walk stopped, for a report to explain. */
+  stuck?: StuckStep;
 }
 
 /**
  * Walk one flow the way a person would, choosing what a person who wants
- * `intent` chooses on each step: fill every field, solve the sign-up check,
- * use or register a passkey, take the provider button. It ends at the handoff
- * (signed in) or at the first step it cannot get past.
+ * `intent` and holds what `person` holds chooses on each step: fill every
+ * field, solve the sign-up check, use or create a passkey, take the provider
+ * button. It ends at the handoff (signed in) or at the first step it cannot
+ * get past.
  */
 export async function walk(
   target: DriverTarget,
@@ -70,7 +106,10 @@ export async function walk(
   let ssoDone = false;
   let skippedAt: string | undefined;
   const asked = new Map<string, string>();
+  const enrolled: Credential[] = [];
+  const detours = new Set<string>();
   const fill = (step: FlowStep): Record<string, unknown> => {
+    const hadPassword = person.hasPassword();
     const fields: Record<string, unknown> = {};
     for (const field of step.fields) {
       if (!field.read_only && field.value === undefined && !asked.has(field.name)) {
@@ -78,16 +117,27 @@ export async function walk(
       }
       fields[field.name] = person.valueFor(field);
     }
+    if (!hadPassword && person.hasPassword() && !enrolled.includes("password")) {
+      enrolled.push("password");
+    }
     return fields;
   };
-  const fail = (failure: string, refusal?: JourneyResult["refusal"]): JourneyResult => ({
+  const fail = (
+    failure: string,
+    stopped: NonNullable<JourneyResult["stopped"]>,
+    more: Pick<JourneyResult, "refusal" | "stuck"> & { signedIn?: boolean } = {},
+  ): JourneyResult => ({
     ok: false,
     trail,
     failure,
+    stopped,
+    signedIn: more.signedIn ?? false,
     factors: [],
     asked,
+    enrolled,
     skippedAt,
-    refusal,
+    refusal: more.refusal,
+    stuck: more.stuck,
   });
   try {
     let response = await driver.start(intent.purpose);
@@ -97,37 +147,60 @@ export async function walk(
         // Someone who came for their provider and got in another way did not
         // get what the check is about.
         if (sso && !ssoDone) {
-          return fail(`got in without ${sso.slug}: no step on the way offered it`);
+          return fail(`got in without ${sso.slug}: no step on the way offered it`, "stuck", {
+            signedIn: true,
+          });
         }
         const exchanged = await exchange(target, response.handoff_token);
         return {
           ok: true,
           trail,
+          signedIn: true,
           userId: exchanged.userId,
           factors: exchanged.factors,
           asked,
+          enrolled,
           skippedAt,
         };
       }
       const step = response.step;
+      const stuckAt = (error?: string): StuckStep => ({
+        step: step.name,
+        offers: step.actions.map((action) => ({ name: action.name, kind: action.kind })),
+        lacks: lacking(step, person.holds(), intent.purpose),
+        ...(error ? { error } : {}),
+      });
       // The walk is deterministic: a step that refused once refuses again.
       if (step.error) {
         trail.push(`${step.name} ✗`);
-        return fail(`stuck at step "${step.name}": ${step.error}`, {
-          step: step.name,
-          error: step.error,
+        const stuck = stuckAt(step.error);
+        const why = stuck.lacks.length > 0 ? ` (${describeLack(step, stuck.lacks)})` : "";
+        return fail(`stuck at step "${step.name}": ${step.error}${why}`, "refused", {
+          refusal: { step: step.name, error: step.error },
+          stuck,
         });
       }
       if (step.complete && !response.handoff_token) {
         return fail(
           `flow ended at "${step.name}" (${step.complete}) without signing the person in`,
+          "stuck",
+          { stuck: stuckAt() },
+        );
+      }
+      // A link that was the only thing left to take, and led out of what the
+      // person came for.
+      if (detours.size > 0 && step.purpose && step.purpose !== intent.purpose) {
+        return fail(
+          `the only way on led to "${step.name}", which is for ${step.purpose}, not ${intent.purpose}`,
+          "stuck",
+          { stuck: stuckAt() },
         );
       }
 
       // A provider sign-in, when this person came for one and the step offers it.
       if (sso && !ssoDone && step.sso_providers?.some((p) => p.id === sso.slug)) {
         if (!idp) {
-          return fail(`step "${step.name}" offers ${sso.slug}, but no IdP double runs`);
+          return fail(`step "${step.name}" offers ${sso.slug}, but no IdP double runs`, "broken");
         }
         trail.push(`${step.name} → sign in with ${sso.slug}`);
         response = await providerSignIn(target, driver, sso.slug, sso.claims, idp);
@@ -139,19 +212,22 @@ export async function walk(
         trail.push(`${step.name} ✗`);
         return fail(
           `step "${step.name}" asks for a ${step.challenge ? "passkey" : "password"}, and no step before it offered ${sso.slug}`,
+          "stuck",
+          { stuck: stuckAt() },
         );
       }
 
       // A pending passkey ceremony: answer it with the software passkey.
       if (step.challenge) {
         const { challenge_id, method, options } = step.challenge;
-        const proof =
-          method === "passkey_register"
-            ? person.authenticator.create(options)
-            : person.authenticator.get(options);
-        trail.push(
-          `${step.name} → ${method === "passkey_register" ? "create passkey" : "use passkey"}`,
-        );
+        const creates = method === "passkey_register";
+        const proof = creates
+          ? person.authenticator.create(options)
+          : person.authenticator.get(options);
+        if (creates && !enrolled.includes("passkey")) {
+          enrolled.push("passkey");
+        }
+        trail.push(`${step.name} → ${creates ? "create passkey" : "use passkey"}`);
         response = await driver.submit({
           action: method,
           fields: fill(step),
@@ -161,70 +237,142 @@ export async function walk(
         continue;
       }
 
-      const action = chooseAction(step, person, intent);
-      if (!action) {
-        return fail(
-          `step "${step.name}" offers nothing this person can do (${describeActions(step)})`,
-        );
+      const choice = chooseAction(step, person.holds(), intent, detours);
+      if ("stuck" in choice) {
+        trail.push(`${step.name} ✗`);
+        return fail(choice.stuck, "stuck", { stuck: stuckAt() });
       }
-      if (action.skips) {
+      if (choice.skips) {
         skippedAt = step.name;
       }
-      const input: SubmitInput = { action: action.name, fields: fill(step) };
-      const kind = step.actions.find((candidate) => candidate.name === action.name)?.kind;
+      if (choice.detour) {
+        detours.add(`${step.name}:${choice.action}`);
+      }
+      const input: SubmitInput = { action: choice.action, fields: fill(step) };
+      const kind = step.actions.find((candidate) => candidate.name === choice.action)?.kind;
       if (kind === "submit") {
         Object.assign(input, await gateProofs(driver, step));
       }
       trail.push(
-        `${step.name} → ${action.name}${input.gate_proofs ? " (solved the sign-up challenge)" : ""}`,
+        `${step.name} → ${choice.action}${input.gate_proofs ? " (solved the sign-up challenge)" : ""}`,
       );
       response = await driver.submit(input);
     }
-    return fail(`did not finish within ${MAX_HOPS} steps`);
+    return fail(`did not finish within ${MAX_HOPS} steps`, "broken");
   } catch (error) {
-    const message = error instanceof FlowCallError ? error.message : String(error);
-    return fail(message);
+    if (error instanceof FlowCallError) {
+      // A flow the server will not start or continue is its answer to this
+      // person; a server error is no answer at all.
+      return fail(error.message, error.status < 500 ? "refused" : "broken");
+    }
+    return fail(String(error), "broken");
   }
 }
 
+/** What a step can be answered with, or why this person cannot answer it. */
+export type Choice =
+  | {
+      action: string;
+      /** A skip link taken to dodge the second factor. */
+      skips?: boolean;
+      /** A link taken because nothing else on the step was open to them. */
+      detour?: boolean;
+    }
+  | { stuck: string };
+
+/** Links that leave what the person came for; never a way in. */
+const LEAVES = /^(register|sign_?up|sign_?in|log_?in)$/i;
+
 /**
- * What a person who wants to get in picks: the primary submit when the step
- * has one; on a passkey step, their passkey if they hold one, else create one,
- * else skip. Links that leave the purpose (`register`, `sign_in`) are never
- * taken.
+ * What a person who wants to get in picks, given what they hold. The primary
+ * submit when the step has one and they can answer it. On a passkey step,
+ * their passkey if they hold one, else create one, else skip. Someone without
+ * a password takes their passkey wherever a step offers it and never types a
+ * password they do not have. When nothing else is open, a link that stays in
+ * the flow (`Use email instead`); links that leave the purpose (`register`,
+ * `sign_in`) are never taken.
  */
-function chooseAction(
+export function chooseAction(
   step: FlowStep,
-  person: Person,
+  holds: Holds,
   intent: JourneyIntent,
-): { name: string; skips?: boolean } | undefined {
+  detours: ReadonlySet<string> = new Set(),
+): Choice {
   const byKind = (kind: string) => step.actions.find((action) => action.kind === kind);
   const skip = step.actions.find(
     (action) => action.kind === "navigate" && /skip|later/i.test(action.name),
   );
   if (intent.skipSecondFactor && skip && step.fields.length === 0) {
-    return { name: skip.name, skips: true };
+    return { action: skip.name, skips: true };
   }
   const passkey = byKind("passkey");
   const register = byKind("passkey_register");
-  if (passkey && person.authenticator.hasCredential() && step.fields.length === 0) {
-    return { name: passkey.name };
+  const lacksPassword =
+    !holds.password && step.fields.some((field) => asksForHeldPassword(field, intent.purpose));
+  if (passkey && holds.passkey && (step.fields.length === 0 || !holds.password)) {
+    return { action: passkey.name };
   }
   if (register && step.fields.length === 0) {
-    return { name: register.name };
+    return { action: register.name };
   }
   const submit =
     step.actions.find((action) => action.kind === "submit" && action.primary) ?? byKind("submit");
-  if (submit) {
-    return { name: submit.name };
+  if (submit && !lacksPassword) {
+    return { action: submit.name };
   }
-  if (register) {
-    return { name: register.name };
+  if (register && !lacksPassword) {
+    return { action: register.name };
   }
-  if (passkey && person.authenticator.hasCredential()) {
-    return { name: passkey.name };
+  if (passkey && holds.passkey) {
+    return { action: passkey.name };
   }
-  return skip ? { name: skip.name } : undefined;
+  if (skip) {
+    return { action: skip.name };
+  }
+  const detour = step.actions.find(
+    (action) =>
+      action.kind === "navigate" &&
+      !LEAVES.test(action.name) &&
+      !detours.has(`${step.name}:${action.name}`),
+  );
+  if (detour) {
+    return { action: detour.name, detour: true };
+  }
+  const lacks = lacking(step, holds, intent.purpose);
+  return {
+    stuck:
+      lacks.length > 0
+        ? `step "${step.name}": ${describeLack(step, lacks)} (${describeActions(step)})`
+        : `step "${step.name}" offers nothing this person can do (${describeActions(step)})`,
+  };
+}
+
+/**
+ * What a step asks for that the person does not have: a password it checks,
+ * or a passkey on a step that takes nothing else.
+ */
+export function lacking(step: FlowStep, holds: Holds, purpose: string): Credential[] {
+  const lacks: Credential[] = [];
+  if (!holds.password && step.fields.some((field) => asksForHeldPassword(field, purpose))) {
+    lacks.push("password");
+  }
+  const kinds = step.actions.map((action) => action.kind);
+  const passkeyOnly =
+    kinds.includes("passkey") && step.fields.length === 0 && !kinds.includes("submit");
+  if (!holds.passkey && (passkeyOnly || step.challenge?.method === "passkey")) {
+    lacks.push("passkey");
+  }
+  return lacks;
+}
+
+function describeLack(step: FlowStep, lacks: Credential[]): string {
+  const creates = step.actions.some((action) => action.kind === "passkey_register");
+  const parts = lacks.map((lack) =>
+    lack === "passkey" && !creates
+      ? "a passkey, which this person does not have and the step offers no way to create"
+      : `a ${lack}, which this person does not have`,
+  );
+  return `it asks for ${parts.join(" and for ")}`;
 }
 
 async function gateProofs(

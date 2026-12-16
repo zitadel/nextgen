@@ -4,7 +4,7 @@
  * `zitadel auth-method sso enable --provider google` write: a password
  * sign-in with Google. Each scenario edits a copy of it.
  */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const here = import.meta.dirname;
@@ -31,6 +31,10 @@ export interface Scenario {
   unverified?: string[];
   /** The ids of the checks that must come back accepted; none when left out. */
   accepted?: string[];
+  /** The ids of the checks that must pass with a warning; others may warn too. */
+  warns?: string[];
+  /** Run on the change alone, without a configuration before it. */
+  alone?: boolean;
 }
 
 /**
@@ -72,6 +76,7 @@ export const scenarios: Scenario[] = [
       "A new person can sign up with google",
       "Someone who signed up with a password before the change",
       "Someone who signed up with google before the change",
+      "Someone who holds only a password can still sign in",
     ],
   },
   {
@@ -269,7 +274,91 @@ export const intent: Scenario[] = [
   },
 ];
 
-async function removeGoogle(dir: string): Promise<void> {
+/**
+ * Lockouts that comparing a change with the configuration before it cannot
+ * see. The people they hit hold less than sign-up gives today, or something
+ * else, so nobody who signs up under the baseline stands for them.
+ */
+export const returning: Scenario[] = [
+  {
+    id: "15",
+    change: "Stop creating passkeys at sign-in, in a project that already requires MFA",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+    },
+    // Everyone who signs up before the change gets a passkey there, so they
+    // all still get in. Whoever has had only a password since before MFA
+    // does not, and can no longer get a passkey.
+    fails: ["Someone who holds only a password can still sign in"],
+  },
+  {
+    id: "15a",
+    change: "The same, on purpose (--accept profile:password)",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+    },
+    accept: ["profile:password"],
+    fails: [],
+    accepted: ["profile:password"],
+  },
+  {
+    id: "16",
+    change:
+      "Take the passkey button off the first sign-in step, where people can sign up with only a passkey",
+    before: (dir) => passkeySignUp(dir),
+    edit: async (dir) => {
+      await passkeySignUp(dir);
+      await edit(dir, "flows/default-login.json", (flow) => {
+        const step = (flow.steps as Json[]).find((candidate) => candidate.name === "identifier");
+        if (step) {
+          step.actions = step.actions.filter((action: Json) => action.kind !== "passkey");
+          delete step.transitions.passkey;
+        }
+      });
+    },
+    fails: ["Someone who holds only a passkey can still sign in"],
+  },
+  {
+    id: "17",
+    change: "A login that asks for a passkey nobody can create at sign-in, checked on its own",
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+    },
+    alone: true,
+    fails: ["Someone who holds only a password can sign in"],
+  },
+  {
+    id: "18",
+    change: "Raise the password minimum, where people with only a password were locked out already",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+      await edit(dir, "policies/password.json", (policy) => {
+        policy.config.min_length = 24;
+      });
+    },
+    // Not this change's doing, so it passes and says so.
+    fails: [],
+    warns: ["profile:password"],
+  },
+];
+
+export async function removeGoogle(dir: string): Promise<void> {
   await rm(join(dir, ".zitadel", "idps", "google.json"));
   await edit(dir, "flows/default-login.json", (flow) => {
     for (const step of flow.steps as Json[]) {
@@ -332,7 +421,8 @@ async function addFirstName(dir: string, claim: string): Promise<void> {
   });
 }
 
-async function requireMfa(dir: string, options: { enrollment: boolean }): Promise<void> {
+/** Require MFA with the password-then-passkey flow; `enrollment` keeps creating a passkey at sign-in. */
+export async function requireMfa(dir: string, options: { enrollment: boolean }): Promise<void> {
   const flow = JSON.parse(
     await readFile(join(here, "fragments", "password-passkey-login.json"), "utf8"),
   ) as Json;
@@ -353,6 +443,34 @@ async function requireMfa(dir: string, options: { enrollment: boolean }): Promis
     join(dir, ".zitadel", "policies", "factor_enrollment.json"),
     JSON.stringify({ policy: "factor_enrollment", config: { first_enrollment: "none" } }, null, 2),
   );
+}
+
+/** The password-then-passkey flow without requiring MFA: a passkey is offered and can be skipped. */
+async function passwordThenPasskey(dir: string): Promise<void> {
+  await cp(
+    join(here, "fragments", "password-passkey-login.json"),
+    join(dir, ".zitadel", "flows", "default-login.json"),
+  );
+}
+
+/**
+ * The same flow, with sign-up also offering a passkey in place of a password,
+ * as the passkey-first preset does: people can come to hold only a passkey.
+ */
+export async function passkeySignUp(dir: string): Promise<void> {
+  await passwordThenPasskey(dir);
+  await edit(dir, "flows/default-login.json", (flow) => {
+    const step = (flow.steps as Json[]).find((candidate) => candidate.name === "register");
+    if (step) {
+      step.actions.push({
+        name: "passkey_register",
+        kind: "passkey_register",
+        primary: false,
+        text_key: "register.action.passkey",
+      });
+      step.transitions.passkey_register = { target: "done" };
+    }
+  });
 }
 
 async function mfaOff(dir: string): Promise<void> {

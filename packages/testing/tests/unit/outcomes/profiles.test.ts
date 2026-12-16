@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  comparedWithBefore,
+  deriveProfiles,
+  signUpWithoutPassword,
+  waysIn,
+} from "../../../src/outcomes/profiles";
+
+describe("deriveProfiles", () => {
+  const keys = (methods: { password: boolean; passkey: boolean; passkeyAlone: boolean }) =>
+    deriveProfiles(methods).map((profile) => profile.key);
+
+  it("assumes people with only a password wherever the schema allows passwords", () => {
+    expect(keys({ password: true, passkey: false, passkeyAlone: false })).toEqual(["password"]);
+  });
+
+  it("adds people with both where a step lets them create a passkey", () => {
+    expect(keys({ password: true, passkey: true, passkeyAlone: false })).toEqual([
+      "password",
+      "password+passkey",
+    ]);
+  });
+
+  it("adds people with only a passkey where sign-up can end without a password", () => {
+    expect(keys({ password: true, passkey: true, passkeyAlone: true })).toEqual([
+      "password",
+      "password+passkey",
+      "passkey",
+    ]);
+    expect(keys({ password: false, passkey: true, passkeyAlone: true })).toEqual(["passkey"]);
+  });
+
+  it("derives nobody where users hold neither", () => {
+    expect(keys({ password: false, passkey: false, passkeyAlone: true })).toEqual([]);
+  });
+
+  it("says in words what each holds", () => {
+    expect(
+      deriveProfiles({ password: true, passkey: true, passkeyAlone: true }).map((p) => p.phrase),
+    ).toEqual(["only a password", "a password and a passkey", "only a passkey"]);
+  });
+});
+
+describe("signUpWithoutPassword", () => {
+  const submit = { name: "submit", kind: "submit" };
+  const createPasskey = { name: "passkey_register", kind: "passkey_register" };
+  const password = "x-auth-methods#password";
+
+  it("is false where sign-up chooses a password before it offers a passkey", () => {
+    expect(
+      signUpWithoutPassword({
+        purposes: { login: "identifier", register: "register" },
+        steps: [
+          {
+            name: "register",
+            fields: ["email"],
+            actions: [submit, { name: "sign_in", kind: "navigate" }],
+            transitions: { submit: { target: "register-password" }, sign_in: { purpose: "login" } },
+          },
+          {
+            name: "register-password",
+            fields: [password],
+            actions: [submit],
+            transitions: { submit: { target: "register-passkey" } },
+          },
+          { name: "register-passkey", fields: [], actions: [createPasskey] },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it("is true where a sign-up step creates a passkey beside the way to a password", () => {
+    expect(
+      signUpWithoutPassword({
+        purposes: { register: "register" },
+        steps: [
+          {
+            name: "register",
+            fields: ["email"],
+            actions: [createPasskey, submit],
+            transitions: {
+              passkey_register: { target: "done" },
+              submit: { target: "register-password" },
+            },
+          },
+          { name: "register-password", fields: [password], actions: [submit] },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it("follows the steps a person takes, not a provider sign-in or a link out of sign-up", () => {
+    const passkeyStep = { name: "passkey", fields: [], actions: [createPasskey] };
+    expect(
+      signUpWithoutPassword({
+        purposes: { register: "register" },
+        steps: [
+          {
+            name: "register",
+            fields: ["email"],
+            actions: [submit, { name: "sign_in", kind: "navigate" }],
+            transitions: {
+              submit: { target: "register-password" },
+              // Reached by signing in with a provider, which is no action of the step.
+              sso_authenticated: { target: "passkey" },
+              sign_in: { purpose: "login", target: "passkey" },
+            },
+          },
+          { name: "register-password", fields: [password], actions: [submit] },
+          passkeyStep,
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it("is false for a flow without sign-up, and does not loop", () => {
+    expect(signUpWithoutPassword({ purposes: { login: "identifier" }, steps: [] })).toBe(false);
+    expect(
+      signUpWithoutPassword({
+        purposes: { register: "a" },
+        steps: [
+          { name: "a", actions: [submit], transitions: { submit: { target: "b" } } },
+          { name: "b", actions: [submit], transitions: { submit: { target: "a" } } },
+        ],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("waysIn", () => {
+  it("lists the session methods a holder can get in with", () => {
+    expect(waysIn({ password: true, passkey: false })).toEqual(["password"]);
+    expect(waysIn({ password: true, passkey: true })).toEqual(["password", "passkey"]);
+    expect(waysIn({ password: false, passkey: false })).toEqual([]);
+  });
+});
+
+describe("comparedWithBefore", () => {
+  const lockedOut = { status: "failed", reason: 'stuck at step "passkey"' } as const;
+  const gotIn = { status: "passed" } as const;
+
+  it("leaves a result alone when there is no baseline to compare with", () => {
+    expect(comparedWithBefore(lockedOut, undefined)).toBe(lockedOut);
+    expect(comparedWithBefore(gotIn, undefined)).toBe(gotIn);
+  });
+
+  it("fails when the change locks out someone who got in before it", () => {
+    expect(comparedWithBefore(lockedOut, { ok: true })).toEqual({
+      status: "failed",
+      reason: 'could sign in before the change, and now: stuck at step "passkey"',
+    });
+  });
+
+  it("passes with a warning when they could not get in before the change either", () => {
+    expect(comparedWithBefore(lockedOut, { ok: false, failure: "same" })).toEqual({
+      status: "passed",
+      lockedOutBefore: true,
+      warning:
+        'not caused by this change: they could not sign in before it either (stuck at step "passkey")',
+    });
+  });
+
+  it("notes a lockout the change ends", () => {
+    expect(comparedWithBefore(gotIn, { ok: false, failure: "no way in" })).toEqual({
+      status: "passed",
+      note: "could not sign in before the change (no way in), and can now",
+    });
+    expect(comparedWithBefore(gotIn, { ok: true })).toBe(gotIn);
+  });
+
+  it("never turns a check that could not run into a verdict", () => {
+    const unverified = { status: "unverified", reason: "nobody to try it with" } as const;
+    expect(comparedWithBefore(unverified, { ok: false })).toBe(unverified);
+  });
+});

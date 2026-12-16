@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { bootLocalServer } from "../../src/lifecycle";
 import { runOutcomeChecks } from "../../src/outcomes/checks";
-import { base, edit, type Json } from "./scenarios";
+import { base, edit, passkeySignUp, removeGoogle, requireMfa, type Json } from "./scenarios";
 
 interface Mutation {
   id: string;
@@ -29,6 +29,11 @@ interface Mutation {
    * a failure somewhere else is not a catch.
    */
   expect?: string[];
+  /**
+   * Where the edit starts from, when that is not `base/`: applied to the
+   * configuration before the change and to the copy the edit is made on.
+   */
+  from?(dir: string): Promise<void>;
   apply(dir: string): Promise<void>;
 }
 
@@ -176,6 +181,26 @@ const mutations: Mutation[] = [
       }),
   },
   {
+    id: "b13",
+    expect: ["profile:password"],
+    edit: "Passkeys no longer created at sign-in, where MFA was on and sign-up creates one",
+    breaks: true,
+    from: (dir) => requireMfa(dir, { enrollment: true }),
+    apply: (dir) => requireMfa(dir, { enrollment: false }),
+  },
+  {
+    id: "b14",
+    expect: ["profile:passkey"],
+    edit: "Passkey button off the first sign-in step, where people can sign up with only a passkey",
+    breaks: true,
+    from: (dir) => passkeySignUp(dir),
+    apply: (dir) =>
+      step(dir, "identifier", (candidate) => {
+        candidate.actions = candidate.actions.filter((action: Json) => action.kind !== "passkey");
+        delete candidate.transitions.passkey;
+      }),
+  },
+  {
     id: "h1",
     edit: "Every file rewritten with sorted keys and four-space indents",
     breaks: false,
@@ -222,6 +247,30 @@ const mutations: Mutation[] = [
         candidate.transitions.sso_user_not_found = { target: "register-sso" };
       }),
   },
+  {
+    id: "h5",
+    edit: "Skip link off the passkey step at sign-in, where MFA is on (people create a passkey there)",
+    breaks: false,
+    from: (dir) => requireMfa(dir, { enrollment: true }),
+    apply: (dir) =>
+      step(dir, "passkey", (candidate) => {
+        candidate.actions = candidate.actions.filter((action: Json) => action.name !== "skip");
+        delete candidate.transitions.skip;
+      }),
+  },
+  {
+    id: "h6",
+    edit: "Password minimum up, where people with only a password were locked out already",
+    breaks: false,
+    from: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+    },
+    apply: (dir) =>
+      edit(dir, "policies/password.json", (policy) => {
+        policy.config.min_length = 24;
+      }),
+  },
 ];
 
 function sorted(value: unknown): unknown {
@@ -258,12 +307,20 @@ const outcomes: Outcome[] = [];
 try {
   for (const mutation of mutations.filter((m) => only.length === 0 || only.includes(m.id))) {
     const dir = await mkdtemp(join(tmpdir(), `login-outcomes-eval-${mutation.id}-`));
+    const before = mutation.from
+      ? await mkdtemp(join(tmpdir(), `login-outcomes-eval-${mutation.id}-before-`))
+      : base;
     try {
       await cp(base, dir, { recursive: true });
+      if (mutation.from) {
+        await cp(base, before, { recursive: true });
+        await mutation.from(before);
+        await mutation.from(dir);
+      }
       await mutation.apply(dir);
       const report = await runOutcomeChecks({
         configDir: dir,
-        baselineDir: base,
+        baselineDir: before,
         baseUrl: server.baseUrl,
       });
       // Only a failed check catches a break; one that could not be verified
@@ -284,6 +341,9 @@ try {
       }
     } finally {
       await rm(dir, { recursive: true, force: true });
+      if (before !== base) {
+        await rm(before, { recursive: true, force: true });
+      }
     }
   }
 } finally {

@@ -4,6 +4,7 @@ const HEADINGS: Record<CheckGroup, string> = {
   apply: "Apply",
   new: "New people",
   existing: "People who signed up before the change",
+  profiles: "Returning users, by what they hold",
   security: "Security floor",
   removed: "What the change takes away",
   declared: "Declared: checks.json and --accept",
