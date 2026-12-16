@@ -2575,6 +2575,8 @@
           "type": "option",
           "options": [
             "google",
+            "claude",
+            "chatgpt",
             "custom"
           ]
         },
