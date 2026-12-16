@@ -1,0 +1,23 @@
+---
+title: Configuration
+description: Apply a whole configuration bundle to a project in one request, and read what the project serves.
+---
+
+An apply takes the resources in `.zitadel/`, grouped by kind, and makes them
+what the project's primary origins serve. It happens in one transaction: the
+project serves all of the bundle, or nothing changed. [Deploy](/docs/guides/deploy)
+walks through the CLI flow, which applies with this operation.
+
+## Apply only what you checked
+
+1. Call `getConfiguration` (`GET /projects/{project_id}/configuration`) and note
+   `revision`. It is `null` when nothing was applied to the project yet.
+2. Call `setConfiguration` (`PUT /projects/{project_id}/configuration`) with
+   `dry_run: true` and read `changes`: the resources the apply would add,
+   change or remove. A dry run writes nothing.
+3. Call `setConfiguration` again without `dry_run`, and with
+   `expected_revision` set to the revision from step 1. If the project serves
+   something else by then, the apply answers `409` with `cfg.conflict` and
+   changes nothing. `details.revision` is what the project serves now.
+
+<Operations />

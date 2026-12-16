@@ -17,6 +17,7 @@
     "policies",
     "oauth-settings",
     "variables",
+    "configuration",
     "releases",
     "deployments",
     "previews",
