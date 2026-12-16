@@ -16,6 +16,7 @@ import { Loggable } from "./loggable";
 import { Output, warnings } from "@/lib/ui";
 
 import { toZitadelError, ZitadelError } from "@/lib/errors";
+import { ZitadelLibError } from "@/lib/lib-error";
 import { resolveCwd } from "@/lib/paths";
 import {
   commandOf,
@@ -767,6 +768,11 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
  * itself rather than matched out of oclif's wording, which is not ours.
  */
 function asRaised(error: unknown): unknown {
+  if (error instanceof ZitadelLibError) {
+    error.message = error.raised;
+
+    return error;
+  }
   if (!(error instanceof ZitadelError) || error.message === error.raised) {
     return error;
   }

@@ -51,6 +51,7 @@ const UNSPOKEN: ReadonlySet<string> = new Set([
   "code",
   "message",
   "reason",
+  "raised",
 ]);
 
 /**
@@ -74,6 +75,12 @@ export abstract class ZitadelLibError extends Error {
   abstract readonly reason: LibReason;
 
   /**
+   * The message this was raised with. `message` is not always it: oclif
+   * rewrites the message of an error a flag's `parse` threw.
+   */
+  readonly raised: string;
+
+  /**
    * Make a package failure.
    *
    * @param message - What went wrong, with the facts it is about.
@@ -89,6 +96,7 @@ export abstract class ZitadelLibError extends Error {
           },
     );
     this.name = new.target.name;
+    this.raised = message;
   }
 
   /**

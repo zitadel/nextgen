@@ -273,9 +273,17 @@ export function failureAdvice(
     return check.code !== undefined && check.hint !== undefined;
   });
   if (typed?.hint !== undefined) {
+    const repairable = failed.some((check) => {
+      return (
+        check.hint === undefined &&
+        check.name !== "environment" &&
+        !LOCAL_RUNTIME_CHECK_NAMES.has(check.name)
+      );
+    });
+
     return {
       hint: typed.hint,
-      nextCommands: [again.rerun],
+      nextCommands: repairable ? [again.repair, again.rerun] : [again.rerun],
     };
   }
 
