@@ -225,7 +225,10 @@ export class PortInUseError extends LocalServerError {
   readonly port: number;
 
   constructor(port: number) {
-    super("port-in-use", "E_PORT_IN_USE", `Port ${String(port)} is already in use`, { port });
+    super("port-in-use", "E_PORT_IN_USE", `Port ${String(port)} is already in use`, {
+      port,
+      url: serverUrlFor(port),
+    });
     this.name = "PortInUseError";
     this.port = port;
   }

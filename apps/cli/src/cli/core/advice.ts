@@ -1,3 +1,4 @@
+import type { LibReason } from "@/lib/lib-error";
 import { resolve } from "node:path";
 
 import { CUSTOM_PROVIDER } from "@zitadel/config/idp";
@@ -57,7 +58,7 @@ export type Advice = Readonly<{
  * under one type; each row is checked against its own class by {@link Wordings}.
  */
 type Derive<E extends Error> = {
-  derive(error: E, cwd: string): Advice;
+  derive(error: E, cwd?: string): Advice;
 }["derive"];
 
 /**
@@ -71,6 +72,23 @@ type Wordings<Reason extends string, Raised extends ZitadelLibError = ZitadelLib
 
 /** The check a developer runs to see every error a flow has. */
 const DRY_RUN = [{ id: "deploy", flags: { dryRun: true } }] as const;
+
+/**
+ * What `zitadel start` says of each way a start can fail. The command adds the
+ * commands to run next, which repeat the flags of the run.
+ */
+export const START_HINTS = {
+  dockerUnavailable:
+    "Docker is required only for the managed local runtime (`zitadel start` and `--server local`). Start Docker, then retry; or target a remote server with `--server <url>`.",
+  portInUse:
+    "Stop the process using {url}, run `zitadel stop --all` for managed local runtimes, or choose another port.",
+  noFreePort: "Free a port, or choose one with --port.",
+  exited: "Inspect the local runtime logs, then retry after fixing the startup error.",
+  timeout: "Inspect the local runtime logs, then reset the local runtime if needed.",
+  stillRunning:
+    "Inspect the local runtime process and stop it manually, then rerun `zitadel start`.",
+  wouldNotStop: "Stop the existing local runtime manually, then rerun start.",
+} as const;
 
 /**
  * What the CLI says of every reason a lib error states, one row each. A reason
@@ -169,7 +187,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     next: [{ id: "doctor" }],
   },
   "docker-unavailable": {
-    hint: "Docker is required only for the managed local runtime (`zitadel start` and `--server local`). Start Docker, then retry; or target a remote server with `--server <url>`.",
+    hint: START_HINTS.dockerUnavailable,
     next: [{ id: "doctor" }],
   },
   "duplicate-connection-file": {
@@ -266,7 +284,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "The provider is offered by a flow, and none of the files under .zitadel/flows/ names this schema. Check that the flow's user_schema names the schema's objectType.",
   },
   "no-free-port": {
-    hint: "Free a port, or pick one with `zitadel start --port <port>`.",
+    hint: START_HINTS.noFreePort,
   },
   "no-provider": {
     hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
@@ -315,7 +333,7 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     next: [{ id: "stop" }, { id: "start" }],
   },
   "port-in-use": {
-    hint: "Stop whatever holds the port, or pick another with `zitadel start --port <port>`.",
+    hint: START_HINTS.portInUse,
   },
   "processes-did-not-stop": {
     hint: "Inspect the failed process IDs and stop them manually, then rerun `zitadel stop --all`.",
@@ -475,12 +493,13 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Store it as a string, which keeps every digit.",
   },
   "wizard-definition-invalid": {},
-} satisfies Readonly<
-  Record<
-    "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM",
-    Advice
-  >
-> &
+} satisfies Readonly<Record<LibReason, unknown>> &
+  Readonly<
+    Record<
+      "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM",
+      Advice
+    >
+  > &
   Wordings<BackendKind | BackendReason, BackendError> &
   Wordings<ConfigReason, ConfigError> &
   Wordings<EnvironmentReason, EnvironmentError> &
@@ -871,7 +890,11 @@ function listed(facts: Readonly<Record<string, unknown>>): Readonly<Record<strin
  * @param cwd - The folder this run acts on, from the settled meta.
  * @returns The advice for it.
  */
-function inFolder(error: LocalServerError, advice: Advice, cwd: string): Advice {
+function inFolder(error: LocalServerError, advice: Advice, cwd: string | undefined): Advice {
+  if (cwd === undefined) {
+    return advice;
+  }
+
   const details: Record<string, unknown> = isObject(error.details) ? { ...error.details } : {};
   const { directory } = details;
   const elsewhere = typeof directory === "string" && resolve(directory) !== resolve(cwd);
@@ -968,7 +991,7 @@ function advised(
  * @param cwd - The folder the run acts on.
  * @returns The error with its hint and next commands, or `error` itself.
  */
-export function wordedError(error: unknown, cwd: string): unknown {
+export function wordedError(error: unknown, cwd?: string): unknown {
   if (error instanceof ZitadelLibError) {
     const wording = Object.hasOwn(WORDINGS, error.reason) ? WORDINGS[error.reason] : undefined;
     if (wording === undefined) {

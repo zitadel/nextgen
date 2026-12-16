@@ -1,7 +1,44 @@
+import type { BackendKind, BackendReason } from "./backend/errors";
+import type { EnvironmentReason } from "./environment/errors";
 import type { ZitadelErrorCode } from "./errors";
+import type { GitReason } from "./git/errors";
+import type { IdpReason } from "./idp/errors";
+import type { ProjectReason } from "./project/errors";
+import type { PublishReason } from "./publish/errors";
+import type { LocalServerErrorKind } from "./server/local/local-server-error";
+import type { ServerUrlReason } from "./server/url-error";
+import type { SignInReason } from "./sign-in/errors";
+import type { SyncStateReason } from "./sync/errors";
+import type { TtlReason } from "./ttl";
+import type { UpgradeReason } from "./upgrade/errors";
+import type { VariableViewReason } from "./variable/errors";
+import type { ConfigReason } from "./zitadel/errors";
 import { snake } from "./names";
 
 export type { ZitadelErrorCode };
+
+/**
+ * Every reason a library error can state: the union of each package's closed
+ * set. A new package adds its set here, and the CLI's table then needs a row
+ * for each of its reasons.
+ */
+export type LibReason =
+  | BackendKind
+  | BackendReason
+  | ConfigReason
+  | EnvironmentReason
+  | GitReason
+  | IdpReason
+  | LocalServerErrorKind
+  | ProjectReason
+  | PublishReason
+  | ServerUrlReason
+  | SignInReason
+  | SyncStateReason
+  | TtlReason
+  | UpgradeReason
+  | VariableViewReason
+  | "wizard-definition-invalid";
 
 /**
  * The fields every error carries that are not facts about what failed: the
@@ -34,7 +71,7 @@ export abstract class ZitadelLibError extends Error {
    * CLI keys what it says about the failure by it, so a reason with no
    * wording is a compile error there.
    */
-  abstract readonly reason: string;
+  abstract readonly reason: LibReason;
 
   /**
    * Make a package failure.

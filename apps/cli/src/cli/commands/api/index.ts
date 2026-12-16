@@ -104,7 +104,7 @@ function resolveTarget(ref: string, method?: string): Target {
     return Operation.named(ref, method);
   } catch (error) {
     if (error instanceof InvalidError) {
-      const worded = wordedError(error, "");
+      const worded = wordedError(error);
       throw new ZitadelError("E_VALIDATION", error.message, {
         hint: worded instanceof ZitadelError ? worded.hint : undefined,
         nextCommands: [

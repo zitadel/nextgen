@@ -17,6 +17,7 @@ import { Guidance, shellCommand, type SuggestedCommand } from "@/lib/suggestion"
 import { relatedFlags } from "@/lib/suggestion/relations";
 import { section } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
+import { START_HINTS } from "@/cli/core/advice";
 import { Previewable } from "@/cli/core/previewable";
 import { LocalServerCommand } from "@/cli/commands/server-command";
 import { BaseCommand } from "@/cli/core";
@@ -45,7 +46,7 @@ const PORT = {
 /** How a start is refused when Docker, which a Docker start needs, does not answer. */
 const DOCKER_UNAVAILABLE_REFUSAL = {
   message: "Docker is not reachable",
-  hint: "Docker is required only for the managed local runtime (`zitadel start` and `--server local`). Start Docker, then retry; or target a remote server with `--server <url>`.",
+  hint: START_HINTS.dockerUnavailable,
   next: ["{check}", "{retry}"],
   details: {
     message:
@@ -57,7 +58,7 @@ const DOCKER_UNAVAILABLE_REFUSAL = {
 const PORT_IN_USE_REFUSAL = {
   code: "E_PORT_IN_USE",
   message: "Port {port} is already in use",
-  hint: "Stop the process using {url}, run `zitadel stop --all` for managed local runtimes, or choose another port.",
+  hint: START_HINTS.portInUse,
   next: [
     {
       id: "stop",
@@ -76,7 +77,7 @@ const PORT_IN_USE_REFUSAL = {
 const NO_FREE_PORT_REFUSAL = {
   code: "E_PORT_IN_USE",
   message: "{message}",
-  hint: "Free a port, or choose one with --port.",
+  hint: START_HINTS.noFreePort,
   next: [
     {
       id: "start",
@@ -108,7 +109,7 @@ const SERVER_NOT_READY_REFUSAL = {
 const SERVER_NOT_READY_AND_RUNNING_REFUSAL = {
   code: "E_NETWORK",
   message: "{message}; cleanup did not stop the spawned local runtime",
-  hint: "Inspect the local runtime process and stop it manually, then rerun `zitadel start`.",
+  hint: START_HINTS.stillRunning,
   next: [
     { id: "logs" },
     {
@@ -133,7 +134,7 @@ const SERVER_NOT_READY_AND_RUNNING_REFUSAL = {
 /** How a start is refused when the server it had to replace would not stop. */
 const SERVER_WOULD_NOT_STOP_REFUSAL = {
   message: "Existing local Zitadel server did not stop",
-  hint: "Stop the existing local runtime manually, then rerun start.",
+  hint: START_HINTS.wouldNotStop,
   details: { runtime: "{runtime}", stop_result: "{stop}" },
 } as const satisfies Refusal;
 
@@ -141,11 +142,11 @@ const SERVER_WOULD_NOT_STOP_REFUSAL = {
 const NOT_READY_REASONS = {
   exited: {
     message: "Local Zitadel server process exited before becoming healthy",
-    hint: "Inspect the local runtime logs, then retry after fixing the startup error.",
+    hint: START_HINTS.exited,
   },
   timeout: {
     message: "Local Zitadel server did not become healthy",
-    hint: "Inspect the local runtime logs, then reset the local runtime if needed.",
+    hint: START_HINTS.timeout,
   },
 } as const;
 

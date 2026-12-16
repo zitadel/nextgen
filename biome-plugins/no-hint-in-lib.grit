@@ -8,7 +8,10 @@ language js
 // presentation libraries under lib/ui, lib/consent and lib/suggestion are the
 // exceptions.
 or {
+  `new ZitadelError($_)` as $site,
   `new ZitadelError($_, $_)` as $site,
+  `this.hint = $_` as $site,
+  `this.nextCommands = $_` as $site,
   `new ZitadelError($_, $_, $_)` as $site,
   JsPropertyObjectMember() as $site where { $site <: r"^(?:hint|nextCommands)\s*:[\s\S]*" }
 } where {

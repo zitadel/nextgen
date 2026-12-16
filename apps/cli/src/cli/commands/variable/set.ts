@@ -280,7 +280,7 @@ export default class VariableSet extends Telemetered(Tabulatable(Promptable(Chan
           return parsed;
         }
 
-        const hint = toZitadelError(wordedError(parsed.error, "")).hint;
+        const hint = toZitadelError(wordedError(parsed.error)).hint;
 
         return {
           ok: false,

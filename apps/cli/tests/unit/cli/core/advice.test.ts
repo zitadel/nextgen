@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { LocalServerError } from "@/lib/server/local/local-server-error";
 import { describe, expect, it } from "vitest";
 
 import { WORDINGS, type Advice, wordedError } from "@/cli/core/advice";
@@ -513,8 +516,46 @@ describe("idp", () => {
   });
 });
 
+/**
+ * The text of every source file under `src/lib`, where the facts a hint names are raised.
+ *
+ * @returns The files, joined.
+ */
+function librarySource(): string {
+  const root = join(import.meta.dirname, "../../../../src/lib");
+
+  return readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => {
+      return file.endsWith(".ts");
+    })
+    .map((file) => {
+      return readFileSync(join(root, file), "utf8");
+    })
+    .join("\n");
+}
+
 describe("index", () => {
   describe("wordedError", () => {
+    it.each(
+      Object.entries(WORDINGS).flatMap(([reason, wording]) => {
+        return typeof wording === "object"
+          ? [...(wording.hint ?? "").matchAll(/\{([a-z_]+)\}/g)].map((match) => {
+              return { reason, name: match[1] ?? "" };
+            })
+          : [];
+      }),
+    )("names a fact some library raises in {$name} of the $reason hint", ({ name }) => {
+      expect(librarySource()).toMatch(new RegExp(`\\b${name}\\b`));
+    });
+
+    it("words a local-server failure for no folder when none is given", () => {
+      const error = new LocalServerError("not-running", "E_VALIDATION", "No server is running", {
+        directory: "/elsewhere",
+      });
+
+      expect(wordedError(error)).toMatchObject({ details: { directory: "/elsewhere" } });
+    });
+
     it("advises a backend failure that was unreachable as a ZitadelError", () => {
       const failure = wordedError(
         new UnavailableError("GET failed", { why: "unreachable" }),

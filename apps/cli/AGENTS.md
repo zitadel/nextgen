@@ -337,8 +337,8 @@
   hint needs, writing its row, and adding a row to `tests/unit/cli/core/advice.test.ts`.
 - Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
   `no-plain-error-in-lib` Biome rule rejects a class under `src/lib` that extends `Error`.
-- The `no-hint-in-lib` Biome rule rejects `new ZitadelError(...)` with two or three arguments and a
-  `hint:` or `nextCommands:` object key under `src/lib`; `lib/errors.ts`, `lib/ui`, `lib/consent`, `lib/suggestion` and
+- The `no-hint-in-lib` Biome rule rejects `new ZitadelError(...)`, a `hint:` or `nextCommands:` object key and
+  an assignment to `this.hint` or `this.nextCommands` under `src/lib`; `lib/errors.ts`, `lib/ui`, `lib/consent`, `lib/suggestion` and
   `zitadel/resources/branding/types.ts` (a design's label, not an error hint) are exempt.
 
 ## Telemetry
