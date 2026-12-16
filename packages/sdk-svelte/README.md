@@ -139,6 +139,10 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Make sure that the content also works while no user is signed in, for example with `session?.display`: some frameworks evaluate it even while it is not shown.
+
 ## Reading the signed-in user
 
 `useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it is the same read as `useSession()`, so a page that uses both makes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.

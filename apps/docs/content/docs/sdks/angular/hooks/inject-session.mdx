@@ -54,6 +54,10 @@ They read the same session as `injectSession()`. Neither shows anything on the s
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Make sure that the content also works while no user is signed in, for example with `session?.display`: some frameworks evaluate it even while it is not shown.
+
 ## Setup
 
 The hook reads the project that `provideZitadel()` registers in `app.config.ts`, so the component needs no project input. See [wire the SDK into your app](/docs/sdks/angular#wire-the-sdk-into-your-app).

@@ -83,7 +83,7 @@ export function ProfilePage() {
   `configureZitadel()` set up in this browser page. A mounted hook also reads
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
-- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-react`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-react`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Make sure that the content also works while no user is signed in, for example with `session?.display`: some frameworks evaluate it even while it is not shown.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` hook (it takes no arguments). It is the user view of the session:
   it shares the read of `useSession`, loads the same way and never carries a

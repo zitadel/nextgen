@@ -13,6 +13,10 @@ import { useSession } from "../hooks/session.js";
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Make sure that the content also works while no user is signed in, for example with
+ * `session?.display`: some frameworks evaluate it even while it is not shown.
+ *
  * @example
  * ```html
  * <script setup lang="ts">

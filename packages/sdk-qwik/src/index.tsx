@@ -720,11 +720,19 @@ const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Make sure that the content also works while no user is signed in, for example with
+ * `session?.display`: some frameworks evaluate it even while it is not shown.
+ *
  * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
  * is not shown, and a slotted table row is visible there.
  *
  * Qwik renders the component that you write it in again in the browser, so that component must not
  * need a value that exists only on the server, such as one from `useServerData`.
+ *
+ * Do not pass it to another component in a prop: Qwik cannot serialize it, and the server render
+ * fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden
+ * `<script>` element next to it, so sibling styles such as `:first-child` count that element.
  *
  * @example
  * ```tsx
@@ -752,11 +760,19 @@ export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Make sure that the content also works while no user is signed in, for example with
+ * `session?.display`: some frameworks evaluate it even while it is not shown.
+ *
  * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
  * is not shown, and a slotted table row is visible there.
  *
  * Qwik renders the component that you write it in again in the browser, so that component must not
  * need a value that exists only on the server, such as one from `useServerData`.
+ *
+ * Do not pass it to another component in a prop: Qwik cannot serialize it, and the server render
+ * fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden
+ * `<script>` element next to it, so sibling styles such as `:first-child` count that element.
  *
  * @example
  * ```tsx

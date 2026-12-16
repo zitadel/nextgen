@@ -49,6 +49,10 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Make sure that the content also works while no user is signed in, for example with `session?.display`: some frameworks evaluate it even while it is not shown.
+
 ## Setup
 
 The module registers a plugin that calls `configureZitadel()` from the public runtime configuration, so you do not call it yourself. Set the project ID in `NUXT_PUBLIC_ZITADEL_PROJECT_ID` (or `runtimeConfig.public.zitadelProjectId`). See [wire the SDK into your app](/docs/sdks/nuxt#wire-the-sdk-into-your-app).

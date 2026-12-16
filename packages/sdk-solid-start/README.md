@@ -330,6 +330,10 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Make sure that the content also works while no user is signed in, for example with `session?.display`: some frameworks evaluate it even while it is not shown.
+
 ## Reading the signed-in user in components
 
 `useUser` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name.
