@@ -29,3 +29,21 @@ export class UserBindHarness {
 export class ServiceHarness {
   protected readonly session = inject(ZitadelSessionService);
 }
+
+@Component({
+  selector: "service-switch-harness",
+  template: `@switch (session.status()) {
+    @case ("loading") {
+      <span>loading</span>
+    }
+    @case ("authenticated") {
+      <a href="/profile">Profile</a>
+    }
+    @case ("unauthenticated") {
+      <a href="/login">Sign in</a>
+    }
+  }`,
+})
+export class ServiceSwitchHarness {
+  protected readonly session = inject(ZitadelSessionService);
+}

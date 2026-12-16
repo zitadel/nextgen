@@ -1,6 +1,12 @@
 import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
-import { Component, inject, PendingTasks, provideEnvironmentInitializer } from "@angular/core";
+import {
+  Component,
+  ErrorHandler,
+  inject,
+  PendingTasks,
+  provideEnvironmentInitializer,
+} from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideLocationMocks } from "@angular/common/testing";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
@@ -11,7 +17,7 @@ import { commands } from "vitest/browser";
 import { describe, expect, vi } from "vitest";
 
 import { SharedResources } from "../../../lib/hooks/shared-resources";
-import { ServiceHarness } from "./bind-harness.component";
+import { ServiceHarness, ServiceSwitchHarness } from "./bind-harness.component";
 import { FIRST_STATUSES, ROUTED, RoutedRoot } from "./routed-harness.component";
 
 const PROJECT_ID = "angular-shared";
@@ -30,6 +36,13 @@ const SIGNED_IN = {
   template: `<service-harness />`,
 })
 class Root {}
+
+@Component({
+  selector: "app-root",
+  imports: [ServiceSwitchHarness],
+  template: `<service-switch-harness />`,
+})
+class SwitchRoot {}
 
 /**
  * `it` with the page holding what Angular's server renderer wrote, ready to hydrate.
@@ -65,7 +78,7 @@ describe("SharedResources", () => {
     expect(TestBed.inject(SharedResources).bind(sessionStore()).status()).toBe("authenticated");
   });
 
-  it("shows loading until a server-rendered application has rendered", async ({
+  it("holds the store's answer while a server-rendered application hydrates", async ({
     serverRendered,
   }) => {
     expect(serverRendered?.textContent).toBe("loading");
@@ -82,12 +95,56 @@ describe("SharedResources", () => {
       ],
     });
 
-    expect(beforeRender).toEqual(["loading"]);
-    await vi.waitFor(() => {
-      expect(status()).toBe("authenticated");
+    try {
+      expect(beforeRender).toEqual(["authenticated"]);
+      await vi.waitFor(() => {
+        expect(status()).toBe("authenticated");
+      });
+      expect(document.body.querySelector("service-harness span")).toBe(serverRendered);
+    } finally {
+      appRef.destroy();
+    }
+  });
+
+  it("hydrates a @switch whose branch differs from the server's, leaving only the client's", async () => {
+    const rendered = new DOMParser().parseFromString(
+      await commands.renderServer("<service-switch-harness />"),
+      "text/html",
+    );
+    document.body.replaceChildren(...rendered.body.childNodes);
+    const harness = () => {
+      return document.body.querySelector("service-switch-harness");
+    };
+    expect(harness()?.textContent?.trim()).toBe("loading");
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const errors: unknown[] = [];
+
+    const appRef = await bootstrapApplication(SwitchRoot, {
+      providers: [
+        provideClientHydration(),
+        {
+          provide: ErrorHandler,
+          useValue: {
+            handleError: (error: unknown) => {
+              errors.push(error);
+            },
+          },
+        },
+      ],
     });
-    expect(document.body.querySelector("service-harness span")).toBe(serverRendered);
-    appRef.destroy();
+
+    try {
+      await appRef.whenStable();
+      await vi.waitFor(() => {
+        expect(harness()?.children).toHaveLength(1);
+        expect(harness()?.textContent?.trim()).toBe("Profile");
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      appRef.destroy();
+      document.body.replaceChildren();
+    }
   });
 
   it("follows the store in a server-rendered application that never becomes stable", async ({

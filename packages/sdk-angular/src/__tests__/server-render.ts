@@ -10,7 +10,12 @@ import { signedIn, signedOut } from "../router/public-api";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
 
-import { BindHarness, ServiceHarness, UserBindHarness } from "./lib/hooks/bind-harness.component";
+import {
+  BindHarness,
+  ServiceHarness,
+  ServiceSwitchHarness,
+  UserBindHarness,
+} from "./lib/hooks/bind-harness.component";
 import { ROUTED, RoutedRoot } from "./lib/hooks/routed-harness.component";
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
@@ -39,6 +44,7 @@ export async function renderServer(
     imports: [
       BindHarness,
       ServiceHarness,
+      ServiceSwitchHarness,
       UserBindHarness,
       ZitadelLogin,
       ZitadelLogout,

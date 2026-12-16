@@ -1,7 +1,5 @@
-import { DOCUMENT, isPlatformBrowser } from "@angular/common";
+import { isPlatformBrowser } from "@angular/common";
 import {
-  afterNextRender,
-  ApplicationRef,
   computed,
   DestroyRef,
   inject,
@@ -60,19 +58,14 @@ export class SharedResources {
   private readonly bound = new Map<Injector, Map<object, unknown>>();
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly document = inject(DOCUMENT);
-  private readonly application = inject(ApplicationRef);
 
   /**
    * Returns an injector's binding of a store, and makes it on the first call.
    *
-   * A client-rendered application connects at once, so a signal read after `settled()` holds the
-   * answer. While a server-rendered application hydrates, which is until its root component is
-   * bootstrapped, a binding connects after the next render, so the hydrating render shows `loading`
-   * as the server's markup does. A binding made later connects at once: Angular keeps
-   * `ng-server-context` on the document for good, so the attribute alone says nothing by then. It
-   * does not wait for the application to be stable, which an application with a running timer never
-   * is. A server never connects.
+   * An environment injector has no render of its own to wait for, so in a browser the binding
+   * connects at once and holds what the store holds, also while a server-rendered page hydrates. A
+   * component that must hydrate with the server's `loading` makes its own binding, which waits for
+   * that component's render. A server never connects.
    *
    * @param store - The store to bind, such as `sessionStore()`.
    * @param owner - The environment injector that asks. The application's own, if left out.
@@ -90,14 +83,11 @@ export class SharedResources {
     const binding = createResourceBinding(store);
     const state = signal<S>(binding.initial);
     if (this.browser) {
-      const hydrating =
-        this.application.components.length === 0 &&
-        this.document.querySelector("[ng-server-context]") !== null;
       binding.attach(
         {
-          mounted: !hydrating,
+          mounted: true,
           afterMount: (start) => {
-            afterNextRender(start, { injector: this.injector });
+            start();
           },
           onDispose: (stop) => {
             owner.get(DestroyRef).onDestroy(stop);
