@@ -1,4 +1,5 @@
 ---
+"@zitadel/server": minor
 "@zitadel/sdk-core": minor
 "@zitadel/sdk-react": minor
 "@zitadel/sdk-vue": minor
