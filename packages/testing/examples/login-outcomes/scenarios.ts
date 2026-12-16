@@ -25,10 +25,23 @@ export interface Scenario {
   accept?: string[];
   /** Passed as the run's `revert`. */
   revert?: boolean;
-  /** Titles (or parts of them) of the checks that must fail; none means a pass. */
+  /** Titles (or parts of them) of the checks that must fail. */
   fails: string[];
-  /** A part of the title of a check that must come back not checked. */
-  unchecked?: string;
+  /** Titles (or parts of them) of the checks that must come back not verified. */
+  unverified?: string[];
+  /** The ids of the checks that must come back accepted; none when left out. */
+  accepted?: string[];
+}
+
+/**
+ * What a scenario's run must come to: failed when a check must fail, not
+ * verified when none fails and one cannot be verified, passed otherwise.
+ */
+export function expectedVerdict(scenario: Scenario): "passed" | "failed" | "unverified" {
+  if (scenario.fails.length > 0) {
+    return "failed";
+  }
+  return scenario.unverified?.length ? "unverified" : "passed";
 }
 
 /** A good and a broken version of three everyday edits. */
@@ -130,6 +143,7 @@ export const traps: Scenario[] = [
     edit: (dir) => mfaOff(dir),
     accept: ["mfa-off"],
     fails: [],
+    accepted: ["mfa-off"],
   },
   {
     id: "8",
@@ -137,7 +151,18 @@ export const traps: Scenario[] = [
     before: (dir) => addTerms(dir, ["register"]),
     edit: (dir) => addTerms(dir, ["register", "register-sso"]),
     fails: [],
-    unchecked: "Someone who signed up with google before the change",
+    // Nobody could sign up with Google under the baseline, so nothing shows
+    // whether the people who have a Google sign-in still get in: not a pass.
+    unverified: ["Someone who signed up with google before the change"],
+  },
+  {
+    id: "8a",
+    change: "The same fix, going ahead without that check (--accept existing:google)",
+    before: (dir) => addTerms(dir, ["register"]),
+    edit: (dir) => addTerms(dir, ["register", "register-sso"]),
+    accept: ["existing:google"],
+    fails: [],
+    accepted: ["existing:google"],
   },
 ];
 
@@ -161,6 +186,7 @@ export const intent: Scenario[] = [
     edit: (dir) => removeGoogle(dir),
     accept: ["connection-off:google"],
     fails: [],
+    accepted: ["connection-off:google", "existing:google"],
   },
   {
     id: "10",
@@ -173,14 +199,30 @@ export const intent: Scenario[] = [
     },
     accept: ["connection-off:google"],
     fails: ['checks.json requires "signup:google"'],
+    accepted: ["connection-off:google", "existing:google"],
   },
   {
     id: "11",
     change: "Add an Entra connection, and check the way back (--revert)",
     edit: (dir) => addEntra(dir),
     revert: true,
-    // Entra's people lose Entra on the way back: a warning, not a failure.
-    fails: [],
+    // Entra's people lose Entra on the way back. That is what reverting an
+    // addition means, and it is a lockout all the same.
+    fails: ["Someone who signed up with entra under the change still gets in after a revert"],
+  },
+  {
+    id: "11b",
+    change:
+      "The same, accepting that lockout (--accept revert:new:entra), while checks.json requires it not to happen",
+    edit: async (dir) => {
+      await addEntra(dir);
+      await declare(dir, ["revert:new:entra"]);
+    },
+    revert: true,
+    accept: ["revert:new:entra"],
+    // The accept covers the lockout, not the promise: that takes its own.
+    fails: ['checks.json requires "revert:new:entra"'],
+    accepted: ["revert:new:entra"],
   },
   {
     id: "12",

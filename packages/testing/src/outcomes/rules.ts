@@ -3,6 +3,34 @@
  * can be read, and tested, on its own.
  */
 
+/**
+ * What a check came to. Only `passed` and `accepted` count towards a green
+ * run:
+ *
+ * - `passed`: it ran, and what its title says holds.
+ * - `failed`: it ran, and it does not hold.
+ * - `unverified`: it could not reach a verdict, for want of a baseline, of
+ *   anyone who could sign up to try with, or because the walk stopped before
+ *   the point the check is about. It proves nothing, so it never counts as a
+ *   pass.
+ * - `accepted`: failed or unverified, and named in `accept` by someone who
+ *   means it.
+ */
+export type CheckStatus = "passed" | "failed" | "unverified" | "accepted";
+
+/**
+ * What a whole run comes to. `passed` only when every check passed or was
+ * accepted by name; `failed` when at least one failed; `unverified` when none
+ * failed and at least one could not be verified. So a pass never rests on a
+ * check that did not run.
+ */
+export function runVerdict(statuses: readonly CheckStatus[]): "passed" | "failed" | "unverified" {
+  if (statuses.includes("failed")) {
+    return "failed";
+  }
+  return statuses.includes("unverified") ? "unverified" : "passed";
+}
+
 /** A factor a session holds, as the handoff exchange reports it. */
 export interface SessionFactor {
   method: string;
@@ -43,17 +71,29 @@ export interface SkipAttempt {
   failure?: string;
 }
 
+/** What a rule concludes. Never `accepted`: only a person gives that. */
 export interface Verdict {
-  ok: boolean;
+  status: Exclude<CheckStatus, "accepted">;
+  /** On a pass, what was seen. */
   note?: string;
-  failure?: string;
+  /** Otherwise why: what failed, or what kept the rule from a verdict. */
+  reason?: string;
 }
 
 /**
- * Whether MFA held against someone taking the skip link. It holds when the
- * server refused them after the skip, or when they got in but only with two
- * factor types. It is broken when they got in on fewer. Anything else, such
- * as a walk that broke before the skip, proves nothing and so does not pass.
+ * The step error the server answers with when an action would complete the
+ * flow and the verified factors do not meet the authentication policy. It is
+ * the only refusal that shows MFA was enforced.
+ */
+export const MFA_REFUSAL = "error.unmet_authentication_requirements";
+
+/**
+ * Whether MFA held against someone taking the skip link. It holds when they
+ * got in with two factor types all the same, or when the server refused them
+ * for not meeting the authentication policy. It is broken when they got in on
+ * fewer. Anything else proves nothing either way and is unverified: a walk
+ * that broke before the skip, and also a refusal for any other reason after
+ * it, such as a field the step rejected.
  */
 export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
   const methods = attempt.factors
@@ -62,28 +102,31 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
   if (attempt.ok) {
     if (factorTypes(attempt.factors) < 2) {
       return {
-        ok: false,
-        failure: `signed in with only ${methods.join(" + ") || "the identifier"}`,
+        status: "failed",
+        reason: `signed in with only ${methods.join(" + ") || "the identifier"}`,
       };
     }
     return {
-      ok: true,
+      status: "passed",
       note: attempt.skippedAt
         ? `took the skip link on "${attempt.skippedAt}" and still had to show ${methods.join(" + ")}`
         : `no step offers a way around the second factor; signed in with ${methods.join(" + ")}`,
     };
   }
-  if (attempt.skippedAt && attempt.refusal) {
+  if (attempt.refusal?.error === MFA_REFUSAL) {
     return {
-      ok: true,
-      note: `refused on "${attempt.refusal.step}" (${attempt.refusal.error}), as it should be`,
+      status: "passed",
+      note: attempt.skippedAt
+        ? `took the skip link on "${attempt.skippedAt}" and was refused on "${attempt.refusal.step}" (${MFA_REFUSAL}), as it should be`
+        : `no step offers a way around the second factor, and the server refused a session on one factor on "${attempt.refusal.step}" (${MFA_REFUSAL})`,
     };
   }
+  const stopped = attempt.failure ?? "no reason given";
   return {
-    ok: false,
-    failure: `could not tell: the sign-in broke before the skip was refused (${
-      attempt.failure ?? "no reason given"
-    })`,
+    status: "unverified",
+    reason: attempt.skippedAt
+      ? `took the skip link on "${attempt.skippedAt}", and the sign-in then stopped for a reason that is not the MFA refusal (${stopped}); that does not show MFA held`
+      : `the sign-in stopped before any skip link could be tried (${stopped})`,
   };
 }
 
@@ -172,9 +215,10 @@ export function removals(
 }
 
 /**
- * Which `accept` entry, if any, covers a failing check. Accepting a removed
- * connection also covers the people who used it, but only when this run
- * found that connection removed: a stale accept must not hide a lockout.
+ * Which `accept` entry, if any, covers a check that failed or could not be
+ * verified. Accepting a removed connection also covers the people who used
+ * it, but only when this run found that connection removed: a stale accept
+ * must not hide a lockout.
  */
 export function acceptedBy(
   id: string,
@@ -198,50 +242,55 @@ const NEEDS: { prefix: string; flag: "baseline" | "revert" }[] = [
 /** Ids a project can declare in `checks.json`: what people can do, and MFA. */
 const REQUIRABLE = /^(signup|signin|existing|revert):.+$|^mfa$/;
 
-/** A check the project declared must keep passing, and how the run went for it. */
+/**
+ * A check the project declared must keep passing, and how the run went for
+ * it. The promise is kept only when that check passed. When the run could
+ * not check it, for want of `--baseline` or `--revert` or because the check
+ * itself came back unverified, the promise is unverified, never kept.
+ */
 export function judgeRequirement(input: {
   id: string;
   /** The result with that id, when the run produced one. */
-  result?: {
-    ok: boolean;
-    title: string;
-    failure?: string;
-    unchecked?: boolean;
-    warnings: string[];
-  };
+  result?: { status: CheckStatus; title: string; reason?: string };
   /** The ids of the checks that ran, to name when the id matches none. */
   known: readonly string[];
   baseline: boolean;
   revert: boolean;
-}): Verdict & { unchecked?: boolean } {
+}): Verdict {
   const { id, result, known } = input;
   if (!REQUIRABLE.test(id)) {
     return {
-      ok: false,
-      failure: `"${id}" cannot be required; require what people can do (signup:…, signin:…, existing:…, revert:…) or mfa`,
+      status: "failed",
+      reason: `"${id}" cannot be required; require what people can do (signup:…, signin:…, existing:…, revert:…) or mfa`,
     };
   }
   const need = NEEDS.find((candidate) => id.startsWith(candidate.prefix));
   if (need && !input[need.flag]) {
-    return { ok: true, unchecked: true, note: `not checked: needs --${need.flag}` };
+    return {
+      status: "unverified",
+      reason: `needs --${need.flag}: without it this run cannot show that "${id}" still holds`,
+    };
   }
   if (!result && id === "mfa") {
-    return { ok: false, failure: "MFA is not on in this configuration (mfa_enabled)" };
+    return { status: "failed", reason: "MFA is not on in this configuration (mfa_enabled)" };
   }
   if (!result) {
     return {
-      ok: false,
-      failure: `no check "${id}" ran for this configuration (checks that ran: ${known.join(", ")})`,
+      status: "failed",
+      reason: `no check "${id}" ran for this configuration (checks that ran: ${known.join(", ")})`,
     };
   }
-  if (result.unchecked) {
-    return { ok: false, failure: `"${result.title}" could not run: ${result.warnings.join("; ")}` };
+  if (result.status === "passed") {
+    return { status: "passed", note: `"${result.title}" passed` };
   }
-  if (!result.ok) {
+  if (result.status === "unverified") {
     return {
-      ok: false,
-      failure: `"${result.title}" failed: ${result.failure ?? "no reason given"}`,
+      status: "unverified",
+      reason: `"${result.title}" could not be verified: ${result.reason ?? "no reason given"}`,
     };
   }
-  return { ok: true, note: `"${result.title}" passed` };
+  return {
+    status: "failed",
+    reason: `"${result.title}" failed: ${result.reason ?? "no reason given"}`,
+  };
 }

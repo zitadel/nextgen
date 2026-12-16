@@ -5,13 +5,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   base,
+  expectedVerdict,
   intent,
   scenarios,
   traps,
   type Scenario,
 } from "../../examples/login-outcomes/scenarios";
 import { bootLocalServer } from "../../src/lifecycle";
-import { runOutcomeChecks } from "../../src/outcomes/index";
+import { runOutcomeChecks, type CheckStatus } from "../../src/outcomes/index";
 
 const serverBinary = process.env.ZITADEL_SERVER_BINARY;
 
@@ -30,22 +31,22 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
 
   it.each([...scenarios, ...traps, ...intent])("$id: $change", async (scenario) => {
     const report = await run(scenario, server.baseUrl);
-    const failed = report.results.filter((result) => !result.ok).map((result) => result.title);
-    expect(failed).toHaveLength(scenario.fails.length);
-    for (const title of scenario.fails) {
-      expect(failed.some((candidate) => candidate.includes(title))).toBe(true);
-    }
-    const unchecked = report.results
-      .filter((result) => result.unchecked)
-      .map((result) => result.title);
-    if (scenario.unchecked) {
-      expect(unchecked.some((title) => title.includes(scenario.unchecked ?? ""))).toBe(true);
-    } else {
-      expect(unchecked).toEqual([]);
-    }
-    expect(report.ok).toBe(scenario.fails.length === 0);
+    const titles = (status: CheckStatus) =>
+      report.results.filter((result) => result.status === status).map((result) => result.title);
+    expectTitles(titles("failed"), scenario.fails);
+    expectTitles(titles("unverified"), scenario.unverified ?? []);
+    expect([...report.accepted].sort()).toEqual([...(scenario.accepted ?? [])].sort());
+    expect(report.verdict).toBe(expectedVerdict(scenario));
   });
 });
+
+/** Exactly the expected checks, each named by a part of its title. */
+function expectTitles(actual: string[], parts: string[]): void {
+  expect(actual).toHaveLength(parts.length);
+  for (const part of parts) {
+    expect(actual.some((title) => title.includes(part))).toBe(true);
+  }
+}
 
 async function run(scenario: Scenario, baseUrl: string) {
   const dir = await copyOfBase();

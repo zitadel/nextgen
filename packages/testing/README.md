@@ -288,11 +288,13 @@ npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the la
   maps must land in its property.
 - **People who signed up before the change** (under `--baseline`) must still
   get in. A property the change made required, which no step asks them for,
-  is a warning. A way in that did not work before the change either is
-  reported as not checked.
+  is a warning. A way in that did not work before the change either leaves
+  nobody to try with, so that check is not verified.
 - **The MFA floor**: with `mfa_enabled`, a sign-in that takes the skip link
-  must be refused by the server, and every session must hold two factor
-  types, counted as the server counts them.
+  must be refused by the server for not meeting the policy
+  (`error.unmet_authentication_requirements`), and every session must hold
+  two factor types, counted as the server counts them. A sign-in that stops
+  for any other reason shows nothing about MFA and is not verified.
 - **What the change takes away**: turning MFA off, or removing a
   connection, also removes the check that tested it, so it fails the run
   unless it is accepted by name (`--accept mfa-off`,
@@ -300,15 +302,37 @@ npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the la
 - **The way back** (`--revert`): the baseline is applied again on the same
   project, and everyone with an account by then, from before the change and
   under it, must still get in. People who signed up through a connection the
-  change adds lose it on the way back; that is a warning, not a failure.
+  change adds are locked out on the way back. That fails, because a change
+  that adds a connection cannot be undone cleanly once people use it; accept
+  it by name (`--accept revert:new:entra`) when you mean it.
+
+### What a result means
+
+Every check comes back in one of four states, and the run in one of three:
+
+| Check | Mark | Meaning |
+| --- | --- | --- |
+| `passed` | `✓`, or `!` with a warning | It ran, and what its title says holds. |
+| `failed` | `✗` | It ran, and it does not hold. |
+| `unverified` | `?` | It could not reach a verdict: no baseline to compare with, nobody who could sign up to try with, or a sign-in that stopped before the point the check is about. It says nothing either way. |
+| `accepted` | `~` | It failed or was unverified, and the change names it with `--accept`. |
+
+| Run (`verdict`) | Exit code | When |
+| --- | --- | --- |
+| `passed` | 0 | Every check passed or was accepted by name. |
+| `failed` | 1 | At least one check failed. |
+| `unverified` | 3 | None failed, and at least one could not be verified. |
+
+So a pass never rests on a check that did not run. Exit code 2 means the
+command itself could not run.
 
 Every check has an id, printed beside it (`signup:password`,
-`signin:google`, `existing:password`, `mfa`). A change that means to fail
-one, such as dropping password sign-up, accepts it by that id with
-`--accept`; the report marks it `~`, says what failed, and lists every
-accepted id in the JSON report's `accepted`. An accept that covers no
-failing check fails the run, so one left behind in a CI command cannot hide
-a later failure of that check.
+`signin:google`, `existing:password`, `mfa`). A change that means one not to
+pass, such as dropping password sign-up, accepts it by that id with
+`--accept`; the report marks it `~`, says what failed or could not be
+verified, and lists every accepted id in the JSON report's `accepted`. An
+accept that covers no such check fails the run, so one left behind in a CI
+command cannot hide a later failure of that check.
 
 Derived checks prove the configuration is consistent, not that it does what
 you meant. Declare what must always hold in `.zitadel/checks.json`:
@@ -318,10 +342,13 @@ you meant. Declare what must always hold in `.zitadel/checks.json`:
 ```
 
 A required check that fails, or no longer runs because the change removed
-it, fails the run; one that needs `--baseline` or `--revert` is reported as
-not checked without it. The list is read from the baseline and from the
-change, so a change cannot drop a promise by editing the file against the
-baseline you compare with; it has to accept `require:<id>` by name.
+it, fails the run. One the run could not check, because it needs
+`--baseline` or `--revert` or because the check itself came back unverified,
+is unverified, and so the run does not pass. The list is read from the
+baseline and from the change, so a change cannot drop a promise by editing
+the file against the baseline you compare with; it has to accept
+`require:<id>` by name. Accepting the check a promise names does not keep
+the promise.
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
@@ -349,6 +376,7 @@ Check every pull request that touches `.zitadel/` against its base branch:
 ```yaml
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     paths: [".zitadel/**"]
 jobs:
   login:
@@ -359,18 +387,34 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npx zitadel-check --baseline git:origin/${{ github.base_ref }} --revert
+      - name: Check the login
+        env:
+          BASE: ${{ github.base_ref }}
+          DESCRIPTION: ${{ github.event.pull_request.body }}
+        run: |
+          accepts=$(printf '%s\n' "$DESCRIPTION" | tr -d '\r' |
+            sed -n 's/^zitadel-accept: *\([a-z0-9:_-][a-z0-9:_-]*\) *$/--accept \1/p')
+          npx zitadel-check --baseline "git:origin/$BASE" --revert $accepts
 ```
 
-Keep accepts out of the workflow file: a change that takes something away
-on purpose names its `--accept` where the change lives (for example a line
-in the pull request description that the workflow passes on), and the
-stale-accept check fails it once it is no longer needed.
+Keep accepts out of the workflow file: an accept belongs to one change, so
+it lives where the change does. Here that is the pull request description,
+one line per check the change means not to pass:
+
+```
+zitadel-accept: revert:new:entra
+```
+
+The reviewer reads it beside the diff, the description reaches the script
+only as data, and the stale-accept check fails the run once the line is no
+longer needed.
 
 An agent that edits `.zitadel/` gets the same verdict to work against: run
 `npx zitadel-check --baseline git:HEAD --json` after each edit and keep
-going until `ok` is true, naming any `--accept` it needs in the pull
-request so a person sees what the change takes away.
+going until `verdict` is `passed`. `failed` means the edit broke something;
+`unverified` means the run could not show that it did not, and each such
+check says what it lacks. The agent names any `--accept` it needs in the
+pull request, so a person sees what the change takes away.
 
 ### How good are the checks?
 
@@ -378,7 +422,8 @@ request so a person sees what the change takes away.
 breaking and harmless edits to the example project, runs the checks on each,
 and scores them against verdicts fixed in advance. It counts only the
 breaking edits the server's own apply lets through, and the checks that must
-fail for each, so a failure elsewhere is not a catch. The edits were written
+fail for each, so a failure elsewhere, or a check that could not be
+verified, is not a catch. The edits were written
 by the authors of the checks, so the score is a regression suite; a held-out
 set written by someone who has not read the checks is what measures them.
 Add an edit there whenever a real change slipped through.

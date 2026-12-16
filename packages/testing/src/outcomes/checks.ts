@@ -13,6 +13,8 @@ import {
   judgeRequirement,
   judgeSkipAttempt,
   removals,
+  runVerdict,
+  type CheckStatus,
   type SessionFactor,
 } from "./rules";
 import { generate } from "./values";
@@ -31,9 +33,10 @@ export interface OutcomeCheckOptions {
   /** The app origin the sign-ins come from. */
   origin?: string;
   /**
-   * Failing checks the change means to fail, by id: a removed protection
+   * Checks the change means not to pass, by id: a removed protection
    * (`mfa-off`), a removed connection (`connection-off:google`), or any
-   * check (`signup:password` when the change drops password sign-up).
+   * check that failed or could not be verified (`signup:password` when the
+   * change drops password sign-up).
    */
   accept?: string[];
   /**
@@ -62,25 +65,37 @@ export interface CheckResult {
   id: string;
   group: CheckGroup;
   title: string;
-  ok: boolean;
+  /**
+   * What the check came to: `passed`, `failed`, `unverified` (it could not
+   * reach a verdict, so it says nothing either way) or `accepted` (failed or
+   * unverified, and named in `accept`).
+   */
+  status: CheckStatus;
   /** What a person saw and did, step by step. */
   trail: string[];
-  /** Why it failed, in the words of the step or the server. */
-  failure?: string;
+  /**
+   * Why the check did not pass, in the words of the step or the server: what
+   * failed, or what kept it from being verified. Kept when it is accepted.
+   */
+  reason?: string;
   /** Extra facts on a pass, such as which claims landed. */
   notes: string[];
   /** Passed, but something a person would trip over later. */
   warnings: string[];
-  /** The check could not run, so it says nothing either way. */
-  unchecked?: boolean;
-  /** It failed, and the change means it to: named in `accept`. */
-  accepted?: boolean;
 }
 
 export interface OutcomeReport {
-  ok: boolean;
+  /**
+   * `passed` only when every check passed or was accepted by name. `failed`
+   * when at least one failed. `unverified` when none failed and at least one
+   * could not be verified: nothing is known to be broken, and nothing shows
+   * that it is not.
+   */
+  verdict: ReturnType<typeof runVerdict>;
+  /** How many checks came to each status. */
+  counts: Record<CheckStatus, number>;
   results: CheckResult[];
-  /** The checks that failed and were accepted by name: what `ok` cost. */
+  /** The checks accepted by name: what a `passed` verdict cost. */
   accepted: string[];
   durationMs: number;
 }
@@ -118,7 +133,7 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
   ];
   const revert = options.revert === true && options.baselineDir !== undefined;
   const results = await walkAll(options, revert);
-  if (results.every((result) => result.group !== "apply" || result.ok)) {
+  if (results.every((result) => result.group !== "apply" || result.status === "passed")) {
     results.push(...declared(required, results, { baseline: !!options.baselineDir, revert }));
   }
 
@@ -128,13 +143,19 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
   );
   const used = new Set<string>();
   for (const result of results) {
-    const by = !result.ok && result.group !== "apply" && acceptedBy(result.id, accept, removed);
+    // A configuration the server refuses is never accepted: nothing ran on it.
+    if (result.group === "apply" || result.status === "passed") {
+      continue;
+    }
+    const by = acceptedBy(result.id, accept, removed);
     if (by) {
       used.add(by);
-      result.ok = true;
-      result.accepted = true;
-      result.notes.unshift(`accepted on purpose (--accept ${by}): ${result.failure ?? "failed"}`);
-      result.failure = undefined;
+      result.notes.unshift(
+        `accepted on purpose (--accept ${by}): ${
+          result.status === "unverified" ? "not verified, " : ""
+        }${result.reason ?? "failed"}`,
+      );
+      result.status = "accepted";
     }
   }
   // An accept that covers nothing is stale: left over, it would hide the
@@ -144,9 +165,9 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       id: `accept:${id}`,
       group: "declared",
       title: `--accept ${id} is not needed`,
-      ok: false,
+      status: "failed",
       trail: [],
-      failure: `no check "${id}" failed in this run; drop the accept so it cannot hide a later failure`,
+      reason: `no check "${id}" failed or was left unverified in this run; drop the accept so it cannot hide a later failure`,
       notes: [],
       warnings: [],
     });
@@ -165,7 +186,7 @@ function declared(
   ran: { baseline: boolean; revert: boolean },
 ): CheckResult[] {
   const known = results
-    .filter((result) => result.group !== "apply" && !result.unchecked)
+    .filter((result) => result.group !== "apply" && result.status !== "unverified")
     .map((result) => result.id);
   return required.map((id) => {
     const verdict = judgeRequirement({
@@ -178,12 +199,11 @@ function declared(
       id: `require:${id}`,
       group: "declared",
       title: `checks.json requires "${id}"`,
-      ok: verdict.ok,
-      unchecked: verdict.unchecked,
+      status: verdict.status,
       trail: [],
-      failure: verdict.failure,
-      notes: verdict.note && !verdict.unchecked ? [verdict.note] : [],
-      warnings: verdict.unchecked && verdict.note ? [verdict.note] : [],
+      reason: verdict.reason,
+      notes: verdict.note ? [verdict.note] : [],
+      warnings: [],
     };
   });
 }
@@ -245,7 +265,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         "apply:before",
       );
       results.push(applied);
-      if (!applied.ok) {
+      if (applied.status !== "passed") {
         return results;
       }
       // People who signed up before the change, one per way in. The password
@@ -285,7 +305,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
     const facts = await readFacts(options.configDir);
     const applied = await apply(project, options.configDir, idp, "the change", "apply:change");
     results.push(applied);
-    if (!applied.ok) {
+    if (applied.status !== "passed") {
       return results;
     }
     const newcomers: Member[] = [];
@@ -366,18 +386,18 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         }),
       );
     }
+    // Nobody to try with says nothing about the people who do have such an
+    // account, from a configuration older than the baseline.
     for (const { key, how, journey } of uncovered) {
       results.push({
         id: `existing:${key}`,
         group: "existing",
         title: `Someone who signed up ${how} before the change can still sign in`,
-        ok: true,
-        unchecked: true,
+        status: "unverified",
         trail: journey.trail,
+        reason: `nobody could sign up ${how} before the change either (${journey.failure}), so there is no one to try it with`,
         notes: [],
-        warnings: [
-          `not checked: nobody could sign up ${how} before the change either (${journey.failure})`,
-        ],
+        warnings: [],
       });
     }
 
@@ -395,9 +415,9 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         id: "mfa",
         group: "security",
         title: "Nobody gets in on one factor when MFA is on (tries the skip link)",
-        ok: verdict.ok,
+        status: verdict.status,
         trail: journey.trail,
-        failure: verdict.failure,
+        reason: verdict.reason,
         notes: verdict.note ? [verdict.note] : [],
         warnings: [],
       });
@@ -410,9 +430,9 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         id: removal.id,
         group: "removed",
         title: removal.title,
-        ok: false,
+        status: "failed",
         trail: [],
-        failure: removal.detail,
+        reason: removal.detail,
         notes: [],
         warnings: [],
       });
@@ -428,7 +448,7 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
         "apply:revert",
       );
       results.push(back);
-      if (!back.ok) {
+      if (back.status !== "passed") {
         return results;
       }
       const kept = new Set(before.connections.map((connection) => connection.slug));
@@ -447,14 +467,12 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
           group: "revert",
           title: `Someone who signed up ${member.how} under the change still gets in after a revert`,
         });
-        // A connection the change adds is gone after a revert; its people
-        // losing that way in is what reverting an addition means.
-        if (!result.ok && member.connection && !kept.has(member.connection.slug)) {
-          result.ok = true;
-          result.warnings.push(
-            `the revert takes ${member.connection.slug} away again, so they cannot use it (${result.failure})`,
-          );
-          result.failure = undefined;
+        // A connection the change adds is gone after a revert, and so is the
+        // way in of everyone who signed up with it meanwhile. That is what
+        // reverting an addition means, and it is still a lockout: it fails,
+        // and whoever means it accepts it by name.
+        if (result.status === "failed" && member.connection && !kept.has(member.connection.slug)) {
+          result.reason = `the revert takes ${member.connection.slug} away again, so the people who signed up with it under the change are locked out until it is back (${result.reason})`;
         }
         results.push(result);
       }
@@ -505,7 +523,7 @@ async function apply(
       id,
       group: "apply",
       title: `Apply ${label}`,
-      ok: true,
+      status: "passed",
       trail: [],
       notes: [],
       warnings: warnings.map((warning) => `zitadel deploy: ${warning}`),
@@ -516,9 +534,9 @@ async function apply(
       id,
       group: "apply",
       title: `Apply ${label}`,
-      ok: false,
+      status: "failed",
       trail: [],
-      failure,
+      reason: failure,
       notes: [],
       warnings: [],
     };
@@ -550,13 +568,13 @@ async function judge(
     id,
     group,
     title,
-    ok: journey.ok,
+    status: journey.ok ? "passed" : "failed",
     trail: journey.trail,
     notes: [],
     warnings: [],
   };
   if (!journey.ok) {
-    result.failure = journey.failure;
+    result.reason = journey.failure;
     return result;
   }
   const problems: string[] = [];
@@ -607,8 +625,8 @@ async function judge(
     }
   }
   if (problems.length > 0) {
-    result.ok = false;
-    result.failure = problems.join("; ");
+    result.status = "failed";
+    result.reason = problems.join("; ");
   } else {
     result.notes.unshift(`signed in with ${methods.join(" + ")}`);
   }
@@ -813,10 +831,15 @@ async function readAttributes(
 }
 
 function finish(results: CheckResult[], started: number): OutcomeReport {
+  const counts: Record<CheckStatus, number> = { passed: 0, failed: 0, unverified: 0, accepted: 0 };
+  for (const result of results) {
+    counts[result.status] += 1;
+  }
   return {
-    ok: results.every((result) => result.ok),
+    verdict: runVerdict(results.map((result) => result.status)),
+    counts,
     results,
-    accepted: results.filter((result) => result.accepted).map((result) => result.id),
+    accepted: results.filter((result) => result.status === "accepted").map((result) => result.id),
     durationMs: Date.now() - started,
   };
 }

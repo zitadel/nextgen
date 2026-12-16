@@ -26,3 +26,4 @@ export { SoftwareAuthenticator } from "./authenticator";
 export { IdpDouble } from "./idp";
 export { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
 export { formatReport } from "./report";
+export type { CheckStatus } from "./rules";

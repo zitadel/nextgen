@@ -23,10 +23,13 @@ try {
   )) {
     const report = await run(scenario, server.baseUrl);
     process.stdout.write(`\n━━ ${scenario.id}. ${scenario.change}\n\n${formatReport(report)}\n`);
-    const failed = report.results.filter((result) => !result.ok).length;
-    summary.push(
-      `${scenario.id.padEnd(3)} ${failed === 0 ? "pass" : `FAIL (${failed})`}  ${scenario.change}`,
-    );
+    const { failed, unverified } = report.counts;
+    const outcome = {
+      passed: "pass",
+      failed: `FAIL (${failed})`,
+      unverified: `NOT VERIFIED (${unverified})`,
+    }[report.verdict];
+    summary.push(`${scenario.id.padEnd(3)} ${outcome}  ${scenario.change}`);
   }
 } finally {
   await server.stop();

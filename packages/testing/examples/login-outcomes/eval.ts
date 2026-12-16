@@ -242,7 +242,7 @@ interface Outcome {
   id: string;
   edit: string;
   breaks: boolean;
-  /** For a breaking edit, every expected check failed; for a harmless one, anything failed. */
+  /** For a breaking edit, every expected check failed; for a harmless one, the run did not pass. */
   failed: boolean;
   /** The ids of the checks that failed. */
   why: string[];
@@ -266,17 +266,21 @@ try {
         baselineDir: base,
         baseUrl: server.baseUrl,
       });
-      const why = report.results.filter((result) => !result.ok).map((result) => result.id);
+      // Only a failed check catches a break; one that could not be verified
+      // does not. On a harmless edit anything short of a pass is noise.
+      const why = report.results
+        .filter((result) => result.status === "failed")
+        .map((result) => result.id);
       outcomes.push({
         ...mutation,
         failed: mutation.breaks
           ? why.length > 0 && (mutation.expect ?? []).every((id) => why.includes(id))
-          : !report.ok,
+          : report.verdict !== "passed",
         why,
         atApply: why.includes("apply:change"),
       });
       if (!json) {
-        process.stderr.write(`${mutation.id} ${report.ok ? "passed" : "failed"}\n`);
+        process.stderr.write(`${mutation.id} ${report.verdict}\n`);
       }
     } finally {
       await rm(dir, { recursive: true, force: true });

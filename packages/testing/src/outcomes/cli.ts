@@ -22,15 +22,25 @@ before the change still get in. Boots a throwaway local instance unless
                       the last commit
   --revert            also check the way back: apply the baseline again, and
                       everyone with an account by then must still get in
-  --accept <id>       a check the change means to fail, by the id the report
-                      prints: mfa-off, connection-off:google, signup:password,
-                      … Repeatable
+  --accept <id>       a check the change means not to pass, by the id the
+                      report prints: mfa-off, connection-off:google,
+                      signup:password, … Repeatable
   --server <url>      check on this instance instead of booting one
   --json              print the report as JSON
+
+Every check comes back passed, failed, not verified (it could not be checked,
+so it says nothing either way) or accepted (named with --accept). The run
+passes only when every check passed or was accepted.
+
+Exit code: 0 passed, 1 at least one check failed, 3 none failed and at least
+one could not be verified, 2 the command could not run.
 
 .zitadel/checks.json may list checks that must always pass, before and after
 any change: { "require": ["signup:google", "existing:password", "mfa"] }
 `;
+
+/** One exit code per verdict, so a script can tell broken from not proven. */
+const EXIT_CODES = { passed: 0, failed: 1, unverified: 3 } as const;
 
 async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -74,7 +84,7 @@ async function main(): Promise<number> {
     process.stdout.write(
       values.json ? `${JSON.stringify(report, null, 2)}\n` : `${formatReport(report)}\n`,
     );
-    return report.ok ? 0 : 1;
+    return EXIT_CODES[report.verdict];
   } finally {
     for (const step of cleanup.reverse()) {
       await step();
