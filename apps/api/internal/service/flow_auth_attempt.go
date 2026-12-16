@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 
@@ -33,7 +34,7 @@ func NewFlowAuthAttempts(attempts AuthAttemptService, db StatementPool, schemaSt
 
 var _ flowengine.AuthAttemptService = (*FlowAuthAttempts)(nil)
 
-func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, error) {
+func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, string, error) {
 	attempt, err := a.attempts.Create(ctx, CreateAuthAttemptInput{
 		ProjectID:      in.ProjectID,
 		SessionID:      in.SessionID,
@@ -42,9 +43,31 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 		FlowID:         in.FlowID,
 	})
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return attempt.ID, nil
+	userID := attempt.ResolvedUserID()
+	if userID == "" || in.UserSchemaURL == "" {
+		return attempt.ID, "", nil
+	}
+	// A flow signs in only users of its schema (ADR 058 §5), as its
+	// identifier lookup does: a session of anyone else carries no user for
+	// it.
+	stmts := a.db.Statements()
+	user, err := activeUser(ctx, stmts, in.ProjectID, userID)
+	if err != nil {
+		return "", "", fmt.Errorf("flow auth attempts: read the session's user: %w", err)
+	}
+	if user == nil {
+		return attempt.ID, "", nil
+	}
+	revisions, err := userSchemaRevisionURLs(ctx, stmts, in.ProjectID, in.UserSchemaURL)
+	if err != nil {
+		return "", "", fmt.Errorf("flow auth attempts: list the flow's schema revisions: %w", err)
+	}
+	if !slices.Contains(revisions, user.SchemaURL) {
+		return attempt.ID, "", nil
+	}
+	return attempt.ID, userID, nil
 }
 
 func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID string) (bool, error) {

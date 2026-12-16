@@ -32012,6 +32012,22 @@ func (s CompleteUserPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -32050,6 +32066,9 @@ func (s *CompleteUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeCompleteUserPasskeyRegistrationConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -32078,6 +32097,10 @@ func (s *CompleteUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeCompleteUserPasskeyRegistrationConflict:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -34073,6 +34096,22 @@ func (s CreateAuthAttemptChallengeConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -34105,6 +34144,9 @@ func (s *CreateAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 				case "att.invalid_state":
 					s.Type = AttInvalidStateCreateAuthAttemptChallengeConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -34125,6 +34167,10 @@ func (s *CreateAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttInvalidStateCreateAuthAttemptChallengeConflict:
 		if err := s.AttInvalidState.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -46978,6 +47024,22 @@ func (s CreateUserPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -47010,6 +47072,9 @@ func (s *CreateUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.invalid_state":
 					s.Type = AttInvalidStateCreateUserPasskeyRegistrationConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -47030,6 +47095,10 @@ func (s *CreateUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttInvalidStateCreateUserPasskeyRegistrationConflict:
 		if err := s.AttInvalidState.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -206672,6 +206741,22 @@ func (s VerifyAuthAttemptChallengeConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserAlreadyExistsVerifyAuthAttemptChallengeConflict:
 		e.FieldStart("code")
 		e.Str("user.already_exists")
@@ -206726,6 +206811,9 @@ func (s *VerifyAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeVerifyAuthAttemptChallengeConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict
+					found = true
 				case "user.already_exists":
 					s.Type = UserAlreadyExistsVerifyAuthAttemptChallengeConflict
 					found = true
@@ -206757,6 +206845,10 @@ func (s *VerifyAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeVerifyAuthAttemptChallengeConflict:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	case UserAlreadyExistsVerifyAuthAttemptChallengeConflict:

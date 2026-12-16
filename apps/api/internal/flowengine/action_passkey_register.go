@@ -1,5 +1,7 @@
 package flowengine
 
+import "github.com/zitadel/nextgen/internal/domain"
+
 // passkeyRegisterHandler handles kind=passkey_register, a two-phase WebAuthn
 // enrollment. The issue leg uses the collected user id (or lets the
 // registration service mint a provisional one), then issues a creation
@@ -34,6 +36,20 @@ func (passkeyRegisterHandler) process(r *Runtime, pc *processCtx) (StepResult, e
 	}
 	if pc.state.PendingChallenge != nil {
 		return r.renderPendingChallenge(pc, resolved)
+	}
+	// The issue leg requires the step's password, so a sign-in step checks
+	// it first: adding a passkey to an existing user takes a check in the
+	// flow, and an unchecked password is none.
+	if pc.state.CurrentPurpose == domain.FlowDefinitionPurposeLogin {
+		if _, password, ok := fieldValueByChallenge(resolved, pc.in.Fields, domain.FlowFieldChallengePassword); ok {
+			failure, err := r.verifySignInPassword(pc, password)
+			if err != nil {
+				return StepResult{}, err
+			}
+			if failure != nil {
+				return r.renderStepError(pc, resolved, failure)
+			}
+		}
 	}
 	return r.issueChallenge(pc, ChallengeMethodPasskeyRegister, resolved, passkeyResolved)
 }

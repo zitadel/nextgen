@@ -403,14 +403,37 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 // without proving anything, and the enrolled passkey would itself count as
 // the credential that completes the sign-in: whoever typed someone's login
 // name could add their own passkey to that account and be signed in as its
-// owner. So a non-provisional enrollment takes a verified credential on the
+// owner. So a non-provisional enrollment takes a credential verified in the
 // attempt (password, passkey or SSO), or an internal attempt, whose
 // management caller vouched for the target user.
+//
+// A credential the attempt inherited from its session does not count (ADR
+// 097 §4.3, rule 1): whoever holds a signed-in browser would otherwise add a
+// passkey without proving anything.
 func (a *AuthAttempt) requireProvenUserForEnrollment() error {
-	if a.Internal || a.hasVerifiedCredential() {
+	if a.Internal {
 		return nil
 	}
-	return ErrAuthAttemptInvalidRequest().WithMessage("A passkey can be added to an existing user only after the user signed in.")
+	for _, check := range a.Checks {
+		factor, ok := check.(AuthFactor)
+		if ok && factor.Type().IsCredential() && a.verifiedInAttempt(factor) {
+			return nil
+		}
+	}
+	return ErrAuthAttemptUnmetAuthenticationRequirements().WithMessage("A passkey can be added to an existing user only after the user completed a check in the same auth attempt.")
+}
+
+// verifiedInAttempt reports whether the factor was verified in the attempt
+// rather than inherited from its session. An inherited factor keeps the time
+// its session verified it, which is before the attempt was created; a check
+// verified in the attempt is stamped when it succeeds. An attempt for a
+// session without its creation time cannot tell the two apart, so none of
+// its factors count.
+func (a *AuthAttempt) verifiedInAttempt(factor AuthFactor) bool {
+	if a.SessionID == nil {
+		return true
+	}
+	return !a.CreatedAt.IsZero() && !factor.GetLastVerifiedAt().Before(a.CreatedAt)
 }
 
 // HasProvisionalRegistrationHandle reports whether the attempt's current

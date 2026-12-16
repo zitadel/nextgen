@@ -275,7 +275,7 @@ func TestFlowStateMachine_Start_RendersInitialStep(t *testing.T) {
 			// The attempt records the flow, or the exchange's events lose it.
 			return in.ProjectID == testProjectID && in.FlowID == "flow_01TEST" && in.SessionID != nil && *in.SessionID == "sess-1"
 		})).
-		Return("att_01TEST", nil).
+		Return("att_01TEST", "", nil).
 		Times(1)
 
 	result, err := w.sm.Start(t.Context(), flowengine.StartInput{
@@ -320,7 +320,7 @@ func TestFlowStateMachine_Process_RegistrationHappyPath(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("att_1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("att_1", "", nil)
 	w.createUser.EXPECT().
 		Handle(gomock.Any(), gomock.Cond(func(in flowengine.OnSuccessInput) bool {
 			return in.State.CollectedData.UserData["email"] == email &&
@@ -389,7 +389,7 @@ func TestFlowStateMachine_Process_LoginHappyPath(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Cond(func(in flowengine.SubmitIdentifierInput) bool {
 			return assert.Equal(t, attemptID, in.AttemptID) &&
@@ -450,7 +450,7 @@ func TestFlowStateMachine_Process_LoginUserNotFound(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil))
@@ -492,7 +492,7 @@ func TestFlowStateMachine_Process_LoginInvalidPassword(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return(userID, nil).
@@ -551,7 +551,7 @@ func TestFlowStateMachine_Process_RegisterCollisionVerifiesPassword(t *testing.T
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), identifiedBy("attempt-1", "email", "alice@example.com")).
 		Return("user_alice", nil)
@@ -602,7 +602,7 @@ func TestFlowStateMachine_Process_InvalidActionRejected(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	// No identifier or on_success expectation: the action is refused before
 	// either runs, so no user is created for a submission that fails.
 
@@ -661,7 +661,7 @@ func TestFlowStateMachine_Process_UndeclaredActionRefusedBeforeIdentifierLookup(
 				Resolve(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google"}}, nil).
 				AnyTimes()
-			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 			// No SubmitIdentifier or Handoff expectation: the controller
 			// fails the test on either call.
 
@@ -743,7 +743,7 @@ func TestFlowStateMachine_Start_InitializesCurrentPurpose(t *testing.T) {
 				Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 				Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 				AnyTimes()
-			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 
 			// signupDefinition only declares Register; register the other purposes
 			// so Start can resolve an entry step.
@@ -1076,4 +1076,184 @@ func purposeNavDefinition() *domain.FlowDefinition {
 			{Name: "done", Complete: &show},
 		},
 	}
+}
+
+// sessionFlowDefinition is a sign-in for a signed-in session: its entry step
+// takes the password, enrolls a passkey next to it, skips to the end, or
+// leads to an identifier step.
+func sessionFlowDefinition() *domain.FlowDefinition {
+	show := domain.FlowStepCompleteShow
+	return &domain.FlowDefinition{
+		ProjectID:  testProjectID,
+		ID:         "def-session",
+		UserSchema: defaultSchemaURL,
+		Purposes: map[domain.FlowDefinitionPurpose]string{
+			domain.FlowDefinitionPurposeLogin: "verify",
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name:   "verify",
+				Fields: []domain.Field{"x-auth-methods#password"},
+				Actions: []domain.FlowStepAction{
+					{Name: flowengine.ActionSubmit, Kind: domain.FlowActionKindSubmit, Primary: true},
+					{Name: flowengine.ActionPasskeyRegister, Kind: domain.FlowActionKindPasskeyRegister},
+					{Name: "skip", Kind: domain.FlowActionKindNavigate},
+					{Name: "identify", Kind: domain.FlowActionKindNavigate},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					flowengine.ActionSubmit:          {Target: "done"},
+					flowengine.ActionPasskeyRegister: {Target: "done"},
+					"skip":                           {Target: "done"},
+					"identify":                       {Target: "identify"},
+				},
+			},
+			{
+				Name:   "identify",
+				Fields: []domain.Field{"email"},
+				Actions: []domain.FlowStepAction{
+					{Name: flowengine.ActionSubmit, Kind: domain.FlowActionKindSubmit, Primary: true},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					flowengine.ActionSubmit: {Target: "verify"},
+				},
+			},
+			{Name: "done", Complete: &show},
+		},
+	}
+}
+
+// startSessionFlow starts sessionFlowDefinition for a session of userID on
+// attemptID.
+func startSessionFlow(t *testing.T, w *flowTestWorld, attemptID, userID string) *flowengine.State {
+	t.Helper()
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	// The attempt reports the session's user only for the flow's schema.
+	w.authAttemptService.EXPECT().
+		Start(gomock.Any(), gomock.Cond(func(in flowengine.CreateAttemptInput) bool {
+			return in.UserSchemaURL == defaultSchemaURL && in.SessionID != nil && *in.SessionID == "sess-1"
+		})).
+		Return(attemptID, userID, nil).
+		Times(1)
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    sessionFlowDefinition(),
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	// The session's checks do not sign the flow in: only a check in the flow
+	// makes the session's user the flow's user.
+	assert.Empty(t, start.State.CollectedData.UserID)
+	assert.Equal(t, userID, start.State.SessionUserID)
+	return start.State
+}
+
+// A flow for a signed-in session checks the password against the session's
+// user, with no identifier step before it, and hands off.
+func TestFlowStateMachine_SessionFlow_PasswordSignsInTheSessionUser(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	const attemptID = "att_01TEST"
+	const userID = "user_alice"
+	state := startSessionFlow(t, w, attemptID, userID)
+
+	w.authAttemptService.EXPECT().
+		SubmitPassword(gomock.Any(), gomock.Cond(func(in flowengine.SubmitPasswordInput) bool {
+			return in.AttemptID == attemptID
+		})).
+		Times(1)
+	w.authAttemptService.EXPECT().
+		Handoff(gomock.Any(), gomock.Any()).
+		Return(flowengine.HandoffOutput{Token: "handoff_01TEST", ExpiresAt: time.Unix(1700000060, 0).UTC()}, nil).
+		Times(1)
+
+	result, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"x-auth-methods#password": "correct-horse-battery-staple"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "done", result.Step.Name)
+	assert.Equal(t, "handoff_01TEST", result.HandoffToken)
+	assert.Equal(t, userID, result.State.CollectedData.UserID)
+}
+
+// A flow for a signed-in session that reaches its end without a check in the
+// flow hands nothing off: the session's own checks are no new sign-in.
+func TestFlowStateMachine_SessionFlow_EndWithoutCheckHandsNothingOff(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	state := startSessionFlow(t, w, "att_01TEST", "user_alice")
+	w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).Times(0)
+
+	result, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, flowengine.SubmitInput{Action: "skip"})
+	require.NoError(t, err)
+	assert.Equal(t, "done", result.Step.Name)
+	assert.Empty(t, result.HandoffToken)
+}
+
+// Navigating to an identifier step before any check keeps the attempt: the
+// flow holds no user it would have to drop.
+func TestFlowStateMachine_SessionFlow_NavigationKeepsTheAttempt(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	const attemptID = "att_01TEST"
+	state := startSessionFlow(t, w, attemptID, "user_alice")
+
+	result, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, flowengine.SubmitInput{Action: "identify"})
+	require.NoError(t, err)
+	assert.Equal(t, "identify", result.Step.Name)
+	assert.Equal(t, attemptID, result.State.AuthAttemptID, "no new attempt")
+	assert.Equal(t, "user_alice", result.State.SessionUserID)
+}
+
+// A registration on a step that asks for the password checks that password
+// before it asks for the ceremony: an unchecked password proves nothing.
+func TestFlowStateMachine_SessionFlow_PasskeyRegisterChecksThePasswordOnItsStep(t *testing.T) {
+	t.Parallel()
+	const attemptID = "att_01TEST"
+	const userID = "user_alice"
+	register := flowengine.SubmitInput{
+		Action:    flowengine.ActionPasskeyRegister,
+		Fields:    map[string]any{"x-auth-methods#password": "correct-horse-battery-staple"},
+		PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
+	}
+
+	t.Run("a matching password lets the registration start", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlow(t, w, attemptID, userID)
+		gomock.InOrder(
+			w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Times(1),
+			w.authAttemptService.EXPECT().
+				IssueChallenge(gomock.Any(), issuesChallenge(func(_ flowengine.IssueChallengeInput, params flowengine.PasskeyRegistrationChallengeParams) bool {
+					return params.UserID == userID
+				})).
+				Return(flowengine.IssuedChallenge{ChallengeID: "reg-1", UserID: userID, Options: []byte(`{}`)}, nil),
+		)
+
+		issued, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		require.NotNil(t, issued.Step.Challenge)
+		assert.Equal(t, flowengine.ChallengeMethodPasskeyRegister, issued.Step.Challenge.Method)
+		assert.Equal(t, userID, issued.State.CollectedData.UserID)
+		assert.NotContains(t, issued.State.CollectedData.AuthMethods, domain.AuthMethodPassword, "a checked password is not kept")
+	})
+
+	t.Run("a wrong password asks for no ceremony", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlow(t, w, attemptID, userID)
+		w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Return(domain.ErrAuthAttemptProofRejected(nil))
+		w.authAttemptService.EXPECT().IssueChallenge(gomock.Any(), gomock.Any()).Times(0)
+
+		refused, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		require.NotNil(t, refused.Step.Error)
+		assert.Equal(t, flowengine.StepErrorInvalidCredentials, *refused.Step.Error)
+		assert.Nil(t, refused.Step.Challenge)
+		assert.Empty(t, refused.State.CollectedData.UserID)
+	})
 }
