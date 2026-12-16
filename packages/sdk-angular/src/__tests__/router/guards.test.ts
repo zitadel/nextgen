@@ -149,9 +149,10 @@ describe("signedIn()", () => {
   it("keeps the history entry of the page a link was clicked on", async () => {
     await answeredWith(null);
 
-    const { replaceUrl } = await visit("/profile");
+    const outcome = await visit("/profile");
 
-    expect(replaceUrl).toBeFalsy();
+    expect(outcome.url).toBe("/login?next=%2Fprofile");
+    expect(outcome.replaceUrl).toBeFalsy();
   });
 
   it("does not read again on the sign-in page it just redirected to", async ({ worker }) => {
@@ -491,9 +492,10 @@ describe("signedOut()", () => {
   it("keeps the history entry of the page a link was clicked on", async () => {
     await answeredWith(SIGNED_IN);
 
-    const { replaceUrl } = await visit("/login");
+    const outcome = await visit("/login");
 
-    expect(replaceUrl).toBeFalsy();
+    expect(outcome.url).toBe("/");
+    expect(outcome.replaceUrl).toBeFalsy();
   });
 
   it("opens the page when the session ended since the held answer", async () => {
