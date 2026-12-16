@@ -92,6 +92,7 @@ type Client struct {
 // httpClient, http.DefaultClient when nil.
 func NewClient(baseURL string, httpClient *http.Client) *Client {
 	if httpClient == nil {
+		//egress:allow operator-configured platform URL a cell asks, not user-injectable (ADR 061, ADR 102)
 		httpClient = http.DefaultClient
 	}
 	return &Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: httpClient}
