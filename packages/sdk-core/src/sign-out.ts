@@ -1,4 +1,9 @@
-import { getClient, getZitadelConfig, type ZitadelProject } from "@zitadel/api/config";
+import {
+  getClient,
+  getZitadelConfig,
+  ZITADEL_SESSION_STALE_EVENT,
+  type ZitadelProject,
+} from "@zitadel/api/config";
 import {
   getMySessionCsrfToken,
   revokeMySession,
@@ -58,18 +63,14 @@ async function revokeSession(project: ZitadelProject): Promise<boolean> {
 }
 
 /**
- * Fires `zitadel-signout` on the document, and waits up to two seconds for the work its listeners
- * pass to `detail.waitUntil()`.
- *
- * The event bubbles to `window`, as the widgets' event does, only when a session was revoked. A
- * `signOut()` called from a listener on `window` finds no session, so it does not reach that
- * listener again.
+ * Fires `zitadel-signout` on the document, as the widgets do, and waits for the work its listeners
+ * pass to `detail.waitUntil()`, for two seconds at most.
  */
-async function dispatchSignOut(revoked: boolean): Promise<void> {
+async function fireSignout(): Promise<void> {
   const pending: unknown[] = [];
   document.dispatchEvent(
     new CustomEvent("zitadel-signout", {
-      bubbles: revoked,
+      bubbles: true,
       detail: {
         display: "",
         identifier: "",
@@ -100,19 +101,19 @@ const PAGE_BROADCAST = Symbol.for("@zitadel/components/session-broadcast");
  * With the components on the page, it posts through their broadcast: a channel never delivers to
  * the object that posted, while one opened here would reach their listener and make this tab read
  * the session a second time.
+ *
+ * It never throws. The session is already revoked when it runs, so a browser without
+ * `BroadcastChannel`, or a channel that is closed, must not fail the sign-out.
  */
 function tellOtherTabs(): void {
-  const page = (globalThis as Record<symbol, { announce(change: "signed-out"): void } | undefined>)[
-    PAGE_BROADCAST
-  ];
-  if (page) {
-    page.announce("signed-out");
-    return;
-  }
-  if (typeof BroadcastChannel === "undefined") {
-    return;
-  }
   try {
+    const page = (
+      globalThis as Record<symbol, { announce(change: "signed-out"): void } | undefined>
+    )[PAGE_BROADCAST];
+    if (page) {
+      page.announce("signed-out");
+      return;
+    }
     const channel = new BroadcastChannel("zitadel-session");
     channel.postMessage({ change: "signed-out" });
     channel.close();
@@ -122,16 +123,51 @@ function tellOtherTabs(): void {
 }
 
 /**
- * Signs the user out of the project of `configureZitadel()`.
+ * Ends the session, and tells the page and the other tabs.
  *
- * It does what `<zitadel-logout>` does: it revokes the session, tells the other tabs of the site and
- * fires `zitadel-signout`, here on `document`, waiting a bounded time for work that listeners pass
- * to `detail.waitUntil()`. The session hooks and the widgets on the page read the session again on
- * that event. The `display` and `identifier` of the event are empty.
+ * `zitadel-signout` fires only for a session that this call ended. A listener for it can therefore
+ * call `signOut()`: that call finds no session and fires nothing. Without a session to end, the
+ * hooks and the widgets may still show a user, so they get an event of their own to read again on.
+ */
+async function endSession(project: ZitadelProject): Promise<void> {
+  let revoked: boolean;
+  try {
+    revoked = await revokeSession(project);
+  } catch (error) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_SIGN_OUT_FAILED",
+      "Sign-out failed. Please try again.",
+      { cause: error },
+    );
+  }
+  if (!revoked) {
+    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    return;
+  }
+  tellOtherTabs();
+  await fireSignout();
+}
+
+/**
+ * The sign-out that is running. A call made before it ends joins it, so one sign-out sends one
+ * revoke and fires one event, and no call navigates before the listeners' work is done.
+ */
+let running: Promise<void> | undefined;
+
+/**
+ * Signs the user out of the project of `configureZitadel()`, and then navigates to `redirectTo` when
+ * you pass one.
  *
- * A user who is already signed out counts as success. The event still fires, but it bubbles to
- * `window` only when this call ended a session. Do not call `signOut()` from a listener for this
- * event on `document`: that listener hears the event of its own call, so it would never stop.
+ * When the call ends a session, it tells the other tabs of the site and fires `zitadel-signout` on
+ * `document`. The event bubbles to `window`, its `display` and `identifier` are empty, and the call
+ * waits up to two seconds for work that a listener passes to `detail.waitUntil()`.
+ *
+ * A user who is already signed out counts as success. `zitadel-signout` does not fire then, so a
+ * listener for it can call `signOut()` without starting a loop. This differs from the sign-out
+ * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
+ *
+ * In both cases the session hooks and the widgets on the page read the session again. A call made
+ * while another one is still running joins it.
  *
  * It runs in the browser only.
  *
@@ -174,21 +210,10 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
-  let revoked: boolean;
-  try {
-    revoked = await revokeSession(project);
-  } catch (error) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_SIGN_OUT_FAILED",
-      "Sign-out failed. Please try again.",
-      { cause: error },
-    );
-  }
-
-  if (revoked) {
-    tellOtherTabs();
-  }
-  await dispatchSignOut(revoked);
+  running ??= endSession(project).finally(() => {
+    running = undefined;
+  });
+  await running;
 
   if (redirectTo) {
     window.location.href = redirectTo;

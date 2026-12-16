@@ -110,6 +110,17 @@ export const ZITADEL_CONFIGURED_EVENT = "zitadel-configured";
 export const ZITADEL_SESSION_CHANGED_EVENT = "zitadel-session-changed";
 
 /**
+ * The event `signOut()` dispatches on `document` when it found no session to end.
+ *
+ * @remarks
+ * The page may still show a user whose session ended without it, so the session elements of the
+ * components and the session store of the SDKs read the session again on it. It is internal to
+ * those packages. It is separate from `zitadel-signout` and `zitadel-session-changed`, which apps
+ * listen to: an app listener that calls `signOut()` would otherwise hear its own call and loop.
+ */
+export const ZITADEL_SESSION_STALE_EVENT = "zitadel-session-stale";
+
+/**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
  *

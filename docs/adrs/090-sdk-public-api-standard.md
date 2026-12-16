@@ -325,7 +325,7 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 | Function | Options | Behavior |
 | --- | --- | --- |
 | `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
-| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`, tells the other tabs, fires `zitadel-signout` on `document`, on which the stores and widgets read the session again, then navigates to an http(s) `redirectTo` |
+| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, tells the other tabs and fires `zitadel-signout` on `document`, otherwise fires the internal `zitadel-session-stale`, so an app listener can call `signOut()`; the stores and widgets read the session again on both; then navigates to an http(s) `redirectTo` |
 
 Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` calls the generated endpoints itself and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 

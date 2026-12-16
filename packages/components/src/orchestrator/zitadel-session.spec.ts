@@ -6,6 +6,7 @@ import {
   configureZitadel,
   _resetConfigForTesting,
   ZITADEL_SESSION_CHANGED_EVENT,
+  ZITADEL_SESSION_STALE_EVENT,
 } from "@zitadel/api/config";
 
 import "./zitadel-session.js";
@@ -429,6 +430,17 @@ describe("<zitadel-session>", () => {
 
     sessionStatus = 401;
     document.dispatchEvent(new CustomEvent("zitadel-signout"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("drops the identity in place once signOut() finds no session left to end", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();

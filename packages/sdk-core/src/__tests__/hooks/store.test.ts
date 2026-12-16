@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { ZITADEL_SESSION_STALE_EVENT } from "@zitadel/api/config";
+
 import { ZITADEL_SESSION_CHANGED_EVENT } from "../../config.js";
 import { createStore, type ZitadelStore, type ZitadelStoreDefinition } from "../../hooks/store.js";
 
@@ -207,7 +209,7 @@ describe("createStore()", () => {
     expect(seen).toEqual([null, "fresh"]);
   });
 
-  test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT])(
+  test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(
     "reads nothing on %s when its definition opts out",
     async (type, { releasable, reads, events }) => {
       const unsubscribe = releasable.subscribe(() => {});

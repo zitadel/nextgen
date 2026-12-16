@@ -1,4 +1,5 @@
 ---
+"@zitadel/api": patch
 "@zitadel/components": minor
 "@zitadel/sdk-core": minor
 "@zitadel/sdk-angular": minor
@@ -15,4 +16,4 @@
 "@zitadel/sdk-vue": minor
 ---
 
-Every SDK now exports `signIn()` and `signOut()`, plain functions that send the browser to your login page and end the session from your own buttons. `signOut()` fires `zitadel-signout`, so your sign-out listeners keep working. See [Session, user and account hooks](https://preview.zitadel.com/docs/sdks/hooks).
+Every SDK now exports `signIn()` and `signOut()`, plain functions that send the browser to your login page and end the session from your own buttons. When `signOut()` ends a session, it fires `zitadel-signout` on `document`, the event the sign-out buttons fire. See [Session, user and account hooks](https://preview.zitadel.com/docs/sdks/hooks).

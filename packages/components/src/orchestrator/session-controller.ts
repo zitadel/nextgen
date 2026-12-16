@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+import { ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT } from "@zitadel/api/config";
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
@@ -151,6 +151,7 @@ export class SessionController implements ReactiveController {
   hostConnected(): void {
     this.startRead();
     document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.addEventListener(ZITADEL_SESSION_STALE_EVENT, this.onSessionChanged);
     document.addEventListener("zitadel-signout", this.onSignedOut);
   }
 
@@ -162,6 +163,7 @@ export class SessionController implements ReactiveController {
     this.currentRead?.abort();
     this.currentRead = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.removeEventListener(ZITADEL_SESSION_STALE_EVENT, this.onSessionChanged);
     document.removeEventListener("zitadel-signout", this.onSignedOut);
   }
 
