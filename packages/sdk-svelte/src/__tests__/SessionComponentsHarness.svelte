@@ -7,4 +7,4 @@
   let { beside = '' }: { beside?: string } = $props();
 </script>
 
-{beside}<ZitadelSignedIn>{SIGNED_IN_CONTENT}</ZitadelSignedIn><ZitadelSignedOut>{SIGNED_OUT_CONTENT}</ZitadelSignedOut>
+{beside}<ul><ZitadelSignedIn><li>{SIGNED_IN_CONTENT}</li></ZitadelSignedIn><ZitadelSignedOut><li>{SIGNED_OUT_CONTENT}</li></ZitadelSignedOut></ul>

@@ -18,7 +18,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
@@ -31,7 +31,7 @@ import {
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect } from "vitest";
+import { afterEach, describe, expect, onTestFinished, vi } from "vitest";
 
 import { businessLocales, configureZitadel } from "../../public-api";
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
@@ -59,7 +59,7 @@ const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 @Component({
   selector: "test-session-components",
   imports: [ZitadelSignedIn, ZitadelSignedOut],
-  template: `<span *zitadelSignedIn>{{ signedIn }}</span><span *zitadelSignedOut>{{ signedOut }}</span>`,
+  template: `<ul><li *zitadelSignedIn>{{ signedIn }}</li><li *zitadelSignedOut>{{ signedOut }}</li></ul>`,
 })
 class SessionComponents {
   protected readonly signedIn = SIGNED_IN_CONTENT;
@@ -74,6 +74,7 @@ describeSessionComponents({
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
     const { fixture } = await render(SessionComponents);
     return {
+      root: fixture.nativeElement,
       text: () => {
         fixture.detectChanges();
         return fixture.nativeElement.textContent ?? "";
@@ -84,6 +85,38 @@ describeSessionComponents({
       },
     };
   },
+});
+
+/**
+ * A host that change detection skips unless something marks it, around content with a binding.
+ */
+@Component({
+  selector: "test-session-components-on-push",
+  imports: [ZitadelSignedIn],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<span *zitadelSignedIn>{{ signedIn }}</span>`,
+})
+class OnPushSessionComponents {
+  protected readonly signedIn = SIGNED_IN_CONTENT;
+}
+
+it("fills the bindings of its content in an OnPush host", async () => {
+  applySession(null);
+  configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+  await sessionStore().refresh();
+  const { fixture } = await render(OnPushSessionComponents);
+  onTestFinished(() => {
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+  await fixture.whenStable();
+
+  applySession({ project_id: "session-components", user_id: "user-1" });
+  await sessionStore().refresh();
+
+  await vi.waitFor(() => {
+    expect(fixture.nativeElement.textContent).toBe(SIGNED_IN_CONTENT);
+  });
 });
 
 describeSessionComponentsServerRender(async () => {

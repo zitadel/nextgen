@@ -14,8 +14,14 @@ export const SessionComponentsHarness = component$((props: { beside?: string }) 
   return (
     <>
       {props.beside}
-      <ZitadelSignedIn>{SIGNED_IN_CONTENT}</ZitadelSignedIn>
-      <ZitadelSignedOut>{SIGNED_OUT_CONTENT}</ZitadelSignedOut>
+      <ul>
+        <ZitadelSignedIn>
+          <li>{SIGNED_IN_CONTENT}</li>
+        </ZitadelSignedIn>
+        <ZitadelSignedOut>
+          <li>{SIGNED_OUT_CONTENT}</li>
+        </ZitadelSignedOut>
+      </ul>
     </>
   );
 });

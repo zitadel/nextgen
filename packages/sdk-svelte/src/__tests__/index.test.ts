@@ -87,6 +87,7 @@ describeSessionComponents({
     const app = mount(SessionComponentsHarness, { target: host });
     flushSync();
     return {
+      root: host,
       text: () => {
         flushSync();
         return host.textContent ?? "";

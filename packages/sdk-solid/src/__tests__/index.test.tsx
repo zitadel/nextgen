@@ -89,12 +89,17 @@ describeSessionComponents({
   mount: async () => {
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
     const { container, unmount } = render(() => (
-      <>
-        <ZitadelSignedIn>{SIGNED_IN_CONTENT}</ZitadelSignedIn>
-        <ZitadelSignedOut>{SIGNED_OUT_CONTENT}</ZitadelSignedOut>
-      </>
+      <ul>
+        <ZitadelSignedIn>
+          <li>{SIGNED_IN_CONTENT}</li>
+        </ZitadelSignedIn>
+        <ZitadelSignedOut>
+          <li>{SIGNED_OUT_CONTENT}</li>
+        </ZitadelSignedOut>
+      </ul>
     ));
     return {
+      root: container,
       text: () => {
         return container.textContent ?? "";
       },

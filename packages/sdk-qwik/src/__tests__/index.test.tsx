@@ -1,4 +1,3 @@
-import { ZitadelSignedIn } from "../index";
 import { describeSessionComponents } from "@zitadel/client-sdk-contract/session-components";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { applySession } from "@zitadel/api-mock";
@@ -20,7 +19,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { describe, expect, expectTypeOf, onTestFinished, vi } from "vitest";
+import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   elementValues,
@@ -130,6 +129,7 @@ describeSessionComponents({
     document.body.appendChild(host);
     const page = await render(host, <SessionComponentsHarness />);
     return {
+      root: host,
       text: () => {
         const shown = host.cloneNode(true) as HTMLElement;
         for (const script of shown.querySelectorAll("script")) {
@@ -143,30 +143,6 @@ describeSessionComponents({
       },
     };
   },
-});
-
-it("renders the content with no element around it", async () => {
-  applySession({ project_id: "session-components", user_id: "user-1" });
-  configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
-  await sessionStore().refresh();
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  const page = await render(
-    host,
-    <ul>
-      <ZitadelSignedIn>
-        <li>Profile</li>
-      </ZitadelSignedIn>
-    </ul>,
-  );
-  onTestFinished(() => {
-    page.cleanup();
-    host.remove();
-  });
-
-  await vi.waitFor(() => {
-    expect(host.querySelector("ul > li")?.textContent).toBe("Profile");
-  });
 });
 
 describeSharedConfigHelpers(sdk);

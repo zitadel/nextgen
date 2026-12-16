@@ -16,6 +16,8 @@ interface SessionReadMock {
 
 /** One mounted page that holds both session components. */
 export interface MountedSessionComponents {
+  /** The element both session components are mounted under. */
+  readonly root: ParentNode;
   /** The text the page shows, after the framework rendered what is pending. */
   text(): string;
   unmount(): void;
@@ -30,7 +32,7 @@ export interface SessionComponentsGlue<Fixtures extends { mock: SessionReadMock 
   store(): ZitadelSessionStore;
   /**
    * Mounts `ZitadelSignedIn` around {@link SIGNED_IN_CONTENT} and `ZitadelSignedOut` around
-   * {@link SIGNED_OUT_CONTENT}, side by side.
+   * {@link SIGNED_OUT_CONTENT}, side by side in one `ul`, each content in an `li` of its own.
    */
   mount(): Promise<MountedSessionComponents>;
 }
@@ -96,6 +98,24 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
 
       await vi.waitFor(() => {
         expect(page.text()).toBe(SIGNED_OUT_CONTENT);
+      });
+    });
+
+    test.for([
+      { state: "a user is signed in", value: session, content: SIGNED_IN_CONTENT },
+      { state: "no user is signed in", value: null, content: SIGNED_OUT_CONTENT },
+    ])("put no element around the content while $state", async ({ value, content }) => {
+      applySession(value);
+      await store().refresh();
+
+      const page = await mount();
+
+      await vi.waitFor(() => {
+        page.text();
+        const items = Array.from(page.root.querySelectorAll("ul > li"), (item) => {
+          return item.textContent;
+        });
+        expect(items).toEqual([content]);
       });
     });
 

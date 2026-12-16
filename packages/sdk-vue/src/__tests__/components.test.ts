@@ -105,10 +105,10 @@ function titleOf(root: ParentNode): string {
 const SessionComponents = defineComponent({
   setup() {
     return () => {
-      return [
-        h(ZitadelSignedIn, null, { default: () => SIGNED_IN_CONTENT }),
-        h(ZitadelSignedOut, null, { default: () => SIGNED_OUT_CONTENT }),
-      ];
+      return h("ul", [
+        h(ZitadelSignedIn, null, { default: () => h("li", SIGNED_IN_CONTENT) }),
+        h(ZitadelSignedOut, null, { default: () => h("li", SIGNED_OUT_CONTENT) }),
+      ]);
     };
   },
 });
@@ -121,6 +121,7 @@ describeSessionComponents({
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
     const { container, unmount } = render(SessionComponents);
     return {
+      root: container,
       text: () => {
         return container.textContent ?? "";
       },
